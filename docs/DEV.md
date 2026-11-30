@@ -1,5 +1,8 @@
 # Development status
 
-`dev` is experimental and takes all new work. Merging to `main` and tagging are maintainer-only. Source changes after a release aren't in that release's payload.
+`dev` is where new work happens, and it's experimental: use a tagged release on your Disc. Only the maintainer merges
+to `main` and tags releases. Changes made after a release aren't in that release's `mq_ui`.
 
-See [workflow](DEV_WORKFLOW.md), [branch and release rules](DEVELOPMENT.md), [targets](../todo.md) and the [3.7.2 binary record](RELEASE_3.7.2.md). Archived performance notes are historical, not claims about current builds.
+Start with the [build and test workflow](DEV_WORKFLOW.md), the [branch and release rules](DEVELOPMENT.md) and the
+[targets](../todo.md). The current release is recorded in [RELEASE_3.7.2.md](RELEASE_3.7.2.md). Archived performance
+notes are historical and say nothing about current builds.

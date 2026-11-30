@@ -1,10 +1,18 @@
 # Zune
 
-Typographic main menu, own Music and Quick Settings, accent volume controls, album views and lock-screen options.
-Original theme by [namastecoconut-imagined](https://github.com/namastecoconut-imagined/diskos-disco-zune).
+Big type, beautiful covers, your music front and centre. Zune was designed by
+[namastecoconut-imagined](https://github.com/namastecoconut-imagined/diskos-disco-zune) and adapted for Disco. It's an
+unofficial fan theme, not affiliated with Microsoft.
 
-- **Display › Light / dark:** Dark, Light, Auto.
-- **Display › Zune settings:** accent, navigation, saver; Album Art / Clock Only and clock tint are Zune-only.
-- No separate Now Playing style selector. Immersive is under **Display**.
+![Zune main menu](../site/zune/magenta-menu.webp)
 
-Implementation: `ui/zune_*.c`, `ui/home_shortcuts.c`, `ui/settings.c`, `ui/settings_display.h`, shared Immersive code.
+- **Main menu:** large flowing words for Now Playing, your library, apps and settings.
+- **Now Playing, Quick Settings and volume** in Zune's own style, in your accent colour.
+- **Albums** as a wall of covers or Coverflow.
+- **Lock screen:** Album Art or Clock Only, with an optional clock tint.
+
+Choose **Dark**, **Light** or **Auto** in **Settings › Display › Light / dark**. The accent colour, menu, navigation and
+screensaver are in **Settings › Display › Zune settings**. Immersive is set up in **Settings › Display › Immersive**,
+as in every theme.
+
+All settings: [Settings](../DISPLAY_SETTINGS.md).

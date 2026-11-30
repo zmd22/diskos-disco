@@ -1,29 +1,35 @@
-# Quick reference
+# How-to
 
-| Task | Where / how |
+Where to find things. Every path starts in **Settings**. Options that don't apply to your theme or firmware are
+hidden.
+
+| To… | Go to |
 |---|---|
-| Choose a theme | Settings > Display > Theme |
-| Change light/dark | Display > Light / dark, where supported; Null stays dark |
-| Set Wheel lists | Display > selected theme settings > Navigation > List motion |
-| Choose letter navigation | Playback > Library seek: A-Z keys / A-Z wheel |
-| Change album presentation | Display > Library appearance |
-| Change Music appearance | Display > selected theme settings > Music screen, where available |
-| Configure Immersive | Display > Immersive |
-| Choose Shade | Display > QS style > Shade |
-| Configure QS items / shortcuts | Display > Navigation |
-| Configure theme menu / gestures | Display > selected theme settings > Navigation |
-| Set standby delays | Battery & power > Screensaver delay / Screen-off delay |
-| Lock the screen when it times out | Battery & power > Lock on timeout |
-| Set sleep timer | Battery & power > Sleep timer |
-| Configure online artwork / lyrics / weather | Connectivity > Online services |
-| Change clock format | System > Date & Time |
-| Read version / build ID | Help > About |
-| Update from SD | System > Maintenance > Update from SD Card |
-| Restore contextual hints | Help > Show hints again, on supported themes |
+| Change theme | Display › Theme |
+| Switch light / dark / auto | Display › Light / dark (Null is always dark) |
+| Show albums as list, wall or Coverflow | Display › Library appearance |
+| Turn on Wheel scrolling | Display › *your theme* settings › Navigation › List motion |
+| Change the Now Playing look | Display › *your theme* settings › Music screen |
+| Set up Immersive | Display › Immersive |
+| Use the Shade for Quick Settings | Display › QS style › Shade |
+| Choose Quick Settings items and Shortcuts | Display › Navigation |
+| Change the theme's menu and gestures | Display › *your theme* settings › Navigation |
+| Choose A–Z keys or the letter wheel | Playback › Library seek |
+| Set screensaver and screen-off delays | Battery & power |
+| Lock the screen when it turns off | Battery & power › Lock on timeout |
+| Set a sleep timer | Battery & power › Sleep timer |
+| Turn online covers, lyrics or weather on or off | Connectivity › Online services |
+| Use the 24-hour clock | System › Date & Time |
+| See which version you're running | Help › About |
+| Install an update from the SD card | System › Maintenance › Update from SD Card |
+| See the first-use hints again | Help › Show hints again |
 
-- Track actions: tap the Music title (Disco, Null, Squash). Context menu: hold a library item.
-- **Queue** is your explicit up-next list; **Up Next** is the player's current playback context.
-- Disc Shelf, SongSphere, Album Roulette, Listening Stats and Boomshine are built in.
-- Controls that don't apply to the current firmware or theme are hidden or disabled.
+A few gestures:
 
-See the [tour](DISCO_TOUR.md), [settings](DISPLAY_SETTINGS.md) and [Disc Shelf](DISC_SHELF_INSTALL.md).
+- **Track actions:** tap the song title on Now Playing (Disco, Null, Squash).
+- **More options for a song, album or artist:** hold it in the library.
+- **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
+
+**Queue** holds songs you added yourself; **Up Next** is what the player plays after the current song anyway.
+
+More in the [tour](DISCO_TOUR.md) and [settings](DISPLAY_SETTINGS.md).

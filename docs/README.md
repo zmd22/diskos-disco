@@ -1,26 +1,43 @@
-# Disco 3.7.2 documentation
+# Disco documentation
 
-Documents the `v3.7.2` release. Later branch changes aren't covered.
+These docs describe Disco 3.7.2. Changes made on `dev` after that release aren't covered yet.
 
-## Use
+## Using Disco
 
-- [Install and restore](../README.md#install) (from stock V2.57)
-- [Tour](DISCO_TOUR.md) · [Settings](DISPLAY_SETTINGS.md) · [How-to](HOWTO.md)
-- [Immersive](IMMERSIVE_CONTROLS.md) · [Disc Shelf](DISC_SHELF_INSTALL.md) · [Privacy](PRIVACY.md)
-- [Bluetooth, codecs, aptX](BLUETOOTH.md) (experimental)
-- [SD updates](UPDATING.md) · [Windows](WINDOWS.md) · [Linux](LINUX.md) · [macOS](MACOS.md) · [Switching and recovery](SWITCHING.md)
-- Themes: [Disco](DISCO_TOUR.md), [Null](themes/null.md), [Squash](themes/squash.md), [Zune](themes/zune.md), [Braun 2.0](themes/BRAUN2.md); Ring, Braun, Stone are undocumented legacy themes.
+| | |
+|---|---|
+| [Tour](DISCO_TOUR.md) | A look around: navigation, themes, playback, library and apps. |
+| [How-to](HOWTO.md) | Where to find things, in one table. |
+| [Settings](DISPLAY_SETTINGS.md) | Every settings category, and what's different per theme. |
+| [Immersive](IMMERSIVE_CONTROLS.md) | The full-screen spinning record, its gestures and shortcuts. |
+| [Bluetooth](BLUETOOTH.md) | Codecs, aptX and Quiet Wi-Fi (experimental). |
+| [Disc Shelf](DISC_SHELF_INSTALL.md) | Download music from Navidrome or an SMB3 share. |
+| [Privacy](PRIVACY.md) | Everything Disco and the installer send over the network. |
 
-## Develop
+Themes: [Null](themes/null.md) · [Squash](themes/squash.md) · [Zune](themes/zune.md) · [Braun 2.0](themes/BRAUN2.md).
+Disco and Graphite are covered in the [tour](DISCO_TOUR.md#themes); Ring, Braun and Stone are older themes without
+their own page.
 
-- [Build and test](DEV_WORKFLOW.md) · [Branch rules](DEVELOPMENT.md) · [Targets](../todo.md)
-- [Source map](SOURCE_MAP.md) · [UI](UI.md) · [Theme contract](../themes.md)
+## Installing and updating
+
+| | |
+|---|---|
+| [Install](../README.md#install) | What you need and how to start, from stock V2.57. |
+| [Windows](WINDOWS.md) · [Linux](LINUX.md) · [macOS](MACOS.md) | Installing from each kind of computer. |
+| [Updating](UPDATING.md) | Signed updates from the SD card: keys, signing, troubleshooting. |
+| [Flashing and switching](SWITCHING.md) | What stays and what goes when you flash, switch or go back to stock. |
+
+## Developing
+
+- [Build and test](DEV_WORKFLOW.md) · [Branch and release rules](DEVELOPMENT.md) · [Targets](../todo.md)
+- [Source map](SOURCE_MAP.md) · [UI source and build](UI.md) · [Theme contract](../themes.md)
 - [Settings implementation](SETTINGS_TEMPLATE.md) · [Design rules](DESIGN_SYSTEM.md)
 - [Hardware](HARDWARE.md) · [IPC commands](COMMAND_MAP.md) · [Reverse engineering](RE_CATALOGUE.md)
 - [Audiobook speed](AUDIOBOOK_SPEED.md): investigated, not planned
+- [Website](site/README.md)
 
 ## Releases and legal
 
-- [3.7.2 notes](releases/v3.7.2.md) · [3.7.2 binary record](RELEASE_3.7.2.md) · [3.7.1 notes](releases/v3.7.1.md) · [Changelog](../CHANGELOG.md)
-- Older release notes are historical, not instructions.
+- [3.7.2 release notes](releases/v3.7.2.md) · [3.7.2 binary record](RELEASE_3.7.2.md) · [Changelog](../CHANGELOG.md).
+  Older release notes are kept as written; they describe their own version, not the current one.
 - [Licenses](../licenses/README.md) · [NOTICE](../NOTICE.md) · [SPL source](../SPL_SOURCE.md) · [Security](../SECURITY.md)

@@ -1,52 +1,64 @@
 # Settings
 
-All themes share seven root categories. Rows depend on theme and firmware: inapplicable options are hidden; options blocked by a dependency stay visible with an explanation. Menu sorting never changes saved values.
+Every theme has the same seven settings categories. What's inside depends on your theme and firmware: options that
+don't apply are hidden, and options that need something else turned on first stay visible with a note saying why.
 
-| Category | Contents |
+| Category | What's in it |
 |---|---|
-| Playback | Play Mode, Equalizer, Library seek, Resume Playback, Artists grouping, Auto-tag, Play Through Folders, Up Next, SongSphere. |
-| Audio | Working Mode, Gain, DAC Filter, ReplayGain, DRE, Gapless, Max Volume, Balance, SPDIF Output (where supported), DSD Output (read-only). |
-| Display | Brightness, Theme, <theme> settings, Light / dark, Immersive, Library appearance, Navigation, QS style, Text & layout. |
-| Connectivity | Wi-Fi, Bluetooth (devices, codec), aptX, Quiet Wi-Fi for Bluetooth, MA Sendspin, Online services. See [Bluetooth](BLUETOOTH.md). |
-| System | Language, Controls, Date & Time, Library management, Maintenance. |
-| Battery & power | Details, Idle power-off, Lock on timeout, Restart, Screen-off delay, Screensaver delay, Shut down player, Sleep timer, battery percentage, Charging limit. |
-| Help | How to, About, Interaction hints, Show hints again. |
+| **Playback** | Play mode, Equalizer, Library seek, Resume playback, Artists grouping, Auto-tag, Play through folders, Up Next, SongSphere. |
+| **Audio** | Working mode, Gain, DAC filter, ReplayGain, DRE, Gapless, Max volume, Balance, SPDIF output (where supported), DSD output (information only). |
+| **Display** | Brightness, Theme, *your theme* settings, Light / dark, Immersive, Library appearance, Navigation, QS style, Text & layout. |
+| **Connectivity** | Wi-Fi, Bluetooth and its codec, aptX, Quiet Wi-Fi for Bluetooth, MA Sendspin, Online services. See [Bluetooth](BLUETOOTH.md). |
+| **System** | Language, Controls, Date & Time, Library management, Maintenance. |
+| **Battery & power** | Details, Idle power-off, Lock on timeout, Restart, Screen-off delay, Screensaver delay, Shut down, Sleep timer, Battery percentage, Charging limit. |
+| **Help** | How to, About, Interaction hints, Show hints again. |
 
 ## Display
 
-- **Theme** selects Disco, Ring, Braun, Braun 2.0, Stone, Null, Squash, Zune or Graphite. 
-- **<theme> settings** holds Appearance, Music screen, Navigation, Quick settings layout and Screensaver design, where applicable.
-- **Light / dark** Dark, Light or Auto (day = 07:00–19:00, switches while the screen is off). Null is dark only.
-- **Immersive** Style (Vinyl/CD/Cover), lyrics, Circular control (Duration/Volume).
-- **Library appearance** List/Wall/Coverflow, album track numbers.
-- **Navigation** shared Quick settings items, Shortcuts, Back-swipe distance. Theme menus and gestures are under the theme's own Navigation page.
-- **Text & layout** text size, rotation, transitions, Progressive lyrics and Estimate word timing (word highlights in Lyrics and Immersive). Music-title font is set separately.
-- **QS style** Classic or Shade. Shade's first pull shows now playing (except on Music); a second pull or the handle opens Quick Settings.
+- **Theme:** Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- ***Your theme* settings:** the theme's own options: Appearance, Music screen, Navigation, Quick Settings layout
+  and Screensaver design, where the theme has them.
+- **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
+  Null is always dark.
+- **Immersive:** style (Vinyl, CD or Cover), lyrics, and the circular control (Duration or Volume). See
+  [Immersive](IMMERSIVE_CONTROLS.md).
+- **Library appearance:** albums as List, Wall or Coverflow; track numbers in albums.
+- **Navigation:** Quick Settings items, Shortcuts and how far you swipe for Back. Each theme's own menu and gestures
+  are under *your theme* settings › Navigation.
+- **QS style:** Classic or Shade. With Shade, the first pull from the top shows what's playing (except on Now
+  Playing itself); a second pull or the handle opens Quick Settings.
+- **Text & layout:** text size, rotation, transitions, and the two lyrics options: **Progressive lyrics** (lines glide,
+  words light up) and **Estimate word timing** (word highlights for lyrics that only have line timings). The Now
+  Playing title font is set per theme.
 
-**List motion** (**Display › <theme> settings › Navigation**; Disco, Null, Squash): Classic, Straight, Disco, Wheel. Wheel scales and tints rows around the centre row while keeping headers and action rows (e.g. an album's Play / Shuffle) in place. Main library lists show their item count above the first row.
+**List motion** (*your theme* settings › Navigation; Disco, Null and Squash) has four styles: Classic, Straight,
+Disco and Wheel. Wheel enlarges and tints the rows around the centre while headers and buttons such as Play and
+Shuffle stay put. Main library lists show how many items they hold.
 
-## Theme differences
+## What each theme adds
 
-| Theme | Specific options |
+| Theme | Its own options |
 |---|---|
-| Disco | Artwork-backed Music, Buttons/Auto-hide/Gestures, text alignment/font, progress shape/colour, rim sheen, right/left navigation and List/Arc Quick Settings layout. |
-| Null | Fixed-dark palettes (Cyan/Yellow, Red/Lime, Matrix), its own Music background/font/alignment and menu controls, right-side navigation, Text/Icons Quick Settings layout. No custom accent selector. |
-| Squash | Plain/Blur/Cover background, independent Music font preference, playback state/mode indicators, gesture Music controls and fixed right-side navigation/QS layout. No custom accent selector. |
-| Zune | Dark/Light/Auto, accent and main-icon/menu assignments, lock-screen content and clock tint. No separate Now Playing style selector. |
-| Braun 2.0 | Dark/Light/Auto, fixed orange accent, Music Controls (Buttons/Gestures) and Layout (Art left/Art on top), independent eight-item Quick Settings selection, and shared saver choices. |
-| Graphite | Dark/Light/Auto with Outdoor right under it, Backlight (White/Grey/Amber, Light only), Spectrum bars on Now Playing (Off shows the track's format), fixed ink accent, its own Quick Settings selection. |
-| Ring / Braun / Stone | Own appearance, Music and saver controls. The **Ring Now Playing layout** is unrelated to the **Ring theme**. |
+| **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
+| **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
+| **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |
+| **Braun 2.0** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Art left or Art on top); its own eight Quick Settings keys. The orange accent is fixed. |
+| **Null** | Three palettes (Cyan/Yellow, Red/Lime, Matrix); its own Now Playing background, font and alignment; menu options; Text or Icons Quick Settings. Always dark, no custom accent. |
+| **Squash** | Plain, Blur or Cover background; its own Now Playing font; playback state and mode indicators. No custom accent. |
+| **Ring, Braun, Stone** | Their own appearance, Now Playing and screensaver options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
 
-## Other paths
+## Elsewhere
 
-- **Connectivity › Online services**: online artwork, online lyrics, artwork cache and weather.
-- **System › Date & Time**: date/time and 24-hour format.
-- **Battery & power**: delays (screen-off delay adds to the screensaver delay). Saver design is under **<theme> settings › Screensaver**.
-- **Battery & power › Lock on timeout** (Off by default): On, a screen that turns off by itself locks like the power button: touches can't wake it, one press does. Off, a tap wakes it.
-- **Battery & power › Sleep timer**: Duration and When sleep ends (separate from idle power-off).
-- **Help › About**: version and build ID.
-- **System › Maintenance**: SD update, reset, Debug Mode.
+- **Connectivity › Online services:** online covers, online lyrics, the cover cache and weather.
+- **System › Date & Time:** date, time and the 24-hour clock.
+- **Battery & power:** the screen-off delay starts after the screensaver delay. The screensaver's look is under
+  *your theme* settings › Screensaver.
+- **Battery & power › Lock on timeout** (off by default): when the screen turns off by itself, it locks as if you'd
+  pressed power. Touches won't wake it; one press will. When it's off, a tap wakes the screen.
+- **Battery & power › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle
+  power-off.
+- **Help › About:** version and build ID.
+- **System › Maintenance:** Update from SD Card, Reset diskOS Settings and Debug Mode.
 
-DSD Output is informational (Player-managed), not a Native/DoP/PCM switch. Gain, codec, power, rotation and key controls are firmware-guarded; their presence doesn't imply support on other firmware.
-
-Source: `ui/settings.c`, `ui/settings_display.h`, `ui/settings_order.h`, `ui/theme.c` and the feature handlers.
+**DSD output** only shows what the player is doing; it isn't a Native / DoP / PCM switch. Gain, codec, power,
+rotation and button settings appear only where the V2.57 firmware supports them.

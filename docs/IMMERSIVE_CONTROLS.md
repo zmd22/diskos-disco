@@ -1,45 +1,42 @@
-# Immersive 3.0
+# Immersive
 
-Disco, Null, Squash and Zune share the spinning-disc transition and transport overlay. Tap the artwork to show title,
-artist, time and Previous / Play-Pause / Next; it hides when idle. Leave with the left-edge Back swipe. Animation
-follows the global setting.
+Immersive fills the screen with a spinning record, CD or the album cover, with lyrics on top. It works the same in
+Disco, Null, Squash and Zune. Set it up in **Settings › Display › Immersive**.
+
+- **Tap the artwork** to show the title, artist, time and Previous / Play-Pause / Next. They hide again on their
+  own.
+- **Swipe in from the left edge** to leave.
 
 ## Styles
 
-Vinyl, CD and Cover (plain artwork; replaces "None", same saved value) all rotate, with optional lyrics. New lyric
-lines slide up over 240 ms; text is rendered once and reused, not reallocated per frame.
+**Vinyl**, **CD** or **Cover** (the plain artwork). All three spin, and all can show lyrics.
 
 ## Circular control
 
-**Display › Immersive › Circular control** (default Off), then **Control action: Duration / Volume**. Rotate the
-artwork clockwise to increase, counterclockwise to decrease. The image tracks your finger (also when paused) and
-resumes from the release angle; crossing the centre re-anchors without a jump.
+Turn on **Circular control** (off by default) and choose what it does: **Duration** or **Volume**. Then turn the
+artwork with your finger like a dial: clockwise for more, counterclockwise for less.
 
-- **Duration:** a box shows target time / total. Lyrics pause while dragging; release performs one seek. A track
-  change or lost touch cancels it. Stale position updates are ignored briefly after the seek.
-- **Volume:** shown in the themed volume overlay, written at most every 120 ms plus a final value, capped at the
-  configured maximum. Lyrics continue. The overlay ignores touches so dragging isn't interrupted.
+- **Duration:** a box shows where you'll land. Let go to jump there. Lyrics wait while you drag.
+- **Volume:** the usual volume overlay follows your finger, up to your Max volume setting. Lyrics keep going.
 
-With Circular control on, tapping the cover doesn't exit; use the Back swipe (there's no exit arrow).
+With Circular control on, tapping the cover doesn't leave Immersive; use the Back swipe.
 
-## Shortcuts (3.7.0, fixed in 3.7.1)
+## Shortcuts
 
-While the controls are showing, small arrows sit at the bottom and right edges:
+While the controls are showing, small arrows appear at the bottom and right edges:
 
-- **Bottom:** tap, or pull up from the bottom edge: the **Queue**, or **Up Next** when nothing is queued.
-- **Right:** tap, or pull in from the right edge: **Search**.
-- **Top:** pull down from the top edge: **Quick Settings**, without the now-playing Shade.
+| Edge | How | Opens |
+|---|---|---|
+| Bottom | Tap the arrow, or pull up from the edge | the **Queue**, or **Up Next** if nothing is queued |
+| Right | Tap the arrow, or pull in from the edge | **Search** |
+| Top | Pull down from the edge | **Quick Settings** (the full page, without the Shade) |
 
-Each opens the theme's own screen; Back returns to Immersive, and going Home ends Immersive. With the controls hidden
-the edges do nothing special, so Circular control keeps the whole rim. A pull counts only when it heads towards the
-centre; a drag along the rim stays a seek or volume drag.
+Back brings you to Immersive; going Home leaves it. When the controls are hidden, the edges do nothing special, so
+the circular control keeps the whole rim.
 
-In 3.7.0 the Back, Quick Settings and Home gestures stopped working everywhere after one of these shortcuts was
-used; 3.7.1 fixes it.
+If gestures stopped working after using one of these shortcuts, you're on 3.7.0: update to 3.7.1 or later.
 
 ## Null
 
-Null's regular Music screen also supports hold-and-drag seeking with a time preview and a single seek on release.
-
-Tested via native builds, LVGL renders and focused checks; extended on-device gesture and battery testing is still
-pending. No battery-life gain is claimed.
+On Null's regular Now Playing screen you can also hold and drag to seek, with a time preview; the jump happens when
+you let go.

@@ -1,3 +1,3 @@
 # Zune
 
-See [Zune](themes/zune.md) and [Settings](DISPLAY_SETTINGS.md).
+This page has moved: see [Zune](themes/zune.md).

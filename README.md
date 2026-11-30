@@ -1,151 +1,150 @@
 <h1 align="center">diskOS Disco!</h1>
 
-> `dev` is experimental. Use tagged releases. [Dev notes](docs/DEV.md)
-
-**3.7.2:** the screensaver shows USB DAC, BT DAC, AirPlay or USB storage, a black-screen fix after Screen Off, and cover art in more Opus files. **3.7.1:** fixes Back, Quick Settings and Home gestures after an Immersive shortcut. **3.7.0:** shortcuts from Immersive to Queue, Search and Quick Settings, a Back swipe in Search everywhere, the real sample rate in USB DAC mode and Ogg cover art. [Release notes](docs/releases/v3.7.2.md) · [Bluetooth](docs/BLUETOOTH.md) · [Changelog](CHANGELOG.md)
-
 <p align="center">
   <b>Your music. Your kind of Disco.</b><br>
-  A touch UI for the round screen of the FiiO Snowsky Disc, built on
+  A touch interface for the round screen of the FiiO Snowsky Disc, built on
   <a href="https://github.com/b0hemia/diskos">b0hemia's diskOS</a>.
 </p>
 
 <p align="center">
-  <img src="docs/site/zune-300.jpg" width="1000" alt="Zune theme by namastecoconut-imagined: Menu, Now Playing and Immersive 3.0">
+  <img src="docs/site/zune-300.jpg" width="1000" alt="Zune theme by namastecoconut-imagined: Menu, Now Playing and Immersive">
 </p>
 
 <p align="center">
   <a href="https://github.com/zmd22/diskos-disco/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/zmd22/diskos-disco?label=Disco!&color=B36BFF&style=flat-square"></a>
   <img alt="Firmware V2.57" src="https://img.shields.io/badge/firmware-V2.57-4AD8FF?style=flat-square">
-  <img alt="Status: experimental / in testing" src="https://img.shields.io/badge/status-experimental%20%2F%20in%20testing-FFB45A?style=flat-square">
+  <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="docs/DISCO_TOUR.md"><b>Tour</b></a> ·
-  <a href="docs/HOWTO.md"><b>How-to</b></a> ·
+  <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
   <a href="https://github.com/zmd22/diskos-disco/releases/latest"><b>Download</b></a> ·
-  <a href="#install">Install</a> ·
-  <a href="docs/WINDOWS.md"><b>Windows</b></a> ·
-  <a href="docs/LINUX.md"><b>Linux</b></a> ·
-  <a href="docs/BLUETOOTH.md">Bluetooth</a> ·
-  <a href="#updates-from-the-sd-card">SD updates</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://zmd22.github.io/diskos-disco/">Website</a> ·
-  <a href="#thanks">Thanks</a>
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#updates-from-the-sd-card">Update</a> ·
+  <a href="docs/DISCO_TOUR.md">Tour</a> ·
+  <a href="docs/README.md">All docs</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-
----
-
 > [!CAUTION]
-> Hobby project, provided as-is, no liability. An interrupted flash can brick the Disc: back up your music and keep the
-> stock image. Not affiliated with FiiO, Snowsky or Ingenic.
+> Disco is a hobby project, provided as-is with no warranty. An interrupted flash can brick the Disc, so back up your
+> music and keep the stock backup the installer makes. Not affiliated with FiiO, Snowsky or Ingenic.
 
-## Features
+## What you get
 
-- 9 themes: Disco, Null, Squash, Zune, Graphite, Braun 2.0, Ring, Braun, Stone
-- Local library, playlists, Queue; List, Wall, Coverflow and Wheel views; Immersive mode with progressive lyrics
-- Built-in apps: SongSphere, Listening Stats, Album Roulette, Boomshine, Cat Dash, Disc Shelf
-- Bluetooth: SBC, AAC, LDAC, aptX / aptX HD ([experimental](docs/BLUETOOTH.md))
+- **Nine themes:** Disco, Zune, Graphite, Braun 2.0, Null and Squash, plus the classic Ring, Braun and Stone.
+- **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
+- **Immersive mode:** a spinning record, CD or cover, with lyrics that light up word by word.
+- **Built-in apps:** Weather, Listening Stats, SongSphere, Album Roulette, Disc Shelf, Boomshine and Cat Dash.
+- **Bluetooth** with SBC, AAC, LDAC and aptX / aptX HD ([experimental](docs/BLUETOOTH.md)).
+- **Updates from the SD card**, signed with your own keys, with automatic rollback if something goes wrong.
 
-See the [tour](docs/DISCO_TOUR.md) and [settings](docs/DISPLAY_SETTINGS.md).
+FiiO's own player still handles the audio underneath; Disco is everything you see and touch. Take the
+[tour](docs/DISCO_TOUR.md) for more.
+
+**New in 3.7.2:** the screensaver shows USB DAC, BT DAC, AirPlay or USB storage, a black-screen fix after Screen Off,
+and cover art in more Opus files. [Release notes](docs/releases/v3.7.2.md)
 
 ## Install
 
-Requires: a Disc on **FiiO firmware V2.57**, the V2.57 firmware ZIP, a USB data cable.
+You need:
 
-> [!IMPORTANT]
-> Install over stock V2.57, not upstream diskOS or another build ([back to stock](#going-back)).
-> Already on Disco!? [Update from the SD card](#updates-from-the-sd-card).
+- a Disc on **FiiO firmware V2.57**: stock, not upstream diskOS or another build ([how to go back](#going-back)),
+- FiiO's V2.57 firmware ZIP, `SNOWSKY_DISC_update_20260909_v257.zip`,
+- a USB data cable, plugged straight into the computer (no hub),
+- about 30 minutes.
 
-### Windows
+| Your computer | How |
+|---|---|
+| **Windows 11** | Download **[diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/latest/download/diskOS-Disco-for-Windows.zip)**, extract it and run `diskOS-Disco.exe`. [Windows guide](docs/WINDOWS.md) |
+| **Linux** | Install the Fedora or Arch package from the [latest release](https://github.com/zmd22/diskos-disco/releases/latest), or use the command line below. [Linux guide](docs/LINUX.md) |
+| **macOS** | Command line. [macOS guide](docs/MACOS.md) |
 
-Download **[diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/latest/download/diskOS-Disco-for-Windows.zip)**, extract, run `diskOS-Disco.exe`. Tabs: Check, Setup, Install, Update, Restore. Unsupported but user-confirmed; upgrading from an older app, click **Set up again** once. [Guide](docs/WINDOWS.md)
+The Windows and Linux apps are experimental. Already running Disco? [Update from the SD card](#updates-from-the-sd-card)
+instead.
 
-### macOS
+### Command line (Linux)
 
-See the [macOS guide](docs/MACOS.md).
-
-### Linux
-
-**App (experimental):** install the Fedora `.rpm` or Arch `.pkg.tar.zst` from the [latest release](https://github.com/zmd22/diskos-disco/releases/latest), or run `./diskos-installer` from source. [Guide](docs/LINUX.md)
-
-**CLI:** from the release source or a clone (`payload/mq_ui` is prebuilt):
+From the release source or a clone (`payload/mq_ui` is prebuilt):
 
 ```sh
-sh ui/tools/owner-keys/diskos-keys.sh          # once: update keys in ./diskos-keys/ (keep them safe; optional)
+sh ui/tools/owner-keys/diskos-keys.sh          # once: make your update keys in ./diskos-keys/ (optional, recommended)
 cp diskos-keys/diskos-root.pub.pem payload/
-./install.sh                                   # first time only: host setup
+./install.sh                                   # once: set up this computer
 ./diskos-installer install \
   --firmware SNOWSKY_DISC_update_20260909_v257.zip \
   --variant public \
   --ui payload/mq_ui \
-  --ota-key payload/diskos-root.pub.pem         # leave out without keys
+  --ota-key payload/diskos-root.pub.pem         # leave this out if you made no keys
 ```
 
-With the Disc off, hold **Volume Down** and plug in USB (screen stays black). With keys, confirm `ota: ON … key sha256` matches `sha256sum payload/diskos-root.pub.pem` before answering `y`. Use `public`; `dev` disables USB storage.
+When asked, put the Disc in flash mode: switch it off, hold **Volume Down** and plug in USB. The screen stays black;
+that's normal. If you made keys, check that the `ota: ON … key sha256` line matches
+`sha256sum payload/diskos-root.pub.pem` before you answer `y`. Always use `--variant public`; `dev` turns off USB
+storage.
+
+Without keys, Disco works, but you can't install updates from the SD card later. Keep the `diskos-keys` folder
+private and backed up: it's the only way to sign updates for your Disc.
 
 ## Updates from the SD card
 
-**Windows / Linux app:** use the Update tab ([Windows](docs/WINDOWS.md#update-from-the-sd-card), [Linux](docs/LINUX.md)). **CLI:** sign the release `mq_ui` with the keys installed on the Disc:
+Once Disco is installed, new versions go on through the SD card. No reflashing.
 
-```sh
-sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 3.7.2      # -> ./diskos-update/
-```
+1. **Make a signed update.** Use the Update tab in the Windows or Linux app, or the command line:
+   `sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 3.7.2` (writes `./diskos-update/`).
+2. **Copy the six files** into `diskos-update/` at the root of the SD card, overwriting the old ones.
+3. **On the Disc:** **Settings › System › Maintenance › Update from SD Card › Update**, then restart.
 
-Copy the six files to `<SD>/diskos-update/`, overwriting, then **Settings › System › Maintenance › Update from SD Card › Update** and restart. The update boots as a trial: **Keep** (or confirmed playback) accepts it, **Go back** or a failure rolls back. [Details](docs/UPDATING.md)
-
-## Build it yourself
-
-[UI guide](docs/UI.md) · [Build workflow](docs/DEV_WORKFLOW.md)
+The new version starts on trial. Play music for a few minutes (or tap **Keep**) and it stays; if it fails, the Disc
+goes back to the previous version by itself. Details and troubleshooting: [Updating](docs/UPDATING.md).
 
 ## Known limits
 
-- Firmware V2.57 only.
-- Boots stock every time: hold **Volume Up** at power-on, then set **Settings › System › Controls › Default UI** to **diskOS**.
-- Odd behaviour after another diskOS build: **Settings › System › Maintenance › Reset diskOS Settings** (keeps music, Wi-Fi, Bluetooth, audio).
-- Covers are cached only with ≥500 MB free on the SD card.
-- FiiO UI appears unexpectedly: Disco! exited; restart. Reason is in `/usr/data/diskos_boot.log`.
-- Scripts: Latin, Greek, Cyrillic, Thai, Korean, Japanese, common Chinese. No RTL or Indic.
-- Updates via signed SD update or reinstall only; no OTA.
-- Bluetooth codecs are experimental. Press Play after switching headphones. No aptX Adaptive/Lossless. [More](docs/BLUETOOTH.md#known-limits)
+- FiiO firmware V2.57 only.
+- **Boots into FiiO's screen after installing?** A "Default UI: Stock" choice from before survived the flash. Hold
+  **Volume Up** at power-on, then set **Settings › System › Controls › Default UI** to **diskOS**.
+- **Odd behaviour after trying another diskOS build?** **Settings › System › Maintenance › Reset diskOS Settings**
+  (keeps music, Wi-Fi, Bluetooth and audio settings).
+- **FiiO's screen appears out of nowhere?** Disco stopped; restart the Disc. The reason is in
+  `/usr/data/diskos_boot.log`.
+- Covers are cached only when the SD card has at least 500 MB free.
+- Scripts: Latin, Greek, Cyrillic, Thai, Korean, Japanese and common Chinese. No right-to-left or Indic scripts.
+- No over-the-air updates: use the SD card or reinstall.
+- Bluetooth codecs are experimental; press Play after switching headphones. No aptX Adaptive or Lossless.
+  [More](docs/BLUETOOTH.md#known-limits)
 
 ## Going back
 
-- **Settings › System › Controls › Default UI › Stock** sets FiiO's UI as default; **Volume Up** at power-on boots the other once.
-- `./diskos-installer restore-stock` restores the install-time backup. Windows stores it in `%LOCALAPPDATA%\diskOS-Disco\backup`; copy it elsewhere.
-- What survives each path: [Flashing and switching](docs/SWITCHING.md).
+- **Switch to FiiO's interface:** **Settings › System › Controls › Default UI › Stock**. Holding **Volume Up** at
+  power-on boots the other one, once.
+- **Remove Disco:** the Restore tab in the apps, or `./diskos-installer restore-stock`. This flashes back the backup
+  made during install. Windows keeps it in `%LOCALAPPDATA%\diskOS-Disco\backup`; copy it somewhere safe.
+- What stays and what goes in each case: [Flashing and switching](docs/SWITCHING.md).
 
-## Documentation
+## Build it yourself
 
-| | |
-|---|---|
-| [Tour](docs/DISCO_TOUR.md) | Screens, controls and built-in apps |
-| [How-to](docs/HOWTO.md) | Everyday tasks |
-| [Updating](docs/UPDATING.md) | Keys, signing, troubleshooting |
-| [Flashing and switching](docs/SWITCHING.md) | What stays when you flash or switch |
-| [Windows](docs/WINDOWS.md) · [Linux](docs/LINUX.md) · [macOS](docs/MACOS.md) | Installing from a PC or Mac |
-| [Bluetooth](docs/BLUETOOTH.md) | Codecs, aptX, Quiet Wi-Fi (experimental) |
-| [Changelog](CHANGELOG.md) | Every release, newest first |
-| [All docs](docs/README.md) | Apps, hardware notes, development, legal |
-
+[UI source and build](docs/UI.md) · [Build and test workflow](docs/DEV_WORKFLOW.md) · [Contributing](CONTRIBUTING.md)
 
 ## Thanks
 
-- **[namastecoconut-imagined](https://github.com/namastecoconut-imagined/diskos-disco-zune)**: the original Zune theme Disco's builds on.
-- **[b0hemia](https://github.com/b0hemia/diskos)**: diskOS — reverse engineering, installer, boot/recovery chain, signed updates, the base UI. [Support b0hemia on Ko-fi](https://ko-fi.com/b0hemia).
-- **diskOS contributors**: upstream reports, testing and patches.
-- **[ingvarr777](https://github.com/ingvarr777)**: Ogg Opus support, bug reports.
-- **[LVGL](https://lvgl.io)**, SQLite, jsmn, musl, Inter, Montserrat, Font Awesome and everything in [NOTICE.md](NOTICE.md).
-- **Dieter Rams** and the Braun SK4, inspiration for the Braun theme.
+- **[namastecoconut-imagined](https://github.com/namastecoconut-imagined/diskos-disco-zune)** for the original Zune
+  theme Disco's is built on.
+- **[b0hemia](https://github.com/b0hemia/diskos)** for diskOS: the reverse engineering, installer, boot and recovery
+  chain, signed updates and the base UI. [Support b0hemia on Ko-fi](https://ko-fi.com/b0hemia).
+- **diskOS and Disco contributors** for reports, testing and patches, and
+  **[ingvarr777](https://github.com/ingvarr777)** for Ogg Opus support.
+- **[LVGL](https://lvgl.io)**, SQLite, jsmn, musl, Inter, Montserrat, Font Awesome and everything in
+  [NOTICE.md](NOTICE.md).
+- **Dieter Rams** and the Braun SK4, the inspiration for the Braun themes.
 - FiiO / Snowsky for the hardware (no affiliation).
 
 Early commits by "disco" are the maintainer ([zmd22](https://github.com/zmd22)) under a misconfigured email.
 
 ## License
 
-Installer, scripts, docs: **MIT** ([LICENSE](LICENSE)). [ui/](ui/): **GPL-3.0-or-later** ([COPYING](ui/COPYING)). Third-party: [NOTICE.md](NOTICE.md), [SPL_SOURCE.md](SPL_SOURCE.md), [licenses/](licenses/).
+Installer, scripts and docs: **MIT** ([LICENSE](LICENSE)). [ui/](ui/): **GPL-3.0-or-later** ([COPYING](ui/COPYING)).
+Third-party: [NOTICE.md](NOTICE.md), [SPL_SOURCE.md](SPL_SOURCE.md), [licenses/](licenses/).
 
 > [!WARNING]
-> Don't share generated `diskos_*.bin` images; they contain FiiO's root filesystem.
+> Don't share the `diskos_*.bin` images the installer builds; they contain FiiO's root filesystem.
