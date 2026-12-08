@@ -1611,6 +1611,11 @@ static void walk(const char *dir, int depth){
              * NOR vanished/renamed books are ever pruned. Restrict to depth 0 (the real cache dir at the SD
              * root): a user's ".diskos" deeper in the tree may hold indexed songs and must still block. */
             if(depth == 0 && strcmp(e->d_name, ".diskos") == 0) continue;
+            /* Folders macOS and Windows make at the card root hold no music. Before this skip, the
+             * .fseventsd every Mac writes blocked the prune on every scan, so deleted songs never left. */
+            if(depth == 0 && (!strcmp(e->d_name, ".fseventsd") || !strcmp(e->d_name, ".Spotlight-V100")
+                              || !strcmp(e->d_name, ".Trashes") || !strcmp(e->d_name, ".TemporaryItems")
+                              || !strcmp(e->d_name, ".DocumentRevisions-V100"))) continue;
             /* other dotfile/dotdir: don't index it, but a skipped dot-DIRECTORY may hold songs already
              * in the DB that this walk won't re-see, so block the vanished-row prune to avoid deleting them. */
             int wl = snprintf(path,sizeof path,"%s/%s",dir,e->d_name);
@@ -1662,6 +1667,9 @@ static void walk(const char *dir, int depth){
  * parent's). A missing/late SD, or a bare placeholder /tmp/sdcard dir, returns 0 - so we
  * never wipe the live library rebuilding from an unmounted card. */
 static int scan_root_ready(void){
+#ifdef SCAN_ROOT_ALWAYS_READY
+    return 1;   /* host tests only: a temp dir stands in for the mounted card */
+#endif
     struct stat sroot, sparent;
     if(stat(SCAN_ROOT, &sroot)!=0 || !S_ISDIR(sroot.st_mode)) return 0;
     char parent[MAXPATH];
@@ -1789,7 +1797,10 @@ static void *scan_thread(void *arg){
                         " OR lower(PATH) LIKE '%.aac' OR lower(PATH) LIKE '%.ogg' OR lower(PATH) LIKE '%.ape'"
                         " OR lower(PATH) LIKE '%.aif' OR lower(PATH) LIKE '%.aiff' OR lower(PATH) LIKE '%.wma'"
                         " OR lower(PATH) LIKE '%.dsf' OR lower(PATH) LIKE '%.dff' OR lower(PATH) LIKE '%.dts' OR lower(PATH) LIKE '%.iso'"
-                        " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga')"
+                        " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga'"
+                        /* any other plain row (e.g. a stray "x.flac.asd" from an older scanner) that the walk
+                         * didn't see: it can never match the list above, so it would otherwise stay forever */
+                        " OR (COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0 AND COALESCE(IS_M3U,0)=0))"
                         " AND PATH LIKE '" SCAN_ROOT "/%' "
                         "AND PATH NOT IN (SELECT PATH FROM seen);";
                     int del_ok = (g_prune_blocked) ? 1
