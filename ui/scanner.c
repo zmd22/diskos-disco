@@ -1663,6 +1663,32 @@ static void walk(const char *dir, int depth){
     closedir(d);
 }
 
+/* Unseen plain rows the list in DEL_ABSENT can't match (e.g. a stray "x.flac.asd" an older scanner wrote).
+ * The walk only marks indexable files as seen, so a row whose file is still on the card (.wv, .alac, ...)
+ * would look gone: delete only when lstat says the file really is (ENOENT). 1 = ok, 0 = DB error. */
+static int prune_gone_others(void){
+    sqlite3_stmt *q, *del;
+    if(sqlite3_prepare_v2(g_db, "SELECT DISTINCT PATH FROM SONG WHERE PATH LIKE '" SCAN_ROOT "/%' "
+            "AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0 AND COALESCE(IS_M3U,0)=0 "
+            "AND PATH NOT IN (SELECT PATH FROM seen);", -1, &q, NULL) != SQLITE_OK) return 0;
+    if(sqlite3_prepare_v2(g_db, "DELETE FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=0 "
+            "AND COALESCE(IS_ISO,0)=0 AND COALESCE(IS_M3U,0)=0;", -1, &del, NULL) != SQLITE_OK){
+        sqlite3_finalize(q); return 0;
+    }
+    int ok = 1, rc;
+    while((rc = sqlite3_step(q)) == SQLITE_ROW){
+        const char *path = (const char *)sqlite3_column_text(q, 0);
+        struct stat st;
+        if(!path || lstat(path, &st) == 0 || errno != ENOENT) continue;   /* present or unsure: keep it */
+        sqlite3_reset(del);
+        sqlite3_bind_text(del, 1, path, -1, SQLITE_TRANSIENT);
+        if(sqlite3_step(del) != SQLITE_DONE){ ok = 0; break; }
+    }
+    if(rc != SQLITE_DONE && rc != SQLITE_ROW) ok = 0;
+    sqlite3_finalize(q); sqlite3_finalize(del);
+    return ok;
+}
+
 /* True only when SCAN_ROOT is a REAL, readable mountpoint (its st_dev differs from its
  * parent's). A missing/late SD, or a bare placeholder /tmp/sdcard dir, returns 0 - so we
  * never wipe the live library rebuilding from an unmounted card. */
@@ -1797,14 +1823,12 @@ static void *scan_thread(void *arg){
                         " OR lower(PATH) LIKE '%.aac' OR lower(PATH) LIKE '%.ogg' OR lower(PATH) LIKE '%.ape'"
                         " OR lower(PATH) LIKE '%.aif' OR lower(PATH) LIKE '%.aiff' OR lower(PATH) LIKE '%.wma'"
                         " OR lower(PATH) LIKE '%.dsf' OR lower(PATH) LIKE '%.dff' OR lower(PATH) LIKE '%.dts' OR lower(PATH) LIKE '%.iso'"
-                        " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga'"
-                        /* any other plain row (e.g. a stray "x.flac.asd" from an older scanner) that the walk
-                         * didn't see: it can never match the list above, so it would otherwise stay forever */
-                        " OR (COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0 AND COALESCE(IS_M3U,0)=0))"
+                        " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga')"
                         " AND PATH LIKE '" SCAN_ROOT "/%' "
                         "AND PATH NOT IN (SELECT PATH FROM seen);";
                     int del_ok = (g_prune_blocked) ? 1
                                                    : (sqlite3_exec(g_db,DEL_ABSENT,0,0,0)==SQLITE_OK);
+                    if(del_ok && !g_prune_blocked) del_ok = prune_gone_others();
                     /* Relocate the .m4b rows the walk indexed into BOOKS, then remove them from SONG, all
                      * inside this txn so the player never sees a book in the music queue. Only SEEN (present)
                      * books move (never lose a book under a prune-blocked skipped dir); vanished books are
