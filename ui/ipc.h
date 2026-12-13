@@ -24,7 +24,7 @@ typedef struct {
     unsigned seq;
     unsigned path_seq;   /* value of seq when path last CHANGED (a track-identity epoch) */
     unsigned pos_seq;    /* value of seq when position was last reported (an a1 frame). pos_seq > path_seq
-                          * means the current position was reported AFTER the current track loaded, i.e. it
+                          * means the current position was reported after the current track loaded, i.e. it
                           * belongs to this track and not a stale one - used to gate audiobook checkpoints. */
 } track_state_t;
 

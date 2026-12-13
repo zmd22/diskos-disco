@@ -60,7 +60,7 @@ int art_bmp_valid(const char *path, int n) {
     close(fd);
     return ok;
 }
-/* In the CHILD, after fork: close every descriptor >= 3. Lists /proc/self/fd with raw openat/getdents64 (no malloc,
+/* In the child, after fork: close every descriptor >= 3. Lists /proc/self/fd with raw openat/getdents64 (no malloc,
  * no stdio: safe after fork in a threaded process), so no descriptor escapes, however high. Returns 0 only if
  * closing is known to be complete; the child refuses to exec otherwise. If /proc cannot be opened, closes
  * 3..fallback_max, which is complete only when fallback_max covers the whole descriptor limit. */
@@ -114,7 +114,7 @@ __attribute__((unused)) static int art_child_close_fds(int fallback_max, int fal
  * are never registered, so cancelling a skip only targets the on-screen track. */
 static pthread_mutex_t g_pid_mu = PTHREAD_MUTEX_INITIALIZER;
 static volatile pid_t  g_live_pid = 0;
-/* EVERY decoder child is also recorded here, cancellable or not. art_cancel() deliberately targets only
+/* Every decoder child is also recorded here, cancellable or not. art_cancel() deliberately targets only
  * the on-screen track, but losing SD access is different: when the card must be released, a prewarm or
  * fallback decode holding it open has to go too. Small fixed array - the decoders are serialised by
  * g_decode_mu, so one or two entries are live at a time. */
@@ -147,11 +147,11 @@ static void art_reap_leftovers_locked(void) {
     }
 }
 /* Bumped by art_cancel(). A cancellable decode snapshots it on entry and re-checks it (under
- * g_pid_mu) before starting EACH helper child, so a skip is honored not just by killing the
+ * g_pid_mu) before starting each helper child, so a skip is honored not just by killing the
  * running child but by refusing to launch a follow-up cover-fallback decode for the old track. */
 static volatile unsigned g_cancel_gen = 0;
-/* Bumped ONLY by art_kill_all() (SD access revoked). Unlike g_cancel_gen - which a track skip bumps and which
- * non-cancellable prewarm/fallback decodes deliberately ignore - EVERY decode request checks this before each
+/* Bumped only by art_kill_all() (SD access revoked). Unlike g_cancel_gen - which a track skip bumps and which
+ * non-cancellable prewarm/fallback decodes deliberately ignore - every decode request checks this before each
  * attempt, so revocation also stops the sibling-cover fallback from starting a new decoder. */
 static volatile unsigned g_kill_gen = 0;
 /* The g_kill_gen value a decode REQUEST started under, for this thread. art_run_pipeline compares it under
@@ -159,7 +159,7 @@ static volatile unsigned g_kill_gen = 0;
  * decoder launch - including during the sibling-cover access() probes - stops that launch. */
 static __thread int      t_kill_armed = 0;
 static __thread unsigned t_kill0 = 0;
-/* Set by art_make_all_ex_gen: the token captured BEFORE it acquired SD admission, so a revocation that lands
+/* Set by art_make_all_ex_gen: the token captured before it acquired SD admission, so a revocation that lands
  * between admission and the request start is still seen. Consumed (once) by the request. */
 static __thread int      t_kill_preset_valid = 0;
 static __thread unsigned t_kill_preset = 0;
@@ -173,7 +173,7 @@ void art_cancel(void) {
     if (p > 0) kill(-p, SIGKILL);
     pthread_mutex_unlock(&g_pid_mu);
 }
-/* Kill EVERY decoder child, including the deliberately non-cancellable prewarm and fallback ones. Used
+/* Kill every decoder child, including the deliberately non-cancellable prewarm and fallback ones. Used
  * when SD access is revoked: a decoder still reading the card is exactly what must not outlive that. */
 void art_kill_all(void) {
     pthread_mutex_lock(&g_pid_mu);
@@ -189,7 +189,7 @@ void art_kill_all(void) {
     pthread_mutex_unlock(&g_pid_mu);
 }
 
-/* Run the artwork helper on ONE input as a killable child (execv, own process group).
+/* Run the artwork helper on one input as a killable child (execv, own process group).
  * cancellable=1 registers the child for art_cancel(). Returns 0 on success, -1 on error/no-art,
  * -2 if a newer request superseded this one (gen changed) before the child was launched. */
 /* One helper run. saver_raw == NULL: "art" mode, publishing cover/thumb/backdrop. saver_raw != NULL: "saver" mode,
@@ -324,10 +324,10 @@ unsigned art_cancel_gen(void) {
  * the caller validated its request but before we get here. */
 static int art_make_all_ex_gen_leased(const char *track, const char *cover_bmp,
                     const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0) {
-    /* ONE 15s deadline across the whole request (embedded + every sibling-cover attempt), so a slow/hung
+    /* One 15s deadline across the whole request (embedded + every sibling-cover attempt), so a slow/hung
      * album can't hold g_decode_mu for attempts x 15s. Absolute monotonic so every attempt shares it. */
     int64_t deadline = art_now_ms() + 15000;
-    /* SD revocation (art_kill_all) stops EVERY request: arm this thread's token, checked before each fork. The
+    /* SD revocation (art_kill_all) stops every request: arm this thread's token, checked before each fork. The
      * token comes from before admission when the public wrapper captured one; direct callers snapshot here. */
     if (t_kill_preset_valid) {
         t_kill0 = t_kill_preset;
@@ -479,7 +479,7 @@ int art_make_all(const char *track, const char *cover_bmp,
 }
 
 int art_make_all_ex_gen(const char *track, const char *cover_bmp, const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0) {
-    /* Capture the revocation token BEFORE admission: taken after sd_io_begin, a revocation landing in between
+    /* Capture the revocation token before admission: taken after sd_io_begin, a revocation landing in between
      * would be absorbed into the snapshot and the request would still fork a decoder. */
     unsigned kill0;
     /* collect abandoned children first (independent of admission, which an unreaped child keeps closed) */

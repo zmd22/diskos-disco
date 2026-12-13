@@ -74,10 +74,10 @@ int ui_battery(int *charging) {
 static int         g_screen_off = 0;   /* mirrors (bl_state==2) each main-loop iteration; read by the
                                           slow polls (status/clock) so screen-off work can be skipped
                                           without exposing main()'s local bl_state. */
-static int         g_touch_raw = -1;   /* a 2nd, RAW read-only fd on the touch evdev, used ONLY to
+static int         g_touch_raw = -1;   /* a 2nd, RAW read-only fd on the touch evdev, used only to
                                           wake a screen-off panel: LVGL coalesces a quick tap into a
                                           final RELEASED (no press edge -> no wake), so we watch the
-                                          raw stream where ANY event means "a finger touched". */
+                                          raw stream where any event means "a finger touched". */
 
 /* Manual "Sleep" (Quick Settings tile): a deliberate screen-off request. It must dim+power
  * the panel even when the auto-screensaver is Off, so it can't ride the saver_timeout>0 path.
@@ -104,7 +104,7 @@ static int         g_dbg = 0;          /* show tap dot (only if /usr/data/touch_
 #define NP_NAV_DIST 95    /* min horizontal travel for a back/hub swipe on NP (eased from 110) */
 #define NP_NAV_STRAIGHT 3 /* require |dx| > this * |dy| (nearly horizontal) */
 static int g_swipe_thresh = SWIPE_THRESH_DEFAULT;   /* cached for the hot loop */
-/* Disco > Side = Left mirrors the side gestures: back starts at the RIGHT edge and travels left; Home's swipe to
+/* Disco > Side = Left mirrors the side gestures: back starts at the right edge and travels left; Home's swipe to
  * Shortcuts goes the other way too. BACK_EDGE(x): a press in the back-swipe strip; SIDE_DX(dx): dx as if on the right. */
 #define BACK_EDGE(x) (disco_mirror() ? (x) > 360 - BACK_START_MAX_X : (x) < BACK_START_MAX_X)
 #define SIDE_DX(dx)  (disco_mirror() ? -(dx) : (dx))
@@ -276,9 +276,9 @@ static void status_poll_cb(lv_timer_t *t) {
         if (ioctl(s, SIOCGIFADDR, &ifr) == 0) wifi = 1;   /* has an IPv4 address */
         close(s);
     }
-    /* "has an IP" alone is NOT enough: a DHCP lease lingers on wlan0 after the AP vanishes, so the
+    /* "has an IP" alone is not enough: a DHCP lease lingers on wlan0 after the AP vanishes, so the
      * icon stayed lit while actually disconnected. Require the link to be ASSOCIATED. Measured on this
-     * bcmdhd chip (2026-08-23): on disconnect `carrier` STAYS 1 (unreliable), but `operstate` goes
+     * bcmdhd chip (2026-08-23): on disconnect `carrier` stays 1 (unreliable), but `operstate` goes
      * up->dormant and wpa_state->DISCONNECTED. So gate on operstate=="up". A failed/absent read
      * (iface down, no wlan0) falls through to disconnected - the correct/safe default. */
     if (wifi) {
@@ -291,7 +291,7 @@ static void status_poll_cb(lv_timer_t *t) {
         wifi = (strncmp(op, "up", 2) == 0);
     }
 
-    /* BT icon = the ACTUAL radio state via bt_radio_on() (a cheap rfkill /sys read, no process spawn).
+    /* BT icon = the actual radio state via bt_radio_on() (a cheap rfkill /sys read, no process spawn).
      * Using the cfg "bt_on" intent alone went stale when the stock firmware brought BT up at boot out
      * from under us (icon/tile said off while BT was really on). rfkill reflects reality either way. */
     bt = bt_radio_on();
@@ -356,7 +356,7 @@ int ui_apply_eq(int preset) {
     return rc;
 }
 /* Central EQ selection used by the drawer, Settings, Tune and the editor so all four stay in sync.
- * Applies the preset, and ONLY on a successful send persists eq_preset + remembers the last non-off
+ * Applies the preset, and only on a successful send persists eq_preset + remembers the last non-off
  * preset (eq_last) for the drawer's A/B toggle. Returns 0 on success, -1 if the send failed (nothing
  * persisted, so callers can keep their previous state). */
 int ui_eq_select(int preset) {
@@ -478,7 +478,7 @@ uint32_t ui_position_still_ms(void) {
     return g_pos_moved_at ? lv_tick_elaps(g_pos_moved_at) : lv_tick_get();
 }
 static int g_playing = 0;   /* published each tick by the main loop's play/pause inference; the routing
-                             * fns read THIS, not the raw st.state (which reports 0 while playing). */
+                             * fns read this, not the raw st.state (which reports 0 while playing). */
 /* After a player restart, the fresh player runs a ~7s late-init on its mode-control thread that can
  * overwrite an output route sent too early. The v2.40 local-init already waits this out (localplayer_workmode_cb
  * settles ~9s). BT routing must wait the same window: a speaker's bluealsa PCM is already present, so a
@@ -527,7 +527,7 @@ static void route_hold_start(const char *mac) {
     g_hold_since = lv_tick_get() | 1;
     g_hold_settle = 0;
     snprintf(g_hold_mac, sizeof g_hold_mac, "%s", mac);
-    /* B03: the hold belongs to THIS song in THIS player session; anything else playing by the end is not ours */
+    /* the hold belongs to this song in this player session; anything else playing by the end is not ours */
     track_state_t st;
     ipc_get_state(&st);
     snprintf(g_hold_path, sizeof g_hold_path, "%s", st.path);
@@ -626,7 +626,7 @@ int ui_route_bt(const char *mac) {
     if (modes_output_route() == OUT_USB) return -1; /* leave USB through the guarded headphone transition first */
     if (modes_output_busy()) return -1;                  /* an output switch is in flight or recovering: the auto-route poll retries */
     if (!ui_local_playback_allowed()) return -1;
-    if (ui_get_source_mode() != 0) return -1;            /* B02: only while the source is Playback (not USB DAC, receiving...) */
+    if (ui_get_source_mode() != 0) return -1;            /* only while the source is Playback (not USB DAC, receiving...) */
     if (!mac) return -1;
     char norm[20];
     route_uppercase(mac, norm, sizeof norm);
@@ -641,7 +641,7 @@ int ui_route_bt(const char *mac) {
         ui_bt_codec_upgrade_arm(norm, 0);
         return 0;
     }   /* already routed to this device */
-    /* P02: a song still starting (a play request in flight, position not moving yet) looks "not playing", so routing
+    /* a song still starting (a play request in flight, position not moving yet) looks "not playing", so routing
      * now would arm the AAC/LDAC switch with no hold and switch codec once the song runs. Wait instead: -2 means
      * "deferred, not refused"; the auto-route poll routes it a few seconds later, through the held path. Checked
      * after the address is validated, so it never reads a missing or malformed one. */
@@ -653,7 +653,7 @@ int ui_route_bt(const char *mac) {
     /* Defer during the player's post-restart settle window: a route sent now could be reverted by the
      * player's late init and leave the caches latched on a stale route. Return "not routed" so no caller
      * latches g_bt_autorouted; the auto-route poll (which keeps firing) routes on the first tick past the
-     * window. Guarding HERE covers every path into routing (poll, connect-completion, and a device tap). */
+     * window. Guarding here covers every path into routing (poll, connect-completion, and a device tap). */
     if (ui_player_settling()) return -1;
     track_state_t st;
     ipc_get_state(&st);
@@ -719,7 +719,7 @@ int ui_route_analog(void) {
     ipc_get_state(&st);
     int was_playing = g_playing;   /* real play state (raw st.state reports 0 while playing) */
     if (was_playing && ipc_send_cmd("0201000C0000") < 0) return -1;   /* pause; abort route if it can't be sent (don't switch output unpaused) */
-    /* the route commands MUST land; if either fails, keep g_route_mac set + return failure so a
+    /* the route commands must land; if either fails, keep g_route_mac set + return failure so a
      * retry re-runs - clearing it would falsely say "on analog" and leave the player stuck on BT. */
     if (ipc_send_cmd("0666000C0006") < 0) return -1;     /* out_dev = analog/local DAC */
     if (ipc_send_cmd("0657000C0008") < 0) return -1;
@@ -740,9 +740,9 @@ int ui_route_analog(void) {
  * 0=Local 1=USB-DAC 2=BT-Receiving 3=USB-Storage. Pause first so the path isn't reconfigured mid-
  * output; only Local resumes (the others hand audio to the host/BT, where local playback is moot). */
 /* Best-effort mirror of the current source mode. diskOS boots the player forced to LOCALPLAYER, so
- * 0 is correct at startup; it is NOT authoritative after a bare mq_ui restart mid-mode, so it is used
- * ONLY to show the picker checkmark, never to block a switch (Local must always be re-issuable). */
-/* _Atomic: WRITTEN on the UI thread (ui_set_source_mode) and READ on the coldplug worker thread
+ * 0 is correct at startup; it is not authoritative after a bare mq_ui restart mid-mode, so it is used
+ * only to show the picker checkmark, never to block a switch (Local must always be re-issuable). */
+/* _Atomic: written on the UI thread (ui_set_source_mode) and READ on the coldplug worker thread
  * (coldplug_should_run / coldplug_thread). A plain int here is a C11 data race; the atomic makes the
  * load/store well-defined (seq_cst) without a mutex for this single word. */
 static _Atomic int g_source_mode = 0;
@@ -796,7 +796,7 @@ int ui_local_playback_allowed(void) {
     return atomic_load(&g_launch_verdict) == 1 && g_sd_phase == SD_LOCAL && !g_sd_hold && sd_io_healthy();
 }
 
-/* SD quiesce for a device Restart: closes BOTH admission paths (sd_io leases and sd_write_begin writers) and keeps
+/* SD quiesce for a device Restart: closes both admission paths (sd_io leases and sd_write_begin writers) and keeps
  * storage_tick from reopening them while set (it otherwise resumes a closed-but-local card within ~100 ms). The caller
  * polls ui_sd_quiesce_drained() and either reboots or ends the quiesce, which reopens only a still-local card. */
 static _Atomic int g_sd_quiesce = 0;
@@ -833,7 +833,7 @@ int ui_source_switch_failed(void) {
 int ui_source_switch_pending(void) {
     return g_sd_phase == SD_DRAIN || g_sd_phase == SD_WAIT_HOST || g_sd_phase == SD_WAIT_LOCAL;
 }
-/* State is recorded BEFORE sending a request, so a UI restart cannot forget a
+/* State is recorded before sending a request, so a UI restart cannot forget a
  * queued export. E/H/R distinguish an unobserved export from a confirmed one. */
 static int storage_mark(char phase, int mode) {
     char tmp[] = SD_EXPORT_MARKER ".XXXXXX";
@@ -899,7 +899,7 @@ static int source_send(int mode) {
         void bt_autoroute_reset(void);
         ui_route_forget("source change");
         bt_autoroute_reset();
-    }   /* B02: the source owns the output now */
+    }   /* the source owns the output now */
     if (ipc_send_cmd("0666000C0006") < 0) return -1;
     modes_output_reset();                                /* every source change starts from the internal DAC route */
     switch (mode) {
@@ -1170,7 +1170,7 @@ static int send_play_mode(int mode) {
 }
 /* The mode the player is using now, -1 if unknown. A UI restart under a still-running player (crash respawn, deploy)
  * gets no reconnect and so no re-send: the player is then still on the mode the previous UI process sent, which it
- * stored in cfg BEFORE sending. If diskOS has never stored a mode it never sends one, so the player is on its own
+ * stored in cfg before sending. If diskOS has never stored a mode it never sends one, so the player is on its own
  * saved PLAY_MODE. */
 int ui_play_mode_now(void) {
     if (g_mode_applied >= 0) return g_mode_applied;
@@ -1237,14 +1237,14 @@ static void reapply_audio_body(void) {
 static void reapply_sends(void) {
     ui_set_dre(simple_cfg_get_int("audio_dre",    1));
     ui_set_gain(simple_cfg_get_int("audio_gain",  0));
-    /* Output route (raw 0666) is deliberately NOT reapplied here: this also runs on player
+    /* Output route (raw 0666) is deliberately not reapplied here: this also runs on player
      * RECONNECT, and sending 0666 to a freshly-booted player can wedge it (see the reconnect
      * warning below). Analog is the boot default; SPDIF / USB audio are chosen per player run
      * (modes.c, never persisted), so there is no output route to restore here. */
     ui_set_dac_filter(simple_cfg_get_int("audio_filter", 1));
     ui_set_replay_gain(simple_cfg_get_int("replay_gain", 0));
     /* The rest of the managed settings, reapplied so a player restart/reconnect can't leave the
-     * player out of sync with what Settings shows. Each is sent ONLY when
+     * player out of sync with what Settings shows. Each is sent only when
      * a real value is stored - the setters have inconsistent unmanaged handling, so guard here
      * rather than trust their internal clamps (e.g. ui_set_maxvol(-1) would send volume 0). */
     {
@@ -1324,7 +1324,7 @@ static void resume_guard_tick(int playing) {
     }
     if (lv_tick_elaps(g_rg_still) < 3500) return;
     g_rg_still = 0;
-    /* P01 (2.5.9 delayed-pause report): "not playing" here only means the position stopped moving, which can also be
+    /* "Not playing" here only means the position stopped moving, which can also be
      * late position reports while the music plays. The only command we have is a play/pause TOGGLE, which would then
      * PAUSE working audio (seen as a song pausing ~5-6 s in). So the guard never sends one: it only offers the hint. */
     ui_resume_guard_cancel();
@@ -1341,15 +1341,15 @@ static long g_play_initpos = 0;          /* position at play-init: a backward ju
  *  - v2.40's player needs 0666(local route)+0657(LOCALPLAYER work-mode) set at runtime or local
  *    start_local fails ("work mode NULL"/NO_WORK_MODE -> g_fiio_local null). Protocol 0657=8 maps to
  *    internal work-mode 1 (LOCALPLAYER); 0 = NO_WORK_MODE.
- *  - WHY an early 0657 doesn't stick: an async mode-control thread (player 0x4dca64) keeps running AFTER
+ *  - WHY an early 0657 doesn't stick: an async mode-control thread (player 0x4dca64) keeps running after
  *    the /player command server goes live. It runs ~50x100ms polls + up to ~2s of 1s sleeps (~7s worst
  *    case), calling close_player() (resets work-mode to 0) and re-initing per late hardware state - which
  *    clobbers any 0657 sent inside that window. So we wait past it (~8s guard; we use 9s) before sending.
- *  - WHY there is no a607 oracle on /ui: the 0607 query handler writes its a607 reply to a SEPARATE
+ *  - why there is no a607 oracle on /ui: the 0607 query handler writes its a607 reply to a SEPARATE
  *    fd-based transport (mask 0, raw write to fd 0x83e5f4), never the /ui mqueue - so we can never see it.
  *    There is NO deterministic /ui frame meaning "late init finished". a1=needs playback, a2=server
  *    liveness only, a714=volume. The best anchor is: solicit a2 with 02020008, then a fixed settle delay.
- *  - IDLE PLAYER IS SILENT: a fresh cold-boot player emits NOTHING unsolicited, so ipc_rx_frames() stays
+ *  - IDLE PLAYER IS SILENT: a fresh cold-boot player emits nothing unsolicited, so ipc_rx_frames() stays
  *    0 forever unless we poke it. We therefore actively send 02020008 every tick until it answers (a2),
  *    anchor the settle timer on that first response, then send 0666+0657 EXACTLY ONCE per player
  *    generation. Gated Local source + analog output (g_route_mac empty) so it never stomps a BT A2DP
@@ -1367,7 +1367,7 @@ static void localplayer_workmode_cb(lv_timer_t *t) {
     static unsigned wait_gen = 0xFFFFFFFFu;   /* generation whose settle timer is running */
     static uint32_t wait_start = 0;
     static unsigned rx_gen  = 0xFFFFFFFFu;    /* generation the rx_base snapshot belongs to */
-    static unsigned rx_base = 0;              /* cumulative rx_frames at the start of THIS generation */
+    static unsigned rx_base = 0;              /* cumulative rx_frames at the start of this generation */
     if (!fw_needs_localplayer_init()) {
         lv_timer_del(t);
         return;
@@ -1412,10 +1412,10 @@ static void localplayer_workmode_cb(lv_timer_t *t) {
     /* USB gadget selector -> Local/no-export: tears down any mass-storage the stock player
      * auto-bound from a persisted WORK_MODE=4 (recovers hand-deploys + belt-and-suspenders for
      * the flashed boot gate). Sent past the settle window so the async mode-control thread can't
-     * clobber it. If the send fails, DON'T mark this generation done - retry next tick rather than
+     * clobber it. If the send fails, don't mark this generation done - retry next tick rather than
      * leave the card exported. */
     if (modes_local_init(1) < 0) return;   /* 0642 gadget (0 = none, 5 = USB host), 0666 local route (6 internal, 4 SPDIF, 3 USB audio: (re)inits the local device, creates g_fiio_local), 0657 8 LOCALPLAYER work-mode (fixes NO_WORK_MODE) */
-    done_gen = gen;   /* only mark this generation initialised once ALL three commands were actually sent */
+    done_gen = gen;   /* only mark this generation initialised once all three commands were actually sent */
     fprintf(stderr, "v2.40 workmode: local-init sent once (gen %u)\n", gen);
     fflush(stderr);
 }
@@ -1471,7 +1471,7 @@ static void playlist_port_cb(lv_timer_t *t) {
 }
 static void scanner_poll(lv_timer_t *t) {
     (void)t;
-    ui_scan_orbit(scanner_active());   /* fork: the dot runs around the rim while a scan runs (lost in the 1.2.0 merge) */
+    ui_scan_orbit(scanner_active());   /* the dot runs around the rim while a scan runs (lost in the 1.2.0 merge) */
     if (scanner_take_finished()) {
         mdb_load();               /* reload the in-memory library (also invalidates the group caches) */
         library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
@@ -1509,7 +1509,7 @@ static void play_note_sent(void) {
     g_play_last_tick = lv_tick_get();
 }
 /* Authoritative play state (the main loop normalizes the unreliable raw st.state into g_playing:
- * 1=playing while position advances, else 0). Exposed so lastfm/route logic share ONE source of
+ * 1=playing while position advances, else 0). Exposed so lastfm/route logic share one source of
  * truth instead of re-deriving play/pause from position deltas. */
 int ui_is_playing(void) {
     return g_playing;
@@ -1709,7 +1709,7 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
     }
     ui_cancel_book_resume();   /* a new list play supersedes any pending audiobook resume seek */
     ui_disarm_book_eoc();      /* explicit navigation disarms any end-of-chapter sleep (so a later path change can only be an auto-rollover) */
-    g_book_noadopt_until = lv_tick_get() + 4000;   /* the player may still report the OLD book while this play loads -> don't adopt it */
+    g_book_noadopt_until = lv_tick_get() + 4000;   /* the player may still report the old book while this play loads -> don't adopt it */
     if (list_type != 5 && g_book_single_mode) {   /* leaving book playback for music -> restore the user's play-mode (a book forced Single) */
         send_play_mode(simple_cfg_get_int("work_mode", 0));
         g_book_single_mode = 0;
@@ -1719,7 +1719,7 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
     if (strlen(name) >= 380) {
         ui_toast("Couldn't play that list");
         return 0;
-    }   /* the frame must hold the WHOLE name (a type-7 artist+album name is up to ~2x160 chars) */
+    }   /* the frame must hold the whole name (a type-7 artist+album name is up to ~2x160 chars) */
     char f[420];
     int sent = 0;
     g_play_sent_gen = ipc_generation();
@@ -1744,13 +1744,13 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
         snprintf(f, sizeof f, "0100%04X%04X%04X%s",
                  8 + datalen, (build_idx >= 0 ? build_idx : pos1-1) & 0xFFFF, list_type & 0xFFFF, name);
         track_state_t cur;
-        ipc_get_state(&cur);   /* snapshot BEFORE the send: the player's reply may already update the state */
+        ipc_get_state(&cur);   /* snapshot before the send: the player's reply may already update the state */
         if (ipc_send_cmd(f) == 0) {
             sent = 1;
             play_note_sent();
             fprintf(stderr, "play(build) type=%d pos=%d name='%s' -> %s\n", list_type, pos1, name, f);
             /* rebuild can take seconds - acknowledge + arm completion/timeout.
-             * Capture the current track path so we clear only on a REAL track change
+             * Capture the current track path so we clear only on a real track change
              * (a1 position frames from the old track must not falsely clear it). */
             snprintf(g_play_initpath, sizeof g_play_initpath, "%s", cur.path);
             snprintf(g_play_inittitle, sizeof g_play_inittitle, "%s", cur.title);
@@ -1899,7 +1899,7 @@ int ui_play_playlist(long pid, int pos) {
      * targeted that playlist (and, once the book slot exists, it played the BOOK). Instead copy the
      * playlist into the reserved slot and play seq 0 - isolated, and it finally plays the right list.
      * The caller (playlistview) has already set the music play-mode via ui_set_workmode, so this is
-     * NOT Single. */
+     * not Single. */
     int n = mdb_reserved_slot_set_playlist(pid);
     if (n <= 0) {
         ui_toast("Playlist is empty");
@@ -1995,12 +1995,12 @@ void ui_set_favorite(int on) {
 static int on_song_play(int id) {
     int lt = 0;
     char name[256] = "";
-    /* Inside an album/artist/genre drill, play THAT list (so the playing
+    /* Inside an album/artist/genre drill, play that list (so the playing
      * context - and shuffle/next - stays within what the user opened).  From a
-     * flat list (Songs/Search/Favourites) play the WHOLE library so shuffle and
+     * flat list (Songs/Search/Favourites) play the whole library so shuffle and
      * next/prev span the entire collection, not a single album.
      * NB: in the 0100 jump table, list_type 1 = all songs (rebuilds the full
-     * LIST_SONG_0); type 0 is "resume current list" and does NOT rebuild. */
+     * LIST_SONG_0); type 0 is "resume current list" and does not rebuild. */
     if (!library_drill_context(&lt, name, sizeof name)) {
         lt = 1;
         name[0] = 0;                       /* all songs (full library) */
@@ -2031,7 +2031,7 @@ static int on_song_play(int id) {
     return ui_play_list(lt, name, pos);
 }
 /* Folder browser -> play a track by absolute path (L24). Resolves the path to its library row and
- * plays it in the all-songs scope, so it starts on THIS track. 1 on success. */
+ * plays it in the all-songs scope, so it starts on this track. 1 on success. */
 int ui_play_song_by_path(const char *path) {
     if (!path || !*path) return 0;
     int id = mdb_song_id_by_path(path);
@@ -2052,20 +2052,20 @@ int ui_play_song_by_path(const char *path) {
  * progress-checkpointing are gated on an active session, so a book incidentally pulled into a music
  * queue (Songs -> Play All builds its queue from the whole SONG table, which we can't filter) never has
  * its bookmark overwritten. A single ~400ms tick drives the state machine: it waits for the player to
- * actually load THIS book (not a blind delay), applies the resume seek once, then checkpoints at a ~10s
+ * actually load this book (not a blind delay), applies the resume seek once, then checkpoints at a ~10s
  * cadence and detects the end. Ending the session on any explicit track change keeps the last save. */
 static lv_timer_t *g_t_book;              /* book_tick: 400 ms during a book session, 1 s otherwise */
 static char     g_book_sess[256];        /* the book of the active session ("" = none) */
 static long     g_book_resume_ms = -1;   /* resume position owed, or <=0 = none */
 static int      g_book_resume_done;      /* 1 once resume is applied (or not needed) -> checkpoint may run */
-static int      g_book_confirmed;        /* 1 once the player reports THIS book as the current track */
+static int      g_book_confirmed;        /* 1 once the player reports this book as the current track */
 static uint32_t g_book_deadline;         /* give up waiting for the book to load by this tick */
 static uint32_t g_book_last_save;        /* last checkpoint tick (throttles SD writes) */
 static int      g_book_was_playing;      /* previous play state, to catch a pause->resume for smart rewind */
 static uint32_t g_book_pause_tick;       /* when the book was paused (0 = not paused) */
 static long     g_book_last_pos = -1;    /* last fresh position, to spot a loop/restart (big backward jump) */
 static long     g_book_resume_target = 0; /* the position the resume seek aimed at (0 = none) */
-static int      g_book_ckpt_ok = 0;      /* 1 once checkpointing is safe: resume seek CONFIRMED applied (a position at/after the target was observed), or no resume was owed, or the user took manual control. Gates the checkpoint so a sent-but-ignored resume seek can't save ~0 over a deep bookmark. */
+static int      g_book_ckpt_ok = 0;      /* 1 once checkpointing is safe: resume seek confirmed applied (a position at/after the target was observed), or no resume was owed, or the user took manual control. Gates the checkpoint so a sent-but-ignored resume seek can't save ~0 over a deep bookmark. */
 static int book_session_active(void) {
     return g_book_sess[0] != 0;
 }   /* an audiobook is the active playback context */
@@ -2074,12 +2074,12 @@ int ui_book_active(void) {
 }   /* public: a book is the active context (Tune/Settings suppress the Play Mode change so it can't drop the book's Single mode) */
 static uint32_t g_sleep_seek_guard;      /* hold the sleep pause off until this tick after a manual seek (play-state read can be transiently wrong) */
 
-/* End the current book session (if any). Called on EVERY explicit playback change (new list play, next,
+/* End the current book session (if any). Called on every explicit playback change (new list play, next,
  * prev) so a queued resume can't seek a track the user switched away from, and checkpointing stops the
  * moment the book is no longer the deliberate context. Keeps whatever was last saved. */
 void ui_cancel_book_resume(void) {
     /* Final checkpoint before dropping the session: switching book/track/menu otherwise loses up to a
-     * full ~10s throttle window of progress. Only when the position is confirmed and belongs to THIS
+     * full ~10s throttle window of progress. Only when the position is confirmed and belongs to this
      * book (the player may already be loading the next track when this runs). */
     if (g_book_sess[0] && g_book_ckpt_ok) {
         track_state_t s;
@@ -2110,7 +2110,7 @@ void ui_defer_sleep(void) {
 void ui_book_user_seeked(long target_ms) {
     g_sleep_seek_guard = lv_tick_get() + 2500;   /* a seek can transiently look like "playing" for longer than the old 2000ms -> a sleep/EOC toggle in that window would START a paused book; match ui_defer_sleep's 2500ms (device-measure the real echo window to tune) */
     /* Gate on g_book_confirmed: only attribute a seek to the session book once the player CONFIRMS it is the
-     * current track. During a book SWITCH, Now Playing can still report the OLD book for a beat; treating a
+     * current track. During a book SWITCH, Now Playing can still report the old book for a beat; treating a
      * +30/-15 or ring seek in that window as the new book's would write the old position over the new book's
      * bookmark AND cancel its pending resume (blocker). Unconfirmed -> leave the pending resume intact. */
     if (g_book_sess[0] && g_book_confirmed) {
@@ -2177,8 +2177,8 @@ int ui_play_book(const char *path, long resume_ms) {
     g_book_single_mode = 1;                                 /* remember to restore the music mode on the next music play */
     if (!ui_play_list(5, "", 1)) return 0;                   /* frame 0100001000000005 -> reserved slot (seq 0): an isolated 1-item queue; not sent -> no session */
     g_play_pending = 0;                                     /* a book owns its own load-confirmation via the book session (book_tick's deadline), not the music-scope 12 s "Couldn't start playback" timeout - which false-fires when re-tapping the already-current book (path unchanged) */
-    /* Arm the session AFTER the play call: ui_play_list clears the session, so setting it here makes
-     * THIS book the active context. */
+    /* Arm the session after the play call: ui_play_list clears the session, so setting it here makes
+     * this book the active context. */
     snprintf(g_book_sess, sizeof g_book_sess, "%s", path);
     if (g_t_book) lv_timer_set_period(g_t_book, 400);
     g_book_resume_ms   = (resume_ms > 1000) ? resume_ms : 0;
@@ -2215,7 +2215,7 @@ static void book_tick(lv_timer_t *t) {
                 g_book_last_save = lv_tick_get();
                 /* RESUME-AWARE adoption: if a saved bookmark is much DEEPER than where playback currently is
                  * (a restarted/reattached player can be replaying from ~0, or a resume seek may never have
-                 * taken), the shallow current position is NOT authoritative - set up a resume to the bookmark
+                 * taken), the shallow current position is not authoritative - set up a resume to the bookmark
                  * and gate checkpointing, so book_tick re-seeks there instead of saving the shallow position
                  * over the deep bookmark. (35s margin matches the loop/restart backward-jump guard.) When the
                  * saved bookmark is at/behind the current position, adopt normally and checkpoint from here. */
@@ -2293,20 +2293,20 @@ static void book_tick(lv_timer_t *t) {
      * near the end, so any heuristic false-marks a paused book complete. The book stops cleanly at EOF
      * (Single mode); a re-tap simply resumes near the end. An explicit Restart/Mark-finished control is
      * the correct way to reset a completed book - future work.) */
-    /* Only trust a position reported AFTER this track's path change: a stale position frame from the
+    /* Only trust a position reported after this track's path change: a stale position frame from the
      * previous track must never be saved under this book (blocker #2). Wrap-safe signed compare so a
      * counter rollover can't flip the freshness test. */
-    if ((int32_t)(st.pos_seq - st.path_seq) <= 0) return;   /* not a position reported for THIS track yet -> wait */
+    if ((int32_t)(st.pos_seq - st.path_seq) <= 0) return;   /* not a position reported for this track yet -> wait */
     /* Loop/restart guard: in an isolated 1-item scope the book repeats itself at the end under some play
      * modes, and a physical next restarts it - either way the position jumps back toward 0. Saving that
-     * over the near-end bookmark would corrupt it. A big backward jump that is NOT a user seek means the
+     * over the near-end bookmark would corrupt it. A big backward jump that is not a user seek means the
      * instance restarted, so end the session and let the last in-range checkpoint stand. (35s > the max
      * smart-rewind of 30s, so a rewind never trips it.) A legitimate seek to chapter 0 is a user seek, so
      * it's guarded; the baseline must still track fresh zero positions or the next real position would
      * falsely look like a huge backward jump. */
     int seek_guarded = lv_tick_get() < g_sleep_seek_guard;
     if (!seek_guarded && g_book_last_pos >= 0 && st.position_ms < g_book_last_pos - 35000) {
-        g_book_ckpt_ok = 0;   /* this is a bookmark-PROTECTION cancel (loop/restart) - do NOT let the cancel-flush save the bad position */
+        g_book_ckpt_ok = 0;   /* this is a bookmark-PROTECTION cancel (loop/restart) - do not let the cancel-flush save the bad position */
         ui_cancel_book_resume();
         return;
     }
@@ -2334,7 +2334,7 @@ static void book_tick(lv_timer_t *t) {
     }
     if (!ui_is_playing()) return;                            /* paused (not EOF - that's handled before the freshness gate): don't refresh the bookmark timestamp, keeps idle time accurate for the reopen rewind */
     if ((int32_t)(now - g_book_last_save) < 10000) return;   /* throttle SD writes to ~10s */
-    /* v1 does NOT auto-mark completion: its ~3s window races the track-advance that ends the session
+    /* v1 does not auto-mark completion: its ~3s window races the track-advance that ends the session
      * and a UI stall can skip it, so a book simply resumes where it stopped (the user can seek back).
      * The COMPLETED column stays for a future explicit "mark finished" control - books.c already treats
      * completed as start-from-zero. */
@@ -2342,7 +2342,7 @@ static void book_tick(lv_timer_t *t) {
     g_book_last_save = now;
 }
 
-/* Search result tap: ALWAYS play in the all-songs scope. Search spans the whole
+/* Search result tap: always play in the all-songs scope. Search spans the whole
  * library and must not inherit a stale Library album/artist/genre drill context. */
 static int on_search_play(int id) {
     int pos = mdb_play_pos(id, 1, "");          /* lt=1 = full library */
@@ -2357,7 +2357,7 @@ void ui_set_workmode(int mode) {
      * GROUND TRUTH captured 2026-06-25 by strace'ing the stock UI's mq_timedsend
      * while tapping its play-mode control (see COMMAND_MAP.md). Stock cycles 5
      * modes 0..4: 0=Sequential, 1=Shuffle, 2=Repeat One, 3=Repeat All, 4=Single.
-     * (This replaces the WRONG 0657, which is the audio SOURCE switch and could
+     * (This replaces the wrong 0657, which is the audio SOURCE switch and could
      * wedge the device.) */
     if (mode < 0 || mode > 4) mode = 0;
     /* Persist here so cfg is the single source of truth: every play path that sets the
@@ -2404,7 +2404,7 @@ long ui_smart_rewind_ms(long idle_seconds) {
     return 30000;                            /* overnight+ -> a cold-start recap */
 }
 
-/* Arm end-of-chapter sleep for a specific book: pause when THAT book's position reaches target_ms. */
+/* Arm end-of-chapter sleep for a specific book: pause when that book's position reaches target_ms. */
 void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end) {
     g_sleep_ms = 0;
     g_sleep_eoc_lastpos = -1;
@@ -2477,7 +2477,7 @@ void app_launch(const char *exec) {
 }
 /* Live Vol-Up pin level; 1 = held. Same register map as the boot override (x2000 pinctrl, GPB PxPIN,
  * bit 13, active low) - the input layer is unusable here because the stock player grabs event0. */
-/* Mapped ONCE and kept: re-opening and re-mapping /dev/mem five times a second is pure waste. NULL if
+/* Mapped once and kept: re-opening and re-mapping /dev/mem five times a second is pure waste. NULL if
  * the mapping is unavailable, in which case the escape below is simply unavailable too (and says so). */
 static volatile uint32_t *gpio_gpb_pin(void) {
     static volatile uint32_t *pin = NULL;
@@ -2683,7 +2683,7 @@ static void ipc_connect_retry_cb(lv_timer_t *t) {
 }
 
 /* Periodic IPC health check: re-establish the /ui receive queue if it was ever
- * lost. Does NOT poll the player (a periodic 02020008 would bump seq every tick
+ * lost. Does not poll the player (a periodic 02020008 would bump seq every tick
  * and needlessly re-push the Now-Playing/backdrop surfaces). A player restart is
  * self-healed on the next real send instead (ipc_send_internal reopens /player). */
 static void ipc_health_cb(lv_timer_t *t) {
@@ -2900,7 +2900,7 @@ static void polls_set_paused(int paused) {
     if (!g_t_art) return;
     /* IMPORTANT: g_t_status (battery/wifi/BT, 3s) is DELIBERATELY left running at screen-off. Its
      * periodic fuel-gauge I2C read + timer wake is a keep-alive that prevents a device-level idle
-     * FREEZE: with NOTHING polling at full screen-off, the stock player's idle DAC power-down leaves
+     * FREEZE: with nothing polling at full screen-off, the stock player's idle DAC power-down leaves
      * the CS43131 (I2C bus 3) half-powered and a later transaction NOACKs, wedging the Ingenic I2C
      * controller and the whole SoC (device-verified 2026-08-26: stock never sleeps the screen and
      * never freezes; pausing this poll at screen-off is what introduced the freeze). Only the visual
@@ -2975,7 +2975,7 @@ int ui_run_bounded(char *const argv[], int timeout_ms) {
 /* ---- rim (circumference) scroll -------------------------------------------
  * Drag a finger around the screen EDGE to fly through long lists, like a crown.
  * State machine IDLE->CANDIDATE->OWNED:
- *  - press inside the rim band arms a CANDIDATE but does NOT consume (taps/normal
+ *  - press inside the rim band arms a CANDIDATE but does not consume (taps/normal
  *    centre scroll keep working; LVGL still owns the touch).
  *  - on move, commit to OWNED only when travel is mostly TANGENTIAL (around the
  *    rim) and exceeds a threshold -> this is what distinguishes a rim drag from
@@ -3243,11 +3243,11 @@ static void coldplug_log(const char *msg) {
     }
 }
 /* Is the mass-storage gadget exporting the card to a USB host (so the host owns /dev/mmcblk0 and a
- * device-side mount would dual-access-corrupt exFAT)? Reads the REAL gadget state, not our g_source_mode
+ * device-side mount would dual-access-corrupt exFAT)? Reads the real gadget state, not our g_source_mode
  * mirror - the player can enter a USB mode without going through ui_set_source_mode(). storage_demo is
- * NOT configured at boot (S99usbserial only builds the serial gadget); it appears only when a storage
- * session starts. The stock storage_config.sh sets the LUN backing file BEFORE binding the UDC and blanks
- * the UDC BEFORE clearing the LUN, so a blank UDC alone does NOT prove the card is free - we also check
+ * not configured at boot (S99usbserial only builds the serial gadget); it appears only when a storage
+ * session starts. The stock storage_config.sh sets the LUN backing file before binding the UDC and blanks
+ * the UDC BEFORE clearing the LUN, so a blank UDC alone does not prove the card is free - we also check
  * the LUN. Fail-CLOSED: node present but UDC unreadable -> assume exported. */
 static int sd_exported_to_host(void) {
     const char *udcp = "/sys/kernel/config/usb_gadget/storage_demo/UDC";
@@ -3271,7 +3271,7 @@ static int sd_exported_to_host(void) {
     }
     /* UDC blank/absent: the LUN backing file is authoritative during the blank-UDC transition windows.
      * The mass-storage function name is path-dependent (RE'd player builder: mass_storage.0; stock
-     * storage_config.sh: mass_storage.msg) -> check EVERY mass_storage.* function. A function directory
+     * storage_config.sh: mass_storage.msg) -> check every mass_storage.* function. A function directory
      * whose LUN file is missing/unreadable is a gadget mid-construction -> ambiguous -> exported. */
     errno = 0;
     DIR *d = opendir(fndir);
@@ -3297,7 +3297,7 @@ static int sd_exported_to_host(void) {
     return exported;
 }
 static int storage_media_local(void) {
-    /* The launch verdict gates EVERY admission path (sd_io_init's callback, sd_io_resume, storage_tick,
+    /* The launch verdict gates every admission path (sd_io_init's callback, sd_io_resume, storage_tick,
      * the play path) - not just the three startup calls. Until the current player's launch is confirmed
      * we must not read the card at all, because we cannot yet know the delete guard is in effect. */
     if (atomic_load(&g_launch_verdict) != 1) return 0;
@@ -3352,7 +3352,7 @@ static int uac_bound(void) {
     for (size_t i = 0; i < n; i++) if (b[i] > ' ') return 1;      /* non-blank UDC -> bound */
     return 0;
 }
-/* M17: detect the source mode from the REAL USB gadget state, not our intent mirror: Storage =
+/* detect the source mode from the REAL USB gadget state, not our intent mirror: Storage =
  * storage_demo exported, USB-DAC = uac_demo bound, else no USB gadget (Local; BT sink is
  * gadget-invisible so it reads as Local here). */
 int ui_detect_source_mode(void) {
@@ -3361,7 +3361,7 @@ int ui_detect_source_mode(void) {
     return 0;
 }
 /* May the V2.40 worker direct-mount the card RIGHT NOW? Checked (under g_sd_mode_mu) immediately before
- * EACH mount attempt: absolute cold-boot window (fail-closed on unreadable uptime) AND the card is not
+ * each mount attempt: absolute cold-boot window (fail-closed on unreadable uptime) AND the card is not
  * exported to a host. Re-evaluated per attempt so a slow first mount can't let a second begin outside the
  * window / after a host grabbed the card. The window matches coldplug_should_run()'s 150s worker-start
  * gate (a 45s cliff here starved first-boot mounts when the S97 install delay pushed mq_ui start past
@@ -3391,7 +3391,7 @@ static void *coldplug_thread(void *arg) {
      * (sd_exported_to_host) so we never touch the block device while a USB host owns it. */
     if (coldplug_mounted()) return NULL;            /* already mounted (player did it / warm restart) */
     coldplug_log("coldplug worker start");
-    /* Do NOTHING to the card until the player launcher has published its verdict. We start before the
+    /* Do nothing to the card until the player launcher has published its verdict. We start before the
      * player (fiio_init runs mq_ui, sleeps 2s, then the player), so acting on our own checks alone could
      * mount and read the card before the launcher has established whether the delete guard is actually in
      * effect. A failure verdict aborts the worker outright - including the synthetic insert event, which
@@ -3417,7 +3417,7 @@ static void *coldplug_thread(void *arg) {
      * delete; independently we must never create the ordering "event queued -> we direct-mount and read ->
      * event handled". So on direct-mount firmware the worker has two ONE-WAY phases: direct-mount attempts
      * first (no event); only if those fail does it fall back to the event, and once an event has been
-     * emitted it NEVER direct-mounts again (a still-queued event could arrive after a later mount). */
+     * emitted it never direct-mounts again (a still-queued event could arrive after a later mount). */
     int nudged = 0;
     for (int i = 0; i < 120; i++) {                  /* ~6 min cap (120 x 3s) covers the ~100s listener */
         if (coldplug_mounted()) {
@@ -3440,15 +3440,15 @@ static void *coldplug_thread(void *arg) {
                 }
             }
             else {                                 /* V2.40/V2.57: direct-mount phase (no event) */
-                /* Guard EACH mount attempt with sd_cold_mount_allowed() (absolute cold-boot window + not
+                /* Guard each mount attempt with sd_cold_mount_allowed() (absolute cold-boot window + not
                  * exported), re-evaluated per attempt so a slow exfat mount can't let the vfat fallback
                  * begin outside the window or after a host grabbed the card. The window keeps the safety
                  * argument on "early boot, no storage session yet" rather than the check-then-act race
                  * (the stock Storage transition doesn't take g_sd_mode_mu). */
                 mkdir("/tmp/sdcard", 0755);
-                /* M19: the stock player owns the USB gadget cross-process - g_sd_mode_mu cannot exclude
+                /* the stock player owns the USB gadget cross-process - g_sd_mode_mu cannot exclude
                  * it, so a mount can still race an export begun in the window after sd_exported_to_host().
-                 * Re-check the REAL gadget state AFTER a successful mount: if the card became host-exported,
+                 * Re-check the real gadget state after a successful mount: if the card became host-exported,
                  * unmount immediately (fail-closed) rather than dual-access; the one-shot then gives up. */
                 if (sd_cold_mount_allowed() && mount("/dev/mmcblk0p1", "/tmp/sdcard", "exfat", 0, NULL) == 0) {
                     if (sd_exported_to_host()) {
@@ -3507,7 +3507,7 @@ static int coldplug_should_run(void) {
         if (fscanf(u, "%lf", &up) != 1) up = -1.0;
         fclose(u);
     }
-    /* fail-closed: an unreadable/malformed uptime is NOT treated as a cold boot (0 would be fail-open,
+    /* fail-closed: an unreadable/malformed uptime is not treated as a cold boot (0 would be fail-open,
      * enabling the SD mount on a late restart where the card may be exported to a host). */
     if (up < 0.0 || up > 150.0) {
         coldplug_log("skip: uptime unreadable or late (not a verified cold boot)");
@@ -3641,7 +3641,7 @@ static int rmguard_write_fallback(void) {
 }
 /* Ensure an executable guard exists and PATH starts with its directory. Returns 1 if guarded, 0 if NO
  * guard could be established (caller decides the fail policy). Idempotent; safe to call from the UI and
- * from the launcher. Only mutates PATH of THIS process (and, for the launcher, the exec'd player). */
+ * from the launcher. Only mutates PATH of this process (and, for the launcher, the exec'd player). */
 static int rmguard_ensure(void) {
     const char *cur = getenv("PATH");
     if (!cur || !*cur) cur = "/bin:/sbin:/usr/bin:/usr/sbin";
@@ -3666,7 +3666,7 @@ static int player_config_absent_without_card(void) {
 }
 /* ---- launch outcome, published by the player launcher for the UI ------------------------------
  * On tmpfs, so its lifetime is exactly one boot and it can never carry a stale success into the next.
- * The UI treats "absent" and "unreadable" as NOT safe, so a launcher that never got to publish (crash,
+ * The UI treats "absent" and "unreadable" as not safe, so a launcher that never got to publish (crash,
  * deadline, read-only /tmp) keeps diskOS's own SD features off without ever delaying the player. */
 #ifndef LAUNCH_STATUS_PATH
 #define LAUNCH_STATUS_PATH "/tmp/.diskos_launch_status"
@@ -3678,7 +3678,7 @@ static int player_config_absent_without_card(void) {
 #define BOOT_LOG_PATH "/usr/data/diskos_boot.log"
 #endif
 #ifndef LAUNCH_DEADLINE_S
-#define LAUNCH_DEADLINE_S  20      /* hard cap on the WHOLE preparation path before we exec stock */
+#define LAUNCH_DEADLINE_S  20      /* hard cap on the whole preparation path before we exec stock */
 #endif
 
 /* Invalidate any record from an EARLIER player before we start preparing. Without this, player A's
@@ -3707,7 +3707,7 @@ static void launch_status_publish(int guard, int local) {
     close(fd);
     if (!ok || rename(tmp, LAUNCH_STATUS_PATH) != 0) unlink(tmp);
 }
-/* 1 = THIS player's launch was confirmed; 0 = it was reported unprotected/unconfirmed; -1 = not published
+/* 1 = this player's launch was confirmed; 0 = it was reported unprotected/unconfirmed; -1 = not published
  * yet, or published by a player that is no longer the one running.
  *
  * tmpfs gives the record a BOOT lifetime, which is not the same as a PLAYER-GENERATION lifetime: the
@@ -3790,9 +3790,9 @@ static int player_local_mode_confirmed(void) {
     if (run_bounded(a, 8000) != 0) return 0;
     return !sd_exported_to_host();
 }
-/* Normalise signal state before ANY exec. Three separate problems, all of which outlive the exec:
+/* Normalise signal state before any exec. Three separate problems, all of which outlive the exec:
  *  - a pending alarm is INHERITED, so our watchdog could fire inside the program we hand off to;
- *  - alarm(0) does not discard a signal that has ALREADY been generated, so we set SIG_IGN and unblock,
+ *  - alarm(0) does not discard a signal that has already been generated, so we set SIG_IGN and unblock,
  *    which discards it, before restoring the default;
  *  - SIG_IGN itself is inherited across exec, so the disposition must end at SIG_DFL, and the blocked
  *    mask must be cleared (a handler runs with its own signal blocked, so exec'ing from inside one
@@ -3807,7 +3807,7 @@ static void handoff_signal_reset(void) {
     sigprocmask(SIG_UNBLOCK, &s, NULL);   /* discards an already-generated SIGALRM */
     signal(SIGALRM, SIG_DFL);             /* SIG_IGN would survive the exec */
 }
-/* The ONE place that hands off to the stock player. Kills any preparation child first: a shell or
+/* The one place that hands off to the stock player. Kills any preparation child first: a shell or
  * sqlite left running would otherwise keep mutating state after stock has started. */
 static void exec_stock_player(void) {
     if (g_bounded_pgid > 0) kill(-(pid_t)g_bounded_pgid, SIGKILL);
@@ -3825,15 +3825,15 @@ static void launch_deadline_exec(int sig) {
     (void)sig;
     exec_stock_player();
 }
-/* HARD RULE (owner constraint, 2026-09-23): this must NEVER prevent the stock player from running.
- * diskOS may switch off its OWN features; it may not take away the user's player or their route back
+/* Hard rule: this must never prevent the stock player from running.
+ * diskOS may switch off its own features; it may not take away the user's player or their route back
  * to stock firmware. The earlier version ended in for(;;)pause() while keeping the name mq_player, so
  * the watchdog saw a live player and never respawned stock - a transient database lock could therefore
  * deny the device a player until it was reflashed, and it also broke the "Default UI = Stock" and
  * hold-Vol-Up recovery paths, which only redirect the UI and still route the PLAYER through us.
  *
  * Now: bounded attempts under an overall deadline, publish the outcome for the UI, always fall through
- * to the stock exec. An unprotected launch is NOT claimed to be safe - it is unprotected recovery, and
+ * to the stock exec. An unprotected launch is not claimed to be safe - it is unprotected recovery, and
  * the UI says so - but it is strictly the user's device to run. */
 static void player_launch_prepare(void) {
     launch_status_invalidate();            /* no earlier player's verdict may stand in for this one */
@@ -3863,7 +3863,7 @@ static void player_launch_prepare(void) {
     else if (!local) boot_note("launcher: local ownership unconfirmed - stock player launched; diskOS SD features held");
 }
 
-/* Start the SD-backed features (first-run scan, cover prewarm) ONLY once the player launcher has
+/* Start the SD-backed features (first-run scan, cover prewarm) only once the player launcher has
  * confirmed both the delete guard and local ownership. We run before the player, so our own checks
  * passing is not sufficient evidence that the launch was protected. A failure verdict, or no verdict
  * inside the window, holds diskOS's SD features for the boot; it never affects the player. */
@@ -3899,7 +3899,7 @@ static void sd_features_gate_cb(lv_timer_t *t) {
     g_sd_hold = 1;
     atomic_store(&g_sd_writable, 0);
     sd_io_hold();                                    /* no new leases */
-    /* Closing admission does NOT stop work already running: a scan holds ONE lease for its whole walk,
+    /* Closing admission does not stop work already running: a scan holds one lease for its whole walk,
      * and prewarm/fallback decoders are deliberately non-cancellable. Both have to be stopped explicitly
      * or they keep reading the card after we have declared it unsafe. */
     scanner_abort();
@@ -3937,7 +3937,7 @@ static int boot_select_is_diskos(const char *path) {
  * fiio_init's watchdog then sees no mq_ui and respawns the stock UI by its bare name. */
 static void boot_select_enforce(const char *path) {
     if (boot_select_is_diskos(path)) return;
-    handoff_signal_reset();                  /* exec KEEPS a pending timer AND a blocked mask -
+    handoff_signal_reset();                  /* exec keeps a pending timer AND a blocked mask -
                                               * neither may cross into the stock UI */
     char *sa[2];
     sa[0] = "mq_ui";
@@ -3985,7 +3985,7 @@ void ui_publish_art_surfaces(const track_state_t *st, int playing) {
  home_set_art_src(ui_current_thumb_src());
  home_set_backdrop(ui_current_backdrop_img());
  if (th_null()) null_art_changed();
- if (th_disco_family()) disco_art_changed();   /* fork: Disco's sharp cover + tinted backdrops */
+ if (th_disco_family()) disco_art_changed();   /* Disco's sharp cover + tinted backdrops */
  quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
  quicksettings_set_now_playing(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, playing);
  saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, ui_current_backdrop_src(), st->have_track ? st->path : NULL);
@@ -4009,7 +4009,7 @@ void ui_art_wake(void) {
     if (g_art_period > 120) art_period(120, 0);
 }
 
-/* fork: feedback for the back swipe. A dark bubble with a back chevron slides in from the left edge under the finger,
+/* feedback for the back swipe. A dark bubble with a back chevron slides in from the left edge under the finger,
  * following it; once the swipe has gone far enough to count it fills with the accent. Hidden on release. */
 static lv_obj_t *g_bh, *g_bh_lbl;
 static int g_hint_late;                                      /* the swipe has taken too long to count (700 ms) */
@@ -4100,7 +4100,7 @@ void ui_shortcuts_hint(int y, int dx) {
         lv_obj_set_style_transform_scale(g_sh, armed ? 272 : 256, 0);
     }
 }
-/* fork: the same feedback for the swipe up from the bottom edge (Home): a bubble with a home glyph rises with the finger
+/* the same feedback for the swipe up from the bottom edge (Home): a bubble with a home glyph rises with the finger
  * and fills with the accent once the swipe counts (twice the normal travel, as the gesture needs). */
 static lv_obj_t *g_hh, *g_hh_lbl;
 void ui_home_hint(int x, int dy) {
@@ -4181,7 +4181,7 @@ int main(int argc, char **argv) {
         int f = ds_fetch_entry(argc, argv);
         if (f >= 0) return f;
     }
-    /* fork: fiio_init starts us with stdin/stdout closed. Fill 0..2 with /dev/null first, so no descriptor opened later
+    /* fiio_init starts us with stdin/stdout closed. Fill 0..2 with /dev/null first, so no descriptor opened later
      * can land there and be overwritten when a helper child dup2()s its stdio (that broke every SD-card update). */
     for (int fd = 0; fd < 3; fd++) if (fcntl(fd, F_GETFD) < 0) {
         int n = open("/dev/null", O_RDWR);
@@ -4201,7 +4201,7 @@ int main(int argc, char **argv) {
         dup2(fileno(stdout), fileno(stderr));
         return boomshine_main(argc - 1, argv + 1);
     }
-    /* Arm the boot watchdog BEFORE anything else - in particular before the argv dispatch and the
+    /* Arm the boot watchdog before anything else - in particular before the argv dispatch and the
      * stock-UI selection below. Those read /usr/data and /dev/mem, so they can block; until now they
      * ran with no deadline at all, and a hang there took away the user's route to the stock firmware
      * with no recovery but a reflash. On timeout the handler _exit()s, fiio_init's `pgrep -x mq_ui`
@@ -4348,7 +4348,7 @@ int main(int argc, char **argv) {
           fflush(stderr);
       }
   }
-    /* SD guard: establish it NOW (before the player is launched 2s after us) so the launcher finds it. If no
+    /* SD guard: establish it now (before the player is launched 2s after us) so the launcher finds it. If no
      * guard can exist on this system, hold our SD activity: nothing of ours may keep the card busy. */
     if (!rmguard_ensure()) {
         g_sd_hold = 1;
@@ -4359,7 +4359,7 @@ int main(int argc, char **argv) {
      * strand dev access again: dropbear listens once wlan0 gets an address. Harmless
      * if /usr/data/sshd isn't present; start-ssh.sh no-ops if already running. */
     system("[ -x /usr/data/sshd/start-ssh.sh ] && /usr/data/sshd/start-ssh.sh >/dev/null 2>&1 &");
-    (void)fw_os_ver();  /* populate fwcaps' static cache on THIS (main) thread before coldplug_start()
+    (void)fw_os_ver();  /* populate fwcaps' static cache on this (main) thread before coldplug_start()
                          * creates the worker - pthread_create is a memory barrier, so the worker reads
                          * the already-initialised cache (no first-init data race between the threads). */
     storage_init();
@@ -4460,7 +4460,7 @@ int main(int argc, char **argv) {
     if (access("/usr/data/touch_off", 0) != 0) {
         g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, "/dev/input/event1");
         /* 2nd RAW fd on the same evdev (evdev fans events out to every open fd) - drained each loop
-         * purely to detect ANY touch for the screen-off wake, immune to LVGL's tap-coalescing. */
+         * purely to detect any touch for the screen-off wake, immune to LVGL's tap-coalescing. */
         g_touch_raw = open("/dev/input/event1", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (g_touch) {
             /* panel mounted 180deg, fb does reverse-copy -> invert both axes (or the stored Screen rotation's inverse) */
@@ -4499,7 +4499,7 @@ int main(int argc, char **argv) {
     screen_show(start);
     onboarding_start();
     if (!getenv("DISKOS_THEME_RELOAD")) splash_cover();   /* the boot splash comes later: until then Home stays hidden */
-    /* Force ONE full-screen repaint at startup. The framebuffer may still hold the stock
+    /* Force one full-screen repaint at startup. The framebuffer may still hold the stock
      * boot splash (switching stock->diskOS, or our own relaunch); the partial-render engine
      * only copies widget-dirty areas, so background regions would show stale splash pixels
      * until the next full transition. Invalidating the whole active screen marks the entire
@@ -4521,7 +4521,7 @@ int main(int argc, char **argv) {
     int cover_tap = 0;   /* press landed on the NP cover -> LVGL's cover click opens full-screen art (not a seek) */
     int shade_touch = 0; /* press began while the Shade was down: it owns the gesture, nothing beneath arms or hints */
     int fsart_touch = 0; /* press began while full-screen art was up -> LVGL's overlay click closes it; we only swallow */
-    int seek_touch = 0;  /* fork: press began on Disco Music's progress line / ring -> no swipe-left to Apps */
+    int seek_touch = 0;  /* press began on Disco Music's progress line / ring -> no swipe-left to Apps */
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
     playstate_t g_ps = { -1, 0 };
     int last_playing = -1;   /* play/pause inference (playstate.c, host-tested) */
@@ -4539,7 +4539,7 @@ int main(int argc, char **argv) {
     uint32_t lock_sent = 0;     /* Lock on Timeout: press sent, waiting for the player to lock (tick | 1, 0 = none) */
     unsigned last_vol_seq = 0;
     int last_volume = -1; /* first player report establishes a baseline, not user input */
-    /* Start the boot splash HERE - after all the blocking startup init (hwclock, bt_boot_restore,
+    /* Start the boot splash here - after all the blocking startup init (hwclock, bt_boot_restore,
      * IPC connect, etc.). Created earlier, its time-based animation would elapse during that
      * blocking init (the loop isn't ticking yet) and get skipped. Here it animates cleanly in the
      * loop from t=0. It's on lv_layer_top so it covers whatever's already drawn, then reveals it. */
@@ -4553,7 +4553,7 @@ int main(int argc, char **argv) {
     else splash_start();
     /* Init is complete. Force the FIRST FRAME to actually paint (lv_refr_now flushes
      * synchronously on this fb), then disarm the boot watchdog - a painted frame, not
-     * merely "lv_timer_handler returned", is what proves we're alive. Log BEFORE
+     * merely "lv_timer_handler returned", is what proves we're alive. Log before
      * disarming (a blocked write must never leave us alive-but-disarmed), and mask
      * SIGALRM across alarm(0) so an already-pending timer can't fire after we disarm. */
     lv_refr_now(NULL);
@@ -4583,7 +4583,7 @@ int main(int argc, char **argv) {
              * and a stale book-path in the reconnected state could keep book_tick treating it as playing,
              * which suppresses the local re-init (localplayer_workmode_cb bails under an active book) and wedges.
              * END the session WITHOUT flushing: the reconnected state can carry the restarted player's
-             * shallow replay position (a valid path + fresh seq, but from the NEW instance), and saving that
+             * shallow replay position (a valid path + fresh seq, but from the new instance), and saving that
              * would clobber a deep bookmark. So force g_book_ckpt_ok=0 before the cancel - BOOK_PROGRESS
              * keeps whatever was last durably saved (normal ~10s checkpoints, and a deliberate seek is saved
              * immediately by ui_book_user_seeked). The resume-aware adoption then restores from that saved
@@ -4599,13 +4599,13 @@ int main(int argc, char **argv) {
             ui_route_forget("player restarted");   /* with its codec switch, hold and guard (one place does it all) */
             bt_notify_player_restart();
             ui_reapply_audio();           /* re-send managed audio config (DRE/filter/etc.); the v2.40 local-init
-                                           * is NOT here - it's sent from the play path when the player is ready. */
+                                           * is not here - it's sent from the play path when the player is ready. */
         }
         if (g_settle_armed) (void)ui_player_settling();   /* service the settle expiry every loop so a dormant armed flag can never wrap (~24.9d) into a false "settling" */
         ipc_get_state(&st);
         wifi_supervise();   /* keep wpa_supplicant alive when Wi-Fi should be on (auto-reconnect) */
         /* NOTE: the MAIN LOOP never re-sends audio settings per-tick. Managed settings are (re)applied
-         * only by ui_reapply_audio() on a CONFIRMED player reconnect (the ipc_take_reconnected() gate
+         * only by ui_reapply_audio() on a confirmed player reconnect (the ipc_take_reconnected() gate
          * above) and by the live apply_* handlers on a user change. Sending 0666 (output route) to an
          * IDLE, freshly-booted player re-inits its path and wedges it (g_fiio_local null) - which is
          * exactly why the v2.40 Local-init in ui_reapply_audio() rides on the reconnect (the player is
@@ -4613,7 +4613,7 @@ int main(int argc, char **argv) {
          * the player recreates /ui after we start (main.c ~L590 note), so that reconnect reliably fires.
          * Volume persistence relies on the player's shutdown-save. */
         /* VOLUME MEMORY: handled NATIVELY by the player, which saves SYSCONFIG.VOLUME on real
-         * shutdown and restores it on boot. diskOS does NOT restore/save volume - an earlier
+         * shutdown and restores it on boot. diskOS does not restore/save volume - an earlier
          * attempt to infer it from a714 frames could corrupt cfg under a lossy/backlogged /ui
          * (no ack to correlate our restore's echo). The "boots at 0" seen in dev was our
          * `reboot`s skipping the player's shutdown-save, not a real power-off. VERIFY on device:
@@ -4680,15 +4680,15 @@ int main(int argc, char **argv) {
         ui_history_tick(&st);
         /* when the backlight is off (deep idle) nothing is visible - skip the whole
          * UI refresh; it catches up on wake (last/ last_playing stay stale). */
-        /* clear a pending play on a REAL track change (different path) OR a restart of
-         * the SAME track (position jumped backwards >1.5s - covers replaying the current
-         * track, which keeps the same path). NOT on st.seq, which a1 frames from the old
+        /* clear a pending play on a real track change (different path) OR a restart of
+         * the same track (position jumped backwards >1.5s - covers replaying the current
+         * track, which keeps the same path). Not on st.seq, which a1 frames from the old
          * still-streaming track also bump (would clear prematurely). */
         /* Confirm: the pending-clear acknowledges playback so "Starting..." / the 12 s "Couldn't start" timeout stop.
          * Tracks of one CUE/ISO file share a path, so a title or a2 pos_id change also counts. */
         if (g_play_pending && st.have_track &&
            (strcmp(st.path, g_play_initpath) != 0 ||
-            (st.title[0] && strcmp(st.title, g_play_inittitle) != 0) ||        /* another track of one CUE/ISO file (an empty title is NOT a change) */
+            (st.title[0] && strcmp(st.title, g_play_inittitle) != 0) ||        /* another track of one CUE/ISO file (an empty title is not a change) */
             (g_play_initposid > 0 && st.pos_id > 0 && st.pos_id != g_play_initposid) ||
             st.position_ms + 1500 < g_play_initpos)) {
             g_play_pending = 0;
@@ -4725,7 +4725,7 @@ int main(int argc, char **argv) {
                                  st.have_track ? st.artist : NULL,
                                  ui_current_accent(), playing);
             /* The art + backdrop surfaces only change on a TRACK change (or when a decode completes -
-             * re-pushed below), NOT on every position tick. Re-setting the 360px backdrop image each
+             * re-pushed below), not on every position tick. Re-setting the 360px backdrop image each
              * second re-invalidated the whole screen and defeated partial rendering. Track identity is
              * "" when nothing is playing (so stopping clears the art). */
             const char *idnow = st.have_track ? st.path : "";
@@ -4737,9 +4737,9 @@ int main(int argc, char **argv) {
             /* Song Info's file/DB probes are deferred until the page is visible. */
             npmenu_set(st.have_track ? &st : NULL, playing, ui_current_thumb_src());
         }
-        /* album art decodes off-thread now, so it usually lands AFTER the seq-gated
+        /* album art decodes off-thread now, so it usually lands after the seq-gated
          * push above - re-push the art-dependent surfaces when a decode completes.
-         * Test bl_state FIRST so the one-shot flag is NOT consumed while the screen is
+         * Test bl_state first so the one-shot flag is not consumed while the screen is
          * off (bl_state==2): it stays set and is applied on wake, else art goes stale. */
         if (bl_state != 2 && ui_take_art_applied()) {
             ui_publish_art_surfaces(&st, playing);
@@ -4870,12 +4870,12 @@ int main(int argc, char **argv) {
                                || (screen_current() == SCR_EQ_EDITOR && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
                                || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's marker */
                     seek_touch = dhome_owns_point(p.x, p.y) || simple_owns_point(p.x, p.y);
-                    if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* fork: Disco Music's seek line / ring (no swipe to Apps) */
+                    if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
                     if (fsart_touch || sleep_touch || shade_touch) {
                         /* a modal overlay is up -> LVGL handles it; arm no ring seek / rim scroll here */
                     } else if (screen_current() == SCR_NOWPLAYING) {
                         /* A press within the album-cover square (centre 180,116; ~148px) is a
-                         * candidate to open full-screen art - DON'T arm a seek there, so the tap
+                         * candidate to open full-screen art - don't arm a seek there, so the tap
                          * can't be eaten by the ring (LVGL's cover click opens it). Presses
                          * elsewhere on NP drive the seek. */
                         if (ui_np_cover_hit(sx, sy)) cover_tap = 1;   /* wherever the theme put the cover */
@@ -4902,13 +4902,13 @@ int main(int argc, char **argv) {
                 g_hint_late = lv_tick_elaps(sms) >= 700;   /* the bubble only fills while the swipe would still count */
                 if (!woke && !fsart_touch && !shade_touch && BACK_EDGE(sx) && screen_current() != SCR_NOWPLAYING && screen_current() != SCR_SAVER && !sleep_touch && SIDE_DX(p.x - sx) > 0
                    && !screen_back_leads_nowhere()                       /* no arrow where Back can't go anywhere */
-                   && abs(p.x - sx) > 2 * abs(p.y - sy)) ui_back_hint(p.y, SIDE_DX(p.x - sx));   /* fork: back-swipe feedback */
+                   && abs(p.x - sx) > 2 * abs(p.y - sy)) ui_back_hint(p.y, SIDE_DX(p.x - sx));   /* back-swipe feedback */
                 else ui_back_hint(0, 0);
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
                    && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);
                 if (!woke && !fsart_touch && !shade_touch && sy > 320 && screen_current() != SCR_HOME && screen_current() != SCR_QUICK && screen_current() != SCR_SAVER && (screen_current() != SCR_NOWPLAYING || th_zune()) && !sleep_touch
-                   && sy - p.y > 0 && abs(p.y - sy) > 2 * abs(p.x - sx)) ui_home_hint(p.x, sy - p.y);   /* fork: home-swipe feedback */
+                   && sy - p.y > 0 && abs(p.y - sy) > 2 * abs(p.x - sx)) ui_home_hint(p.x, sy - p.y);   /* home-swipe feedback */
                 else ui_home_hint(0, 0);
                 if (shade_touch) { /* the Shade's own swipes are classified on release */
                 }
@@ -4922,7 +4922,7 @@ int main(int argc, char **argv) {
                 ui_shortcuts_hint(0, 0);
                 /* The evdev driver can fuse the final movement into the release frame, so the last PRESSED
                  * sample (lastx/lasty) may lag the true lift point. Fold the release coordinates in (bounds-
-                 * guarded against a garbage frame) BEFORE classifying, so a fast flick can't read as a small
+                 * guarded against a garbage frame) before classifying, so a fast flick can't read as a small
                  * tap and open/play an album (cover flow) or misfire a seek/swipe. */
                 if (p.x >= 0 && p.x < 360 && p.y >= 0 && p.y < 360) {
                     lastx = p.x;
@@ -4948,7 +4948,7 @@ int main(int argc, char **argv) {
                      * Swallow (never open/close/seek/nav) when the overlay is up / the press began
                      * on it (fsart_touch), or when this is a genuine TAP that began on the cover
                      * (cover_tap + small travel) - LVGL's cover click opens that one. A SWIPE that
-                     * merely started on the cover is NOT LVGL's (its cover click ignores slides), so
+                     * merely started on the cover is not LVGL's (its cover click ignores slides), so
                      * it must still fall through to nav (back/hub). Order-independent: only LVGL
                      * mutates fsart state, so there's no open/close race. */
                     int cover_tap_gesture = cover_tap && adx < 20 && ady < 20;
@@ -4978,7 +4978,7 @@ int main(int argc, char **argv) {
                         screen_back();                       /* swipe up closes quick settings */
                     } else if (cur != SCR_HOME && cur != SCR_SAVER && (cur != SCR_NOWPLAYING || th_classic()) && sy > 320 &&
                               vert && dy < 0 && ady >= g_swipe_thresh*2 && dt < 700) {
-                        /* fork: swipe UP from the bottom edge = go Home. Mirrors the top-edge pull-down.
+                        /* swipe UP from the bottom edge = go Home. Mirrors the top-edge pull-down.
                          * Starts below y=320 and needs twice the normal travel so it can't be confused
                          * with a list flick; Now Playing keeps its own gestures (seek ring). */
                         screen_show(SCR_HOME);
@@ -5063,7 +5063,7 @@ int main(int argc, char **argv) {
         case PW_SLEEP_WAIT:
             break;
         }
-        /* end-of-chapter sleep: pause once THIS book reaches the target position; disarm if the track
+        /* end-of-chapter sleep: pause once this book reaches the target position; disarm if the track
          * changed (the target is a position in a specific book, meaningless against another track). */
         if (g_sleep_eoc >= 0) {
             track_state_t sst;
@@ -5074,7 +5074,7 @@ int main(int argc, char **argv) {
                  * target (a last chapter, or a chapterless book, ends at the file end which may never be
                  * reported as a position) -> fulfil the sleep by pausing the track it rolled into. A path
                  * change is an unambiguous completion signal, so it overrides the post-seek guard. If the
-                 * last position was NOT near the target, the user navigated away -> just disarm. */
+                 * last position was not near the target, the user navigated away -> just disarm. */
                 int completed = (g_sleep_eoc_atend && g_sleep_eoc_lastpos >= 0 && g_sleep_eoc_lastpos >= g_sleep_eoc - 8000);
                 if (completed && playing && ipc_send_cmd("0201000C0000") != 0) {
                     /* pause send failed -> keep armed, retry next loop (path still differs) */
@@ -5098,7 +5098,7 @@ int main(int argc, char **argv) {
         /* PW-10: the player owns the power button (event0) and blanks the screen by writing
          * brightness=0 while leaving bl_power=0 (FB_BLANK_UNBLANK) - the panel is black but the LED
          * rail is still powered (device-measured 2026-09-02: power-off -> br 6->0, bl_power stays 0).
-         * diskOS never writes brightness=0 itself (ui_backlight(0) writes ONLY bl_power=4), so
+         * diskOS never writes brightness=0 itself (ui_backlight(0) writes only bl_power=4), so
          * brightness==0 is unambiguously a player-side blank, whatever bl_power reads. Catch it on a slow poll,
          * fully power the rail down (bl_power=4) and sync bl_state=2 so only a touch wakes. When the
          * player raises brightness again (a second power press), bring the panel back to match. */
@@ -5145,7 +5145,7 @@ int main(int argc, char **argv) {
             }
         }
 
-        {   /* fork: the power key held - the player owns the key and starts its own shutdown, so show the themed
+        {   /* the power key held - the player owns the key and starts its own shutdown, so show the themed
              * screen while that runs. The level is read from the GPIO pin (X2000 GPE bit 31, active low) because the
              * input layer never delivers this key to us. Released early and still running 3.5 s later: a false
              * alarm, the screen goes away. Hold time: cfg "pwr_hold_ms" (default 5000, the player's own 5 s hold). */
@@ -5217,7 +5217,7 @@ int main(int argc, char **argv) {
         int screenoff_extra = (oi >= 0 && oi < 5) ? TMAP[oi] : 120;
         /* Never sleep while the on-screen keyboard is open: it owns all touch, so a
          * dimmed/off saver couldn't be woken mid-typing (e.g. entering a Wi-Fi password). */
-        /* Screen-off/dim wake on RAW touch: drain the raw evdev fd; ANY event means a finger touched,
+        /* Screen-off/dim wake on RAW touch: drain the raw evdev fd; any event means a finger touched,
          * so we wake even when LVGL coalesced the whole tap into a no-press-edge RELEASED (the reason
          * a dark panel needed many taps to wake). Drained every loop (even awake) so it never backs
          * up; only acts when the panel is dimmed/off (bl_state != 0). */
@@ -5263,7 +5263,7 @@ int main(int argc, char **argv) {
              * neither powers off. */
             int busy = playing || ma_playing() || discshelf_busy() || ui_get_source_mode() != 0 || usage_charging() || usage_plugged_in() == 1;
             power_tick(last_activity, busy);
-        }   /* Sendspin: AirPlay playback the player may not report */   /* AFTER all input is consumed (a pending touch must win the race): SD-safe shutdown, diskOS idle power-off, temperature notice */
+        }   /* Sendspin: AirPlay playback the player may not report */   /* After all input is consumed (a pending touch must win the race): SD-safe shutdown, diskOS idle power-off, temperature notice */
         int in_saver = (screen_current() == SCR_SAVER);
         /* a manual Sleep request ends the moment the panel is woken (we leave SCR_SAVER) */
         if (g_manual_sleep && !in_saver) g_manual_sleep = 0;
@@ -5282,7 +5282,7 @@ int main(int argc, char **argv) {
             int past_dim = (saver_timeout > 0 && idle > (uint32_t)saver_timeout*1000);
             /* auto-enter only in timeout mode AND only when the saver is appropriate now (art
              * savers need playback). The Sleep tile already opened SCR_SAVER (manual).
-             * Gate on bl_state==0: enter ONLY from the fully-lit state. Once dimmed (1) or off (2)
+             * Gate on bl_state==0: enter only from the fully-lit state. Once dimmed (1) or off (2)
              * we never (re-)enter - after full-off we deliberately LEAVE the saver (below), and
              * re-entering each loop would churn screen_show and revive saver animation behind a
              * dark panel. */
@@ -5316,7 +5316,7 @@ int main(int argc, char **argv) {
                    && read_int_file("/sys/class/backlight/backlight/brightness") > 0 && player_power_press() == 0)
                     lock_sent = lv_tick_get() | 1;
                 /* screen fully off -> STOP the screensaver. Leaving SCR_SAVER: (a) satisfies "the
-                 * saver stops when the screen turns off"; (b) pops back to the screen shown BEFORE
+                 * saver stops when the screen turns off"; (b) pops back to the screen shown before
                  * the saver, so a later wake lands there, not on the saver; (c) makes saver_anim_cb
                  * a no-op (it self-gates on screen_current()==SCR_SAVER) so the analog seconds hand
                  * stops. SAVER transitions are instant (no slide) - one cheap repaint behind a dark
@@ -5371,7 +5371,7 @@ int main(int argc, char **argv) {
         if (bl_state == 2) {
             /* deep idle (panel off): sleep ~5x/s REGARDLESS of any running animation. Nothing is
              * visible, so a stray infinite anim (e.g. a Wi-Fi/BT scan glyph left spinning, or the
-             * saver's own motion) must NOT drop us to the 5ms 'busy' cap and spin the CPU at 200Hz -
+             * saver's own motion) must not drop us to the 5ms 'busy' cap and spin the CPU at 200Hz -
              * that was the real reason "screen off" wasn't saving power. Wake stays reliable because
              * the raw evdev fd (drained every loop, above) holds a real finger-press in its kernel
              * queue across the 200ms sleep; we no longer rely on catching an LVGL press-edge. */

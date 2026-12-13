@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* Over-the-air diskOS UI updates, core (no LVGL; host-tested). Contract: update-system/OTA_CONTRACT.md.
  * Flow: releases/latest -> tag + "are the six bundle assets listed" -> wget each file into <updates>/incoming (bounded,
- * cancellable, stall-guarded) -> the read-only rootfs verifier (the same sh file boot runs) -> fsync -> ONE atomic
+ * cancellable, stall-guarded) -> the read-only rootfs verifier (the same sh file boot runs) -> fsync -> one atomic
  * rename(incoming, pending). Nothing here installs a binary or touches /usr/data/mq_ui. */
 #include <spawn.h>
 #include <signal.h>
@@ -242,7 +242,7 @@ static int run_capture(char *const argv[], int use_path, int merge_err, char *bu
     *capped = 0;
     if (cap) buf[0] = 0;
     /* both ends close-on-exec: a helper started by another thread meanwhile must not inherit the write end (the read
-     * below would then wait for THAT process to end). The child's own copy is made by dup2, which clears the flag. */
+     * below would then wait for that process to end). The child's own copy is made by dup2, which clears the flag. */
     if (pipe2(pfd, O_CLOEXEC) != 0) {
         snprintf(buf, cap, "pipe failed (errno %d)", errno);
         return RC_NOSTART;
@@ -694,7 +694,7 @@ int ota_stage(const ota_paths_t *p, const char *running, const char *tag, ota_pr
     else rm_at(ufd, "pending.old", 0);
     rm_at(ufd, "incoming", 0);
     if (mkdirat(ufd, "incoming", 0700) != 0) return fin(ufd, -1, OTA_E_IO);
-    ifd = fd_hi(openat(ufd, "incoming", O_RDONLY | O_DIRECTORY | O_NOFOLLOW));        /* NOT close-on-exec: wget/the verifier reach it as /proc/self/fd/N */
+    ifd = fd_hi(openat(ufd, "incoming", O_RDONLY | O_DIRECTORY | O_NOFOLLOW));        /* Not close-on-exec: wget/the verifier reach it as /proc/self/fd/N */
     if (ifd < 0) return fin(ufd, -1, OTA_E_IO);
     char ipath[48];
     snprintf(ipath, sizeof ipath, "/proc/self/fd/%d", ifd);
@@ -703,7 +703,7 @@ int ota_stage(const ota_paths_t *p, const char *running, const char *tag, ota_pr
     for (int i = 0; i < OTA_NFILES; i++) {
         long long cap = OTA_FILES[i].cap;
         if (i == OTA_UI_IDX) {
-            char mt[8192 + 1], sz[16];                                         /* the manifest is downloaded but NOT trusted yet: size only bounds work */
+            char mt[8192 + 1], sz[16];                                         /* the manifest is downloaded but not trusted yet: size only bounds work */
             if (read_at(ifd, OTA_FILES[OTA_MANIFEST_IDX].local, mt, sizeof mt) < 0 || sys_kv(mt, "size", sz, sizeof sz) != 0 || !all_digits(sz, 9)) return fin(ufd, ifd, OTA_E_BAD);
             ui_size = atoll(sz);
             if (ui_size <= 0 || ui_size > OTA_MAX_UI) return fin(ufd, ifd, OTA_E_BAD);
@@ -721,7 +721,7 @@ int ota_stage(const ota_paths_t *p, const char *running, const char *tag, ota_pr
         if (fstatat(ifd, OTA_FILES[i].local, &sb, AT_SYMLINK_NOFOLLOW) == 0) base += (long long)sb.st_size;
     }
 
-    /* verify BEFORE staging, with the RO root key and floors */
+    /* verify before staging, with the RO root key and floors */
     atomic_store(&pg->phase, 2);
     if (atomic_load(&pg->cancel)) return fin(ufd, ifd, OTA_E_CANCEL);
     char ui[80], out[512];
@@ -737,7 +737,7 @@ int ota_stage(const ota_paths_t *p, const char *running, const char *tag, ota_pr
     char ver[40], ep[16];
     if (strncmp(out, "OK ", 3) != 0 || tok(out, "version", ver, sizeof ver) != 0 || tok(out, "epoch", ep, sizeof ep) != 0 || !all_digits(ep, 18)) return fin(ufd, ifd, OTA_E_BAD);
     if (ota_ver_parse(ver, 0, tv) != 0) return fin(ufd, ifd, OTA_E_BAD);                  /* signed version must be strict N.N.N too */
-    if (ota_ver_cmp(running, 0, ver, 0) != -1) return fin(ufd, ifd, OTA_E_OLDER);         /* a validly signed OLD bundle replayed under a new tag */
+    if (ota_ver_cmp(running, 0, ver, 0) != -1) return fin(ufd, ifd, OTA_E_OLDER);         /* a validly signed old bundle replayed under a new tag */
     if (ota_ver_cmp(tag, 1, ver, 0) != 0) return fin(ufd, ifd, OTA_E_BAD);                /* signed version must be the release's */
 
     /* commit: ready last, fsync everything (errors are failures), keep the old pending until the new one is durable */
@@ -857,7 +857,7 @@ int ota_stage_dir(const ota_paths_t *p, const char *src, ota_prog_t *pg) {
     else rm_at(ufd, "pending.old", 0);
     rm_at(ufd, "incoming", 0);
     if (mkdirat(ufd, "incoming", 0700) != 0) return fin(ufd, -1, OTA_E_IO);
-    ifd = fd_hi(openat(ufd, "incoming", O_RDONLY | O_DIRECTORY | O_NOFOLLOW));        /* NOT close-on-exec: the verifier reaches it as /proc/self/fd/N */
+    ifd = fd_hi(openat(ufd, "incoming", O_RDONLY | O_DIRECTORY | O_NOFOLLOW));        /* Not close-on-exec: the verifier reaches it as /proc/self/fd/N */
     if (ifd < 0) return fin(ufd, -1, OTA_E_IO);
     char ipath[48];
     snprintf(ipath, sizeof ipath, "/proc/self/fd/%d", ifd);

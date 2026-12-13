@@ -306,7 +306,7 @@ static void open_menu(const char *title, const int *acts, int n) {
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
     const lv_font_t *tf = th_braun2() ? br_font(16, 1) : ui_font_cjk(18);   /* Braun 2.0: Inter, international fallback kept */
     lv_obj_set_style_text_font(t, tf, 0);
-    lv_obj_set_height(t, lv_font_get_line_height(tf));     /* fork: one line + "...", never wraps into the orbit */
+    lv_obj_set_height(t, lv_font_get_line_height(tf));     /* one line + "...", never wraps into the orbit */
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 10);
     if (g_song_ring) lv_obj_add_flag(t, LV_OBJ_FLAG_HIDDEN);   /* the wider ring reaches the top: the cover says which song */

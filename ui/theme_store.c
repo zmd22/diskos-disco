@@ -330,7 +330,7 @@ int theme_model_load(const char *path, theme_model_t *m, char *err, int errcap) 
     return r;
 }
 
-/* write `data` to `path` atomically: open the directory first (so a missing directory fails BEFORE any change),
+/* write `data` to `path` atomically: open the directory first (so a missing directory fails before any change),
  * exclusive new temp file next to it, fsync, rename, fsync the directory. -1 = nothing changed; -4 = renamed into place
  * but the directory sync failed. */
 static int atomic_write(const char *path, const char *data, int len) {

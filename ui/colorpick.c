@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <math.h>
 
-/* Accent colour picker: choose "Album Art" (dynamic) or ANY fixed colour via
+/* Accent colour picker: choose "Album Art" (dynamic) or any fixed colour via
  * Hue/Saturation/Brightness sliders with a live preview. Writes cfg accent_mode
  * (0=dynamic,1=static) + accent_color (0xRRGGBB as a decimal int) and applies live
  * through ui_set_accent_config(). */

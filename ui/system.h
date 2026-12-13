@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* System rows S21-S27: About device, "Update from SD Card" (information only), "check for diskOS updates", diskOS
+/* System rows: About device, "Update from SD Card" (information only), "check for diskOS updates", diskOS
  * settings reset. diskOS never starts a firmware update: stock's local update (mq_player udisk_upgrade 0x42b6a4:
  * unzip <mount>/SNOWSKY_DISC_update_images, then /etc/ota_bin/network_main_os_update_recovery.sh) replaces the whole
  * rootfs including diskOS, so the row only finds the zip, shows its version and explains the way to install it

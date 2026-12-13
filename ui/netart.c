@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* Online album art (stock V2.57 "Online cover", 064b - internal RE notes).
  *
- * Stock's player fetches a cover from the iTunes Search API on EVERY track change (even one with its own cover),
+ * Stock's player fetches a cover from the iTunes Search API on every track change (even one with its own cover),
  * decodes and resizes it inside the player process while music plays, overwrites the current cover file and keeps
  * nothing. diskOS does the same search itself instead, so the player is never involved:
  *  - only for a song whose own cover (embedded or a cover file beside it) is missing - the art worker says so;

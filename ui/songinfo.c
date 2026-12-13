@@ -96,7 +96,7 @@ static void si_fmt_size(char *o, size_t n, long long b) {
     }
 }
 /* The Format row. Container from the extension (an m4a may hold AAC or ALAC and the extension can't say which, so it is
- * shown as the honest container name). DSD gets its rate class: "DSD64" = 2.8224 MHz, x2 per step; the hz comes from the
+ * shown as the container name). DSD gets its rate class: "DSD64" = 2.8224 MHz, x2 per step; the hz comes from the
  * file when it was read, else from the player's rate (which may be the 16x smaller DoP carrier rate). */
 static void si_fmt_format(char *o, size_t n, const char *path, int is_dsd, int dsd_hz, int player_hz) {
     if (is_dsd) {
@@ -520,7 +520,7 @@ void songinfo_create(lv_obj_t *root)
         lv_obj_set_pos(list, 46, 150);
         lv_obj_set_size(list, 268, 154);
         lv_obj_set_style_pad_row(list, 0, 0);
-        autotag_button(root, 308);   /* 3.2.0 */
+        autotag_button(root, 308);
         for (int i = 0; i < F_COUNT; i++) {
             lv_obj_set_width(g_cell[i], 268);
             lv_obj_set_style_pad_ver(g_cell[i], 7, 0);

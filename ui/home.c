@@ -11,7 +11,7 @@ void bhome_set_clock(const char *t, const char *s);
 void bhome_set_weather(const char *s);
 void bhome_set_status(int batt, int charging, int wifi, int bt);
 void bhome_set_now_playing(const char *title, const char *artist, bool playing);
-/* fork: the Zune theme's Home (zune_home.c) */
+/* the Zune theme's Home (zune_home.c) */
 void zhome_set_clock(const char *t, const char *s);
 void zhome_set_weather(const char *s);
 void zhome_set_status(int batt, int charging, int wifi, int bt);
@@ -463,7 +463,7 @@ void home_set_status(int batt, int charging, int wifi, int bt)
     }
 }
 
-static lv_obj_t *g_hb_lib, *g_hb_srch;   /* fork: Library / Search, recoloured with the album */
+static lv_obj_t *g_hb_lib, *g_hb_srch;   /* Library / Search, recoloured with the album */
 void home_set_now_playing(const char *title, const char *artist,
                           lv_color_t accent, bool playing)
 {
@@ -489,7 +489,7 @@ void home_set_now_playing(const char *title, const char *artist,
     }
     g_accent = accent;
     ring_button_style(g_hb_lib);
-    ring_button_style(g_hb_srch);   /* fork: the buttons follow the album colour */
+    ring_button_style(g_hb_srch);   /* the buttons follow the album colour */
 
     if (g_np_title) {
         const char *nt = title ? title : "Not Playing";
@@ -591,7 +591,7 @@ static void settle_cb(lv_timer_t *t) {
     if (g_np_title) lv_label_set_long_mode(g_np_title, LV_LABEL_LONG_CLIP);
     lv_timer_pause(g_settle);
 }
-/* Home's bottom row: Library and Search are 56 px circles, play/pause a 68 px box; all three share ONE top
+/* Home's bottom row: Library and Search are 56 px circles, play/pause a 68 px box; all three share one top
  * edge (HB_TOP), so the smaller buttons hang from the play button's top, not from its middle. */
 #define HB_TOP  276
 #define HB_SIDE 56
@@ -625,7 +625,7 @@ void home_create(lv_obj_t *root)
     if (th_disco_family()) {
         dhome_create(root);
         return;
-    }   /* fork: Disco's Music screen (disco_home.c) */
+    }   /* Disco's Music screen (disco_home.c) */
     if (th_ringlike()) lv_obj_add_flag(root, LV_OBJ_FLAG_USER_2);
     if (theme_kit()->home_build) {
         theme_kit()->home_build(root);

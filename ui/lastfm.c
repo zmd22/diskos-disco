@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* Last.fm scrobbling for diskOS.
  *
- * Per-user provisioning: the api_key + shared secret are NOT baked into the binary -
+ * Per-user provisioning: the api_key + shared secret are not baked into the binary -
  * each user creates their own Last.fm app and provisions their credentials on-device
  * (via the setup web server), stored in config. So nothing sensitive ships.
  *
@@ -16,7 +16,7 @@
  *   [ui]         Settings screen + QR, consumed on the LVGL main thread
  *
  * VERIFIED ON-DEVICE before writing: GNU Wget 1.20.3; HTTPS to ws.audioscrobbler.com
- * works (GET+POST); --post-file=- does NOT read stdin (GNU limitation) but
+ * works (GET+POST); --post-file=- does not read stdin (GNU limitation) but
  * --post-file=/proc/self/fd/N works; /tmp is tmpfs; kernel 4.4.94 has memfd_create.
  */
 #ifndef _GNU_SOURCE
@@ -139,7 +139,7 @@ static int lfm_signed_form(const lfm_param_t *base, size_t n, const char *secret
     lfm_param_t all[26];
     if (n) memcpy(all, base, n*sizeof *all);
     all[n].key = "api_sig";
-    all[n].value = sig;            /* appended AFTER sig computed (excluded from it) */
+    all[n].value = sig;            /* appended after sig computed (excluded from it) */
     all[n+1].key = "format";
     all[n+1].value = "json";
     size_t total = n+2;
@@ -539,7 +539,7 @@ static int lfm_parse_response(const char *json, size_t len, lfm_api_response_t *
     }
     /* scrobble ack? A real track.scrobble reply has a top-level "scrobbles" object (accepted OR
      * ignored - either way Last.fm processed it, so the queue entry is done). Its ABSENCE means we
-     * must NOT treat the reply as a scrobble success (e.g. an HTTP-error "{}" body via
+     * must not treat the reply as a scrobble success (e.g. an HTTP-error "{}" body via
      * --content-on-error would otherwise pop a still-unsent scrobble). */
     {
         int spi = lfm_object_get(json, len, tk, nt, 0, "scrobbles");
@@ -615,7 +615,7 @@ typedef struct {
     lfm_api_response_t api;
 } lfm_result_t;
 
-/* worker/result handoff (the ONLY cross-thread state) */
+/* worker/result handoff (the only cross-thread state) */
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static int      g_inflight, g_result_ready;
 static lfm_result_t g_result;
@@ -632,7 +632,7 @@ static int64_t g_auth_next_ms, g_auth_deadline_ms, g_auth_started_ms, g_backoff_
 /* watcher candidate */
 static char g_cur_artist[160], g_cur_track[160], g_cur_album[160];
 static char g_cur_path[520];   /* file path: part of track identity so consecutive distinct files with the
-                                * SAME title+artist each scrobble separately (not merged into one) */
+                                * same title+artist each scrobble separately (not merged into one) */
 static long g_cur_dur_ms, g_cur_lastpos_ms, g_cur_listened_ms, g_cur_start_unix;
 static int  g_np_pending, g_scrobbled, g_have_cur;
 int ui_is_playing(void);   /* main.c: authoritative normalized play state (raw st->state is unreliable) */
@@ -853,7 +853,7 @@ static void lfm_queue_pop(void) {
     if (ferror(f)) ok = 0;
     fclose(f);
     if (fflush(o) != 0) ok = 0;
-    if (ok && fsync(fileno(o)) != 0) ok = 0;   /* durably flush tmp BEFORE the rename (a power cut mid-rename could otherwise drop the backlog) */
+    if (ok && fsync(fileno(o)) != 0) ok = 0;   /* durably flush tmp before the rename (a power cut mid-rename could otherwise drop the backlog) */
     if (fclose(o) != 0) ok = 0;   /* separate stmts: a || short-circuit would skip fclose on fflush failure (leak) */
     /* Only replace the real queue if the rewrite completed. On any write/close failure, unlink the
      * partial tmp and leave the queue intact - a partial rename would DROP still-unsent scrobbles. */
@@ -999,7 +999,7 @@ static void lfm_drive_jobs(void) {
 
 /* ===================== [setup server] (per-user cred provisioning) ====== */
 /* A tiny, transient HTTP server: the user scans a QR of http://<wlan0-ip>:PORT/<token>,
- * their phone loads a page served here, they paste their OWN Last.fm api_key + secret,
+ * their phone loads a page served here, they paste their own Last.fm api_key + secret,
  * and it lands in config. Runs only during setup; LAN-only; unguessable path token. */
 #define LFM_SETUP_PORT 8080
 
@@ -1377,7 +1377,7 @@ void lastfm_watch(const track_state_t *st) {
         lfm_start_candidate(st);
         return;
     }
-    /* same track: accumulate REAL playback only (ignore seeks / jumps > 4s / rewinds) */
+    /* same track: accumulate real playback only (ignore seeks / jumps > 4s / rewinds) */
     long pos = st->position_ms, delta = pos - g_cur_lastpos_ms;
     if (delta > 0 && delta <= 4000) g_cur_listened_ms += delta;
     g_cur_lastpos_ms = pos;

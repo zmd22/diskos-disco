@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* System rows S21-S27. See system.h for the stock facts. The top half is pure/OS-only (host-tested with
+/* System rows. See system.h for the stock facts. The top half is pure/OS-only (host-tested with
  * SYSTEM_CORE_ONLY); the bottom half is the LVGL flow. */
 #include "system.h"
 #include "version.h"
@@ -261,7 +261,7 @@ int sys_parse_tag(const char *json, char *out, size_t n) {
     return 0;
 }
 /* ---------------------------------------------------------------- reset diskOS settings */
-/* Only the diskOS UI's own look-and-behaviour keys. Deliberately NOT here: keys that mirror the stock player's state
+/* Only the diskOS UI's own look-and-behaviour keys. Deliberately not here: keys that mirror the stock player's state
  * (audio_*, eq_*, eqN_*, work_mode, volume, max_vol, balance, replay_gain, gapless, folder_jump, artist_class,
  * charge_protect, auto_time, tz_idx, memory_play, language), radio intents (wifi_on, bt_on), Last.fm accounts
  * (lastfm_*) and stock_power_save (the user's stock idle value that diskOS parked). Resetting those would change the

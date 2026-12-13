@@ -185,7 +185,7 @@ int  ui_get_source_mode(void);
 int  ui_source_switch_pending(void);
 int  ui_source_switch_failed(void);
 int ui_local_playback_allowed(void);
-int  ui_detect_source_mode(void);          /* M17: the ACTUAL mode from the USB gadget state (0/1/3; BT reads as 0) */
+int  ui_detect_source_mode(void);          /* the actual mode from the USB gadget state (0/1/3; BT reads as 0) */
 void npmenu_set(const track_state_t *st, int playing, const void *thumb_src);
 void npmenu_close_transients(void);   /* dismiss lv_layer_top popups on navigation */
 void songmenu_close(void);            /* hold menu (songmenu.c) */
@@ -355,7 +355,7 @@ int  ui_get_brightness(void);
 int  ui_effective_brightness(void);   /* what the backlight runs at (Outdoor mode = full) */
 void ui_backlight(int v);        /* transient backlight write, no persist */
 void ui_set_sleep_timer(int minutes);   /* 0 = off; pauses playback when it elapses */
-void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end);  /* pause when THAT book's position reaches target_ms (end of chapter); at_book_end=1 if the target is the file end (last/chapterless chapter) so a rollover can fulfil it */
+void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end);  /* pause when that book's position reaches target_ms (end of chapter); at_book_end=1 if the target is the file end (last/chapterless chapter) so a rollover can fulfil it */
 void ui_disarm_book_eoc(void);  /* disarm any end-of-chapter sleep; call on explicit track navigation */
 int  ui_book_active(void);      /* 1 if an audiobook is the active playback context (suppress play-mode changes) */
 int  ui_sleep_state(int *secs_left);    /* 0 off, 1 duration (fills secs_left), 2 end-of-chapter */
@@ -542,7 +542,7 @@ const lv_font_t *ui_font_user(int size);   /* ui.c: list user text, sized by Fon
 const void *ui_current_sharp_img(void);           /* ui.c: the 364 px sharp cover (RGB888) or NULL */
 int  ui_np_fav_state(void);                       /* -1 no track, else 0/1 */
 void ui_np_fav_toggle(void);
-int  ui_np_mode_next(void);       /* fork: 1 = Back closed the search results page */
+int  ui_np_mode_next(void);       /* 1 = Back closed the search results page */
 lv_obj_t *apps_scroller(void);
 void search_set_song_click_cb(library_song_click_cb_t cb);  /* tap a search result -> play it */
 /* current album/artist/genre drill context (player list_type 3/2/10); 0 if flat */

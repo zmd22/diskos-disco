@@ -586,14 +586,14 @@ static uint32_t g_last_switch = 0;   /* debounce: a switch takes a few seconds t
 
 /* Pending state: the tapped row shows a "switching" glyph (not the confirmed checkmark) while the
  * gadget switch is in flight - there is no source-mode completion readback, so after the switch
- * window we settle to the selection best-effort (matches the honest "Switching..." toast). */
+ * window we settle to the selection best-effort (matches the "Switching..." toast). */
 static void mark_pending(int m) {
     paint(slot_of_mode(m), LV_SYMBOL_REFRESH);
 }
 
 static lv_timer_t *g_settle = NULL;
 static int g_pending_mode = -1;   /* the mode a switch is settling to (so reopening the screen keeps showing "switching") */
-/* M17: after the switch window, settle to the CONFIRMED mode read from the real USB gadget state,
+/* after the switch window, settle to the confirmed mode read from the real USB gadget state,
  * not a blind assumption. If the gadget shows the switch didn't take, reflect reality + say so. */
 static void settle_cb(lv_timer_t *t) {
     (void)t;
@@ -608,7 +608,7 @@ static void settle_cb(lv_timer_t *t) {
         mark_selected_mode(-1);
         return;
     }
-    /* M17: DISPLAY the ACTUAL gadget state (read-only) instead of a blind timer assumption. Do NOT
+    /* Display the actual gadget state (read-only) instead of a blind timer assumption. Do not
      * mutate the intent mirror (g_source_mode) - it also guards coldplug, and a transient mid-transition
      * sample must not flip that guard. */
     int show = (intended >= 0) ? intended : ui_get_source_mode();
@@ -627,7 +627,7 @@ static void row_cb(int slot) {                 /* a tap inside a slice (the whee
     if (slot < 0 || slot >= N_MODES) return;
     int m = MODES[slot].mode;
     /* Serialise: ignore taps while the previous switch is still applying (the player's gadget
-     * state-machine is asynchronous). NB we do NOT early-return on "same mode" - re-issuing must
+     * state-machine is asynchronous). NB we do not early-return on "same mode" - re-issuing must
      * always be allowed so Local works as a recover even if our cached mode is stale. */
     if (g_last_switch && lv_tick_elaps(g_last_switch) < 3000) return;   /* still switching: the arrows are turning */
     g_last_switch = lv_tick_get();
@@ -646,7 +646,7 @@ static void row_cb(int slot) {                 /* a tap inside a slice (the whee
         mark_pending(m);      /* async switch in flight: show "switching", not a confirmed selection */
         if (g_settle) lv_timer_del(g_settle);
         g_settle = lv_timer_create(settle_cb, 500, NULL);   /* settle to the checkmark after the switch window */
-        /* honest wording: the frames are queued; the async switch completes a moment later. */
+        /* The frames are only queued: the switch completes a moment later. */
         static const char *msg[] = {
             "Switching to playback", "Switching to USB DAC",
             "Switching to Bluetooth receiving", "Switching to USB storage",
@@ -1018,7 +1018,7 @@ void modes_test_info(int m) {
 static void modeinfo_fill(int m) {
     if (m < 0 || m > 5) m = 1;
     int slot = slot_of_mode(m);
-    if (slot < 0) slot = 1;       /* the SAME table the orbit menu is built from: identical icon + name */
+    if (slot < 0) slot = 1;       /* the same table the orbit menu is built from: identical icon + name */
     if (m != g_mi_mode) {
         char nm[40];
         snprintf(nm, sizeof nm, "%s%s%s", MODES[slot].l1, MODES[slot].l2[0] ? " " : "", MODES[slot].l2);

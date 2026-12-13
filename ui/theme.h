@@ -11,9 +11,9 @@
 
 #include "theme_roles.h"   /* theme_color_role_t (LVGL-free) */
 
-/* Font roles: what a piece of text IS, so a theme can change typography without touching screens. Stage 1b: every
- * role returns exactly the font the UI used before (UI_n = Montserrat n with LVGL's symbol glyphs; USER_n = the
- * Montserrat -> international -> CJK chain for track/artist/album text). */
+/* Font roles: what a piece of text IS, so a theme can change typography without touching screens. By default
+ * UI_n is Montserrat n with LVGL's symbol glyphs and USER_n the Montserrat -> international -> CJK chain for
+ * track/artist/album text. */
 typedef enum {
     THEME_FONT_UI_10, THEME_FONT_UI_12, THEME_FONT_UI_14, THEME_FONT_UI_16, THEME_FONT_UI_18, THEME_FONT_UI_20,
     THEME_FONT_UI_22, THEME_FONT_UI_24, THEME_FONT_UI_28, THEME_FONT_UI_32, THEME_FONT_UI_36, THEME_FONT_UI_40,
@@ -44,13 +44,13 @@ int         theme_outdoor(void);                    /* 1 = Outdoor mode (light v
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
 #define THEME_PRESET_COUNT 16 /* saved-ID capacity, including retired holes */
-#define THEME_PRESET_CLASSIC 15   /* fork: monochrome-LCD list theme in ChicagoFLF */
+#define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */
 #define THEME_PRESET_BRAUN2 14
 int th_braun2(void);
 int th_braun_family(void);
-#define THEME_PRESET_ZUNE 13   /* fork: Zune HD / Metro-inspired round theme */
+#define THEME_PRESET_ZUNE 13   /* Zune HD / Metro-inspired round theme */
 int th_zune(void);
 #define THEME_PRESET_STONE 6
 int theme_preset_available(int preset);
@@ -71,7 +71,7 @@ int th_null(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_BRAUN 9
-#define THEME_PRESET_DISCO 10   /* fork: Ring-family theme on the album cover (disco.c) */
+#define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */
 int th_disco(void);        /* the Disco theme is active */
 int th_ringlike(void);     /* Ring or Disco: the Ring interface (buttons, Now Playing ring, accent rules) */
 extern const char *const theme_preset_names[THEME_PRESET_COUNT];

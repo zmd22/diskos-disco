@@ -23,7 +23,7 @@
 
 /* File/folder browser (SCR_FOLDER).
  *
- * Parity item L24: a browsable directory tree of the SD card (mounted at
+ * a browsable directory tree of the SD card (mounted at
  * /tmp/sdcard), so a user can navigate folders and reach a track by its file
  * location rather than only by catalog axis (Songs/Albums/Artists/...).
  *
@@ -84,7 +84,7 @@ static int fb_has_ext(const char *name, const char *ext) {
 }
 static int fb_is_audio(const char *name) {
     /* mirror scanner.c is_audio()'s music set (SONG-resident, folder-playable). .m4b is intentionally
-     * NOT here: audiobooks are isolated in their own BOOKS table + Books menu, out of the folder queue. */
+     * not here: audiobooks are isolated in their own BOOKS table + Books menu, out of the folder queue. */
     return fb_has_ext(name, ".mp3") || fb_has_ext(name, ".flac")
         || fb_has_ext(name, ".wav") || fb_has_ext(name, ".m4a")
         /* the scanner's other formats (stock V2.57's list): a file Files shows must be one the scanner indexes */
@@ -117,7 +117,7 @@ static void fb_scan_leased(void) {
     DIR *d = opendir(g_dir);
     if (!d) return;
     struct dirent *e;
-    /* Two passes so a user's folders are NEVER dropped by the entry cap in a huge directory:
+    /* Two passes so a user's folders are never dropped by the entry cap in a huge directory:
      * pass 0 admits every subdirectory, pass 1 fills the remaining budget with audio files.
      * A flat Music/ with thousands of files (the user's has 3277) otherwise pushed folders past
      * FB_MAX_ENTRIES in readdir order and hid them entirely, because the folders-first ordering

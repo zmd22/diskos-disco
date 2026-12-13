@@ -349,7 +349,7 @@ static void group_cb(void *ud, const char *path) {
     int n = add_path_tracks(path);
     if (n > 0) *(int *)ud += n;
 }
-int queue_add_group(const char *col, const char *val) {        /* fork: Library long-press on an album / artist / genre */
+int queue_add_group(const char *col, const char *val) {        /* Library long-press on an album / artist / genre */
     load();
     if (!g_loaded) {
         ui_toast("Queue unavailable - try again");

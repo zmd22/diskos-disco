@@ -267,7 +267,7 @@ lv_obj_t *br_knob(lv_obj_t *parent, int cx, int cy, int r, const char *icon, con
     lv_obj_set_user_data(k, lamp);
     return k;
 }
-/* fork: an ON/OFF knob's pointer. OFF = straight up (0 deg) in the icon's colour; ON = turned to 45 deg, orange.
+/* an ON/OFF knob's pointer. OFF = straight up (0 deg) in the icon's colour; ON = turned to 45 deg, orange.
  * No lamp. d = the knob's diameter; the pointer (3 x len) rides just inside the edge. */
 void br_pointer_set(lv_obj_t *p, int d, int on) {
     if (!p) return;
@@ -287,7 +287,7 @@ void br_knob_set_on(lv_obj_t *k, int on) {
     lv_obj_t *p = lv_obj_get_child(k, 1), *lamp = lv_obj_get_user_data(k);
     lv_obj_update_layout(k);
     br_pointer_set(p, lv_obj_get_width(k), on);
-    if (lamp) lv_obj_add_flag(lamp, LV_OBJ_FLAG_HIDDEN);          /* fork: no lamp - the pointer says it */
+    if (lamp) lv_obj_add_flag(lamp, LV_OBJ_FLAG_HIDDEN);          /* no lamp - the pointer says it */
 }
 lv_obj_t *br_button(lv_obj_t *parent, int cx, int cy, int r, const char *icon, const lv_font_t *font, int primary) {
     lv_obj_t *b = lv_button_create(parent);

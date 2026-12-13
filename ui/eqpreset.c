@@ -409,7 +409,7 @@ void eqpreset_create(lv_obj_t *root) {
     lv_obj_set_style_transform_rotation(switch_pointer, 300, 0);
     lv_obj_clear_flag(switch_pointer, LV_OBJ_FLAG_CLICKABLE);
     if (th_ringlike()) lv_obj_add_flag(switch_pointer, LV_OBJ_FLAG_HIDDEN);   /* Ring: the "On"/"Off" text says it; the pointer would cross it */
-    if (th_disco()) {   /* fork: Disco keeps the navigation circle's sliver on the right rim - the controls step left of it */
+    if (th_disco()) {   /* Disco keeps the navigation circle's sliver on the right rim - the controls step left of it */
         for (uint32_t k = 0; k < lv_obj_get_child_count(root); k++) {
             lv_obj_t *o = lv_obj_get_child(root, (int32_t)k);
             if (o == name_label || o == edit_button || o == rename_button || o == note_label || o == switch_button) lv_obj_set_style_translate_x(o, disco_mirror() ? 20 : -20, 0);   /* Left: step right of it */

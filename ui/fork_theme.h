@@ -58,5 +58,5 @@ LV_FONT_DECLARE(font_theme_24);   /* the search glyph at 24 px (Ring Home's larg
 
 /* the playing track's colour, or the accent when the cover's colour is too dull (ui.c) */
 lv_color_t ui_media_accent(void);
-void ring_button_style(lv_obj_t *b);   /* fork: Ring buttons - accent border, album-colour glyph (no-op in other themes) */
+void ring_button_style(lv_obj_t *b);   /* Ring buttons - accent border, album-colour glyph (no-op in other themes) */
 #endif

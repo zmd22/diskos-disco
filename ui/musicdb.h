@@ -17,7 +17,7 @@ int mdb_song_accent_readonly(const char *path);
  * 1 to restore the full feature once it has had a device-qualification pass. */
 #define DISKOS_AUDIOBOOKS 1
 
-/* Reserved custom-playlist LIST_ID used as the isolated audiobook playback context. It MUST be the
+/* Reserved custom-playlist LIST_ID used as the isolated audiobook playback context. It must be the
  * lowest LIST_ID so the player's seq-0 resolution (ORDER BY LIST_ID LIMIT 1 OFFSET 0) targets it.
  * NEGATIVE so it sorts below every stock/user playlist (1+) and can never collide with a real one
  * (an existing playlist at id 0 would otherwise be wiped). Device-verified: -1000 resolves as seq 0. */
@@ -69,7 +69,7 @@ int               mdb_current_play(mdb_song_t *out, int *pos_ms, int *is_playing
 
 /* Distinct albums (with a representative artist + track count). */
 int  mdb_albums(char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap);
-/* ---- Album identity + play plans (Artist -> Albums, stage 1) ----------------------------------------------------
+/* ---- Album identity + play plans (Artist -> Albums) -------------------------------------------------------------
  * An album is (raw COALESCE(ALBUM_ARTIST,ARTIST), raw ALBUM): exact values, no trim/case-folding, so two artists'
  * same-named albums never merge and the key matches the player's own SQL. */
 typedef struct {
@@ -193,7 +193,7 @@ int  mdb_playlist_add_subtrack(long pid, const char *path, int track, int *hard_
 int  mdb_playlist_add_ids(long pid, const int *ids, int n);   /* add exactly these SONG.IDs, skipping held ones; count added, -1 on a failed write */
 int  mdb_song_multi(const char *path);   /* 1 = more than one SONG row has this path (CUE/ISO) */
 int  mdb_playlist_has_subtrack(long pid, const char *path, int track);
-int  mdb_group_paths(const char *col, const char *val, void (*cb)(void *ud, const char *path), void *ud);   /* fork: files of an ALBUM/ARTIST/GENRE, album+track order */
+int  mdb_group_paths(const char *col, const char *val, void (*cb)(void *ud, const char *path), void *ud);   /* files of an ALBUM/ARTIST/GENRE, album+track order */
 int  mdb_playlist_add_group(long pid, const char *col, const char *val);   /* bulk-add an ALBUM/ARTIST/GENRE; returns count added */
 int  mdb_playlist_has_song(long pid, const char *path);
 int  mdb_playlist_rename(long pid, const char *name);

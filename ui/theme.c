@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* theme.c - the active theme's palette. Stage 1: only the default dark theme, whose values are exactly the colours
- * the UI used before roles existed (so it renders pixel-identically). The only lv_color_hex() calls in the app. */
+/* theme.c - the theme presets and the active theme: palettes, colour and font roles, and the custom theme file. */
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"   /* ui_font_cjk: the CJK-capable user-text chains (built in ui.c) */
@@ -1122,11 +1121,11 @@ void theme_title_text(lv_obj_t *label, const char *text) {
     else if (c == THEME_CASE_LOWER) theme_lower(buf, sizeof buf, text);
     else lv_snprintf(buf, sizeof buf, "%s", text ? text : "");
     title_face(label, buf);
-    /* A content-sized dotted title (blueprint) still has the OLD text's box when the new text is set, and the label
+    /* A content-sized dotted title (blueprint) still has the old text's box when the new text is set, and the label
      * picks its dots against that box: a longer title wrapped, became "..." and then shrank to fit the dots. Set the
      * text at the title's widest instead, so it dots only past that, then let it take its content size again. */
     int fit = lv_obj_get_style_width(label, 0) == LV_SIZE_CONTENT && lv_label_get_long_mode(label) == LV_LABEL_LONG_SCROLL_CIRCULAR;
-    if (fit && theme_kit()->title_fit) theme_kit()->title_fit(label, buf);   /* the theme sizes it for THIS text */
+    if (fit && theme_kit()->title_fit) theme_kit()->title_fit(label, buf);   /* the theme sizes it for this text */
     else if (fit) {
         int32_t mw = lv_obj_get_style_max_width(label, 0);
         if (mw <= 0 || mw >= LV_COORD_MAX || LV_COORD_IS_PCT(mw)) mw = lv_obj_get_content_width(lv_obj_get_parent(label));
@@ -1138,7 +1137,7 @@ void theme_title_text(lv_obj_t *label, const char *text) {
     if (fit) lv_obj_set_width(label, LV_SIZE_CONTENT);
 }
 
-/* dot grid: one 2x2 dot every 12 px, DOT_GRID on CANVAS, pre-rendered ONCE as a full 360x360 image (a single blit
+/* dot grid: one 2x2 dot every 12 px, DOT_GRID on CANVAS, pre-rendered once as a full 360x360 image (a single blit
  * per redraw; tiling a small image would cost ~900 blits on this GPU-less CPU). Built on first use, never freed. */
 #define GRID_W 360
 #define GRID_H 360
@@ -1168,7 +1167,7 @@ static uint32_t texel(int x, int y, uint32_t bg, uint32_t tx, uint32_t ink) {
         h ^= h >> 16;
         return (h & 1023) < 22 ? tx : bg;
     }
-    case THEME_TEX_BEZEL: {   /* hi-fi: minute ticks round the WHOLE rim (no gap: a gap read as a flaw), a longer one every 5 */
+    case THEME_TEX_BEZEL: {   /* hi-fi: minute ticks round the whole rim (no gap: a gap read as a flaw), a longer one every 5 */
         int dx = x - 180, dy = y - 180, r2 = dx * dx + dy * dy;
         if (r2 < 166 * 166 || r2 > 176 * 176) return bg;
         double a = __builtin_atan2(dy, dx) * 60.0 / 6.283185307179586;   /* in minute steps */

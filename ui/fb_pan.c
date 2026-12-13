@@ -115,7 +115,7 @@ lv_display_t *fbpan_create(const char *dev) {
         free(f);
         return NULL;
     }
-    /* Clear the WHOLE framebuffer (all pages) to black up front. On a switch from stock (or our
+    /* Clear the whole framebuffer (all pages) to black up front. On a switch from stock (or our
      * own relaunch) the fb still holds the stock boot splash; partial rendering only touches
      * widget-dirty areas, so background regions would show the stale splash until a full redraw.
      * Starting black means any not-yet-rendered pixel is black, not leftover splash. */
@@ -124,8 +124,8 @@ lv_display_t *fbpan_create(const char *dev) {
     fprintf(stderr, "fbpan: %ux%u bpp=%u frame=%zu pages=%d (rot=%d, PARTIAL)\n",
             f->vinfo.xres, f->vinfo.yres, f->vinfo.bits_per_pixel, f->frame_bytes, f->npages, ctl_rot_get());
 
-    /* Render into ONE persistent visible page (no page flipping). Try to pan to page 0
-     * for determinism, then re-read vinfo and use whatever page is ACTUALLY visible -
+    /* Render into one persistent visible page (no page flipping). Try to pan to page 0
+     * for determinism, then re-read vinfo and use whatever page is actually visible -
      * so even if the pan is rejected we write the page on screen, not a hidden one. */
     f->next_page = 0;
     f->vinfo.xoffset = 0;

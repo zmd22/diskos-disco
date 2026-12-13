@@ -39,18 +39,18 @@ static int g_n = 0;
 static int g_loaded = 0;
 
 static int g_save_err = 0;   /* sticky until cfg_take_save_error() reads it */
-static int g_renamed = 0;    /* the last rewrite() got past rename(): the file HAS changed even if a later step failed */
+static int g_renamed = 0;    /* the last rewrite() got past rename(): the file has changed even if a later step failed */
 static int g_dirty = 0;      /* the in-memory set differs from the on-disk file: a save is pending
                               * (a deferred batch) or FAILED. Guards the unchanged-value shortcut so a
                               * failed persist is retried instead of masked by "value already equals v". */
 
 /* Atomic multi-key batch (e.g. Last.fm credentials): cfg_begin() snapshots the whole store, deferred
- * sets mutate it, cfg_commit() rewrites ONLY if every set succeeded, else it rolls the store back to
+ * sets mutate it, cfg_commit() rewrites only if every set succeeded, else it rolls the store back to
  * the snapshot and reports failure - so a partial credentials write is impossible even if the store
  * fills or a value is rejected mid-batch. */
 static cfg_entry_t g_snap[CFG_MAX];
 static int g_snap_n = 0, g_snap_dirty = 0, g_txn = 0, g_txn_err = 0;
-static int g_load_failed = 0;   /* cfg_load hit a transient open/read error (NOT genuine first-run):
+static int g_load_failed = 0;   /* cfg_load hit a transient open/read error (not genuine first-run):
                                  * the in-memory set is empty/partial, so rewrite() must REFUSE to run -
                                  * else a single boot-time read glitch would overwrite a good diskos.conf
                                  * (all EQ/wifi/lastfm/UI settings) with an empty one. */
@@ -134,7 +134,7 @@ static int put(const char *key, const char *val) {
         snprintf(e->k, KLEN, "%s", key);
         isnew = 1;
     }
-    /* a NEW key is always a change - even value "" - so it must mark dirty (else adding an empty key
+    /* a new key is always a change - even value "" - so it must mark dirty (else adding an empty key
      * would stay "clean" and never persist). */
     if (isnew || strcmp(e->v, val) != 0) {
         snprintf(e->v, VLEN, "%s", val);
@@ -227,7 +227,7 @@ int cfg_set_int(const char *key, int v) {
     }   /* load failed -> fully read-only, no memory mutation */
     cfg_entry_t *e = find(key);
     if (e && atoi(e->v) == v && !g_dirty) return 0;   /* unchanged AND fully persisted -> nothing to do.
-                                                      * Must NOT skip when g_dirty: a prior save failed, or
+                                                      * Must not skip when g_dirty: a prior save failed, or
                                                       * a deferred batch is pending, so re-setting the same
                                                       * value still has to flush it to disk (retries the save). */
     char b[16];
@@ -239,7 +239,7 @@ int cfg_set_int(const char *key, int v) {
     return rewrite();
 }
 /* Batched set: update the in-memory value only, NO flash write. Follow a run of these
- * with a single cfg_flush() so bulk updates (e.g. EQ "Flat" = 11 bands) do ONE atomic
+ * with a single cfg_flush() so bulk updates (e.g. EQ "Flat" = 11 bands) do one atomic
  * rewrite/fsync instead of one per key. */
 int cfg_set_int_deferred(const char *key, int v) {
     if (g_load_failed) {
@@ -274,7 +274,7 @@ void cfg_begin(void) {
 int cfg_commit(void) {
     if (!g_txn) return cfg_flush();          /* no open batch -> behave like a plain flush */
     g_txn = 0;
-    if (g_txn_err) {                          /* a set failed mid-batch -> roll the WHOLE store back to the snapshot */
+    if (g_txn_err) {                          /* a set failed mid-batch -> roll the whole store back to the snapshot */
         if (g_snap_n > 0) memcpy(g_cfg, g_snap, (size_t)g_snap_n * sizeof g_cfg[0]);
         g_n = g_snap_n;
         g_dirty = g_snap_dirty;
@@ -301,7 +301,7 @@ int cfg_set_str(const char *key, const char *v) {
     return rewrite();
 }
 /* in-memory only; follow a run with cfg_flush() so multi-key writes (e.g. Last.fm api_key + secret
- * + session key) persist in ONE atomic rewrite - a partial credentials write on a mid-run failure
+ * + session key) persist in one atomic rewrite - a partial credentials write on a mid-run failure
  * is then impossible. */
 int cfg_set_str_deferred(const char *key, const char *v) {
     if (g_load_failed) {

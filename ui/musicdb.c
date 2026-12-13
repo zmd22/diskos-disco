@@ -26,7 +26,7 @@
 #endif
 
 /* The whole library is held in a dynamically-sized array (no fixed cap): sized to
- * the actual SONG count at load. Loaded ONCE at startup, so the realloc never moves
+ * the actual SONG count at load. Loaded once at startup, so the realloc never moves
  * under live pointers. */
 static mdb_song_t *g_songs = NULL;
 static int g_n = 0;
@@ -69,7 +69,7 @@ static void groups_free(void) {
 
 static int mdb_ensure_cap(int need) {
     if (need <= g_cap) return 1;
-    /* The library loads ONCE with the known SONG count, so size to that exact count plus a small pad
+    /* The library loads once with the known SONG count, so size to that exact count plus a small pad
      * (was: round up to the next power of two, which wasted ~515KB at 3282 songs). A later rescan with a
      * larger count just reallocs again. */
     if ((size_t)need + 16 > ((size_t)-1) / sizeof *g_songs) return 0;   /* overflow guard */
@@ -96,7 +96,7 @@ static void trim(char *s) {
  * bugs, no fork/exec per query). */
 static sqlite3 *g_db;
 /* g_db is shared across the UI thread, the art worker, and the prewarm thread.
- * The lazy open MUST be serialized (a plain `if(!g_db) open` is a data race: two
+ * The lazy open must be serialized (a plain `if(!g_db) open` is a data race: two
  * threads can both open, publish competing handles, and corrupt state -> SIGSEGV).
  * The mutex also gives a memory barrier so a published g_db is fully initialised
  * before another thread sees it. FULLMUTEX makes concurrent USE of the open handle
@@ -179,7 +179,7 @@ static sqlite3 *db(void) {
                               "MEMBER_PATH TEXT NOT NULL, POSITION_MS INTEGER NOT NULL DEFAULT 0, "
                               "UPDATED_AT INTEGER NOT NULL DEFAULT 0, COMPLETED INTEGER NOT NULL DEFAULT 0);", 0, 0, 0);
             /* diskOS-owned monotone counter + per-playlist export identity. A playlist's export filename
-             * is keyed by a UID from this counter, NOT its pid or creation time: the create-allocator can
+             * is keyed by a UID from this counter, not its pid or creation time: the create-allocator can
              * reuse a pid after a delete (it UPDATEs a new row's id upward without advancing
              * sqlite_sequence), and two creations can share a whole-second ADD_TIME, so neither is a
              * reuse-proof identity. The counter only ever increases and is persisted, so a UID is never
@@ -195,7 +195,7 @@ static sqlite3 *db(void) {
     pthread_mutex_unlock(&g_db_mu);
     return ret;
 }
-/* Dedicated connection for the worker-thread accent cache (mdb_set_song_accent / mdb_song_accent_fresh) ONLY.
+/* Dedicated connection for the worker-thread accent cache (mdb_set_song_accent / mdb_song_accent_fresh) only.
  * Keeping that UPDATE off g_db means a worker's row-change can never be misread by a
  * UI-thread sqlite3_changes() (which follows the UI thread's own step()), and a worker
  * write can never join/rollback a g_db transaction. INVARIANT: nothing else may use
@@ -337,7 +337,7 @@ int mdb_song_accent_fresh(const char *path, const char *cover_key) {
     }
     return fresh;
 }
-/* prewarm iterator: next SONG with ID > after_id, ordered by ID (covers ALL rows,
+/* prewarm iterator: next SONG with ID > after_id, ordered by ID (covers all rows,
  * not just the in-memory cap). Fills *id and path. Returns 1 if a row was found.
  * Own prepared statement each call -> safe to call from the prewarm thread under
  * SQLITE_THREADSAFE=1 (serialized) alongside the UI thread's DB use. */
@@ -419,7 +419,7 @@ int mdb_load(void) {
         }
         sqlite3_finalize(cst);
     }
-    /* A FAILED count query (BUSY/IOERR/corruption) must NOT look like an empty library - the
+    /* A FAILED count query (BUSY/IOERR/corruption) must not look like an empty library - the
      * startup auto-scan keys off mdb_song_count()==0, and a spurious rescan on a transient error
      * is wrong. Only count_ok + count==0 is a genuine empty. */
     if (!count_ok) {
@@ -474,7 +474,7 @@ int mdb_load(void) {
         s->dur_ms = sqlite3_column_int(st, 3);
         s->id     = sqlite3_column_int(st, 4);
         snprintf(s->genre,  MDB_STR, "%s", colt(st, 5));
-        snprintf(s->artist_group, MDB_STR, "%s", colt(st, 6));   /* NOT trimmed: compared with the player's key as stored */
+        snprintf(s->artist_group, MDB_STR, "%s", colt(st, 6));   /* Not trimmed: compared with the player's key as stored */
         s->track  = sqlite3_column_int(st, 7);
         s->code_artist = sqlite3_column_int(st, 8);
         s->code_album = sqlite3_column_int(st, 9);
@@ -488,7 +488,7 @@ int mdb_load(void) {
     }
     /* rc==ROW means we stopped only because the buffer filled (more rows than COUNT -> a benign
      * add-between-queries race, not an error). Anything other than ROW/DONE is a mid-query
-     * BUSY/IOERR -> a partial load that must NOT read as "empty" to the startup auto-scan. */
+     * BUSY/IOERR -> a partial load that must not read as "empty" to the startup auto-scan. */
     if (rc != SQLITE_ROW && rc != SQLITE_DONE) g_load_err = 1;
     sqlite3_finalize(st);
     return g_n;
@@ -499,7 +499,7 @@ int mdb_song_count(void) {
 }
 /* Total SONG rows INCLUDING audiobooks (which mdb_load excludes from g_songs). Used for "is the DB
  * empty?" and to size buffers that Favourites/Most-Played/Recent (unfiltered queries) also fill.
- * Returns -1 (NOT 0) if the query fails, so callers never mistake a query error for an empty DB. */
+ * Returns -1 (not 0) if the query fails, so callers never mistake a query error for an empty DB. */
 int mdb_total_song_count(void) {
     sqlite3 *d = db_read();
     if (!d) return -1;
@@ -817,7 +817,7 @@ int mdb_album_keys(mdb_album_key_t *keys, int *counts, int *rep_ids, int cap) {
     return n < cap ? n : cap;
 }
 /* ids of the rows matched by `where`, in the player's album order. ?1 = p1 (SQL NULL when p1null), ?2 = p2 (unbound
- * when NULL). no_books drops .m4b rows - ONLY for the album's own (visible) list: a stock queue is compared exactly as
+ * when NULL). no_books drops .m4b rows - only for the album's own (visible) list: a stock queue is compared exactly as
  * the player builds it, books included, so a book still in SONG makes it differ and forces the exact custom queue.
  * Returns the full match count (ids written up to cap), -1 on a DB error. */
 static int ids_ordered(const char *where, const char *p1, int p1null, const char *p2, int no_books, int *ids, int cap) {
@@ -849,7 +849,7 @@ static int same_seq(const int *a, int na, const int *b, int nb) {
 /* The play plan for one album: the stock album queue (type 3, ALBUM=?) when it holds exactly this album's rows in the
  * same order (the usual case: a unique album name); else the stock artist+album queue (type 7) when, under the
  * player's current Artist setting, it holds exactly them; else an exact reserved-slot queue (type 5, built at play
- * time). A stock queue is chosen ONLY when its ordered song list equals the album's, so a position computed here is
+ * time). A stock queue is chosen only when its ordered song list equals the album's, so a position computed here is
  * always a position in the queue the player really builds. */
 int mdb_album_plan(const mdb_album_key_t *k, mdb_plan_t *plan) {
     if (!k || !plan || !k->album[0]) return 0;
@@ -893,7 +893,7 @@ int mdb_album_plan(const mdb_album_key_t *k, mdb_plan_t *plan) {
     plan->count = n;
     return 1;
 }
-/* Build a type-5 plan's queue in the reserved slot and adopt the order the player will REALLY play it in: the player
+/* Build a type-5 plan's queue in the reserved slot and adopt the order the player will really play it in: the player
  * reads CUSTOM_PLAYLIST WHERE PLAYLIST_ID=? with no ORDER BY, so the order is whatever that query returns (with the
  * stock UNIQUE(PLAYLIST_ID,PATH,TRACK) index: path/track order). The slot is read back with the same query shape and
  * each row mapped back to its song, so plan->ids becomes the real queue order. Fails (returns 0, slot untouched on a
@@ -1414,7 +1414,7 @@ int mdb_genre_songs(const char *genre, const mdb_song_t **out, int cap) {
 }
 
 /* Sort key for album ordering: the player lists album tracks by disc, then track, then title.
- * DISC=0 / TRACK=0 mean "unknown" and sort LAST (matches mq_player's ORDER_ALBUM CASE). `ord`
+ * DISC=0 / TRACK=0 mean "unknown" and sort last (matches mq_player's ORDER_ALBUM CASE). `ord`
  * is the song's original (title-order) index, used as a stable tiebreak within a disc+track. */
 typedef struct {
     int disc, track, ord;
@@ -1478,7 +1478,7 @@ int mdb_album_songs(const char *album, const mdb_song_t **out, int cap) {
 }
 
 /* True if `artist` is one of the ',' / ';'-separated credits in `raw` (case-insensitive, trimmed).
- * No token-count cap, so a song crediting many artists matches under EACH of them - the artist
+ * No token-count cap, so a song crediting many artists matches under each of them - the artist
  * list and the artist's song list agree. */
 static int artist_credited(const char *raw, const char *artist) {
     size_t alen = strlen(artist);
@@ -1725,7 +1725,7 @@ int mdb_favorites(mdb_song_t *out, int cap, int stock_order) {
     sqlite3 *d = db_read();
     if (!d) return 0;
     sqlite3_stmt *st;
-    /* MY_LOVE.ID is its OWN autoincrement, NOT a SONG.ID. Rows carry both: the SONG.ID (resolved by PATH,
+    /* MY_LOVE.ID is its own autoincrement, not a SONG.ID. Rows carry both: the SONG.ID (resolved by PATH,
      * 0 if the song left the library) for the all-songs play, and the MY_LOVE.ID for removal and the V2.57
      * favourites queue. With stock_order the rows follow that queue, so row N is queue position N. */
     char sql[1400];
@@ -2081,7 +2081,7 @@ int mdb_books(book_t *out, int max) {
 
 /* Saved resume position for a book. Returns 1 (fills member_out/position_ms) if a bookmark exists. */
 /* Returns 1 = bookmark found, 0 = no bookmark, -1 = read error (DB unavailable / prepare failed). A -1
- * must NOT be treated as "start from zero": a caller that then checkpoints would erase a real bookmark
+ * must not be treated as "start from zero": a caller that then checkpoints would erase a real bookmark
  * that was only temporarily unreadable. */
 int mdb_book_progress(const char *key, char *member_out, int member_cap, long *position_ms, int *completed_out, long *updated_out) {
     if (completed_out) *completed_out = 0;
@@ -2133,11 +2133,11 @@ int mdb_book_save(const char *key, const char *member_path, long position_ms, in
 }
 
 /* Audiobook isolation: the stock player builds the music queue as an unfiltered SELECT FROM SONG, so a
- * book must NOT be in SONG (or it leaks into Play-All/shuffle). Instead a book plays from a RESERVED
+ * book must not be in SONG (or it leaks into Play-All/shuffle). Instead a book plays from a RESERVED
  * custom-playlist slot: the player resolves a list_type-5 play by seq via
  *   SELECT LIST_ID FROM CUSTOM_PLAYLIST_INDEX ORDER BY LIST_ID LIMIT 1 OFFSET <seq>
  * and diskOS's play frame always sends seq 0, so the reserved slot must sit at the LOWEST LIST_ID.
- * Device-verified: the player re-reads BOTH the registry and the membership FRESH on each play (no
+ * Device-verified: the player re-reads both the registry and the membership FRESH on each play (no
  * mq_player restart needed), and a member with no SONG row still builds + decodes. This idempotently
  * ensures the reserved registry row exists and sets its single member to `path`, copying the book's
  * metadata from SONG when present, else a bare-path row. Returns 1 on success. */
@@ -2270,12 +2270,12 @@ int mdb_reserved_slot_player_pos(long pid, int row) {
  * DB skipped the startup rescan) into BOOKS, so books leave the music queue even without a rescan.
  * Idempotent + guarded so it's a no-op once BOOKS holds them. Safe to call at every startup. */
 /* Returns 1 when books are (now) out of every music-facing store - either nothing needed moving, or the
- * relocation committed. Returns 0 ONLY when the state could not be established or the move failed (DB null,
+ * relocation committed. Returns 0 only when the state could not be established or the move failed (DB null,
  * detection query errored, BEGIN/COMMIT lost a lock race) - so the caller can RETRY rather than leave a
- * .m4b sitting in the stock player's unfiltered music queue. A failed detection is NOT treated as
+ * .m4b sitting in the stock player's unfiltered music queue. A failed detection is not treated as
  * "already clean" (that was the old bug: it silently returned success and left books in SONG). */
 int mdb_migrate_books(void) {
-    /* Runs regardless of DISKOS_AUDIOBOOKS: a .m4b left in ANY music-facing store (SONG, favourites
+    /* Runs regardless of DISKOS_AUDIOBOOKS: a .m4b left in any music-facing store (SONG, favourites
      * MY_LOVE, or a non-reserved playlist) leaks into the stock player's music/favourites/playlist
      * queues. Sanitising is safe with the feature off too (books just sit hidden in BOOKS). */
     sqlite3 *d = db();
@@ -2371,7 +2371,7 @@ static sqlite3_int64 mdb_scalar_i64(sqlite3 *d, const char *sql, int *ok) {
     return v;
 }
 
-/* Allocate the next monotone export UID (>=1) and advance the persisted counter. The caller MUST already
+/* Allocate the next monotone export UID (>=1) and advance the persisted counter. The caller must already
  * be inside a transaction (SAVEPOINT or BEGIN), so the read+bump is atomic. Returns 0 on any failure or
  * overflow. A UID handed out here is never reused for the life of the DB.
  *
@@ -2380,7 +2380,7 @@ static sqlite3_int64 mdb_scalar_i64(sqlite3 *d, const char *sql, int *ok) {
  * settings - both LVGL handlers on the one UI thread; the scanner thread never creates playlists). This is
  * not a new constraint: mdb_playlist_create already opens a SAVEPOINT on g_db, and SQLite cannot run two
  * transactions on one connection, so concurrent creation was never supported. Any future off-thread
- * creator must serialise the WHOLE create/allocate transaction, not rely on FULLMUTEX (which serialises
+ * creator must serialise the whole create/allocate transaction, not rely on FULLMUTEX (which serialises
  * single calls, not transactions). */
 static long long diskos_next_export_uid(sqlite3 *d) {
     /* Ensure the export tables exist even if db()'s startup DDL lost a busy-timeout race (it ignores its
@@ -2497,7 +2497,7 @@ int mdb_playlist_sync_registry(void) {
     int owns_txn = sqlite3_get_autocommit(d);
     if (sqlite3_exec(d, "SAVEPOINT plsync;", 0, 0, 0) != SQLITE_OK) return 0;
     int ok = 1;
-    /* -1. follow a deletion made on the stock side. DISKOS_PL_SYNCED remembers which playlists have been in BOTH
+    /* -1. follow a deletion made on the stock side. DISKOS_PL_SYNCED remembers which playlists have been in both
      *     registries and how many songs each had then. Stock's own delete removes a playlist's index row AND its
      *     songs; a rebuilt or partly filled index loses rows but never songs. So a remembered playlist that HAD songs
      *     and has now lost both its stock row and every song was deleted in stock's UI: drop diskOS's (now empty)
@@ -2591,8 +2591,8 @@ long mdb_playlist_create(const char *name) {
      * id 1's members). Instead we place the new playlist ABOVE every id known to any playlist table
      * (shared membership, the stock index if present, and our own rows), so it can never touch another
      * playlist's rows and always starts empty. Done atomically in a SAVEPOINT; fail closed (roll back
-     * and return 0) on ANY sql error so we never report a colliding/misplaced playlist as created. */
-    /* Did THIS call open the outermost transaction? (autocommit on = yes; off = we are nested inside a
+     * and return 0) on any sql error so we never report a colliding/misplaced playlist as created. */
+    /* Did this call open the outermost transaction? (autocommit on = yes; off = we are nested inside a
      * caller's BEGIN, e.g. import_m3u_file). Determines cleanup: if we own it, a failed RELEASE must be
      * force-closed with a plain ROLLBACK, or the shared connection is left stuck IN a transaction and every
      * later BEGIN/SAVEPOINT (book playback, import) fails. If we are nested, we only unwind our savepoint
@@ -2674,7 +2674,7 @@ long mdb_playlist_create(const char *name) {
 /* Copy a song (by path, from the SONG table) into a playlist. 1 on success. */
 /* Add one SONG-resident path to a custom playlist. Returns 1 if a row was actually inserted,
  * 0 otherwise. `hard_err` (optional) distinguishes a real DB failure (prepare/step error) from a
- * benign 0-row result (path not in SONG, or already a member): *hard_err is set to 1 ONLY on a real
+ * benign 0-row result (path not in SONG, or already a member): *hard_err is set to 1 only on a real
  * failure, so an importer can tell "nothing to add" from "the DB write failed mid-import". */
 int mdb_playlist_add_song_ex(long pid, const char *path, int *hard_err) {
     if (hard_err) *hard_err = 0;
@@ -2710,7 +2710,7 @@ int mdb_playlist_add_song(long pid, const char *path) {
  * (PATH, TRACK) - the stock UNIQUE(PLAYLIST_ID,PATH,TRACK) - and the copied IS_CUE/IS_ISO/OFFSET make the player start
  * that track. The functions below name one sub-track exactly. */
 /* Identity of the SONG row playing now: `pos_id` is the a2 pos_id (a LIST_SONG_0.ID) and `title` the player's current title.
- * The queue row must match BOTH the path and the title. Returns 1 and fills track/cue/iso
+ * The queue row must match both the path and the title. Returns 1 and fills track/cue/iso
  * only when that queue row is a CUE or ISO sub-track of `path`; 0 for a plain file or anything not established. */
 static int song_subtrack_core(const char *path, int pos_id, const char *title, int need_title, int *track, int *is_cue, int *is_iso) {
     if (!path || !path[0] || pos_id <= 0) return 0;
@@ -2801,7 +2801,7 @@ int mdb_playlist_has_subtrack(long pid, const char *path, int track) {
     return yes;
 }
 /* ---- single-book playback scope --------------------------------------------------------------------
- * A reserved, hidden custom playlist that holds ONLY the currently-playing audiobook. Playing it
+ * A reserved, hidden custom playlist that holds only the currently-playing audiobook. Playing it
  * (list_type 5) isolates the book: the player's queue is the one file, so next/prev/end can't wander
  * into music. The name carries a leading 0x01 so it can't collide with a user playlist and is filtered
  * out of the Playlists view. */
@@ -2837,10 +2837,10 @@ long mdb_book_scope_set(const char *path) {
 }
 
 /* Bulk-add every SONG in a group (all songs of an ALBUM/ARTIST/GENRE) to a custom playlist.
- * `col` MUST be one of the whitelisted column names (it is interpolated into SQL, so it can never be
+ * `col` must be one of the whitelisted column names (it is interpolated into SQL, so it can never be
  * user text). Skips duplicates (INSERT OR IGNORE against UNIQUE(PLAYLIST_ID,PATH,TRACK)). Returns the
  * number of rows actually added. */
-/* fork: every distinct file of an ALBUM/ARTIST/GENRE (col, whitelisted) equal to val, in album + track order. */
+/* every distinct file of an ALBUM/ARTIST/GENRE (col, whitelisted) equal to val, in album + track order. */
 /* An Artists-view key's songs, as the view shows them: under "Album Artist" the album artist, otherwise every credited
  * artist ("A feat. B" belongs to both) - not a plain ARTIST= match, which missed both. Album + track order. */
 static int artist_ids_cmp(const void *a, const void *b) {
@@ -3083,7 +3083,7 @@ static int mdb_playlist_export_leased(long pid, const char *name, char *outname,
     char path[200];
     snprintf(path, sizeof path, "/tmp/sdcard/%s.m3u", base);
     /* Never overwrite a file diskOS didn't write: if the destination exists and isn't our own export of
-     * THIS playlist (a user's .m3u, or a stale export left after a DB rebuild reset the uid counter), pick a
+     * this playlist (a user's .m3u, or a stale export left after a DB rebuild reset the uid counter), pick a
      * free "<base>_N.m3u" instead of clobbering it. */
     if (access(path, F_OK) == 0 && !pl_export_is_ours(path, name)) {
         int found = 0;
@@ -3159,7 +3159,7 @@ static int mdb_playlist_export_leased(long pid, const char *name, char *outname,
     if (fflush(f) != 0) ok = 0;
     /* fsync the data to the card before the rename makes it visible, so a yanked/remounted SD can't
      * surface a rename pointing at unflushed content - and so a deferred writeback error (EIO) is caught
-     * HERE rather than being swallowed by fclose. A driver that simply doesn't implement fsync
+     * here rather than being swallowed by fclose. A driver that simply doesn't implement fsync
      * (EINVAL/ENOSYS/EOPNOTSUPP) is tolerated; any other error fails the export. */
     if (ok) {
         int fd = fileno(f);
@@ -3268,7 +3268,7 @@ int mdb_get_peq(int style_preset, int *master_out, int *gains_out) {
     int found = 0, rc = sqlite3_step(st);
     if (rc == SQLITE_ROW) {
         found = 1;
-        if (master_out) *master_out = sqlite3_column_int(st, 0);   /* stored REAL "N.0" -> int */
+        if (master_out) *master_out = sqlite3_column_int(st, 0);   /* stored real "N.0" -> int */
         const char *js = (const char *)sqlite3_column_text(st, 1);
         if (gains_out && js) {
             int n = 0;
@@ -3340,10 +3340,10 @@ static int peq_key_is(const char *js, const jsmntok_t *t, const char *s) {   /* 
 
 /* Is a PEQ slot representable by diskOS's 10-band graphic editor? Uses a REAL JSON parse (jsmn) so escaped
  * keys, nested objects, trailing junk, whitespace and quoting are all handled correctly. Graphic REQUIRES:
- * PARAMS_JSON is an array of EXACTLY 10 flat objects; band i has filterType==0 (number), frequency==the fixed
+ * PARAMS_JSON is an array of exactly 10 flat objects; band i has filterType==0 (number), frequency==the fixed
  * GFREQ[i] (number, position-preserving), qValue=="0.7" (string), gain=an integer string in [-12,12]; and
  * MASTER_GAIN is an integer in [-12,12]. Anything else (parametric params, out-of-range gains the editor
- * would clamp, or a structure it can't round-trip) is NOT graphic -> the caller preserves it. */
+ * would clamp, or a structure it can't round-trip) is not graphic -> the caller preserves it. */
 int mdb_peq_is_graphic(int style_preset) {
     static const int GFREQ[10] = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     sqlite3 *d = db_read();
@@ -3510,8 +3510,8 @@ int mdb_playlist_delete(long pid) {
     sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
     return 0;
 }
-/* List a playlist's songs in its OWN order - the order they were added (an imported M3U keeps its file order;
- * owner decision 2026-09-27). Display, removal, export and the play slot all use this order. A play copies the
+/* List a playlist's songs in its own order - the order they were added (an imported M3U keeps its file order).
+ * Display, removal, export and the play slot all use this order. A play copies the
  * members into the reserved slot in this order; the player reads that slot with no ORDER BY, which is this order
  * without a UNIQUE(PLAYLIST_ID,PATH,TRACK) index (the owner's V2.57 DB) and PATH order with one - there
  * mdb_reserved_slot_player_pos still starts the tapped song (next/prev then follow PATH order). */
@@ -3646,7 +3646,7 @@ static int like_escape(const char *s, char *out, int cap) {
     return 1;
 }
 /* Fill out[] and return 1 iff EXACTLY ONE song PATH matches the LIKE pattern (unambiguous). LIMIT 2
- * so a second row means "ambiguous" -> reject. Uniqueness is only established when the step AFTER the
+ * so a second row means "ambiguous" -> reject. Uniqueness is only established when the step after the
  * single row is SQLITE_DONE (an error there leaves it unproven). A path too long for out[cap] is also
  * rejected rather than silently truncated (it would fail playlist insertion). */
 /* `herr` (optional) is set to 1 on a real DB error (prepare/bind/step failure) so a caller can tell it
@@ -3693,7 +3693,7 @@ static int resolve_like(sqlite3 *d, const char *like, char *out, int cap, int *h
 }
 /* Resolve an m3u entry to a real SONG.PATH: exact match first, then the most SPECIFIC path suffix the
  * entry provides (the full relative path - disambiguates the same basename in different album dirs),
- * then a bare basename. A suffix/basename match is accepted ONLY if UNambiguous; otherwise we reject
+ * then a bare basename. A suffix/basename match is accepted only if UNambiguous; otherwise we reject
  * rather than add the wrong track to a playlist (L36). 1=found. */
 static int song_resolve(const char *entry, char *out, int cap, int *herr) {
     sqlite3 *d = db_read();
@@ -3813,7 +3813,7 @@ static int import_m3u_file(const char *m3u_path) {
      * displayed name), so the round-trip name is consistent. */
     /* Read the header a logical line at a time with fgetc so the byte count is exact (fgets + strlen
      * miscount an embedded NUL, and can't tell a full buffer from a real line). The directive lives in the
-     * short comment header, so: an over-long line (past a small cap) is NOT a directive and ENDS the header
+     * short comment header, so: an over-long line (past a small cap) is not a directive and ENDS the header
      * scan (it's a track or junk); a blank line is skipped; a real (non-#) entry ends the scan; a
      * #PLAYLIST: value is trim()'d to the display/export canonical form, and an empty one is ignored so a
      * later real directive still wins. */
@@ -3824,11 +3824,11 @@ static int import_m3u_file(const char *m3u_path) {
           while ((ch = fgetc(fp)) != EOF && ch != '\n') {
               if (ch == 0) binary = 1;                  /* a NUL byte -> this is not a text header line */
               if (n < (int)sizeof hl - 1) hl[n++] = (char)ch;
-              else overlong = 1;   /* count EVERY byte (incl '\r') */
+              else overlong = 1;   /* count every byte (incl '\r') */
           }
           if (ch == EOF && n == 0) break;               /* end of file */
           if (binary || overlong) break;                /* binary or too-long line -> past the text header */
-          if (n > 0 && hl[n-1] == '\r') n--;            /* strip ONE terminal CR (CRLF); keep any interior CR */
+          if (n > 0 && hl[n-1] == '\r') n--;            /* strip one terminal CR (CRLF); keep any interior CR */
           hl[n] = 0;
           char *q = hl;
           if ((unsigned char)q[0] == 0xEF && (unsigned char)q[1] == 0xBB && (unsigned char)q[2] == 0xBF) q += 3;
@@ -3837,7 +3837,7 @@ static int import_m3u_file(const char *m3u_path) {
           if (!strncmp(q, "#PLAYLIST:", 10)) {
               char v[192];
               snprintf(v, sizeof v, "%s", q+10);
-              trim(v);                                 /* trim the WHOLE value before the name-length limit */
+              trim(v);                                 /* trim the whole value before the name-length limit */
               if (v[0]) {
                   snprintf(name, sizeof name, "%s", v);
                   from_directive = 1;
@@ -3891,7 +3891,7 @@ static int import_m3u_file(const char *m3u_path) {
     }   /* writer busy -> retry next scan */
     /* A playlist of this name already exists (or, for a file-name stem, "punjabi music?" saved as "punjabi music_"): never
      * touch it. The file imports under the first free "<name> (N)" instead - unless, after reading, its tracks turn out
-     * to be exactly those of the existing playlist or ANY of its "(N)" copies, in which case it is the same playlist
+     * to be exactly those of the existing playlist or any of its "(N)" copies, in which case it is the same playlist
      * imported before and nothing is added (so pressing Import twice stays idempotent). The names are read once, inside
      * the write transaction (no other writer can slip a copy in between), and a failed read aborts the import. */
     long clash[M3U_CLASH_MAX];
@@ -4023,7 +4023,7 @@ static int import_m3u_file(const char *m3u_path) {
     }
     int read_err = ferror(fp);
     fclose(fp);
-    /* Commit ONLY a complete import (at least one track resolved+added, no read error, no DB error, and
+    /* Commit only a complete import (at least one track resolved+added, no read error, no DB error, and
      * the COMMIT itself succeeds). Anything else rolls the whole transaction back - no partial playlist
      * persists, so the next scan retries this file cleanly. */
     if (pid && added > 0 && !read_err && !db_err) {
@@ -4046,7 +4046,7 @@ static int import_m3u_file(const char *m3u_path) {
     return 0;
 }
 /* Scan a directory (one level) for *.m3u / *.m3u8 and import each new one.
- * Returns the number of NEW playlists imported. */
+ * Returns the number of new playlists imported. */
 /* budget (may be NULL = unlimited): [0] M3U files still allowed, [1] directory entries still allowed */
 static int import_m3u_dir_budget(const char *dir, int *budget) {
     DIR *d = opendir(dir);
@@ -4245,7 +4245,7 @@ int mdb_playlist_export(long pid, const char *name, char *outname, int cap) {
 
 /* Up Next (see musicdb.h). A dedicated READ-ONLY connection with a short busy timeout: the queue is read on the UI
  * thread, so it must never wait seconds for the player's write lock (BUSY -> "updating", retried) nor queue behind the
- * art threads on the shared handle. Each read is ONE statement, so the current-song lookup (pos_id, else a path only
+ * art threads on the shared handle. Each read is one statement, so the current-song lookup (pos_id, else a path only
  * one queue row has), the base order, the shuffle order, the coverage counts and the positions all come from one
  * snapshot. In shuffle, LIST_SONG_3 must be an exact permutation of LIST_SONG_0 (same count, every POS_ID distinct
  * and present) or the queue is reported as being rebuilt, never shown as a guessed order. Lengths come from the

@@ -75,7 +75,7 @@ static void show_raw(int which)
 }
 
 /* hide + reset the depth scrim (transition finished or was interrupted). Delete any live scrim
- * fade FIRST: with the anim-cap snap path a fade can still be alive here and would otherwise
+ * fade first: with the anim-cap snap path a fade can still be alive here and would otherwise
  * rewrite the opacity back to 36 after this reset, breaking the hidden-rest invariant. */
 static void scrim_off(void)
 {
@@ -175,7 +175,7 @@ static void transition_core(int from, int to, int dir)
     eqcustom_pad_close();   /* hold menu, its confirms and the EQ number pad too */
     ui_np_close_overlays();   /* dismiss the sleep-timer popover so it can't float onto another screen */
 
-    /* Re-sync screens built once, on EVERY entry incl. back-navigation (screen_back also
+    /* Re-sync screens built once, on every entry incl. back-navigation (screen_back also
      * routes through here - screen_show alone missed the back case, leaving stale labels
      * e.g. after editing Custom EQ / a setting detail page). */
     if (to == SCR_SETTINGS) settings_refresh_list();
@@ -214,7 +214,7 @@ static void transition_core(int from, int to, int dir)
         zune_retype(nw);          /* stock screens without a Zune layout: at least the Zune type */
     }
 
-    /* Cancel any in-flight animation on BOTH screens + reset their offset up front, so a
+    /* Cancel any in-flight animation on both screens + reset their offset up front, so a
      * stale anim_done_hide from a prior fast transition can't fire later and hide the new
      * current screen. Covers every path below incl. show_raw and the NP/hub special case. */
     if (nw) {
@@ -227,7 +227,7 @@ static void transition_core(int from, int to, int dir)
     }
 
     /* Also normalize any OTHER root a prior interrupted transition left mid-flight (e.g. a screen
-     * still scaling/fading on top): delete its anim, hide it, restore rest state. Runs BEFORE every
+     * still scaling/fading on top): delete its anim, hide it, restore rest state. Runs before every
      * path below so a stray root can never linger over - or steal input from - the new screen. */
     for (int i = 0; i < SCR_COUNT; i++) {
         if (i == to || i == from || !s_roots[i]) continue;
@@ -261,10 +261,10 @@ static void transition_core(int from, int to, int dir)
         return;
     }
 
-    /* ---- UNIFIED push/pop - ONE motion language for the whole UI ----------------------------
+    /* ---- UNIFIED push/pop - one motion language for the whole UI ----------------------------
      * The top screen SLIDES horizontally over a STATIC screen beneath (a blit - the only smooth
      * motion on this GPU-less renderer; scale/zoom resamples and stutters). Leading-edge hairline
-     * + a subtle depth scrim on the covered screen. Only ONE screen moves, so the heavy scene
+     * + a subtle depth scrim on the covered screen. Only one screen moves, so the heavy scene
      * underneath (NP arc / Home's blurred art) is never re-rendered mid-slide. Expo-out easing;
      * exit faster than entrance. Forward: new screen in from the right. Back: current out to the
      * right, revealing the previous. */
@@ -378,7 +378,7 @@ void screen_back(void)
         screen_home();
         return;
     }
-    if (s_current == SCR_SEARCH && (search_back_consumed() || search_back_to_landing())) return;   /* fork: results page -> back to the keyboard */
+    if (s_current == SCR_SEARCH && (search_back_consumed() || search_back_to_landing())) return;   /* results page -> back to the keyboard */
     if (s_current == SCR_SETLIST && settings_back_consumed()) return;
     if (s_current == SCR_STATS && stats_back_consumed()) return;
     if (s_current == SCR_SHELF && discshelf_back_consumed()) return;
@@ -500,7 +500,7 @@ void screens_init(void)
     s_roots[SCR_UPNEXT] = screen_make_root(parent);
     s_roots[SCR_DATETIME] = screen_make_root(parent);
 
-    /* depth scrim: a full-screen translucent-black overlay, created LAST so it sits above the
+    /* depth scrim: a full-screen translucent-black overlay, created last so it sits above the
      * roots in sibling order; re-parented in z during a transition to dim the screen beneath the
      * moving panel. Hidden at rest. */
     s_scrim = lv_obj_create(parent);

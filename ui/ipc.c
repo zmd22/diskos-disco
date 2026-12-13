@@ -31,7 +31,7 @@ static track_state_t g_state;
 /* g_recov_mu guards the RX-side state shared between the RX thread and the main thread
  * (identity + signal flags): dev_t/ino_t can be 64-bit (torn on 32-bit MIPS) and volatile
  * is not synchronization, so a real lock with defined ordering is required. The TX-side
- * state (g_tx, g_tx_dev/ino, g_tx_stale) is touched ONLY on the main thread (both senders
+ * state (g_tx, g_tx_dev/ino, g_tx_stale) is touched only on the main thread (both senders
  * and the health timer run there), so it needs no lock. g_rx itself is touched only by the
  * RX thread (+ single-threaded startup), so it too is unlocked. */
 static pthread_mutex_t g_recov_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -42,14 +42,14 @@ static int g_rx_reopen   = 0;   /* [g_recov_mu] health timer -> RX thread: /ui r
 static int g_reconnected = 0;   /* [g_recov_mu] RX thread -> main thread: recovery done, run resync */
 static unsigned g_rx_frames = 0; /* [g_recov_mu] count of /ui frames received FROM the player. /ui is the
                                   * player->UI queue (we O_RDONLY it), so any frame proves the player is up
-                                  * and responding - a positive-readiness signal that does NOT depend on the
+                                  * and responding - a positive-readiness signal that does not depend on the
                                   * cold-boot /ui reopen firing (see ipc_rx_frames / main.c initial apply). */
 static unsigned g_generation = 0; /* [g_recov_mu] bumps each time /ui is (re)attached to a new player queue
                                    * (rx_do_reopen) = a new player generation. Lets the v2.40 work-mode
                                    * one-shot re-arm after a player restart. See ipc_generation(). */
 static int g_player_mode = -1;   /* [g_recov_mu] last a607 external-mode announced by the player (8=LOCALPLAYER).
-                                  * -1 = none received THIS player generation. NOTE (RE-verified vs v2.57): a607 is
-                                  * NOT a reliable *solicited* readiness oracle - a 0607 query's reply goes to the
+                                  * -1 = none received this player generation. NOTE (RE-verified vs v2.57): a607 is
+                                  * not a reliable *solicited* readiness oracle - a 0607 query's reply goes to the
                                   * /player queue, not /ui; the player only announces a607 to /ui after a 0657 mode
                                   * CHANGE. Readiness is established by the a2 probe + settle (main.c); when an a607
                                   * does arrive here, mode==8 is a valid "LOCALPLAYER set" confirmation.
@@ -57,7 +57,7 @@ static int g_player_mode = -1;   /* [g_recov_mu] last a607 external-mode announc
 static dev_t g_tx_dev = 0;
 static ino_t g_tx_ino = 0;   /* [main-thread only] identity of /player g_tx sends to */
 static int g_tx_stale    = 0;   /* [main-thread only] health -> sender: /player recreated, drop g_tx */
-static int g_thread_started = 0;         /* idempotency for ipc_start (NOT g_rx, which recovery swaps) */
+static int g_thread_started = 0;         /* idempotency for ipc_start (not g_rx, which recovery swaps) */
 
 /* Record the (dev,ino) identity of an open queue descriptor. Returns 0 on success. */
 static int mq_identity(mqd_t q, dev_t *dev, ino_t *ino) {
@@ -192,7 +192,7 @@ static const char *a2_find(const char *s, const char *end, const char *needle) {
 static int a2_repair(const char *payload, int len, char *out, int cap) {
     const char *end = payload + len, *head = "{\"song\":\"{";
     if (len < 12 || memcmp(payload, head, strlen(head))) return 0;
-    const char *tail = NULL;                                   /* the LAST }","love": ends the song (a value may hold it) */
+    const char *tail = NULL;                                   /* the last }","love": ends the song (a value may hold it) */
     for (const char *q = payload; (q = a2_find(q, end, "}\",\"love\":")); q++) tail = q;
     if (!tail) return 0;
     int o = snprintf(out, (size_t)cap, "%s", head), nk = (int)(sizeof A2_KEYS / sizeof *A2_KEYS);
@@ -289,7 +289,7 @@ static void parse_a2_frame(const char *payload, int len) {
         int n2 = jsmn_parse(&p2, song, strlen(song), st, 96);
         if (n2 > 0) {
             /* Parse into TEMP state and publish only when the song carries a complete IDENTITY (a valid
-             * path). song_name alone must NOT make it a "track": an omitted song_file_path would otherwise
+             * path). song_name alone must not make it a "track": an omitted song_file_path would otherwise
              * leave the PREVIOUS path (and path_seq) intact while the title changes, so the new song's
              * positions would bind to the old track and corrupt its bookmark. unescape (not copy_tok) every
              * string: the inner song JSON still carries \/ \" \uXXXX after the outer unescape. */
@@ -337,7 +337,7 @@ static void parse_a2_frame(const char *payload, int len) {
          * doesn't keep showing the song that just ended.
          * Restricted to STRING tokens on purpose:
          *   - an ABSENT key (v<0) is a partial state update (love/work_mode change)
-         *     and must NOT wipe the track (short frames like {"state":1} exist);
+         *     and must not wipe the track (short frames like {"state":1} exist);
          *   - a bare-object "song":{...} (non-string) would be a VALID track in any
          *     encoder that doesn't stringify it, so we never clear on a non-string.
          * NB: this only handles the present-but-empty stop encoding. If the player
@@ -394,7 +394,7 @@ static void parse_frame(const char *buf, int n) {
         pthread_mutex_unlock(&g_mu);
     } else if (buf[0] == 'a' && buf[1] == '6' && buf[2] == '0' && buf[3] == '7' && n >= 12) {
         /* "a607000C<MODE>" - the player's external/input mode, announced to /ui after a 0657 mode CHANGE.
-         * (A 0607 query's reply goes to the /player queue, NOT here, so we do NOT rely on soliciting it - see
+         * (A 0607 query's reply goes to the /player queue, not here, so we do not rely on soliciting it - see
          * g_player_mode.) MODE 0008 = LOCALPLAYER; when this arrives, ==8 confirms LOCALPLAYER is set. VALUE is
          * the 4 hex chars after the 000C length (buf[8..11]). */
         char h[5] = {buf[8], buf[9], buf[10], buf[11], 0};
@@ -417,7 +417,7 @@ static size_t g_rxbufsz = 0;
  * recreation - if it's momentarily absent we retry on the next wake). */
 /* Returns 0 once g_rx holds a fresh valid descriptor, -1 if the reopen could not complete
  * (queue transiently absent / new msgsize won't fit) - g_rx is then UNCHANGED and still
- * invalid, so the caller MUST back off rather than immediately re-receiving (else 100% CPU). */
+ * invalid, so the caller must back off rather than immediately re-receiving (else 100% CPU). */
 static int rx_do_reopen(void) {
     pthread_mutex_lock(&g_recov_mu);
     g_rx_reopen = 0;
@@ -460,7 +460,7 @@ static int rx_do_reopen(void) {
     g_player_mode = -1;
     g_generation++;  /* new player gen */
     pthread_mutex_unlock(&g_recov_mu);
-    if (old != (mqd_t)-1 && old != nw) mq_close(old);   /* open-before-close, but NEVER close a descriptor number
+    if (old != (mqd_t)-1 && old != nw) mq_close(old);   /* open-before-close, but never close a descriptor number
                                                     * the new mq_open reused (EBADF path: the old fd was dead,
                                                     * so its number can come back as nw - closing it kills the
                                                     * fresh queue and re-spins EBADF). */
@@ -477,7 +477,7 @@ static void *ipc_thread(void *arg) {
     /* Wait (up to 1s) for a /ui frame - mq_timedreceive instead of a permanent block so a
      * player-restart recovery request can't be starved by silence OR steady traffic (checked
      * before every receive). ~1 idle wake/sec, no busy-loop. Commands go out directly from
-     * ipc_send_cmd() on the caller thread, so no command ring to drain here. The buffer MUST
+     * ipc_send_cmd() on the caller thread, so no command ring to drain here. The buffer must
      * be >= the queue's mq_msgsize or receive fails EMSGSIZE without removing the message. */
     for (;;) {
         pthread_mutex_lock(&g_recov_mu);
@@ -600,7 +600,7 @@ unsigned ipc_rx_frames(void) {
     pthread_mutex_unlock(&g_recov_mu);
     return r;
 }
-/* Last a607 external-mode reported by the player THIS generation: -1 = none yet (player not confirmed at
+/* Last a607 external-mode reported by the player this generation: -1 = none yet (player not confirmed at
  * its command dispatcher), else the mode (8 = LOCALPLAYER). The v2.40 work-mode handshake oracle. */
 int ipc_player_mode(void) {
     pthread_mutex_lock(&g_recov_mu);

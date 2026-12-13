@@ -108,7 +108,7 @@ typedef struct theme_kit {
     void (*pass_end)(void);                   /* after a styling pass: work that needs the whole of a list at once */
     void (*np_state)(int playing, int have_track);   /* Now Playing's play state changed (a theme spelling it out) */
     void (*title)(lv_obj_t *label, const char *text);   /* set a screen title, already in the theme's case */
-    void (*title_fit)(lv_obj_t *label, const char *text);   /* size a content-sized title for this text, BEFORE it is set
+    void (*title_fit)(lv_obj_t *label, const char *text);   /* size a content-sized title for this text, before it is set
                                                             * (face, tracking, the box's width); the caller then sets it */
     const char *back_text;                    /* Back as text (e.g. "<"), NULL = the arrow icon */
     int saver_mer_apart;                      /* the saver's AM/PM beside the digits instead of in the clock face: 1 = in a small

@@ -38,7 +38,7 @@ static lv_obj_t *mer_label(lv_obj_t *parent, const lv_font_t *f, lv_color_t c) {
     return l;
 }
 /* Every theme with the round seek ring puts Now Playing's play-order and heart (or moon) buttons exactly where the
- * default theme does (ui.c: TOP_MID +-118, y 126, glyph not re-centred) - owner's rule 2026-09-29; the times lifted
+ * default theme does (ui.c: TOP_MID +-118, y 126, glyph not re-centred); the times lifted
  * clear of the rim */
 #define NP_SIDES_Y 126
 static void np_sides_on_cover(const np_parts_t *p, int times_y) {
@@ -339,7 +339,7 @@ static void ring_btn_ink(lv_obj_t *o, lv_color_t c) {
 lv_color_t ring_border_color(void) {
     return ui_accent_is_static() ? ui_current_accent() : TC(ACCENT_PRIMARY);
 }
-void ring_button_style(lv_obj_t *b) {            /* fork: one Ring button - accent ring, glyph in the album colour */
+void ring_button_style(lv_obj_t *b) {            /* one Ring button - accent ring, glyph in the album colour */
  if (!b || !th_ringlike()) return;
  if (th_disco_family()) {                                 /* Disco: glass buttons - a fine light ring, glyphs in the text colour */
   lv_obj_set_style_border_width(b, 1, 0);

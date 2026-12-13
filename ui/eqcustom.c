@@ -68,7 +68,7 @@ static lv_obj_t *g_root, *g_canvas, *g_hit, *g_rim[NB], *g_pill_lbl, *g_flbl, *g
 static uint8_t *g_buf;
 static lv_timer_t *g_draw_tmr;
 static int g_press_d, g_dragging, g_drag_ok;
-static lv_point_t g_press_pt;                      /* where the touch began (a tap barely moves) */   /* g_drag_ok: this touch began on the ALREADY selected band */
+static lv_point_t g_press_pt;                      /* where the touch began (a tap barely moves) */   /* g_drag_ok: this touch began on the already selected band */
 
 /* ------------------------------------------------------------------ helpers */
 static float rr(int tenths) {

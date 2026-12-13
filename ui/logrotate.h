@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <errno.h>
 #include <string.h>
-/* Retain at most the latest limit bytes, then empty the SAME inode: stdout,
+/* Retain at most the latest limit bytes, then empty the same inode: stdout,
  * stderr and already-open appenders keep writing to the live log. On backup
  * failure leave the original untouched. Caller serializes its own writers.
  * Logging is best-effort, never fsync: no extra flash durability barrier. */

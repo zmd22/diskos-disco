@@ -291,7 +291,7 @@ static int idle_allow_shutdown(void *ctx, int handoff) {
 static int take_read(void) {
     return power_read_sysconfig(POWER_SYSCONFIG, "POWER_SAVE");
 }
-/* diskOS owns idle power-off (see power.h): the player's own must be off, CONFIRMED by a POWER_SAVE re-read, before
+/* diskOS owns idle power-off (see power.h): the player's own must be off, confirmed by a POWER_SAVE re-read, before
  * diskOS's idle timer may run. Retried by power_tick until confirmed, and redone after every player reconnect (new ipc
  * generation). Stock's value is only recorded (cfg stock_power_save, for a restore); it never becomes the diskOS setting. */
 static void idle_takeover(void) {

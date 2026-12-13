@@ -1477,7 +1477,7 @@ void tune_refresh(void) {
 
 static void cyc_apply(const char *key, const char *const *opts, int n, void *valobj, int dir) {
     int base = simple_cfg_get_int(key, 0);
-    if (base < 0 || base >= n) base = 0;   /* normalize a corrupt stored value BEFORE stepping (no signed overflow, no OOB) */
+    if (base < 0 || base >= n) base = 0;   /* normalize a corrupt stored value before stepping (no signed overflow, no OOB) */
     int v = base + dir;
     if (v < 0) v = n-1;
     else if (v >= n) v = 0;

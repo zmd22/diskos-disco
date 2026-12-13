@@ -3,7 +3,7 @@
 /* i18n.h - the interface language: tr("English text") returns the active language's text, or the English text
  * itself when the language is English or has no entry (so a missing translation never shows a blank or a key).
  * The languages follow the stock V2.57 resource variants (mq_ui 'Language/' resource). diskOS-only: the
- * choice is cfg "language" and is NOT sent to the player. Tables are generated (tools/generate_i18n.py from
+ * choice is cfg "language" and is not sent to the player. Tables are generated (tools/generate_i18n.py from
  * the data file i18n/strings.tsv) into i18n_tables.c. */
 #ifndef I18N_H
 #define I18N_H

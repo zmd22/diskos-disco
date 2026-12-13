@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* theme_validate.c - the ONE check a custom theme must pass before it is saved or used (both builders call it via
+/* theme_validate.c - the one check a custom theme must pass before it is saved or used (both builders call it via
  * theme_validate_and_save). No LVGL. The contrast table is the same one the release test and the preset generator
  * use (test_ai compares them). */
 #include "theme_model.h"

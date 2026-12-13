@@ -80,7 +80,7 @@ static void cache_paths(const char *fp, char *cv, char *th, char *bg, int cap) {
 static int copy_file_ex(const char *src, const char *dst, int durable) {
     FILE *in = fopen(src, "rb");
     if (!in) return -1;
-    /* unique tmp per call: a live decode + a prewarm decode can copy the SAME dst
+    /* unique tmp per call: a live decode + a prewarm decode can copy the same dst
      * concurrently; a shared "<dst>.tmp" would let them interleave and expose a
      * partial file. Unique tmp + the atomic rename below means dst is only ever
      * replaced by a complete file. */
@@ -105,7 +105,7 @@ static int copy_file_ex(const char *src, const char *dst, int durable) {
     if (ferror(in)) ok = 0;                       /* read error mid-copy -> don't publish a truncated file */
     fclose(in);
     if (fflush(out) != 0) ok = 0;
-    /* fsync the data onto the card BEFORE the rename publishes it, so a power cut / yanked card can't
+    /* fsync the data onto the card before the rename publishes it, so a power cut / yanked card can't
      * surface a rename pointing at unflushed content (the exact non-journaled-exFAT corruption window).
      * A driver that doesn't implement fsync (EINVAL/ENOSYS/EOPNOTSUPP) is tolerated. */
     if (ok && durable) {
@@ -210,14 +210,14 @@ unsigned artcache_gen(void) {
     return atomic_load(&g_ac_gen);
 }
 
-/* fp_before: the key captured BEFORE the decode. If the track or its sidecar covers changed while decoding, the
+/* fp_before: the key captured before the decode. If the track or its sidecar covers changed while decoding, the
  * key is different now and the (old) pixels are not stored under the new identity. NULL = no such check. */
 static void artcache_put_leased(const char *track, const char *fp_before, const char *cover, const char *thumb, const char *bg) {
     char fp[24];
     if (fingerprint(track, fp, sizeof fp) != 0) return;
     if (fp_before && strcmp(fp, fp_before) != 0) return;
     if (!enough_free()) return;
-    if (!sd_write_begin()) return;   /* M18: card is host-owned or an export is in progress -> skip the SD write */
+    if (!sd_write_begin()) return;   /* card is host-owned or an export is in progress -> skip the SD write */
     char dir[600];
     mkdir(ART_SD_ROOT "/.diskos", 0755);   /* ignore EEXIST */
     mkdir(CACHE_ROOT, 0755);

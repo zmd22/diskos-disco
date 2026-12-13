@@ -1288,7 +1288,7 @@ void dhome_create(lv_obj_t *root) {
     lv_obj_set_size(g_pill, 200, 110);
     lv_obj_align(g_pill, LV_ALIGN_TOP_MID, 0, 14);
     lv_obj_clear_flag(g_pill, LV_OBJ_FLAG_SCROLLABLE);
-    /* 2.6.2 clock field: icons, clock and weather a touch larger, all inside the 110 px field (title from y 136) */
+    /* Clock field: icons, clock and weather a touch larger, all inside the 110 px field (title from y 136) */
     dl_make(g_pill, &L_STAT, TF(UI_16), -1, 0, LV_ALIGN_TOP_MID, 0, 2, 1);
     g_time = dl_make(g_pill, &L_TIME, TF(UI_48), -1, 0, LV_ALIGN_TOP_MID, 0, 20, 0);
     dl_text(&L_TIME, "--:--");

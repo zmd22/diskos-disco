@@ -793,7 +793,7 @@ void albumwall_refresh(void) {
         for (int i = 0; i < AW_LRU; i++) g_lru[i].idx = -1;
         g_aw_inited = 1;
     }
-    /* Size the album buffers to the REAL album count so a >600-album library is never truncated (the
+    /* Size the album buffers to the real album count so a >600-album library is never truncated (the
      * Library list sizes dynamically too). They're repopulated fresh below, so free+malloc on grow is safe. */
     {
         int want = mdb_album_count();
@@ -828,7 +828,7 @@ void albumwall_refresh(void) {
           }
       }
     }
-    lv_anim_delete(&g_anim_tag, NULL);           /* stop any in-flight fling BEFORE lv_obj_clean frees the widgets it animates */
+    lv_anim_delete(&g_anim_tag, NULL);           /* stop any in-flight fling before lv_obj_clean frees the widgets it animates */
     for (int i = 0; i < AW_LRU; i++) g_lru[i].idx = -1;   /* album list may have changed -> reload */
     g_off = 0;
     g_animating = 0;

@@ -956,7 +956,7 @@ static void group_play(int gi, int shuffle) {
     } else if (!ui_play_list(lt, all ? g_artist : g_gnames[gi], 1)) return;
     screen_show(SCR_NOWPLAYING);
 }
-/* fork: long-press an album / artist / genre row = its action menu (Play, Shuffle, Add to queue, Playlist) */
+/* long-press an album / artist / genre row = its action menu (Play, Shuffle, Add to queue, Playlist) */
 static int g_menu_gi = -1, g_menu_view = -1, g_menu_scope;
 static void group_menu_play(int shuffle) {
     if (g_view != g_menu_view || g_menu_gi < 0 || g_menu_gi >= g_count) {
@@ -1231,7 +1231,7 @@ static void focus_resolve(int n) {      /* find the focused song among this list
             g_focus_idx = i;
             break;
         }   /* returns 1 on success */
-    /* NOT cleared here: showing the Library rebuilds the list once more (library_refresh on show), and
+    /* Not cleared here: showing the Library rebuilds the list once more (library_refresh on show), and
      * the focus has to survive that. It is dropped on the user's next move - focus_clear() below. */
 }
 static void focus_clear(void) {
@@ -1421,7 +1421,7 @@ static void add_row(int i) {
                 ui_on(r, scope_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.scope_song", UI_CORE);
             else
                 ui_on(r, song_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.song", UI_CORE);
-            /* fork: hold a track = its action menu (queue, playlist, favourite, album, artist, info, tags);
+            /* hold a track = its action menu (queue, playlist, favourite, album, artist, info, tags);
              * SHORT_CLICKED above so the hold doesn't also start playback on release */
             ui_on(r, song_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)g_buf[i]->id, "library.song.long", UI_CORE);
             fmt_dur(dur, sizeof dur, g_buf[i]->dur_ms);
@@ -1695,7 +1695,7 @@ static void az_show(int on) {
         }
         return;
     }   /* the rows stop short of the letter dot */
-    /* fork: the list always sits on the centre line, rows centred, so the curve narrows them evenly on both sides
+    /* the list always sits on the centre line, rows centred, so the curve narrows them evenly on both sides
      * (as History and the folder browser do); the A-Z button sits just outside the widest row on the right rim */
     if (g_list) {
         lv_obj_set_x(g_list, 22);
@@ -3094,7 +3094,7 @@ static void library_reload_inner(void) {
     fill_stop();              /* cancel any in-flight stream before wiping rows */
     g_virt = 0;
     g_sp_top = g_sp_bot = NULL;
-    g_vfirst = g_vlast = 0;   /* detach the window BEFORE clearing: the clear
+    g_vfirst = g_vlast = 0;   /* detach the window before clearing: the clear
                                                                      * clamps the scroll, and that scroll event must not
                                                                      * reach virt_follow() with freed spacers */
     lv_obj_clean(g_list);
@@ -3632,7 +3632,7 @@ void library_ensure_capacity(void) {
     if (total > g_alloc_n) lib_alloc_buffers(total);
 }
 
-/* Grow ONLY the group buffers (artist/album/genre rows + A-Z first-letters) to hold `need` entries.
+/* Grow only the group buffers (artist/album/genre rows + A-Z first-letters) to hold `need` entries.
  * The default headroom (2*songs+64) is ample, but tokenized artists have no song-bounded ceiling,
  * so the artist view sizes to the exact distinct count first - no silent clipping. A realloc miss
  * leaves the current (smaller) capacity, which callers still respect via g_grp_cap. */

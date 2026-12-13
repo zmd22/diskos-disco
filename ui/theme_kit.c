@@ -79,7 +79,7 @@ int ui_action_tier(const lv_obj_t *o) {
  * lock), so a swipe that STARTS on a control would CLICK it on release as well as doing the swipe: the left-edge
  * back swipe went back twice from an edge back arrow, or opened/changed a left-edge row and then went back (a slow,
  * held swipe could also fire a row's long-press action). For every ui_on() CLICKED / SHORT_CLICKED / LONG_PRESSED
- * handler the guard runs first (registration order) and stops the event - and its bubbling - when the active pointer ended more than UI_CLICK_SLOP from where THIS press began. The origin is taken
+ * handler the guard runs first (registration order) and stops the event - and its bubbling - when the active pointer ended more than UI_CLICK_SLOP from where this press began. The origin is taken
  * on the object's own PRESSED event (not the main loop's gesture state, which the keyboard bypasses); key/encoder
  * clicks have no pointer travel and are never stopped. */
 #define UI_CLICK_SLOP 16        /* below the swipe threshold's 20 px floor, so every recognised swipe is covered */
@@ -256,7 +256,7 @@ static int on_top_layer(lv_obj_t *o) {
 static unsigned accent_epoch = 1, screen_epoch[SCR_COUNT];
 static int top_accent_pending;
 void kit_accent_changed(void) {
-    if (!th_ringlike()) return;   /* fork: every Ring button follows the album colour */
+    if (!th_ringlike()) return;   /* every Ring button follows the album colour */
     if (++accent_epoch == 0) {
         accent_epoch = 1;
         memset(screen_epoch, 0, sizeof screen_epoch);

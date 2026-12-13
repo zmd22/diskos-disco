@@ -248,7 +248,7 @@ void controls_startup_mirror(void) {
 }
 
 /* Screen Rotation: the picture and touch turn at once, but nothing is stored until the user taps Keep. A prompt drawn in
- * the NEW orientation counts down; on timeout or Revert the old rotation comes back. The player's
+ * the new orientation counts down; on timeout or Revert the old rotation comes back. The player's
  * stored value (0646) is only written on Keep, so a crash or reboot while the prompt is up also lands on the old one. */
 static void ctl_prompt_show(void);
 static void ctl_prompt_hide(void);

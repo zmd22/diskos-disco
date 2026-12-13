@@ -67,7 +67,7 @@ static void rst_reaper_cb(lv_timer_t *t) {
         g_rst_reaper = NULL;
     }
 }
-/* Free parking slots after a sweep. Every caller that may later kill children checks it has enough BEFORE forking,
+/* Free parking slots after a sweep. Every caller that may later kill children checks it has enough before forking,
  * so kill_and_reap() can always park - a killed child is never forgotten unreaped. */
 static int rst_reap_free(void) {
     rst_reap_sweep();
@@ -91,7 +91,7 @@ static void kill_and_reap(pid_t p) {
     if (!g_rst_reaper) g_rst_reaper = lv_timer_create(rst_reaper_cb, 1000, NULL);
 }
 
-/* Run a shell command as a bounded child in its OWN process group, and NEVER blocking-reap it: a child
+/* Run a shell command as a bounded child in its own process group, and never blocking-reap it: a child
  * stuck in kernel I/O must not be able to hold the UI thread - or a restart - even for a moment. */
 static void bounded_detached(const char *cmd, int ms) {
     pid_t p = 0;                                   /* posix_spawn, not fork(): a fork of the big UI can fail for memory */
@@ -441,7 +441,7 @@ static size_t tz_read(const char *path, unsigned char *buf, size_t cap) {   /* 0
     return (more || n < 44 || memcmp(buf, "TZif", 4)) ? 0 : n;
 }
 /* Install a zone. This firmware keeps the RTC in LOCAL time and every UI start reloads the clock from it (hwclock -s),
- * so the RTC is rewritten in the NEW zone's local time straight away (hwclock -w, bounded); if that fails the old
+ * so the RTC is rewritten in the new zone's local time straight away (hwclock -w, bounded); if that fails the old
  * zone goes back - a relaunch would otherwise read the old local time as the new zone's and shift the clock by the
  * zones' difference (device-verified 2026-09-26: +10 h going Sydney -> UTC without it). */
 static int tz_install(const char *zone) {
@@ -533,7 +533,7 @@ static void apply_eq_custom(int v) {
 static void apply_disco_menu(int v) {
     (void)v;
     disco_menu_open();
-}     /* fork: Disco theme only */
+}     /* Disco theme only */
 /* Display > Disco Options: the "Disco" rows on the same list screen; back returns to Display (settings_back_consumed) */
 static void apply_disco_options(int v);
 static void apply_null_options(int v);

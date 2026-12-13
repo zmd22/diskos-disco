@@ -215,7 +215,7 @@ static void store(int id, int px, uint8_t *buf) {
     free(g_cache[v].buf);
     g_cache[v] = (zt_entry_t){ .id = id, .px = px, .none = !buf, .buf = buf, .used = ++g_use };
 }
-static int g_force;   /* a menu needs a cover now, whatever the screen (3.2.0 track menu hub) */
+static int g_force;   /* a menu needs a cover now, whatever the screen (track menu hub) */
 void zthumb_force(int on) {
     g_force = on;
 }

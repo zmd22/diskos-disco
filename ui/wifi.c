@@ -85,7 +85,7 @@ static void scan_stop(void) {
 /* ---- tiny local copies of settings.c's header helpers ------------------- */
 
 /* ---- shell helpers ------------------------------------------------------ */
-/* Run cmd and return ALL of its output (malloc'd, NUL-terminated; caller frees), read to EOF, capped at
+/* Run cmd and return all of its output (malloc'd, NUL-terminated; caller frees), read to EOF, capped at
  * `max` bytes (a bigger output is cut there, which the row parser treats as a partial last row). */
 static char *run_cap_all(const char *cmd, size_t max) {
     FILE *p = popen(cmd, "r");
@@ -275,7 +275,7 @@ int wifi_radio_live(void) {
 }
 
 /* ---- persistence / auto-reconnect hardening ----------------------------- */
-/* Make the running supplicant's config writable, keep EVERY saved network a candidate
+/* Make the running supplicant's config writable, keep every saved network a candidate
  * for auto-join (not just the last-selected), and drop stale per-network channel pins
  * (a network locked to a frequency the AP has since left never associates). Run on each
  * supplicant bring-up and after a user connect. */
@@ -310,7 +310,7 @@ static int wifi_sanitize_savenets(void) {
     return 1;
 }
 
-/* Seed diskOS's own Wi-Fi on/off intent from stock SYSCONFIG.WIFI_STATUS the FIRST time
+/* Seed diskOS's own Wi-Fi on/off intent from stock SYSCONFIG.WIFI_STATUS the first time
  * only; thereafter diskOS owns "wifi_on" (the toggle persists every change), so the
  * keepalive can distinguish "supplicant died" from "user turned Wi-Fi off". */
 void wifi_init_intent(void) {
@@ -335,7 +335,7 @@ void wifi_init_intent(void) {
  * diskOS keeps its own "wifi_on" intent, and the keepalive below would restart Wi-Fi at once, undoing stock's
  * decision and leaving both radios fighting. So on firmware with that arbitration, each player generation (boot or
  * player restart) holds the keepalive until the player has answered and settled, then accepts stock's decision
- * ONLY for its exact signature. An explicit user choice at any point ends the hold and always wins; a player that
+ * only for its exact signature. An explicit user choice at any point ends the hold and always wins; a player that
  * never answers releases the hold unchanged after RECO_GIVEUP_MS, so Wi-Fi cannot get stuck off. */
 #define RECO_SETTLE_MS 9000      /* same settle as the local-init handshake (past the ~7 s mode-control window) */
 #define RECO_GIVEUP_MS 30000     /* silent player: release unchanged this long after arming */
@@ -446,7 +446,7 @@ static void wifi_reconcile_poll(void) {
     int dbw = -1, dbb = -1;
     if (!read_saved_radios(&dbw, &dbb)) dbw = dbb = -1;                       /* unknown: never adopts */
     int effw = wifi_effective(), effb = bt_radio_on();
-    /* the probes themselves take time (each is bounded, not instant): judge the window on the clock AFTER them, so a
+    /* the probes themselves take time (each is bounded, not instant): judge the window on the clock after them, so a
      * check that started just inside it can never adopt once it has closed */
     if (lv_tick_get() - g_reco_first_rx_at >= RECO_WINDOW_MS) {
         g_reco_hold = 0;
@@ -652,7 +652,7 @@ static int get_gateway(char *out, int cap) {
 }
 
 /* Shell-safe token for a password: wpa_supplicant's quoted-string parser (wpa_config_parse_psk, 2.9)
- * takes the bytes between the first and LAST double quote literally, with no unescaping, and the
+ * takes the bytes between the first and last double quote literally, with no unescaping, and the
  * SET_NETWORK control command hands the rest of the line over untouched. So the value goes in as
  * "<bytes>" with NO backslash escaping (escaping " or \ would put a real backslash in the key); the
  * whole token is wrapped in shell single-quotes with any ' emitted as '\''. Output e.g. '"pa"ss\'  */
@@ -686,7 +686,7 @@ static void wpa_hex(const char *v, char *out, int cap) {
     out[o] = 0;
 }
 
-/* ---- connect completion poll (honest feedback) -------------------------
+/* ---- connect completion poll (reports the real result) -------------------------
  * A connect is async (association + DHCP take seconds). Instead of re-listing
  * immediately and implying success, poll wpa_state + IP for up to 15s and toast
  * the real outcome. */
@@ -778,7 +778,7 @@ static int wifi_psk_len_ok(const char *key) {
 }
 
 /* Write the profile into the supplicant and select it. Every step must reply OK; the first that
- * does not aborts BEFORE anything later runs (a half-built profile or an old saved key must never be
+ * does not aborts before anything later runs (a half-built profile or an old saved key must never be
  * selected). Returns NULL on success, else the toast text. */
 static const char *wifi_apply_net(int id, const char *ssid, const char *key) {
     char cmd[512], qssid[160], qkey[300];
@@ -824,7 +824,7 @@ static void wifi_connect(const char *ssid, const char *key) {
         if (t1 && (!nl || t1 < nl)) {
             char *sfld = t1 + 1;                          /* ssid field */
             char *t2 = strchr(sfld, '\t');                /* the SSID is always followed by a tab (bssid) */
-            /* require a COMPLETE ssid field: a truncated capture ("17\tHom") must NOT match a shorter
+            /* require a COMPLETE ssid field: a truncated capture ("17\tHom") must not match a shorter
              * prefix of a longer real SSID (e.g. select "Home" and reconfigure saved "HomeOffice"). */
             if (t2 && (!nl || t2 < nl) && wifi_ssid_field_eq(sfld, (int)(t2 - sfld), ssid)) {
                 id = atoi(l);
@@ -931,9 +931,9 @@ static void info_action_row(const char *label, lv_event_cb_t cb) {
     lv_obj_set_style_text_color(t, TC(STATUS_DANGER), 0);
 }
 static char g_info_ssid[64];   /* the exact SSID shown on the details screen (retained for Forget) */
-/* Remove EVERY saved network whose SSID EXACTLY equals `ssid`, then persist. 1 if any removed.
+/* Remove every saved network whose SSID EXACTLY equals `ssid`, then persist. 1 if any removed.
  * list_networks is TAB-separated (id\tssid\tbssid\tflags); we split on literal tabs and compare the
- * exact ssid field - NOT sscanf "%[^\t]" after a "\t", which would swallow a leading space so " Home"
+ * exact ssid field - not sscanf "%[^\t]" after a "\t", which would swallow a leading space so " Home"
  * and "Home" collide and Forget could delete the wrong network. */
 static int wifi_remove_ssid(const char *ssid) {
     if (!wpa_ready() || !ssid || !ssid[0]) return 0;
@@ -1010,12 +1010,12 @@ void wifi_info_open(void) {
     if (p && sscanf(p+6, "%63[^\n]", val) == 1) {
         info_row("BSSID", val);
     }   /* check sscanf: val was read uninitialized on no-match */
-    info_action_row("Forget This Network", wifi_forget_cb);   /* C05: remove the saved network */
+    info_action_row("Forget This Network", wifi_forget_cb);   /* remove the saved network */
     screen_show(SCR_WIFI_INFO);
 }
 
 /* ---- scan list ---------------------------------------------------------- */
-/* A row's data rides in its event callbacks, NOT in lv_obj user data: the curved-list helper keeps its own
+/* A row's data rides in its event callbacks, not in lv_obj user data: the curved-list helper keeps its own
  * bookkeeping in every row's user data, which would overwrite it. */
 typedef struct {
     int flags;
@@ -1183,7 +1183,7 @@ struct wnet {
  * compare, dedupe, display and connect as what they are; undecodable/over-long/hidden rows are skipped.
  * Only newline-terminated rows count: a capture cut off mid-row (buffer full) loses its last row rather
  * than showing a partial name. Access points with the same SSID collapse into one row at the first
- * one's position, showing the strongest signal (duplicates are merged BEFORE the row cap applies).
+ * one's position, showing the strongest signal (duplicates are merged before the row cap applies).
  * The connected network (cur, may be "") is always row 0; the rest keep scan order. If cur is not in the
  * scan it is still shown first, using cur_rssi (dBm or WNET_NO_RSSI -> weakest bars) and cur_secured. */
 #define WNET_NO_RSSI (-1000)

@@ -714,7 +714,7 @@ static void host_flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
 }
 static void host_display(void) {
     g_frame = calloc(360 * 360, 4);
-    static uint8_t b1[360 * 120 * 4], b2[360 * 120 * 4];             /* the Disc's banded buffers, for honest timing */
+    static uint8_t b1[360 * 120 * 4], b2[360 * 120 * 4];             /* the Disc's banded buffers, for realistic timing */
     lv_display_t *d = lv_display_create(360, 360);
     lv_display_set_color_format(d, LV_COLOR_FORMAT_XRGB8888);
     lv_display_set_flush_cb(d, host_flush);

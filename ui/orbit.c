@@ -141,7 +141,7 @@ void orbit_create(orbit_t *o, lv_obj_t *root, const orbit_item_t *it, int n, int
             o->ptr[i] = p;
         }
         lv_obj_center(o->icon[i]);
-        ring_button_style(b);                                    /* fork: Ring - accent ring, album-colour glyph */
+        ring_button_style(b);                                    /* Ring - accent ring, album-colour glyph */
         o->cap[i] = NULL;
         if (it[i].cap && it[i].cap[0]) {
             o->cap[i] = lv_label_create(root);
@@ -205,8 +205,8 @@ void orbit_set_on(orbit_t *o, int i, int on, lv_color_t accent) {
     }
     if (th_braun_family()) {                                              /* on: the pointer turns orange, the lamp lights */
         if (o->icon[i]) lv_obj_set_style_text_color(o->icon[i], TC(ON_CONTROL), 0);
-        br_pointer_set(o->ptr[i], ORBIT_BTN, on);                 /* fork: OFF 0 deg icon colour, ON 45 deg orange */
-        if (o->lamp[i]) lv_obj_add_flag(o->lamp[i], LV_OBJ_FLAG_HIDDEN);   /* fork: no lamp */
+        br_pointer_set(o->ptr[i], ORBIT_BTN, on);                 /* OFF 0 deg icon colour, ON 45 deg orange */
+        if (o->lamp[i]) lv_obj_add_flag(o->lamp[i], LV_OBJ_FLAG_HIDDEN);   /* no lamp */
         if (o->cap[i]) {
             lv_obj_set_style_text_color(o->cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
                        lv_obj_set_style_text_font(o->cap[i], br_font(12, 0), 0);
@@ -217,7 +217,7 @@ void orbit_set_on(orbit_t *o, int i, int on, lv_color_t accent) {
     lv_obj_set_style_border_width(o->btn[i], 0, 0);
     lv_obj_set_style_text_color(o->icon[i], on && th_ringlike() ? theme_on_color(accent) : TC(TEXT_PRIMARY), 0);
     if (th_ringlike()) {
-        ring_button_style(o->btn[i]);                     /* fork: keep the ring */
+        ring_button_style(o->btn[i]);                     /* keep the ring */
         if (on) lv_obj_set_style_text_color(o->icon[i], theme_on_color(accent), 0);
     }
     if (o->cap[i]) lv_obj_set_style_text_color(o->cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);

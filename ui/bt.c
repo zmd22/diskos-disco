@@ -39,7 +39,7 @@
 /* Bluetooth settings (SCR_BT) + a details screen (SCR_BT_INFO).
  * The BT chip (BCM43438 / AP6212, 2.4GHz-only) sits on UART /dev/ttyS0. RE of the
  * stock mq_player (NOT BSA - bsa_server is dead code for the wrong chip) shows the
- * stock production stack is ALSO bluez, but it FIRST downloads the chip firmware
+ * stock production stack is ALSO bluez, but it first downloads the chip firmware
  * patch with `brcm_patchram_plus ... --patchram <BCM4343A1...hcd> /dev/ttyS0` @3Mbaud
  * to create a working hci0 - nothing attaches hci0 at boot (bcmdhd.ko only loads the
  * driver/GPIOs). Without that patchram step inquiry/scan is broken, which is why our
@@ -48,9 +48,7 @@
  * -> bluetoothctl agent. `bluetoothctl` drives scan/pair/connect; `bluealsa` is the
  * a2dp-source audio engine (SBC/LDAC).  Layout matches the Wi-Fi page (control row in the
  * centre band; the list carries on/scanning/empty state; connected ✓ row taps
- * through to details).  NOTE: routing the player's audio onto a connected BT
- * sink is the stock mq_player's job (it has bluealsa support) - building the
- * profile here is stage 1; confirm real headphone playback with the user. */
+ * through to details). */
 
 static lv_obj_t *g_sw, *g_list, *g_info_list;
 static lv_obj_t *g_hring, *g_hglyph, *g_hname, *g_hsub, *g_hknob;   /* g_hknob: Braun's status knob */   /* the state ring + name + line at the top */
@@ -74,7 +72,7 @@ static void bt_remember_last(const char *mac);   /* fwd */
 static void bt_reap_bounded(pid_t pid);          /* fwd */
 static pid_t g_conn_pid;                          /* the running pair/connect attempt, 0 = none */
 static char g_disc_mac[20];
-static uint32_t g_disc_until;   /* N03: just disconnected: don't auto-route back to it */
+static uint32_t g_disc_until;   /* just disconnected: don't auto-route back to it */
 static void conn_proc_stop(void) {
     if (g_conn_pid > 0) {
         if (waitpid(g_conn_pid, NULL, WNOHANG) == 0) {
@@ -540,7 +538,7 @@ static void bt_caps_add(const char *mac, unsigned bits) {          /* seen worki
 }
 /* Known-good: a codec that has PLAYED on these headphones (about 20 s of music, see the crash guard below). Only a
  * known-good codec is ever started on its own (born); anything else starts with the normal order and switches.
- * A codec that merely didn't confirm in time is NOT remembered as bad any more: it only steps down for that one
+ * A codec that merely didn't confirm in time is not remembered as bad any more: it only steps down for that one
  * connection, and the next connection tries the best again (3.3.x's persistent "bad" marks kept pairs on AAC). */
 static int bt_good_get(const char *mac) {
     char k[32];
@@ -674,7 +672,7 @@ static void bt_alsa_cmd(char *out, int cap, int born, int kind) {
 }
 /* What the RUNNING BlueALSA was started with, read from its command line in /proc (no process started): 0 normal,
  * 1 born on AAC, 2 born on LDAC, -1 none running; q gets its --ldac-quality. The truth, whoever started it and
- * whatever Disco intended (review 2.6.2 b2, finding 2). */
+ * whatever Disco intended. */
 static int bt_alsa_actual(char *q, int qcap) {
     if (q && qcap > 0) q[0] = 0;
     DIR *d = opendir(BT_PROC_DIR);
@@ -1024,9 +1022,9 @@ static int bt_codec_frame_value(const char *mac, int v, char *out, int cap) {
     int r = snprintf(out, cap, "06b3%04X%04X%s", (unsigned)(12 + 17), (unsigned)v, mac);
     return (r > 0 && r < cap) ? 0 : -1;
 }
-/* AAC/LDAC. (2.6.2 note: on the owner's Disc the running BlueALSA is Disco's own, with its own arguments and an early
+/* AAC/LDAC. (In practice the running BlueALSA is Disco's own, with its own arguments and an early
  * PID, so the relaunch below doesn't seem to happen in practice; see "Born on the right codec".) The route's 06c1 makes
- * the player (re)start bluetoothd and BlueALSA (mq_player_257.dis: bt_source_control killall + relaunch), so the device's A2DP PCM appears only AFTER the route, and the player's codec worker drops a
+ * the player (re)start bluetoothd and BlueALSA (mq_player_257.dis: bt_source_control killall + relaunch), so the device's A2DP PCM appears only after the route, and the player's codec worker drops a
  * 06b3 sent while it is missing. So the route goes out with SBC as always (audio starts at once) and this then waits,
  * off the UI thread, for the PCM: when it shows and lists the chosen codec, the choice is sent as a second 06b3.
  * One step per call (UI timer tick); returns 1 when finished (sent, unavailable, gave up, or the route changed). */
@@ -1187,7 +1185,7 @@ int bt_codec_upgrade_step(void) {
             fflush(stderr);
         }
         else if (++g_cq.verify_tries >= BT_VERIFY_TRIES) {
-            /* not confirmed: the next one down for THIS connection only (nothing is remembered as bad). aptX off and
+            /* not confirmed: the next one down for this connection only (nothing is remembered as bad). aptX off and
              * LDAC: as 3.3.1 (it stays where it is) */
             int kr = bt_alsa_kind_running();
             int next = g_cq.want_v >= 5 || (g_cq.want_v >= 2 && bt_alsa_aptx_bin())
@@ -1352,7 +1350,7 @@ void ui_bt_codec_upgrade_cancel(void) {
     g_cq.state = 0;
     g_cq.verifying = 0;
     pthread_mutex_unlock(&g_cq_mu);
-    /* N01: an AAC/LDAC request still in line goes too - only those (VALUE1 1-4), never the route's own SBC frame
+    /* an AAC/LDAC request still in line goes too - only those (VALUE1 1-4), never the route's own SBC frame
      * (VALUE1 0), which the auto-route poll's routine cancels right after a route must not withdraw */
     for (int v = 1; v <= 4; v++) {
         char pre[16];
@@ -1479,7 +1477,7 @@ static void bt_enable(void) {
     /* Create the cancel marker SYNCHRONOUSLY before the backgrounded subshell, so it exists by
      * the time we return. bt_enable()/bt_disable() are both main-thread + serialized, so a
      * later bt_disable() `rm` always beats the async subshell - no touch-vs-rm race. */
-    /* Each bring-up writes its own token into the marker and checks for THAT token: a newer bring-up (after an
+    /* Each bring-up writes its own token into the marker and checks for that token: a newer bring-up (after an
      * off -> on) makes an older one stop at its next check instead of both running. */
     static unsigned bt_gen;
     unsigned tok = (unsigned)time(NULL) * 1000u + (++bt_gen % 1000u);
@@ -1499,7 +1497,7 @@ static void bt_enable(void) {
         "  i=0; while [ -e /tmp/bt_disabling ] && [ \"$i\" -lt 40 ]; do sleep 0.25; i=$((i+1)); done; "   /* let a just-started teardown finish first (it would kill this bring-up) */
         "  killall -9 fiio_bluetoothctl brcm_patchram_plus bluetoothd bluealsa 2>/dev/null; "
         "  hciconfig hci0 down 2>/dev/null; "
-        /* power-cycle the BT core (BT_REG_ON via rfkill) BEFORE patchram, so the chip
+        /* power-cycle the BT core (BT_REG_ON via rfkill) before patchram, so the chip
          * re-syncs whether this is a fresh boot OR a re-enable after a prior patchram
          * (without the block/unblock cycle, re-patchram on an already-firmwared chip
          * hangs and hci0 never appears - verified on-device). */
@@ -1535,13 +1533,13 @@ static void bt_disable(void) {
     bt_wifi_quiet_tick(1);   /* Wi-Fi back to normal */
     scan_abort();          /* cancel any pending/active scan + the bt_open observer (covers the radio-timeout
                             * OFF path, which reaches here without a caller-side scan_abort). LVGL-touching,
-                            * so it MUST stay on the main thread. */
+                            * so it must stay on the main thread. */
     bt_autoroute_stop();
     /* Tear the stack down in a BACKGROUNDED subshell so the UI never blocks: `bluetoothctl power off`
      * stalls for the D-Bus timeout if bluetoothd is wedged, and running that synchronously on the main
      * thread froze the whole UI on a BT-off tap (Reddit report 2026-09-21). The device has no `timeout`
      * binary, so instead of a graceful daemon power-off (which could hang the subshell before the kill)
-     * we KILL the daemons FIRST - direct, fast, no D-Bus round-trip - then drop the interface and
+     * we KILL the daemons first - direct, fast, no D-Bus round-trip - then drop the interface and
      * rfkill-block. rm the enable marker first so any in-flight bt_enable() subshell aborts. */
     /* Synchronously: drop the bring-up marker (an in-flight bring-up stops at its next check, and a following "on"
      * is not mistaken for one already running) and set the teardown marker, which a following bring-up waits for. */
@@ -1574,7 +1572,7 @@ static int bt_mac_valid(const char *mac) {
 /* Route once per connected bluealsa A2DP sink. Keeping the MAC latched while the
  * PCM exists preserves a manual switch back to analog until the sink reconnects. */
 /* ---- Quiet Wi-Fi while listening over Bluetooth -------------------------------------------------------------------
- * The Disc's AP6212 (BCM43438) does Wi-Fi and Bluetooth on ONE 2.4 GHz radio and antenna, taking turns. Stock leaves
+ * The Disc's AP6212 (BCM43438) does Wi-Fi and Bluetooth on one 2.4 GHz radio and antenna, taking turns. Stock leaves
  * Wi-Fi power-save off (wl PM 0: awake and listening all the time), and an unconnected wpa_supplicant keeps searching
  * for networks (off-channel scans) - both take airtime from the headphones (dropouts, LDAC first). While audio is
  * routed to Bluetooth (Settings > Quiet Wi-Fi for Bluetooth, on by default):
@@ -1656,7 +1654,7 @@ static void bt_autoroute_poll_cb(lv_timer_t *t) {
             }
         }
     }
-    /* B01: the link is really gone only after THREE completed probes in a row found no A2DP PCM (9 s); then the
+    /* the link is really gone only after three completed probes in a row found no A2DP PCM (9 s); then the
      * route record goes too, so the same headphones coming back get the full routing sequence, not "already routed".
      * Fewer than that changes nothing at all (not even the latch or a pending codec switch): a single empty answer
      * during a codec switch or a busy moment must never lead to a re-route. */
@@ -1814,7 +1812,7 @@ static int bt_dev_connected(const char *mac) {
     return 0;
 }
 
-/* honest completion: pair+connect is async (and slow), so poll for the real
+/* Pair+connect is async (and slow), so poll for the real
  * result for up to 25s and toast it, instead of silently firing-and-forgetting. */
 static lv_timer_t *g_bt_conn_timer;
 static uint32_t    g_bt_conn_start;
@@ -1874,7 +1872,7 @@ static void bt_conn_poll_cb(lv_timer_t *t) {
         lv_timer_del(g_bt_conn_timer);
         g_bt_conn_timer = NULL;
         /* Connected at the BT layer. Only claim "Connected" (audio routed) if the route sequence
-         * actually went through; otherwise stay honest and leave g_bt_autorouted unset so the
+         * actually went through; otherwise leave g_bt_autorouted unset so the
          * autoroute poll keeps retrying the route. */
         int routed = ui_route_bt(g_bt_conn_mac);
         if (routed == 0) {
@@ -1937,7 +1935,7 @@ static void bt_connect(const char *mac) {
 }
 static void bt_disconnect(const char *mac) {
     if (!bt_mac_valid(mac)) return;
-    /* N03: a Disconnect supersedes the connection attempt at every layer: its watcher, its cached "connected" result,
+    /* a Disconnect supersedes the connection attempt at every layer: its watcher, its cached "connected" result,
      * its pair/connect process; and for a few seconds the auto-route won't route to these headphones while their link
      * is still going down. */
     if (!strcmp(mac, g_bt_conn_mac)) {
@@ -2181,7 +2179,7 @@ static void info_row(const char *key, const char *val) {
 static void info_forget_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     if (bt_mac_valid(g_sel_mac)) {
-        bt_disconnect(g_sel_mac);   /* route audio back to analog + clear g_route/autoroute BEFORE removing the sink */
+        bt_disconnect(g_sel_mac);   /* route audio back to analog + clear g_route/autoroute before removing the sink */
         char cmd[128];
         snprintf(cmd, sizeof cmd, "bluetoothctl remove %s >/dev/null 2>&1", g_sel_mac);
         {
@@ -2280,12 +2278,12 @@ void bt_info_open(void) {
       if (bt_info_prop(buf, "Icon:", v, sizeof v)) info_row("Type", v);
   }
     info_row("Audio", "On (beta)");   /* routing works; SBC over this CPU can be rough. short: value label is 142px */
-    info_action_row("Forget This Device", info_forget_cb);   /* C13: unpair + untrust */
+    info_action_row("Forget This Device", info_forget_cb);   /* unpair + untrust */
     screen_show(SCR_BT_INFO);
 }
 
 /* ---- device list -------------------------------------------------------- */
-/* A row's data rides in its event callbacks, NOT in lv_obj user data (the curved-list helper owns that slot). */
+/* A row's data rides in its event callbacks, not in lv_obj user data (the curved-list helper owns that slot). */
 typedef struct {
     int connected;
     char mac[20];
@@ -2392,7 +2390,7 @@ static void add_dev_row(const char *mac, const char *name, int connected, const 
 /* Enumeration runs OFF the main thread: `bluetoothctl devices` plus a per-device
  * `bluetoothctl info` is up to ~60 blocking popen() spawns - running that inline froze
  * the LVGL loop for seconds (H5) and risked the fiio_init hardware watchdog. The worker
- * builds ONLY plain data; the main thread renders rows from it (LVGL is main-thread-only).
+ * builds only plain data; the main thread renders rows from it (LVGL is main-thread-only).
  * A generation counter drops a superseded worker's result if a newer scan started. */
 /* The A2DP codec in use for a connected device, e.g. "SBC": read from bluealsa's PCM for that device (the line
  * "Codec:" / "Selected codec:" of `bluealsa-cli info`). Runs on the scan worker thread, bounded; "" when unknown. */
@@ -2534,7 +2532,7 @@ static void scan_render(void) {
             cc = local[i].codec;
             break;
         }
-        char hs[200];   /* one line, scrolling when too long: "Connected to FiiO EH11 - LDAC" (2.6.2 polish) */
+        char hs[200];   /* one line, scrolling when too long: "Connected to FiiO EH11 - LDAC" */
         if (cn) snprintf(hs, sizeof hs, "Connected to %s%s%s", cn, (cc && cc[0]) ? " - " : "", (cc && cc[0]) ? cc : "");
         hdr_set(BT_ON, cn ? hs : "Bluetooth is on", cn ? "" : "Connect a speaker to play audio (beta)");
     }
@@ -2546,7 +2544,7 @@ static void scan_render(void) {
      * would require the stock Broadcom BSA (hardware a2dp), a separate effort. */
 }
 
-/* main thread: poll until the worker finishes, then render. Keeps waiting (does NOT
+/* main thread: poll until the worker finishes, then render. Keeps waiting (does not
  * render stale results early); only a wedged worker (~30s) is abandoned - and then the
  * generation is bumped + the latch freed so its late write is dropped and new scans work. */
 static void scanpoll_cb(lv_timer_t *t) {
@@ -2801,10 +2799,10 @@ int bt_toggle(void) {
 }
 
 /* ---- Bluetooth persistence: restore the radio at boot if it was on (mirrors WiFi) -------
- * diskOS owns a "bt_on" intent (cfg), which starts OFF on a fresh install (bt_init_intent below - it is NOT
+ * diskOS owns a "bt_on" intent (cfg), which starts OFF on a fresh install (bt_init_intent below - it is not
  * seeded from stock SYSCONFIG.BT_STATUS); the toggle above persists every change. bt_boot_restore() (called at startup) brings the stack up if
  * the intent is on - bluez then auto-reconnects trusted speakers and bt_autoroute picks them
- * up, so BT audio survives reboots with no BT-screen visit. Uses its OWN poll timer (not
+ * up, so BT audio survives reboots with no BT-screen visit. Uses its own poll timer (not
  * g_radio_timer) and never scans (no BT screen at boot). */
 /* ---- Putting the aptX files in place (Settings > aptX (experimental) on) ---------------------------------------------
  * The files ride inside the signed mq_ui (aptx_blob.c), so an SD update brings them: no reflash. Written only when
@@ -2931,7 +2929,7 @@ void bt_init_intent(void) {
     bt_wifi_quiet_boot();                                 /* undo a Wi-Fi quiet a previous mq_ui left behind */
     bt_aptx_sync(0);                                       /* aptX on: make sure this mq_ui's files are in place */
     if (cfg_get_int("bt_on", -1) >= 0) return;             /* already owned by diskOS - keep the user's choice */
-    /* Default OFF on a fresh diskOS: do NOT inherit stock's SYSCONFIG.BT_STATUS. BT on-by-default put
+    /* Default OFF on a fresh diskOS: do not inherit stock's SYSCONFIG.BT_STATUS. BT on-by-default put
      * users one tap from the freeze bug (now fixed), and most listening here is wired - so a new install
      * starts with Bluetooth off and the user enables it when they want it. */
     cfg_set_int("bt_on", 0);
@@ -3173,7 +3171,7 @@ void bt_create(lv_obj_t *root) {
 }
 
 /* Non-destructive "wait for the adapter, then scan" poll used when the BT screen is opened while the
- * radio is on/coming up (from a QS toggle, or brought up externally). Unlike radio_on_poll_cb it NEVER
+ * radio is on/coming up (from a QS toggle, or brought up externally). Unlike radio_on_poll_cb it never
  * powers BT off on a timeout - it just stops trying, so a flaky bt_on() probe can't kill a live radio. */
 static void scanwait_poll_cb(lv_timer_t *t) {
     (void)t;
@@ -3190,7 +3188,7 @@ static void scanwait_poll_cb(lv_timer_t *t) {
         search_or_list();
         return;
     }
-    if (lv_tick_elaps(g_scanwait_start) > 28000) {    /* gave up waiting - do NOT tear the radio down */
+    if (lv_tick_elaps(g_scanwait_start) > 28000) {    /* gave up waiting - do not tear the radio down */
         lv_timer_del(g_scanwait_timer);
         g_scanwait_timer = NULL;
         list_msg(bt_radio_on() ? "Bluetooth is starting up" : "Bluetooth is off");
@@ -3210,7 +3208,7 @@ void bt_open(void) {
     }
     screen_show(SCR_BT);
     /* bt_open is authoritative for this screen entry: cancel any in-flight bring-up observer (sw_cb's radio
-     * poll or a prior scanwait) BEFORE deciding a path, so none of the branches below can race a pending
+     * poll or a prior scanwait) before deciding a path, so none of the branches below can race a pending
      * timer into a second start_scan() (e.g. reopen after the radio powered up but before g_radio_timer
      * fired would otherwise scan here AND on the next poll tick). */
     if (g_radio_timer) {

@@ -134,7 +134,7 @@ static void *weather_thread(void *arg)
     /* publish atomically: the lock release/acquire pairs with weather_poll so the
      * g_wbuf writes above are guaranteed visible once it observes g_wready. */
     pthread_mutex_lock(&g_wx_mu);
-    if (!fail) memcpy(g_wbuf, result, sizeof g_wbuf);   /* g_wbuf written ONLY under the lock */
+    if (!fail) memcpy(g_wbuf, result, sizeof g_wbuf);   /* g_wbuf written only under the lock */
     g_wfail = fail;
     g_wready = 1;
     g_inflight = 0;

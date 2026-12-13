@@ -65,13 +65,13 @@ static int g_cancelled;       /* the user (not an SD revoke) asked to stop; unde
                                * so the completion poll can say "Scan cancelled" */
 static _Atomic int g_abort;   /* set from the UI thread to stop a running walk (SD revoked); atomic, not volatile: two threads */
 static int g_scan_err;        /* worker-thread only: any I/O or DB-insert failure during the walk
-                               * -> the rebuild is incomplete and must NOT commit over the library */
+                               * -> the rebuild is incomplete and must not commit over the library */
 static int g_skipped_result; /* completed scan snapshot under g_mu */
 static int g_skipped;         /* files skipped this scan (unstat-able junk / overlong path) - logged, not fatal */
 static int g_unsupported;     /* audio-ish files present but not indexable (AAC/M4A/OGG/...) - drives a UI notice */
 static int g_prune_blocked;   /* an OVERLONG (unknowable) path was skipped -> its row can't be preserved in
                                * `seen`, so the vanished-row prune must not run this scan. ENOENT/unreadable
-                               * audio files ARE preserved (added to seen), so they don't block the prune. */
+                               * audio files are preserved (added to seen), so they don't block the prune. */
 
 int scanner_active(void) {
     pthread_mutex_lock(&g_mu);
@@ -152,14 +152,14 @@ static int is_audio(const char *name) {
         || has_ext(name, ".aac") || has_ext(name, ".ogg") || has_ext(name, ".ape") || has_ext(name, ".aif")
         || has_ext(name, ".aiff") || has_ext(name, ".wma") || has_ext(name, ".dsf") || has_ext(name, ".dff")
         || has_ext(name, ".dts")
-        /* Ogg Opus: NOT in stock's scanner list, but stock V2.57's libavcodec is built with the ogg demuxer and the
+        /* Ogg Opus: not in stock's scanner list, but stock V2.57's libavcodec is built with the ogg demuxer and the
          * opus decoder/parser (its embedded configure line). mq_player's extension classifier (0x4cee98) only
          * RECORDS the type on the play path (get_audio_mediainfo 0x44b604 -> start_local); an unknown extension is
          * not rejected there. Verified on a V2.57 Disc: .opus (unknown, 0 type) plays and seeks; .oga is untested. */
         || has_ext(name, ".opus") || has_ext(name, ".oga");
 }
-/* Audio-ish files we do NOT index yet (no parser). Counted during the walk so the UI can tell a user
- * whose library is all AAC/ALAC/etc WHY it looks empty, instead of a bare "No music found". */
+/* Audio-ish files we do not index yet (no parser). Counted during the walk so the UI can tell a user
+ * whose library is all AAC/ALAC/etc why it looks empty, instead of a bare "No music found". */
 static int is_unsupported_audio(const char *name) {
     /* not in stock V2.57's scanner list either (no .alac there; WavPack's decoder was dropped) */
     return has_ext(name, ".alac") || has_ext(name, ".wv");
@@ -333,7 +333,7 @@ static int id3v2_read(FILE *f, char *title, char *artist, char *album, char *gen
 }
 /* ID3v1: last 128 bytes "TAG" + 30+30+30 title/artist/album (Latin-1). Fallback only. */
 static void id3v1_read(FILE *f, char *title, char *artist, char *album, int *rerr) {
-    /* fseek does NOT set the stream error indicator, so ferror() won't catch a seek IO failure.
+    /* fseek does not set the stream error indicator, so ferror() won't catch a seek IO failure.
      * A file smaller than 128 bytes fails this seek with EINVAL (benign -> just no ID3v1); only a
      * real media error (EIO) should preserve the existing row. */
     if (fseek(f, -128, SEEK_END) != 0) {
@@ -549,7 +549,7 @@ static int mp4_find_child(FILE *f, off_t start, off_t end, const char *type,
     return 0;
 }
 
-/* Locate moov/udta and load ONLY the udta payload into a fresh malloc'd buffer (caller frees). All the
+/* Locate moov/udta and load only the udta payload into a fresh malloc'd buffer (caller frees). All the
  * tags + chapters + cover live under udta; the multi-MB sample tables (trak) never touch RAM. This keeps
  * the allocation tiny (a few KB, plus an embedded cover if present) even for a 20-hour book, instead of
  * loading a whole many-MB moov on a ~19MB-free device. Returns 1 with out_buf + out_sz, else 0. */
@@ -628,7 +628,7 @@ static void mp4_read(FILE *f, char *title, char *artist, char *album, char *genr
  * none/unsupported/malformed). Handles chpl version 0 (count at payload+4) and version 1 (count at
  * payload+8); every field is bounds-checked against the atom. Start times are 100ns ticks -> ms. Titles
  * are length-prefixed UTF-8 (no NUL), truncated only at a code-point boundary; an empty title becomes
- * "Chapter N". QuickTime chapter-track chapters are NOT read here (a later stage). */
+ * "Chapter N". QuickTime chapter-track chapters are not read here (a later stage). */
 static int scan_read_chapters_leased(const char *path, chapter_t *out, int max) {
     if (!path || !out || max <= 0) return 0;
     FILE *f = fopen(path, "rb");
@@ -649,7 +649,7 @@ static int scan_read_chapters_leased(const char *path, chapter_t *out, int max) 
             long q = cs + cnt_off + 1;
             int bad = 0;
             long prev_ms = -1;                                 /* chapters must be chronological */
-            for (int i = 0; i < count; i++) {                    /* validate EVERY declared entry */
+            for (int i = 0; i < count; i++) {                    /* validate every declared entry */
                 if (q + 9 > ce) {
                     bad = 1;
                     break;
@@ -957,7 +957,7 @@ static void aiff_read(FILE *f, char *title, char *artist, char *album, char *gen
             break;
         }
         off_t len = (off_t)be32(c+4);
-        if (len > fsz - here) break;                           /* checked BEFORE any arithmetic: a chunk inside the file */
+        if (len > fsz - here) break;                           /* checked before any arithmetic: a chunk inside the file */
         if (!memcmp(c, "ID3 ", 4) || !memcmp(c, "id3 ", 4)) {
             id3v2_read_bounded(f, len, title, artist, album, genre, album_artist, track, disc, rerr);
         } else if ((!memcmp(c, "NAME", 4) || !memcmp(c, "AUTH", 4)) && len > 0) {
@@ -987,7 +987,7 @@ static void dsf_read(FILE *f, char *title, char *artist, char *album, char *genr
     unsigned char h[28];
     if (fread(h, 1, 28, f) != 28 || memcmp(h, "DSD ", 4) != 0) return;
     uint64_t meta  = (uint64_t)le32(h+20) | (uint64_t)le32(h+24) << 32;
-    off_t fsz = file_size(f);                                /* the REAL size, not the header's claim */
+    off_t fsz = file_size(f);                                /* the real size, not the header's claim */
     if (fsz < 0) {
         if (rerr) *rerr = 1;
         return;
@@ -1090,10 +1090,10 @@ static void wma_read(FILE *f, char *title, char *artist, char *album, char *genr
 
 /* Read tags + fill a filename fallback. Return code drives how the caller writes the row:
  *   1  = tags read (or a no-tag container like WAV) -> safe to INSERT a new row OR UPDATE in place.
- *   0  = a tag-bearing file that could NOT be OPENED (transient I/O) -> preserve any existing row and
- *        do NOT insert a new one (title..genre are left empty; a file we can't open at all is skipped).
+ *   0  = a tag-bearing file that could not be OPENED (transient I/O) -> preserve any existing row and
+ *        do not insert a new one (title..genre are left empty; a file we can't open at all is skipped).
  *  -1  = OPENED but its tags could not be LOADED (a mid-read I/O error, or oversized/hostile atoms):
- *        title..genre ARE filled with the filename fallback. The caller must NOT overwrite an existing
+ *        title..genre are filled with the filename fallback. The caller must not overwrite an existing
  *        row (never clobber good tags), but may INSERT a fallback row when the path is new so the file
  *        is still playable. */
 static int tags_from_file(const char *path, const char *fname,
@@ -1129,10 +1129,10 @@ static int tags_from_file(const char *path, const char *fname,
         else if (has_ext(fname, ".aac")) id3v2_read(f, title, artist, album, genre, album_artist, track, disc, &rerr);  /* ADTS may lead with ID3v2 */
         /* .wav/.dff/.dts (and any other accepted container) -> filename fallback below; no tag probing,
          * so a WAV whose last 128 bytes happen to start with "TAG" isn't misread as ID3v1. */
-        if (ferror(f)) rerr = 1;   /* ANY stream IO error during tag reads (headers/seeks/body) -> a read failure,
-                                 * not "no tags" (feof/clean EOF does NOT set this, so a short valid file still
+        if (ferror(f)) rerr = 1;   /* Any stream IO error during tag reads (headers/seeks/body) -> a read failure,
+                                 * not "no tags" (feof/clean EOF does not set this, so a short valid file still
                                  * falls back to filename). Catches the header/seek paths rerr doesn't. */
-        *dur_ms = audio_duration_ms(f, fname);   /* AFTER the ferror check: its clearerr can't hide a tag read error;
+        *dur_ms = audio_duration_ms(f, fname);   /* After the ferror check: its clearerr can't hide a tag read error;
                                                   * -1 = the length couldn't be READ (keep the stored one) */
         fclose(f);
     }
@@ -1193,7 +1193,7 @@ static const char *SEEN_DDL = "CREATE TEMP TABLE IF NOT EXISTS seen(PATH TEXT PR
     "CREATE TEMP TABLE IF NOT EXISTS unreadable(PATH TEXT PRIMARY KEY); DELETE FROM unreadable;";   /* listed but unstat-able audio: a CUE it backs cannot be rewritten, so its rows must not be retired */
 static const char *SEEN_INS = "INSERT OR IGNORE INTO seen(PATH) VALUES(?);";
 /* Books whose tags were SUCCESSFULLY read this scan (tags_from_file rc==1). The BOOKS relocate refreshes an
- * existing book's metadata ONLY for these paths, so a later good read fixes stale/fallback tags while a read
+ * existing book's metadata only for these paths, so a later good read fixes stale/fallback tags while a read
  * FAILURE (filename fallback) never clobbers previously-good metadata. */
 static const char *BOOKOK_DDL = "CREATE TEMP TABLE IF NOT EXISTS book_ok(PATH TEXT PRIMARY KEY);";
 static const char *BOOKOK_INS = "INSERT OR IGNORE INTO book_ok(PATH) VALUES(?);";
@@ -1204,8 +1204,8 @@ static const char *DUROK_INS = "INSERT OR IGNORE INTO book_dur_ok(PATH) VALUES(?
 
 static sqlite3 *g_db;
 static sqlite3_stmt *g_ins, *g_upd, *g_seen, *g_cuechk, *g_bookok, *g_durok;
-/* L39: a CUE/ISO backing file (e.g. one .flac holding many virtual tracks) has DB rows that share its
- * PATH but carry IS_CUE=1/IS_ISO=1 + per-track TITLE/TRACK/OFFSET. A rescan must NOT overwrite those
+/* a CUE/ISO backing file (e.g. one .flac holding many virtual tracks) has DB rows that share its
+ * PATH but carry IS_CUE=1/IS_ISO=1 + per-track TITLE/TRACK/OFFSET. A rescan must not overwrite those
  * (UPDATE ... WHERE PATH=? would hit them) nor add a duplicate plain row - so we skip such a path. */
 static const char *CUE_CHECK =
     "SELECT 1 FROM SONG WHERE PATH=?1 AND (COALESCE(IS_CUE,0)=1 OR COALESCE(IS_ISO,0)=1) LIMIT 1;";
@@ -1292,7 +1292,7 @@ static void upsert_song(const char *path, const char *fname) {
         g_scan_err = 1;
         return;
     }
-    /* Track books we read REAL tags for this scan (rc==1), so the post-walk relocate can refresh their
+    /* Track books we read real tags for this scan (rc==1), so the post-walk relocate can refresh their
      * BOOKS metadata without a fallback read ever clobbering previously-good tags. */
     if (tst == 1 && has_ext(fname, ".m4b") && g_bookok) {
         sqlite3_reset(g_bookok);
@@ -1312,9 +1312,9 @@ static void upsert_song(const char *path, const char *fname) {
             return;
         }
     }
-    /* L39: if this path already backs stock CUE/ISO virtual tracks, leave them entirely alone (marked
-     * seen above so they survive the prune) - do NOT overwrite their per-track metadata via UPDATE, and
-     * do NOT insert a duplicate plain row. */
+    /* if this path already backs stock CUE/ISO virtual tracks, leave them entirely alone (marked
+     * seen above so they survive the prune) - do not overwrite their per-track metadata via UPDATE, and
+     * do not insert a duplicate plain row. */
     sqlite3_reset(g_cuechk);
     sqlite3_clear_bindings(g_cuechk);
     if (sqlite3_bind_text(g_cuechk, 1, path, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
@@ -1334,7 +1334,7 @@ static void upsert_song(const char *path, const char *fname) {
     }   /* query error -> fail closed, never risk the UPDATE on unknown state */
     if (tst < 0) {
         /* tags could not be LOADED (oversized/hostile atoms, mid-read IO) but the fallback is filled:
-         * NEVER overwrite an existing row's good tags. Insert a filename-fallback row only when the path
+         * never overwrite an existing row's good tags. Insert a filename-fallback row only when the path
          * is new, so a new file (e.g. an m4a with an oversized embedded cover) is still indexed + playable. */
         sqlite3_stmt *chk = NULL;
         int exists = 0;
@@ -2268,9 +2268,9 @@ static void walk(const char *dir, int depth) {
                                                 * (g_scan_err also blocks the commit, keeping the library) */
         if (e->d_name[0] == '.') {
             if (e->d_name[1] == 0 || (e->d_name[1] == '.' && e->d_name[2] == 0)) continue;   /* . / .. */
-            /* Our OWN app-owned art-cache dir (SCAN_ROOT/.diskos) holds no indexed audio, so it must NOT
-             * block the prune. Without this skip EVERY scan sets g_prune_blocked and neither vanished songs
-             * NOR vanished/renamed books are ever pruned. Restrict to depth 0 (the real cache dir at the SD
+            /* Our own app-owned art-cache dir (SCAN_ROOT/.diskos) holds no indexed audio, so it must not
+             * block the prune. Without this skip every scan sets g_prune_blocked and neither vanished songs
+             * nor vanished/renamed books are ever pruned. Restrict to depth 0 (the real cache dir at the SD
              * root): a user's ".diskos" deeper in the tree may hold indexed songs and must still block. */
             if (depth == 0 && strcmp(e->d_name, ".diskos") == 0) continue;
             /* other dotfile/dotdir: don't index it, but a skipped dot-DIRECTORY may hold songs already
@@ -2289,11 +2289,11 @@ static void walk(const char *dir, int depth) {
             continue;
         }   /* overlong path unknowable -> can't preserve its row -> block the prune */
         struct stat st;
-        /* Failing the whole scan on ANY per-file lstat error was the killer bug: every real exFAT SD
+        /* Failing the whole scan on any per-file lstat error was the killer bug: every real exFAT SD
          * has entries that readdir lists but lstat can't resolve (ENOENT) - orphaned entries and, on
          * this device, real files whose special-character names don't round-trip through the mount's
          * encoding. Those always set g_scan_err=1, so the commit gate rolled back a fully-successful
-         * index -> empty library (why the DB had to be hand-built). Skip ONLY the benign ENOENT case
+         * index -> empty library (why the DB had to be hand-built). Skip only the benign ENOENT case
          * (the file can't be opened to index anyway); any OTHER errno (EIO/EACCES = the card going bad)
          * stays fatal so we never commit a silently-incomplete library over a good one. */
         if (lstat(path, &st) != 0) {
@@ -2331,7 +2331,7 @@ static void walk(const char *dir, int depth) {
     closedir(d);
 }
 
-/* True only when SCAN_ROOT is a REAL, readable mountpoint (its st_dev differs from its
+/* True only when SCAN_ROOT is a real, readable mountpoint (its st_dev differs from its
  * parent's). A missing/late SD, or a bare placeholder /tmp/sdcard dir, returns 0 - so we
  * never wipe the live library rebuilding from an unmounted card. */
 static int scan_root_ready(void) {
@@ -2371,7 +2371,7 @@ static int scan_busy(void *p, int n) {
 static void *scan_thread(void *arg) {
     (void)arg;
     int ok = 0, found = 0;
-    /* Guard: if the SD isn't actually mounted at SCAN_ROOT, do NOT open a transaction or
+    /* Guard: if the SD isn't actually mounted at SCAN_ROOT, do not open a transaction or
      * DELETE anything - keep the existing library intact. This is the #1 data-loss guard:
      * an absent/late mount must never commit an empty SONG table. */
     if (!scan_root_ready()) {
@@ -2393,7 +2393,7 @@ static void *scan_thread(void *arg) {
         if (!in_txn) g_scan_err = 1;
         if (in_txn) {
         sqlite3_exec(g_db, SCHEMA_SONG, 0, 0, 0);
-        /* Bring an EXISTING (older diskOS or stock) SONG table up to the V2.28 superset BEFORE the
+        /* Bring an EXISTING (older diskOS or stock) SONG table up to the V2.28 superset before the
          * scan transaction, so the stock player's playback SQL (which SELECTs IS_M3U/M3U_PATH) always
          * finds the columns instead of depending on the player winning a startup migration race.
          * ALTERs are idempotent here - a duplicate column just errors harmlessly. */
@@ -2410,7 +2410,7 @@ static void *scan_thread(void *arg) {
         sqlite3_exec(g_db, "CREATE INDEX IF NOT EXISTS diskos_song_path ON SONG(PATH);", 0, 0, 0);
         /* PROVE the required columns exist (a duplicate-column ALTER error is fine, but a real
          * failure - BUSY/FULL/IOERR/corruption - is not). If any is missing, flag a scan error so
-         * the commit gate below rolls back and KEEPS the existing library rather than rebuilding one
+         * the commit gate below rolls back and keeps the existing library rather than rebuilding one
          * the stock V2.28 player can't query (its playback SQL SELECTs IS_M3U/M3U_PATH). */
         if (!song_has_col(g_db, "IS_M3U") || !song_has_col(g_db, "M3U_PATH") || !song_has_col(g_db, "ACCENT")) {
             g_scan_err = 1;
@@ -2434,7 +2434,7 @@ static void *scan_thread(void *arg) {
            && sqlite3_prepare_v2(g_db, BOOKOK_INS, -1, &g_bookok, NULL) == SQLITE_OK
            && sqlite3_exec(g_db, DUROK_DDL, 0, 0, 0) == SQLITE_OK
            && sqlite3_prepare_v2(g_db, DUROK_INS, -1, &g_durok, NULL) == SQLITE_OK) {
-            /* ONE atomic transaction: the whole MERGE (UPDATE existing / INSERT new / DELETE vanished)
+            /* One atomic transaction: the whole MERGE (UPDATE existing / INSERT new / DELETE vanished)
              * commits together, or ROLLBACK on any failure - a failed/partial scan can never corrupt or
              * wipe the library. MERGE (not delete+reinsert) so existing rows KEEP their ID + ACCENT,
              * preserving resume (MEMORY_PLAY.MUSIC_ID) + favourites (MY_LOVE.ID) + art-accent across a
@@ -2442,7 +2442,7 @@ static void *scan_thread(void *arg) {
             {
                 g_skipped = 0;
                 g_prune_blocked = 0;
-                /* Audiobooks live in their OWN table, never SONG (the player queues all of SONG for
+                /* Audiobooks live in their own table, never SONG (the player queues all of SONG for
                  * music, so a book in SONG would leak into Play-All/shuffle). */
                 sqlite3_exec(g_db, "CREATE TABLE IF NOT EXISTS BOOKS (ID INTEGER PRIMARY KEY autoincrement,"
                     "PATH TEXT UNIQUE, NAME TEXT, TITLE TEXT, ARTIST TEXT, ALBUM TEXT, GENRE TEXT,"
@@ -2460,16 +2460,16 @@ static void *scan_thread(void *arg) {
                 /* observability: one concise line per scan */
                 fprintf(stderr, "scanner: merged %d songs, skipped %d unreadable file(s), scan_err=%d\n",
                         found, g_skipped, g_scan_err);
-                /* Commit only if the walk found audio AND the SD is STILL mounted afterwards (guards a
+                /* Commit only if the walk found audio AND the SD is still mounted afterwards (guards a
                  * card pulled / gone-I/O mid-scan; zero-found rolls back too). Then delete scanned-format
                  * rows whose PATH vanished from the SD - inside the txn, so it rolls back on any failure. */
                 if (found > 0 && !g_scan_err && !atomic_load(&g_abort) && scan_root_ready()) {
-                    /* Prune vanished songs - but ONLY when pruning wasn't blocked (!g_prune_blocked: no
-                     * overlong/unknown-type skip, no mark_seen failure) and scoped to THIS mount (PATH
-                     * under SCAN_ROOT). ENOENT/unreadable audio files ARE preserved in `seen`, so they
+                    /* Prune vanished songs - but only when pruning wasn't blocked (!g_prune_blocked: no
+                     * overlong/unknown-type skip, no mark_seen failure) and scoped to this mount (PATH
+                     * under SCAN_ROOT). ENOENT/unreadable audio files are preserved in `seen`, so they
                      * don't block; only unknowable skips do. Rows from another mount/source that this
                      * scanner never inspected must not be touched. If blocked, we still commit the merge
-                     * (UPDATEs/INSERTs) but do NOT delete. */
+                     * (UPDATEs/INSERTs) but do not delete. */
                     static const char *DEL_ABSENT =
                         "DELETE FROM SONG WHERE (lower(PATH) LIKE '%.mp3' OR lower(PATH) LIKE '%.flac'"
                         " OR lower(PATH) LIKE '%.wav' OR lower(PATH) LIKE '%.m4a' OR lower(PATH) LIKE '%.m4b'"
@@ -2517,9 +2517,9 @@ static void *scan_thread(void *arg) {
                                 "DELETE FROM BOOKS WHERE PATH LIKE '" SCAN_ROOT "/%' AND PATH NOT IN (SELECT PATH FROM seen);", 0, 0, 0) == SQLITE_OK;
                         if (!r) del_ok = 0;   /* relocate failed -> roll back the whole scan */
                     }
-                    /* A cancellation that lands AFTER the walk (or during the pruning SQL) must still keep the
+                    /* A cancellation that lands after the walk (or during the pruning SQL) must still keep the
                      * library as it was: check again immediately before COMMIT, and roll back instead. */
-                    /* The commit decision and a cancel's acceptance are ONE transition under g_mu: once the worker
+                    /* The commit decision and a cancel's acceptance are one transition under g_mu: once the worker
                      * decides to commit, scanner_cancel() is refused, so a "Cancelling" toast is never followed by a
                      * committed scan. */
                     int go = 0;
@@ -2579,7 +2579,7 @@ int scanner_cancel(void) {
 int scanner_start(void) {
     if (!sd_io_begin()) return -1;
     pthread_mutex_lock(&g_mu);
-    /* Refuse an overlapping start BEFORE touching the cancellation flag: clearing it first erased a
+    /* Refuse an overlapping start before touching the cancellation flag: clearing it first erased a
      * cancellation aimed at the scan that is already running. */
     if (g_active) {
         pthread_mutex_unlock(&g_mu);

@@ -39,7 +39,7 @@ static void exec_zoom(void *o, int32_t v) {
 
 static void start(lv_obj_t *o, lv_anim_exec_xcb_t xcb, int from, int to,
                   uint32_t ms, lv_anim_path_cb_t path, lv_anim_completed_cb_t done) {
-    lv_anim_delete(o, xcb);   /* replace our OWN running anim first, so it frees a slot before the budget check */
+    lv_anim_delete(o, xcb);   /* replace our own running anim first, so it frees a slot before the budget check */
     if (lv_anim_count_running() >= (th_simple() ? 8 : ANIM_MAX_ACTIVE)) {
         /* genuinely over budget (from OTHER objects): snap to end state, fire done synchronously */
         xcb(o, to);
@@ -83,7 +83,7 @@ static void press_up(lv_anim_t *a) { /* second leg: back to full size */
 void anim_press(lv_obj_t *o) {
     start(o, exec_zoom, 256, 240, 90, anim_path_spring, press_up);
 }
-/* 3.2.0 polish (Disco, Squash, Null; Ring, Braun and Zune keep their motion) */
+/* Disco, Squash and Null use the motion tweaks below; Ring, Braun and Zune keep their own motion */
 static int polish_on(void) {
     return (th_disco_family() || th_null()) && !th_zune();
 }
@@ -121,7 +121,7 @@ void anim_panel_shadow(lv_obj_t *root) {
  * every screen transition = a cohesive motion language. */
 static void start_expo(lv_obj_t *o, lv_anim_exec_xcb_t xcb, int from, int to,
                        uint32_t ms, lv_anim_completed_cb_t done) {
-    lv_anim_delete(o, xcb);   /* replace our OWN running anim first, so it frees a slot before the budget check */
+    lv_anim_delete(o, xcb);   /* replace our own running anim first, so it frees a slot before the budget check */
     if (lv_anim_count_running() >= (th_simple() ? 8 : ANIM_MAX_ACTIVE)) {
         xcb(o, to);
         if (done) {

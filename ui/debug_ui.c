@@ -28,11 +28,11 @@ LV_FONT_DECLARE(font_zune_semibold_22)
 #define PWFILE "/usr/data/sshd/current_pw"   /* persisted plaintext (0600) so the screen survives an mq_ui restart */
 
 /* Debug Mode: enable/disable diskOS remote debug access from the UI.
- *   - SSH (dropbear over WiFi) with a RANDOM per-enable password shown ONLY here (never the stock
+ *   - SSH (dropbear over WiFi) with a RANDOM per-enable password shown only here (never the stock
  *     password, never anything shipped in the repo). We hash it with crypt() and hand the hash to
  *     /usr/project/diskos-debug.sh, which overlays a private shadow over /etc/shadow.
  *   - a USB serial root shell on /dev/ttyGS0 (local-USB only).
- * State is intentionally NOT persisted across reboots: debug access comes back OFF after a restart. */
+ * State is intentionally not persisted across reboots: debug access comes back OFF after a restart. */
 
 #define DBG "/usr/project/diskos-debug.sh"
 
@@ -48,7 +48,7 @@ static int  g_on = 0;
 static char g_pwtext[16] = "";
 
 
-/* Returns 0 on success, -1 if secure entropy is unavailable. A network-root password must NEVER fall
+/* Returns 0 on success, -1 if secure entropy is unavailable. A network-root password must never fall
  * back to a fixed/weak value, so the caller refuses to enable SSH on failure. */
 static int rnd_alnum(char *out, int n) {
     static const char cs[] = "abcdefghijkmnpqrstuvwxyz23456789";   /* 32 chars, no ambiguous 0/o/1/l */
@@ -79,7 +79,7 @@ static int wlan_ip(char *out, int n) {
     return ok;
 }
 
-/* Is dropbear actually running? Scan /proc/<pid>/comm - so the screen reflects REAL state (e.g. after
+/* Is dropbear actually running? Scan /proc/<pid>/comm - so the screen reflects real state (e.g. after
  * an mq_ui restart while SSH kept running), not a stale in-memory flag. */
 static int ssh_running(void) {
     DIR *d = opendir("/proc");
@@ -102,7 +102,7 @@ static int ssh_running(void) {
 }
 
 /* Is our private shadow overlay currently bind-mounted over /etc/shadow? SSH is only truly OFF when
- * BOTH dropbear is gone AND this overlay is dropped - otherwise a blocked/killed ssh-off could leave
+ * both dropbear is gone AND this overlay is dropped - otherwise a blocked/killed ssh-off could leave
  * the overlay mounted, and reporting OFF would be a lie (and re-enable logic could misbehave). */
 static int overlay_mounted(void) {
     /* Fail CLOSED: if we cannot read /proc/mounts we must not claim the overlay is gone (that could
@@ -253,7 +253,7 @@ static void btn_cb(lv_event_t *e) {
     lv_timer_resume(g_debug_timer);
 }
 
-/* On open, reflect the REAL state (dropbear running?) + reload the persisted password, so a restart
+/* On open, reflect the real state (dropbear running?) + reload the persisted password, so a restart
  * or a re-open never offers "Enable" while SSH is live (which would rotate the password needlessly). */
 void debug_open(void) {
     /* ON if dropbear is up OR the overlay is still mounted (a partial/stuck state must not read as OFF,

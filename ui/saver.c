@@ -84,7 +84,7 @@ static void ring_progress(void) {                /* called when the minute chang
 }
 static int g_vspin = 0;      /* spin state (idempotent) */
 static int g_have_track = 0; /* is a track currently loaded? The art savers (Cover backdrop + Vinyl
-                                cover) show ONLY when a track is loaded, so an idle player shows
+                                cover) show only when a track is loaded, so an idle player shows
                                 nothing (blank/clock) instead of a stale cover. Set by
                                 saver_set_track. The spin is separately gated on actually-playing
                                 (main.c), so a paused-but-loaded track shows the cover, frozen. */
@@ -93,12 +93,12 @@ static int g_style = -1;   /* currently-applied style */
 
 /* Sharp full-bleed vinyl cover: the art worker's cover is only 148px (blurry when
  * upscaled to 360 for a full-bleed spin), so decode the stock player's 364px
- * /usr/data/fiio/cover.jpg into a NATIVE 360px ARGB RAM image ONCE per track. That's
+ * /usr/data/fiio/cover.jpg into a NATIVE 360px ARGB RAM image once per track. That's
  * both crisp (no upscale) and cheap to rotate (native format, no per-frame scale). */
 #define VIN_W 360
 static uint8_t *g_vbuf = NULL;       /* 360x360 BGRA (== LVGL ARGB8888 byte order) */
 static int g_vbuf_valid = 0;         /* does g_vbuf hold a good decode of the CURRENT track's cover?
-                                        A failed/absent decode must NOT display the previous track's
+                                        A failed/absent decode must not display the previous track's
                                         buffer, so visibility + brightness gate on this, not on g_vbuf. */
 static lv_image_dsc_t g_vdsc;
 
@@ -181,7 +181,7 @@ int saver_wants_bright(void) {
  * The UI thread only posts a request (the track's path + a generation number) and returns. A worker thread takes
  * the shared decode lock and runs diskos-artdec in "saver" mode on the TRACK ITSELF (embedded art, else its sidecar
  * cover), through art_make_saver: the same SD lease, deadline, revocation and staged-publish rules as all artwork.
- * It reads the result into a NEW buffer and hands it back. A poll timer on the UI thread installs it only if its
+ * It reads the result into a new buffer and hands it back. A poll timer on the UI thread installs it only if its
  * generation is still the current one, so a track change during the decode can never show the previous cover.
  * A track change hides the old cover at once. If the worker cannot start, the cover simply stays hidden. */
 #include <pthread.h>
@@ -983,7 +983,7 @@ static void saver_put(const char *title, const char *artist, const void *backdro
     /* vinyl cover: re-decode the sharp 360px cover only when the vinyl saver is
      * actually on-screen (track auto-advanced while idle); otherwise just refresh
      * visibility - the decode runs on the next saver show. Never run the decoder for a
-     * track change while NOT showing the vinyl saver (would hitch the live UI). */
+     * track change while not showing the vinyl saver (would hitch the live UI). */
     if (g_vinyl) {
         if (g_style == 4 && screen_current() == SCR_SAVER) vinyl_load_sharp_cover();
         else                                               vinyl_update_vis();

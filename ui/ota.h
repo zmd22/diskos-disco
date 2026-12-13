@@ -18,7 +18,7 @@ typedef struct {
     const char *data_root;    /* /usr/data (free-space check) */
     const char *operstate;    /* /sys/class/net/wlan0/operstate */
     const char *run_file;     /* /tmp/.diskos_run (S97: SHA256= SIZE= BUILD=trial|good|flashed EPOCH= VERSION=) */
-    const char *launched_file; /* /tmp/.diskos_launched (launcher: what it ACTUALLY started: SHA256= BUILD= ...) */
+    const char *launched_file; /* /tmp/.diskos_launched (launcher: what it actually started: SHA256= BUILD= ...) */
     const char *pcm_glob;     /* glob of the ALSA playback substream status files ("state: RUNNING" = audio is flowing) */
     const char *self_exe;     /* /proc/self/exe: hashed and compared with the run file before a health mark is written */
 } ota_paths_t;
@@ -48,7 +48,7 @@ int  ota_fetch_release(const ota_paths_t *p, char *tag, size_t n, int *has_bundl
 int  ota_wifi_down(const ota_paths_t *p);                             /* 1 = the Wi-Fi interface reports "down" */
 int  ota_supported(const ota_paths_t *p);                             /* 1 = RO verifier + root key + epochs are present */
 int  ota_stage(const ota_paths_t *p, const char *running, const char *tag, ota_prog_t *pg);   /* blocking; OTA_* */
-int  ota_stage_dir(const ota_paths_t *p, const char *src, ota_prog_t *pg);   /* fork: stage a signed bundle from a folder (SD card); OTA_* */
+int  ota_stage_dir(const ota_paths_t *p, const char *src, ota_prog_t *pg);   /* stage a signed bundle from a folder (SD card); OTA_* */
 int  ota_allowed(void);                                               /* 1 = Settings > System > Allow diskOS Updates is on (cfg ota_allow, default on) */
 int  ota_discard_pending(const ota_paths_t *p);                       /* 1 = <updates>/pending (and pending.old) is gone; touches nothing else */
 int  ota_pending(const ota_paths_t *p, char *ver, size_t n);          /* 1 = a verified bundle waits for boot */

@@ -273,7 +273,7 @@ static int json_first_object(const char *resp, const char **b, const char **e)
     return 0;
 }
 
-/* pull the `key` JSON string ("key":"...") of the FIRST search result out of resp into out (unescaped); only a key
+/* pull the `key` JSON string ("key":"...") of the first search result out of resp into out (unescaped); only a key
  * of that object counts, whatever order its fields come in */
 static int json_lyrics(const char *resp, const char *key, char *out, int cap)
 {
@@ -338,7 +338,7 @@ static void *lyrics_thread(void *arg)
     g_lbuf[0] = 0;                      /* sole writer until we publish; main reads after the lock */
     g_lkind = 0;
 
-    /* 1) local sibling .lrc FIRST - instant for offline users who sideloaded lyrics (no 12s wait) */
+    /* 1) local sibling .lrc first - instant for offline users who sideloaded lyrics (no 12s wait) */
     if (job->path[0] && sd_io_begin()) {
         char lrc[320];
         derive_lrc(job->path, lrc, sizeof lrc);

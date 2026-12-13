@@ -334,7 +334,7 @@ static lv_obj_t *g_chap_list;                /* the full list, inside the List o
 static lv_obj_t *g_chap_ov;
 static chapter_t g_chlist[CHAPS_MAX];
 static int       g_chlist_n;
-static char      g_chlist_path[512];   /* the book these chapters belong to (a jump must target THAT book) */
+static char      g_chlist_path[512];   /* the book these chapters belong to (a jump must target that book) */
 
 static void chap_fmt_dur(long ms, char *out, size_t n) {
     if (ms < 0) ms = 0;
@@ -348,7 +348,7 @@ static void chap_row_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i < 0 || i >= g_chlist_n) return;
-    /* Only seek if the track that was current when this list was built is STILL current - otherwise a
+    /* Only seek if the track that was current when this list was built is still current - otherwise a
      * queue advance or a transport change since the screen opened would seek the wrong track. */
     track_state_t st;
     ipc_get_state(&st);

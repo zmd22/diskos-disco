@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* theme_model.h - a custom colour theme as data (no LVGL): the model both theme builders (on the Disc and, later, in
  * the browser) edit, the one validator that decides whether it may be used, and its storage in
- * /usr/data/diskos-custom-theme.json. Every original non-fixed colour role must be present in BOTH variants; optional component roles inherit a standard role and every pair in
+ * /usr/data/diskos-custom-theme.json. Every original non-fixed colour role must be present in both variants; optional component roles inherit a standard role and every pair in
  * the contrast table must pass; the fixed identity roles always come from the built-in default. */
 #ifndef THEME_MODEL_H
 #define THEME_MODEL_H

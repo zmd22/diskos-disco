@@ -101,7 +101,7 @@ static void plv_add_row(int i) {
         lv_obj_set_style_bg_opa(r, LV_OPA_70, LV_STATE_PRESSED);
         lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(r, plv_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)(i+1));
-        lv_obj_add_event_cb(r, plv_remove_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)(i+1));  /* L32: hold to remove */
+        lv_obj_add_event_cb(r, plv_remove_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)(i+1));  /* hold to remove */
         lv_obj_t *t = lv_label_create(r);
         lv_label_set_text(t, g_pl_songs[i].title);
         if (g_pl_songs[i].id == g_cur_id) lv_obj_set_style_text_color(t, ui_current_accent(), 0);   /* the playing song */
@@ -175,7 +175,7 @@ static void plv_reload(void) {
     /* size to the real song count (no 300 cap). songs[] is only read while building the rows
      * (plv_song_cb replays by id+position, not a retained pointer) -> malloc + free here. */
     int cnt = mdb_playlist_count(g_pid);
-    if (cnt > PLV_MAX_ROWS) cnt = PLV_MAX_ROWS;       /* cap BEFORE loading: a huge playlist loaded every song, then showed 8192 */
+    if (cnt > PLV_MAX_ROWS) cnt = PLV_MAX_ROWS;       /* cap before loading: a huge playlist loaded every song, then showed 8192 */
     mdb_song_t *songs = (cnt > 0 && (size_t)cnt <= ((size_t)-1) / sizeof(mdb_song_t))   /* 32-bit overflow guard */
                         ? malloc((size_t)cnt*sizeof(mdb_song_t)) : NULL;
     int n = songs ? mdb_playlist_songs(g_pid, songs, cnt) : 0;
@@ -222,7 +222,7 @@ static void plv_reload(void) {
         }
     }  /* L32 discoverability, once/run */
 }
-/* Public: rebuild the list from the DB. Called by the screen manager on EVERY entry
+/* Public: rebuild the list from the DB. Called by the screen manager on every entry
  * to SCR_PLVIEW (incl. back-nav), so tap positions can't go stale after the playlist's
  * membership changes elsewhere (e.g. add-to-playlist from Now Playing). */
 void plview_refresh(void) {
@@ -383,7 +383,7 @@ static void menu_dismiss_cb(lv_event_t *e) {
 static void del_menu_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) show_delete_confirm();
 }
-static void export_cb(lv_event_t *e) {   /* L37: write the playlist to /tmp/sdcard/<name>.m3u */
+static void export_cb(lv_event_t *e) {   /* write the playlist to /tmp/sdcard/<name>.m3u */
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     close_pop(&g_menu);
     char fn[112];

@@ -89,7 +89,7 @@ static lv_obj_t *btn_sleep;    /* audiobook sleep-timer moon (occupies the heart
 static lv_obj_t *sleep_icon;
 static int g_np_fav, g_np_have, g_fav_px, g_fav_py;
 /* Optimistic-favourite hold: a heart tap flips the widget + sends 0104 before the player
- * confirms via a2. Position (a1) frames trigger a full NP refresh from the OLD is_favorite,
+ * confirms via a2. Position (a1) frames trigger a full NP refresh from the old is_favorite,
  * which would flip the heart back. We hold the tapped value for this exact track until the
  * player confirms it, the track changes, or a timeout - so the heart doesn't visibly bounce. */
 static char g_np_curpath[520];
@@ -189,7 +189,7 @@ int ui_take_art_force(void) {
 static char g_stat_path[256];   /* last track counted in play history (count once per new track) */
 /* Art cache key = album title + the track's PARENT DIRECTORY (not artist). This reuses art
  * within a real album AND within a compilation/various-artists album (same folder), but does
- * NOT reuse across two genuinely-different albums that merely share a title in different
+ * not reuse across two genuinely-different albums that merely share a title in different
  * folders. For a flat library it degrades to album-only - no worse than before. */
 static char last_art_key[420];
 static char simple_art_album[160], simple_art_artist[160];
@@ -204,7 +204,7 @@ static char last_seed_a[160];
 static char last_seed_b[160];
 static char cover_src[48];
 static int  cover_valid;     /* 1 when cover_src points at a freshly decoded cover */
-static int  coverdsc_valid;  /* 1 only when g_coverdsc holds THIS track's RAM decode (else stale) */
+static int  coverdsc_valid;  /* 1 only when g_coverdsc holds this track's RAM decode (else stale) */
 static char thumb_src[48]; /* tiny 42px thumb for the Home pill */
 static int  thumb_valid;
 static char backdrop_src[48]; /* full-screen blurred backdrop */
@@ -214,14 +214,14 @@ static int32_t shown_progress;
 static int  g_scrubbing;     /* finger on the seek arc - don't fight it */
 static long g_track_dur;     /* current track duration (ms) for seek math */
 static long g_seek_lo, g_seek_hi;  /* the ms window the ring spans + seeks within: a chapter for a book, the whole track otherwise */
-/* After releasing a seek, the player keeps streaming the OLD position for a
+/* After releasing a seek, the player keeps streaming the old position for a
  * beat before it processes the jump, which makes the arc snap back then jump
  * forward. Hold the display at the seeked target and ignore stale echoes until
  * the player's stream reaches it (or the window lapses). */
 static uint32_t g_seek_hold_until = 0;
 static long     g_seek_target_ms = -1;   /* ABSOLUTE ms we seeked to - window-independent, so a seek that lands on a chapter boundary (window flips) isn't mistaken for a stale echo */
 static long     g_scrub_lo, g_scrub_hi;  /* the ms window LATCHED when a ring drag starts - playback advancing under the finger (a chapter boundary crossed mid-drag) must not reinterpret the arc */
-static char     g_scrub_path[520];       /* the track the drag STARTED on - if the track changes before release, the release seek (computed from the old track's window) must NOT be applied to the new track */
+static char     g_scrub_path[520];       /* the track the drag STARTED on - if the track changes before release, the release seek (computed from the old track's window) must not be applied to the new track */
 /* A seek and a back/hub swipe can both start anywhere on the ring, so we tell
  * them apart by DIRECTION: a seek follows the ring (curved / has a vertical
  * component) while back/hub is a long, straight, horizontal slide. Once a drag
@@ -482,12 +482,12 @@ int ui_np_seek_move(int x, int y) {
         g_seek_on = 1;
         g_scrubbing = 1;               /* confirmed: a deliberate ring drag */
         g_scrub_lo = g_seek_lo;
-        g_scrub_hi = g_seek_hi;   /* latch the window NOW so it can't shift under the finger */
+        g_scrub_hi = g_seek_hi;   /* latch the window now so it can't shift under the finger */
         if (g_scrub_hi <= g_scrub_lo) {
             g_scrub_lo = 0;
             g_scrub_hi = g_track_dur;
         }
-        copy_cstr(g_scrub_path, sizeof g_scrub_path, g_np_curpath);   /* latch WHICH track this drag is on */
+        copy_cstr(g_scrub_path, sizeof g_scrub_path, g_np_curpath);   /* latch which track this drag is on */
     }
     int32_t v = seek_pt_to_value(x, y);
     seek_show(v);
@@ -516,8 +516,8 @@ int ui_np_seek_release(int x, int y) {
     (void)y;
     int consumed = 0;
     if (th_braun2()) ui_seek_preview(0, 0, 0);
-    /* If the track changed while the finger was down, the drag was computed against the OLD track's
-     * window - applying it to the NEW track would scramble its position and cancel its resume. Compare
+    /* If the track changed while the finger was down, the drag was computed against the old track's
+     * window - applying it to the new track would scramble its position and cancel its resume. Compare
      * against a FRESH player-state read (g_np_curpath is only a per-tick UI snapshot and can lag the
      * real track). Drop the seek on a mismatch. */
     if (g_seek_on && g_scrub_path[0]) {
@@ -665,7 +665,7 @@ static int transport_now(const char *cmd)
         return -1;
     }
     ui_defer_sleep();
-    /* B03: any on-screen transport is the user's call: cancel the Bluetooth codec hold and the resume guard BEFORE
+    /* any on-screen transport is the user's call: cancel the Bluetooth codec hold and the resume guard before
      * the queue or a book can take the press (those paths return early, and used to skip this) */
     {
         void ui_resume_guard_cancel(void);
@@ -781,7 +781,7 @@ static void fsart_reload_img(void) {
     if (!fsart_img) return;
     lv_image_set_src(fsart_img, NULL);                 /* cache off -> force a fresh decode */
     /* Use the stock player's cover.JPG (364px sharp) - LVGL's JPEG decoder (TJPGD) is enabled;
-     * PNG (lodepng) is NOT, so cover.png can't be loaded. Fall back to our own BMP art. */
+     * PNG (lodepng) is not, so cover.png can't be loaded. Fall back to our own BMP art. */
     if (access("/usr/data/fiio/cover.jpg", 0) == 0)
         lv_image_set_src(fsart_img, "A:/usr/data/fiio/cover.jpg");
     else if (backdrop_valid)
@@ -789,7 +789,7 @@ static void fsart_reload_img(void) {
     else if (cover_valid)
         lv_image_set_src(fsart_img, cover_src);        /* last resort: the 148px cover (BMP) */
 }
-/* The poster background is decoded ONCE per track into RAM. As a file source, LVGL (image cache off)
+/* The poster background is decoded once per track into RAM. As a file source, LVGL (image cache off)
  * re-decoded the JPEG behind every small repaint - the once-a-second ring/time update cost ~40x the
  * Cover style's. From RAM it is a plain blit. */
 #define PSZ 364
@@ -2640,7 +2640,7 @@ static void cover_click_cb(lv_event_t *e)
             g_cover_py = p.y;
         }
     }
-    /* Cover-tap no longer opens full-screen art (removed per product decision - the
+    /* Cover-tap does not open full-screen art (the
      * vinyl screensaver is the album-art showcase; full-screen art stays available via
      * Options -> Full-screen Art). The PRESSED tracking above + main.c's cover-tap
      * seek-skip remain so a tap on the cover can't accidentally seek. */
@@ -2667,7 +2667,7 @@ static void np_accent_from_track(const char *path) {
     /* Keep the last ready colour while pixels load; the worker publishes RGB. */
     if (!path[0]) np_acc_set = 0;
 }
-int ui_accent_is_static(void);   /* fork: a colour picked in Accent wins over the album colour everywhere */
+int ui_accent_is_static(void);   /* a colour picked in Accent wins over the album colour everywhere */
 static _Atomic int g_zart;       /* Zune: now playing takes its accent from the album art (cfg zune_accent_art) */
 void ui_zune_art_sync(void) {
     g_zart = cfg_get_int("zune_accent_art", 0) ? 1 : 0;
@@ -2854,7 +2854,7 @@ lv_obj_t *kit_default_header(lv_obj_t *root, const char *title, lv_event_cb_t ba
     lv_obj_set_style_bg_color(back, TC(SURFACE), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(back, LV_OPA_70, LV_STATE_PRESSED);
     ui_on(back, back_cb ? back_cb : ui_header_back_cb, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
-    lv_obj_add_event_cb(back, ui_header_home_cb, LV_EVENT_CLICKED, NULL);   /* runs AFTER the screen's own back: a long press then goes Home (covers back arrows that step up inside a screen, e.g. Library, Files) */
+    lv_obj_add_event_cb(back, ui_header_home_cb, LV_EVENT_CLICKED, NULL);   /* runs after the screen's own back: a long press then goes Home (covers back arrows that step up inside a screen, e.g. Library, Files) */
     lv_obj_t *ic = lv_label_create(back);
     lv_label_set_text(ic, LV_SYMBOL_LEFT);
     lv_obj_set_style_text_font(ic, TF(UI_20), 0);
@@ -2923,7 +2923,7 @@ static void fav_click_cb(lv_event_t *e)
             int dx = p.x - g_fav_px, dy = p.y - g_fav_py;
             if ((dx < 0 ? -dx : dx) > 18 || (dy < 0 ? -dy : dy) > 18) return;   /* was a swipe (cst816t wobble tolerance) */
         }
-        fav_refresh(!g_np_fav, 1);      /* g_np_fav now holds the NEW (toggled) value */
+        fav_refresh(!g_np_fav, 1);      /* g_np_fav now holds the new (toggled) value */
         ui_set_favorite(g_np_fav);
         /* hold this value for the current track until the player confirms via a2 */
         g_favp_active = 1;
@@ -3160,7 +3160,7 @@ static void np_layout_ring(int on) {
     if (btn_sleep) lv_obj_align(btn_sleep, LV_ALIGN_TOP_MID, -(RING_RR + 34), RING_Y - 22);
     if (btn_mode)  lv_obj_align(btn_mode,  LV_ALIGN_TOP_MID,  (RING_RR + 34), RING_Y - 22);   /* right apex */
     if (title) {
-        lv_obj_set_style_text_font(title, &s_font28, 0);                   /* fork: as large as Braun's title */
+        lv_obj_set_style_text_font(title, &s_font28, 0);                   /* as large as Braun's title */
         lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
         lv_obj_set_size(title, 272, LV_SIZE_CONTENT);
@@ -4937,7 +4937,7 @@ static void update_accent_seed(const track_state_t *st)
     copy_cstr(last_seed_a, sizeof(last_seed_a), seed_a);
     copy_cstr(last_seed_b, sizeof(last_seed_b), seed_b);
     /* Use the cached per-song album-art accent if we have it (instant, consistent). If not,
-     * DON'T flash an arbitrary text-hash colour (that looked "random" between tracks) - keep
+     * don't flash an arbitrary text-hash colour (that looked "random" between tracks) - keep
      * the current accent until apply_art() applies the real OKLab colour when the cover
      * finishes decoding. So the accent only ever shows a real, album-derived colour. */
     /* No database read here: the artwork worker carries the colour back. */
@@ -4984,7 +4984,7 @@ static void clear_art_state(void)
  * render thread. The worker writes /tmp files and prepares owned pixel buffers
  * (touches no LVGL / g_coverbuf
  * state); the main thread applies the result in ui_art_poll() (LVGL is not
- * thread-safe). A new decode ALWAYS targets the non-displayed buffer
+ * thread-safe). A new decode always targets the non-displayed buffer
  * (displayed_idx ^ 1), so an in-flight decode can never overwrite the /tmp BMP the
  * shown art (Home pill / Saver backdrop) may still be rendering from. */
 typedef struct {
@@ -5014,7 +5014,7 @@ typedef struct {
 /* Serialize live/prewarm/saver decodes to keep bounded decoder scratch from
  * overlapping under memory pressure. Held only around decoder calls. */
 static pthread_mutex_t g_decode_mu = PTHREAD_MUTEX_INITIALIZER;
-/* Shared by ALL ffmpeg artwork decoders (live NP, prewarm, AND the vinyl saver) so at most one runs at
+/* Shared by all ffmpeg artwork decoders (live NP, prewarm, AND the vinyl saver) so at most one runs at
  * once - two ~19MB pipelines together risk OOM. saver.c wraps its decode with these. */
 void ui_decode_lock(void) {
     pthread_mutex_lock(&g_decode_mu);
@@ -5024,7 +5024,7 @@ void ui_decode_unlock(void) {
 }
 
 /* Album-cover prewarm work queue. The MAIN thread enqueues representative track paths (built with the
- * in-memory album/track caches, which are NOT thread-safe); the prewarm worker only pops + decodes, so
+ * in-memory album/track caches, which are not thread-safe); the prewarm worker only pops + decodes, so
  * no mdb in-memory cache is ever touched off the UI thread. Bounded ring: enqueue fails (0) when full,
  * and the enumerator then pauses rather than dropping albums. */
 #define PWQ_MAX 48   /* the worker drains at ~2/s; the seed self-throttles on a full queue (resumes the same album), so a small ring is plenty */
@@ -5138,7 +5138,7 @@ static void apply_art(const art_req_t *job)
         g_coverdsc.data = g_coverbuf;
         g_coverdsc.data_size = sizeof g_coverbuf;
         coverdsc_valid = 1;
-    } else coverdsc_valid = (load_cover_dsc(job->out) == 0);   /* track whether g_coverdsc is THIS track's */
+    } else coverdsc_valid = (load_cover_dsc(job->out) == 0);   /* track whether g_coverdsc is this track's */
     if (coverdsc_valid) lv_image_set_src(cover_img, &g_coverdsc);
     else               lv_image_set_src(cover_img, cover_src);
     lv_image_set_inner_align(cover_img, LV_IMAGE_ALIGN_CENTER);
@@ -5244,7 +5244,7 @@ static void *art_worker(void *arg)
                if (artcache_key(job.track, fp0, sizeof fp0) != 0) fp0[0] = 0;
            }
         else {
-            int have_fp = artcache_key(job.track, fp0, sizeof fp0) == 0;   /* identity BEFORE decoding */
+            int have_fp = artcache_key(job.track, fp0, sizeof fp0) == 0;   /* identity before decoding */
                pthread_mutex_lock(&g_decode_mu);                                     /* miss -> decode (killable), then cache */
                /* Pass OUR captured token: if a skip supersedes this decode any time after the snapshot (it
                 * always bumps g_cancel_gen via art_cancel), the per-child gen check trips and no obsolete
@@ -5365,7 +5365,7 @@ static void *art_worker(void *arg)
     }
 }
 
-/* main thread: clear art NOW + invalidate any in-flight decode (so a track that
+/* main thread: clear art now + invalidate any in-flight decode (so a track that
  * was mid-decode can't publish stale art after a no-track / clear). */
 static void art_request_clear(void)
 {
@@ -5497,7 +5497,7 @@ static void sleep_opt_cb(lv_event_t *e)
             return;
         }  /* context changed away from a book */
         long tgt = book_cur_chapter_end(&st);
-        int at_end = (st.duration_ms > 0 && tgt >= st.duration_ms);   /* book_cur_chapter_end returns EXACTLY the duration only for the last / chapterless chapter -> the target is the file end (a rollover may fulfil it); a mid-book boundary is < duration */
+        int at_end = (st.duration_ms > 0 && tgt >= st.duration_ms);   /* book_cur_chapter_end returns exactly the duration only for the last / chapterless chapter -> the target is the file end (a rollover may fulfil it); a mid-book boundary is < duration */
         if (tgt > st.position_ms) {
             ui_set_sleep_eoc(tgt, st.path, at_end);
             ui_toast("Sleep at end of chapter");
@@ -5644,14 +5644,14 @@ static void update_cover_for_path(const track_state_t *st)
     /* New album/art incoming: hide the now-wrong NP cover and show a loading glyph
      * while the worker decodes, so the previous album's art doesn't masquerade as
      * this track's. apply_art() (success) or clear_art_state() (fail) restores it.
-     * NB: do NOT touch cover_valid here - it's read by ui_current_cover_dsc() for the
+     * NB: do not touch cover_valid here - it's read by ui_current_cover_dsc() for the
      * vinyl saver, which (like the Home thumb/backdrop) keeps last-good art until the
      * new decode lands; only this prominent NP cover shows the loading state. */
     if (cover_note) lv_label_set_text(cover_note, LV_SYMBOL_REFRESH);
     set_cover_fallback(true);
     coverdsc_valid = 0;   /* the RAM decode is now the PREVIOUS album's - don't let the accent use stale art */
 
-    /* ALWAYS target the non-displayed buffer so an in-flight decode never
+    /* Always target the non-displayed buffer so an in-flight decode never
      * overwrites the /tmp BMP the shown art may still reference. */
     int nidx = displayed_idx ^ 1;
     art_req_t job;
@@ -5788,7 +5788,7 @@ int ui_take_art_applied(void)
 /* Settings hook: apply the chosen accent mode/colour immediately (main thread). */
 void ui_set_accent_config(int mode, int rgb) {
     int was_static = g_accent_mode;
-    g_accent_mode  = mode ? 1 : 0;           /* fork: Ring follows the chosen accent too (the merge had forced the album colour) */
+    g_accent_mode  = mode ? 1 : 0;           /* Ring follows the chosen accent too (the merge had forced the album colour) */
     g_accent_color = (uint32_t)rgb & 0xFFFFFF;
     if (g_accent_mode) {
         accent = theme_color_from_rgb(g_accent_color);   /* paint the fixed colour now */
@@ -5899,7 +5899,7 @@ static int pw_decode(const char *path, const char *cover, const char *thumb,
     }
 }
 
-/* PHASE 1 (boot): proactively decode ONE cover per album so the Album (cover flow) view is populated
+/* PHASE 1 (boot): proactively decode one cover per album so the Album (cover flow) view is populated
  * without playing every album first. Per-album (hundreds) not per-track (thousands), and strictly
  * battery-temp throttled, so it fills in a couple of minutes on first boot and is near-instant on later
  * boots (the SD cache persists). Runs regardless of the idle gate - users want covers ready while they
@@ -6002,7 +6002,7 @@ static void *art_prewarm_worker(void *arg)
             }                  /* undecodable -> skip */
         }
         if (need_acc) {
-            /* Materialise THIS path's cover before reading it. If the cached read fails (SD vanished mid-
+            /* Materialise this path's cover before reading it. If the cached read fails (SD vanished mid-
              * sweep), PC still holds the PREVIOUS track's image; computing+storing an accent from it would
              * mislabel this path permanently (a nonzero accent skips future correction). Only proceed on a
              * confirmed fresh cover for this path (a just-decoded !have_art cover is already in PC). */
@@ -6159,7 +6159,7 @@ const lv_font_t *ui_font_cjk(int size)
     return &s_font14;
 }
 
-/* fork: user text in lists (song / album / artist / file names) follows Settings > Display > Font Size like the rest
+/* user text in lists (song / album / artist / file names) follows Settings > Display > Font Size like the rest
  * of the list text: Small one step down, Large one step up (titles and clocks keep their size, they don't use this) */
 const lv_font_t *ui_font_user(int size) {
     if (th_null()) return theme_font((theme_font_role_t)(THEME_FONT_USER_14+(size >= 20 ? 3 : size >= 18 ? 2 : size >= 16 ? 1 : 0)));
@@ -6770,7 +6770,7 @@ void ui_update(const track_state_t *st)
     }
 
     update_cover_for_path(st);   /* first: invalidates stale RAM art on a new album */
-    update_accent_seed(st);      /* then: art-accent if THIS track's cover is ready, else text-hash */
+    update_accent_seed(st);      /* then: art-accent if this track's cover is ready, else text-hash */
 
     ui_history_tick(st);
 
@@ -7271,7 +7271,7 @@ void ui_show_volume(int vol)
             lv_arc_set_bg_angles(g_vol_arc, 312, 48);                 /* exactly the scale: the needle lands on the marks */
             lv_obj_set_style_arc_width(g_vol_arc, 40, LV_PART_MAIN);
             lv_obj_set_style_arc_rounded(g_vol_arc, false, LV_PART_MAIN);
-            int bdark = theme_variant() == 0;                        /* fork: Braun Dark - a charcoal band like the body, not aluminium */
+            int bdark = theme_variant() == 0;                        /* Braun Dark - a charcoal band like the body, not aluminium */
             lv_obj_set_style_arc_color(g_vol_arc, bdark ? TC(SURFACE_RAISED) : TC(CONTROL_KNOB), LV_PART_MAIN);
             lv_obj_set_style_arc_opa(g_vol_arc, LV_OPA_TRANSP, LV_PART_INDICATOR);   /* no fill: a needle reads the level */
             lv_obj_set_style_bg_color(g_vol_arc, TC(ACCENT_PRIMARY), LV_PART_KNOB);

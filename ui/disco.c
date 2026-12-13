@@ -5,7 +5,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Disco theme (fork): the Ring interface on the album cover.
  *   - Backdrop: every screen except Music, Now Playing, the saver and Quick Settings shows the blurred cover, darkened
- *     (dark) or lightened (light). The cover decoder already makes the blurred 360 px picture; it is tinted ONCE per
+ *     (dark) or lightened (light). The cover decoder already makes the blurred 360 px picture; it is tinted once per
  *     album into one RAM buffer here and set as each root's background image (a plain blit, no live blur), so a
  *     sliding screen carries its own copy and nothing shows through.
  *   - Glass: on entering a screen, opaque cards and rows in the surface colours become translucent.
@@ -197,7 +197,7 @@ static void shelf_icon(lv_obj_t *label, int size) {
         }
     }
 }
-/* A microphone: a rounded head, the U of its holder, a short stem and a foot (3.2.0 track menus: artist) */
+/* A microphone: a rounded head, the U of its holder, a short stem and a foot (track menus: artist) */
 static void mic_icon(lv_obj_t *label, int size) {
     if ((intptr_t)lv_obj_get_user_data(label) != 7) {
         lv_obj_clean(label);
@@ -574,7 +574,7 @@ void disco_sheen_apply(void) {                                          /* Setti
     }
     else lv_obj_add_flag(g_sheen, LV_OBJ_FLAG_HIDDEN);
 }
-/* The sheen is drawn ONCE into eight small images (one per 45-degree slice of the rim, each just the size of its
+/* The sheen is drawn once into eight small images (one per 45-degree slice of the rim, each just the size of its
  * slice), not as 48 arc objects: a redraw anywhere on Music then only blends the few slices that touch it. */
 #define SH_R1 180
 #define SH_R0 170
