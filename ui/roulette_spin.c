@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "roulette_rim.h"
+#include "artdec_inproc.h"
 
 LV_FONT_DECLARE(font_inter_bold_22)
 LV_FONT_DECLARE(font_inter_medium_16)
@@ -73,7 +74,6 @@ static lv_obj_t *error_panel, *error_text;
 static lv_timer_t *anim_timer;
 static lv_image_dsc_t images[POOL];
 static lv_image_dsc_t rim;
-int ui_resource_inflate(void *, int, const unsigned char *, int);
 static const lv_font_t *roulette_font(theme_font_role_t role) {
     return th_null() ? theme_font_default(role) : theme_font(role);
 }

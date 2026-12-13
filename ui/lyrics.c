@@ -135,7 +135,6 @@ static void lyric_emphasis(lv_obj_t *label, int current, int animate)
 
 static void lyric_motion_tick(lv_timer_t *timer)
 {
-    int ui_main_is_idle(void);
     int on = screen_current() == SCR_LYRICS && g_nll && g_scroll && !ui_main_is_idle();
     if (on) {
         lv_timer_set_period(timer, 40);
@@ -879,7 +878,6 @@ void lyrics_poll(lv_timer_t *t)
         ipc_get_state(&st);
         request_current(0);
     }
-    int ui_main_is_idle(void);
     int on = screen_current() == SCR_LYRICS && !ui_main_is_idle();
     if (t) lv_timer_set_period(t, (on && g_nll) ? 200 : 500);   /* follow timed lines closely only while they show */
     if (on && g_nll && g_motion_timer) {

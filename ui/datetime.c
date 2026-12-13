@@ -7,6 +7,7 @@
 #include "theme_kit.h"
 #include "screens.h"
 #include "config.h"
+#include "zune_dial.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -85,7 +86,6 @@ void datetime_create(lv_obj_t *root) {
 #include <stdlib.h>
 LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_13)
 LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_light_32)
-const lv_font_t *zune_font(const lv_font_t *base);
 static int zd_day, zd_mon, zd_year, zt_h, zt_m;           /* the date picked on page 1; the time on page 2 (0..23) */
 static lv_obj_t *zt_mline, *zt_hline, *zt_knob, *zt_hknob, *zt_read, *zt_am, *zt_pm, *zd_wday;
 static lv_point_precise_t zt_mp[2], zt_hp[2];

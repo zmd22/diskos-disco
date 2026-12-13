@@ -8,20 +8,14 @@
 #include "quicksettings.h"
 #include "ipc.h"
 #include "onboarding.h"
+#include "disco.h"
+#include "ui.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <time.h>
 LV_FONT_DECLARE(diskos_splash_disco_72)
-int disco_catalog_load(void);
-const char *disco_catalog_name(int);
-const char *disco_catalog_icon(int);
-void disco_catalog_open(int);
-void disco_vec_icon(lv_obj_t *, const char *, int);
-void quicksettings_null_action(int, int);
-int wifi_radio_live(void);
-int bt_state(void);
 /* Never remap shared system preferences. Only inherited theme-owned keys are namespaced. */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
@@ -573,7 +567,6 @@ void simple_qs_refresh(int playing) {
 }
 void simple_qs_art(const void *src) {
     if (!qs_cover_img) return;
-    extern unsigned ui_art_revision(void);
     static unsigned revision;
     static const void *previous;
     static lv_obj_t *target;

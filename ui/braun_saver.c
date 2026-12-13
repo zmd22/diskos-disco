@@ -5,6 +5,7 @@
  * the minute changes, so it redraws once a minute. saver.c forwards here when th_braun(). */
 #include "screens.h"
 #include "braun.h"
+#include "braun_saver.h"
 #include <math.h>
 #include <string.h>
 #include <time.h>

@@ -16,6 +16,7 @@
 #include "orbit.h"
 #include "musicdb.h"
 #include "ipc.h"
+#include "disco.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -313,7 +314,6 @@ static void open_menu(const char *title, const int *acts, int n) {
     if (g_song_ring) orbit_spread();
     orbit_popup_polish(&g_orb);
     if (g_song_ring) {
-        void disco_vec_icon(lv_obj_t *, const char *, int);   /* album: a record; artist: a microphone */
         for (int i = 0; i < g_nact; i++) {
             if (g_act[i] == A_ALBUM) disco_vec_icon(g_orb.icon[i], "@vinyl", 24);
             if (g_act[i] == A_ARTIST) disco_vec_icon(g_orb.icon[i], "@mic", 24);

@@ -560,6 +560,7 @@ void library_open_artists(void);
 void library_open_songs(void);   /* Library at Artists / Songs (Disco menu) */
 void albumwall_visible(int visible);
 
+
 #endif
 
 void roulette_create(lv_obj_t *root);

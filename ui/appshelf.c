@@ -15,6 +15,7 @@
 #include "curvelist.h"
 #include "menu_apps.h"
 #include "md5.h"
+#include "disco.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +23,6 @@
 #include <unistd.h>
 
 LV_FONT_DECLARE(font_inter_bold_22)
-void disco_vec_icon(lv_obj_t *label, const char *icon, int size);   /* disco.c: the Boomshine / Stats vector icons */
 
 #define NPIN 5
 #define MAXA 48

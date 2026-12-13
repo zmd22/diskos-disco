@@ -16,6 +16,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "ipc.h"
+#include "braun_home.h"
 extern const lv_font_t font_theme_20;
 
 extern const lv_font_t font_weather16;

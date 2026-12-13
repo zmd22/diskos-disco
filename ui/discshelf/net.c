@@ -5,6 +5,7 @@
 #include "shelf.h"
 #include "connection.h"
 #include "md5.h"
+#include "net.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>

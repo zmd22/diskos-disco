@@ -17,6 +17,10 @@
 #include "books.h"
 #include "anim.h"
 #include "config.h"
+#include "disco.h"
+#include "main.h"
+#include "screenmgr.h"
+#include "search.h"
 #include <unistd.h>
 
 #define SCR_W 360
@@ -113,8 +117,6 @@ static void anim_done_push(lv_anim_t *a)
 
 /* Slide between screens. dir = +1 push (new from right), -1 pop (new from left). */
 static void transition_core(int from, int to, int dir);
-void crash_crumb(int screen);
-int disco_editor_back(void);
 static void transition(int from, int to, int dir)
 {
     if (from != to && npshade_active()) npshade_dismiss();   /* the Shade belongs to the screen it was pulled over (saver, Home...) */
@@ -180,7 +182,6 @@ static void transition_core(int from, int to, int dir)
      * e.g. after editing Custom EQ / a setting detail page). */
     if (to == SCR_SETTINGS) settings_refresh_list();
     else if (to == SCR_SEARCH) {
-        int search_zune_enter(void);
         search_zune_enter();
     }
     else if (to == SCR_SETLIST) setlist_refresh();          /* one category's rows, rebuilt per entry */
@@ -210,7 +211,6 @@ static void transition_core(int from, int to, int dir)
     if (th_zune() && (to == SCR_STATS || to == SCR_LASTFM || to == SCR_APPS || to == SCR_ROULETTE || to == SCR_APPLAND || to == SCR_APPSHELF
                      || to == SCR_SPHERE || to == SCR_ROULETTE_SPIN || to == SCR_MA || to == SCR_TUNE || to == SCR_APPPICK || to == SCR_SCCONFIG
                      || to == SCR_QSCONFIG || to == SCR_DEBUG || to == SCR_CHAPTERS)) {
-        void zune_retype(lv_obj_t *root);
         zune_retype(nw);          /* stock screens without a Zune layout: at least the Zune type */
     }
 

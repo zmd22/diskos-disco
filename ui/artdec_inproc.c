@@ -3,6 +3,7 @@
  * separate diskos-artdec process: same decoding, limits and outputs, no fork. See artdec_inproc() there. */
 #define ARTDEC_INPROC 1
 #include "tools/diskos_artdec.c"
+#include "artdec_inproc.h"
 
 /* Fixed-output inflate uses no decoder allocation-budget globals: safe alongside
  * artwork decoding. Resource dimensions/size are checked by the caller. */

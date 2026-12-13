@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sqlite3.h"
+#include "main.h"
 
 /* ---- option tables and frames ------------------------------------------------------------------------------------ */
 /* Stock's Idle poweroff menu (V2.57 mq_ui 0x46e298 jump table): Off, 5, 10, 30, 60, 90, 120 minutes, sent as seconds. */
@@ -254,9 +255,6 @@ pw_phase_t power_shutdown_tick(void) {
 #include <signal.h>
 #include <sys/wait.h>
 
-void ui_sd_quiesce_begin(void);
-int ui_sd_quiesce_drained(void);
-void ui_sd_quiesce_end(void);   /* main.c */
 
 #define POWER_SYSCONFIG "/usr/data/fiio/db/sysconfig.db"
 
@@ -275,7 +273,6 @@ static unsigned g_take_gen;
 static int g_take_gen_set;
 static int g_idle_active, g_idle_busy, g_idle_launch;
 static uint32_t g_idle_input, g_idle_request_input;
-uint32_t ui_position_still_ms(void);   /* main.c: how long the song position has not moved */
 /* "Nothing is playing" for idle power-off: the song position has not moved for the whole idle period. The sound
  * chip's own state is no help on this Disc - it reports running while paused (it keeps playing silence). */
 static int idle_position_still(int secs) {

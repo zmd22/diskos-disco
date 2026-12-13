@@ -61,3 +61,4 @@ int ds_fetch_entry(int argc, char **argv);
 
 #include "connection.h"
 void *ds_smb_worker(void *);
+

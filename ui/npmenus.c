@@ -18,9 +18,11 @@
 #include <stdint.h>
 #include "zune_dial.h"
 #include "zune_thumbs.h"
-int ui_sleep_state(int *secs_left);
 #include "lvgl/src/misc/lv_event_private.h"   /* Zune: run a context action as if its button was clicked */
 #include "textutil.h"
+#include "disco.h"
+#include "main.h"
+#include "npmenus.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -344,7 +346,6 @@ static void zune_pm_pick(int i) {
     ui_np_set_playmode(ZPM_MODE[i]);
     screen_back();
 }
-int ui_set_folder_jump(int on);                              /* main.c: 0687; 0 = sent */
 static void zune_fj_cb(lv_event_t *e) {
     lv_obj_t *sw = lv_event_get_target(e);
     int v = lv_obj_has_state(sw, LV_STATE_CHECKED) ? 1 : 0;
@@ -684,7 +685,6 @@ static void sheet_pick(lv_event_t *e) {
     if (k < 0 || k >= SHEET_N) return;
     int i = SHEET_ORDER[k];
     if (i == SHEET_IMM) {
-        void disco_open_np_immersive(void);
         disco_open_np_immersive();
         return;
     }
@@ -845,7 +845,6 @@ static void build_menu(lv_obj_t *box) {
     if (ring) orbit_spread();
     orbit_popup_polish(&g_orb);
     if (ring) {
-        void disco_vec_icon(lv_obj_t *, const char *, int);   /* album: a record; artist: a microphone */
         disco_vec_icon(g_orb.icon[2], "@vinyl", 24);
         disco_vec_icon(g_orb.icon[3], "@mic", 24);
         if (g_menu_title) lv_obj_add_flag(g_menu_title, LV_OBJ_FLAG_HIDDEN);

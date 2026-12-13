@@ -19,11 +19,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "lvgl/src/core/lv_obj_event_private.h"   /* lv_hit_test_info_t: the gesture zone leaves the Arc ring alone */
+#include "disco_home.h"
+#include "ui.h"
 
 extern const lv_font_t font_theme_20, font_theme_24;
 extern const lv_font_t font_weather16;
 extern const lv_font_t font_weather20;
-void dhome_clockinfo_apply(void);
 
 /* text over the cover: every label has a twin one pixel down-right in the opposite colour (a soft shadow), and the pair
  * flips between light-on-dark and dark-on-light with the brightness of the cover behind it (decided once per album) */
@@ -60,7 +61,6 @@ static void dl_scroll5(dlabel_t *d) {
 static dlabel_t L_TIME, L_WX, L_STAT, L_TITLE, L_ARTIST, L_MODE, L_EL, L_RM;   /* EL/RM: elapsed / remaining under the line */
 static lv_obj_t *g_mode;
 static void mode_paint(void);
-void disco_progress_apply(void);
 static void acc_paint(void);
 static lv_obj_t *dl_make(lv_obj_t *par, dlabel_t *d, const lv_font_t *f, int w, int h, lv_align_t al, int x, int y, int dim) {
     d->dim = dim;
@@ -820,8 +820,6 @@ static void ov_swipe_cb(lv_event_t *e) {
     if (code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED) return;
     int dx = p.x-ov_swipe_start.x, dy = p.y-ov_swipe_start.y;
     int mirrored = disco_mirror(), edge = mirrored ? ov_swipe_start.x >= 296 : ov_swipe_start.x <= 64;
-    extern int ui_get_swipe_thresh(void);
-    void ui_back_hint(int y, int dx);
     int inward = mirrored ? -dx : dx, sideways = edge && abs(dx) > 2*abs(dy);
     /* the same back feedback as everywhere else - the arrow follows the finger and arms at the threshold, and the
      * popup closes on release with the arrow armed (it used to close mid-swipe, with no arrow to see) */
@@ -843,7 +841,6 @@ static void ov_title_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) ov_close();
 }
 enum { OV_FAV, OV_ALBUM, OV_ARTIST, OV_QUEUE, OV_LYRICS, OV_INFO, OV_N };
-void disco_open_np_immersive(void);
 static void ov_mark(int i, int on) {
     lv_obj_t *b = g_ov_btn[i], *l = lv_obj_get_child(b, 0);
     lv_obj_set_style_border_width(b, on ? 2 : 1, 0);
@@ -1676,7 +1673,6 @@ static void simple_music_content(int force) {
 }
 static void simple_music_art(void) {
     if (!g_cover) return;
-    extern unsigned ui_art_revision(void);
     static unsigned revision;
     static int bg_prev = -1;
     static const void *prev;

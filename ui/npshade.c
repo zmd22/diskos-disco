@@ -18,6 +18,7 @@
 #include "ipc.h"
 #include "simple_theme.h"
 #include "musicdb.h"
+#include "disco_home.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -164,7 +165,6 @@ static void grown_cb(lv_anim_t *a) {
     screen_set_anim(anim_was);
     destroy();
 }
-void npshade_grow(void);
 static void grow(void) {
     npshade_grow();
 }
@@ -500,7 +500,6 @@ void npshade_open(void) {
     g_title = label(g_panel, TF(UI_20), tx, COVER_Y + COVER + 10, 264);
     g_artist = label(g_panel, TF(UI_16), th_null() ? TC(TEXT_SECONDARY) : mu, COVER_Y + COVER + 38, 244);
     {
-        const lv_anim_t *disco_scroll5(void);
         lv_obj_t *one[2] = { g_title, g_artist };
         for (int i = 0; i < 2; i++) {
             lv_label_set_long_mode(one[i], LV_LABEL_LONG_SCROLL_CIRCULAR);

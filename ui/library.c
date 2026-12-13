@@ -29,6 +29,8 @@
 #include <time.h>
 #include "config.h"
 #include "i18n.h"
+#include "disco_home.h"
+#include "library.h"
 
 enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_ARTIST_ALBUMS, VIEW_COUNT };
 #define CAT_FOLDERS 1000   /* menu sentinel: opens the folder browser (a screen, not a library view) */
@@ -209,7 +211,6 @@ static int zpiv_index(void);
 static void zpiv_go(void *p);
 static const char *zlow(const char *t);
 static void zpiv_attach(void);
-int library_wall_active(void);
 static mp_host_t g_mp;
 static lv_obj_t *g_category_strip, *g_category_next;
 static int category_modern(void) {
@@ -473,7 +474,6 @@ static void lean_free_edge(int y1, int y2, int *w, int *shift) {
     *w += LEAN;
     *shift += disco_mirror() ? LEAN / 2 : -LEAN / 2;
 }
-int disco_mirror(void);
 static void curve_rows(void);
 /* Wheel: the space above the first row (it waits in the middle) holds the list's size - "80 songs" - large and
  * quiet, and scrolls away with the list. Only on the main lists; drilled views have their own first rows. */
@@ -2041,7 +2041,6 @@ static void add_album_cover_header(const char *album, const char *artist) {
         lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(t, 240);
         {
-            const lv_anim_t *disco_scroll5(void);
             lv_obj_set_style_anim(t, disco_scroll5(), 0);
         }   /* a few passes, then still */
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
@@ -2821,7 +2820,6 @@ static void zpiv_slide(int dir) {
         lv_anim_start(&a);
     }
 }
-void library_open_pivot(int k);
 static void zpiv_go(void *p) {
     int dir = (int)(intptr_t)p, k = category_index();
     if (k < 0) return;

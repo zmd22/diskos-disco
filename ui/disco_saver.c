@@ -9,26 +9,24 @@
 #include "theme.h"
 #include "config.h"
 #include "ipc.h"
+#include "disco_home.h"
+#include "disco_saver.h"
+#include "ui.h"
 #include <string.h>
 #include <stdio.h>
 
 extern const lv_font_t font_weather16;
-const void *ui_current_sharp_img(void);
-const void *ui_current_backdrop_img(void);
 static const void *saver_art(void) {
     if (!th_simple()) return ui_current_sharp_img();
     int bg = simple_cfg_get_int("simple_background", 0);
     return bg == 1 ? ui_current_backdrop_img() : bg == 2 ? ui_current_sharp_img() : NULL;
 }
-lv_color_t ui_current_accent(void);
-const lv_anim_t *disco_scroll5(void);
 
 #define NSEG 6
 static lv_obj_t *g_img, *g_t[2], *g_wx[2], *g_ti[2], *g_ar[2], *g_status[2], *g_seg[NSEG], *g_tr;
 static lv_font_t g_wf, g_title_font, g_artist_font;
 static char g_last[16];
 static int g_batt = -1, g_charging, g_wifi, g_bt;
-void dsaver_set_status(int batt, int charging, int wifi, int bt);
 
 static void pair(lv_obj_t *root, lv_obj_t **p, const lv_font_t *f, int w, int y, int dim) {
     for (int k = 0; k < 2; k++) {                                   /* [0] a shadow 1 px down-right, [1] the text */
@@ -198,7 +196,6 @@ void dsaver_set_track(const char *title, const char *artist) {
     if (g_img) {
         const void *src = saver_mode_active() ? NULL : saver_art();
         if (th_simple()) {
-            extern unsigned ui_art_revision(void);
             static unsigned revision;
             static const void *previous;
             static int seen;

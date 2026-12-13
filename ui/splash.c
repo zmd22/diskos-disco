@@ -16,6 +16,7 @@
 #include "theme_fonts.h"
 #include "theme_kit.h"
 #include "textutil.h"
+#include "zune_dial.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -338,7 +339,6 @@ void splash_test_frame(int ms) {
 /* ==== Zune (Figma 01): "disc" in Light 64 with an accent dot, "snowsky" small and spaced under it, a hairline ring on
  * the rim with an accent loader sweeping round it; in, a turn or two, out to Home ==== */
 LV_FONT_DECLARE(font_zune_light_64) LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_regular_12)
-const lv_font_t *zune_font(const lv_font_t *base);
 static lv_obj_t *g_zword, *g_zdot, *g_zsub, *g_zload;
 static int zbuild(void) {
     g_sp.root = plain(lv_layer_top());

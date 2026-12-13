@@ -33,6 +33,11 @@
 #include "onboarding.h"
 #include "anim.h"
 #include "fonts_intl.h"   /* Cyrillic/Greek/Latin-ext fallback (issue #3) */
+#include "disco.h"
+#include "disco_home.h"
+#include "main.h"
+#include "zune_dial.h"
+#include "zune_home.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -668,15 +673,11 @@ static int transport_now(const char *cmd)
     /* any on-screen transport is the user's call: cancel the Bluetooth codec hold and the resume guard before
      * the queue or a book can take the press (those paths return early, and used to skip this) */
     {
-        void ui_resume_guard_cancel(void);
-        void ui_route_hold_cancel(void);
-        void ui_route_hold_follow(void);
         ui_resume_guard_cancel();
         if (is_next || is_prev) ui_route_hold_follow();   /* a skip during the codec-switch hold: it follows to the new song */
         else ui_route_hold_cancel();                     /* Play/Pause: the user's call */
     }
     {   /* headphones just connected: Play waits for the codec switch (a second Play starts at once) */
-        int ui_play_defer_transport(int is_toggle);
         if (ui_play_defer_transport(!strcmp(cmd, "0201000C0000"))) return 0;
     }
     if (is_next || is_prev) {
@@ -1438,7 +1439,6 @@ static void imm_tick(lv_timer_t *t) {
     /* fork perf: screen dimmed (saver) or off - nobody sees the record, so draw nothing and poll slowly; it picks up
      * at the right angle when the screen wakes (the angle is time-based) */
     {
-        int ui_main_is_idle(void);
         static int was_idle;
         if (ui_main_is_idle()) {
             imm_last_spin = lv_tick_get();
@@ -1707,7 +1707,6 @@ static void imm_in_start(void) {
     lv_anim_set_completed_cb(&a, imm_in_done);
     lv_anim_start(&a);
 }
-void dhome_imm_return(void);
 static void imm_out_exec(void *x, int32_t v) {
     (void)x;
     float e = v / 1000.0f;
@@ -1770,7 +1769,6 @@ static void fsart_hidden_cb(lv_anim_t *a) {
  * Zune retains its full rim and large circular-seek timestamp. */
 LV_FONT_DECLARE(font_zune_light_28)
 LV_FONT_DECLARE(font_zune_light_72)
-const lv_font_t *zune_font(const lv_font_t *base);
 static lv_obj_t *g_zfmt;                                 /* (the Now Playing format line, defined below) */
 /* the immersive accent: Graphite's ink is near black in Light, so over the dimmed art it reads white like the rest */
 static lv_color_t zi_accent(void) {
@@ -2468,7 +2466,6 @@ static void imm_btn_cb(lv_event_t *e) {
 static int zune_on_rim(int x, int y);
 static lv_point_t g_zmid_press;
 static int g_zmid_rim, g_zmid_moved;
-void disco_open_np_immersive(void);
 static void br2_np_hold(void) {   /* Braun 2.0 Music: a hold does what Title hold says (0 Immersive, 1 Favourite) */
     track_state_t st;
     ipc_get_state(&st);
@@ -2989,9 +2986,6 @@ static void np_layout(int poster);
 static void np_layout_ring(int on);
 static int g_np_idle = -1;                                 /* Now Playing shows its nothing-playing state */
 static void np_idle_apply(int idle, int force);
-void kit_fork_np_braun(void);
-void kit_fork_np_zune(void);
-void kit_fork_np_classic(void);
 static void zune_title_fit_text(const char *t);
 static void zune_album_fit(const char *t);
 static void zune_idle(int idle);
@@ -3278,7 +3272,6 @@ static void br2_art_place(int top_of_text) {   /* the artwork takes what the tex
 }
 /* One info line: up to two wrapped lines in font f, ending in ... beyond that; returns its height (0 if empty). */
 static char g_br2_src[3][256];   /* the text last laid out (labels in "..." mode rewrite theirs) */
-const lv_anim_t *disco_scroll5(void);
 /* One info line: wrapped to two lines; returns its height and sets *scroll when even two lines are not enough. */
 static int br2_text_h(const char *t, const lv_font_t *f, int *scroll) {
     *scroll = 0;
@@ -3819,10 +3812,6 @@ static int g_zidle;                                       /* nothing-playing sta
 static lv_obj_t *g_zshuf, *g_zbrowse;
 static lv_obj_t *g_zfmt;                                 /* format / bitrate / sample rate */
 static lv_obj_t *g_zstat;                                /* time + battery */
-void zhome_status_text(char *b, size_t n);               /* zune_home.c */
-void ui_np_status_changed(void);
-lv_obj_t *zune_status(lv_obj_t *root, int scr);
-void zune_status_refresh(void);
 void ui_np_status_changed(void) {
     zune_status_refresh();
 }   /* zune_home.c: the clock or battery changed */
@@ -5168,7 +5157,6 @@ static void apply_art(const art_req_t *job)
         g_bd_ok = 1;
     } else backdrop_to_ram(); /* allocation failure keeps the proven fallback */
     if (job->pixels && job->disco && job->pixels->tinted) {
-        extern void disco_backdrop_prepared(const uint8_t *, uint32_t, int);
         disco_backdrop_prepared(job->pixels->tinted, job->canvas, job->variant);
     }
     if (backdrop && backdrop_valid) {
@@ -6908,7 +6896,6 @@ static void vol_hide_cb(lv_timer_t *t) {
  * VALUE_CHANGED every step - sending each one hammers the player). The on-screen
  * number tracks live; the final value is always committed on RELEASED. */
 #define VOL2_CX 193   /* Braun 2.0: the gain switch, centred under the number box */
-void ui_set_gain(int high);
 static lv_obj_t *g_vol2_seg[2], *g_vol2_led;
 static void vol2_gain_paint(void) {
     if (!g_vol2_led) return;
@@ -7530,7 +7517,6 @@ void ui_pill_style(lv_obj_t *b, int primary) {
         }
     }
     {
-        void disco_button_shade(lv_obj_t *);
         disco_button_shade(b);
     }   /* Disco: a little depth */
     kit_keep(b);

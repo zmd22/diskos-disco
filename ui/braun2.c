@@ -4,8 +4,8 @@
 #include "braun.h"
 #include "screens.h"
 #include "config.h"
+#include "braun_home.h"
 #include <string.h>
-void bhome_create(lv_obj_t *);
 void br2_keep_tree(lv_obj_t *o) {
     kit_keep(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) br2_keep_tree(lv_obj_get_child(o, i));

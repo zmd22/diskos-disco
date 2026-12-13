@@ -5,6 +5,8 @@
 #include "system.h"
 #include "version.h"
 #include "config.h"
+#include "settings.h"
+#include "zune_dial.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -296,8 +298,6 @@ int sys_reset_settings(void) {
 #include <pthread.h>
 #include <stdatomic.h>
 
-void settings_diskos_id(char *buf, int n);    /* settings.c */
-void settings_restart_prompt(const char *note);           /* settings.c */
 
 static lv_obj_t *g_m;                          /* the one open modal (top layer) */
 static void modal_close(void) {
@@ -315,7 +315,6 @@ static void cb_close(lv_event_t *e) {
 /* Zune: these dialogs take the whole glass (black, the title in Light, lower case) and their buttons become the
  * split cap along the bottom, as in the confirm screen (Figma 07): left grey, right (or a lone one) in the accent */
 LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_light_28) LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_17)
-const lv_font_t *zune_font(const lv_font_t *base);
 static void zlow(char *o, size_t n, const char *s) {
     size_t i = 0;
     for (; s[i] && i + 1 < n; i++) o[i] = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i];
@@ -866,7 +865,6 @@ static void reset_go(void) {
     }
     settings_restart_prompt(rc == -2 ? "Settings reset, but may not be saved. Restart to check." : NULL);
 }
-void zune_confirm(const char *title, const char *body, const char *no, const char *yes, void (*on_yes)(void));
 void system_reset_open(int v) {
     (void)v;
     if (th_zune()) {

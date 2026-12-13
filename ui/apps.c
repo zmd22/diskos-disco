@@ -14,8 +14,8 @@
 #include "curvelist.h"
 #include "folderbrowser.h"
 #include "books.h"
-void disco_vec_icon(lv_obj_t *, const char *, int);
 #include "md5.h"
+#include "disco.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

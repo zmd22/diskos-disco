@@ -15,6 +15,8 @@
 #include "config.h"       /* cfg_get_int/cfg_set_int: persist the BT on/off intent */
 #include "aptx_blob.h"    /* the aptX BlueALSA files carried inside mq_ui */
 #include "textutil.h"
+#include "bt.h"
+#include "main.h"
 #include <sys/statvfs.h>
 #include <stdio.h>
 #include <spawn.h>
@@ -973,7 +975,6 @@ static struct {
 /* sel: BlueALSA's "Selected codec"; pcm_path: its PCM; allow: codecs still worth trying on this connection (a
  * codec that did not get through, and everything above it, is dropped: no stepping back up) */
 #define BT_VERIFY_TRIES 8      /* after sending: probe ticks (0.7 s apart, ~5.6 s) for BlueALSA to report the codec */
-int ui_codec_switch_gate(const char *mac);   /* main.c: 1 = switch now (nothing playing, or held), 0 = wait */
 static int bt_info_prop(const char *buf, const char *key, char *out, int cap);   /* fwd */
 static pthread_mutex_t g_cq_mu = PTHREAD_MUTEX_INITIALIZER;
 #define BT_PCM_TRIES 20        /* probe ticks (0.7 s apart, ~14 s) to wait for the PCM before giving up (stays on SBC) */
@@ -1050,7 +1051,6 @@ static void bt_daemon_switch(const char *mac, int kind, int v) {
     unlink(BT_SWITCH_MARK);
     snprintf(cmd, sizeof cmd, "( bluetoothctl disconnect %s; sleep 1; %s sleep 0.5; bluetoothctl connect %s; touch " BT_SWITCH_MARK
              " ) >/dev/null 2>&1 &", mac, steps, mac);
-    void ui_route_hold_cancel(void);
     ui_route_hold_cancel();
     system(cmd);
     fprintf(stderr, "bt codec: %s needs %s BlueALSA: reconnecting %s\n", bt_codec_word(v), kind == 1 ? "the aptX" : "FiiO's", mac);
@@ -1167,7 +1167,6 @@ static void bt_guard_boot(void) {
 void bt_codec_setting_changed(void) {
     cfg_set_int("bt_skip_gen", (cfg_get_int("bt_skip_gen", 0) + 1) & 0xffffff);
 }
-void ui_resume_guard_arm(int reason, const char *mac);
 int bt_codec_upgrade_step(void) {
     char mac[18], f[48], settled[16] = "";
     int send = -1, done = 0, switch_v = 0;
@@ -1691,7 +1690,6 @@ static void bt_autoroute_poll_cb(lv_timer_t *t) {
             ui_bt_codec_upgrade_cancel();
             bt_alsa_rearm_born();                            /* really gone: be ready to be born on the right codec */
             if (ui_route_mac()[0]) {
-                void ui_route_forget(const char *why);
                 ui_route_forget("link gone");
             }
         }

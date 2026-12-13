@@ -123,24 +123,15 @@ typedef struct setting_s {
 } setting_t;
 
 /* apply hooks (decode seams live in main.c) */
-void screen_set_anim(int on);
-void ui_set_workmode(int mode);
-int ui_apply_eq(int preset);
-void ui_clock_refresh(void);
-void ui_set_accent_config(int mode, int rgb);   /* accent: 0=dynamic / 1=static(rgb) */
-void ui_set_prewarm_mode(int m);                /* art cache: 0=covers only 1=+sweep idle 2=+sweep idle&charging */
-void ui_set_dre(int on);                        /* audio cluster (main.c) */
-void ui_set_gain(int high);
-int  ui_set_artist_class(int album_artist);      /* 0648; 0 sent, -1 not (main.c) */
 #include "netart.h"
-int  ui_set_folder_jump(int on);                 /* 0687; 0 sent, -1 not (main.c) */
-void ui_set_track_display(int on);               /* 064d where the player has it (main.c) */
-void ui_set_output(int spdif);
-void ui_set_dac_filter(int idx);
-void ui_set_gapless(int on);
-void ui_set_memory(int mode);
-void ui_set_maxvol(int v);
-void ui_set_balance(int v);
+#include "disco.h"
+#include "disco_home.h"
+#include "eqcustom.h"
+#include "main.h"
+#include "settings.h"
+#include "ui.h"
+#include "zune_dial.h"
+#include "modes.h"
 
 static const char *accent_disabled_reason(void) {
     if (th_braun2()) return "Braun 2.0 uses a fixed orange accent for active controls.";
@@ -161,9 +152,6 @@ static void apply_debug_mode(int v) {
 static void apply_artcache(int v) {
     ui_set_prewarm_mode(v);
 }   /* every mode preloads album covers; the mode picks the per-track sweep */
-void ui_sd_quiesce_begin(void);
-int ui_sd_quiesce_drained(void);
-void ui_sd_quiesce_end(void);   /* main.c: Restart card drain */
 
 static void apply_swipe(int v) {
     ui_apply_swipe_thresh(v);
@@ -525,7 +513,6 @@ static void apply_workmode(int v) {
     (void)v;
     modes_open();
 }
-#include "modes.h"
 static void apply_eq_custom(int v) {
     (void)v;
     screen_show(SCR_EQ);
@@ -575,7 +562,6 @@ static void apply_grp_musicinfo(int v);
 static void apply_grp_clockinfo(int v);
 static void apply_clockinfo(int v) {
     (void)v;
-    void dhome_clockinfo_apply(void);
     void null_clockinfo_apply(void);
     dhome_clockinfo_apply();
     null_clockinfo_apply();
@@ -617,17 +603,14 @@ static const char *OPT_HINTS[] = {"Automatic", "On", "Off"};
 static void apply_disco_clock(int v) {
     dhome_show_clock(v);
 }
-void disco_progress_apply(void);
 static void apply_disco_progress(int v) {
     (void)v;
     disco_progress_apply();
 }
-void dhome_times_apply(void);
 static void apply_disco_times(int v) {
     (void)v;
     dhome_times_apply();
 }
-void disco_sheen_apply(void);
 static void apply_disco_sheen(int v) {
     (void)v;
     disco_sheen_apply();
@@ -660,19 +643,16 @@ static const char *OPT_NAV_ACTION[] = { "Music screen", "Search", "Queue", "Up N
 _Static_assert(sizeof OPT_NAV_ACTION/sizeof *OPT_NAV_ACTION == DISCO_NAV_COUNT, "one label per menu action");
 static const char *OPT_DHOLD[] = { "Immersive", "Favourite", "Nothing" };
 static const char *OPT_DCTRL[] = { "Buttons", "Auto-hide", "Gestures" };
-void dhome_controls_apply(void);
 static void apply_disco_controls(int v) {
     (void)v;
     dhome_controls_apply();
 }
 static const char *OPT_B2CTRL[] = { "Buttons", "Gestures" };
 static const char *OPT_B2LAYOUT[] = { "Art left", "Art on top" };
-void ui_braun2_np_apply(void);
 static void apply_braun2_np(int v) {
     (void)v;
     ui_braun2_np_apply();
 }   /* Braun 2.0 Music: rebuilt live */
-void dhome_title_apply(void);
 static void apply_disco_title(int v) {
     (void)v;
     dhome_title_apply();
@@ -686,12 +666,10 @@ static void apply_imm_control(int v) {
     ui_imm_control_apply();
 }
 static const char *OPT_DIMM[] = { "Vinyl", "CD", "Cover" };
-void ui_imm_style_apply(void);
 static void apply_imm(int v) {
     (void)v;
     ui_imm_style_apply();
 }                       /* Immersive look and lyrics: applied at once */
-void eqcustom_style_apply(void);
 static void apply_disco_eq(int v) {
     (void)v;
     eqcustom_style_apply();
@@ -897,7 +875,6 @@ static void boot_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_
     lv_obj_center(l);
 }
 static const char *g_restart_note;   /* one-shot subtitle for the next restart modal (settings_restart_prompt) */
-void zune_confirm(const char *title, const char *body, const char *no, const char *yes, void (*on_yes)(void));
 static void apply_restart(int v) {
     (void)v;
     if (th_zune()) {
@@ -1971,7 +1948,6 @@ static void nav_apply_cb(lv_event_t *e) {
 }
 /* ==== Zune settings (Figma 49-59, 76): the root as a dial of sections, each section a pivot page of rows (name over
  * its value in the accent, on/off rows as a switch), choices as a dial, sliders as an arc on the rim ==== */
-#include "zune_dial.h"
 LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
 LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_14)
 static void row_cb(lv_event_t *e);

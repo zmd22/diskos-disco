@@ -9,12 +9,13 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "zune_dial.h"
+#include "ui.h"
+#include "zune_home.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-void ui_np_status_changed(void);   /* ui.c: Now Playing repeats this status line */
 LV_FONT_DECLARE(font_zune_semibold_24)
 LV_FONT_DECLARE(font_zune_bold_14)
 LV_FONT_DECLARE(font_zune_regular_16)

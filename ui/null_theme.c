@@ -16,6 +16,8 @@
 #include "theme.h"
 #include "anim.h"
 #include "theme_kit.h"
+#include "disco.h"
+#include "disco_home.h"
 #include <math.h>
 #include <time.h>
 #include <ctype.h>
@@ -23,11 +25,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-int disco_catalog_load(void);
-const char *disco_catalog_id(int);
-const char *disco_catalog_name(int);
-void disco_catalog_open(int);
-void quicksettings_null_action(int id, int hold);
 extern const lv_font_t null_pixel_14;
 static lv_font_t pixel14;
 extern const lv_font_t null_pixel_18, null_pixel_28, null_dot_40, null_jersey_46, null_pixelify_24, null_handjet_42, null_vt323_30;
@@ -54,9 +51,6 @@ static lv_obj_t *home, *bg, *wash, *title, *artist, *album, *seek, *fill, *playh
     *buttons[3], *icons[3], *gesture;
 static lv_obj_t *nav, *band, *edge, *edge_line[5];
 static lv_obj_t *clock_box, *music_clock, *music_status;
-void disco_track_overlay_open(void);
-void dhome_overlay_close(void);
-int disco_track_overlay_visible(void);
 static lv_point_precise_t edge_points[3];
 static null_menu_t *menu;
 static char names[10][24];

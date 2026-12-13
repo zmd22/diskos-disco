@@ -74,4 +74,6 @@ void zune_toast_action(const char *icon, const char *title, const char *sub, con
 
 /* Standby metadata scrolls only while its screen is visible. */
 void zsaver_set_visible(int on);
+void zune_ui_tick(void);
+
 #endif

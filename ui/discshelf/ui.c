@@ -1132,7 +1132,6 @@ void discshelf_preview(const char *scene) {
     if (!strcmp(scene, "setup") || !strcmp(scene, "smb-setup")) {
         ds_setup_open(NULL);
         if (!strcmp(scene, "smb-setup")) {
-            void ds_setup_preview_source(int);
             ds_setup_preview_source(DS_SMB);
         }
     }

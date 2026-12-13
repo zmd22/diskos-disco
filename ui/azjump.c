@@ -18,6 +18,7 @@
 #include "null_theme.h"
 #include "braun.h"
 #include "braun2.h"
+#include "curvelist.h"
 #include <stdlib.h>
 
 /* Letter wheel is allocated only while open. No per-song data or artwork. */
@@ -111,7 +112,6 @@ static void wheel_paint(azjump_t *a) {
 static int rim_mode(void) {
     return th_disco_family() || th_null() || th_zune();
 }   /* every theme but Ring and Braun */
-int disco_mirror(void);
 static int rim_left(void) {
     return disco_mirror();
 }   /* left-handed Disco: the index on the left edge, all else mirrored */
@@ -316,7 +316,6 @@ static void rim_open(azjump_t *a) {
     /* a soft shade under the letters only: the list stays readable on the left */
     /* a long, gentle ramp (a third of the screen) into the theme's own background, mirrored for left-handed Disco */
     {   /* a pre-rendered, dithered ramp (no colour steps), then solid under the letters */
-        const lv_image_dsc_t *curvelist_fade_strip(int vertical, int len, int opaque_end, lv_color_t col);
         const lv_image_dsc_t *ramp = curvelist_fade_strip(0, 140, rim_left() ? 0 : 1, TC(CANVAS));
         lv_obj_t *sh = lv_image_create(a->wheel);
         kit_keep(sh);

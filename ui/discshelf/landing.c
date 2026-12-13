@@ -6,7 +6,7 @@
 #include "landing.h"
 #include "null_theme.h"
 #include "connection.h"
-void disco_vec_icon(lv_obj_t *, const char *, int);
+#include "../disco.h"
 lv_obj_t *shelf_brand_icon(lv_obj_t *p, int x, int y, int size) {
     lv_obj_t *l = lv_label_create(p);
     lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);

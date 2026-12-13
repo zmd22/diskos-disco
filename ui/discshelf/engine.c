@@ -5,6 +5,7 @@
 #include "shelf.h"
 #include "sqlite3.h"
 #include "sdio.h"
+#include "net.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -18,7 +19,6 @@
 
 atomic_int ds_stopping, ds_abort_job;
 extern char ds_server[1024], ds_download_root[1024], ds_state_dir[1100];
-extern int ds_config_read(const char *, int, char *, size_t);
 static sqlite3 *db, *localdb;
 static int lockfd = -1, testmode;
 static char response[1200];

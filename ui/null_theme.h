@@ -30,4 +30,6 @@ void null_qs_build(void);
 void null_qs_refresh(void);
 void null_qs_slide(int open);
 lv_obj_t *null_volume_root(void);
+lv_obj_t *null_test_qs_field(int);
+
 #endif

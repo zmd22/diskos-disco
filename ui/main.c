@@ -58,8 +58,15 @@
 #include "ui_instance.h"
 #include "power.h"
 #include "discshelf.h"
-int ds_fetch_entry(int argc, char **argv);
 #include "braun.h"
+#include "bt.h"
+#include "discshelf/shelf.h"
+#include "folderbrowser.h"
+#include "main.h"
+#include "sendspin.h"
+#include "system.h"
+#include "zune_dial.h"
+#include "zune_thumbs.h"
 
 static lv_indev_t *g_touch = NULL;
 static _Atomic int g_net_up = 0;          /* Wi-Fi has a link/address (status poll, every 3 s) */
@@ -328,7 +335,6 @@ static void hwclock_save_tick(lv_timer_t *t);   /* defined below: starts the RTC
  * WORKMODE : 0102 000C <4-hex mode>   (Roon loop/shuffle; no-op in LOCAL - verify by ear)
  * EQ       : 0689 000C <4-hex preset> (selector - verify)
  * RESCAN   : 0622000C0001 (NAS-family; unverified) */
-int ui_local_playback_allowed(void);   /* defined with the launch verdict, below */
 int ui_seek_to(long ms) {
     if (ma_controls()) return ma_seek(ms);               /* MA Sendspin: Music Assistant owns the track */
     /* A seek drives the player's current (card-backed) track, so it is card access like any other: never
@@ -509,13 +515,8 @@ static void route_uppercase(const char *in, char *out, int cap) {
 const char *ui_route_mac(void) {
     return g_route_mac;
 }   /* device the player is routed to ('' = local) */
-int ui_local_playback_allowed(void);
-void ui_resume_guard_arm(int reason, const char *mac);
 static void resume_guard_start(int reason, const char *mac, int force);
-void ui_resume_guard_cancel(void);
-int ui_get_source_mode(void);
 static uint32_t g_play_pending;                          /* defined with the play-initiation state below */
-int bt_codec_upgrade_pending(void);                      /* bt.c: an AAC/LDAC switch is still to come for this route */
 int ui_audio_running(void);                              /* sound really going out: 1 yes, 0 no, -1 can't tell */
 /* Music held back while the codec switches (set by ui_route_bt, released by route_hold_tick or the user). */
 static uint32_t g_hold_since, g_hold_settle;
@@ -896,7 +897,6 @@ static int storage_player_guarded(void) {
 }
 static int source_send(int mode) {
     {
-        void bt_autoroute_reset(void);
         ui_route_forget("source change");
         bt_autoroute_reset();
     }   /* the source owns the output now */
@@ -1437,7 +1437,6 @@ void ui_rescan_library(void) {
         return;
     }
     if (th_zune()) {
-        void zune_scan_show(void);
         zune_scan_show();
         return;
     }
@@ -1620,7 +1619,6 @@ int ui_alsa_running(void) {
     closedir(d);
     return run ? 1 : seen ? 0 : -1;
 }
-int bt_audio_running(void);
 int ui_audio_running(void) {
     if (ui_alsa_running() == 1) return 1;
     if (g_route_mac[0]) return bt_audio_running() == 1 ? 1 : (ui_alsa_running() == 0 ? 0 : -1);
@@ -4190,7 +4188,6 @@ int main(int argc, char **argv) {
     /* MA Sendspin: this same binary runs the Music Assistant player as a child (ma.c starts it as
      * "ma-sendspin --sendspin ...": a different argv[0], so fiio_init's `pgrep -x mq_ui` never mistakes it for the UI) */
     if (argc > 1 && !strcmp(argv[1], "--sendspin")) {
-        int sendspin_main(int, char **);
         return sendspin_main(argc - 1, argv + 1);
     }
     crashlog_install();          /* /usr/data/diskos_crash.log: a line per start, player restart and crash */
@@ -4546,7 +4543,6 @@ int main(int argc, char **argv) {
     if (ui_source_switch_pending()) g_sd_deadline = lv_tick_get() + 20000;
     g_t_storage = lv_timer_create(storage_tick, 100, NULL);
     {
-        void system_ota_health_init(void);
         system_ota_health_init();
     }   /* system.c: proves a trial OTA build healthy after 15 s */
     if (getenv("DISKOS_THEME_RELOAD")) unsetenv("DISKOS_THEME_RELOAD");   /* a theme re-launch: no boot splash */
@@ -4649,15 +4645,12 @@ int main(int argc, char **argv) {
         if (playing) g_play_sent_gen = ipc_generation();   /* playback observed this generation (any start, incl. hardware keys): its one-shot is moot */
         queue_tick(&st, playing);
         {
-            void ui_shufhist_tick(const track_state_t *);
             ui_shufhist_tick(&st);
         }   /* Previous on shuffle: what played */
         {
-            void zthumb_tick(void);
             zthumb_tick();
         }
         if (th_zune()) {
-            void zune_ui_tick(void);
             zune_ui_tick();
         }
         discshelf_tick();
@@ -4693,7 +4686,6 @@ int main(int argc, char **argv) {
             st.position_ms + 1500 < g_play_initpos)) {
             g_play_pending = 0;
             {
-                void system_ota_note_playback(void);
                 system_ota_note_playback();
             }   /* OTA health: a real playback start was confirmed */
         }
@@ -4994,7 +4986,6 @@ int main(int argc, char **argv) {
                                 /* On Now Playing a nav swipe must be a LONG, STRAIGHT,
                                  * horizontal slide (so it's not confused with a seek drag
                                  * along the ring): right = hub, left = back. */
-                                int ui_np_gz_owns(int x, int y);   /* Braun 2.0's gesture zone: its swipes skip tracks */
                                 if (adx >= NP_NAV_DIST && adx > ady*NP_NAV_STRAIGHT && dt < 900 && !ui_np_gz_owns(sx, sy)) {
                                     if (dx < 0) screen_show(SCR_NPHUB);
                                     else       screen_back();
@@ -5026,7 +5017,6 @@ int main(int argc, char **argv) {
                                 fflush(stderr);
                                 /* inside Library, step through its sub-views first */
                                 {
-                                    int folderbrowser_pick_back(void);
                                     if (!(cur == SCR_LIBRARY && library_back()) && !(cur == SCR_FOLDER && folderbrowser_pick_back())) screen_back();
                                 }
                             }
@@ -5349,7 +5339,6 @@ int main(int argc, char **argv) {
         g_screen_off = (bl_state == 2);
         if (was_screen_off && !g_screen_off) ui_clock_refresh();
         if (th_zune() && was_screen_off != g_screen_off) {
-            void zsaver_set_visible(int);
             zsaver_set_visible(!g_screen_off && screen_current() == SCR_SAVER);
             quicksettings_zune_visible(!g_screen_off && screen_current() == SCR_QUICK);
         }

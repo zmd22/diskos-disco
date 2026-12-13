@@ -40,7 +40,6 @@ static library_song_click_cb_t g_song_cb;
 static char g_query[96];
 static lv_obj_t *g_land;                                  /* Disco: the landing page over the keyboard */
 static int g_land_on;
-void search_landing_reset(void);
 static int g_digits;                                       /* 0 = letters, 1 = digits & punctuation */
 
 /* '_' is the space key, '\b' Backspace */
@@ -56,6 +55,8 @@ lv_obj_t *search_scroller(void) {
 
 #include "zune_dial.h"
 #include "textutil.h"
+#include "disco.h"
+#include "search.h"
 LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
 static lv_obj_t *g_zq;                                         /* Zune: the query as the pivot title */
 static void zcap(const char *t) {
@@ -324,7 +325,6 @@ static void recent_add(const char *q) {
 int search_landing_active(void) {
     return g_land && g_land_on;
 }
-void disco_nav_refresh(void);
 static void land_hide(void) {
     if (!g_land) return;
     g_land_on = 0;

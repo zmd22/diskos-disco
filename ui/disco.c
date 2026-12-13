@@ -24,9 +24,14 @@
 #include "config.h"
 #include "menu_apps.h"
 #include "ipc.h"
-int search_landing_active(void);
 #include "folderbrowser.h"
 #include "books.h"
+#include "disco.h"
+#include "disco_home.h"
+#include "library.h"
+#include "screenmgr.h"
+#include "search.h"
+#include "ui.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -322,7 +327,6 @@ static void open_boomshine(void) {
     boomshine_landing();
 }
 static void open_albums(void) {
-    void library_open_pivot(int);
     library_open_pivot(1);
 }
 static const dsec_t SEC[] = {
@@ -434,7 +438,6 @@ static void backdrop_apply(void) {
 static unsigned g_baked_revision;
 static uint32_t g_baked_canvas;
 static int g_baked_variant, g_baked_idle, g_baked_seen;
-extern unsigned ui_art_revision(void);
 void disco_backdrop_prepared(const uint8_t *pixels, uint32_t canvas, int variant) {
     if (!th_disco_family() || canvas != theme_rgb(THEME_CLR_CANVAS) || variant != theme_variant() || dhome_idle()) return;
     memcpy(g_bd, pixels, sizeof g_bd);
@@ -1132,8 +1135,6 @@ static int g_np_want;
 int disco_np_wanted(void) {
     return g_np_want;
 }
-void dhome_imm_leave(void (*done)(void));
-void dhome_imm_return(void);
 static void np_immersive_now(void) {
     /* Ask the overlay itself before navigating: it can refuse when the UI
      * has no track, even if IPC still carries the previous track. */
@@ -1179,8 +1180,6 @@ static void recurve(lv_obj_t *o, int depth) {
         if (depth < 3) recurve(c, depth + 1);
     }
 }
-int search_landing_active(void);
-void search_landing_reset(void);
 void disco_nav_refresh(void) {
     if (th_simple()) {
         simple_nav_refresh();
@@ -1189,8 +1188,6 @@ void disco_nav_refresh(void) {
     if (g_pk) nav_show();
 }
 static void ed_close(void);
-void dhome_overlay_close(void);
-int screen_popping(void);
 void disco_screen_entering(int which) {
     if (th_simple()) {
         onboarding_dismiss();
@@ -1258,7 +1255,6 @@ void disco_art_changed(void) {
     if (!th_disco_family() || !g_parent) return;
     /* Track identity and position frames can republish unchanged art. Re-bake
      * only when pixels, appearance or idle state actually changed. */
-    extern unsigned ui_art_revision(void);
     static unsigned last_revision;
     static uint32_t last_canvas;
     static int last_variant, last_idle, seen;

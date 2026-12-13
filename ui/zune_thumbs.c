@@ -8,6 +8,9 @@
 #include "artcache.h"
 #include "art.h"
 #include "theme.h"
+#include "curvelist.h"
+#include "library.h"
+#include "ui.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -21,9 +24,6 @@
 #define ZT_REQ   96           /* queued requests (oldest dropped) */
 #define ZT_BIND  160          /* widgets waiting for a cover */
 
-void ui_decode_lock(void);
-void ui_decode_unlock(void);
-int ui_art_foreground_busy(void);
 
 typedef struct {
     int id, px, none;
@@ -221,12 +221,10 @@ void zthumb_force(int on) {
 }
 void zthumb_tick(void) {
     if (!g_started) return;
-    int library_wall_active(void);
     int screen_id = screen_current();
     int on = (th_zune() || (screen_id == SCR_LIBRARY && library_wall_active())) && !ui_display_is_off() && (screen_id == SCR_LIBRARY || screen_id == SCR_PLVIEW || screen_id == SCR_PLPICK || screen_id == SCR_NPMENU || screen_id == SCR_NPHUB);
     if (g_force && !ui_display_is_off()) on = 1;
     {
-        int curvelist_wheel(void);
         if (screen_id == SCR_LIBRARY && curvelist_wheel() && !ui_display_is_off()) on = 1;
     }   /* Wheel lists show covers in their rows */
     atomic_store(&z_visible, on);

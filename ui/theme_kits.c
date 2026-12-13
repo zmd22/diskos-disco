@@ -6,6 +6,10 @@
 #include "screens.h"
 #include <string.h>
 #include "theme_fonts.h"
+#include "braun_home.h"
+#include "ui.h"
+#include "zune_dial.h"
+#include "zune_home.h"
 
 lv_obj_t *kit_edge_header(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);   /* ui.c */
 
@@ -307,8 +311,6 @@ const theme_kit_t theme_kit_stone = { .id = "stone", .style = stone_style, .home
                                       .saver_clock = stone_saver_clock };
 
 /* A's builders participate in upstream's registry while retaining their original geometry. */
-void bhome_create(lv_obj_t *root);
-void kit_fork_np_braun(void);
 /* Ring buttons (fork): every "real" button - a small tappable button or glyph button that isn't floating over a
  * list - wears a 2 px ring in the interface accent (red in Ring, lime in Ring Light) and shows its glyph / text in
  * the album colour. Re-run on every album change (kit_accent_changed). */
@@ -358,9 +360,6 @@ static void ring_style(lv_obj_t *o, kit_role_t role) {
     }
 }
 const theme_kit_t theme_kit_ring = { .id = "ring", .style = ring_style };
-lv_obj_t *zune_pivot(lv_obj_t *, const char *, lv_event_cb_t);
-void zhome_create(lv_obj_t *root);
-void kit_fork_np_zune(void);
 /* Zune: no button rings at all - its type and the accent carry everything. Ring's pass used to put a 2 px accent ring
  * on any 28-120 px tap target it met (stock pages, links, hit areas), the stray "outline" on some taps. */
 static void zune_style(lv_obj_t *o, kit_role_t role) {

@@ -7,6 +7,7 @@
 #include "theme.h"
 #include "braun.h"
 #include "screens.h"
+#include "library.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -267,7 +268,6 @@ void kit_accent_changed(void) {
 }
 /* Wheel lists: a theme that styles rows (Squash's pills, its list placement) must not undo the wheel layout until the
  * first scroll - the library lays its wheel out again after every pass over its screen (library.c). */
-void library_kit_done(lv_obj_t *root);
 /* sizes decide roles (a row is wide): lay out first, or content built this frame still measures 0 */
 void kit_pass(lv_obj_t *root) {
     if (!root || !theme_kit()->style) return;

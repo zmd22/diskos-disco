@@ -39,6 +39,7 @@
 #define JSMN_STATIC          /* file-local jsmn (ipc.c already exports the global copy) */
 #include "jsmn.h"
 #include "musicdb.h"   /* mdb_is_book_path: audiobooks are never scrobbled */
+#include "screens.h"
 
 #define LFM_ENDPOINT      "https://ws.audioscrobbler.com/2.0/"
 #define LFM_MAX_FORM      (32u * 1024u)
@@ -635,7 +636,6 @@ static char g_cur_path[520];   /* file path: part of track identity so consecuti
                                 * same title+artist each scrobble separately (not merged into one) */
 static long g_cur_dur_ms, g_cur_lastpos_ms, g_cur_listened_ms, g_cur_start_unix;
 static int  g_np_pending, g_scrobbled, g_have_cur;
-int ui_is_playing(void);   /* main.c: authoritative normalized play state (raw st->state is unreliable) */
 
 static int lfm_busy(void) {
     pthread_mutex_lock(&g_mu);

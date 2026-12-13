@@ -7,6 +7,7 @@
 #define JSMN_HEADER      /* declarations only; the implementation lives in ipc.c */
 #include "jsmn.h"
 #include "textutil.h"
+#include "artcache.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2989,8 +2990,6 @@ int mdb_playlist_remove_at(long pid, int position) {
     sqlite3_finalize(st);
     return (rc == SQLITE_DONE && sqlite3_changes(d) > 0) ? 1 : 0;
 }
-int sd_write_begin(void);
-void sd_write_end(void);   /* SD-write ownership guard (main.c, M18) */
 /* Sanitise a playlist name into a safe filename base (keep alnum/space/-/_; others -> _). */
 static void pl_sanitize(const char *name, char *out, int cap) {
     int j = 0;

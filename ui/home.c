@@ -6,16 +6,7 @@
 #include "fork_theme.h"
 #include "theme_kit.h"
 #include "braun.h"
-void bhome_create(lv_obj_t *root);
-void bhome_set_clock(const char *t, const char *s);
-void bhome_set_weather(const char *s);
-void bhome_set_status(int batt, int charging, int wifi, int bt);
-void bhome_set_now_playing(const char *title, const char *artist, bool playing);
 /* the Zune theme's Home (zune_home.c) */
-void zhome_set_clock(const char *t, const char *s);
-void zhome_set_weather(const char *s);
-void zhome_set_status(int batt, int charging, int wifi, int bt);
-void zhome_set_now_playing(const char *title, const char *artist, bool playing);
 #include "theme.h"
 #include "classic.h"
 #include <stdbool.h>
@@ -26,6 +17,9 @@ void zhome_set_now_playing(const char *title, const char *artist, bool playing);
 #include <stdlib.h>
 #include <math.h>
 #include "ipc.h"
+#include "braun_home.h"
+#include "disco_saver.h"
+#include "zune_home.h"
 
 LV_FONT_DECLARE(font_weather16)
 static lv_font_t s_wfont;   /* montserrat_14 with the weather-icon font as fallback */
@@ -435,7 +429,6 @@ void home_set_status(int batt, int charging, int wifi, int bt)
         return;
     }
     if (th_disco_family()) {
-        void dsaver_set_status(int, int, int, int);
         dsaver_set_status(batt, charging, wifi, bt);
         dhome_set_status(batt, charging, wifi, bt);
         return;

@@ -6,6 +6,8 @@
 #include "theme_kit.h"
 #include "config.h"
 #include "theme.h"
+#include "ui.h"
+#include "zune_dial.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <math.h>
@@ -71,7 +73,6 @@ static void rgb2hsv(int r, int g, int b, int *h, int *s, int *v) {
 static int g_mode = 1, g_rgb = UI_RED;   /* the ring section below reads these */
 /* Squash: its own orange is a third choice. Any other choice switches Squash to the shared Accent Colour first, so the
  * accent keys below are the shared ones (simple_cfg scopes them to Squash's own while it keeps its orange). */
-void ui_set_accent_config(int mode, int rgb);
 static int squash_orange(void) {
     return th_simple() && !theme_squash_follows_accent();
 }
@@ -223,8 +224,6 @@ static void custom_done_cb(lv_event_t *e) {
  * a progress line to preview it on; "apply" re-launches the screen in it (the theme's palette is fixed per launch) ---- */
 LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_regular_13)
 LV_FONT_DECLARE(font_zune_regular_14)
-const lv_font_t *zune_font(const lv_font_t *base);
-lv_obj_t *zune_pivot(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);
 #define ZNSW 12
 static const uint32_t ZSW_RGB[ZNSW] = { 0xEC008C, 0xA200FF, 0x0050EF, 0x1BA1E2, 0x00ABA9, 0x008A00,
                                         0xA4C400, 0xF0A30A, 0xFA6800, 0xE51400, 0xA20025, 0xF472D0 };
@@ -268,7 +267,6 @@ static void zapply_cb(lv_event_t *e) {
     }
 }
 static lv_obj_t *g_zart_l;
-void ui_zune_art_sync(void);
 static void zart_paint(void) {
     int on = cfg_get_int("zune_accent_art", 0);
     lv_label_set_text(g_zart_l, on ? "from album art \xC2\xB7 on" : "from album art \xC2\xB7 off");

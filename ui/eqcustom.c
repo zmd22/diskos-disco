@@ -22,6 +22,8 @@
 #include "theme.h"
 #include "config.h"
 #include "musicdb.h"
+#include "eqcustom.h"
+#include "zune_dial.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -31,7 +33,6 @@
 #include <stdatomic.h>
 LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_19)
 LV_FONT_DECLARE(font_zune_regular_14)
-const lv_font_t *zune_font(const lv_font_t *base);
 
 #define NB       10
 #define NPRESET  21                       /* 0 Off, 1..10 built-in, 11..20 USER1..10 */

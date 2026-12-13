@@ -13,6 +13,7 @@
 #include "braun.h"
 #include "braun2.h"
 #include "textutil.h"
+#include "zune_dial.h"
 #include <string.h>
 #include <stdint.h>
 #include <pthread.h>
@@ -921,7 +922,6 @@ void weather_app_create(lv_obj_t *root)
     }
     if (th_zune()) {
         LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_46) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_14)
-        const lv_font_t *zune_font(const lv_font_t *base);
         lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_font(g_wd_loc, zune_font(&font_zune_light_32), 0);
         lv_obj_set_style_text_color(g_wd_loc, TC(TEXT_PRIMARY), 0);

@@ -4,22 +4,14 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "screens.h"
 #include "braun.h"
-void dsaver_create(lv_obj_t *root);
-void dsaver_set_clock(const char *t);
-void dsaver_set_weather(const char *s);
-void dsaver_set_track(const char *title, const char *artist);
-void zsaver_create(lv_obj_t *root);
-void zsaver_set_clock(const char *t);
-void zsaver_set_track(const char *title, const char *artist);
-void bsaver_create(lv_obj_t *root);
-void bsaver_set_clock(const char *t);
-void bsaver_set_weather(const char *s);
-void bsaver_set_track(const char *title, const char *artist);
 #include "theme.h"
 #include "classic.h"
 #include "ipc.h"
 #include "theme_kit.h"
 #include "config.h"
+#include "braun_saver.h"
+#include "disco_saver.h"
+#include "zune_saver.h"
 #include <time.h>
 #include <math.h>
 #include <stdio.h>
@@ -187,8 +179,6 @@ int saver_wants_bright(void) {
 #include <pthread.h>
 #include <fcntl.h>
 #include "art.h"
-void ui_decode_lock(void);
-void ui_decode_unlock(void);
 static char g_vpath[1024];               /* UI thread: the track the vinyl cover is for ("" = none) */
 static unsigned g_vgen;                  /* UI thread: bumped on every track change */
 static pthread_mutex_t g_vmu = PTHREAD_MUTEX_INITIALIZER;

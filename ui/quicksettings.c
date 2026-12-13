@@ -20,6 +20,7 @@
 #include <math.h>
 #include "scanner.h"
 #include "i18n.h"
+#include "npmenus.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,9 +70,6 @@ int quicksettings_playback_item(void) {
 int quicksettings_equalizer_item(void) {
     return Q_EQ;
 }
-int ui_sleep_state(int *secs_left);
-void ui_set_gain(int high);
-void npmenu_open_sleep(void);
 int quicksettings_item_active(int id) {
     int p = simple_cfg_get_int("eq_preset", 0);
     return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? ui_get_source_mode() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
@@ -1012,7 +1010,6 @@ void qsconfig_refresh(void) {
 
 /* Host regression seams; no hardware commands are issued by these helpers. */
 lv_obj_t *quicksettings_test_button(int slot) {
-    extern lv_obj_t *null_test_qs_field(int);
     if (th_simple()) return simple_test_qs_button(slot);
     if (th_null()) return null_test_qs_field(slot);
     if (th_zune()) return zqs_test_button(slot);

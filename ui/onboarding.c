@@ -10,6 +10,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "null_theme.h"
+#include "ui.h"
 /* Learning is per theme, not shared with an already-used Disco setup. */
 static const char *hint_key(const char *key) {
     if (!th_null()) return key;
@@ -113,7 +114,6 @@ static void offer(lv_timer_t *t) {
     lv_timer_delete(t);
     if (current != screen_current() || pill) return;
     int id = -1;
-    extern int ui_volume_overlay_visible(void);
     if (requested == HINT_VOLUME && !ui_volume_overlay_visible()) requested = -1;
     if (requested == HINT_POPUP && !disco_track_overlay_visible()) requested = -1;
     if (requested >= 0) {

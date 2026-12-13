@@ -10,6 +10,9 @@
 #include "simple_theme.h"
 #include "ipc.h"
 #include "textutil.h"
+#include "ui.h"
+#include "zune_home.h"
+#include "zune_saver.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +20,6 @@
 
 LV_FONT_DECLARE(font_zune_light_72) LV_FONT_DECLARE(font_zune_light_150) LV_FONT_DECLARE(font_zune_light_32)
 LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_regular_17)
-int zhome_battery_pct(void);
 /* light_150 digit box inside the label (measured): top, height, baseline */
 #define ZT_TOP 3
 #define ZT_H 107
@@ -272,7 +274,6 @@ void zsaver_set_clock(const char *t) {
     layout();
     zprog_tick(NULL);
 }
-unsigned ui_art_revision(void);
 void zsaver_set_visible(int on) {
     lv_label_long_mode_t mode = on && Z.have > 0 && simple_cfg_get_int("zlock_src", 0) == 0 ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_CLIP;
     int resumed = 0;

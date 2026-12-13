@@ -7,9 +7,7 @@
 #include "classic.h"
 #include "braun.h"
 #include "config.h"
-int disco_clear_left(int y1, int y2);
-int disco_clear_right(int y1, int y2);
-int disco_mirror(void);   /* disco.c: rows clear of the Disco menu picker (0 = no limit) */
+#include "screens.h"
 #include <string.h>
 #include <math.h>
 #include <stdint.h>

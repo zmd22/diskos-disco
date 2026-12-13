@@ -17,6 +17,8 @@
 #include "art.h"
 #include "zune_dial.h"
 #include "theme_kit.h"
+#include "library.h"
+#include "ui.h"
 LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_light_50)
 
 /* Shared Coverflow: Zune's curved carousel, with colours and labels from the active theme.
@@ -179,9 +181,6 @@ static aw_result_t aw_result;
 static int aw_result_ready;
 static atomic_uint aw_epoch = 1;
 static atomic_int aw_on;
-void ui_decode_lock(void);
-void ui_decode_unlock(void);
-int ui_art_foreground_busy(void);
 static void aw_labels(void);
 static void aw_result_free(aw_result_t *r) {
     free(r->front);
@@ -740,7 +739,6 @@ static void aw_prefetch_cb(lv_timer_t *t) {
 /* ---- lifecycle ---------------------------------------------------------------------------------- */
 static void aw_back_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-        void library_open_overview(void);
         library_open_overview();
     }
 }
@@ -843,7 +841,6 @@ void albumwall_refresh(void) {
     lv_obj_set_style_bg_opa(g_root, LV_OPA_COVER, 0);
     g_zpos = NULL;
     lv_obj_t *heading = th_zune() ? zune_pivot(g_root, "albums", aw_back_cb) : ui_header_cb(g_root, "Albums", aw_back_cb);
-    void library_category_nav(lv_obj_t *, int, lv_obj_t *);
     library_category_nav(g_root, 1, heading);
     if (th_zune()) zune_status(g_root, SCR_ALBUMWALL);
 

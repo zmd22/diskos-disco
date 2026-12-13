@@ -22,6 +22,8 @@
 #include "netart.h"
 #include "md5.h"
 #include "musicdb.h"
+#include "artcache.h"
+#include "sdio.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,10 +40,6 @@
 #include <sys/resource.h>
 #include <sys/syscall.h>
 
-int  sd_io_begin(void);
-void sd_io_end(void);         /* SD read admission (sdio.c) */
-int  sd_write_begin(void);
-void sd_write_end(void);     /* SD write ownership (main.c) */
 
 #ifndef NETART_SD_ROOT
 #define NETART_SD_ROOT "/tmp/sdcard/.diskos"

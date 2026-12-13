@@ -15,6 +15,7 @@
 #include "sendspin_crypto.h"
 #include "version.h"
 #include "textutil.h"
+#include "sendspin.h"
 #include <math.h>
 #include <netdb.h>
 #include <signal.h>

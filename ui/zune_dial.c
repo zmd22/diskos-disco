@@ -6,6 +6,8 @@
 #include "ui.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "zune_home.h"
+#include "zune_saver.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -426,9 +428,6 @@ lv_obj_t *zune_pivot(lv_obj_t *root, const char *title, lv_event_cb_t back_cb) {
     return t;
 }
 
-void zhome_status_parts(char *t, size_t n, int *pct, int *chg);
-int ui_sleep_state(int *secs_left);
-int usage_plugged_in(void);
 LV_FONT_DECLARE(font_zune_bold_14)
 /* the status line (Figma 66): [moon + minutes of a running sleep timer] time [bolt] [battery]. The battery is drawn: an
  * outline with a fill to the level (red at 15% and under, unless on the charger) and a small nub; on the charger a bolt
@@ -487,7 +486,6 @@ void zune_ui_tick(void) {
     zune_status_refresh();
     for (zrim_t *r = z_rims; r; r = r->next) rim_tick(r);
     if (screen_current() == SCR_SAVER) {
-        void zsaver_progress_tick(void);
         zsaver_progress_tick();
     }
 }
