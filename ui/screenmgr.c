@@ -102,7 +102,8 @@ static int s_push_hide = -1;
 static void anim_done_push(lv_anim_t *a)
 {
     (void)a;
-    int h = s_push_hide; s_push_hide = -1;
+    int h = s_push_hide;
+    s_push_hide = -1;
     if (h >= 0 && h < SCR_COUNT && s_roots[h]) {
         lv_obj_add_flag(s_roots[h], LV_OBJ_FLAG_HIDDEN);
         root_rest(s_roots[h]);
@@ -116,31 +117,49 @@ void crash_crumb(int screen);
 int disco_editor_back(void);
 static void transition(int from, int to, int dir)
 {
-    if(from != to && npshade_active()) npshade_dismiss();   /* the Shade belongs to the screen it was pulled over (saver, Home...) */
-    if(th_zune()&&from!=to){zune_overlays_close();zsaver_set_visible(to==SCR_SAVER);quicksettings_zune_visible(to==SCR_QUICK&&!ui_display_is_off());}
-    if(from==SCR_NOWPLAYING && to!=SCR_NOWPLAYING)ui_imm_control_cancel();
-    if(to!=SCR_NOWPLAYING && ui_np_fsart_active()){            /* Immersive left open under Queue/Search/QS: once Back can't */
-        int keep=0; for(int i=0;i<s_sp;i++) if(s_stack[i]==SCR_NOWPLAYING) keep=1;   /* reach it any more, end it */
-        if(!keep) ui_np_fsart_drop();
+    if (from != to && npshade_active()) npshade_dismiss();   /* the Shade belongs to the screen it was pulled over (saver, Home...) */
+    if (th_zune() && from != to) {
+        zune_overlays_close();
+        zsaver_set_visible(to == SCR_SAVER);
+        quicksettings_zune_visible(to == SCR_QUICK && !ui_display_is_off());
+    }
+    if (from == SCR_NOWPLAYING && to != SCR_NOWPLAYING) ui_imm_control_cancel();
+    if (to != SCR_NOWPLAYING && ui_np_fsart_active()) {            /* Immersive left open under Queue/Search/QS: once Back can't */
+        int keep = 0;
+        for (int i = 0; i < s_sp; i++) if (s_stack[i] == SCR_NOWPLAYING) keep = 1;   /* reach it any more, end it */
+        if (!keep) ui_np_fsart_drop();
     }
     azjump_close_active();
-    albumwall_visible(to==SCR_ALBUMWALL);
+    albumwall_visible(to == SCR_ALBUMWALL);
     crash_crumb(to);
-    if(!th_disco_family()&&!th_null())disco_editor_back();
-    if(th_null())null_screen_leaving();
-    if(th_null() && to==SCR_QUICK){
-      npmenu_close_transients();songmenu_close();fileops_close();ui_np_close_overlays();
-      quicksettings_build();lv_obj_remove_flag(s_roots[to],LV_OBJ_FLAG_HIDDEN);lv_obj_move_foreground(s_roots[to]);
-      null_qs_slide(1);null_screen_entered(to);return;
+    if (!th_disco_family() && !th_null()) disco_editor_back();
+    if (th_null()) null_screen_leaving();
+    if (th_null() && to == SCR_QUICK) {
+      npmenu_close_transients();
+      songmenu_close();
+      fileops_close();
+      ui_np_close_overlays();
+      quicksettings_build();
+      lv_obj_remove_flag(s_roots[to], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_move_foreground(s_roots[to]);
+      null_qs_slide(1);
+      null_screen_entered(to);
+      return;
     }
-    if(th_null() && from==SCR_QUICK){
-      s_skip=1;transition_core(from,to,dir);root_rest(s_roots[from]);
-      lv_obj_remove_flag(s_roots[from],LV_OBJ_FLAG_HIDDEN);lv_obj_move_foreground(s_roots[from]);null_qs_slide(0);null_screen_entered(to);return;
+    if (th_null() && from == SCR_QUICK) {
+      s_skip = 1;
+      transition_core(from, to, dir);
+      root_rest(s_roots[from]);
+      lv_obj_remove_flag(s_roots[from], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_move_foreground(s_roots[from]);
+      null_qs_slide(0);
+      null_screen_entered(to);
+      return;
     }                             /* the crash recorder's trail of screens */
     if (th_disco_family()) disco_screen_entering(to);   /* picker visibility first: the lists curve around it */
     transition_core(from, to, dir);
-    if(th_disco_family() || th_null())onboarding_screen(to,0);
-    if(th_null())null_screen_entered(to);
+    if (th_disco_family() || th_null()) onboarding_screen(to, 0);
+    if (th_null()) null_screen_entered(to);
     if (th_disco_family()) disco_screen_entered(to, (to >= 0 && to < SCR_COUNT) ? s_roots[to] : NULL);   /* backdrop, glass, picker on top */
 }
 static void transition_core(int from, int to, int dir)
@@ -151,14 +170,19 @@ static void transition_core(int from, int to, int dir)
     /* Any screen change dismisses transient lv_layer_top popups (e.g. the duplicate-add
      * confirm dialog) so they can't survive onto another screen and act on stale state. */
     npmenu_close_transients();
-    songmenu_close(); fileops_close(); eqcustom_pad_close();   /* hold menu, its confirms and the EQ number pad too */
+    songmenu_close();
+    fileops_close();
+    eqcustom_pad_close();   /* hold menu, its confirms and the EQ number pad too */
     ui_np_close_overlays();   /* dismiss the sleep-timer popover so it can't float onto another screen */
 
     /* Re-sync screens built once, on EVERY entry incl. back-navigation (screen_back also
      * routes through here - screen_show alone missed the back case, leaving stale labels
      * e.g. after editing Custom EQ / a setting detail page). */
     if (to == SCR_SETTINGS) settings_refresh_list();
-    else if (to == SCR_SEARCH){ int search_zune_enter(void); search_zune_enter(); }
+    else if (to == SCR_SEARCH) {
+        int search_zune_enter(void);
+        search_zune_enter();
+    }
     else if (to == SCR_SETLIST) setlist_refresh();          /* one category's rows, rebuilt per entry */
     else if (to == SCR_SETTING_DETAIL) setting_detail_refresh();  /* stay live if changed elsewhere (e.g. drawer EQ) */
     else if (to == SCR_QSCONFIG) qsconfig_refresh();        /* tile picker, rebuilt per entry */
@@ -183,17 +207,24 @@ static void transition_core(int from, int to, int dir)
                                                     * (Settings) elsewhere, without needing a restart */
 
     kit_pass(nw);   /* the active theme styles anything new on the incoming screen (no-op for Default) */
-    if(th_zune() && (to == SCR_STATS || to == SCR_LASTFM || to == SCR_APPS || to == SCR_ROULETTE || to == SCR_APPLAND || to == SCR_APPSHELF
+    if (th_zune() && (to == SCR_STATS || to == SCR_LASTFM || to == SCR_APPS || to == SCR_ROULETTE || to == SCR_APPLAND || to == SCR_APPSHELF
                      || to == SCR_SPHERE || to == SCR_ROULETTE_SPIN || to == SCR_MA || to == SCR_TUNE || to == SCR_APPPICK || to == SCR_SCCONFIG
-                     || to == SCR_QSCONFIG || to == SCR_DEBUG || to == SCR_CHAPTERS)){
-        void zune_retype(lv_obj_t *root); zune_retype(nw);          /* stock screens without a Zune layout: at least the Zune type */
+                     || to == SCR_QSCONFIG || to == SCR_DEBUG || to == SCR_CHAPTERS)) {
+        void zune_retype(lv_obj_t *root);
+        zune_retype(nw);          /* stock screens without a Zune layout: at least the Zune type */
     }
 
     /* Cancel any in-flight animation on BOTH screens + reset their offset up front, so a
      * stale anim_done_hide from a prior fast transition can't fire later and hide the new
      * current screen. Covers every path below incl. show_raw and the NP/hub special case. */
-    if (nw) { lv_anim_delete(nw, NULL); root_rest(nw); }
-    if (od) { lv_anim_delete(od, NULL); root_rest(od); }
+    if (nw) {
+        lv_anim_delete(nw, NULL);
+        root_rest(nw);
+    }
+    if (od) {
+        lv_anim_delete(od, NULL);
+        root_rest(od);
+    }
 
     /* Also normalize any OTHER root a prior interrupted transition left mid-flight (e.g. a screen
      * still scaling/fading on top): delete its anim, hide it, restore rest state. Runs BEFORE every
@@ -205,14 +236,30 @@ static void transition_core(int from, int to, int dir)
         root_rest(s_roots[i]);
         if (i == SCR_PLVIEW) plview_release();       /* fully hidden now: drop its song details (rebuilt on entry) */
     }
-    if (s_scrim) { lv_anim_delete(s_scrim, NULL); scrim_off(); }   /* scrim unused by zoom; keep clear */
+    if (s_scrim) {
+        lv_anim_delete(s_scrim, NULL);
+        scrim_off();
+    }   /* scrim unused by zoom; keep clear */
 
-    if (s_skip) { s_skip = 0; show_raw(to); return; }
-    if (!nw || to == from || !s_anim) { show_raw(to); return; }
+    if (s_skip) {
+        s_skip = 0;
+        show_raw(to);
+        return;
+    }
+    if (!nw || to == from || !s_anim) {
+        show_raw(to);
+        return;
+    }
     /* Full-screen overlays (screensaver, quick-settings pulldown) are takeovers, not hierarchical
      * navigation - show/hide instantly. */
-    if (to == SCR_SAVER || from == SCR_SAVER) { show_raw(to); return; }
-    if (to == SCR_QUICK || from == SCR_QUICK) { show_raw(to); return; }
+    if (to == SCR_SAVER || from == SCR_SAVER) {
+        show_raw(to);
+        return;
+    }
+    if (to == SCR_QUICK || from == SCR_QUICK) {
+        show_raw(to);
+        return;
+    }
 
     /* ---- UNIFIED push/pop - ONE motion language for the whole UI ----------------------------
      * The top screen SLIDES horizontally over a STATIC screen beneath (a blit - the only smooth
@@ -222,7 +269,10 @@ static void transition_core(int from, int to, int dir)
      * exit faster than entrance. Forward: new screen in from the right. Back: current out to the
      * right, revealing the previous. */
     if (dir > 0) {                                  /* FORWARD: `nw` slides in over static `od` */
-        if (od) { lv_obj_set_x(od, 0); lv_obj_clear_flag(od, LV_OBJ_FLAG_HIDDEN); }
+        if (od) {
+            lv_obj_set_x(od, 0);
+            lv_obj_clear_flag(od, LV_OBJ_FLAG_HIDDEN);
+        }
         if (s_scrim && od && !th_zune()) {          /* dim the covered screen: recedes into depth (Zune: pure black already -
                                                      * a fading scrim there only repaints the whole covered screen every frame) */
             lv_obj_set_style_opa(s_scrim, LV_OPA_TRANSP, 0);
@@ -260,7 +310,10 @@ void screen_show(int which)
     if (which < 0 || which >= SCR_COUNT) return;
     /* A copy owns Shelf's UI/SD lifetime. Only temporary system overlays may leave it. */
     if (discshelf_navigation_locked() && which != SCR_SHELF && which != SCR_SAVER && which != SCR_QUICK) return;
-    if ((th_disco_family() || th_null()) && which == SCR_NOWPLAYING && !disco_np_wanted()) { screen_home(); return; }   /* Disco/Null: ordinary playback routes to Music; only explicit Immersive enters the shared NP root. */
+    if ((th_disco_family() || th_null()) && which == SCR_NOWPLAYING && !disco_np_wanted()) {
+        screen_home();
+        return;
+    }   /* Disco/Null: ordinary playback routes to Music; only explicit Immersive enters the shared NP root. */
     int from = s_current;
     if (which == SCR_HOME) s_sp = 0;   /* Home is the root: reaching it any way (swipe up, the QS cover, the Shade) drops the
                                         * history, as screen_home() does - Back on Home must not reopen what was left */
@@ -288,8 +341,11 @@ int screen_press_was_long(void)
 void screen_home(void)
 {
     if (discshelf_navigation_locked()) return;
-    if(th_zune())zhome_focus_now_playing();
-    if (s_current == SCR_HOME) { s_sp = 0; return; }
+    if (th_zune()) zhome_focus_now_playing();
+    if (s_current == SCR_HOME) {
+        s_sp = 0;
+        return;
+    }
     int from = s_current;
     s_sp = 0;
     s_current = SCR_HOME;
@@ -303,13 +359,25 @@ void screen_home(void)
 void screen_back(void)
 {
     /* Before long-press Home and other generic handlers: never tear down an active copy. */
-    if (s_current == SCR_SHELF && discshelf_navigation_locked()) { discshelf_back_consumed(); return; }
-    if(th_zune()&&zune_overlay_back())return;
-    if(azjump_close_active())return;
-    if(th_simple()&&simple_nav_is_open()){simple_nav_open(0);return;}
-    if(disco_editor_back())return;
-    if(disco_track_overlay_visible()){dhome_overlay_close();return;}
-    if (s_current != SCR_SAVER && screen_press_was_long()) { screen_home(); return; }
+    if (s_current == SCR_SHELF && discshelf_navigation_locked()) {
+        discshelf_back_consumed();
+        return;
+    }
+    if (th_zune() && zune_overlay_back()) return;
+    if (azjump_close_active()) return;
+    if (th_simple() && simple_nav_is_open()) {
+        simple_nav_open(0);
+        return;
+    }
+    if (disco_editor_back()) return;
+    if (disco_track_overlay_visible()) {
+        dhome_overlay_close();
+        return;
+    }
+    if (s_current != SCR_SAVER && screen_press_was_long()) {
+        screen_home();
+        return;
+    }
     if (s_current == SCR_SEARCH && (search_back_consumed() || search_back_to_landing())) return;   /* fork: results page -> back to the keyboard */
     if (s_current == SCR_SETLIST && settings_back_consumed()) return;
     if (s_current == SCR_STATS && stats_back_consumed()) return;
@@ -318,19 +386,23 @@ void screen_back(void)
     if (s_sp <= 0) return;
     int from = s_current;
     int prev = s_stack[--s_sp];
-    if(prev == SCR_ROULETTE_SPIN && s_sp > 0) prev = s_stack[--s_sp];   /* a finished spin: back to its landing page */
+    if (prev == SCR_ROULETTE_SPIN && s_sp > 0) prev = s_stack[--s_sp];   /* a finished spin: back to its landing page */
     s_current = prev;
-    s_popping = 1; transition(from, prev, -1); s_popping = 0;
+    s_popping = 1;
+    transition(from, prev, -1);
+    s_popping = 0;
 }
 /* A back swipe here would do nothing: Home at the bottom of the history with nothing open on top of it (the Squash
  * launcher and Disco's track overlay close on Back). The back-swipe arrow stays hidden then, in every theme. */
-int screen_back_leads_nowhere(void){
-    if(s_current != SCR_HOME || s_sp > 0) return 0;
-    if(th_simple() && simple_nav_is_open()) return 0;
-    if(disco_track_overlay_visible()) return 0;
+int screen_back_leads_nowhere(void) {
+    if (s_current != SCR_HOME || s_sp > 0) return 0;
+    if (th_simple() && simple_nav_is_open()) return 0;
+    if (disco_track_overlay_visible()) return 0;
     return 1;
 }
-int screen_popping(void){ return s_popping; }   /* 1 inside screen_back's transition (Disco: Search keeps its results) */
+int screen_popping(void) {
+    return s_popping;
+}   /* 1 inside screen_back's transition (Disco: Search keeps its results) */
 
 lv_obj_t *screen_get_root(int which)
 {
@@ -338,16 +410,22 @@ lv_obj_t *screen_get_root(int which)
     return s_roots[which];
 }
 
-int screen_current(void){ return s_current; }
+int screen_current(void) {
+    return s_current;
+}
 
 /* fork (Disco menu picker): jump to a section's top screen. The back stack becomes Music -> section, so Back (and a
  * hold on the picker) always lands on Music. dir: +1 slides in from the right, -1 from the left. */
 void screen_section(int which, int dir)
 {
     if (which < 0 || which >= SCR_COUNT) return;
-    if (which == SCR_HOME) { screen_home(); return; }
+    if (which == SCR_HOME) {
+        screen_home();
+        return;
+    }
     int from = s_current;
-    s_sp = 0; s_stack[s_sp++] = SCR_HOME;
+    s_sp = 0;
+    s_stack[s_sp++] = SCR_HOME;
     s_current = which;
     transition(from, which, dir < 0 ? -1 : +1);
 }
@@ -384,7 +462,7 @@ void screens_init(void)
     s_roots[SCR_NPMENU] = screen_make_root(parent);
     s_roots[SCR_TUNE] = screen_make_root(parent);
     s_roots[SCR_EQ] = screen_make_root(parent);
-    s_roots[SCR_EQ_EDITOR]=screen_make_root(parent);
+    s_roots[SCR_EQ_EDITOR] = screen_make_root(parent);
     s_roots[SCR_APPS] = screen_make_root(parent);
     s_roots[SCR_NPHUB] = screen_make_root(parent);
     s_roots[SCR_PLPICK] = screen_make_root(parent);
@@ -484,13 +562,19 @@ void screens_init(void)
     bt_create(s_roots[SCR_BT]);
     bt_info_create(s_roots[SCR_BT_INFO]);
     lastfm_create(s_roots[SCR_LASTFM]);
-    if(th_null()) null_init(parent);
+    if (th_null()) null_init(parent);
     if (th_disco_family()) disco_init(parent);   /* the cover backdrops, the sheen and the menu picker */
 
     screen_show(SCR_HOME);
 }
 
-void screen_set_anim(int on){ s_anim = on ? 1 : 0; }
+void screen_set_anim(int on) {
+    s_anim = on ? 1 : 0;
+}
 
-int  screen_get_anim(void){ return s_anim; }
-void screen_skip_anim_once(void){ s_skip = 1; }
+int  screen_get_anim(void) {
+    return s_anim;
+}
+void screen_skip_anim_once(void) {
+    s_skip = 1;
+}

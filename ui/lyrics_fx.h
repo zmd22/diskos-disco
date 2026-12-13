@@ -8,7 +8,10 @@
  * the clip rectangles; no new labels, fonts, snapshots or heap allocations. */
 #define LYRICS_FX_FRAGMENTS 128
 #define LYRICS_FX_CLIPS 16
-typedef struct { lv_area_t area; int word; } lyrics_fx_fragment_t;
+typedef struct {
+    lv_area_t area;
+    int word;
+} lyrics_fx_fragment_t;
 typedef struct {
     lv_obj_t *label;
     const lrc_word_t *words;

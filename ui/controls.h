@@ -36,12 +36,12 @@ void ctl_rot_touch_cal(int v, int size, int *swap, int *min_x, int *min_y, int *
 void ctl_blit(uint8_t *base, uint32_t line_bytes, int w, int h, int v, const uint32_t *src, int x1, int y1, int x2, int y2);
 /* The default rotation's flush (value 0 = the panel's 180): the ORIGINAL fb_pan flush loop, unchanged, kept inline so the
  * hot path costs exactly what it always did. fb_pan.c uses it for value 0 and ctl_blit for the other rotations. */
-static inline void ctl_flush_default(uint8_t *base, uint32_t line, int W, int H, const uint32_t *src, int x1, int y1, int x2, int y2){
+static inline void ctl_flush_default(uint8_t *base, uint32_t line, int W, int H, const uint32_t *src, int x1, int y1, int x2, int y2) {
     int aw = x2 - x1 + 1;
-    for(int sy = y1; sy <= y2; sy++){
+    for (int sy = y1; sy <= y2; sy++) {
         const uint32_t *srcrow = src + (size_t)(sy - y1) * aw;
-        uint32_t *dstrow = (uint32_t*)(base + (size_t)(H - 1 - sy) * line); /* 180deg row flip */
-        for(int sx = x1; sx <= x2; sx++)
+        uint32_t *dstrow = (uint32_t *)(base + (size_t)(H - 1 - sy) * line); /* 180deg row flip */
+        for (int sx = x1; sx <= x2; sx++)
             dstrow[W - 1 - sx] = srcrow[sx - x1];                          /* + column flip */
     }
 }
@@ -63,14 +63,19 @@ int  ctl_apply_rot_via(int (*send)(const char *), int v);
 int  ctl_apply_key_via(int (*send)(const char *), int key, int act);
 
 /* ---- the player's stored values (read-only SYSCONFIG) ---- */
-typedef struct { int rot, key[CTL_KEY_N]; } ctl_state_t;   /* -1 = unreadable */
+typedef struct {
+    int rot, key[CTL_KEY_N];
+} ctl_state_t;   /* -1 = unreadable */
 int  ctl_read_state(const char *db_path, ctl_state_t *st); /* 0 = row read, -1 = nothing readable */
 /* Copy into diskOS's setting mirror (cfg keys screen_rot, key_single, key_double, key_long): the rotation APPLIED (the
  * stored one, or the default when it could not be read), and each key value that is exactly 0 or 1. */
 void ctl_mirror_via(const ctl_state_t *st, void (*set_int)(const char *key, int v));
 /* Rotation rollback: a new orientation is kept only if confirmed within CTL_ROLLBACK_MS (pure state machine). */
 #define CTL_ROLLBACK_MS 10000
-typedef struct { int pending, prev, cur; uint32_t start; } ctl_rb_t;
+typedef struct {
+    int pending, prev, cur;
+    uint32_t start;
+} ctl_rb_t;
 void ctl_rb_begin(ctl_rb_t *r, int prev, int cur, uint32_t now_ms);   /* a second begin keeps the first prev */
 int  ctl_rb_left_ms(const ctl_rb_t *r, uint32_t now_ms);              /* 0 when not pending or due */
 int  ctl_rb_expired(ctl_rb_t *r, uint32_t now_ms, int *revert_to);    /* 1 once, on timeout: revert_to = old value */

@@ -3,7 +3,7 @@
 #ifndef MUSICDB_H
 #define MUSICDB_H
 
-int mdb_get_peq_readonly(int p,double *m,int *g,int *hz,int *ed,double *q);
+int mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q);
 int mdb_song_accent_readonly(const char *path);
 
 #define MDB_MAX_SONGS   1500
@@ -80,7 +80,8 @@ typedef struct {
 typedef struct {
     int  list_type;        /* 3 = stock album queue, 7 = stock artist+album queue, 5 = exact reserved-slot queue */
     char name[2*MDB_STR + 40];   /* the 0100 payload for types 3/7 */
-    int *ids; int count;   /* the queue, in the exact order the player will play it (malloc'd: mdb_plan_free) */
+    int *ids;
+    int count;   /* the queue, in the exact order the player will play it (malloc'd: mdb_plan_free) */
 } mdb_plan_t;
 int  mdb_album_keys(mdb_album_key_t *keys, int *counts, int *rep_ids, int cap);   /* all keyed albums, by name */
 int  mdb_album_key_song_ids(const mdb_album_key_t *k, int *ids, int cap);         /* the album's songs, player album order */

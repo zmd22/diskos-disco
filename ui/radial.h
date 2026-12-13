@@ -3,7 +3,9 @@
 #ifndef RADIAL_H
 #define RADIAL_H
 #include "lvgl/lvgl.h"
-typedef struct { const char *glyph, *l1, *l2; } radial_item_t;
+typedef struct {
+    const char *glyph, *l1, *l2;
+} radial_item_t;
 typedef void (*radial_pick_cb)(int index);
 typedef struct {
     int n, pressed, active, pending;

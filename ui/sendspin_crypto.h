@@ -9,7 +9,12 @@
 
 /* ---------------------------------------------------------------- primitives */
 int  ssc_random(void *buf, size_t n);                                      /* 0 ok (getrandom / /dev/urandom) */
-typedef struct { uint32_t h[8]; uint64_t len; uint8_t buf[64]; size_t n; } ssc_sha256_ctx;
+typedef struct {
+    uint32_t h[8];
+    uint64_t len;
+    uint8_t buf[64];
+    size_t n;
+} ssc_sha256_ctx;
 void ssc_sha256_init(ssc_sha256_ctx *c);
 void ssc_sha256_update(ssc_sha256_ctx *c, const void *d, size_t n);
 void ssc_sha256_final(ssc_sha256_ctx *c, uint8_t out[32]);
@@ -25,9 +30,14 @@ void ssc_wipe(void *p, size_t n);
 int  ssc_equal(const void *a, const void *b, size_t n);                    /* constant time, 1 equal */
 
 /* ---------------------------------------------------------------- Noise_KKpsk2_25519_ChaChaPoly_SHA256, responder (the client) */
-typedef struct { uint8_t k[32]; uint64_t n; int has_k; } ssc_cipher;
 typedef struct {
-    uint8_t ck[32], h[32]; ssc_cipher cs;
+    uint8_t k[32];
+    uint64_t n;
+    int has_k;
+} ssc_cipher;
+typedef struct {
+    uint8_t ck[32], h[32];
+    ssc_cipher cs;
     uint8_t s_priv[32], s_pub[32], rs[32], e_priv[32], e_pub[32], re[32];
 } ssc_noise;
 #define SSC_SUITE "25519_ChaChaPoly_SHA256"
@@ -46,7 +56,12 @@ extern const uint8_t SSC_SENTINEL_PSK[32];
 void ssc_psk_id(const uint8_t psk[32], char out[44]);                        /* base64url(SHA-256("sendspin-psk-id-v1" || PSK)) */
 
 /* ---------------------------------------------------------------- CPACE-X25519-SHA512 (draft-irtf-cfrg-cpace-21), role B */
-typedef struct { uint8_t yb[32], ya[32], isk[64], mac_key[64]; uint8_t sid[64]; size_t sidn; int ok; } ssc_cpace;
+typedef struct {
+    uint8_t yb[32], ya[32], isk[64], mac_key[64];
+    uint8_t sid[64];
+    size_t sidn;
+    int ok;
+} ssc_cpace;
 /* given the server's share Ya: makes our share Yb, the ISK and the MAC key. -1 on a bad / low-order share */
 int  ssc_cpace_respond(ssc_cpace *cp, const uint8_t *prs, size_t prsn, const uint8_t *sid, size_t sidn, const uint8_t ya[32]);
 int  ssc_cpace_check_server(const ssc_cpace *cp, const uint8_t ta[64]);    /* 1 if the server's tag Ta verifies */
@@ -63,11 +78,16 @@ int  ssc_token(char version, const uint8_t *payload, size_t n, char *out, size_t
 
 /* ---------------------------------------------------------------- the Disc's Sendspin keys (one file, 0600) */
 #define SSC_MAX_RECORDS 8
-typedef struct { char server_id[44]; uint8_t psk[32]; long long used; } ssc_record;
+typedef struct {
+    char server_id[44];
+    uint8_t psk[32];
+    long long used;
+} ssc_record;
 typedef struct {
     uint8_t s_priv[32], s_pub[32], pairing_psk[32];
     char client_id[44];
-    ssc_record rec[SSC_MAX_RECORDS]; int nrec;
+    ssc_record rec[SSC_MAX_RECORDS];
+    int nrec;
 } ssc_keys;
 const char *ssc_keys_path(void);                         /* $SS_KEYS, else /usr/data/diskos-sendspin.keys */
 int  ssc_keys_load(ssc_keys *k, int create);             /* 0 ok; creates the identity and pairing PSK if missing */

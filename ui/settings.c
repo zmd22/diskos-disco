@@ -51,39 +51,54 @@
 #define RST_REAP_MAX 8
 static pid_t g_rst_reap[RST_REAP_MAX];
 static lv_timer_t *g_rst_reaper;
-static int rst_reap_sweep(void){                     /* returns how many are still parked */
+static int rst_reap_sweep(void) {                     /* returns how many are still parked */
     int left = 0;
-    for(int i = 0; i < RST_REAP_MAX; i++)
-        if(g_rst_reap[i] > 0){
+    for (int i = 0; i < RST_REAP_MAX; i++)
+        if (g_rst_reap[i] > 0) {
             pid_t w = waitpid(g_rst_reap[i], NULL, WNOHANG);
-            if(w == g_rst_reap[i] || (w < 0 && errno == ECHILD)) g_rst_reap[i] = 0; else left++;
+            if (w == g_rst_reap[i] || (w < 0 && errno == ECHILD)) g_rst_reap[i] = 0;
+            else left++;
         }
     return left;
 }
-static void rst_reaper_cb(lv_timer_t *t){ if(rst_reap_sweep() == 0){ lv_timer_delete(t); g_rst_reaper = NULL; } }
+static void rst_reaper_cb(lv_timer_t *t) {
+    if (rst_reap_sweep() == 0) {
+        lv_timer_delete(t);
+        g_rst_reaper = NULL;
+    }
+}
 /* Free parking slots after a sweep. Every caller that may later kill children checks it has enough BEFORE forking,
  * so kill_and_reap() can always park - a killed child is never forgotten unreaped. */
-static int rst_reap_free(void){ rst_reap_sweep(); int n = 0; for(int i = 0; i < RST_REAP_MAX; i++) if(g_rst_reap[i] <= 0) n++; return n; }
-static void kill_and_reap(pid_t p){
-    if(p <= 0) return;
-    kill(-p, SIGKILL); kill(p, SIGKILL);
-    for(int k = 0; k < 30; k++){
+static int rst_reap_free(void) {
+    rst_reap_sweep();
+    int n = 0;
+    for (int i = 0; i < RST_REAP_MAX; i++) if (g_rst_reap[i] <= 0) n++;
+    return n;
+}
+static void kill_and_reap(pid_t p) {
+    if (p <= 0) return;
+    kill(-p, SIGKILL);
+    kill(p, SIGKILL);
+    for (int k = 0; k < 30; k++) {
         pid_t w = waitpid(p, NULL, WNOHANG);
-        if(w == p || (w < 0 && errno == ECHILD)) return;
+        if (w == p || (w < 0 && errno == ECHILD)) return;
         usleep(10000);
     }
-    for(int i = 0; i < RST_REAP_MAX; i++) if(g_rst_reap[i] <= 0){ g_rst_reap[i] = p; break; }
-    if(!g_rst_reaper) g_rst_reaper = lv_timer_create(rst_reaper_cb, 1000, NULL);
+    for (int i = 0; i < RST_REAP_MAX; i++) if (g_rst_reap[i] <= 0) {
+        g_rst_reap[i] = p;
+        break;
+    }
+    if (!g_rst_reaper) g_rst_reaper = lv_timer_create(rst_reaper_cb, 1000, NULL);
 }
 
 /* Run a shell command as a bounded child in its OWN process group, and NEVER blocking-reap it: a child
  * stuck in kernel I/O must not be able to hold the UI thread - or a restart - even for a moment. */
-static void bounded_detached(const char *cmd, int ms){
+static void bounded_detached(const char *cmd, int ms) {
     pid_t p = 0;                                   /* posix_spawn, not fork(): a fork of the big UI can fail for memory */
     char *argv[] = { "/bin/sh", "-c", (char *)cmd, NULL };
-    if(command_spawn(&p, argv) != 0 || p <= 0) return;
-    for(int i = 0; i < ms/100; i++){
-        if(waitpid(p, NULL, WNOHANG) == p) return;
+    if (command_spawn(&p, argv) != 0 || p <= 0) return;
+    for (int i = 0; i < ms/100; i++) {
+        if (waitpid(p, NULL, WNOHANG) == p) return;
         usleep(100000);
     }
     kill_and_reap(p);
@@ -98,7 +113,8 @@ typedef struct setting_s {
     st_type_t   type;
     const char *cfg_key;
     int         min, max, step;            /* slider */
-    const char *const *opts; int nopts;    /* cycler */
+    const char *const *opts;
+    int nopts;    /* cycler */
     const char *ro_val;                    /* readonly */
     void (*apply)(int v);                  /* optional apply hook / decode seam */
     int  def;
@@ -126,87 +142,185 @@ void ui_set_memory(int mode);
 void ui_set_maxvol(int v);
 void ui_set_balance(int v);
 
-static const char *accent_disabled_reason(void){
-    if(th_braun2())return "Braun 2.0 uses a fixed orange accent for active controls.";
+static const char *accent_disabled_reason(void) {
+    if (th_braun2()) return "Braun 2.0 uses a fixed orange accent for active controls.";
     return "Null uses fixed colour schemes. Choose a colour scheme in Appearance instead of a custom accent.";
 }
-static void apply_open_colorpick(int v){
+static void apply_open_colorpick(int v) {
     (void)v;
-    if(th_null() || th_braun2()){ui_toast(accent_disabled_reason());return;}
+    if (th_null() || th_braun2()) {
+        ui_toast(accent_disabled_reason());
+        return;
+    }
     colorpick_open();
 }   /* seed sliders from cfg + open */
-static void apply_debug_mode(int v){ (void)v; debug_open(); }           /* Settings -> System -> Debug Mode */
-static void apply_artcache(int v){ ui_set_prewarm_mode(v); }   /* every mode preloads album covers; the mode picks the per-track sweep */
-void ui_sd_quiesce_begin(void); int ui_sd_quiesce_drained(void); void ui_sd_quiesce_end(void);   /* main.c: Restart card drain */
+static void apply_debug_mode(int v) {
+    (void)v;
+    debug_open();
+}           /* Settings -> System -> Debug Mode */
+static void apply_artcache(int v) {
+    ui_set_prewarm_mode(v);
+}   /* every mode preloads album covers; the mode picks the per-track sweep */
+void ui_sd_quiesce_begin(void);
+int ui_sd_quiesce_drained(void);
+void ui_sd_quiesce_end(void);   /* main.c: Restart card drain */
 
-static void apply_swipe(int v){ ui_apply_swipe_thresh(v); }   /* live; persisted on slider release */
-static void apply_anim(int v){ screen_set_anim(v); }
-static void apply_weather(int v){ weather_set_enabled(v); }
-static void apply_mode(int v){ if(ui_book_active()) return; ui_set_workmode(v); }   /* an active book stays in Single; cfg still updates for later music */
+static void apply_swipe(int v) {
+    ui_apply_swipe_thresh(v);
+}   /* live; persisted on slider release */
+static void apply_anim(int v) {
+    screen_set_anim(v);
+}
+static void apply_weather(int v) {
+    weather_set_enabled(v);
+}
+static void apply_mode(int v) {
+    if (ui_book_active()) return;
+    ui_set_workmode(v);
+}   /* an active book stays in Single; cfg still updates for later music */
 /* audio cluster: v<0 = "System default" (unmanaged) -> ui_set_* no-ops, leaving the player's
  * own state untouched. A real value sends the live command; persistence is via cfg + the
  * player-ready re-apply in main.c (ui_reapply_audio). */
-static void apply_dre(int v){ ui_set_dre(v); }
-static void apply_replay_gain(int v){ ui_set_replay_gain(v); }
-static void apply_gain(int v){ ui_set_gain(v); }
-static void apply_dac_filter(int v){ ui_set_dac_filter(v); }
-static void apply_gapless(int v){ ui_set_gapless(v); }
-#ifdef DISKOS_TEST_OUTPUTS
-static void apply_spdif(int v){ ui_set_output(v); }   /* SPDIF: stock toggle form: pause -> silent -> 0666 -> 0657 8 -> resume (modes.c); the toggle then mirrors the real route */
-#endif
-static void apply_memory(int v){ ui_set_memory(v); }
-static void apply_maxvol(int v){ ui_set_maxvol(v); }
-static void apply_balance(int v){ ui_set_balance(v); }
-static void apply_time(int v){ (void)v; ui_clock_refresh(); }
-static void apply_sleep(int idx){
-    static const int M[] = {0,15,30,45,60,90};
-    ui_set_sleep_timer((idx>=0 && idx<6) ? M[idx] : 0);
+static void apply_dre(int v) {
+    ui_set_dre(v);
 }
-static void apply_np_style(int v){ ui_set_np_style(v); }
+static void apply_replay_gain(int v) {
+    ui_set_replay_gain(v);
+}
+static void apply_gain(int v) {
+    ui_set_gain(v);
+}
+static void apply_dac_filter(int v) {
+    ui_set_dac_filter(v);
+}
+static void apply_gapless(int v) {
+    ui_set_gapless(v);
+}
+#ifdef DISKOS_TEST_OUTPUTS
+static void apply_spdif(int v) {
+    ui_set_output(v);
+}   /* SPDIF: stock toggle form: pause -> silent -> 0666 -> 0657 8 -> resume (modes.c); the toggle then mirrors the real route */
+#endif
+static void apply_memory(int v) {
+    ui_set_memory(v);
+}
+static void apply_maxvol(int v) {
+    ui_set_maxvol(v);
+}
+static void apply_balance(int v) {
+    ui_set_balance(v);
+}
+static void apply_time(int v) {
+    (void)v;
+    ui_clock_refresh();
+}
+static void apply_sleep(int idx) {
+    static const int M[] = {0, 15, 30, 45, 60, 90};
+    ui_set_sleep_timer((idx >= 0 && idx < 6) ? M[idx] : 0);
+}
+static void apply_np_style(int v) {
+    ui_set_np_style(v);
+}
 /* Theme settings apply by re-launching the UI (palette + Outdoor backlight are read at startup). set_val has already
  * saved the new value; if the reload is refused (a library scan is running) the old value goes back, and the detail
  * view is rebuilt after this event finishes (it cannot be deleted from inside its own switch/button callback). */
 static int g_set_prev;                                  /* the value set_val replaced */
-static void detail_refresh_async(void *u){ (void)u; setting_detail_refresh(); }
+static void detail_refresh_async(void *u) {
+    (void)u;
+    setting_detail_refresh();
+}
 /* Settings that re-launch the interface say so first (the same words everywhere), then restart a moment later so the
  * message is seen. Several quick taps on one row restart once, with the last choice. */
-static lv_timer_t *g_reload_tm; static char g_reload_key[32]; static int g_reload_prev;
-static void reload_go(lv_timer_t *t){
-    (void)t; g_reload_tm = NULL;
-    if(ui_theme_reload("settings") == 0) return;        /* not reached on success: the exec replaced us */
+static lv_timer_t *g_reload_tm;
+static char g_reload_key[32];
+static int g_reload_prev;
+static void reload_go(lv_timer_t *t) {
+    (void)t;
+    g_reload_tm = NULL;
+    if (ui_theme_reload("settings") == 0) return;        /* not reached on success: the exec replaced us */
     simple_cfg_set_int(g_reload_key, g_reload_prev);
     lv_async_call(detail_refresh_async, NULL);
 }
-static void theme_reload_or_revert(const char *key){
-    if(g_reload_tm && !strcmp(g_reload_key, key)){ lv_timer_reset(g_reload_tm); return; }
-    if(g_reload_tm){ lv_timer_delete(g_reload_tm); g_reload_tm = NULL; }
-    snprintf(g_reload_key, sizeof g_reload_key, "%s", key); g_reload_prev = g_set_prev;
+static void theme_reload_or_revert(const char *key) {
+    if (g_reload_tm && !strcmp(g_reload_key, key)) {
+        lv_timer_reset(g_reload_tm);
+        return;
+    }
+    if (g_reload_tm) {
+        lv_timer_delete(g_reload_tm);
+        g_reload_tm = NULL;
+    }
+    snprintf(g_reload_key, sizeof g_reload_key, "%s", key);
+    g_reload_prev = g_set_prev;
     ui_toast("Restarting the screen - your music keeps playing");
-    g_reload_tm = lv_timer_create(reload_go, !strcmp(key,"theme_preset") ? 200 : 900, NULL);
-    if(g_reload_tm) lv_timer_set_repeat_count(g_reload_tm, 1); else reload_go(NULL);
+    g_reload_tm = lv_timer_create(reload_go, !strcmp(key, "theme_preset") ? 200 : 900, NULL);
+    if (g_reload_tm) lv_timer_set_repeat_count(g_reload_tm, 1);
+    else reload_go(NULL);
 }
-static void apply_appearance(int v){ (void)v; theme_reload_or_revert("theme_variant"); }
-static void apply_backlight(int v){ (void)v; theme_reload_or_revert("classic_backlight"); }
-static void apply_classic_bars(int v){ (void)v; classic_np_bars_apply(); }
-static void apply_outdoor(int v){ (void)v; theme_reload_or_revert("outdoor"); }
-static void apply_theme_preset(int v){ (void)v; theme_reload_or_revert("theme_preset"); }
-static void apply_simple_background(int v){(void)v;theme_reload_or_revert("simple_background");}
+static void apply_appearance(int v) {
+    (void)v;
+    theme_reload_or_revert("theme_variant");
+}
+static void apply_backlight(int v) {
+    (void)v;
+    theme_reload_or_revert("classic_backlight");
+}
+static void apply_classic_bars(int v) {
+    (void)v;
+    classic_np_bars_apply();
+}
+static void apply_outdoor(int v) {
+    (void)v;
+    theme_reload_or_revert("outdoor");
+}
+static void apply_theme_preset(int v) {
+    (void)v;
+    theme_reload_or_revert("theme_preset");
+}
+static void apply_simple_background(int v) {
+    (void)v;
+    theme_reload_or_revert("simple_background");
+}
 /* Font Size and Language change every screen's text: like a theme change, the UI re-launches and re-reads them */
-static void apply_np_font(int v){(void)v;theme_reload_or_revert(th_simple()?"simple_track_font":"np_font");}
-static void apply_font_size(int v){ (void)v; theme_reload_or_revert("font_size"); }
-static void apply_language(int v){ (void)v; theme_reload_or_revert("language"); }
+static void apply_np_font(int v) {
+    (void)v;
+    theme_reload_or_revert(th_simple() ? "simple_track_font" : "np_font");
+}
+static void apply_font_size(int v) {
+    (void)v;
+    theme_reload_or_revert("font_size");
+}
+static void apply_language(int v) {
+    (void)v;
+    theme_reload_or_revert("language");
+}
 
-static void rescan_go(void){ ui_rescan_library(); }
-static void apply_autotag(int v){ (void)v; }
-static void apply_bt_aptx(int v){ bt_aptx_setting_changed(v); }   /* bt.c: puts the files in place / says it's off */
-static void apply_bt_codec(int v){ (void)v; bt_codec_setting_changed(); }   /* bt.c: skipped codecs get another chance */
+static void rescan_go(void) {
+    ui_rescan_library();
+}
+static void apply_autotag(int v) {
+    (void)v;
+}
+static void apply_bt_aptx(int v) {
+    bt_aptx_setting_changed(v);
+}   /* bt.c: puts the files in place / says it's off */
+static void apply_bt_codec(int v) {
+    (void)v;
+    bt_codec_setting_changed();
+}   /* bt.c: skipped codecs get another chance */
 static void apply_grp_zune(int v);
-static void apply_zune_main(int v){(void)v;home_shortcuts_refresh();}
-static void apply_upnext(int v){ (void)v; home_shortcuts_refresh(); }
+static void apply_zune_main(int v) {
+    (void)v;
+    home_shortcuts_refresh();
+}
+static void apply_upnext(int v) {
+    (void)v;
+    home_shortcuts_refresh();
+}
 
 /* ---- Date & Time (parity with stock: automatic time switch, set by hand, time zone) ---------------------------- */
-static void apply_auto_time(int v){
-    if(mdb_sysconfig_set_auto_time(v) != 0){           /* the player may hold its database: put the switch back */
+static void apply_auto_time(int v) {
+    if (mdb_sysconfig_set_auto_time(v) != 0) {           /* the player may hold its database: put the switch back */
         simple_cfg_set_int("auto_time", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
@@ -216,8 +330,8 @@ static void apply_auto_time(int v){
 }
 /* Artists grouping (stock "Artist / Album Artist", ARTIST_CLASS_TYPE via 0648): the player owns the value (mirrored
  * at startup); a send that fails puts the choice back so the menu never shows a grouping the player isn't using. */
-static void apply_artist_class(int v){
-    if(ui_set_artist_class(v) != 0){
+static void apply_artist_class(int v) {
+    if (ui_set_artist_class(v) != 0) {
         simple_cfg_set_int("artist_class", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
@@ -225,8 +339,8 @@ static void apply_artist_class(int v){
 }
 /* Play Through Folders (stock FOLDER_JUMP via 0687): the player owns the value (mirrored at startup); a failed send
  * puts the switch back. */
-static void apply_folder_jump(int v){
-    if(ui_set_folder_jump(v) != 0){
+static void apply_folder_jump(int v) {
+    if (ui_set_folder_jump(v) != 0) {
         simple_cfg_set_int("folder_jump", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
@@ -237,37 +351,52 @@ static void apply_folder_jump(int v){
  * and keeps the player's own idle power-off (0664) off, because the player's path powers off without syncing the card. */
 /* Screen Rotation and the volume keys' actions (stock 0646 / 0820-0822, controls.c): the player stores them; a refused
  * send puts the choice back so the menu never shows what the player isn't using. */
-static void apply_screen_rot(int v){
-    if(ui_set_screen_rot(v) != 0){
+static void apply_screen_rot(int v) {
+    if (ui_set_screen_rot(v) != 0) {
         simple_cfg_set_int(CTL_CFG_ROT, g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
-    } else if(ctl_rotation_pending())
+    } else if (ctl_rotation_pending())
         simple_cfg_set_int(CTL_CFG_ROT, g_set_prev);   /* stored only when the user taps Keep (controls.c); the row keeps the old one till then */
 }
-static void key_act_apply(int key, const char *cfg_key, int v){
-    if(ui_set_volume_key(key, v) != 0){
+static void key_act_apply(int key, const char *cfg_key, int v) {
+    if (ui_set_volume_key(key, v) != 0) {
         simple_cfg_set_int(cfg_key, g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
     }
 }
-static void apply_key_single(int v){ key_act_apply(CTL_KEY_SINGLE, "key_single", v); }
-static void apply_key_double(int v){ key_act_apply(CTL_KEY_DOUBLE, "key_double", v); }
-static void apply_key_long(int v){   key_act_apply(CTL_KEY_LONG, "key_long", v); }
-static void apply_charge_protect(int v){
-    if(power_apply_charge(v) != 0){
+static void apply_key_single(int v) {
+    key_act_apply(CTL_KEY_SINGLE, "key_single", v);
+}
+static void apply_key_double(int v) {
+    key_act_apply(CTL_KEY_DOUBLE, "key_double", v);
+}
+static void apply_key_long(int v) {
+    key_act_apply(CTL_KEY_LONG, "key_long", v);
+}
+static void apply_charge_protect(int v) {
+    if (power_apply_charge(v) != 0) {
         simple_cfg_set_int("charge_protect", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
     }
 }
 /* Track Numbers: album song lists show each song's track number (stock "TRACK_DISPLAY", drawn by diskOS) */
-static void apply_track_numbers(int v){ ui_set_track_display(v); library_refresh(); }
+static void apply_track_numbers(int v) {
+    ui_set_track_display(v);
+    library_refresh();
+}
 /* Online Album Art (stock "Online cover", done by diskOS - netart.c): on tries the current song now; off drops any
  * queued lookup and redraws the current cover without an online picture */
-static void apply_online_art(int v){ if(!v) netart_cancel(); ui_art_redo(); }
-static void apply_open_datetime(int v){ (void)v; screen_show(SCR_DATETIME); }
+static void apply_online_art(int v) {
+    if (!v) netart_cancel();
+    ui_art_redo();
+}
+static void apply_open_datetime(int v) {
+    (void)v;
+    screen_show(SCR_DATETIME);
+}
 /* Time Zone: "Automatic" leaves the zone to the player (looked up online when Wi-Fi connects, with Automatic Time
  * on); any other entry copies that zone's rules to /usr/data/localtime (what /etc/localtime points at, for every
  * process), atomically, then re-launches the UI so its clock uses them. */
@@ -286,20 +415,26 @@ static const char *const TZ_ZONE[] = { NULL, "UTC", "Europe/London", "Europe/Ber
 #define TZ_COUNT ((int)(sizeof TZ_LABEL / sizeof TZ_LABEL[0]))
 _Static_assert(sizeof TZ_LABEL / sizeof TZ_LABEL[0] == sizeof TZ_ZONE / sizeof TZ_ZONE[0], "time zone tables");
 /* write n bytes over /usr/data/localtime: temp + fsync + rename + directory fsync */
-static int tz_write(const unsigned char *buf, size_t n){
+static int tz_write(const unsigned char *buf, size_t n) {
     const char *tmp = "/usr/data/localtime.diskos-tmp", *dst = "/usr/data/localtime";
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
-    if(fd < 0) return -1;
+    if (fd < 0) return -1;
     int ok = write(fd, buf, n) == (ssize_t)n && fsync(fd) == 0;
-    if(close(fd) != 0) ok = 0;
-    if(!ok || rename(tmp, dst) != 0){ unlink(tmp); return -1; }
+    if (close(fd) != 0) ok = 0;
+    if (!ok || rename(tmp, dst) != 0) {
+        unlink(tmp);
+        return -1;
+    }
     int dfd = open("/usr/data", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if(dfd >= 0){ fsync(dfd); close(dfd); }
+    if (dfd >= 0) {
+        fsync(dfd);
+        close(dfd);
+    }
     return 0;
 }
-static size_t tz_read(const char *path, unsigned char *buf, size_t cap){   /* 0 = unreadable, too big, or not TZif */
+static size_t tz_read(const char *path, unsigned char *buf, size_t cap) {   /* 0 = unreadable, too big, or not TZif */
     FILE *in = fopen(path, "rb");
-    if(!in) return 0;
+    if (!in) return 0;
     size_t n = fread(buf, 1, cap, in);
     int more = fgetc(in) != EOF;
     fclose(in);
@@ -309,22 +444,23 @@ static size_t tz_read(const char *path, unsigned char *buf, size_t cap){   /* 0 
  * so the RTC is rewritten in the NEW zone's local time straight away (hwclock -w, bounded); if that fails the old
  * zone goes back - a relaunch would otherwise read the old local time as the new zone's and shift the clock by the
  * zones' difference (device-verified 2026-09-26: +10 h going Sydney -> UTC without it). */
-static int tz_install(const char *zone){
+static int tz_install(const char *zone) {
     static unsigned char nbuf[65536], obuf[65536];
-    char src[160]; snprintf(src, sizeof src, "/usr/share/zoneinfo/%s", zone);
+    char src[160];
+    snprintf(src, sizeof src, "/usr/share/zoneinfo/%s", zone);
     size_t n = tz_read(src, nbuf, sizeof nbuf);
-    if(!n) return -1;
+    if (!n) return -1;
     size_t on = tz_read("/usr/data/localtime", obuf, sizeof obuf);
-    if(tz_write(nbuf, n) != 0) return -1;
+    if (tz_write(nbuf, n) != 0) return -1;
     char *a[] = { "hwclock", "-w", NULL };
-    if(ui_run_bounded(a, 4000) != 0){
-        if(on) tz_write(obuf, on);                     /* back to the zone the RTC still matches */
+    if (ui_run_bounded(a, 4000) != 0) {
+        if (on) tz_write(obuf, on);                     /* back to the zone the RTC still matches */
         return -1;
     }
     return 0;
 }
-static void apply_timezone(int v){
-    if(v > 0 && v < TZ_COUNT && tz_install(TZ_ZONE[v]) != 0){
+static void apply_timezone(int v) {
+    if (v > 0 && v < TZ_COUNT && tz_install(TZ_ZONE[v]) != 0) {
         simple_cfg_set_int("tz_idx", g_set_prev);
         ui_toast("Couldn't set the time zone");
         lv_async_call(detail_refresh_async, NULL);
@@ -332,50 +468,102 @@ static void apply_timezone(int v){
     }
     theme_reload_or_revert("tz_idx");                  /* the UI re-reads the zone rules at start */
 }
-static void apply_rescan(int v){ (void)v;
-    if(scanner_active()){ scanner_abort(); return; }
+static void apply_rescan(int v) {
+    (void)v;
+    if (scanner_active()) {
+        scanner_abort();
+        return;
+    }
     fileops_confirm("Rescan library?", "Looks for new and changed music", "Rescan", rescan_go);
 }
-static void do_shutdown(void){ ui_power_off(); }
-static void apply_shutdown(int v){ (void)v;
+static void do_shutdown(void) {
+    ui_power_off();
+}
+static void apply_shutdown(int v) {
+    (void)v;
     fileops_confirm("Shut down player?", "Switches the player off", "Shut down", do_shutdown);
 }
-static void apply_import_m3u(int v){ (void)v;
+static void apply_import_m3u(int v) {
+    (void)v;
     int n = mdb_import_m3u_sd("/tmp/sdcard");   /* every folder on the card (bounded walk), like stock V2.57 */
     char b[48];
-    if(n <= 0) snprintf(b, sizeof b, "No new playlists found");
-    else       snprintf(b, sizeof b, "Imported %d playlist%s", n, n==1 ? "" : "s");
+    if (n <= 0) snprintf(b, sizeof b, "No new playlists found");
+    else       snprintf(b, sizeof b, "Imported %d playlist%s", n, n == 1 ? "" : "s");
     ui_toast(b);
 }
-static void apply_wifi(int v){ (void)v; wifi_open(); }   /* opens SCR_WIFI */
+static void apply_wifi(int v) {
+    (void)v;
+    wifi_open();
+}   /* opens SCR_WIFI */
 static void apply_volkeys_group(int v);                   /* Settings > System > Volume Keys */
 static void apply_ma_group(int v);                        /* Settings > Network > Music Assistant */
-static void apply_ma_on(int v){ ma_set_on(v); }
-static void apply_ma_server(int v){ (void)v; ma_edit_server(); }
-static void apply_ma_name(int v){ (void)v; ma_edit_name(); }
-static void apply_ma_unpaired(int v){ (void)v; ma_unpaired_changed(); }
-static void apply_ma_token(int v){ (void)v; ma_show_token(); }
-static void apply_ma_forget(int v){ (void)v; ma_forget_servers(); }
+static void apply_ma_on(int v) {
+    ma_set_on(v);
+}
+static void apply_ma_server(int v) {
+    (void)v;
+    ma_edit_server();
+}
+static void apply_ma_name(int v) {
+    (void)v;
+    ma_edit_name();
+}
+static void apply_ma_unpaired(int v) {
+    (void)v;
+    ma_unpaired_changed();
+}
+static void apply_ma_token(int v) {
+    (void)v;
+    ma_show_token();
+}
+static void apply_ma_forget(int v) {
+    (void)v;
+    ma_forget_servers();
+}
 
-static void apply_workmode(int v){ (void)v; modes_open(); }
+static void apply_workmode(int v) {
+    (void)v;
+    modes_open();
+}
 #include "modes.h"
-static void apply_eq_custom(int v){ (void)v; screen_show(SCR_EQ); }  /* shared Equalizer screen, including user profiles */
-static void apply_disco_menu(int v){ (void)v; disco_menu_open(); }     /* fork: Disco theme only */
+static void apply_eq_custom(int v) {
+    (void)v;
+    screen_show(SCR_EQ);
+}  /* shared Equalizer screen, including user profiles */
+static void apply_disco_menu(int v) {
+    (void)v;
+    disco_menu_open();
+}     /* fork: Disco theme only */
 /* Display > Disco Options: the "Disco" rows on the same list screen; back returns to Display (settings_back_consumed) */
 static void apply_disco_options(int v);
 static void apply_null_options(int v);
-static void apply_null_reload(int v){(void)v;theme_reload_or_revert("null_palette");}
-static void apply_null_qs_layout(int v){(void)v;null_qs_build();}
-static void apply_null_live(int v){(void)v;null_options_changed();}
-static void apply_null_menu(int v){(void)v;disco_menu_open();}
-static void apply_null_qs(int v){(void)v;disco_qs_menu_open();}
-static const char *OPT_LIBRARY_SEEK[]={"A-Z keys","A-Z wheel"};
-static const char *OPT_NULLFONTS[]={"Original","Jersey","Handjet","Matrix"};
-static const char *OPT_NULLQS[]={"Text","Icons"};
-static const char *OPT_NULLPAL[]={"Cyan / Yellow","Red / Lime","Matrix"};
-static const char *OPT_NULLTEXT[]={"Center","Left"};
-static const char *OPT_NULLBG[]={"Black","Dark cover","Pixel cover"};
-static const char *OPT_NULLAUTO[]={"Off","5 seconds","10 seconds","30 seconds"};
+static void apply_null_reload(int v) {
+    (void)v;
+    theme_reload_or_revert("null_palette");
+}
+static void apply_null_qs_layout(int v) {
+    (void)v;
+    null_qs_build();
+}
+static void apply_null_live(int v) {
+    (void)v;
+    null_options_changed();
+}
+static void apply_null_menu(int v) {
+    (void)v;
+    disco_menu_open();
+}
+static void apply_null_qs(int v) {
+    (void)v;
+    disco_qs_menu_open();
+}
+static const char *OPT_LIBRARY_SEEK[] = {"A-Z keys", "A-Z wheel"};
+static const char *OPT_NULLFONTS[] = {"Original", "Jersey", "Handjet", "Matrix"};
+static const char *OPT_NULLQS[] = {"Text", "Icons"};
+static const char *OPT_NULLPAL[] = {"Cyan / Yellow", "Red / Lime", "Matrix"};
+static const char *OPT_NULLTEXT[] = {"Center", "Left"};
+static const char *OPT_NULLBG[] = {"Black", "Dark cover", "Pixel cover"};
+static const char *OPT_NULLAUTO[] = {"Off", "5 seconds", "10 seconds", "30 seconds"};
 static void apply_theme_settings(int v);
 static void apply_theme_navigation(int v);
 static void apply_library_appearance(int v);
@@ -385,7 +573,13 @@ static void apply_bluetooth_connection(int v);
 static void apply_grp_musictext(int v);
 static void apply_grp_musicinfo(int v);
 static void apply_grp_clockinfo(int v);
-static void apply_clockinfo(int v){ (void)v; void dhome_clockinfo_apply(void); void null_clockinfo_apply(void); dhome_clockinfo_apply(); null_clockinfo_apply(); }
+static void apply_clockinfo(int v) {
+    (void)v;
+    void dhome_clockinfo_apply(void);
+    void null_clockinfo_apply(void);
+    dhome_clockinfo_apply();
+    null_clockinfo_apply();
+}
 static void apply_grp_musicprogress(int v);
 static void apply_grp_immersive(int v);
 static void apply_grp_themecolours(int v);
@@ -396,63 +590,116 @@ static void apply_grp_musicscreen(int v);
 static void apply_grp_discocolours(int v);
 static void apply_grp_discolayout(int v);
 static void apply_grp_discoqs(int v);
-static void apply_disco_qs(int v){(void)v;quicksettings_build();}
-static void apply_disco_qs_items(int v){(void)v;disco_qs_menu_open();}
-static const char *OPT_QS_STYLE[]={"List","Arc"};
+static void apply_disco_qs(int v) {
+    (void)v;
+    quicksettings_build();
+}
+static void apply_disco_qs_items(int v) {
+    (void)v;
+    disco_qs_menu_open();
+}
+static const char *OPT_QS_STYLE[] = {"List", "Arc"};
 static void apply_grp_datetime(int v);
 static void apply_grp_library(int v);
 static void apply_grp_controls(int v);
 static void apply_grp_maintenance(int v);
 static void apply_grp_about(int v);
 static void apply_howto(int v);
-static void apply_hints(int v){(void)v;onboarding_mode_changed();}
-static void apply_hints_reset(int v){(void)v;ui_toast(onboarding_reset()<0?"Couldn't save settings":"Hints reset");}
-static const char *OPT_HINTS[]={"Automatic","On","Off"};
-static void apply_disco_clock(int v){ dhome_show_clock(v); }
+static void apply_hints(int v) {
+    (void)v;
+    onboarding_mode_changed();
+}
+static void apply_hints_reset(int v) {
+    (void)v;
+    ui_toast(onboarding_reset() < 0 ? "Couldn't save settings" : "Hints reset");
+}
+static const char *OPT_HINTS[] = {"Automatic", "On", "Off"};
+static void apply_disco_clock(int v) {
+    dhome_show_clock(v);
+}
 void disco_progress_apply(void);
-static void apply_disco_progress(int v){ (void)v; disco_progress_apply(); }
+static void apply_disco_progress(int v) {
+    (void)v;
+    disco_progress_apply();
+}
 void dhome_times_apply(void);
-static void apply_disco_times(int v){ (void)v; dhome_times_apply(); }
+static void apply_disco_times(int v) {
+    (void)v;
+    dhome_times_apply();
+}
 void disco_sheen_apply(void);
-static void apply_disco_sheen(int v){ (void)v; disco_sheen_apply(); }
+static void apply_disco_sheen(int v) {
+    (void)v;
+    disco_sheen_apply();
+}
 static const char *OPT_DPROG[] = { "Disco", "Accent", "Off" };
 static const char *OPT_DEQ[] = { "Disco", "Accent" };
 static const char *OPT_DSHAPE[] = { "Linear", "Arc" };
 static const char *OPT_DTAL[] = { "Centred", "Left" };
-static const char *OPT_SIMPLE_BG[]={"Plain","Blur","Cover"};
+static const char *OPT_SIMPLE_BG[] = {"Plain", "Blur", "Cover"};
 static const char *OPT_QSSTYLE[] = { "Classic", "Shade" };   /* QS style 1 and 2 (all themes) */
 static const char *OPT_DSCROLL[] = { "Classic", "Straight", "Disco", "Wheel" };
 static const char *OPT_DSIDE[] = { "Right", "Left" };
 /* Side: pick with the arrows, then Apply (on the Side page) - the interface restarts with the hub (and everything around it) on that side */
-static void apply_disco_side_ok(int v){
+static void apply_disco_side_ok(int v) {
     (void)v;
     int pick = simple_cfg_get_int("disco_side_pick", simple_cfg_get_int("disco_side", 0)), cur = simple_cfg_get_int("disco_side", 0);
-    if(pick == cur){ ui_toast(cur ? "Already on the left" : "Already on the right"); return; }
-    g_set_prev = cur; simple_cfg_set_int("disco_side", pick);
+    if (pick == cur) {
+        ui_toast(cur ? "Already on the left" : "Already on the right");
+        return;
+    }
+    g_set_prev = cur;
+    simple_cfg_set_int("disco_side", pick);
     theme_reload_or_revert("disco_side");
 }
-static void side_apply_cb(lv_event_t *e){ (void)e; apply_disco_side_ok(0); }
+static void side_apply_cb(lv_event_t *e) {
+    (void)e;
+    apply_disco_side_ok(0);
+}
 static const char *OPT_NAV_ACTION[] = { "Music screen", "Search", "Queue", "Up Next", "Shortcuts", "Quick Settings", "Volume", "Screen off", "Play/Pause", "Next track", "Nothing", "Shuffle!" };
-_Static_assert(sizeof OPT_NAV_ACTION/sizeof *OPT_NAV_ACTION==DISCO_NAV_COUNT,"one label per menu action");
+_Static_assert(sizeof OPT_NAV_ACTION/sizeof *OPT_NAV_ACTION == DISCO_NAV_COUNT, "one label per menu action");
 static const char *OPT_DHOLD[] = { "Immersive", "Favourite", "Nothing" };
 static const char *OPT_DCTRL[] = { "Buttons", "Auto-hide", "Gestures" };
 void dhome_controls_apply(void);
-static void apply_disco_controls(int v){ (void)v; dhome_controls_apply(); }
+static void apply_disco_controls(int v) {
+    (void)v;
+    dhome_controls_apply();
+}
 static const char *OPT_B2CTRL[] = { "Buttons", "Gestures" };
 static const char *OPT_B2LAYOUT[] = { "Art left", "Art on top" };
 void ui_braun2_np_apply(void);
-static void apply_braun2_np(int v){ (void)v; ui_braun2_np_apply(); }   /* Braun 2.0 Music: rebuilt live */
+static void apply_braun2_np(int v) {
+    (void)v;
+    ui_braun2_np_apply();
+}   /* Braun 2.0 Music: rebuilt live */
 void dhome_title_apply(void);
-static void apply_disco_title(int v){ (void)v; dhome_title_apply(); }
-static void apply_disco_hold(int v){ (void)v; }
-static const char *OPT_IMM_CONTROL[]={"Duration","Volume"};
-static void apply_imm_control(int v){(void)v;ui_imm_control_apply();}
+static void apply_disco_title(int v) {
+    (void)v;
+    dhome_title_apply();
+}
+static void apply_disco_hold(int v) {
+    (void)v;
+}
+static const char *OPT_IMM_CONTROL[] = {"Duration", "Volume"};
+static void apply_imm_control(int v) {
+    (void)v;
+    ui_imm_control_apply();
+}
 static const char *OPT_DIMM[] = { "Vinyl", "CD", "Cover" };
 void ui_imm_style_apply(void);
-static void apply_imm(int v){ (void)v; ui_imm_style_apply(); }                       /* Immersive look and lyrics: applied at once */
+static void apply_imm(int v) {
+    (void)v;
+    ui_imm_style_apply();
+}                       /* Immersive look and lyrics: applied at once */
 void eqcustom_style_apply(void);
-static void apply_disco_eq(int v){ (void)v; eqcustom_style_apply(); }
-static void apply_shortcuts(int v){ (void)v; screen_show(SCR_SCCONFIG); }  /* opens the Shortcuts picker */
+static void apply_disco_eq(int v) {
+    (void)v;
+    eqcustom_style_apply();
+}
+static void apply_shortcuts(int v) {
+    (void)v;
+    screen_show(SCR_SCCONFIG);
+}  /* opens the Shortcuts picker */
 
 /* ---- Default-UI preference + Restart ------------------------------------- *
  * Boot model: the user picks a persistent default UI (diskOS or Stock) here;
@@ -470,52 +717,65 @@ static void apply_shortcuts(int v){ (void)v; screen_show(SCR_SCCONFIG); }  /* op
  * second one is started and the change is reported as failed. */
 static _Atomic int g_bd_busy;                                       /* a writer thread is running */
 static _Atomic int g_bd_res;                                        /* 0 running, 1 recorded, 2 failed */
-static void *boot_default_writer(void *arg){
+static void *boot_default_writer(void *arg) {
     const char *flag = "/usr/data/boot_default_stock";
     int v = (int)(intptr_t)arg, r = 0;
-    if(v == 1){
+    if (v == 1) {
         int fd = open(flag, O_WRONLY|O_CREAT|O_CLOEXEC, 0644);
-        if(fd < 0) r = -1;
+        if (fd < 0) r = -1;
         else {
-            if(fsync(fd) != 0) r = -1;
-            if(close(fd) != 0) r = -1;
+            if (fsync(fd) != 0) r = -1;
+            if (close(fd) != 0) r = -1;
         }
     } else {
-        if(unlink(flag) != 0 && errno != ENOENT) r = -1;
+        if (unlink(flag) != 0 && errno != ENOENT) r = -1;
     }
-    if(r == 0){                                                     /* the directory entry durable too */
+    if (r == 0) {                                                     /* the directory entry durable too */
         int dfd = open("/usr/data", O_RDONLY|O_DIRECTORY|O_CLOEXEC);
-        if(dfd < 0) r = -1;
+        if (dfd < 0) r = -1;
         else {
-            if(fsync(dfd) != 0) r = -1;
-            if(close(dfd) != 0) r = -1;
+            if (fsync(dfd) != 0) r = -1;
+            if (close(dfd) != 0) r = -1;
         }
     }
     atomic_store(&g_bd_res, r == 0 ? 1 : 2);
     atomic_store(&g_bd_busy, 0);
     return NULL;
 }
-static void apply_boot_default(int v){
+static void apply_boot_default(int v) {
     int ok = 0;
-    if(!atomic_exchange(&g_bd_busy, 1)){
+    if (!atomic_exchange(&g_bd_busy, 1)) {
         atomic_store(&g_bd_res, 0);
-        pthread_t t; pthread_attr_t a; pthread_attr_init(&a);
-        pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_attr_setstacksize(&a, 64 * 1024);
-        if(pthread_create(&t, &a, boot_default_writer, (void *)(intptr_t)v) != 0) atomic_store(&g_bd_busy, 0);
-        else for(int i = 0; i < 30; i++){                           /* ~3 s */
+        pthread_t t;
+        pthread_attr_t a;
+        pthread_attr_init(&a);
+        pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+        pthread_attr_setstacksize(&a, 64 * 1024);
+        if (pthread_create(&t, &a, boot_default_writer, (void *)(intptr_t)v) != 0) atomic_store(&g_bd_busy, 0);
+        else for (int i = 0; i < 30; i++) {                           /* ~3 s */
             int r = atomic_load(&g_bd_res);
-            if(r){ ok = r == 1; break; }
+            if (r) {
+                ok = r == 1;
+                break;
+            }
             usleep(100000);
         }
         pthread_attr_destroy(&a);
     }
-    if(!ok) ui_toast("Couldn't change boot UI");
+    if (!ok) ui_toast("Couldn't change boot UI");
 }
 
 static lv_obj_t *g_boot_modal;
-static void boot_modal_close(void){ if(g_boot_modal){ lv_obj_delete_async(g_boot_modal); g_boot_modal = NULL; } }
+static void boot_modal_close(void) {
+    if (g_boot_modal) {
+        lv_obj_delete_async(g_boot_modal);
+        g_boot_modal = NULL;
+    }
+}
 static lv_timer_t *g_rst_timer;
-static void boot_cancel_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED && !g_rst_timer) boot_modal_close(); }   /* no cancel once a restart is under way */
+static void boot_cancel_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && !g_rst_timer) boot_modal_close();
+}   /* no cancel once a restart is under way */
 /* Restart: only reboots once every admitted SD writer has finished AND a full `sync` has SUCCEEDED; otherwise it
  * refuses, reopens card access and says so. (v1.1.3 withheld it: it gave the flush 2 s, then rebooted regardless.)
  * Runs as a timer state machine, so the UI never blocks while it waits. */
@@ -524,58 +784,84 @@ static void boot_cancel_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLI
 static int         g_rst_phase;    /* 0 = waiting for writers, 1 = waiting for sync */
 static uint32_t    g_rst_t0;
 static pid_t       g_rst_sync, g_rst_clock;
-static pid_t spawn_detached(const char *cmd){      /* own process group; posix_spawn (see bounded_detached) */
+static pid_t spawn_detached(const char *cmd) {      /* own process group; posix_spawn (see bounded_detached) */
     pid_t p = 0;
     char *argv[] = { "/bin/sh", "-c", (char *)cmd, NULL };
     return command_spawn(&p, argv) == 0 ? p : -1;
 }
-static void stop_child(pid_t *p){ kill_and_reap(*p); *p = 0; }
+static void stop_child(pid_t *p) {
+    kill_and_reap(*p);
+    *p = 0;
+}
 /* For diagnosis over SSH: cat /tmp/restart_last. tmpfs, so writing it can never block on the card it is about (the
  * restart did not happen, so it is still there); det names what failed with its own code, not a stale errno. */
-static void restart_fail(const char *why, const char *det){
-    {   FILE *f = fopen("/tmp/restart_last", "w");
-        if(f){ fprintf(f, "%s: %s (phase %d, drained %d, %u ms)\n", why, det ? det : "-", g_rst_phase, ui_sd_quiesce_drained(), (unsigned)lv_tick_elaps(g_rst_t0)); fclose(f); }
+static void restart_fail(const char *why, const char *det) {
+    {
+        FILE *f = fopen("/tmp/restart_last", "w");
+        if (f) {
+            fprintf(f, "%s: %s (phase %d, drained %d, %u ms)\n", why, det ? det : "-", g_rst_phase, ui_sd_quiesce_drained(), (unsigned)lv_tick_elaps(g_rst_t0));
+            fclose(f);
+        }
     }
-    stop_child(&g_rst_sync); stop_child(&g_rst_clock);
-    if(g_rst_timer){ lv_timer_delete(g_rst_timer); g_rst_timer = NULL; }
+    stop_child(&g_rst_sync);
+    stop_child(&g_rst_clock);
+    if (g_rst_timer) {
+        lv_timer_delete(g_rst_timer);
+        g_rst_timer = NULL;
+    }
     ui_sd_quiesce_end();           /* reopen card access (readers + writers) if the card is still local */
     boot_modal_close();
     ui_toast(why);
 }
-static void restart_tick(lv_timer_t *t){
+static void restart_tick(lv_timer_t *t) {
     (void)t;
     rst_reap_sweep();
-    if(g_rst_phase == 0){
-        if(ui_sd_quiesce_drained()){                           /* every admitted reader AND writer has finished */
+    if (g_rst_phase == 0) {
+        if (ui_sd_quiesce_drained()) {                           /* every admitted reader AND writer has finished */
             g_rst_sync = spawn_detached("sync");
-            if(g_rst_sync <= 0){ g_rst_sync = 0; restart_fail("Couldn't restart - try again", "sync could not be started"); return; }
-            g_rst_phase = 1; g_rst_t0 = lv_tick_get();
-        } else if(lv_tick_elaps(g_rst_t0) >= RESTART_WRITERS_MS){
+            if (g_rst_sync <= 0) {
+                g_rst_sync = 0;
+                restart_fail("Couldn't restart - try again", "sync could not be started");
+                return;
+            }
+            g_rst_phase = 1;
+            g_rst_t0 = lv_tick_get();
+        } else if (lv_tick_elaps(g_rst_t0) >= RESTART_WRITERS_MS) {
             restart_fail("Couldn't restart - card busy, try again", "card readers/writers still busy");
         }
         return;
     }
     int st = 0;
     pid_t w = waitpid(g_rst_sync, &st, WNOHANG);
-    if(w == g_rst_sync){
+    if (w == g_rst_sync) {
         g_rst_sync = 0;
-        if(!WIFEXITED(st) || WEXITSTATUS(st) != 0){ char d[48];
-            if(WIFEXITED(st)) snprintf(d, sizeof d, "sync exit %d", WEXITSTATUS(st)); else snprintf(d, sizeof d, "sync killed by signal %d", WIFSIGNALED(st) ? WTERMSIG(st) : -1);
-            restart_fail("Couldn't restart - card flush failed", d); return; }
+        if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+            char d[48];
+            if (WIFEXITED(st)) snprintf(d, sizeof d, "sync exit %d", WEXITSTATUS(st));
+            else snprintf(d, sizeof d, "sync killed by signal %d", WIFSIGNALED(st) ? WTERMSIG(st) : -1);
+            restart_fail("Couldn't restart - card flush failed", d);
+            return;
+        }
         stop_child(&g_rst_clock);   /* the RTC save had the whole wait; a still-running one is stuck */
         reboot(RB_AUTOBOOT);        /* direct syscall: no shell, no PATH, no binary on disk */
-        char d[48]; snprintf(d, sizeof d, "reboot() refused, errno %d", errno);   /* read right after the call */
+        char d[48];
+        snprintf(d, sizeof d, "reboot() refused, errno %d", errno);   /* read right after the call */
         bounded_detached("reboot", 5000);   /* only reached if the syscall was refused */
         restart_fail("Couldn't restart - try again", d);
         return;
     }
-    if(lv_tick_elaps(g_rst_t0) >= RESTART_SYNC_MS) restart_fail("Couldn't restart - card busy, try again", "sync still running after 15 s");
+    if (lv_tick_elaps(g_rst_t0) >= RESTART_SYNC_MS) restart_fail("Couldn't restart - card busy, try again", "sync still running after 15 s");
 }
 static void boot_confirm_go(void);
-static void boot_confirm_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) boot_confirm_go(); }
-static void boot_confirm_go(void){
-    if(g_rst_timer) return;                         /* already restarting */
-    if(rst_reap_free() < 3){ ui_toast("Couldn't restart - try again"); return; }   /* sync + clock + reboot fallback */
+static void boot_confirm_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) boot_confirm_go();
+}
+static void boot_confirm_go(void) {
+    if (g_rst_timer) return;                         /* already restarting */
+    if (rst_reap_free() < 3) {
+        ui_toast("Couldn't restart - try again");
+        return;
+    }   /* sync + clock + reboot fallback */
     /* Stop our own SD work: closing admission alone is not enough - a scan holds one lease for its whole walk and
      * the prewarm decoder is non-cancellable, so both are stopped explicitly. Then wait for the rest to drain. */
     ui_sd_quiesce_begin();          /* closes sd_io leases AND sd_write_begin writers; storage_tick won't reopen them */
@@ -584,16 +870,21 @@ static void boot_confirm_go(void){
     /* Save the (NTP-corrected) clock to the RTC alongside - the periodic save runs only every 5 min and the stock
      * player saves the RTC only on ITS power-off path. Best effort, its own process group, never waited on. */
     g_rst_clock = spawn_detached("hwclock -w 2>/dev/null");
-    if(g_rst_clock < 0) g_rst_clock = 0;
-    g_rst_phase = 0; g_rst_t0 = lv_tick_get();
+    if (g_rst_clock < 0) g_rst_clock = 0;
+    g_rst_phase = 0;
+    g_rst_t0 = lv_tick_get();
     g_rst_timer = lv_timer_create(restart_tick, 100, NULL);
-    if(!g_rst_timer){ restart_fail("Couldn't restart - try again", "no timer"); return; }
+    if (!g_rst_timer) {
+        restart_fail("Couldn't restart - try again", "no timer");
+        return;
+    }
     ui_toast("Restarting...");
 }
-static void boot_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_t col, lv_event_cb_t cb){
+static void boot_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_t col, lv_event_cb_t cb) {
     lv_obj_t *b = lv_button_create(card);
     lv_obj_remove_style_all(b);
-    lv_obj_set_size(b, 108, 42); lv_obj_align(b, LV_ALIGN_BOTTOM_MID, x, -16);
+    lv_obj_set_size(b, 108, 42);
+    lv_obj_align(b, LV_ALIGN_BOTTOM_MID, x, -16);
     lv_obj_set_ext_click_area(b, 4);   /* 42px pill -> ~50px touch target */
     lv_obj_set_style_radius(b, 12, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE_RAISED), 0);
@@ -607,16 +898,22 @@ static void boot_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_
 }
 static const char *g_restart_note;   /* one-shot subtitle for the next restart modal (settings_restart_prompt) */
 void zune_confirm(const char *title, const char *body, const char *no, const char *yes, void (*on_yes)(void));
-static void apply_restart(int v){ (void)v;
-    if(th_zune()){
-        const char *n = g_restart_note; g_restart_note = NULL;
-        char b[160]; snprintf(b, sizeof b, "%s", n ? n : "boots your default ui. hold vol-up at power-on for the other one.");
-        if(n) for(char *c = b; *c; c++) if(*c >= 'A' && *c <= 'Z') *c += 32;
-        zune_confirm("restart now?", b, "cancel", "restart", boot_confirm_go); return; }
+static void apply_restart(int v) {
+    (void)v;
+    if (th_zune()) {
+        const char *n = g_restart_note;
+        g_restart_note = NULL;
+        char b[160];
+        snprintf(b, sizeof b, "%s", n ? n : "boots your default ui. hold vol-up at power-on for the other one.");
+        if (n) for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+        zune_confirm("restart now?", b, "cancel", "restart", boot_confirm_go);
+        return;
+    }
     boot_modal_close();
     g_boot_modal = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(g_boot_modal);
-    lv_obj_set_size(g_boot_modal, 360, 360); lv_obj_center(g_boot_modal);
+    lv_obj_set_size(g_boot_modal, 360, 360);
+    lv_obj_center(g_boot_modal);
     lv_obj_set_style_bg_color(g_boot_modal, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_boot_modal, LV_OPA_70, 0);
     lv_obj_clear_flag(g_boot_modal, LV_OBJ_FLAG_SCROLLABLE);
@@ -624,7 +921,8 @@ static void apply_restart(int v){ (void)v;
     ui_on(g_boot_modal, boot_cancel_cb, LV_EVENT_CLICKED, NULL, "settings.boot_cancel", UI_CORE);  /* tap outside = cancel */
     lv_obj_t *card = lv_obj_create(g_boot_modal);
     lv_obj_remove_style_all(card);
-    lv_obj_set_size(card, 280, 184); lv_obj_center(card);
+    lv_obj_set_size(card, 280, 184);
+    lv_obj_center(card);
     lv_obj_set_style_radius(card, 18, 0);
     lv_obj_set_style_bg_color(card, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
@@ -650,76 +948,97 @@ static void apply_restart(int v){ (void)v;
  * v==0 fully powers the panel backlight DOWN: writing brightness 0 alone leaves the
  * LED driver enabled at its minimum (screen looks black but the backlight glows), so
  * we also toggle bl_power (0 = FB_BLANK_UNBLANK on, 4 = FB_BLANK_POWERDOWN off). */
-void ui_backlight(int v){
-    if(v < 0) v = 0; if(v > 40) v = 40;
-    if(v > 0){                     /* set target level first, then power on (no flash) */
+void ui_backlight(int v) {
+    if (v < 0) v = 0;
+    if (v > 40) v = 40;
+    if (v > 0) {                     /* set target level first, then power on (no flash) */
         FILE *f = fopen("/sys/class/backlight/backlight/brightness", "w");
-        if(f){ fprintf(f, "%d", v); fclose(f); }
+        if (f) {
+            fprintf(f, "%d", v);
+            fclose(f);
+        }
         else  fprintf(stderr, "backlight brightness open failed: %s\n", strerror(errno));
     }
     FILE *p = fopen("/sys/class/backlight/backlight/bl_power", "w");
-    if(p){ fprintf(p, "%d", v ? 0 : 4); fclose(p); }
+    if (p) {
+        fprintf(p, "%d", v ? 0 : 4);
+        fclose(p);
+    }
     else  fprintf(stderr, "backlight bl_power open failed: %s\n", strerror(errno));
 }
-static void apply_brightness(int v){ if(v < 1) v = 1; ui_backlight(v); }
-void settings_apply_startup(void){
+static void apply_brightness(int v) {
+    if (v < 1) v = 1;
+    ui_backlight(v);
+}
+void settings_apply_startup(void) {
     apply_brightness(ui_effective_brightness());
-    { int at = mdb_sysconfig_auto_time();              /* mirror the player's switch (it owns the value) */
-      if(at >= 0 && at != simple_cfg_get_int("auto_time", 1)) simple_cfg_set_int("auto_time", at); }
-    { int ac = mdb_artist_class_type();                 /* the player's Artist / Album Artist grouping (it owns it) */
-      if(ac >= 0 && ac != simple_cfg_get_int("artist_class", 0)) simple_cfg_set_int("artist_class", ac);
-      mdb_set_artist_mode(ac == 1); }                   /* unknown -> by artist, as the player's queue can't be matched */
-    { int fj = mdb_sysconfig_folder_jump();             /* the player's Play Through Folders switch (it owns it) */
-      if(fj >= 0 && fj != simple_cfg_get_int("folder_jump", 0)) simple_cfg_set_int("folder_jump", fj); }
+    {
+        int at = mdb_sysconfig_auto_time();              /* mirror the player's switch (it owns the value) */
+      if (at >= 0 && at != simple_cfg_get_int("auto_time", 1)) simple_cfg_set_int("auto_time", at);
+  }
+    {
+        int ac = mdb_artist_class_type();                 /* the player's Artist / Album Artist grouping (it owns it) */
+      if (ac >= 0 && ac != simple_cfg_get_int("artist_class", 0)) simple_cfg_set_int("artist_class", ac);
+      mdb_set_artist_mode(ac == 1);
+  }                   /* unknown -> by artist, as the player's queue can't be matched */
+    {
+        int fj = mdb_sysconfig_folder_jump();             /* the player's Play Through Folders switch (it owns it) */
+      if (fj >= 0 && fj != simple_cfg_get_int("folder_jump", 0)) simple_cfg_set_int("folder_jump", fj);
+  }
     power_startup_mirror();        /* the player's own Idle poweroff / Charging optimization values */
     controls_startup_mirror();     /* the player's Screen rotation and volume-key actions */
     simple_cfg_set_int("sleep_idx", 0);   /* never auto-arm a sleep timer across reboots */
     apply_boot_default(simple_cfg_get_int("boot_default", 0));  /* keep the boot-hook flag in sync */
     /* Supply fork defaults only for absent preferences; upstream and user choices survive. */
     cfg_begin();
-    if(!simple_cfg_get_int("np_poster_v1", 0)){          /* this fork's Now Playing is the Poster style, once */
-        if(simple_cfg_get_int("np_style", -1)<0) simple_cfg_set_int("np_style", 2);
+    if (!simple_cfg_get_int("np_poster_v1", 0)) {          /* this fork's Now Playing is the Poster style, once */
+        if (simple_cfg_get_int("np_style", -1) < 0) simple_cfg_set_int("np_style", 2);
         simple_cfg_set_int("np_poster_v1", 1);
     }
-    if(!simple_cfg_get_int("saver_ring_v1", 0)){             /* the Dim Ring clock becomes the screensaver once */
-        if(simple_cfg_get_int("saver_style", -1)<0) simple_cfg_set_int("saver_style", 5);
+    if (!simple_cfg_get_int("saver_ring_v1", 0)) {             /* the Dim Ring clock becomes the screensaver once */
+        if (simple_cfg_get_int("saver_style", -1) < 0) simple_cfg_set_int("saver_style", 5);
         simple_cfg_set_int("saver_ring_v1", 1);
     }
-    if(!simple_cfg_get_int("accent_red_v1", 0)){
-        if(simple_cfg_get_int("accent_mode", -1)<0) simple_cfg_set_int("accent_mode", 1);
-        if(simple_cfg_get_int("accent_color", -1)<0) simple_cfg_set_int("accent_color", UI_RED);
+    if (!simple_cfg_get_int("accent_red_v1", 0)) {
+        if (simple_cfg_get_int("accent_mode", -1) < 0) simple_cfg_set_int("accent_mode", 1);
+        if (simple_cfg_get_int("accent_color", -1) < 0) simple_cfg_set_int("accent_color", UI_RED);
         simple_cfg_set_int("accent_red_v1", 1);
     }
-    if(cfg_commit()) fprintf(stderr,"settings: fork defaults save failed\n");
+    if (cfg_commit()) fprintf(stderr, "settings: fork defaults save failed\n");
     ui_set_accent_config(simple_cfg_get_int("accent_mode", 1), simple_cfg_get_int("accent_color", UI_RED));
     apply_artcache(simple_cfg_get_int("artcache", 0));          /* prewarm off by default */
 }
 
 /* shared brightness API (used by Quick Settings too) - persists the value */
-void ui_set_brightness(int v){
-    if(v < 1) v = 1; if(v > 40) v = 40;
+void ui_set_brightness(int v) {
+    if (v < 1) v = 1;
+    if (v > 40) v = 40;
     apply_brightness(v);
     simple_cfg_set_int("brightness", v);
 }
-int ui_get_brightness(void){
+int ui_get_brightness(void) {
     int v = simple_cfg_get_int("brightness", 16);
     return v < 1 ? 16 : v;   /* never 0/negative: wake paths pass this to ui_backlight,
                               * and 0 would power the panel DOWN while logically awake */
 }
 /* the level the screen actually runs at: full in Outdoor mode, else the user's. The user's own level stays saved
  * and comes back when Outdoor mode is turned off. */
-int ui_effective_brightness(void){ return theme_outdoor() ? 40 : ui_get_brightness(); }
-static void apply_brightness_row(int v){ if(!theme_outdoor()) apply_brightness(v); }   /* Outdoor holds full */
+int ui_effective_brightness(void) {
+    return theme_outdoor() ? 40 : ui_get_brightness();
+}
+static void apply_brightness_row(int v) {
+    if (!theme_outdoor()) apply_brightness(v);
+}   /* Outdoor holds full */
 
 static const char *const OPT_MODE[] = { "Sequential", "Shuffle", "Repeat One", "Repeat All", "Single" };
 /* 0..10 = built-in presets; 11..20 = the ten user PEQ slots (USER1..USER10), edited in Custom EQ.
  * Index here maps 1:1 to STYLE_PRESET, so the cycler value is exactly what ui_apply_eq() selects. */
-static const char *const OPT_EQ[]   = { "Off","Jazz","Rock","R&B","Hip-Hop","Pop","Dance","Classical","Retro","Sibilance 1","Sibilance 2",
-                                        "USER1","USER2","USER3","USER4","USER5","USER6","USER7","USER8","USER9","USER10" };
-static const char *const OPT_SLEEP[] = { "Off","15 min","30 min","45 min","60 min","90 min" };
-static const char *const OPT_SLEEP_ACT[] = { "Pause","Shut down" };
-static const char *const OPT_IDLE_OFF[POWER_IDLE_N] = { "Off","5 min","10 min","30 min","60 min","90 min","120 min" };
-static const char *const OPT_POWER[] = { "Off","30 sec","1 min","2 min","5 min" };  /* idx->TMAP secs in main.c */
+static const char *const OPT_EQ[]   = { "Off", "Jazz", "Rock", "R&B", "Hip-Hop", "Pop", "Dance", "Classical", "Retro", "Sibilance 1", "Sibilance 2",
+                                        "USER1", "USER2", "USER3", "USER4", "USER5", "USER6", "USER7", "USER8", "USER9", "USER10" };
+static const char *const OPT_SLEEP[] = { "Off", "15 min", "30 min", "45 min", "60 min", "90 min" };
+static const char *const OPT_SLEEP_ACT[] = { "Pause", "Shut down" };
+static const char *const OPT_IDLE_OFF[POWER_IDLE_N] = { "Off", "5 min", "10 min", "30 min", "60 min", "90 min", "120 min" };
+static const char *const OPT_POWER[] = { "Off", "30 sec", "1 min", "2 min", "5 min" };  /* idx->TMAP secs in main.c */
 static const char *const OPT_NPSTYLE[] = { "Cover", "Vinyl", "Poster", "Ring" };
 static const char *const OPT_APPEARANCE[] = { "Dark", "Light", "Auto" };
 static const char *const OPT_BACKLIGHT[] = { "White", "Grey", "Amber" };
@@ -731,11 +1050,16 @@ static const char *const OPT_ZLOCK[] = { "Album Art", "Clock Only" };           
 static const char *const OPT_ZLOCK_D[] = { "The cover, time and song while music plays.", "Always the big clock." };
 static const char *const OPT_ZTINT[] = { "White", "All Accent", "Minutes", "Colon", "Hours" };
 static const char *const OPT_BOOTDEF[] = { "diskOS", "Stock" };
-static const char *const OPT_ARTCACHE[] = { "Covers only","When Idle","Idle & Charging" };
+static const char *const OPT_ARTCACHE[] = { "Covers only", "When Idle", "Idle & Charging" };
 
 /* Public EQ preset name lookup (Quick Settings drawer toast, etc.); mirrors OPT_EQ indexing 0..20. */
-const char *ui_eq_name(int i){
- if(i>=11&&i<=20){char key[24];snprintf(key,sizeof key,"eq_name%d",i);const char*name=simple_cfg_get_str(key,NULL);if(name&&*name)return name;}
+const char *ui_eq_name(int i) {
+ if (i >= 11 && i <= 20) {
+     char key[24];
+     snprintf(key, sizeof key, "eq_name%d", i);
+     const char *name = simple_cfg_get_str(key, NULL);
+     if (name && *name) return name;
+ }
  return (i >= 0 && i < 21) ? OPT_EQ[i] : "Off";
 }
 /* audio cluster cyclers - all use min=-1 so the value can be "System default" (unmanaged) */
@@ -745,7 +1069,7 @@ static const char *const OPT_BTAPTX[] = { "Off", "On" };
 static const char *const OPT_BTWQ[] = { "Off", "On" };
 static const char *const OPT_REPLAYGAIN[] = { "Off", "Track", "Album" };
 static const char *const OPT_GAIN[]   = { "Low", "High" };
-static const char *const OPT_DFILTER[]= { "Fast LL","Slow LL","Slow PC","Fast PC","NOS","Wideband" };
+static const char *const OPT_DFILTER[] = { "Fast LL", "Slow LL", "Slow PC", "Fast PC", "NOS", "Wideband" };
 static const char *const OPT_MEMORY[] = { "Off", "Position", "Song" };
 static const char *const OPT_ARTISTCLASS[] = { "By Artist", "By Album Artist" };
 static const char *const OPT_ROTATION[] = { "Normal", "Turn 90", "Turn 180", "Turn 270" };   /* stock values 0..3 */
@@ -770,312 +1094,315 @@ static const char *const D_NPSTYLE[] = {
     "Full-cover Poster with the existing immersive record and lyrics view.",
 };
 
-static void apply_battery(int v){ (void)v; screen_show(SCR_USAGE); }
+static void apply_battery(int v) {
+    (void)v;
+    screen_show(SCR_USAGE);
+}
 
 static void apply_shared_navigation(int v);
 static const setting_t TABLE[] = {
-    {"Display","Navigation",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_shared_navigation,0,"Shared navigation preferences",NULL},
-    {"Bluetooth","Devices",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_bluetooth_connection,0,"",NULL},
-    {"Battery & power","Sleep timer",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_sleep_settings,0,"",NULL},
-    {"Theme settings","Navigation",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_theme_navigation,0,"",NULL},
-    {"Display","Library appearance",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_library_appearance,0,"",NULL},
-    {"Display","Theme settings",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_theme_settings,0,"",NULL},
-    {"Battery & power","Details",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_battery,0,"Charge level and recorded listening/screen usage.",NULL},
-    {"Music screen","Zune",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_grp_zune,0,"Set the main icon and its double-tap and hold actions.",NULL},
-    {"Zune","Main icon",ST_CHOICE,"zune_main",0,0,0,zune_main_names,ZMAIN_COUNT,NULL,apply_zune_main,ZMAIN_UPNEXT,"Tap the edge icon on the main menu.",NULL},
-    {"Zune","Main icon double-tap",ST_CHOICE,"zune_double",0,0,0,zune_main_names,ZMAIN_COUNT,NULL,NULL,ZMAIN_SEARCH,"Double-tap the main icon for this shortcut.",NULL},
-    {"Zune","Main icon hold",ST_CHOICE,"zune_hold",0,0,0,zune_main_names,ZMAIN_COUNT,NULL,NULL,ZMAIN_MUSIC,"Hold the main icon for this shortcut.",NULL},
-    {"Controls","Menu hold",ST_CYCLER,"zune_nav_hold",0,0,0,OPT_NAV_ACTION,DISCO_NAV_COUNT,NULL,NULL,DISCO_NAV_MUSIC,"Hold a row on the Zune main menu. Shuffle! starts the whole library.",NULL},
-    { "Playback", "Library seek", ST_CYCLER,"library_seeking",0,0,0,OPT_LIBRARY_SEEK,2,NULL,NULL,0,
-      "A-Z keys use the letter grid. A-Z wheel: hold the scrollbar letter, turn around the screen, then tap the centre to jump. After release, 1 second without touching also jumps. Disc Shelf always uses the keys.",NULL },
-    { "Playback", "Play Mode",   ST_CYCLER, "work_mode", 0,0,0, OPT_MODE, 5, NULL, apply_mode, 0,
+    {"Display", "Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shared_navigation, 0, "Shared navigation preferences", NULL},
+    {"Bluetooth", "Devices", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, "", NULL},
+    {"Battery & power", "Sleep timer", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_sleep_settings, 0, "", NULL},
+    {"Theme settings", "Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_navigation, 0, "", NULL},
+    {"Display", "Library appearance", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_library_appearance, 0, "", NULL},
+    {"Display", "Theme settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_settings, 0, "", NULL},
+    {"Battery & power", "Details", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_battery, 0, "Charge level and recorded listening/screen usage.", NULL},
+    {"Music screen", "Zune", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_zune, 0, "Set the main icon and its double-tap and hold actions.", NULL},
+    {"Zune", "Main icon", ST_CHOICE, "zune_main", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, apply_zune_main, ZMAIN_UPNEXT, "Tap the edge icon on the main menu.", NULL},
+    {"Zune", "Main icon double-tap", ST_CHOICE, "zune_double", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_SEARCH, "Double-tap the main icon for this shortcut.", NULL},
+    {"Zune", "Main icon hold", ST_CHOICE, "zune_hold", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_MUSIC, "Hold the main icon for this shortcut.", NULL},
+    {"Controls", "Menu hold", ST_CYCLER, "zune_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold a row on the Zune main menu. Shuffle! starts the whole library.", NULL},
+    { "Playback", "Library seek", ST_CYCLER, "library_seeking", 0, 0, 0, OPT_LIBRARY_SEEK, 2, NULL, NULL, 0,
+      "A-Z keys use the letter grid. A-Z wheel: hold the scrollbar letter, turn around the screen, then tap the centre to jump. After release, 1 second without touching also jumps. Disc Shelf always uses the keys.", NULL },
+    { "Playback", "Play Mode",   ST_CYCLER, "work_mode", 0, 0, 0, OPT_MODE, 5, NULL, apply_mode, 0,
       "How the player advances through tracks.", D_MODE },
-    { "Playback", "Up Next", ST_TOGGLE, "up_next", 0,1,0, NULL,0, NULL, apply_upnext, 0,
+    { "Playback", "Up Next", ST_TOGGLE, "up_next", 0, 1, 0, NULL, 0, NULL, apply_upnext, 0,
       "Up Next sits beside Home favourites. Hold Queue for Up Next; tap for the editable queue.", NULL },
-    { "Playback", "Auto-tag",    ST_CYCLER, "autotag", 0,0,0, OPT_AUTOTAG, 2, NULL, apply_autotag, 0,
+    { "Playback", "Auto-tag",    ST_CYCLER, "autotag", 0, 0, 0, OPT_AUTOTAG, 2, NULL, apply_autotag, 0,
       "After 10 s on Wi-Fi, add missing art and synced lyrics to tags. Retry failures on later plays, at most daily.", NULL },
-    { "Playback", "Equalizer",    ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_eq_custom, 0,
+    { "Playback", "Equalizer",    ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_eq_custom, 0,
       "Choose an EQ preset, toggle EQ, or edit and rename user profiles. Editing requires verified firmware support.", NULL },
-    { "Audio", "DSD Output",  ST_READONLY, NULL, 0,0,0, NULL,0, "Player-managed", NULL, 0,
+    { "Audio", "DSD Output",  ST_READONLY, NULL, 0, 0, 0, NULL, 0, "Player-managed", NULL, 0,
       "Disco has no verified DSD output selector. DSD handling remains with the stock player; this information row sends no command.", NULL },
-    { "Playback", "Resume Playback", ST_CYCLER, "memory_play", 0,0,0, OPT_MEMORY, 3, NULL, apply_memory, 0,
+    { "Playback", "Resume Playback", ST_CYCLER, "memory_play", 0, 0, 0, OPT_MEMORY, 3, NULL, apply_memory, 0,
       "On startup: Off starts fresh; Position resumes the spot; Song resumes the track.", NULL },
-    { "Playback", "Artists",     ST_CYCLER, "artist_class", 0,0,0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
+    { "Playback", "Artists",     ST_CYCLER, "artist_class", 0, 0, 0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
       "Group Artists by song artist or album artist, matching the stock player.", NULL },
-    { "Playback", "SongSphere", ST_TOGGLE, "songsphere", 0,1,1, NULL, 0, NULL, NULL, 1,
+    { "Playback", "SongSphere", ST_TOGGLE, "songsphere", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Assign moods to albums, artists or songs. Off hides SongSphere and Mood actions.", NULL },
-    { "Playback", "Play Through Folders", ST_TOGGLE, "folder_jump", 0,1,1, NULL, 0, NULL, apply_folder_jump, 0,
+    { "Playback", "Play Through Folders", ST_TOGGLE, "folder_jump", 0, 1, 1, NULL, 0, NULL, apply_folder_jump, 0,
       "Continue to the next album, artist, genre or folder. Works in Sequential, Shuffle and Loop All.", NULL },
     /* Audio/DAC cluster - cyclers with min=-1 so they can read "System default" (unmanaged):
      * until you pick a value diskOS sends nothing + the player keeps its own setting. */
-    { "Audio",    "Working Mode", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_workmode, 0,
+    { "Audio",    "Working Mode", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_workmode, 0,
       "Switch the audio source: local playback, USB DAC, Bluetooth receiving, or USB storage.", NULL },
-    { "Audio",    "Gain",        ST_CYCLER, "audio_gain",   0,0,0, OPT_GAIN, 2, NULL, apply_gain, 0,
+    { "Audio",    "Gain",        ST_CYCLER, "audio_gain",   0, 0, 0, OPT_GAIN, 2, NULL, apply_gain, 0,
       "Headphone output gain. High drives demanding headphones louder.", NULL },
-    { "Audio",    "DAC Filter",  ST_CYCLER, "audio_filter", 0,0,0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
+    { "Audio",    "DAC Filter",  ST_CYCLER, "audio_filter", 0, 0, 0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
       "CS43131 digital filter roll-off. A subtle tone/transient tradeoff.", NULL },
-    { "Audio",    "ReplayGain",  ST_CYCLER, "replay_gain",  0,0,0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
+    { "Audio",    "ReplayGain",  ST_CYCLER, "replay_gain",  0, 0, 0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
       "Match loudness by track, or by album while preserving relative track levels.", NULL },
-    { "Audio",    "DRE",         ST_CYCLER, "audio_dre",    0,0,0, OPT_DRE, 2, NULL, apply_dre, 1,
+    { "Audio",    "DRE",         ST_CYCLER, "audio_dre",    0, 0, 0, OPT_DRE, 2, NULL, apply_dre, 1,
       "Dynamic Range Enhancement (CS43131) for quieter listening.", NULL },
-    { "Audio",    "Gapless",     ST_CYCLER, "gapless",      0,0,0, OPT_DRE, 2, NULL, apply_gapless, 0,
+    { "Audio",    "Gapless",     ST_CYCLER, "gapless",      0, 0, 0, OPT_DRE, 2, NULL, apply_gapless, 0,
       "Play tracks with no silent gap between them.", NULL },
-    { "Audio",    "Max Volume",  ST_SLIDER, "max_vol",      10,120,5, NULL,0, NULL, apply_maxvol, 120,
+    { "Audio",    "Max Volume",  ST_SLIDER, "max_vol",      10, 120, 5, NULL, 0, NULL, apply_maxvol, 120,
       "Cap the maximum volume level (protects your ears / headphones).", NULL },
-    { "Audio",    "Balance",     ST_SLIDER, "balance",      -10,10,1, NULL,0, NULL, apply_balance, 0,
+    { "Audio",    "Balance",     ST_SLIDER, "balance",      -10, 10, 1, NULL, 0, NULL, apply_balance, 0,
       "Left/right channel balance. 0 = centred; negative = left, positive = right.", NULL },
 #ifdef DISKOS_TEST_OUTPUTS   /* device-unverified: test builds only */
-    { "Audio",    "SPDIF Output", ST_TOGGLE, "spdif",   0,1,1, NULL,0, NULL, apply_spdif, 0,
+    { "Audio",    "SPDIF Output", ST_TOGGLE, "spdif",   0, 1, 1, NULL, 0, NULL, apply_spdif, 0,
       "Use digital SPDIF instead of the internal DAC. Switching briefly pauses playback.", NULL },
 #endif
-    {"Music screen","Text",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_grp_musictext,0,"Track font and alignment",NULL},
-    {"Music screen","Information",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_grp_musicinfo,0,"Clock, album and track details",NULL},
-    {"Music screen","Progress",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_grp_musicprogress,0,"Progress colour and shape",NULL},
-    {"Music screen","Immersive",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_grp_immersive,0,"Disc style and lyrics",NULL},
-    { "Display",  "Brightness",  ST_SLIDER, "brightness", 4,40,2, NULL,0, NULL, apply_brightness_row, 16,
+    {"Music screen", "Text", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musictext, 0, "Track font and alignment", NULL},
+    {"Music screen", "Information", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicinfo, 0, "Clock, album and track details", NULL},
+    {"Music screen", "Progress", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicprogress, 0, "Progress colour and shape", NULL},
+    {"Music screen", "Immersive", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_immersive, 0, "Disc style and lyrics", NULL},
+    { "Display",  "Brightness",  ST_SLIDER, "brightness", 4, 40, 2, NULL, 0, NULL, apply_brightness_row, 16,
       "Screen backlight level. While Outdoor Mode is on the screen stays at full brightness.", NULL },
-    { "Display", "Theme", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_themecolours, 0,
+    { "Display", "Theme", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_themecolours, 0,
       "Theme, appearance, automatic switching, Outdoor Mode and accent colour.", NULL },
-    { "Display", "QS style", ST_CYCLER, "qs_style", 0,0,0, OPT_QSSTYLE, 2, NULL, NULL, 0,
+    { "Display", "QS style", ST_CYCLER, "qs_style", 0, 0, 0, OPT_QSSTYLE, 2, NULL, NULL, 0,
       "Pulling down from the top: Classic opens Quick settings. Shade shows what's playing first; pull again for Quick settings.", NULL },
-    {"Display","Null Options",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_null_options,0,"Null theme settings",NULL},
-    {"Null Options","Menu items",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_null_menu,0,"Choose and reorder destinations and installed apps",NULL},
-    {"Null Options","Quick settings",ST_ACTION,NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_null_qs,0,"Choose up to eight quick items and arrange their order",NULL},
-    {"Null Options","Palette",ST_CYCLER,"null_palette",0,0,2,OPT_NULLPAL,3,NULL,apply_null_reload,0,"Cyan/yellow, red/lime or Matrix white/green on black",NULL},
-    {"Null Options","Background",ST_CYCLER,"null_music_background",0,0,2,OPT_NULLBG,3,NULL,apply_null_live,0,"Black, dark cover or cached20x20 pixel cover",NULL},
-    {"Null Options","Title hold",ST_CYCLER,"null_title_hold",0,0,0,OPT_DHOLD,3,NULL,NULL,0,"Immersive, favourite/unfavourite, or no action when holding track text.",NULL},
-    {"Null Options","Controls",ST_CYCLER,"null_controls",0,0,2,OPT_DCTRL,3,NULL,apply_null_live,0,"Buttons, autofade or gestures",NULL},
-    {"Null Options","QS layout",ST_CYCLER,"null_qs_layout",0,0,1,OPT_NULLQS,2,NULL,apply_null_qs_layout,0,"Text labels or a grid of icons. Tap, hold and active colours stay the same.",NULL},
-    {"Null Options","Fonts",ST_CYCLER,"null_music_fonts",0,0,3,OPT_NULLFONTS,4,NULL,apply_null_reload,0,"Original, Jersey, Handjet or Matrix. Matrix pairs dot titles with terminal text.",NULL},
-    {"Null Options","Text",ST_CYCLER,"null_text_align",0,0,1,OPT_NULLTEXT,2,NULL,apply_null_live,0,"Align only Music title, artist, album and time",NULL},
-    {"Null Options","Show Clock",ST_TOGGLE,"null_clock",0,1,1,NULL,0,NULL,apply_null_live,1,"Clock and Wi-Fi, Bluetooth and battery icons. Hold the top strip to show or hide them.",NULL},
-    {"Null Options","Album",ST_TOGGLE,"null_music_album",0,1,1,NULL,0,NULL,apply_null_live,1,"Show album on Music",NULL},
-    {"Null Options","Track number",ST_TOGGLE,"null_trackno",0,1,1,NULL,0,NULL,NULL,0,"Prefix the Music title with its tag track number.",NULL},
-    {"Null Options","Close nav bar",ST_CYCLER,"null_autohide",0,0,3,OPT_NULLAUTO,4,NULL,apply_null_live,2,"Navigation drawer timeout",NULL},
-    {"Null Options","Side",ST_CYCLER,"null_side",0,0,1,OPT_DSIDE,2,NULL,apply_null_live,0,"Navigation opener handedness",NULL},
-    {"Null Options","Scroll",ST_CYCLER,"null_scroll",0,0,0,OPT_DSCROLL,4,NULL,NULL,0,"Classic curves; Straight stays flat; Disco swings rows. Saved separately for Null.",NULL},
-    {"Null Options","Double tap",ST_CYCLER,"null_nav_double",0,0,0,OPT_NAV_ACTION,DISCO_NAV_COUNT,NULL,NULL,DISCO_NAV_SEARCH,"Double-tap the centre of the open menu handle. Dragging still scrolls.",NULL},
-    {"Null Options","Handle hold",ST_CYCLER,"null_nav_hold",0,0,0,OPT_NAV_ACTION,DISCO_NAV_COUNT,NULL,NULL,DISCO_NAV_MUSIC,"Hold the centre of the open menu handle. Its ends retain continuous scroll.",NULL},
-    {"Null Options","Arrow colours",ST_TOGGLE,"null_drawer_state_colours",0,1,1,NULL,0,NULL,apply_null_live,1,"Closed blue/red; open yellow/lime",NULL},
-    { "Display",  "Disco Options", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_disco_options, 0,
+    {"Display", "Null Options", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_null_options, 0, "Null theme settings", NULL},
+    {"Null Options", "Menu items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_null_menu, 0, "Choose and reorder destinations and installed apps", NULL},
+    {"Null Options", "Quick settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_null_qs, 0, "Choose up to eight quick items and arrange their order", NULL},
+    {"Null Options", "Palette", ST_CYCLER, "null_palette", 0, 0, 2, OPT_NULLPAL, 3, NULL, apply_null_reload, 0, "Cyan/yellow, red/lime or Matrix white/green on black", NULL},
+    {"Null Options", "Background", ST_CYCLER, "null_music_background", 0, 0, 2, OPT_NULLBG, 3, NULL, apply_null_live, 0, "Black, dark cover or cached20x20 pixel cover", NULL},
+    {"Null Options", "Title hold", ST_CYCLER, "null_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, NULL, 0, "Immersive, favourite/unfavourite, or no action when holding track text.", NULL},
+    {"Null Options", "Controls", ST_CYCLER, "null_controls", 0, 0, 2, OPT_DCTRL, 3, NULL, apply_null_live, 0, "Buttons, autofade or gestures", NULL},
+    {"Null Options", "QS layout", ST_CYCLER, "null_qs_layout", 0, 0, 1, OPT_NULLQS, 2, NULL, apply_null_qs_layout, 0, "Text labels or a grid of icons. Tap, hold and active colours stay the same.", NULL},
+    {"Null Options", "Fonts", ST_CYCLER, "null_music_fonts", 0, 0, 3, OPT_NULLFONTS, 4, NULL, apply_null_reload, 0, "Original, Jersey, Handjet or Matrix. Matrix pairs dot titles with terminal text.", NULL},
+    {"Null Options", "Text", ST_CYCLER, "null_text_align", 0, 0, 1, OPT_NULLTEXT, 2, NULL, apply_null_live, 0, "Align only Music title, artist, album and time", NULL},
+    {"Null Options", "Show Clock", ST_TOGGLE, "null_clock", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Clock and Wi-Fi, Bluetooth and battery icons. Hold the top strip to show or hide them.", NULL},
+    {"Null Options", "Album", ST_TOGGLE, "null_music_album", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Show album on Music", NULL},
+    {"Null Options", "Track number", ST_TOGGLE, "null_trackno", 0, 1, 1, NULL, 0, NULL, NULL, 0, "Prefix the Music title with its tag track number.", NULL},
+    {"Null Options", "Close nav bar", ST_CYCLER, "null_autohide", 0, 0, 3, OPT_NULLAUTO, 4, NULL, apply_null_live, 2, "Navigation drawer timeout", NULL},
+    {"Null Options", "Side", ST_CYCLER, "null_side", 0, 0, 1, OPT_DSIDE, 2, NULL, apply_null_live, 0, "Navigation opener handedness", NULL},
+    {"Null Options", "Scroll", ST_CYCLER, "null_scroll", 0, 0, 0, OPT_DSCROLL, 4, NULL, NULL, 0, "Classic curves; Straight stays flat; Disco swings rows. Saved separately for Null.", NULL},
+    {"Null Options", "Double tap", ST_CYCLER, "null_nav_double", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH, "Double-tap the centre of the open menu handle. Dragging still scrolls.", NULL},
+    {"Null Options", "Handle hold", ST_CYCLER, "null_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold the centre of the open menu handle. Its ends retain continuous scroll.", NULL},
+    {"Null Options", "Arrow colours", ST_TOGGLE, "null_drawer_state_colours", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Closed blue/red; open yellow/lime", NULL},
+    { "Display",  "Disco Options", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_options, 0,
       "Disco menu, Music layout, quick settings, clock and colours.", NULL },
-    { "Display", "Text & Layout", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_textlayout, 0,
+    { "Display", "Text & Layout", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_textlayout, 0,
       "Text size, rotation, clock, track numbers, animations and back-swipe distance.", NULL },
-    { "Display", "Standby", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_screenstandby, 0,
+    { "Display", "Standby", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_screenstandby, 0,
       "What the screen does when you leave it: screensaver and when the screen switches off.", NULL },
-    { "Display", "Online & Extras", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_onlineextras, 0,
+    { "Display", "Online & Extras", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_onlineextras, 0,
       "Online album art and lyrics, the art cache, weather on Home, Shortcuts and the album view.", NULL },
-    { "Theme Colours",  "Theme",       ST_CHOICE, "theme_preset", 0,0,0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DISCO,
+    { "Theme Colours",  "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DISCO,
       "Choose the UI theme. Restarts the screen; music continues.", NULL },
-    { "Display", "Backlight", ST_CYCLER, "classic_backlight", 0,0,0, OPT_BACKLIGHT, 3, NULL, apply_backlight, 0,
+    { "Display", "Backlight", ST_CYCLER, "classic_backlight", 0, 0, 0, OPT_BACKLIGHT, 3, NULL, apply_backlight, 0,
       "Graphite: the LCD backlight colour in Light. Dark is always ink on black.", NULL },
-    { "Display", "Spectrum bars", ST_TOGGLE, "classic_bars", 0,1,1, NULL, 0, NULL, apply_classic_bars, 1,
+    { "Display", "Spectrum bars", ST_TOGGLE, "classic_bars", 0, 1, 1, NULL, 0, NULL, apply_classic_bars, 1,
       "Graphite: decorative bars on Now Playing. Off shows the track's format instead.", NULL },
-    { "Theme Colours",  "Appearance",  ST_CYCLER, "theme_variant", 0,0,0, OPT_APPEARANCE, 3, NULL, apply_appearance, 0,
+    { "Theme Colours",  "Appearance",  ST_CYCLER, "theme_variant", 0, 0, 0, OPT_APPEARANCE, 3, NULL, apply_appearance, 0,
       "For themes supporting light and dark appearances only. Auto uses Dark from 7pm to 7am and Light from 7am to 7pm, using the device clock. Automatic changes apply when the screen is off. Outdoor mode keeps Light on.", NULL },
-    { "Theme Colours",  "Outdoor Mode", ST_TOGGLE, "outdoor",  0,1,1, NULL, 0, NULL, apply_outdoor, 0,
+    { "Theme Colours",  "Outdoor Mode", ST_TOGGLE, "outdoor",  0, 1, 1, NULL, 0, NULL, apply_outdoor, 0,
       "Light UI at full brightness for sunlight; uses more battery. Off restores your brightness.", NULL },
-    { "Theme Colours",  "Accent Colour", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_open_colorpick, 0,
+    { "Theme Colours",  "Accent Colour", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_colorpick, 0,
       "Now Playing accent: derived from album art, or any fixed colour you pick. Squash can also keep its own orange.", NULL },
-    { "Text & Layout", "Quick items", ST_ACTION, NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_disco_qs_items,0,
-      "Choose and reorder quick actions, including playback mode.",NULL },
-    { "Text & Layout",  "Font Size",   ST_CYCLER, "font_size", 0,0,0, OPT_FONTSIZE, 3, NULL, apply_font_size, 1,
+    { "Text & Layout", "Quick items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_qs_items, 0,
+      "Choose and reorder quick actions, including playback mode.", NULL },
+    { "Text & Layout",  "Font Size",   ST_CYCLER, "font_size", 0, 0, 0, OPT_FONTSIZE, 3, NULL, apply_font_size, 1,
       "Small, Medium or Large list/body text; titles and clocks stay fixed. Restarts the UI; music continues.", NULL },
-    { "Text & Layout",  "Screen Rotation", ST_CYCLER, CTL_CFG_ROT, 0,0,0, OPT_ROTATION, CTL_ROT_N, NULL, apply_screen_rot, 0,
+    { "Text & Layout",  "Screen Rotation", ST_CYCLER, CTL_CFG_ROT, 0, 0, 0, OPT_ROTATION, CTL_ROT_N, NULL, apply_screen_rot, 0,
       "Rotate display and touch clockwise: 0, 90, 180 or 270 degrees. Saved by the player.", NULL },
-    { "Text & Layout",  "24-Hour Time", ST_TOGGLE, "time_24h",  0,1,1, NULL, 0, NULL, apply_time, 1,
+    { "Text & Layout",  "24-Hour Time", ST_TOGGLE, "time_24h",  0, 1, 1, NULL, 0, NULL, apply_time, 1,
       "Use a 24-hour clock instead of AM/PM.", NULL },
-    { "Text & Layout",  "Track Numbers", ST_TOGGLE, "track_numbers", 0,1,1, NULL, 0, NULL, apply_track_numbers, 0,
+    { "Text & Layout",  "Track Numbers", ST_TOGGLE, "track_numbers", 0, 1, 1, NULL, 0, NULL, apply_track_numbers, 0,
       "Show each song's track number in album lists.", NULL },
-    { "Text & Layout",  "Animations",  ST_TOGGLE, "anim",      0,1,1, NULL, 0, NULL, apply_anim, 1,
+    { "Text & Layout",  "Animations",  ST_TOGGLE, "anim",      0, 1, 1, NULL, 0, NULL, apply_anim, 1,
       "Slide animations between screens.", NULL },
-    { "Text & Layout", "Progressive lyrics", ST_TOGGLE, "lyrics_progressive", 0,1,1, NULL,0,NULL,apply_imm,1,
+    { "Text & Layout", "Progressive lyrics", ST_TOGGLE, "lyrics_progressive", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
       "Smooth line movement and word highlights in Lyrics and Immersive. Exact word timestamps take priority; Estimate word timing can fill in line-only lyrics. Off highlights whole lines. Tap a timed line to seek in either mode.", NULL },
-    { "Text & Layout", "Estimate word timing", ST_TOGGLE, "lyrics_estimate_words", 0,1,1, NULL,0,NULL,apply_imm,1,
+    { "Text & Layout", "Estimate word timing", ST_TOGGLE, "lyrics_estimate_words", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
       "Approximate word highlights between line timestamps in Lyrics and Immersive. May differ from the singer. Requires Progressive lyrics; exact Enhanced LRC word timestamps always take priority. Off uses exact word timing only.", NULL },
-    { "Text & Layout",  "Back-swipe",  ST_SLIDER, "swipe_thresh", 30,120,5, NULL,0, NULL, apply_swipe, 60,
+    { "Text & Layout",  "Back-swipe",  ST_SLIDER, "swipe_thresh", 30, 120, 5, NULL, 0, NULL, apply_swipe, 60,
       "Swipe distance needed to go back. Lower is more sensitive.", NULL },
-    { "Text & Layout",  "Now Playing", ST_CYCLER, "np_style",   0,0,0, OPT_NPSTYLE, 4, NULL, apply_np_style, 0,
+    { "Text & Layout",  "Now Playing", ST_CYCLER, "np_style",   0, 0, 0, OPT_NPSTYLE, 4, NULL, apply_np_style, 0,
       "Album art style on the Now Playing screen.", D_NPSTYLE },
-    { "Text & Layout",  "Immersive", ST_CYCLER, "imm_style", 0,0,0, OPT_DIMM, 3, NULL, apply_imm, 0,
+    { "Text & Layout",  "Immersive", ST_CYCLER, "imm_style", 0, 0, 0, OPT_DIMM, 3, NULL, apply_imm, 0,
       "Vinyl: spinning grooves. CD: spinning disc with a fixed rainbow sheen. Cover: spinning artwork, without a disc overlay.", NULL },
-    { "Text & Layout",  "Immersive Lyrics", ST_TOGGLE, "imm_lyrics", 0,1,1, NULL, 0, NULL, apply_imm, 1,
+    { "Text & Layout",  "Immersive Lyrics", ST_TOGGLE, "imm_lyrics", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
       "Show synced lyrics over a darkened part of Immersive. Off shows artwork only.", NULL },
-    {"Immersive","Circular control",ST_TOGGLE,"imm_scrub",0,1,1,NULL,0,NULL,apply_imm_control,0,"Drag the artwork clockwise or counterclockwise. Tap shows playback controls; swipe from the left edge to go Back.",NULL},
-    {"Immersive","Control action",ST_CYCLER,"imm_scrub_action",0,0,1,OPT_IMM_CONTROL,2,NULL,apply_imm_control,0,"Duration seeks on release and holds lyrics during the drag. Volume adjusts live.",NULL},
-    { "Standby",  "Screensaver", ST_CYCLER, "saver_idx",  0,0,0, OPT_POWER, 5, NULL, NULL, 2,
+    {"Immersive", "Circular control", ST_TOGGLE, "imm_scrub", 0, 1, 1, NULL, 0, NULL, apply_imm_control, 0, "Drag the artwork clockwise or counterclockwise. Tap shows playback controls; swipe from the left edge to go Back.", NULL},
+    {"Immersive", "Control action", ST_CYCLER, "imm_scrub_action", 0, 0, 1, OPT_IMM_CONTROL, 2, NULL, apply_imm_control, 0, "Duration seeks on release and holds lyrics during the drag. Volume adjusts live.", NULL},
+    { "Standby",  "Screensaver", ST_CYCLER, "saver_idx",  0, 0, 0, OPT_POWER, 5, NULL, NULL, 2,
       "Idle time before the clock screensaver appears and the screen dims.", NULL },
-    { "Standby",  "Saver Style", ST_CYCLER, "saver_style", 0,0,0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
+    { "Standby",  "Saver Style", ST_CYCLER, "saver_style", 0, 0, 0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
       "Choose Cover, Analog, Minimal, Digital, Vinyl or Ring screensaver.", NULL },
-    { "Standby",  "Screen Off",  ST_CYCLER, "screenoff_idx", 0,0,0, OPT_POWER, 5, NULL, NULL, 3,
+    { "Standby",  "Screen Off",  ST_CYCLER, "screenoff_idx", 0, 0, 0, OPT_POWER, 5, NULL, NULL, 3,
       "How long after the screensaver the screen turns fully off. With the screensaver Off, how long after the last touch.", NULL },
-    { "Standby",  "Lock on Timeout", ST_TOGGLE, "lock_on_timeout", 0,1,1, NULL, 0, NULL, NULL, 0,
+    { "Standby",  "Lock on Timeout", ST_TOGGLE, "lock_on_timeout", 0, 1, 1, NULL, 0, NULL, NULL, 0,
       "On: when the screen turns off by itself, it locks like the power button. Touches can't wake it; one press does.", NULL },
-    { "Standby",  "Lock Screen", ST_CYCLER, "zlock_src", 0,0,0, OPT_ZLOCK, 2, NULL, NULL, 0,
+    { "Standby",  "Lock Screen", ST_CYCLER, "zlock_src", 0, 0, 0, OPT_ZLOCK, 2, NULL, NULL, 0,
       "What the lock screen shows while music plays.", OPT_ZLOCK_D },
-    { "Standby",  "Clock Accent", ST_CYCLER, "zlock_tint", 0,0,0, OPT_ZTINT, 5, NULL, NULL, 4,
+    { "Standby",  "Clock Accent", ST_CYCLER, "zlock_tint", 0, 0, 0, OPT_ZTINT, 5, NULL, NULL, 4,
       "Which part of the lock-screen clock takes the accent colour.", NULL },
-    { "Online & Extras",  "Online Album Art", ST_TOGGLE, "online_art", 0,1,1, NULL, 0, NULL, apply_online_art, 0,
+    { "Online & Extras",  "Online Album Art", ST_TOGGLE, "online_art", 0, 1, 1, NULL, 0, NULL, apply_online_art, 0,
       "Fetch missing covers over Wi-Fi, once per album. Playback is unaffected.", NULL },
-    { "Online & Extras",  "Online Lyrics", ST_TOGGLE, "online_lyrics", 0,1,1, NULL, 0, NULL, NULL, 1,
+    { "Online & Extras",  "Online Lyrics", ST_TOGGLE, "online_lyrics", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Fetch missing lyrics from lrclib.net over Wi-Fi. Off stops lookups; SD-card and embedded lyrics still work.", NULL },
-    { "Online & Extras",  "Album Art Cache", ST_CYCLER, "artcache", 0,0,0, OPT_ARTCACHE, 3, NULL, apply_artcache, 0,
+    { "Online & Extras",  "Album Art Cache", ST_CYCLER, "artcache", 0, 0, 0, OPT_ARTCACHE, 3, NULL, apply_artcache, 0,
       "Cache decoded covers for faster display. Background work slows down if the player gets hot.", D_ARTCACHE },
-    { "Online & Extras",  "Weather on Home", ST_TOGGLE, "weather_on", 0,1,1, NULL, 0, NULL, apply_weather, 1,
+    { "Online & Extras",  "Weather on Home", ST_TOGGLE, "weather_on", 0, 1, 1, NULL, 0, NULL, apply_weather, 1,
       "Show Home/saver weather; tap for forecasts. Off stops fetching to save battery.", NULL },
-    { "Online & Extras",  "Shortcuts", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_shortcuts, 0,
+    { "Online & Extras",  "Shortcuts", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shortcuts, 0,
       "Choose up to five shortcuts for the panel opened by swiping left from Home.", NULL },
-    { "Online & Extras",  "Album View",  ST_CYCLER, "album_view", 0,0,0, OPT_ALBUMVIEW, 3, NULL, NULL, 0,
+    { "Online & Extras",  "Album View",  ST_CYCLER, "album_view", 0, 0, 0, OPT_ALBUMVIEW, 3, NULL, NULL, 0,
       "Text rows without artwork, a three-column cover wall, or curved Coverflow.", NULL },
-    { "Disco Options", "Disco Menu", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_disco_menu, 0,
+    { "Disco Options", "Disco Menu", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_menu, 0,
       "Add, remove and reorder menu destinations. Music and Settings stay available.", NULL },
-    { "Disco Options", "Quick Settings", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_discoqs,0,
+    { "Disco Options", "Quick Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discoqs, 0,
       "Choose the button style and up to seven quick actions.", NULL },
-    { "Disco Options", "Background", ST_CYCLER, "simple_background",0,0,0,OPT_SIMPLE_BG,3,NULL,apply_simple_background,0,"Plain, blurred art, or cover with a dark/light wash.",NULL },
-    { "Disco Options", "Music Screen", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_musicscreen, 0,
+    { "Disco Options", "Background", ST_CYCLER, "simple_background", 0, 0, 0, OPT_SIMPLE_BG, 3, NULL, apply_simple_background, 0, "Plain, blurred art, or cover with a dark/light wash.", NULL },
+    { "Disco Options", "Music Screen", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicscreen, 0,
       "Music clock, times, track numbers, title position and hold action.", NULL },
-    { "Disco Options", "Colours", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_discocolours, 0,
+    { "Disco Options", "Colours", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discocolours, 0,
       "Rim sheen and the colours of the equalizer, volume and progress, plus the progress shape.", NULL },
-    { "Disco Options", "Layout", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_discolayout, 0,
+    { "Disco Options", "Layout", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discolayout, 0,
       "Which side the navigation circle sits on, and how lists scroll.", NULL },
-    { "Quick Settings", "Style", ST_CYCLER, "disco_qs_style",0,0,1,OPT_QS_STYLE,2,NULL,apply_disco_qs,0,
+    { "Quick Settings", "Style", ST_CYCLER, "disco_qs_style", 0, 0, 1, OPT_QS_STYLE, 2, NULL, apply_disco_qs, 0,
       "List uses rows; Arc uses round buttons with Wi-Fi in the middle. Both keep the music disc.", NULL },
-    { "Quick Settings", "Items", ST_ACTION, NULL,0,0,0,NULL,0,LV_SYMBOL_RIGHT,apply_disco_qs_items,0,
+    { "Quick Settings", "Items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_qs_items, 0,
       "Add, remove and reorder quick actions with the Disco Menu editor.", NULL },
-    { "Clock and info", "Clock and info", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_clockinfo, 0,
+    { "Clock and info", "Clock and info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_clockinfo, 0,
       "Battery percentage and weather beside the clock.", NULL },
-    { "Clock and info", "Battery percentage", ST_TOGGLE, "clock_batt_pct", 0,1,0, NULL,0, NULL, apply_clockinfo, 1,
+    { "Clock and info", "Battery percentage", ST_TOGGLE, "clock_batt_pct", 0, 1, 0, NULL, 0, NULL, apply_clockinfo, 1,
       "Show the battery level as a number (67%) next to the battery icon above the clock.", NULL },
-    { "Clock and info", "Weather", ST_TOGGLE, "clock_weather", 0,1,1, NULL,0, NULL, apply_clockinfo, 1,
+    { "Clock and info", "Weather", ST_TOGGLE, "clock_weather", 0, 1, 1, NULL, 0, NULL, apply_clockinfo, 1,
       "Show the weather under the clock. Off: tapping the clock no longer opens Weather.", NULL },
-    { "Music Screen", "Show Clock", ST_TOGGLE, "disco_clock", 0,1,1, NULL,0, NULL, apply_disco_clock, 1,
+    { "Music Screen", "Show Clock", ST_TOGGLE, "disco_clock", 0, 1, 1, NULL, 0, NULL, apply_disco_clock, 1,
       "Show the clock, weather and temperature over the cover on Music.", NULL },
-    { "Music Screen", "Track Times", ST_TOGGLE, "disco_times", 0,1,1, NULL,0, NULL, apply_disco_times, 1,
+    { "Music Screen", "Track Times", ST_TOGGLE, "disco_times", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
       "Small elapsed and remaining times under the ends of the progress line on Music.", NULL },
-    { "Music Screen", "Playback state", ST_TOGGLE, "simple_play_state", 0,1,1,NULL,0,NULL,apply_disco_times,1,
-      "Show the read-only play/pause indicator beside the D! logo.",NULL },
-    { "Music Screen", "Playback mode", ST_TOGGLE, "simple_play_mode", 0,1,1,NULL,0,NULL,apply_disco_times,1,
-      "Show the read-only playback mode beside the D! logo.",NULL },
-    { "Music Screen", "Number Before Title", ST_TOGGLE, "disco_trackno", 0,1,1, NULL,0, NULL, NULL, 0,
+    { "Music Screen", "Playback state", ST_TOGGLE, "simple_play_state", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
+      "Show the read-only play/pause indicator beside the D! logo.", NULL },
+    { "Music Screen", "Playback mode", ST_TOGGLE, "simple_play_mode", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
+      "Show the read-only playback mode beside the D! logo.", NULL },
+    { "Music Screen", "Number Before Title", ST_TOGGLE, "disco_trackno", 0, 1, 1, NULL, 0, NULL, NULL, 0,
       "Prefix the Music title with its tag track number, e.g. 3. Northern Lights.", NULL },
-    { "Music Screen", "Track Font", ST_CYCLER, "np_font", 0,0,0, OPT_NPFONT, 3, NULL, apply_np_font, 0,
+    { "Music Screen", "Track Font", ST_CYCLER, "np_font", 0, 0, 0, OPT_NPFONT, 3, NULL, apply_np_font, 0,
       "Title/artist font: Original, Inter Semibold or Nunito Bold. Restarts the UI; music continues.", NULL },
-    { "Music Screen", "Title Position", ST_CYCLER, "disco_title_al", 0,0,0, OPT_DTAL, 2, NULL, apply_disco_title, 0,
+    { "Music Screen", "Title Position", ST_CYCLER, "disco_title_al", 0, 0, 0, OPT_DTAL, 2, NULL, apply_disco_title, 0,
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
-    { "Music Screen", "Title Hold", ST_CYCLER, "disco_title_hold", 0,0,0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
+    { "Music Screen", "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
-    { "Music Screen", "Controls", ST_CYCLER, "braun2_controls", 0,0,0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
+    { "Music Screen", "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
-    { "Music Screen", "Layout", ST_CYCLER, "braun2_layout", 0,0,0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
+    { "Music Screen", "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
       "Art left: the artwork beside the text, over a long straight scale. Art on top: the artwork above the text, inside a circular scale along the rim. Drag either scale to scrub.", NULL },
-    { "Music Screen", "Controls", ST_CYCLER, "disco_controls", 0,0,0, OPT_DCTRL, 3, NULL, apply_disco_controls, 0,
+    { "Music Screen", "Controls", ST_CYCLER, "disco_controls", 0, 0, 0, OPT_DCTRL, 3, NULL, apply_disco_controls, 0,
       "Buttons, Auto-fade after 5 s (tap to reveal), or Gestures: double-tap play/pause; swipe right next, left previous.", NULL },
-    { "Disco Colours", "Rim Sheen", ST_TOGGLE, "disco_sheen", 0,1,1, NULL,0, NULL, apply_disco_sheen, 1,
+    { "Disco Colours", "Rim Sheen", ST_TOGGLE, "disco_sheen", 0, 1, 1, NULL, 0, NULL, apply_disco_sheen, 1,
       "The faint CD rainbow around the edge of Music and playlists.", NULL },
-    { "Disco Colours", "Equalizer", ST_CYCLER, "disco_eq", 0,0,0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
+    { "Disco Colours", "Equalizer", ST_CYCLER, "disco_eq", 0, 0, 0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
       "Disco gives bands rainbow colours; Accent uses the cover or chosen colour.", NULL },
-    { "Disco Colours", "Volume", ST_CYCLER, "disco_vol", 0,0,0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
+    { "Disco Colours", "Volume", ST_CYCLER, "disco_vol", 0, 0, 0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
       "Volume arc: Disco rainbow or the cover/chosen accent colour.", NULL },
-    { "Disco Colours", "Progress Bar", ST_CYCLER, "disco_progress", 0,0,0, OPT_DPROG, 3, NULL, apply_disco_progress, 0,
+    { "Disco Colours", "Progress Bar", ST_CYCLER, "disco_progress", 0, 0, 0, OPT_DPROG, 3, NULL, apply_disco_progress, 0,
       "Music progress: Disco rainbow, cover/chosen Accent, or Off. Shape is set in Layout.", NULL },
-    { "Disco Layout", "Progress Shape", ST_CYCLER, "disco_prog_shape", 0,0,0, OPT_DSHAPE, 2, NULL, apply_disco_progress, 0,
+    { "Disco Layout", "Progress Shape", ST_CYCLER, "disco_prog_shape", 0, 0, 0, OPT_DSHAPE, 2, NULL, apply_disco_progress, 0,
       "Linear below the title, or Arc round the rim. Tap or drag either to seek.", NULL },
-    { "Disco Layout", "Side", ST_CYCLER, "disco_side_pick", 0,0,0, OPT_DSIDE, 2, NULL, NULL, 0,
+    { "Disco Layout", "Side", ST_CYCLER, "disco_side_pick", 0, 0, 0, OPT_DSIDE, 2, NULL, NULL, 0,
       "Pick a side, then Apply. The screen restarts; your music keeps playing.", NULL },
-    { "Disco Layout", "Scroll", ST_CYCLER, "disco_scroll", 0,0,0, OPT_DSCROLL, 4, NULL, NULL, 0,
+    { "Disco Layout", "Scroll", ST_CYCLER, "disco_scroll", 0, 0, 0, OPT_DSCROLL, 4, NULL, NULL, 0,
       "Classic follows the rim; Straight keeps rows flat; Disco swings rows round the menu.", NULL },
-    { "Disco Layout", "Double tap", ST_CYCLER, "disco_nav_double", 0,0,0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH,
+    { "Disco Layout", "Double tap", ST_CYCLER, "disco_nav_double", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH,
       "Double-tap the icon in the open navigation circle.", NULL },
-    { "Disco Layout", "Hold", ST_CYCLER, "disco_nav_hold", 0,0,0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC,
+    { "Disco Layout", "Hold", ST_CYCLER, "disco_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC,
       "Hold the icon in the open navigation circle.", NULL },
-    { "System", "Date & Time", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_datetime, 0,
+    { "System", "Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_datetime, 0,
       "Automatic time, setting the date and time by hand, and the time zone.", NULL },
-    { "System", "Library", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_library, 0,
+    { "System", "Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_library, 0,
       "Rescan the library and import playlists from the card.", NULL },
-    { "System", "Controls", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_controls, 0,
+    { "System", "Controls", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_controls, 0,
       "Volume keys, the interface the Disc starts in, and the language.", NULL },
-    { "System", "Maintenance", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_maintenance, 0,
+    { "System", "Maintenance", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_maintenance, 0,
       "Update from the SD card, restart, reset settings and debug tools.", NULL },
-    { "Help", "How to", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_howto, 0,
+    { "Help", "How to", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_howto, 0,
       "Gestures, navigation and useful shortcuts for the current theme.", NULL },
-    { "Help", "First-use hints", ST_CYCLER, "disco_hints", 0,0,0, OPT_HINTS,3, NULL, apply_hints,0,
+    { "Help", "First-use hints", ST_CYCLER, "disco_hints", 0, 0, 0, OPT_HINTS, 3, NULL, apply_hints, 0,
       "Automatic stops after discovery or five starts. On keeps tips available. Off hides tips.", NULL },
-    { "Help", "Show hints again", ST_ACTION, NULL, 0,0,0, NULL,0, "Reset", apply_hints_reset,0,
+    { "Help", "Show hints again", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", apply_hints_reset, 0,
       "Start first-use tips again. Your other settings stay as they are.", NULL },
-    { "System", "About", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_grp_about, 0,
+    { "System", "About", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_about, 0,
       "Version, device information and temperature.", NULL },
-    { "Battery & power",   "Sleep Timer", ST_CYCLER, "sleep_idx", 0,0,0, OPT_SLEEP, 6, NULL, apply_sleep, 0,
+    { "Battery & power",   "Sleep Timer", ST_CYCLER, "sleep_idx", 0, 0, 0, OPT_SLEEP, 6, NULL, apply_sleep, 0,
       "Pause or shut down when the timer ends, as chosen below. Timer resets on restart.", NULL },
-    { "Battery & power",   "When Sleep Ends", ST_CYCLER, "sleep_action", 0,0,0, OPT_SLEEP_ACT, 2, NULL, NULL, POWER_SLEEP_PAUSE,
+    { "Battery & power",   "When Sleep Ends", ST_CYCLER, "sleep_action", 0, 0, 0, OPT_SLEEP_ACT, 2, NULL, NULL, POWER_SLEEP_PAUSE,
       "At timer end: pause or shut down. Shutdown safely closes the card first.", NULL },
-    { "Battery & power",   "Idle Power-off", ST_CYCLER, "idle_off_idx", 0,0,0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0,
+    { "Battery & power",   "Idle Power-off", ST_CYCLER, "idle_off_idx", 0, 0, 0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0,
       "Shut down after no playback or input. Disabled on external power, in other working modes, or during Disc Shelf work. Closes the card safely.", NULL },
-    { "Battery & power",   "Charging Limit", ST_TOGGLE, "charge_protect", 0,1,1, NULL, 0, NULL, apply_charge_protect, 0,
+    { "Battery & power",   "Charging Limit", ST_TOGGLE, "charge_protect", 0, 1, 1, NULL, 0, NULL, apply_charge_protect, 0,
       "The player's Charging optimization: stops charging at about 80% to slow battery wear.", NULL },
-    { "Battery & power",   "Shut down player", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_POWER, apply_shutdown, 0,
+    { "Battery & power",   "Shut down player", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
       "Switch the player off.", NULL },
-    { "Date & Time",   "Automatic Time", ST_TOGGLE, "auto_time", 0,1,1, NULL, 0, NULL, apply_auto_time, 1,
+    { "Date & Time",   "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
       "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
-    { "Date & Time",   "Set Date & Time", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
+    { "Date & Time",   "Set Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
       "Set the clock by hand. With Automatic Time on, Wi-Fi may correct it later.", NULL },
-    { "Date & Time",   "Time Zone",   ST_CHOICE, "tz_idx", 0,0,0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
+    { "Date & Time",   "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
       "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
-    { "Library",   "Rescan Library", ST_ACTION, NULL, 0,0,0, NULL,0, "Scan", apply_rescan, 0,
+    { "Library",   "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Scan", apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
-    { "Library",   "Import Playlists", ST_ACTION, NULL, 0,0,0, NULL,0, "Import", apply_import_m3u, 0,
+    { "Library",   "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Import", apply_import_m3u, 0,
       "Import .m3u / .m3u8 playlists found on the SD card.", NULL },
-    { "Controls",   "Volume Keys", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_volkeys_group, 0,
+    { "Controls",   "Volume Keys", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_volkeys_group, 0,
       "Choose volume-key actions for press, double-press and hold: volume or track change.", NULL },
-    { "Controls",   "Default UI",  ST_CYCLER, "boot_default", 0,0,0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0,
+    { "Controls",   "Default UI",  ST_CYCLER, "boot_default", 0, 0, 0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0,
       "Choose the startup UI. Hold Vol-Up during power-on to start the other UI.", NULL },
-    { "Controls",   "Language",    ST_CHOICE, "language", 0,0,0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
+    { "Controls",   "Language",    ST_CHOICE, "language", 0, 0, 0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
       "Interface language. Song, artist and album names are always shown as they are tagged.", NULL },
-    { "Maintenance",   "Update from SD Card", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
+    { "Maintenance",   "Update from SD Card", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
       "Install a signed update from SD /diskos-update, made by your signing script. Otherwise shows stock-update instructions.", NULL },
     /* Disco: no online updates (Update diskOS / Automatic Updates are gone); updates come from the SD card or a flash */
-    { "Maintenance",   "Restart",     ST_ACTION, NULL, 0,0,0, NULL,0, "Restart", apply_restart, 0,
+    { "Maintenance",   "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Restart", apply_restart, 0,
       "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
-    { "Maintenance",   "Reset diskOS Settings", ST_ACTION, NULL, 0,0,0, NULL,0, "Reset", system_reset_open, 0,
+    { "Maintenance",   "Reset diskOS Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", system_reset_open, 0,
       "Reset UI appearance/behaviour. Keep music, Wi-Fi, Bluetooth, Last.fm, EQ and audio settings.", NULL },
-    { "Maintenance",   "Debug Mode",  ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
+    { "Maintenance",   "Debug Mode",  ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
       "Enable temporary SSH over Wi-Fi (fresh random password) for debugging. Off by default.", NULL },
-    { "About",   "About",       ST_READONLY, NULL, 0,0,0, NULL,0, "diskOS beta", NULL, 0,
+    { "About",   "About",       ST_READONLY, NULL, 0, 0, 0, NULL, 0, "diskOS beta", NULL, 0,
       "diskOS - a custom music player UI.", NULL },
-    { "About",   "Device Info", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, system_about_open, 0,
+    { "About",   "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
       "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
-    { "About",   "Temperature", ST_READONLY, NULL, 0,0,0, NULL,0, "@temp", NULL, 0,
+    { "About",   "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
       "Battery/board temperature from the fuel gauge (this SoC exposes no core sensor).", NULL },
-    { "Volume Keys", "Press", ST_CYCLER, "key_single", 0,0,0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
+    { "Volume Keys", "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
       "Single volume-key press: volume or track change. Saved by the stock player.", NULL },
-    { "Volume Keys", "Double Press", ST_CYCLER, "key_double", 0,0,0, OPT_VOLKEY, 2, NULL, apply_key_double, CTL_ACT_VOLUME,
+    { "Volume Keys", "Double Press", ST_CYCLER, "key_double", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_double, CTL_ACT_VOLUME,
       "What the volume keys do on a double press: adjust the volume or switch track.", NULL },
-    { "Volume Keys", "Long Press", ST_CYCLER, "key_long", 0,0,0, OPT_VOLKEY, 2, NULL, apply_key_long, CTL_ACT_VOLUME,
+    { "Volume Keys", "Long Press", ST_CYCLER, "key_long", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_long, CTL_ACT_VOLUME,
       "What the volume keys do when held: adjust the volume or switch track.", NULL },
-    { "Connectivity",  "Wi-Fi",       ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_wifi, 0,
+    { "Connectivity",  "Wi-Fi",       ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_wifi, 0,
       "Scan for and connect to Wi-Fi networks.", NULL },
-    { "Connectivity",  "MA Sendspin", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
+    { "Connectivity",  "MA Sendspin", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
       "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
-    { "MA Sendspin", "Sendspin", ST_TOGGLE, "ma_on", 0,1,1, NULL,0, NULL, apply_ma_on, 0,
+    { "MA Sendspin", "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
       "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
-    { "MA Sendspin", "Server", ST_ACTION, NULL, 0,0,0, NULL,0, g_ma_server_lbl, apply_ma_server, 0,
+    { "MA Sendspin", "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
       "Auto finds Music Assistant locally. Or type its address; default port 8927. Clear to restore Auto.", NULL },
-    { "MA Sendspin", "Player Name", ST_ACTION, NULL, 0,0,0, NULL,0, g_ma_name_lbl, apply_ma_name, 0,
+    { "MA Sendspin", "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,
       "How the Disc is called in Music Assistant.", NULL },
-    { "MA Sendspin", "Sync Delay", ST_SLIDER, "ma_delay_ms", -2000,2000,10, NULL,0, NULL, NULL, 0,
+    { "MA Sendspin", "Sync Delay", ST_SLIDER, "ma_delay_ms", -2000, 2000, 10, NULL, 0, NULL, NULL, 0,
       "Sync speakers: positive milliseconds delay the Disc; negative values play it earlier. Double-tap the slider to reset to 0; - and + move it by 10 ms.", NULL },
-    { "MA Sendspin", "Allow Unpaired", ST_TOGGLE, "ma_unpaired", 0,1,1, NULL,0, NULL, apply_ma_unpaired, 1,
+    { "MA Sendspin", "Allow Unpaired", ST_TOGGLE, "ma_unpaired", 0, 1, 1, NULL, 0, NULL, apply_ma_unpaired, 1,
       "On: Music Assistant can play once you approve the Disc there. Off: only paired servers can play. Pair from Music Assistant: the Disc shows a code.", NULL },
-    { "MA Sendspin", "Pairing Token", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_ma_token, 0,
+    { "MA Sendspin", "Pairing Token", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_token, 0,
       "A QR code that pairs Music Assistant without a code. Anyone with it can pair, so keep it private.", NULL },
-    { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0,0,0, NULL,0, g_ma_pairs_lbl, apply_ma_forget, 0,
+    { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
       "Remove every pairing. Each Music Assistant has to pair again.", NULL },
-    { "Connectivity",  "Bluetooth", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_bluetooth_settings, 0,
+    { "Connectivity",  "Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_settings, 0,
       "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL },
-    { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec", 0,0,0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
+    { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec", 0, 0, 0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
       "aptX/LDAC uses LDAC or aptX, whichever the headphones have, then AAC, then SBC (the quality is LDAC's). AAC caps at AAC. Applies from the next connection. Experimental.", NULL },
-    { "Connectivity",  "aptX (experimental)", ST_CYCLER, "bt_aptx", 0,0,0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
+    { "Connectivity",  "aptX (experimental)", ST_CYCLER, "bt_aptx", 0, 0, 0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
       "Lets Bluetooth Codec's aptX/LDAC choices use aptX HD and aptX on headphones without LDAC, using an open-source aptX BlueALSA built into Disco. Takes effect when Bluetooth next starts; the first connection after that can still use SBC, the next ones use aptX. Off uses FiiO's Bluetooth, as before.", NULL },
-    { "Connectivity",  "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0,0,0, OPT_BTWQ, 2, NULL, NULL, 1,
+    { "Connectivity",  "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0, 0, 0, OPT_BTWQ, 2, NULL, NULL, 1,
       "Wi-Fi and Bluetooth share one radio. While you listen over Bluetooth, Wi-Fi saves power and stops searching for networks, so the headphones get more airtime (fewer dropouts). Wi-Fi still works.", NULL },
 };
 #define N_SETTINGS ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
@@ -1085,74 +1412,93 @@ static const setting_t TABLE[] = {
 
 /* Options a list offers: the Bluetooth codec list shows aptX / aptX HD only with the aptX BlueALSA installed.
  * Value labels still use the full table (a saved aptX choice keeps its name; it falls back as described). */
-static int shown_opts(const setting_t *s){
-    if(s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return bt_codec_choices();
+static int shown_opts(const setting_t *s) {
+    if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return bt_codec_choices();
     return s->nopts;
 }
-static int nav_setting(const setting_t *s){return s->cfg_key && (!strcmp(s->cfg_key,"disco_nav_double") || !strcmp(s->cfg_key,"disco_nav_hold"));}
-static const char *setting_key(const setting_t *s){
-    if(th_simple()&&s->cfg_key&&!strcmp(s->cfg_key,"np_font"))return "simple_track_font";
-    return th_null() && s->cfg_key && !strcmp(s->cfg_key,"disco_hints")?"null_hints":s->cfg_key;
+static int nav_setting(const setting_t *s) {
+    return s->cfg_key && (!strcmp(s->cfg_key, "disco_nav_double") || !strcmp(s->cfg_key, "disco_nav_hold"));
 }
-static int get_val(const setting_t *s){const char *key=setting_key(s);return key?simple_cfg_get_int(key,th_simple()&&s->cfg_key&&!strcmp(s->cfg_key,"np_font")?2:s->def):0;}
-static void set_val(const setting_t *s, int v){
+static const char *setting_key(const setting_t *s) {
+    if (th_simple() && s->cfg_key && !strcmp(s->cfg_key, "np_font")) return "simple_track_font";
+    return th_null() && s->cfg_key && !strcmp(s->cfg_key, "disco_hints") ? "null_hints" : s->cfg_key;
+}
+static int get_val(const setting_t *s) {
+    const char *key = setting_key(s);
+    return key ? simple_cfg_get_int(key, th_simple() && s->cfg_key && !strcmp(s->cfg_key, "np_font") ? 2 : s->def) : 0;
+}
+static void set_val(const setting_t *s, int v) {
     /* EQ selection persists in SCR_EQ. These rows retain their existing saved keys. */
-    if(display_blocked(s))return;
+    if (display_blocked(s)) return;
     g_set_prev = get_val(s);
-    if(s->cfg_key && simple_cfg_set_int(setting_key(s), v) < 0){
-        ui_toast("Couldn't save settings"); return;
+    if (s->cfg_key && simple_cfg_set_int(setting_key(s), v) < 0) {
+        ui_toast("Couldn't save settings");
+        return;
     }
-    if(s->apply) s->apply(v);
-    if(th_simple())simple_action_feedback();
+    if (s->apply) s->apply(v);
+    if (th_simple()) simple_action_feedback();
 }
 /* battery/board temp from the fuel gauge; power-supply ABI = tenths of a degree C */
 /* "1.2.0 (8c29ecbf)": the release plus the first 8 hex of the RUNNING binary's md5 - the build id used in every
  * test record, and true even for a hand-deployed build. Hashed once (the binary is ~2.5 MB), then cached. */
-static void read_about(char *buf, int n){
+static void read_about(char *buf, int n) {
     static char id[9];
-    if(!id[0]){
+    if (!id[0]) {
         snprintf(id, sizeof id, "?");
         int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
         struct stat st;
-        if(fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0 && st.st_size < 64*1024*1024){
+        if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0 && st.st_size < 64*1024*1024) {
             unsigned char *b = malloc((size_t)st.st_size);
             size_t got = 0;
-            while(b && got < (size_t)st.st_size){
+            while (b && got < (size_t)st.st_size) {
                 ssize_t r = read(fd, b + got, (size_t)st.st_size - got);
-                if(r < 0 && errno == EINTR) continue;
-                if(r <= 0) break;
+                if (r < 0 && errno == EINTR) continue;
+                if (r <= 0) break;
                 got += (size_t)r;
             }
-            if(b && got == (size_t)st.st_size){ char hex[33]; md5_hex(b, got, hex); snprintf(id, sizeof id, "%.8s", hex); }
+            if (b && got == (size_t)st.st_size) {
+                char hex[33];
+                md5_hex(b, got, hex);
+                snprintf(id, sizeof id, "%.8s", hex);
+            }
             free(b);
         }
-        if(fd >= 0) close(fd);
+        if (fd >= 0) close(fd);
     }
-    if(DISCO_TEST_LABEL[0]) snprintf(buf, n, "Disco! %s %s (%s)", DISCO_VERSION, DISCO_TEST_LABEL, id);   /* test builds */
+    if (DISCO_TEST_LABEL[0]) snprintf(buf, n, "Disco! %s %s (%s)", DISCO_VERSION, DISCO_TEST_LABEL, id);   /* test builds */
     else snprintf(buf, n, "Disco! %s (%s)", DISCO_VERSION, id);   /* "Disco! 0.9 (8c29ecbf)" - on diskOS DISKOS_VERSION */
 }
-void settings_diskos_id(char *buf, int n){ read_about(buf, n); }   /* system.c About */
-void settings_restart_prompt(const char *note){ g_restart_note = note; apply_restart(0); }
-static void read_batt_temp(char *buf, int n){
+void settings_diskos_id(char *buf, int n) {
+    read_about(buf, n);
+}   /* system.c About */
+void settings_restart_prompt(const char *note) {
+    g_restart_note = note;
+    apply_restart(0);
+}
+static void read_batt_temp(char *buf, int n) {
     FILE *f = fopen("/sys/class/power_supply/cw221X-bat/temp", "r");
     int t;
-    if(f && fscanf(f, "%d", &t) == 1){ fclose(f);
-        unsigned at = t<0 ? 0u-(unsigned)t : (unsigned)t;   /* unsigned negate: INT_MIN-safe; sign explicit */
-        snprintf(buf, n, "%s%u.%u\xC2\xB0""C", t<0?"-":"", at/10, at%10);   /* 305->"30.5°C", -5->"-0.5°C" */
-    } else { if(f) fclose(f); snprintf(buf, n, "--"); }
+    if (f && fscanf(f, "%d", &t) == 1) {
+        fclose(f);
+        unsigned at = t < 0 ? 0u-(unsigned)t : (unsigned)t;   /* unsigned negate: INT_MIN-safe; sign explicit */
+        snprintf(buf, n, "%s%u.%u\xC2\xB0""C", t < 0 ? "-" : "", at/10, at%10);   /* 305->"30.5°C", -5->"-0.5°C" */
+    } else {
+        if (f) fclose(f);
+        snprintf(buf, n, "--");
+    }
 }
 /* Format a slider value WITH its unit - shared by val_text (committed value) and the live drag
  * callback (uncommitted value) so brightness shows "%" and swipe-thresh "px" while dragging too. */
-static void fmt_slider(const setting_t *s, int v, char *buf, int n){
-    if(s->cfg_key && !strcmp(s->cfg_key, "swipe_thresh"))    snprintf(buf,n, "%d px", v);
-    else if(s->cfg_key && !strcmp(s->cfg_key, "brightness")) snprintf(buf,n, "%d%%", v*100/40);  /* 4..40 -> 10..100% */
-    else if(s->cfg_key && !strcmp(s->cfg_key, "ma_delay_ms")) snprintf(buf,n, v ? "%+d ms" : "0 ms", v);
-    else                                                    snprintf(buf,n, "%d", v);
+static void fmt_slider(const setting_t *s, int v, char *buf, int n) {
+    if (s->cfg_key && !strcmp(s->cfg_key, "swipe_thresh"))    snprintf(buf, n, "%d px", v);
+    else if (s->cfg_key && !strcmp(s->cfg_key, "brightness")) snprintf(buf, n, "%d%%", v*100/40);  /* 4..40 -> 10..100% */
+    else if (s->cfg_key && !strcmp(s->cfg_key, "ma_delay_ms")) snprintf(buf, n, v ? "%+d ms" : "0 ms", v);
+    else                                                    snprintf(buf, n, "%d", v);
 }
 /* A setting the running firmware cannot apply (only Gain today: its player command is mapped per verified
  * firmware in fwcaps.c, and an unmapped firmware gets no command). The row stays visible so it is not a mystery,
  * but says so and is not editable - otherwise the menu would show a choice that silently does nothing. */
-static int setting_unavailable(const setting_t *s){
+static int setting_unavailable(const setting_t *s) {
     return s->cfg_key && ((!strcmp(s->cfg_key, "audio_gain") && fw_gain_tag() == NULL)
                        || (!strcmp(s->cfg_key, "artist_class") && !fw_artist_class_settable())
                        || (!strcmp(s->cfg_key, "folder_jump") && !fw_folder_jump_settable())
@@ -1164,36 +1510,42 @@ static int setting_unavailable(const setting_t *s){
                        || ((!strcmp(s->cfg_key, CTL_CFG_ROT) || !strcmp(s->cfg_key, "key_single")
                             || !strcmp(s->cfg_key, "key_double") || !strcmp(s->cfg_key, "key_long")) && !ctl_supported()));
 }
-static const char *val_text_value(const setting_t *s, char *buf, int n){
-    if(s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
-    if(setting_unavailable(s)) return tr(s->cfg_key && !strcmp(s->cfg_key, "ota_allow") ? "Not supported on this install" : "Not on this firmware");
+static const char *val_text_value(const setting_t *s, char *buf, int n) {
+    if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
+    if (setting_unavailable(s)) return tr(s->cfg_key && !strcmp(s->cfg_key, "ota_allow") ? "Not supported on this install" : "Not on this firmware");
     /* Outdoor Mode overrides these two while it is on: show what is really in effect, not the saved choice (which
      * stays untouched and comes back when Outdoor Mode is turned off) */
-    if(th_null() && s->cfg_key && !strcmp(s->cfg_key,"theme_variant"))return "Dark";
-    if(theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Light (Outdoor)";
-    if(theme_auto_supported() && (simple_cfg_get_int("theme_variant",0)==2) && s->cfg_key && !strcmp(s->cfg_key,"theme_variant"))
+    if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Dark";
+    if (theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Light (Outdoor)";
+    if (theme_auto_supported() && (simple_cfg_get_int("theme_variant", 0) == 2) && s->cfg_key && !strcmp(s->cfg_key, "theme_variant"))
         return theme_variant() ? "Light (Auto)" : "Dark (Auto)";
-    if(theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "brightness")) return "Full (Outdoor)";
+    if (theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "brightness")) return "Full (Outdoor)";
     int v = get_val(s);
-    switch(s->type){
-        case ST_TOGGLE:   return tr(v?"On":"Off");
-        case ST_SLIDER:   fmt_slider(s, v, buf, n); break;
-        case ST_CYCLER: case ST_CHOICE: return (v>=0&&v<s->nopts)?tr(s->opts[v]):"?";
-        case ST_READONLY:
-            if(s->ro_val && !strcmp(s->ro_val, "@temp")) read_batt_temp(buf, n);
-            else if(s->ro_val && !strcmp(s->ro_val, "@about")) read_about(buf, n);
-            else return tr(s->ro_val?s->ro_val:"");
+    switch (s->type) {
+        case ST_TOGGLE:
+            return tr(v ? "On" : "Off");
+        case ST_SLIDER:
+            fmt_slider(s, v, buf, n);
             break;
-        case ST_ACTION:   return tr((s->apply==apply_rescan && scanner_active()) ? "Stop" : (s->ro_val?s->ro_val:""));
+        case ST_CYCLER:
+        case ST_CHOICE:
+            return (v >= 0 && v < s->nopts) ? tr(s->opts[v]) : "?";
+        case ST_READONLY:
+            if (s->ro_val && !strcmp(s->ro_val, "@temp")) read_batt_temp(buf, n);
+            else if (s->ro_val && !strcmp(s->ro_val, "@about")) read_about(buf, n);
+            else return tr(s->ro_val ? s->ro_val : "");
+            break;
+        case ST_ACTION:
+            return tr((s->apply == apply_rescan && scanner_active()) ? "Stop" : (s->ro_val ? s->ro_val : ""));
     }
     return buf;
 }
 
-static const char *val_text(const setting_t *s,char *buf,int n){
-    if(n<=0)return "";
-    buf[0]=0;
-    const char *v=val_text_value(s,buf,n);
-    if(v!=buf)snprintf(buf,n,"%s",v?v:"");
+static const char *val_text(const setting_t *s, char *buf, int n) {
+    if (n <= 0) return "";
+    buf[0] = 0;
+    const char *v = val_text_value(s, buf, n);
+    if (v != buf) snprintf(buf, n, "%s", v ? v : "");
     return buf;
 }
 
@@ -1204,18 +1556,24 @@ static lv_obj_t *g_list_rows[N_SETTINGS];   /* value labels, to refresh in place
 
 /* Rescan Library row: title shows "Scanning... N songs" and the action word reads "Stop" ("Cancel" is cut off in the 96 px box) while the scanner thread
  * runs. The timer lives and dies with the row, so leaving the screen and coming back rebuilds it from the counter. */
-typedef struct { lv_obj_t *lbl, *vl; lv_timer_t *tm; } rescan_row_t;
-static void setting_text_if_changed(lv_obj_t *label,const char *text){
-    if(strcmp(lv_label_get_text(label),text))lv_label_set_text(label,text);
+typedef struct {
+    lv_obj_t *lbl, *vl;
+    lv_timer_t *tm;
+} rescan_row_t;
+static void setting_text_if_changed(lv_obj_t *label, const char *text) {
+    if (strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
 }
-static void rescan_row_tick(lv_timer_t *t){
+static void rescan_row_tick(lv_timer_t *t) {
     rescan_row_t *rr = lv_timer_get_user_data(t);
     char b[40];
-    if(scanner_active()){
-        int done = 0; scanner_progress(&done, NULL);
-        if(done >= 1000) snprintf(b, sizeof b, "Scanning... %d,%03d", done / 1000, done % 1000);
+    if (scanner_active()) {
+        int done = 0;
+        scanner_progress(&done, NULL);
+        if (done >= 1000) snprintf(b, sizeof b, "Scanning... %d,%03d", done / 1000, done % 1000);
         else             snprintf(b, sizeof b, "Scanning... %d", done);
-        if(th_zune()){ for(char *c = b; *c; c++) if(*c >= 'A' && *c <= 'Z') *c += 32; }
+        if (th_zune()) {
+            for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+        }
         setting_text_if_changed(rr->lbl, b);
         setting_text_if_changed(rr->vl, th_zune() ? "tap to stop" : tr("Stop"));
     } else {
@@ -1223,7 +1581,7 @@ static void rescan_row_tick(lv_timer_t *t){
         setting_text_if_changed(rr->vl, th_zune() ? "looks for new and changed music" : tr("Scan"));
     }
 }
-static void rescan_row_del_cb(lv_event_t *e){
+static void rescan_row_del_cb(lv_event_t *e) {
     rescan_row_t *rr = lv_event_get_user_data(e);
     lv_timer_delete(rr->tm);
     free(rr);
@@ -1233,43 +1591,178 @@ static const setting_t *g_active;           /* setting shown in the detail scree
 static lv_obj_t *g_detail_root;
 static lv_obj_t *g_setlist_root;            /* SCR_SETLIST root: one category's rows, rebuilt per entry */
 static const char *g_active_group;          /* which category SCR_SETLIST is currently showing */
-static void apply_grp_musictext(int v){(void)v;g_active_group="Music text";setlist_refresh();}
-static void apply_grp_musicinfo(int v){(void)v;g_active_group="Music info";setlist_refresh();}
-static void apply_grp_clockinfo(int v){(void)v;g_active_group="Clock and info";setlist_refresh();}
-static void apply_grp_musicprogress(int v){(void)v;g_active_group="Music progress";setlist_refresh();}
-static void apply_grp_immersive(int v){(void)v;g_active_group="Immersive";setlist_refresh();}
-static void apply_grp_zune(int v){(void)v;g_active_group="Zune";setlist_refresh();}
-static void apply_null_options(int v){(void)v;g_active_group="Navigation";setlist_refresh();}
-static void apply_disco_options(int v){ (void)v; g_active_group = "Theme settings"; setlist_refresh(); }
+static void apply_grp_musictext(int v) {
+    (void)v;
+    g_active_group = "Music text";
+    setlist_refresh();
+}
+static void apply_grp_musicinfo(int v) {
+    (void)v;
+    g_active_group = "Music info";
+    setlist_refresh();
+}
+static void apply_grp_clockinfo(int v) {
+    (void)v;
+    g_active_group = "Clock and info";
+    setlist_refresh();
+}
+static void apply_grp_musicprogress(int v) {
+    (void)v;
+    g_active_group = "Music progress";
+    setlist_refresh();
+}
+static void apply_grp_immersive(int v) {
+    (void)v;
+    g_active_group = "Immersive";
+    setlist_refresh();
+}
+static void apply_grp_zune(int v) {
+    (void)v;
+    g_active_group = "Zune";
+    setlist_refresh();
+}
+static void apply_null_options(int v) {
+    (void)v;
+    g_active_group = "Navigation";
+    setlist_refresh();
+}
+static void apply_disco_options(int v) {
+    (void)v;
+    g_active_group = "Theme settings";
+    setlist_refresh();
+}
 /* Settings sub-groups (Display, Disco Options and System are split into short pages; back steps up one level) */
-static void apply_grp_themecolours(int v){ (void)v; g_active_group = "Appearance"; setlist_refresh(); }
-static void apply_grp_textlayout(int v){ (void)v; g_active_group = "Text & layout"; setlist_refresh(); }
-static void apply_grp_screenstandby(int v){ (void)v; g_active_group = "Standby"; setlist_refresh(); }
-static void apply_grp_onlineextras(int v){ (void)v; g_active_group = "Online services"; setlist_refresh(); }
-static void apply_grp_musicscreen(int v){ (void)v; g_active_group = "Music screen"; setlist_refresh(); }
-static void apply_grp_discocolours(int v){ (void)v; g_active_group = "Appearance"; setlist_refresh(); }
-static void apply_grp_discoqs(int v){(void)v;g_active_group="Quick settings";setlist_refresh();}
-static void apply_grp_discolayout(int v){ (void)v; g_active_group = "Gestures"; setlist_refresh(); }
-static void apply_grp_datetime(int v){ (void)v; g_active_group = "Date & Time"; setlist_refresh(); }
-static void apply_grp_library(int v){ (void)v; g_active_group = "Library"; setlist_refresh(); }
-static void apply_grp_controls(int v){ (void)v; g_active_group = "Controls"; setlist_refresh(); }
-static void apply_grp_maintenance(int v){ (void)v; g_active_group = "Maintenance"; setlist_refresh(); }
-static void apply_howto(int v){(void)v;g_active_group="How to";setlist_refresh();}
-static void apply_grp_about(int v){ (void)v; g_active_group = "About"; setlist_refresh(); }
-static void apply_volkeys_group(int v){ (void)v; g_active_group = "Volume Keys"; setlist_refresh(); }
-static void apply_ma_group(int v){ (void)v; ma_settings_load(); g_active_group = "MA Sendspin"; setlist_refresh(); }
-void settings_open_ma(void){ apply_ma_group(0); }      /* host renders */
-void settings_open_volkeys(void){ apply_volkeys_group(0); }   /* host renders */
-void settings_open_ma_delay(void){ for(int i = 0; i < (int)(sizeof TABLE / sizeof TABLE[0]); i++) if(TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, "ma_delay_ms")){ settings_open_detail(i); return; } }
+static void apply_grp_themecolours(int v) {
+    (void)v;
+    g_active_group = "Appearance";
+    setlist_refresh();
+}
+static void apply_grp_textlayout(int v) {
+    (void)v;
+    g_active_group = "Text & layout";
+    setlist_refresh();
+}
+static void apply_grp_screenstandby(int v) {
+    (void)v;
+    g_active_group = "Standby";
+    setlist_refresh();
+}
+static void apply_grp_onlineextras(int v) {
+    (void)v;
+    g_active_group = "Online services";
+    setlist_refresh();
+}
+static void apply_grp_musicscreen(int v) {
+    (void)v;
+    g_active_group = "Music screen";
+    setlist_refresh();
+}
+static void apply_grp_discocolours(int v) {
+    (void)v;
+    g_active_group = "Appearance";
+    setlist_refresh();
+}
+static void apply_grp_discoqs(int v) {
+    (void)v;
+    g_active_group = "Quick settings";
+    setlist_refresh();
+}
+static void apply_grp_discolayout(int v) {
+    (void)v;
+    g_active_group = "Gestures";
+    setlist_refresh();
+}
+static void apply_grp_datetime(int v) {
+    (void)v;
+    g_active_group = "Date & Time";
+    setlist_refresh();
+}
+static void apply_grp_library(int v) {
+    (void)v;
+    g_active_group = "Library";
+    setlist_refresh();
+}
+static void apply_grp_controls(int v) {
+    (void)v;
+    g_active_group = "Controls";
+    setlist_refresh();
+}
+static void apply_grp_maintenance(int v) {
+    (void)v;
+    g_active_group = "Maintenance";
+    setlist_refresh();
+}
+static void apply_howto(int v) {
+    (void)v;
+    g_active_group = "How to";
+    setlist_refresh();
+}
+static void apply_grp_about(int v) {
+    (void)v;
+    g_active_group = "About";
+    setlist_refresh();
+}
+static void apply_volkeys_group(int v) {
+    (void)v;
+    g_active_group = "Volume Keys";
+    setlist_refresh();
+}
+static void apply_ma_group(int v) {
+    (void)v;
+    ma_settings_load();
+    g_active_group = "MA Sendspin";
+    setlist_refresh();
+}
+void settings_open_ma(void) {
+    apply_ma_group(0);
+}      /* host renders */
+void settings_open_volkeys(void) {
+    apply_volkeys_group(0);
+}   /* host renders */
+void settings_open_ma_delay(void) {
+    for (int i = 0; i < (int)(sizeof TABLE / sizeof TABLE[0]); i++) if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, "ma_delay_ms")) {
+        settings_open_detail(i);
+        return;
+    }
+}
 /* screen_back() on SCR_SETLIST: a sub-group (Disco Options, Music Assistant) steps back to its parent on the same screen */
-static void apply_theme_settings(int v){(void)v;g_active_group="Theme settings";setlist_refresh();}
-static void apply_theme_navigation(int v){(void)v;g_active_group="Theme navigation";setlist_refresh();}
-static void apply_library_appearance(int v){(void)v;g_active_group="Library appearance";setlist_refresh();}
-static void apply_sleep_settings(int v){(void)v;g_active_group="Sleep timer";setlist_refresh();}
-static void apply_bluetooth_settings(int v){(void)v;g_active_group="Bluetooth";setlist_refresh();}
-static void apply_bluetooth_connection(int v){(void)v;bt_open();}
-static void apply_shared_navigation(int v){(void)v;g_active_group="Navigation";setlist_refresh();}
-static const struct { const char *child, *parent; } SUBGROUP[] = {
+static void apply_theme_settings(int v) {
+    (void)v;
+    g_active_group = "Theme settings";
+    setlist_refresh();
+}
+static void apply_theme_navigation(int v) {
+    (void)v;
+    g_active_group = "Theme navigation";
+    setlist_refresh();
+}
+static void apply_library_appearance(int v) {
+    (void)v;
+    g_active_group = "Library appearance";
+    setlist_refresh();
+}
+static void apply_sleep_settings(int v) {
+    (void)v;
+    g_active_group = "Sleep timer";
+    setlist_refresh();
+}
+static void apply_bluetooth_settings(int v) {
+    (void)v;
+    g_active_group = "Bluetooth";
+    setlist_refresh();
+}
+static void apply_bluetooth_connection(int v) {
+    (void)v;
+    bt_open();
+}
+static void apply_shared_navigation(int v) {
+    (void)v;
+    g_active_group = "Navigation";
+    setlist_refresh();
+}
+static const struct {
+    const char *child, *parent;
+} SUBGROUP[] = {
     { "Theme settings", "Display" },
     { "Theme navigation", "Theme settings" },
     { "Library appearance", "Display" },
@@ -1297,11 +1790,14 @@ static const struct { const char *child, *parent; } SUBGROUP[] = {
     { "How to", "Help" },
     { "MA Sendspin", "Connectivity" },
     { "Volume Keys", "Controls" } };
-int settings_back_consumed(void){
-    if(!g_active_group) return 0;
-    for(size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++)
-        if(!strcmp(g_active_group, SUBGROUP[i].child)){
-            g_active_group = SUBGROUP[i].parent; setlist_refresh(); return 1; }
+int settings_back_consumed(void) {
+    if (!g_active_group) return 0;
+    for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++)
+        if (!strcmp(g_active_group, SUBGROUP[i].child)) {
+            g_active_group = SUBGROUP[i].parent;
+            setlist_refresh();
+            return 1;
+        }
     return 0;
 }
 /* Category order for the top-level Settings screen (must match the group strings used in TABLE). */
@@ -1313,113 +1809,165 @@ static const char *const GROUP_ICONS[] = { LV_SYMBOL_PLAY, LV_SYMBOL_AUDIO, LV_S
 
 
 /* ---- detail screen ------------------------------------------------------ */
-static void detail_back_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) screen_back(); }
+static void detail_back_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) screen_back();
+}
 
 /* VALUE_CHANGED: apply live only (no flash write); RELEASED persists once. This
  * avoids rewriting the whole config file on every pixel of a slider drag. */
-static int is_sync_delay(const setting_t *s){ return s && s->cfg_key && !strcmp(s->cfg_key, "ma_delay_ms"); }
-static int snap_step(const setting_t *s, int v){ return s->step > 1 ? s->min + (v - s->min + s->step / 2) / s->step * s->step : v; }
-static void detail_slider_cb(lv_event_t *e){
-    if(!g_active || display_blocked(g_active))return;
-    lv_obj_t *sl = lv_event_get_target(e);
-    int v = lv_slider_get_value(sl);
-    if(is_sync_delay(g_active)){ int sv = snap_step(g_active, v); if(sv != v){ v = sv; lv_slider_set_value(sl, v, LV_ANIM_OFF); } }   /* 10 ms steps */
-    if(g_active->apply) g_active->apply(v);
-    lv_obj_t *vl = lv_event_get_user_data(e);
-    if(vl){ char b[16]; fmt_slider(g_active, v, b, sizeof b); lv_label_set_text(vl, b); }   /* keep %/px unit while dragging */
+static int is_sync_delay(const setting_t *s) {
+    return s && s->cfg_key && !strcmp(s->cfg_key, "ma_delay_ms");
 }
-static int outdoor_holds(const setting_t *s){ return theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "brightness"); }
-static void detail_slider_release_cb(lv_event_t *e){
-    if(!g_active || display_blocked(g_active))return;
+static int snap_step(const setting_t *s, int v) {
+    return s->step > 1 ? s->min + (v - s->min + s->step / 2) / s->step * s->step : v;
+}
+static void detail_slider_cb(lv_event_t *e) {
+    if (!g_active || display_blocked(g_active)) return;
     lv_obj_t *sl = lv_event_get_target(e);
-    if(outdoor_holds(g_active)) return;                 /* Outdoor keeps the user's own level untouched */
     int v = lv_slider_get_value(sl);
-    if(is_sync_delay(g_active)){ v = snap_step(g_active, v); lv_slider_set_value(sl, v, LV_ANIM_OFF); }
-    if(g_active->cfg_key) simple_cfg_set_int(g_active->cfg_key, v);
-    if(is_sync_delay(g_active)) ma_delay_changed();   /* restart with the saved value */
+    if (is_sync_delay(g_active)) {
+        int sv = snap_step(g_active, v);
+        if (sv != v) {
+            v = sv;
+            lv_slider_set_value(sl, v, LV_ANIM_OFF);
+        }
+    }   /* 10 ms steps */
+    if (g_active->apply) g_active->apply(v);
+    lv_obj_t *vl = lv_event_get_user_data(e);
+    if (vl) {
+        char b[16];
+        fmt_slider(g_active, v, b, sizeof b);
+        lv_label_set_text(vl, b);
+    }   /* keep %/px unit while dragging */
+}
+static int outdoor_holds(const setting_t *s) {
+    return theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "brightness");
+}
+static void detail_slider_release_cb(lv_event_t *e) {
+    if (!g_active || display_blocked(g_active)) return;
+    lv_obj_t *sl = lv_event_get_target(e);
+    if (outdoor_holds(g_active)) return;                 /* Outdoor keeps the user's own level untouched */
+    int v = lv_slider_get_value(sl);
+    if (is_sync_delay(g_active)) {
+        v = snap_step(g_active, v);
+        lv_slider_set_value(sl, v, LV_ANIM_OFF);
+    }
+    if (g_active->cfg_key) simple_cfg_set_int(g_active->cfg_key, v);
+    if (is_sync_delay(g_active)) ma_delay_changed();   /* restart with the saved value */
 }
 /* Sync Delay: a double tap on the slider puts it back to 0 ms (LVGL 9.2 has no double-click event: two short clicks
  * on the same slider within 400 ms) */
-static int slider_double_tap(lv_obj_t *o){
-    static lv_obj_t *last_o; static uint32_t last_t;
-    uint32_t now = lv_tick_get(); int dbl = last_o == o && now - last_t < 400;
-    last_o = dbl ? NULL : o; last_t = now;
+static int slider_double_tap(lv_obj_t *o) {
+    static lv_obj_t *last_o;
+    static uint32_t last_t;
+    uint32_t now = lv_tick_get();
+    int dbl = last_o == o && now - last_t < 400;
+    last_o = dbl ? NULL : o;
+    last_t = now;
     return dbl && g_active && g_active->cfg_key && !strcmp(g_active->cfg_key, "ma_delay_ms");
 }
-static void detail_slider_dbl_cb(lv_event_t *e){
+static void detail_slider_dbl_cb(lv_event_t *e) {
     lv_obj_t *sl = lv_event_get_target(e);
-    if(!slider_double_tap(sl)) return;
+    if (!slider_double_tap(sl)) return;
     lv_slider_set_value(sl, 0, LV_ANIM_ON);
     lv_obj_t *vl = lv_event_get_user_data(e);
-    if(vl){ char b[16]; fmt_slider(g_active, 0, b, sizeof b); lv_label_set_text(vl, b); }
-    simple_cfg_set_int("ma_delay_ms", 0); ma_delay_changed();
+    if (vl) {
+        char b[16];
+        fmt_slider(g_active, 0, b, sizeof b);
+        lv_label_set_text(vl, b);
+    }
+    simple_cfg_set_int("ma_delay_ms", 0);
+    ma_delay_changed();
 }
 /* Sync Delay: - / + nudge it by one 10 ms step */
-static void detail_nudge_cb(lv_event_t *e){
-    if(!g_active || !is_sync_delay(g_active)) return;
+static void detail_nudge_cb(lv_event_t *e) {
+    if (!g_active || !is_sync_delay(g_active)) return;
     lv_obj_t *sl = lv_event_get_user_data(e);
     int d = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
     int v = snap_step(g_active, lv_slider_get_value(sl)) + d * g_active->step;
-    if(v < g_active->min) v = g_active->min; if(v > g_active->max) v = g_active->max;
+    if (v < g_active->min) v = g_active->min;
+    if (v > g_active->max) v = g_active->max;
     lv_slider_set_value(sl, v, LV_ANIM_OFF);
     lv_obj_send_event(sl, LV_EVENT_VALUE_CHANGED, NULL);     /* the value label follows */
-    simple_cfg_set_int("ma_delay_ms", v); ma_delay_changed();
+    simple_cfg_set_int("ma_delay_ms", v);
+    ma_delay_changed();
 }
-static void nudge_button(lv_obj_t *parent, lv_obj_t *sl, const char *txt, int dir, int x){
+static void nudge_button(lv_obj_t *parent, lv_obj_t *sl, const char *txt, int dir, int x) {
     lv_obj_t *b = lv_button_create(parent);
     lv_obj_remove_style_all(b);
-    lv_obj_set_size(b, 52, 40); lv_obj_align(b, LV_ALIGN_TOP_MID, x, 198);
+    lv_obj_set_size(b, 52, 40);
+    lv_obj_align(b, LV_ALIGN_TOP_MID, x, 198);
     lv_obj_set_ext_click_area(b, 6);
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(b, TC(SURFACE_RAISED), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_user_data(b, (void *)(intptr_t)dir);
     lv_obj_add_event_cb(b, detail_nudge_cb, LV_EVENT_CLICKED, sl);
-    lv_obj_t *l = lv_label_create(b); lv_label_set_text(l, txt);
-    lv_obj_set_style_text_font(l, TF(UI_16), 0); lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0); lv_obj_center(l);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, txt);
+    lv_obj_set_style_text_font(l, TF(UI_16), 0);
+    lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+    lv_obj_center(l);
 }
-static void detail_cycle_cb(lv_event_t *e){
-    if(!g_active || display_blocked(g_active))return;
-    if(th_null() && g_active->cfg_key && !strcmp(g_active->cfg_key,"null_side")){ui_toast("Null is right-handed only");return;}
-    if(th_null() && g_active->cfg_key && !strcmp(g_active->cfg_key,"theme_variant")){ui_toast("Null uses a fixed dark appearance");return;}
-    if(theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")){
+static void detail_cycle_cb(lv_event_t *e) {
+    if (!g_active || display_blocked(g_active)) return;
+    if (th_null() && g_active->cfg_key && !strcmp(g_active->cfg_key, "null_side")) {
+        ui_toast("Null is right-handed only");
+        return;
+    }
+    if (th_null() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
+        ui_toast("Null uses a fixed dark appearance");
+        return;
+    }
+    if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
         ui_toast("Outdoor Mode keeps Light on");   /* a Dark/Light change could not show until Outdoor Mode is off */
         return;
     }
     int dir = (int)(uintptr_t)lv_event_get_user_data(e);
-    int v = (nav_setting(g_active)?g_nav_pending:get_val(g_active)) + dir;
-    if(v < 0) v = shown_opts(g_active)-1;
-    if(v >= shown_opts(g_active)) v = 0;
-    if(nav_setting(g_active))g_nav_pending=v;else set_val(g_active,v);
+    int v = (nav_setting(g_active) ? g_nav_pending : get_val(g_active)) + dir;
+    if (v < 0) v = shown_opts(g_active)-1;
+    if (v >= shown_opts(g_active)) v = 0;
+    if (nav_setting(g_active)) g_nav_pending = v;
+    else set_val(g_active, v);
     /* rebuild detail body to reflect new value */
-    void setting_detail_refresh(void); setting_detail_refresh();
+    void setting_detail_refresh(void);
+    setting_detail_refresh();
 }
-static void detail_toggle_cb(lv_event_t *e){
-    if(!g_active || display_blocked(g_active))return;
+static void detail_toggle_cb(lv_event_t *e) {
+    if (!g_active || display_blocked(g_active)) return;
     lv_obj_t *sw = lv_event_get_target(e);
     set_val(g_active, lv_obj_has_state(sw, LV_STATE_CHECKED) ? 1 : 0);
 }
 static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
-static void detail_choice_async(void *u){ (void)u; setting_detail_refresh(); }
-static void detail_choice_cb(lv_event_t *e){
+static void detail_choice_async(void *u) {
+    (void)u;
+    setting_detail_refresh();
+}
+static void detail_choice_cb(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if(!g_active) return;
+    if (!g_active) return;
     /* Until exec, every widget still belongs to the running theme. Do not let a second
      * tap on moving/rebuilt rows overwrite the pending theme selection. */
-    if(g_active->cfg_key && !strcmp(g_active->cfg_key,"theme_preset")){
-        if(g_reload_tm) return;
-        if(i == theme_preset() && i == get_val(g_active)) return;
-    } else if(i == get_val(g_active)) return;
+    if (g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_preset")) {
+        if (g_reload_tm) return;
+        if (i == theme_preset() && i == get_val(g_active)) return;
+    } else if (i == get_val(g_active)) return;
     set_val(g_active, i);                               /* a theme re-launches the UI from here */
-    if(g_active->cfg_key && !strcmp(g_active->cfg_key,"theme_preset") && g_reload_tm) return;
+    if (g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_preset") && g_reload_tm) return;
     lv_async_call(detail_choice_async, NULL);           /* the tick moves after this event (rows can't delete themselves) */
 }
 
-static void nav_apply_cb(lv_event_t *e){
-    if(!g_active || display_blocked(g_active))return;
-    (void)e;if(!g_active || !nav_setting(g_active))return;
-    if(simple_cfg_set_int(g_active->cfg_key,g_nav_pending)<0){ui_toast("Couldn't save settings");return;}
-    ui_toast("Saved");screen_back();
+static void nav_apply_cb(lv_event_t *e) {
+    if (!g_active || display_blocked(g_active)) return;
+    (void)e;
+    if (!g_active || !nav_setting(g_active)) return;
+    if (simple_cfg_set_int(g_active->cfg_key, g_nav_pending) < 0) {
+        ui_toast("Couldn't save settings");
+        return;
+    }
+    ui_toast("Saved");
+    screen_back();
 }
 /* ==== Zune settings (Figma 49-59, 76): the root as a dial of sections, each section a pivot page of rows (name over
  * its value in the accent, on/off rows as a switch), choices as a dial, sliders as an arc on the rim ==== */
@@ -1434,14 +1982,17 @@ static lv_obj_t *make_list(lv_obj_t *root);
 static const int THEME_SHOWN[] = { THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
-static void classic_choice_cb(lv_event_t *e){
-    if(g_active && theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")){ ui_toast("Outdoor Mode keeps Light on"); return; }
+static void classic_choice_cb(lv_event_t *e) {
+    if (g_active && theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
+        ui_toast("Outdoor Mode keeps Light on");
+        return;
+    }
     detail_choice_cb(e);
 }
 /* Graphite: a cycler / choice as its menu list, the current option ticked; Light / dark reads Light, Dark, Auto.
  * Returns the y under the list (for the description), 0 when the setting keeps the shared layout. */
-static int classic_detail_list(const setting_t *s, int v){
-    if(!th_classic() || !(s->type == ST_CYCLER || s->type == ST_CHOICE) || !s->opts || nav_setting(s)
+static int classic_detail_list(const setting_t *s, int v) {
+    if (!th_classic() || !(s->type == ST_CYCLER || s->type == ST_CHOICE) || !s->opts || nav_setting(s)
        || (s->cfg_key && !strcmp(s->cfg_key, "disco_side_pick"))) return 0;
     int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
     int is_variant = s->cfg_key && !strcmp(s->cfg_key, "theme_variant");
@@ -1449,326 +2000,474 @@ static int classic_detail_list(const setting_t *s, int v){
     int n = is_theme ? N_THEME_SHOWN : shown_opts(s);
     int h = (n < 6 ? n : 6) * 34;
     lv_obj_t *list = classic_list(g_detail_root, 78, h), *cur = NULL;
-    if(n <= 6){ lv_obj_set_style_pad_bottom(list, 0, 0); lv_obj_remove_flag(list, LV_OBJ_FLAG_SCROLLABLE); }   /* all fit: a still list */
-    for(int r = 0; r < n; r++){
+    if (n <= 6) {
+        lv_obj_set_style_pad_bottom(list, 0, 0);
+        lv_obj_remove_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    }   /* all fit: a still list */
+    for (int r = 0; r < n; r++) {
         int i = is_theme ? THEME_SHOWN[r] : (is_variant && n == 3) ? VARIANT_ORDER[r] : r;
-        char nm[40]; snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));
-        if(is_theme && nm[0] >= 'a' && nm[0] <= 'z' && !strchr(nm, '_')) nm[0] -= 'a' - 'A';   /* "stone" -> "Stone" */
+        char nm[40];
+        snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));
+        if (is_theme && nm[0] >= 'a' && nm[0] <= 'z' && !strchr(nm, '_')) nm[0] -= 'a' - 'A';   /* "stone" -> "Stone" */
         lv_obj_t *row = classic_row(list, nm, 0);
-        if(s->opts == i18n_lang_names) lv_obj_set_style_text_font(lv_obj_get_child(row, 0), TF(USER_16), 0);   /* native names: any script */
+        if (s->opts == i18n_lang_names) lv_obj_set_style_text_font(lv_obj_get_child(row, 0), TF(USER_16), 0);   /* native names: any script */
         ui_on(row, classic_choice_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "settings.detail_choice", UI_CORE);
-        if(i == v){ lv_obj_t *ck = lv_label_create(row); lv_label_set_text(ck, LV_SYMBOL_OK);
-                    lv_obj_set_style_text_font(ck, TF(UI_16), 0); lv_obj_set_style_text_color(ck, TC(TEXT_PRIMARY), 0);
-                    lv_obj_align(ck, LV_ALIGN_RIGHT_MID, -10, 0); cur = row; }
+        if (i == v) {
+            lv_obj_t *ck = lv_label_create(row);
+            lv_label_set_text(ck, LV_SYMBOL_OK);
+                    lv_obj_set_style_text_font(ck, TF(UI_16), 0);
+                    lv_obj_set_style_text_color(ck, TC(TEXT_PRIMARY), 0);
+                    lv_obj_align(ck, LV_ALIGN_RIGHT_MID, -10, 0);
+                    cur = row;
+                }
     }
-    if(cur && n > 6){ lv_obj_update_layout(list); lv_obj_scroll_to_view(cur, LV_ANIM_OFF); }   /* a long list: the ticked option in view */
+    if (cur && n > 6) {
+        lv_obj_update_layout(list);
+        lv_obj_scroll_to_view(cur, LV_ANIM_OFF);
+    }   /* a long list: the ticked option in view */
     return 78 + h + 10;
 }
-static void zlower(char *o, size_t n, const char *s){
-    size_t i = 0; for(; s && s[i] && i + 1 < n; i++) o[i] = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i]; o[i] = 0;
+static void zlower(char *o, size_t n, const char *s) {
+    size_t i = 0;
+    for (; s && s[i] && i + 1 < n; i++) o[i] = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i];
+    o[i] = 0;
 }
 /* Descriptions follow GROUPS; category names/order come from that shared root. */
-static const char *const GROUP_DESCRIPTIONS[]={
+static const char *const GROUP_DESCRIPTIONS[] = {
     "play mode, equalizer, library seek", "balance, DSD, gain, filter",
     "appearance, music screen, navigation", "bluetooth, sendspin, wi-fi",
     "controls, date, library, maintenance", "battery, idle shutdown, sleep timer",
     "how to use disco, hints"
 };
-_Static_assert(sizeof GROUP_DESCRIPTIONS/sizeof *GROUP_DESCRIPTIONS==N_GROUPS,"one description per category");
+_Static_assert(sizeof GROUP_DESCRIPTIONS/sizeof *GROUP_DESCRIPTIONS == N_GROUPS, "one description per category");
 static int g_zset_focus = 2;
-static void zset_go(void *p){
+static void zset_go(void *p) {
     int i = (int)(intptr_t)p;
-    g_active_group = GROUPS[i]; screen_show(SCR_SETLIST);
+    g_active_group = GROUPS[i];
+    screen_show(SCR_SETLIST);
 }
-static void zset_pick(int i){ if(i < 0 || i >= N_GROUPS) return; g_zset_focus = i; lv_async_call(zset_go, (void *)(intptr_t)i); }
-static void zsettings_root(lv_obj_t *root){
+static void zset_pick(int i) {
+    if (i < 0 || i >= N_GROUPS) return;
+    g_zset_focus = i;
+    lv_async_call(zset_go, (void *)(intptr_t)i);
+}
+static void zsettings_root(lv_obj_t *root) {
     lv_obj_clean(root);
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0); lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    static char names[N_GROUPS][64]; const char *lb[N_GROUPS];
-    for(int i=0;i<N_GROUPS;i++){zlower(names[i],sizeof names[i],GROUPS[i]);lb[i]=names[i];}
+    static char names[N_GROUPS][64];
+    const char *lb[N_GROUPS];
+    for (int i = 0; i < N_GROUPS; i++) {
+        zlower(names[i], sizeof names[i], GROUPS[i]);
+        lb[i] = names[i];
+    }
     zdial_wrap_next();                                             /* the settings dial loops, like home */
     zdial_build(root, lb, N_GROUPS, g_zset_focus, zset_pick, 74, "settings.zune");
-    for(int i = 0; i < N_GROUPS; i++) zdial_set_sub(i, GROUP_DESCRIPTIONS[i]);
+    for (int i = 0; i < N_GROUPS; i++) zdial_set_sub(i, GROUP_DESCRIPTIONS[i]);
     zune_status(root, SCR_SETTINGS);
-    lv_obj_t *t = lv_label_create(root); kit_keep(t); lv_label_set_text(t, "SETTINGS");
-    lv_obj_set_style_text_font(t, &font_zune_semibold_11, 0); lv_obj_set_style_text_letter_space(t, 2, 0);
-    lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0); lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_t *t = lv_label_create(root);
+    kit_keep(t);
+    lv_label_set_text(t, "SETTINGS");
+    lv_obj_set_style_text_font(t, &font_zune_semibold_11, 0);
+    lv_obj_set_style_text_letter_space(t, 2, 0);
+    lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 34);
 }
 
 /* a section page */
-static void zswitch_paint(lv_obj_t *sw, int on){
+static void zswitch_paint(lv_obj_t *sw, int on) {
     lv_obj_set_style_bg_color(sw, on ? TC(ACCENT_PRIMARY) : TC(CONTROL_TRACK), 0);
     lv_obj_t *k = lv_obj_get_child(sw, 0);
-    if(k) lv_obj_align(k, on ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, on ? -3 : 3, 0);
+    if (k) lv_obj_align(k, on ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, on ? -3 : 3, 0);
 }
-static void zrow_toggle_cb(lv_event_t *e){
-    if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+static void zrow_toggle_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     lv_obj_t *row = lv_event_get_current_target(e);
     int idx = (int)(uintptr_t)lv_event_get_user_data(e);
     const setting_t *s = &TABLE[idx];
-    if(display_blocked(s)) return;
-    if(setting_unavailable(s)){ ui_toast(tr("Not supported on this install")); return; }
+    if (display_blocked(s)) return;
+    if (setting_unavailable(s)) {
+        ui_toast(tr("Not supported on this install"));
+        return;
+    }
     set_val(s, !get_val(s));
     lv_obj_t *sw = lv_obj_get_child(row, -1);
-    if(sw) zswitch_paint(sw, get_val(s) != 0);
+    if (sw) zswitch_paint(sw, get_val(s) != 0);
 }
 /* rows hug the glass: the further from the middle, the further in */
-static void zcurve(lv_obj_t *list){
-    for(uint32_t i = 0; i < lv_obj_get_child_count(list); i++){
+static void zcurve(lv_obj_t *list) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list); i++) {
         lv_obj_t *r = lv_obj_get_child(list, i);
-        lv_area_t a; lv_obj_get_coords(r, &a);
-        if(a.y2 < -60 || a.y1 > 420) continue;
+        lv_area_t a;
+        lv_obj_get_coords(r, &a);
+        if (a.y2 < -60 || a.y1 > 420) continue;
         int cy = (a.y1 + a.y2) / 2, dy = abs(cy - 172), x = 30 + dy * dy / 190;
-        if(x > 150) x = 150;
-        int e = abs(cy - 180) + 12; int right = e < 178 ? 180 + (int)sqrtf((float)(180 * 180 - e * e)) - 24 : 200;
-        if(right > 330) right = 330;
+        if (x > 150) x = 150;
+        int e = abs(cy - 180) + 12;
+        int right = e < 178 ? 180 + (int)sqrtf((float)(180 * 180 - e * e)) - 24 : 200;
+        if (right > 330) right = 330;
         lv_obj_set_style_translate_x(r, x, 0);
         lv_obj_set_width(r, right - x > 120 ? right - x : 120);
     }
 }
-static void zcurve_cb(lv_event_t *e){ zcurve(lv_event_get_target(e)); }
-static void zsetlist(lv_obj_t *root){
-    char t[64]; zlower(t, sizeof t, settings_page_title(g_active_group));
+static void zcurve_cb(lv_event_t *e) {
+    zcurve(lv_event_get_target(e));
+}
+static void zsetlist(lv_obj_t *root) {
+    char t[64];
+    zlower(t, sizeof t, settings_page_title(g_active_group));
     lv_obj_t *list = make_list(root);
-    lv_obj_set_pos(list, 0, 100); lv_obj_set_size(list, 360, 260);
-    lv_obj_set_style_pad_row(list, 5, 0); lv_obj_set_style_pad_top(list, 6, 0); lv_obj_set_style_pad_bottom(list, 110, 0);
-    lv_obj_set_style_pad_left(list, 0, 0); lv_obj_set_style_pad_right(list, 0, 0);
+    lv_obj_set_pos(list, 0, 100);
+    lv_obj_set_size(list, 360, 260);
+    lv_obj_set_style_pad_row(list, 5, 0);
+    lv_obj_set_style_pad_top(list, 6, 0);
+    lv_obj_set_style_pad_bottom(list, 110, 0);
+    lv_obj_set_style_pad_left(list, 0, 0);
+    lv_obj_set_style_pad_right(list, 0, 0);
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_add_event_cb(list, zcurve_cb, LV_EVENT_SCROLL, NULL);
     int indices[N_SETTINGS], count = settings_collect(g_active_group, indices);
-    for(int ri = 0; ri < count; ri++){
-        int i = indices[ri]; const setting_t *s = &TABLE[i];
-        lv_obj_t *row = lv_obj_create(list); lv_obj_remove_style_all(row); kit_keep(row);
-        lv_obj_set_size(row, 300, 62); lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE); lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    for (int ri = 0; ri < count; ri++) {
+        int i = indices[ri];
+        const setting_t *s = &TABLE[i];
+        lv_obj_t *row = lv_obj_create(list);
+        lv_obj_remove_style_all(row);
+        kit_keep(row);
+        lv_obj_set_size(row, 300, 62);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         int onoff = setting_is_onoff(s);
-        if(onoff) ui_on(row, zrow_toggle_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.zrow", UI_CORE);
+        if (onoff) ui_on(row, zrow_toggle_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.zrow", UI_CORE);
         else ui_on(row, row_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.row", UI_CORE);
-        char nm[64]; zlower(nm, sizeof nm, tr(display_label(s)));
-        lv_obj_t *l = lv_label_create(row); kit_keep(l); lv_label_set_text(l, nm);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_19), 0); lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR); lv_obj_set_width(l, onoff ? lv_pct(70) : lv_pct(96));
-        char b[48], v[48]; v[0] = 0;
-        if(!onoff && s->type != ST_TOGGLE){
+        char nm[64];
+        zlower(nm, sizeof nm, tr(display_label(s)));
+        lv_obj_t *l = lv_label_create(row);
+        kit_keep(l);
+        lv_label_set_text(l, nm);
+        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_19), 0);
+        lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_width(l, onoff ? lv_pct(70) : lv_pct(96));
+        char b[48], v[48];
+        v[0] = 0;
+        if (!onoff && s->type != ST_TOGGLE) {
             const char *vt = (s->type == ST_ACTION && !s->ro_val) ? "" : val_text(s, b, sizeof b);
-            if(vt && strcmp(vt, LV_SYMBOL_RIGHT)) zlower(v, sizeof v, vt);
-            if(!strcmp(v, nm)) v[0] = 0;                    /* "restart" under "restart" says nothing */
+            if (vt && strcmp(vt, LV_SYMBOL_RIGHT)) zlower(v, sizeof v, vt);
+            if (!strcmp(v, nm)) v[0] = 0;                    /* "restart" under "restart" says nothing */
         }
-        lv_obj_t *vl = lv_label_create(row); kit_keep(vl); lv_label_set_text(vl, v);
+        lv_obj_t *vl = lv_label_create(row);
+        kit_keep(vl);
+        lv_label_set_text(vl, v);
         lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_16), 0);
         lv_obj_set_style_text_color(vl, (s->type == ST_READONLY || s->type == ST_ACTION || setting_unavailable(s)) ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
-        lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR); lv_obj_set_width(vl, lv_pct(92));
-        if(v[0]){ lv_obj_set_pos(l, 0, 4); lv_obj_set_pos(vl, 2, 33); }
-        else { lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0); lv_obj_add_flag(vl, LV_OBJ_FLAG_HIDDEN); }
+        lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_width(vl, lv_pct(92));
+        if (v[0]) {
+            lv_obj_set_pos(l, 0, 4);
+            lv_obj_set_pos(vl, 2, 33);
+        }
+        else {
+            lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+            lv_obj_add_flag(vl, LV_OBJ_FLAG_HIDDEN);
+        }
         g_list_rows[i] = vl;
-        if(display_disabled_reason(s)){
-            lv_obj_set_style_opa(row,150,0);
-            lv_label_set_text(vl,"unavailable");lv_obj_remove_flag(vl,LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_pos(l,0,4);lv_obj_set_pos(vl,2,33);
+        if (display_disabled_reason(s)) {
+            lv_obj_set_style_opa(row, 150, 0);
+            lv_label_set_text(vl, "unavailable");
+            lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_pos(l, 0, 4);
+            lv_obj_set_pos(vl, 2, 33);
         }
-        if(s->apply == apply_rescan){
+        if (s->apply == apply_rescan) {
             rescan_row_t *rr = malloc(sizeof *rr);
-            if(rr){ rr->lbl = l; rr->vl = vl; lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
-                    lv_obj_set_pos(l, 0, 4); lv_obj_set_pos(vl, 2, 33);
+            if (rr) {
+                rr->lbl = l;
+                rr->vl = vl;
+                lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_pos(l, 0, 4);
+                    lv_obj_set_pos(vl, 2, 33);
                     rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
-                    lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr); rescan_row_tick(rr->tm); }
+                    lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
+                    rescan_row_tick(rr->tm);
+                }
         }
-        if(onoff){
-            lv_obj_t *sw = lv_obj_create(row); lv_obj_remove_style_all(sw); kit_keep(sw);
-            lv_obj_set_size(sw, 36, 20); lv_obj_set_style_radius(sw, LV_RADIUS_CIRCLE, 0); lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, 0);
+        if (onoff) {
+            lv_obj_t *sw = lv_obj_create(row);
+            lv_obj_remove_style_all(sw);
+            kit_keep(sw);
+            lv_obj_set_size(sw, 36, 20);
+            lv_obj_set_style_radius(sw, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, 0);
             lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
             lv_obj_remove_flag(sw, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_t *k = lv_obj_create(sw); lv_obj_remove_style_all(k); kit_keep(k);
-            lv_obj_set_size(k, 14, 14); lv_obj_set_style_radius(k, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(k, TC(FIXED_MEDIA_WHITE), 0); lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
+            lv_obj_t *k = lv_obj_create(sw);
+            lv_obj_remove_style_all(k);
+            kit_keep(k);
+            lv_obj_set_size(k, 14, 14);
+            lv_obj_set_style_radius(k, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_color(k, TC(FIXED_MEDIA_WHITE), 0);
+            lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
             lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
             zswitch_paint(sw, get_val(s) != 0);
-            if(setting_unavailable(s)) lv_obj_set_style_opa(sw, LV_OPA_40, 0);
+            if (setting_unavailable(s)) lv_obj_set_style_opa(sw, LV_OPA_40, 0);
         }
     }
-    if(!count){
-        lv_obj_t *e = lv_label_create(list); kit_keep(e); lv_label_set_text(e, "nothing to set here");
-        lv_obj_set_style_text_font(e, zune_font(&font_zune_regular_14), 0); lv_obj_set_style_text_color(e, TC(TEXT_MUTED), 0);
+    if (!count) {
+        lv_obj_t *e = lv_label_create(list);
+        kit_keep(e);
+        lv_label_set_text(e, "nothing to set here");
+        lv_obj_set_style_text_font(e, zune_font(&font_zune_regular_14), 0);
+        lv_obj_set_style_text_color(e, TC(TEXT_MUTED), 0);
     }
-    for(int k = 0; k < 2; k++){                                           /* fades: top and bottom */
-        lv_obj_t *f = lv_obj_create(root); lv_obj_remove_style_all(f); kit_keep(f);
-        lv_obj_set_size(f, 360, k ? 100 : 112); lv_obj_align(f, k ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_TOP_MID, 0, 0);
-        lv_obj_set_style_bg_color(f, TC(CANVAS), 0); lv_obj_set_style_bg_grad_color(f, TC(CANVAS), 0);
-        lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0); lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_main_opa(f, k ? LV_OPA_TRANSP : LV_OPA_COVER, 0); lv_obj_set_style_bg_grad_opa(f, k ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_main_stop(f, k ? 0 : 150, 0); lv_obj_set_style_bg_grad_stop(f, k ? 170 : 255, 0);
+    for (int k = 0; k < 2; k++) {                                           /* fades: top and bottom */
+        lv_obj_t *f = lv_obj_create(root);
+        lv_obj_remove_style_all(f);
+        kit_keep(f);
+        lv_obj_set_size(f, 360, k ? 100 : 112);
+        lv_obj_align(f, k ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_TOP_MID, 0, 0);
+        lv_obj_set_style_bg_color(f, TC(CANVAS), 0);
+        lv_obj_set_style_bg_grad_color(f, TC(CANVAS), 0);
+        lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
+        lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_main_opa(f, k ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_grad_opa(f, k ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_main_stop(f, k ? 0 : 150, 0);
+        lv_obj_set_style_bg_grad_stop(f, k ? 170 : 255, 0);
         lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE);
     }
     zune_pivot(root, t, list_back_cb);
     zune_status(root, SCR_SETLIST);
-    lv_obj_update_layout(list); zcurve(list);
+    lv_obj_update_layout(list);
+    zcurve(list);
 }
 
 /* a choice: the options as a dial, the current one in the accent; a slider: an arc on the rim with the value big */
-static void zdetail_back(void *u){ (void)u; screen_back(); }
+static void zdetail_back(void *u) {
+    (void)u;
+    screen_back();
+}
 static int g_zdetail_theme;                                 /* the dial lists THEME_SHOWN: a row is not a preset ID */
-static void zdetail_pick(int i){
+static void zdetail_pick(int i) {
     const setting_t *s = g_active;
-    if(g_zdetail_theme){ if(i < 0 || i >= N_THEME_SHOWN) return; i = THEME_SHOWN[i]; }
-    if(!s || display_blocked(s) || i < 0 || i >= shown_opts(s)) return;
+    if (g_zdetail_theme) {
+        if (i < 0 || i >= N_THEME_SHOWN) return;
+        i = THEME_SHOWN[i];
+    }
+    if (!s || display_blocked(s) || i < 0 || i >= shown_opts(s)) return;
     int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
-    if(is_theme && g_reload_tm) return;
-    if(i != get_val(s) || (is_theme && i != theme_preset())) set_val(s, i);
-    if(is_theme && g_reload_tm) return;                     /* the UI re-launches into the new theme */
+    if (is_theme && g_reload_tm) return;
+    if (i != get_val(s) || (is_theme && i != theme_preset())) set_val(s, i);
+    if (is_theme && g_reload_tm) return;                     /* the UI re-launches into the new theme */
     lv_async_call(zdetail_back, NULL);
 }
 static lv_obj_t *g_zsl_num, *g_zsl_unit;
-static void zslider_show(const setting_t *s, int v){
-    char b[24]; fmt_slider(s, v, b, sizeof b);
-    char num[24]; size_t n = 0;                             /* the figure big; any unit letters small under it */
-    for(const char *p = b; *p && n + 1 < sizeof num; p++) if((*p >= '0' && *p <= '9') || *p == '%' || *p == '.' || *p == '-' || *p == ':') num[n++] = *p;
+static void zslider_show(const setting_t *s, int v) {
+    char b[24];
+    fmt_slider(s, v, b, sizeof b);
+    char num[24];
+    size_t n = 0;                             /* the figure big; any unit letters small under it */
+    for (const char *p = b; *p && n + 1 < sizeof num; p++) if ((*p >= '0' && *p <= '9') || *p == '%' || *p == '.' || *p == '-' || *p == ':') num[n++] = *p;
     num[n] = 0;
     lv_label_set_text(g_zsl_num, n ? num : b);
-    char u[48]; if(n && strlen(num) != strlen(b)) zlower(u, sizeof u, b); else u[0] = 0;
+    char u[48];
+    if (n && strlen(num) != strlen(b)) zlower(u, sizeof u, b);
+    else u[0] = 0;
     lv_label_set_text(g_zsl_unit, u);
 }
-static void zarc_cb(lv_event_t *e){
-    const setting_t *s = g_active; if(!s || display_blocked(s)) return;
+static void zarc_cb(lv_event_t *e) {
+    const setting_t *s = g_active;
+    if (!s || display_blocked(s)) return;
     lv_obj_t *a = lv_event_get_target(e);
     int v = lv_arc_get_value(a);
-    if(s->step > 1) v = s->min + (v - s->min + s->step / 2) / s->step * s->step;
-    if(lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED){
-        if(!slider_double_tap(a)) return;
-        lv_arc_set_value(a, 0); zslider_show(s, 0); simple_cfg_set_int("ma_delay_ms", 0); ma_delay_changed(); return;
+    if (s->step > 1) v = s->min + (v - s->min + s->step / 2) / s->step * s->step;
+    if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) {
+        if (!slider_double_tap(a)) return;
+        lv_arc_set_value(a, 0);
+        zslider_show(s, 0);
+        simple_cfg_set_int("ma_delay_ms", 0);
+        ma_delay_changed();
+        return;
     }
-    if(lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED){ if(s->apply) s->apply(v); zslider_show(s, v); }
-    else if(lv_event_get_code(e) == LV_EVENT_RELEASED && !outdoor_holds(s) && s->cfg_key){
+    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) {
+        if (s->apply) s->apply(v);
+        zslider_show(s, v);
+    }
+    else if (lv_event_get_code(e) == LV_EVENT_RELEASED && !outdoor_holds(s) && s->cfg_key) {
         simple_cfg_set_int(s->cfg_key, v);
-        if(!strcmp(s->cfg_key, "ma_delay_ms")) ma_delay_changed();
+        if (!strcmp(s->cfg_key, "ma_delay_ms")) ma_delay_changed();
     }
 }
-static int zdetail(lv_obj_t *root){
+static int zdetail(lv_obj_t *root) {
     const setting_t *s = g_active;
-    if(s->type == ST_SLIDER){
+    if (s->type == ST_SLIDER) {
         lv_obj_clean(root);
-        lv_obj_set_style_bg_color(root, TC(CANVAS), 0); lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
+        lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
         lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-        int v = get_val(s); if(outdoor_holds(s)) v = ui_effective_brightness();
-        lv_obj_t *a = lv_arc_create(root); kit_keep(a);
-        lv_obj_set_size(a, 336, 336); lv_obj_center(a);
-        lv_arc_set_rotation(a, 135); lv_arc_set_bg_angles(a, 0, 270);
-        lv_arc_set_range(a, s->min, s->max); lv_arc_set_value(a, v);
-        lv_obj_set_style_arc_width(a, 4, LV_PART_MAIN); lv_obj_set_style_arc_width(a, 6, LV_PART_INDICATOR);
-        lv_obj_set_style_arc_color(a, TC(CONTROL_TRACK), LV_PART_MAIN); lv_obj_set_style_arc_color(a, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
+        int v = get_val(s);
+        if (outdoor_holds(s)) v = ui_effective_brightness();
+        lv_obj_t *a = lv_arc_create(root);
+        kit_keep(a);
+        lv_obj_set_size(a, 336, 336);
+        lv_obj_center(a);
+        lv_arc_set_rotation(a, 135);
+        lv_arc_set_bg_angles(a, 0, 270);
+        lv_arc_set_range(a, s->min, s->max);
+        lv_arc_set_value(a, v);
+        lv_obj_set_style_arc_width(a, 4, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(a, 6, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(a, TC(CONTROL_TRACK), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(a, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
         lv_obj_set_style_arc_rounded(a, true, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(a, TC(ACCENT_PRIMARY), LV_PART_KNOB); lv_obj_set_style_bg_opa(a, LV_OPA_COVER, LV_PART_KNOB);
+        lv_obj_set_style_bg_color(a, TC(ACCENT_PRIMARY), LV_PART_KNOB);
+        lv_obj_set_style_bg_opa(a, LV_OPA_COVER, LV_PART_KNOB);
         lv_obj_set_style_pad_all(a, 6, LV_PART_KNOB);
         lv_obj_set_ext_click_area(a, 16);
-        if(outdoor_holds(s)) lv_obj_add_state(a, LV_STATE_DISABLED);
+        if (outdoor_holds(s)) lv_obj_add_state(a, LV_STATE_DISABLED);
         lv_obj_add_event_cb(a, zarc_cb, LV_EVENT_VALUE_CHANGED, NULL);
         lv_obj_add_event_cb(a, zarc_cb, LV_EVENT_RELEASED, NULL);
         lv_obj_add_event_cb(a, zarc_cb, LV_EVENT_SHORT_CLICKED, NULL);
-        lv_obj_t *cap = lv_label_create(root); kit_keep(cap); char c[64], cu[64]; zlower(c, sizeof c, tr(display_label(s)));
-        for(size_t k = 0; ; k++){ cu[k] = (c[k] >= 'a' && c[k] <= 'z') ? c[k] - 32 : c[k]; if(!c[k] || k + 2 >= sizeof cu){ cu[k] = 0; break; } }
-        lv_label_set_text(cap, cu); lv_obj_set_style_text_font(cap, &font_zune_semibold_11, 0);
-        lv_obj_set_style_text_letter_space(cap, 2, 0); lv_obj_set_style_text_color(cap, TC(TEXT_MUTED), 0);
+        lv_obj_t *cap = lv_label_create(root);
+        kit_keep(cap);
+        char c[64], cu[64];
+        zlower(c, sizeof c, tr(display_label(s)));
+        for (size_t k = 0; ; k++) {
+            cu[k] = (c[k] >= 'a' && c[k] <= 'z') ? c[k] - 32 : c[k];
+            if (!c[k] || k + 2 >= sizeof cu) {
+                cu[k] = 0;
+                break;
+            }
+        }
+        lv_label_set_text(cap, cu);
+        lv_obj_set_style_text_font(cap, &font_zune_semibold_11, 0);
+        lv_obj_set_style_text_letter_space(cap, 2, 0);
+        lv_obj_set_style_text_color(cap, TC(TEXT_MUTED), 0);
         lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 104);
-        g_zsl_num = lv_label_create(root); kit_keep(g_zsl_num);
-        lv_obj_set_style_text_font(g_zsl_num, zune_font(&font_zune_light_96), 0); lv_obj_set_style_text_color(g_zsl_num, TC(TEXT_PRIMARY), 0);
+        g_zsl_num = lv_label_create(root);
+        kit_keep(g_zsl_num);
+        lv_obj_set_style_text_font(g_zsl_num, zune_font(&font_zune_light_96), 0);
+        lv_obj_set_style_text_color(g_zsl_num, TC(TEXT_PRIMARY), 0);
         lv_obj_align(g_zsl_num, LV_ALIGN_TOP_MID, 0, 118);
-        g_zsl_unit = lv_label_create(root); kit_keep(g_zsl_unit);
-        lv_obj_set_style_text_font(g_zsl_unit, zune_font(&font_zune_regular_16), 0); lv_obj_set_style_text_color(g_zsl_unit, TC(TEXT_MUTED), 0);
+        g_zsl_unit = lv_label_create(root);
+        kit_keep(g_zsl_unit);
+        lv_obj_set_style_text_font(g_zsl_unit, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_color(g_zsl_unit, TC(TEXT_MUTED), 0);
         lv_obj_align(g_zsl_unit, LV_ALIGN_TOP_MID, 0, 250);
         zslider_show(s, v);
-        lv_obj_t *h = lv_label_create(root); kit_keep(h); lv_label_set_text(h, "drag around the rim");
-        lv_obj_set_style_text_font(h, zune_font(&font_zune_regular_16), 0); lv_obj_set_style_text_color(h, TC(TEXT_MUTED), 0);
+        lv_obj_t *h = lv_label_create(root);
+        kit_keep(h);
+        lv_label_set_text(h, "drag around the rim");
+        lv_obj_set_style_text_font(h, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_color(h, TC(TEXT_MUTED), 0);
         lv_obj_align(h, LV_ALIGN_TOP_MID, 0, 272);
         return 1;
     }
-    if((s->type == ST_CYCLER || s->type == ST_CHOICE) && !nav_setting(s) && shown_opts(s) > 0 && shown_opts(s) <= ZDIAL_MAX
-       && !(s->cfg_key && !strcmp(s->cfg_key, "disco_side_pick"))){
+    if ((s->type == ST_CYCLER || s->type == ST_CHOICE) && !nav_setting(s) && shown_opts(s) > 0 && shown_opts(s) <= ZDIAL_MAX
+       && !(s->cfg_key && !strcmp(s->cfg_key, "disco_side_pick"))) {
         lv_obj_clean(root);
-        lv_obj_set_style_bg_color(root, TC(CANVAS), 0); lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
+        lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
         lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-        static char names[ZDIAL_MAX][40]; const char *lb[ZDIAL_MAX];
+        static char names[ZDIAL_MAX][40];
+        const char *lb[ZDIAL_MAX];
         int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
         int n = is_theme ? N_THEME_SHOWN : shown_opts(s);       /* themes: only the offered presets, no nameless rows */
         g_zdetail_theme = is_theme;
         int v = get_val(s), f = 0;
-        for(int r = 0; r < n; r++){
+        for (int r = 0; r < n; r++) {
             int i = is_theme ? THEME_SHOWN[r] : r;
-            zlower(names[r], sizeof names[r], tr(s->opts[i])); lb[r] = names[r];
-            if(i == v) f = r;
+            zlower(names[r], sizeof names[r], tr(s->opts[i]));
+            lb[r] = names[r];
+            if (i == v) f = r;
         }
         zdial_build(root, lb, n, f, zdetail_pick, 100, "settings.zdetail");
-        if((is_theme ? THEME_SHOWN[f] : f) == v) zdial_set_color(f, TC(ACCENT_PRIMARY));
-        if(s->opt_descs) for(int r = 0; r < n; r++){ int i = is_theme ? THEME_SHOWN[r] : r;
-            if(s->opt_descs[i]){ char d[120]; zlower(d, sizeof d, tr(s->opt_descs[i])); zdial_set_sub(r, d); } }
-        char t[64]; zlower(t, sizeof t, tr(display_label(s)));
+        if ((is_theme ? THEME_SHOWN[f] : f) == v) zdial_set_color(f, TC(ACCENT_PRIMARY));
+        if (s->opt_descs) for (int r = 0; r < n; r++) {
+            int i = is_theme ? THEME_SHOWN[r] : r;
+            if (s->opt_descs[i]) {
+                char d[120];
+                zlower(d, sizeof d, tr(s->opt_descs[i]));
+                zdial_set_sub(r, d);
+            }
+        }
+        char t[64];
+        zlower(t, sizeof t, tr(display_label(s)));
         zune_pivot(root, t, detail_back_cb);
         zune_status(root, SCR_SETTING_DETAIL);
         return 1;
     }
     return 0;
 }
-void setting_detail_refresh(void){
-    if(!g_detail_root || !g_active) return;
-    if(th_zune() && zdetail(g_detail_root)) return;
+void setting_detail_refresh(void) {
+    if (!g_detail_root || !g_active) return;
+    if (th_zune() && zdetail(g_detail_root)) return;
     lv_obj_clean(g_detail_root);
     lv_obj_set_style_bg_color(g_detail_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_detail_root, LV_OPA_COVER, 0);
     ui_header_cb(g_detail_root, display_label(g_active), detail_back_cb);   /* shared header */
 
     const setting_t *s = g_active;
-    int v = nav_setting(s)?g_nav_pending:get_val(s);
-    if(th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side"))v=0;
+    int v = nav_setting(s) ? g_nav_pending : get_val(s);
+    if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) v = 0;
 
     int clist = classic_detail_list(s, v);   /* Graphite: every option as a menu row */
-    if(clist){}
-    else if(s->type == ST_SLIDER){
+    if (clist) {
+    }
+    else if (s->type == ST_SLIDER) {
         lv_obj_t *sl = lv_slider_create(g_detail_root);
         lv_obj_set_size(sl, 220, 12);
         lv_obj_set_ext_click_area(sl, 14);
-        lv_obj_align(sl,LV_ALIGN_TOP_MID,0,174);
+        lv_obj_align(sl, LV_ALIGN_TOP_MID, 0, 174);
         lv_slider_set_range(sl, s->min, s->max);
-        if(outdoor_holds(s)){ v = ui_effective_brightness(); lv_obj_add_state(sl, LV_STATE_DISABLED); }
+        if (outdoor_holds(s)) {
+            v = ui_effective_brightness();
+            lv_obj_add_state(sl, LV_STATE_DISABLED);
+        }
         lv_slider_set_value(sl, v, LV_ANIM_OFF);
         lv_obj_set_style_bg_color(sl, TC(SURFACE_RAISED), LV_PART_MAIN);
         lv_obj_set_style_bg_color(sl, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(sl, TC(TEXT_PRIMARY), LV_PART_KNOB);
         lv_obj_t *vl = lv_label_create(g_detail_root);
-        char b[16]; lv_label_set_text(vl, val_text(s,b,sizeof b));
-        lv_obj_set_width(vl,240); lv_obj_align(vl, LV_ALIGN_TOP_MID, 0, 204);
+        char b[16];
+        lv_label_set_text(vl, val_text(s, b, sizeof b));
+        lv_obj_set_width(vl, 240);
+        lv_obj_align(vl, LV_ALIGN_TOP_MID, 0, 204);
         lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_color(vl, th_null()?TC(TEXT_PRIMARY):ui_current_accent(), 0);
+        lv_obj_set_style_text_color(vl, th_null() ? TC(TEXT_PRIMARY) : ui_current_accent(), 0);
         lv_obj_set_style_text_font(vl, TF(UI_20), 0);
         ui_on(sl, detail_slider_cb, LV_EVENT_VALUE_CHANGED, vl, "settings.detail_slider.value", UI_CORE);
         lv_obj_add_event_cb(sl, detail_slider_release_cb, LV_EVENT_RELEASED, NULL);
         lv_obj_add_event_cb(sl, detail_slider_release_cb, LV_EVENT_PRESS_LOST, NULL);
         lv_obj_add_event_cb(sl, detail_slider_dbl_cb, LV_EVENT_SHORT_CLICKED, vl);
-        if(is_sync_delay(s)){                                  /* exact 10 ms nudges either side of the value */
+        if (is_sync_delay(s)) {                                  /* exact 10 ms nudges either side of the value */
             lv_obj_set_width(vl, 120);
             nudge_button(g_detail_root, sl, LV_SYMBOL_MINUS, -1, -96);
             nudge_button(g_detail_root, sl, LV_SYMBOL_PLUS, 1, 96);
         }
-    } else if(s->type == ST_TOGGLE){
+    } else if (s->type == ST_TOGGLE) {
         lv_obj_t *sw = lv_switch_create(g_detail_root);
         lv_obj_align(sw, LV_ALIGN_TOP_MID, 0, 160);
         lv_obj_set_style_bg_color(sw, ui_current_accent(), LV_PART_INDICATOR | LV_STATE_CHECKED);
-        if(v) lv_obj_add_state(sw, LV_STATE_CHECKED);
+        if (v) lv_obj_add_state(sw, LV_STATE_CHECKED);
         ui_on(sw, detail_toggle_cb, LV_EVENT_VALUE_CHANGED, NULL, "settings.detail_toggle.value", UI_CORE);
-    } else if(s->type == ST_CHOICE){
+    } else if (s->type == ST_CHOICE) {
         /* every option as a row; the current one ticked. Themes also show three colour dots (background, surface,
          * accent) in the current Dark/Light variant, so each can be judged before picking. */
         lv_obj_t *list = make_list(g_detail_root);
-        lv_obj_set_height(list,210);
+        lv_obj_set_height(list, 210);
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
         int nrows = is_theme ? N_THEME_SHOWN : shown_opts(s);
-        for(int r = 0; r < nrows; r++){
+        for (int r = 0; r < nrows; r++) {
             int i = is_theme ? THEME_SHOWN[r] : r;
             lv_obj_t *row = setting_card(list);
             int cur = (i == v);
-            if(cur) lv_obj_set_style_bg_color(row, TC(SURFACE_SELECTED), 0);
-            ui_on(row, detail_choice_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i, "settings.detail_choice", UI_CORE);
+            if (cur) lv_obj_set_style_bg_color(row, TC(SURFACE_SELECTED), 0);
+            ui_on(row, detail_choice_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "settings.detail_choice", UI_CORE);
             int x = 18;
-            if(is_theme){
+            if (is_theme) {
                 static const theme_color_role_t DOTS[3] = { THEME_CLR_CANVAS, THEME_CLR_SURFACE_RAISED, THEME_CLR_ACCENT_PRIMARY };
-                for(int k = 0; k < 3; k++){
+                for (int k = 0; k < 3; k++) {
                     lv_obj_t *dot = lv_obj_create(row);
                     lv_obj_remove_style_all(dot);
                     lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
@@ -1783,13 +2482,17 @@ void setting_detail_refresh(void){
                 x += 3 * 12 + 14;
             }
             lv_obj_t *lbl = lv_label_create(row);
-            if(is_theme){ char nm[32]; snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));      /* "stone" -> "Stone" */
-                          if(nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 'a' - 'A'; lv_label_set_text(lbl, nm); }
+            if (is_theme) {
+                char nm[32];
+                snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));      /* "stone" -> "Stone" */
+                          if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 'a' - 'A';
+                          lv_label_set_text(lbl, nm);
+                      }
             else lv_label_set_text(lbl, tr(s->opts[i]));
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
             lv_obj_set_style_text_font(lbl, s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
             lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
-            if(cur){
+            if (cur) {
                 lv_obj_t *ck = lv_label_create(row);
                 lv_label_set_text(ck, LV_SYMBOL_OK);
                 lv_obj_align(ck, LV_ALIGN_RIGHT_MID, -16, 0);
@@ -1797,48 +2500,68 @@ void setting_detail_refresh(void){
             }
             theme_list_row(row);
         }
-    } else if(s->type == ST_CYCLER){
+    } else if (s->type == ST_CYCLER) {
         /* < value > stepper */
         lv_obj_t *vl = lv_label_create(g_detail_root);
-        char b[24]; lv_label_set_text(vl,nav_setting(s)?tr(s->opts[v]):(th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side"))?"Right":val_text(s,b,sizeof b));
-        lv_obj_set_size(vl,176,40); lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        char b[24];
+        lv_label_set_text(vl, nav_setting(s) ? tr(s->opts[v]) : (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? "Right" : val_text(s, b, sizeof b));
+        lv_obj_set_size(vl, 176, 40);
+        lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_align(vl, LV_ALIGN_TOP_MID, 0, 160);
         lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_color(vl, th_null()?TC(TEXT_PRIMARY):ui_current_accent(), 0);
+        lv_obj_set_style_text_color(vl, th_null() ? TC(TEXT_PRIMARY) : ui_current_accent(), 0);
         lv_obj_set_style_text_font(vl, TF(UI_28), 0);
         lv_obj_t *lb = lv_button_create(g_detail_root);
-        lv_obj_remove_style_all(lb); lv_obj_set_size(lb, 48, 48);
+        lv_obj_remove_style_all(lb);
+        lv_obj_set_size(lb, 48, 48);
         lv_obj_align(lb, LV_ALIGN_TOP_MID, -116, 156);
-        lv_obj_t *li = lv_label_create(lb); lv_label_set_text(li, LV_SYMBOL_LEFT);
-        lv_obj_set_style_text_color(li, TC(TEXT_PRIMARY), 0); lv_obj_set_style_text_font(li,TF(UI_24),0); lv_obj_center(li);
-        lv_obj_add_event_cb(lb, detail_cycle_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)-1);
+        lv_obj_t *li = lv_label_create(lb);
+        lv_label_set_text(li, LV_SYMBOL_LEFT);
+        lv_obj_set_style_text_color(li, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_text_font(li, TF(UI_24), 0);
+        lv_obj_center(li);
+        lv_obj_add_event_cb(lb, detail_cycle_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)-1);
         lv_obj_t *rb = lv_button_create(g_detail_root);
-        lv_obj_remove_style_all(rb); lv_obj_set_size(rb, 48, 48);
+        lv_obj_remove_style_all(rb);
+        lv_obj_set_size(rb, 48, 48);
         lv_obj_align(rb, LV_ALIGN_TOP_MID, 116, 156);
-        lv_obj_t *ri = lv_label_create(rb); lv_label_set_text(ri, LV_SYMBOL_RIGHT);
-        lv_obj_set_style_text_color(ri, TC(TEXT_PRIMARY), 0); lv_obj_set_style_text_font(ri,TF(UI_24),0); lv_obj_center(ri);
-        lv_obj_add_event_cb(rb, detail_cycle_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)1);
-        if(th_null() && s->cfg_key && (!strcmp(s->cfg_key,"theme_variant") || !strcmp(s->cfg_key,"null_side"))){
-            lv_obj_add_state(lb,LV_STATE_DISABLED);lv_obj_add_state(rb,LV_STATE_DISABLED);
-            lv_obj_set_style_opa(lb,90,0);lv_obj_set_style_opa(rb,90,0);
-            lv_obj_add_flag(vl,LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(vl,detail_cycle_cb,LV_EVENT_CLICKED,NULL);
+        lv_obj_t *ri = lv_label_create(rb);
+        lv_label_set_text(ri, LV_SYMBOL_RIGHT);
+        lv_obj_set_style_text_color(ri, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_text_font(ri, TF(UI_24), 0);
+        lv_obj_center(ri);
+        lv_obj_add_event_cb(rb, detail_cycle_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)1);
+        if (th_null() && s->cfg_key && (!strcmp(s->cfg_key, "theme_variant") || !strcmp(s->cfg_key, "null_side"))) {
+            lv_obj_add_state(lb, LV_STATE_DISABLED);
+            lv_obj_add_state(rb, LV_STATE_DISABLED);
+            lv_obj_set_style_opa(lb, 90, 0);
+            lv_obj_set_style_opa(rb, 90, 0);
+            lv_obj_add_flag(vl, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(vl, detail_cycle_cb, LV_EVENT_CLICKED, NULL);
         }
-        if(nav_setting(s) || (s->cfg_key && !strcmp(s->cfg_key,"disco_side_pick"))){ /* choices with explicit Apply */
-            lv_obj_t *ab = lv_button_create(g_detail_root); lv_obj_remove_style_all(ab);
-            lv_obj_set_size(ab, 132, 46); lv_obj_align(ab, LV_ALIGN_TOP_MID, 0, 224);
+        if (nav_setting(s) || (s->cfg_key && !strcmp(s->cfg_key, "disco_side_pick"))) { /* choices with explicit Apply */
+            lv_obj_t *ab = lv_button_create(g_detail_root);
+            lv_obj_remove_style_all(ab);
+            lv_obj_set_size(ab, 132, 46);
+            lv_obj_align(ab, LV_ALIGN_TOP_MID, 0, 224);
             lv_obj_set_style_radius(ab, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(ab, ui_current_accent(), 0); lv_obj_set_style_bg_opa(ab, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(ab, ui_current_accent(), 0);
+            lv_obj_set_style_bg_opa(ab, LV_OPA_COVER, 0);
             lv_obj_set_style_bg_opa(ab, LV_OPA_70, LV_STATE_PRESSED);
             lv_obj_add_flag(ab, LV_OBJ_FLAG_USER_2);                        /* the kit leaves its colours alone */
-            lv_obj_t *al = lv_label_create(ab); lv_label_set_text(al, "Apply"); lv_obj_center(al);
-            lv_obj_set_style_text_font(al, TF(UI_20), 0); lv_obj_set_style_text_color(al, theme_on_color(ui_current_accent()), 0);
-            lv_obj_add_event_cb(ab,nav_setting(s)?nav_apply_cb:side_apply_cb,LV_EVENT_CLICKED,NULL);
+            lv_obj_t *al = lv_label_create(ab);
+            lv_label_set_text(al, "Apply");
+            lv_obj_center(al);
+            lv_obj_set_style_text_font(al, TF(UI_20), 0);
+            lv_obj_set_style_text_color(al, theme_on_color(ui_current_accent()), 0);
+            lv_obj_add_event_cb(ab, nav_setting(s) ? nav_apply_cb : side_apply_cb, LV_EVENT_CLICKED, NULL);
         }
     } else { /* readonly */
         lv_obj_t *vl = lv_label_create(g_detail_root);
-        char b[128];lv_label_set_text(vl,val_text(s,b,sizeof b));
-        lv_obj_set_width(vl,240); lv_obj_align(vl, LV_ALIGN_TOP_MID, 0, 160);
+        char b[128];
+        lv_label_set_text(vl, val_text(s, b, sizeof b));
+        lv_obj_set_width(vl, 240);
+        lv_obj_align(vl, LV_ALIGN_TOP_MID, 0, 160);
         lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(vl, TC(TEXT_LYRICS), 0);
         lv_obj_set_style_text_font(vl, TF(UI_20), 0);
@@ -1846,99 +2569,132 @@ void setting_detail_refresh(void){
 
     /* description at the bottom - per-option for cyclers (refreshes on change) */
     const char *desc = s->desc;
-    if(s->type==ST_CYCLER && s->opt_descs && v>=0 && v<s->nopts) desc = s->opt_descs[v];
-    if(s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
+    if (s->type == ST_CYCLER && s->opt_descs && v >= 0 && v < s->nopts) desc = s->opt_descs[v];
+    if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v) : NULL;
-    if(th_null() && s->cfg_key && !strcmp(s->cfg_key,"theme_variant"))desc="Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if(th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side"))desc="Null is right-handed only. This option is disabled.";
-    if(s->type == ST_SLIDER && is_sync_delay(s)){                 /* what it does above the slider, how to set it below */
+    if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
+    if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
+    if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
                                                 "Double-tap the slider to reset to 0. - and + move it by 10 ms." };
         static const int SD_Y[2] = { 100, 248 };
-        for(int k = 0; k < 2; k++){
+        for (int k = 0; k < 2; k++) {
             lv_obj_t *d = lv_label_create(g_detail_root);
             lv_label_set_text(d, tr(SD_HELP[k]));
             lv_label_set_long_mode(d, LV_LABEL_LONG_WRAP);
-            lv_obj_set_width(d, k ? 236 : 264); lv_obj_align(d, LV_ALIGN_TOP_MID, 0, SD_Y[k]);
+            lv_obj_set_width(d, k ? 236 : 264);
+            lv_obj_align(d, LV_ALIGN_TOP_MID, 0, SD_Y[k]);
             lv_obj_set_style_text_align(d, LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_style_text_font(d, TF(UI_16), 0);
             lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
         }
         desc = NULL;
     }
-    if(desc && desc[0]){
+    if (desc && desc[0]) {
         lv_obj_t *d = lv_label_create(g_detail_root);
         lv_label_set_text(d, tr(desc));
-        lv_label_set_long_mode(d,LV_LABEL_LONG_WRAP);
-        int apply=nav_setting(s)||(s->cfg_key && !strcmp(s->cfg_key,"disco_side_pick"));
-        int y=apply?282:clist?clist:s->type==ST_CHOICE?286:238;
-        lv_obj_t *help=lv_obj_create(g_detail_root);lv_obj_remove_style_all(help);
-        lv_obj_set_size(help,264,326-y);lv_obj_align(help,LV_ALIGN_TOP_MID,0,y);
-        lv_obj_set_scroll_dir(help,LV_DIR_VER);lv_obj_set_scrollbar_mode(help,LV_SCROLLBAR_MODE_AUTO);
-        lv_obj_add_flag(help,LV_OBJ_FLAG_SCROLL_MOMENTUM);
-        lv_obj_set_parent(d,help);lv_obj_set_width(d,264);lv_obj_set_pos(d,0,0);
+        lv_label_set_long_mode(d, LV_LABEL_LONG_WRAP);
+        int apply = nav_setting(s) || (s->cfg_key && !strcmp(s->cfg_key, "disco_side_pick"));
+        int y = apply ? 282 : clist ? clist : s->type == ST_CHOICE ? 286 : 238;
+        lv_obj_t *help = lv_obj_create(g_detail_root);
+        lv_obj_remove_style_all(help);
+        lv_obj_set_size(help, 264, 326-y);
+        lv_obj_align(help, LV_ALIGN_TOP_MID, 0, y);
+        lv_obj_set_scroll_dir(help, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(help, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_add_flag(help, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+        lv_obj_set_parent(d, help);
+        lv_obj_set_width(d, 264);
+        lv_obj_set_pos(d, 0, 0);
         lv_obj_set_style_text_align(d, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_font(d, TF(UI_18), 0);
         lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
     }
 }
 
-void setting_detail_create(lv_obj_t *root){ g_detail_root = root; }
+void setting_detail_create(lv_obj_t *root) {
+    g_detail_root = root;
+}
 
 /* open a specific setting's detail page directly (verification / deep-link) */
-void settings_open_detail(int idx){
-    if(idx<0 || idx>=N_SETTINGS) return;
-    if(display_blocked(&TABLE[idx]))return;
+void settings_open_detail(int idx) {
+    if (idx < 0 || idx >= N_SETTINGS) return;
+    if (display_blocked(&TABLE[idx])) return;
     g_active = &TABLE[idx];
-    if(nav_setting(g_active)){g_nav_pending=get_val(g_active);if(g_nav_pending<0 || g_nav_pending>=DISCO_NAV_COUNT)g_nav_pending=g_active->def;}
+    if (nav_setting(g_active)) {
+        g_nav_pending = get_val(g_active);
+        if (g_nav_pending < 0 || g_nav_pending >= DISCO_NAV_COUNT) g_nav_pending = g_active->def;
+    }
     screen_show(SCR_SETTING_DETAIL);
     setting_detail_refresh();
 }
 
 /* open a setting's detail page by its cfg key (robust to TABLE reordering). No-op if not found. */
-void settings_open_key(const char *key){
-    if(!key) return;
-    if(th_null() && !strcmp(key,"null_hints"))key="disco_hints";
-    for(int i=0;i<N_SETTINGS;i++)
-        if(TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)){
-            if(setting_unavailable(&TABLE[i])){ ui_toast("Not supported on this firmware yet"); return; }
-            settings_open_detail(i); return;
+void settings_open_key(const char *key) {
+    if (!key) return;
+    if (th_null() && !strcmp(key, "null_hints")) key = "disco_hints";
+    for (int i = 0; i < N_SETTINGS; i++)
+        if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)) {
+            if (setting_unavailable(&TABLE[i])) {
+                ui_toast("Not supported on this firmware yet");
+                return;
+            }
+            settings_open_detail(i);
+            return;
         }
 }
 
 /* ---- master list -------------------------------------------------------- */
-static void list_back_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED){ if(settings_back_consumed()) return; screen_back(); } }
+static void list_back_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+        if (settings_back_consumed()) return;
+        screen_back();
+    }
+}
 
-static void row_cb(lv_event_t *e){
-    if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
+static void row_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     int idx = (int)(uintptr_t)lv_event_get_user_data(e);
     const setting_t *s = &TABLE[idx];
-    if(display_blocked(s))return;
-    if(s->type == ST_TOGGLE){
-        if(setting_unavailable(s)){ ui_toast(tr("Not supported on this install")); return; }   /* only Allow diskOS Updates is a toggle that can be unavailable */
-        int nv = !get_val(s); set_val(s, nv);
+    if (display_blocked(s)) return;
+    if (s->type == ST_TOGGLE) {
+        if (setting_unavailable(s)) {
+            ui_toast(tr("Not supported on this install"));
+            return;
+        }   /* only Allow diskOS Updates is a toggle that can be unavailable */
+        int nv = !get_val(s);
+        set_val(s, nv);
         char b[16];
-        if(g_list_rows[idx]) lv_label_set_text(g_list_rows[idx], val_text(s,b,sizeof b));
+        if (g_list_rows[idx]) lv_label_set_text(g_list_rows[idx], val_text(s, b, sizeof b));
         return;
     }
-    if(s->type == ST_ACTION){
-        if(th_null() && s->apply==apply_disco_menu){apply_null_menu(0);return;}
+    if (s->type == ST_ACTION) {
+        if (th_null() && s->apply == apply_disco_menu) {
+            apply_null_menu(0);
+            return;
+        }
         /* Actions provide their own completion feedback via ui_toast (in-place
          * actions like Rescan/Import) or by navigating to a screen (Wi-Fi/BT).
          * No permanent "Working..." label (it never resolved). */
-        if(s->apply) s->apply(0);
+        if (s->apply) s->apply(0);
         return;
     }
-    if(s->type == ST_READONLY) return;   /* info rows (Temperature/About) aren't tappable */
-    if(setting_unavailable(s)){ ui_toast("Not supported on this firmware yet"); return; }
+    if (s->type == ST_READONLY) return;   /* info rows (Temperature/About) aren't tappable */
+    if (setting_unavailable(s)) {
+        ui_toast("Not supported on this firmware yet");
+        return;
+    }
     g_active = s;
-    if(nav_setting(s)){g_nav_pending=get_val(s);if(g_nav_pending<0 || g_nav_pending>=DISCO_NAV_COUNT)g_nav_pending=s->def;}
+    if (nav_setting(s)) {
+        g_nav_pending = get_val(s);
+        if (g_nav_pending < 0 || g_nav_pending >= DISCO_NAV_COUNT) g_nav_pending = s->def;
+    }
     screen_show(SCR_SETTING_DETAIL);
     setting_detail_refresh();
 }
 
 /* the scrolling column that holds setting rows, positioned in the round screen's safe area */
-static lv_obj_t *make_list(lv_obj_t *root){
+static lv_obj_t *make_list(lv_obj_t *root) {
     lv_obj_t *list = lv_obj_create(root);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 30, 70);
@@ -1955,10 +2711,10 @@ static lv_obj_t *make_list(lv_obj_t *root){
 }
 
 /* one row card: a plain dark rounded pill (no accent bar - kept clean). */
-static lv_obj_t *setting_card(lv_obj_t *list){
+static lv_obj_t *setting_card(lv_obj_t *list) {
     lv_obj_t *row = lv_button_create(list);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, 288, th_null()?64:TH_ROW_H);
+    lv_obj_set_size(row, 288, th_null() ? 64 : TH_ROW_H);
     lv_obj_set_style_radius(row, th_disco_family() ? LV_RADIUS_CIRCLE : TH_R_ROW, 0);   /* Disco: rounded line containers */
     lv_obj_set_style_bg_color(row, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(row, LV_OPA_70, 0);
@@ -1969,333 +2725,514 @@ static lv_obj_t *setting_card(lv_obj_t *list){
 }
 
 /* ---- shared top-level category structure (all themes) ---- */
-__attribute__((unused)) static void cat_cb(lv_event_t *e){
-    if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
+__attribute__((unused)) static void cat_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     int gi = (int)(uintptr_t)lv_event_get_user_data(e);
-    if(gi<0 || gi>=N_GROUPS) return;
+    if (gi < 0 || gi >= N_GROUPS) return;
     g_active_group = GROUPS[gi];
     screen_show(SCR_SETLIST);   /* transition() rebuilds the rows via setlist_refresh */
 }
 
 static orbit_t g_set_orb;
-static void cat_pick(int gi){
-    if(gi < 0 || gi >= N_GROUPS) return;
-    g_active_group = GROUPS[gi]; screen_show(SCR_SETLIST);
+static void cat_pick(int gi) {
+    if (gi < 0 || gi >= N_GROUPS) return;
+    g_active_group = GROUPS[gi];
+    screen_show(SCR_SETLIST);
 }
-void setlist_open(const char *group){
- if(!group)return;
- group=display_group_alias(group);
- for(int i=0;i<N_GROUPS;i++)if(!strcmp(group,GROUPS[i])){g_active_group=GROUPS[i];screen_show(SCR_SETLIST);return;}
+void setlist_open(const char *group) {
+ if (!group) return;
+ group = display_group_alias(group);
+ for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
+     g_active_group = GROUPS[i];
+     screen_show(SCR_SETLIST);
+     return;
+ }
 }
-static void hub_cb(lv_event_t *e){ list_back_cb(e); }
+static void hub_cb(lv_event_t *e) {
+    list_back_cb(e);
+}
 /* Disco: the categories as a curved list of rounded rows (as Quick Settings), clear of the navigation sliver */
-static void disco_cat_cb(lv_event_t *e){ if(lv_event_get_code(e) == LV_EVENT_CLICKED) cat_pick((int)(intptr_t)lv_event_get_user_data(e)); }
+static void disco_cat_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) cat_pick((int)(intptr_t)lv_event_get_user_data(e));
+}
 static int g_settings_motion = -1;   /* cached category list must match the selected motion */
-static void settings_disco_list(lv_obj_t *root){          /* styled like the submenus: curved rows, 4 in view, scroll dots */
-    lv_obj_t *t = lv_label_create(root); lv_label_set_text(t, th_null() ? "SETTINGS" : "Settings");   /* Null: titles in capitals */
-    lv_obj_set_style_text_font(t, (th_simple()||th_null())?TF(HEADER):TF(UI_20), 0); lv_obj_set_style_text_color(t, th_simple()?TC(ACCENT_PRIMARY):TC(TEXT_PRIMARY), 0);
-    if(th_null()){ lv_obj_add_flag(t, THEME_TITLE_STEPPED); kit_keep(t); }
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, (th_simple()?24:th_null()?36:28) - library_lift());   /* on the raised header line */
+static void settings_disco_list(lv_obj_t *root) {          /* styled like the submenus: curved rows, 4 in view, scroll dots */
+    lv_obj_t *t = lv_label_create(root);
+    lv_label_set_text(t, th_null() ? "SETTINGS" : "Settings");   /* Null: titles in capitals */
+    lv_obj_set_style_text_font(t, (th_simple() || th_null()) ? TF(HEADER) : TF(UI_20), 0);
+    lv_obj_set_style_text_color(t, th_simple() ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
+    if (th_null()) {
+        lv_obj_add_flag(t, THEME_TITLE_STEPPED);
+        kit_keep(t);
+    }
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, (th_simple() ? 24 : th_null() ? 36 : 28) - library_lift());   /* on the raised header line */
     lv_obj_t *list = make_list(root);
-    static curvelist_t cl; curvelist_attach(&cl, list, root, 288);
-    for(int g = 0; g < N_GROUPS; g++){
+    static curvelist_t cl;
+    curvelist_attach(&cl, list, root, 288);
+    for (int g = 0; g < N_GROUPS; g++) {
         lv_obj_t *r = setting_card(list);
         lv_obj_add_event_cb(r, disco_cat_cb, LV_EVENT_CLICKED, (void *)(intptr_t)g);
-        lv_obj_t *ic = lv_label_create(r); lv_label_set_text(ic, GROUP_ICONS[g]); lv_obj_set_style_text_font(ic, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
-        lv_obj_set_style_text_color(ic, ui_current_accent(), 0); lv_obj_set_pos(ic, 18, 16);
-        lv_obj_t *n = lv_label_create(r); lv_label_set_text(n, GROUPS[g]);
-        lv_obj_set_style_text_font(n, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0); lv_obj_set_style_text_color(n, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_pos(n, th_simple() ? 52 : 50, th_simple() ? 14 : 16); if(th_simple()) lv_obj_set_y(ic, 14);lv_obj_set_width(n,192);
-        lv_label_set_long_mode(n,LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_t *c = lv_label_create(r); lv_label_set_text(c, LV_SYMBOL_RIGHT); lv_obj_set_style_text_font(c, TH_F_DETAIL, 0);
-        lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0); lv_obj_set_size(c, 120, 22); lv_obj_set_pos(c, 150, 18);
+        lv_obj_t *ic = lv_label_create(r);
+        lv_label_set_text(ic, GROUP_ICONS[g]);
+        lv_obj_set_style_text_font(ic, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
+        lv_obj_set_pos(ic, 18, 16);
+        lv_obj_t *n = lv_label_create(r);
+        lv_label_set_text(n, GROUPS[g]);
+        lv_obj_set_style_text_font(n, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_color(n, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_pos(n, th_simple() ? 52 : 50, th_simple() ? 14 : 16);
+        if (th_simple()) lv_obj_set_y(ic, 14);
+        lv_obj_set_width(n, 192);
+        lv_label_set_long_mode(n, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_t *c = lv_label_create(r);
+        lv_label_set_text(c, LV_SYMBOL_RIGHT);
+        lv_obj_set_style_text_font(c, TH_F_DETAIL, 0);
+        lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_size(c, 120, 22);
+        lv_obj_set_pos(c, 150, 18);
         lv_obj_set_style_text_align(c, LV_TEXT_ALIGN_RIGHT, 0);
         theme_list_row(r);
     }
     curvelist_update(&cl);
     g_settings_motion = curvelist_disco_scroll();
 }
-void settings_create(lv_obj_t *root){
+void settings_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    if(th_braun2()){ui_header(root,"Settings");lv_obj_t *list=make_list(root);static curvelist_t cl;curvelist_attach(&cl,list,root,288);
-        for(int g=0;g<N_GROUPS;g++){lv_obj_t *r=setting_card(list);ui_on(r,disco_cat_cb,LV_EVENT_CLICKED,(void*)(intptr_t)g,"settings.category",UI_CORE);
-            lv_obj_t *n=lv_label_create(r);lv_label_set_text(n,GROUPS[g]);lv_obj_set_pos(n,24,16);lv_obj_set_width(n,222);lv_label_set_long_mode(n,LV_LABEL_LONG_DOT);theme_list_row(r);}
-        curvelist_update(&cl);return;}
-    if(th_classic()){ ui_header(root,"Settings"); lv_obj_t *list=classic_list(root,CLASSIC_LIST_Y,CLASSIC_LIST_H);   /* Classic: the categories as its menu */
-        for(int g=0;g<N_GROUPS;g++){lv_obj_t *r=classic_row(list,GROUPS[g],1);ui_on(r,disco_cat_cb,LV_EVENT_CLICKED,(void*)(intptr_t)g,"settings.category",UI_CORE);}
-        return;}
-    if(th_disco_family() || th_null()){ settings_disco_list(root); return; }
-    if(th_zune()) return;                                   /* Zune: the dial is built on every entry */
+    if (th_braun2()) {
+        ui_header(root, "Settings");
+        lv_obj_t *list = make_list(root);
+        static curvelist_t cl;
+        curvelist_attach(&cl, list, root, 288);
+        for (int g = 0; g < N_GROUPS; g++) {
+            lv_obj_t *r = setting_card(list);
+            ui_on(r, disco_cat_cb, LV_EVENT_CLICKED, (void *)(intptr_t)g, "settings.category", UI_CORE);
+            lv_obj_t *n = lv_label_create(r);
+            lv_label_set_text(n, GROUPS[g]);
+            lv_obj_set_pos(n, 24, 16);
+            lv_obj_set_width(n, 222);
+            lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
+            theme_list_row(r);
+        }
+        curvelist_update(&cl);
+        return;
+    }
+    if (th_classic()) {
+        ui_header(root, "Settings");
+        lv_obj_t *list = classic_list(root, CLASSIC_LIST_Y, CLASSIC_LIST_H);   /* Classic: the categories as its menu */
+        for (int g = 0; g < N_GROUPS; g++) {
+            lv_obj_t *r = classic_row(list, GROUPS[g], 1);
+            ui_on(r, disco_cat_cb, LV_EVENT_CLICKED, (void *)(intptr_t)g, "settings.category", UI_CORE);
+        }
+        return;
+    }
+    if (th_disco_family() || th_null()) {
+        settings_disco_list(root);
+        return;
+    }
+    if (th_zune()) return;                                   /* Zune: the dial is built on every entry */
     /* The same seven categories, presented with this theme's circular controls. */
     orbit_title(root, "Settings");
     orbit_item_t it[N_GROUPS];
-    for(int g = 0; g < N_GROUPS; g++){ it[g].glyph = GROUP_ICONS[g]; it[g].cap = GROUPS[g]; }
-    orbit_create(&g_set_orb, root, it, N_GROUPS, -60, cat_pick);
-    orbit_cap_width(&g_set_orb, 96, th_braun_family()?br_font(12,0):TH_F_CAPTION);
-    for(int g=0;g<N_GROUPS;g++)if(g_set_orb.cap[g]){
-        lv_label_set_long_mode(g_set_orb.cap[g],LV_LABEL_LONG_WRAP);
-        lv_obj_set_height(g_set_orb.cap[g],LV_SIZE_CONTENT);
-        lv_obj_align_to(g_set_orb.cap[g],g_set_orb.btn[g],LV_ALIGN_OUT_BOTTOM_MID,0,5);
+    for (int g = 0; g < N_GROUPS; g++) {
+        it[g].glyph = GROUP_ICONS[g];
+        it[g].cap = GROUPS[g];
     }
-    for(int g = 0; g < N_GROUPS; g++)
+    orbit_create(&g_set_orb, root, it, N_GROUPS, -60, cat_pick);
+    orbit_cap_width(&g_set_orb, 96, th_braun_family() ? br_font(12, 0) : TH_F_CAPTION);
+    for (int g = 0; g < N_GROUPS; g++) if (g_set_orb.cap[g]) {
+        lv_label_set_long_mode(g_set_orb.cap[g], LV_LABEL_LONG_WRAP);
+        lv_obj_set_height(g_set_orb.cap[g], LV_SIZE_CONTENT);
+        lv_obj_align_to(g_set_orb.cap[g], g_set_orb.btn[g], LV_ALIGN_OUT_BOTTOM_MID, 0, 5);
+    }
+    for (int g = 0; g < N_GROUPS; g++)
         lv_obj_set_style_text_color(g_set_orb.icon[g], TC(ACCENT_PRIMARY), 0);
     orbit_hub_create(&g_set_orb, root, hub_cb, LV_SYMBOL_SETTINGS, "Back");
-    if(th_braun_family()){ br_face(root); orbit_braun_icons(&g_set_orb); }   /* Braun: the grille face; knob icons white */
+    if (th_braun_family()) {
+        br_face(root);
+        orbit_braun_icons(&g_set_orb);
+    }   /* Braun: the grille face; knob icons white */
 }
 
 /* Most themes cache the category list. Wheel changes geometry, transforms and snap settings,
  * so rebuild on motion changes instead of leaving part of the old layout behind. */
-void settings_refresh_list(void){
+void settings_refresh_list(void) {
     lv_obj_t *r = screen_get_root(SCR_SETTINGS);
-    if(!r) return;
-    if(th_zune()){ zsettings_root(r); return; }
-    if((th_disco_family() || th_null()) && g_settings_motion != curvelist_disco_scroll()){
+    if (!r) return;
+    if (th_zune()) {
+        zsettings_root(r);
+        return;
+    }
+    if ((th_disco_family() || th_null()) && g_settings_motion != curvelist_disco_scroll()) {
         lv_obj_clean(r);
         settings_disco_list(r);
     }
 }
-static const char *row_value(const setting_t *s,char *buf,int n){
-    if(display_disabled_reason(s)){snprintf(buf,n,"Disabled");return buf;}
-    if(th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side")){snprintf(buf,n,"Disabled");return buf;}
-    if(s->type==ST_CYCLER && s->nopts==2 && !strcmp(s->opts[0],"Off") && !strcmp(s->opts[1],"On")) return val_text(s,buf,n);
-    if(s->type==ST_SLIDER || s->type==ST_CYCLER || s->type==ST_CHOICE ||
-       (s->type==ST_ACTION && (s->apply==apply_ma_server || s->apply==system_reset_open))){
-        snprintf(buf,n,"%s",setting_unavailable(s)?"Unavailable":LV_SYMBOL_RIGHT);return buf;
+static const char *row_value(const setting_t *s, char *buf, int n) {
+    if (display_disabled_reason(s)) {
+        snprintf(buf, n, "Disabled");
+        return buf;
     }
-    return val_text(s,buf,n);
+    if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) {
+        snprintf(buf, n, "Disabled");
+        return buf;
+    }
+    if (s->type == ST_CYCLER && s->nopts == 2 && !strcmp(s->opts[0], "Off") && !strcmp(s->opts[1], "On")) return val_text(s, buf, n);
+    if (s->type == ST_SLIDER || s->type == ST_CYCLER || s->type == ST_CHOICE ||
+       (s->type == ST_ACTION && (s->apply == apply_ma_server || s->apply == system_reset_open))) {
+        snprintf(buf, n, "%s", setting_unavailable(s) ? "Unavailable" : LV_SYMBOL_RIGHT);
+        return buf;
+    }
+    return val_text(s, buf, n);
 }
-void settings_row_values_refresh(void){
+void settings_row_values_refresh(void) {
     char b[40];
-    for(int i=0;i<N_SETTINGS;i++) if(g_list_rows[i] && lv_obj_is_valid(g_list_rows[i])) setting_text_if_changed(g_list_rows[i], row_value(&TABLE[i],b,sizeof b));
+    for (int i = 0; i < N_SETTINGS; i++) if (g_list_rows[i] && lv_obj_is_valid(g_list_rows[i])) setting_text_if_changed(g_list_rows[i], row_value(&TABLE[i], b, sizeof b));
 }
 
 /* Graphite: one category as the theme's compact list, value right-aligned on each row */
-static void classic_setlist(void){
+static void classic_setlist(void) {
     lv_obj_t *list = classic_list(g_setlist_root, CLASSIC_LIST_Y, CLASSIC_LIST_H);
     int indices[N_SETTINGS], count = settings_collect(g_active_group, indices);
-    for(int ri = 0; ri < count; ri++){
-        int i = indices[ri]; const setting_t *s = &TABLE[i];
+    for (int ri = 0; ri < count; ri++) {
+        int i = indices[ri];
+        const setting_t *s = &TABLE[i];
         lv_obj_t *row = classic_row(list, display_label(s), 0);
-        ui_on(row, row_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)i, "settings.row", UI_CORE);
+        ui_on(row, row_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.row", UI_CORE);
         lv_obj_t *lbl = lv_obj_get_child(row, 0);
-        char b[40]; const char *v = row_value(s, b, sizeof b);
+        char b[40];
+        const char *v = row_value(s, b, sizeof b);
         lv_obj_t *vl = lv_label_create(row);
         lv_label_set_text(vl, v);
         lv_obj_set_style_text_font(vl, TF(UI_16), 0);
         lv_obj_set_style_text_color(vl, TC(TEXT_SECONDARY), 0);
-        lv_point_t sz; lv_text_get_size(&sz, v, TF(UI_16), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_point_t sz;
+        lv_text_get_size(&sz, v, TF(UI_16), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         int vw = sz.x > 110 ? 110 : sz.x + 2;
-        lv_obj_set_width(vl, vw); lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_width(vl, vw);
+        lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_align(vl, LV_ALIGN_RIGHT_MID, -10, 0);
         lv_obj_set_width(lbl, 260 - 30 - vw);
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        if(display_disabled_reason(s)){ lv_obj_set_style_text_color(lbl, TC(TEXT_MUTED), 0); lv_obj_set_style_text_color(vl, TC(TEXT_MUTED), 0); }
+        if (display_disabled_reason(s)) {
+            lv_obj_set_style_text_color(lbl, TC(TEXT_MUTED), 0);
+            lv_obj_set_style_text_color(vl, TC(TEXT_MUTED), 0);
+        }
         g_list_rows[i] = vl;
-        if(s->apply == apply_rescan){
+        if (s->apply == apply_rescan) {
             rescan_row_t *rr = malloc(sizeof *rr);
-            if(rr){ rr->lbl = lbl; rr->vl = vl; rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
-                    lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr); rescan_row_tick(rr->tm); }
+            if (rr) {
+                rr->lbl = lbl;
+                rr->vl = vl;
+                rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
+                    lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
+                    rescan_row_tick(rr->tm);
+                }
         }
     }
 }
 
 /* ---- one category's rows (SCR_SETLIST), rebuilt on every entry so values are always live ---- */
-void setlist_create(lv_obj_t *root){ g_setlist_root = root; }
-
-void settings_open_howto(void){g_active_group="How to";screen_show(SCR_SETLIST);}
-static void howto_next(lv_event_t *e){
-    lv_obj_t *list=lv_event_get_user_data(e);
-    int pitch=th_zune()?208:240;
-    int page=(lv_obj_get_scroll_y(list)+pitch/2)/pitch;
-    int count=(int)lv_obj_get_child_count(list);
-    lv_obj_scroll_to_y(list,((page+1)%count)*pitch,LV_ANIM_ON);
+void setlist_create(lv_obj_t *root) {
+    g_setlist_root = root;
 }
-static void howto_body(lv_obj_t *root){
-    static const char *titles[]={"Navigate","Navigation menu","Music","Seek / artwork","Quick Settings","Library","Queue / picking","Clock / volume","More shortcuts","Start-up / battery","Disc Shelf","Shuffle!"};
-    char music[256],nav[256],quick[320],more[256],seek[256],lib[320];
-    snprintf(lib,sizeof lib,"Hold an item for its round menu; the middle goes back. %s Drag the rim to scroll; hold it still to pick a letter. Scroll > Wheel keeps the current row in the middle. Cover flow: drag to browse; tap for tracks; hold to play.",
-             simple_cfg_get_int("library_seeking",0)==1?"Tap the letter dot, then turn: clockwise forward, counter-clockwise back.":"Tap A-Z, then a letter on the round keypad.");
-    int hold=simple_cfg_get_int(th_null()?"null_title_hold":"disco_title_hold",0);
-    int mode=simple_cfg_get_int(th_null()?"null_controls":"disco_controls",0);
-    snprintf(nav,sizeof nav,"%s",th_null()?"Side arrow: open menu. Drag text or handle. Hold handle ends to scroll; double-tap / hold its centre for your shortcuts.":"Side tab: open menu. Arrows: browse. Centre icon: open. Double-tap / hold the centre for your chosen shortcuts.");
-    snprintf(music,sizeof music,"Title tap: track actions / Mood. Hold: %s. %s",hold==0?"Immersive":hold==1?"favourite / unfavourite":"no action",mode==2?"Double-tap the gesture field: play/pause. Swipe right: next; left: previous.":mode==1?"Auto-fade: tap once to reveal controls, then tap a button.":"Use the previous, play/pause and next buttons.");
-    snprintf(quick,sizeof quick,"%sTap Wi-Fi / BT to toggle; hold for connections. Tap EQ to switch it on or off; hold for the Equalizer. Drag brightness. %s",
-             simple_cfg_get_int("qs_style",0)==1?"Shade: pull down for what's playing (tap the cover: play/pause; the title: its album), pull again for QS. ":"",
-             th_null()?"Tap outside / bottom arrow, or swipe up beside the panel to close.":"Swipe up to close.");
-    snprintf(more,sizeof more,"%s EQ: tap a band; drag or use +/-. Tap gain/frequency to switch. Power button: pocket lock.",onboarding_gesture_text(HINT_SHORTCUTS));
+
+void settings_open_howto(void) {
+    g_active_group = "How to";
+    screen_show(SCR_SETLIST);
+}
+static void howto_next(lv_event_t *e) {
+    lv_obj_t *list = lv_event_get_user_data(e);
+    int pitch = th_zune() ? 208 : 240;
+    int page = (lv_obj_get_scroll_y(list)+pitch/2)/pitch;
+    int count = (int)lv_obj_get_child_count(list);
+    lv_obj_scroll_to_y(list, ((page+1)%count)*pitch, LV_ANIM_ON);
+}
+static void howto_body(lv_obj_t *root) {
+    static const char *titles[] = {"Navigate", "Navigation menu", "Music", "Seek / artwork", "Quick Settings", "Library", "Queue / picking", "Clock / volume", "More shortcuts", "Start-up / battery", "Disc Shelf", "Shuffle!"};
+    char music[256], nav[256], quick[320], more[256], seek[256], lib[320];
+    snprintf(lib, sizeof lib, "Hold an item for its round menu; the middle goes back. %s Drag the rim to scroll; hold it still to pick a letter. Scroll > Wheel keeps the current row in the middle. Cover flow: drag to browse; tap for tracks; hold to play.",
+             simple_cfg_get_int("library_seeking", 0) == 1 ? "Tap the letter dot, then turn: clockwise forward, counter-clockwise back." : "Tap A-Z, then a letter on the round keypad.");
+    int hold = simple_cfg_get_int(th_null() ? "null_title_hold" : "disco_title_hold", 0);
+    int mode = simple_cfg_get_int(th_null() ? "null_controls" : "disco_controls", 0);
+    snprintf(nav, sizeof nav, "%s", th_null() ? "Side arrow: open menu. Drag text or handle. Hold handle ends to scroll; double-tap / hold its centre for your shortcuts." : "Side tab: open menu. Arrows: browse. Centre icon: open. Double-tap / hold the centre for your chosen shortcuts.");
+    snprintf(music, sizeof music, "Title tap: track actions / Mood. Hold: %s. %s", hold == 0 ? "Immersive" : hold == 1 ? "favourite / unfavourite" : "no action", mode == 2 ? "Double-tap the gesture field: play/pause. Swipe right: next; left: previous." : mode == 1 ? "Auto-fade: tap once to reveal controls, then tap a button." : "Use the previous, play/pause and next buttons.");
+    snprintf(quick, sizeof quick, "%sTap Wi-Fi / BT to toggle; hold for connections. Tap EQ to switch it on or off; hold for the Equalizer. Drag brightness. %s",
+             simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing (tap the cover: play/pause; the title: its album), pull again for QS. " : "",
+             th_null() ? "Tap outside / bottom arrow, or swipe up beside the panel to close." : "Swipe up to close.");
+    snprintf(more, sizeof more, "%s EQ: tap a band; drag or use +/-. Tap gain/frequency to switch. Power button: pocket lock.", onboarding_gesture_text(HINT_SHORTCUTS));
     {   /* Immersive: with Circular control on, taps don't close it */
-        int circ=simple_cfg_get_int("imm_scrub",0), vol=simple_cfg_get_int("imm_scrub_action",0)==1;
-        const char *imm=circ?(vol?"Full-screen artwork: turn it for volume; swipe from the edge to return.":"Full-screen artwork: turn it to seek; swipe from the edge to return."):"Tap full-screen artwork for playback controls; swipe from the left edge to return.";
-        snprintf(seek,sizeof seek,"%s %s The track menu closes from its middle.",th_null()?"Tap or drag progress to seek; hold for a big time preview, let go to jump.":"Tap / drag progress to seek; hold for a big time preview, let go to jump.",imm);
+        int circ = simple_cfg_get_int("imm_scrub", 0), vol = simple_cfg_get_int("imm_scrub_action", 0) == 1;
+        const char *imm = circ ? (vol ? "Full-screen artwork: turn it for volume; swipe from the edge to return." : "Full-screen artwork: turn it to seek; swipe from the edge to return.") : "Tap full-screen artwork for playback controls; swipe from the left edge to return.";
+        snprintf(seek, sizeof seek, "%s %s The track menu closes from its middle.", th_null() ? "Tap or drag progress to seek; hold for a big time preview, let go to jump." : "Tap / drag progress to seek; hold for a big time preview, let go to jump.", imm);
     }
-    const char *bodies[]={disco_mirror()?"Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.":"Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.",nav,music,seek,quick,lib,"Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.","Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.",more,"Hold Volume Up at power-on: the other interface, once. Always: Controls > Default UI. Battery: hold the line under the bar to reset totals.","Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.","Set Navigation > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
-    _Static_assert(sizeof titles/sizeof *titles==sizeof bodies/sizeof *bodies,"one body per how-to page");
-    if(th_zune()){bodies[1]="Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Music screen > Zune.";}
-    if(th_simple()){
-        snprintf(nav,sizeof nav,"Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
-        snprintf(quick,sizeof quick,"%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.",simple_cfg_get_int("qs_style",0)==1?"Shade: pull down for what's playing, again for QS. ":"");
-        bodies[7]="Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1]=nav;bodies[2]="Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";bodies[4]=quick;
+    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, "Hold Volume Up at power-on: the other interface, once. Always: Controls > Default UI. Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Navigation > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
+    _Static_assert(sizeof titles/sizeof *titles == sizeof bodies/sizeof *bodies, "one body per how-to page");
+    if (th_zune()) {
+        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Music screen > Zune.";
     }
-    lv_obj_t *list=lv_obj_create(root);lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list,42,th_zune()?104:72);lv_obj_set_size(list,276,th_zune()?208:240);
-    lv_obj_set_flex_flow(list,LV_FLEX_FLOW_COLUMN);lv_obj_set_scroll_dir(list,LV_DIR_VER);
-    lv_obj_set_scroll_snap_y(list,LV_SCROLL_SNAP_START);lv_obj_set_scrollbar_mode(list,LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_flag(list,LV_OBJ_FLAG_SCROLL_ONE|LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    for(unsigned i=0;i<sizeof titles/sizeof *titles;i++){
-        lv_obj_t *card=lv_obj_create(list);lv_obj_remove_style_all(card);lv_obj_set_size(card,276,th_zune()?208:240);
-        lv_obj_add_flag(card,LV_OBJ_FLAG_SNAPPABLE);lv_obj_clear_flag(card,LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_t *head=lv_label_create(card);char upper[80];theme_upper(upper,sizeof upper,titles[i]);
-        lv_label_set_text(head,th_null()?upper:titles[i]);lv_obj_set_size(head,276,38);
-        lv_label_set_long_mode(head,LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_style_text_align(head,LV_TEXT_ALIGN_CENTER,0);
-        lv_obj_set_style_text_font(head,TF(UI_24),0);lv_obj_set_style_text_color(head,TC(TEXT_PRIMARY),0);
-        lv_obj_t *area=lv_obj_create(card);lv_obj_remove_style_all(area);lv_obj_set_pos(area,0,46);lv_obj_set_size(area,276,th_zune()?156:182);
-        lv_obj_set_scroll_dir(area,LV_DIR_VER);lv_obj_set_scrollbar_mode(area,LV_SCROLLBAR_MODE_AUTO);
-        lv_obj_t *body=lv_label_create(area);lv_label_set_text(body,bodies[i]);lv_obj_set_width(body,276);
-        lv_label_set_long_mode(body,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_font(body,TF(UI_20),0);lv_obj_set_style_text_color(body,TC(TEXT_SECONDARY),0);
+    if (th_simple()) {
+        snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
+        snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
+        bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
+        bodies[1] = nav;
+        bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
+        bodies[4] = quick;
     }
-    lv_obj_t *next=lv_button_create(root);lv_obj_remove_style_all(next);lv_obj_set_pos(next,148,312);lv_obj_set_size(next,64,44);
-    lv_obj_t *arrow=lv_label_create(next);lv_label_set_text(arrow,LV_SYMBOL_DOWN);lv_obj_set_style_text_font(arrow,TF(UI_24),0);
-    lv_obj_set_style_text_color(arrow,TC(TEXT_PRIMARY),0);lv_obj_center(arrow);
-    lv_obj_add_event_cb(next,howto_next,LV_EVENT_CLICKED,list);
+    lv_obj_t *list = lv_obj_create(root);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, 42, th_zune() ? 104 : 72);
+    lv_obj_set_size(list, 276, th_zune() ? 208 : 240);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_START);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLL_ONE|LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    for (unsigned i = 0; i < sizeof titles/sizeof *titles; i++) {
+        lv_obj_t *card = lv_obj_create(list);
+        lv_obj_remove_style_all(card);
+        lv_obj_set_size(card, 276, th_zune() ? 208 : 240);
+        lv_obj_add_flag(card, LV_OBJ_FLAG_SNAPPABLE);
+        lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t *head = lv_label_create(card);
+        char upper[80];
+        theme_upper(upper, sizeof upper, titles[i]);
+        lv_label_set_text(head, th_null() ? upper : titles[i]);
+        lv_obj_set_size(head, 276, 38);
+        lv_label_set_long_mode(head, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_style_text_align(head, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(head, TF(UI_24), 0);
+        lv_obj_set_style_text_color(head, TC(TEXT_PRIMARY), 0);
+        lv_obj_t *area = lv_obj_create(card);
+        lv_obj_remove_style_all(area);
+        lv_obj_set_pos(area, 0, 46);
+        lv_obj_set_size(area, 276, th_zune() ? 156 : 182);
+        lv_obj_set_scroll_dir(area, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(area, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_t *body = lv_label_create(area);
+        lv_label_set_text(body, bodies[i]);
+        lv_obj_set_width(body, 276);
+        lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_font(body, TF(UI_20), 0);
+        lv_obj_set_style_text_color(body, TC(TEXT_SECONDARY), 0);
+    }
+    lv_obj_t *next = lv_button_create(root);
+    lv_obj_remove_style_all(next);
+    lv_obj_set_pos(next, 148, 312);
+    lv_obj_set_size(next, 64, 44);
+    lv_obj_t *arrow = lv_label_create(next);
+    lv_label_set_text(arrow, LV_SYMBOL_DOWN);
+    lv_obj_set_style_text_font(arrow, TF(UI_24), 0);
+    lv_obj_set_style_text_color(arrow, TC(TEXT_PRIMARY), 0);
+    lv_obj_center(arrow);
+    lv_obj_add_event_cb(next, howto_next, LV_EVENT_CLICKED, list);
 
 }
-void setlist_refresh(void){
-    if(!g_setlist_root || !g_active_group) return;
+void setlist_refresh(void) {
+    if (!g_setlist_root || !g_active_group) return;
     lv_obj_clean(g_setlist_root);
     memset(g_list_rows, 0, sizeof g_list_rows);   /* the old rows are gone: never write to their freed labels */
     lv_obj_set_style_bg_color(g_setlist_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_setlist_root, LV_OPA_COVER, 0);
     const char *ttl = settings_page_title(g_active_group);
-    if(th_classic() && !strcmp(ttl, "Graphite settings")) ttl = "Graphite";   /* fits the title bar */
+    if (th_classic() && !strcmp(ttl, "Graphite settings")) ttl = "Graphite";   /* fits the title bar */
     ui_header_cb(g_setlist_root, ttl, list_back_cb);   /* title = category; back pops to categories */
 
-    if(th_zune() && strcmp(g_active_group, "How to")){ lv_obj_clean(g_setlist_root); zsetlist(g_setlist_root); return; }
-    if(!strcmp(g_active_group,"How to")){howto_body(g_setlist_root);return;}
-    if(th_classic()){ classic_setlist(); return; }
+    if (th_zune() && strcmp(g_active_group, "How to")) {
+        lv_obj_clean(g_setlist_root);
+        zsetlist(g_setlist_root);
+        return;
+    }
+    if (!strcmp(g_active_group, "How to")) {
+        howto_body(g_setlist_root);
+        return;
+    }
+    if (th_classic()) {
+        classic_setlist();
+        return;
+    }
     lv_obj_t *list = make_list(g_setlist_root);
-    static curvelist_t cl; curvelist_attach(&cl, list, g_setlist_root, 288);   /* theme: every list curves + dots */
-    int indices[N_SETTINGS],count=settings_collect(g_active_group,indices);
-    for(int ri=0;ri<count;ri++){
-        int i=indices[ri];const setting_t *s=&TABLE[i];
+    static curvelist_t cl;
+    curvelist_attach(&cl, list, g_setlist_root, 288);   /* theme: every list curves + dots */
+    int indices[N_SETTINGS], count = settings_collect(g_active_group, indices);
+    for (int ri = 0; ri < count; ri++) {
+        int i = indices[ri];
+        const setting_t *s = &TABLE[i];
         lv_obj_t *row = setting_card(list);
-        ui_on(row, row_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)i, "settings.row", UI_CORE);
+        ui_on(row, row_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.row", UI_CORE);
 
         lv_obj_t *lbl = lv_label_create(row);
         lv_label_set_text(lbl, display_label(s));
-        lv_obj_set_pos(lbl,18,th_simple() ? 14 : 16);
-        lv_obj_set_width(lbl,s->type==ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side"))?116:202);
-        lv_label_set_long_mode(lbl,LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_pos(lbl, 18, th_simple() ? 14 : 16);
+        lv_obj_set_width(lbl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 116 : 202);
+        lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_style_text_font(lbl, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
         lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
 
-        char b[40]; row_value(s, b, sizeof b);
+        char b[40];
+        row_value(s, b, sizeof b);
         lv_obj_t *vl = lv_label_create(row);
         lv_label_set_text(vl, b);
-        lv_obj_set_pos(vl,s->type==ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side"))?144:228,18);
-        lv_obj_set_size(vl,s->type==ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side"))?126:42,24);
-        lv_label_set_long_mode(vl,LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_pos(vl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 144 : 228, 18);
+        lv_obj_set_size(vl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 126 : 42, 24);
+        lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(vl, TH_F_DETAIL, 0);
         lv_obj_set_style_text_color(vl, TC(TEXT_SECONDARY), 0);
-        lv_obj_set_style_text_color(vl, s->type==ST_READONLY? TC(TEXT_MUTED) : TC(TEXT_LYRICS), 0);
-        if(s->ro_val && !strcmp(s->ro_val,"Player-managed")){
-            lv_obj_set_style_text_font(vl,TF(UI_14),0);kit_keep(vl);
+        lv_obj_set_style_text_color(vl, s->type == ST_READONLY ? TC(TEXT_MUTED) : TC(TEXT_LYRICS), 0);
+        if (s->ro_val && !strcmp(s->ro_val, "Player-managed")) {
+            lv_obj_set_style_text_font(vl, TF(UI_14), 0);
+            kit_keep(vl);
         }
         g_list_rows[i] = vl;
-        if(s->apply == apply_rescan){                  /* live scan progress on this row while a scan runs */
+        if (s->apply == apply_rescan) {                  /* live scan progress on this row while a scan runs */
             rescan_row_t *rr = malloc(sizeof *rr);
-            if(rr){
-                rr->lbl = lbl; rr->vl = vl;
+            if (rr) {
+                rr->lbl = lbl;
+                rr->vl = vl;
                 rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
                 lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
                 rescan_row_tick(rr->tm);
             }
         }
         theme_list_row(row);
-        if(display_entry(s)){
-            int disabled=display_disabled_reason(s)!=NULL;
-            lv_obj_set_width(lbl,disabled?(th_null()?166:180):202);
-            lv_label_set_long_mode(lbl,LV_LABEL_LONG_WRAP);
-            lv_obj_set_height(lbl,LV_SIZE_CONTENT);
-            lv_obj_align(lbl,LV_ALIGN_LEFT_MID,18,0);
-            if(disabled){lv_obj_set_x(vl,th_null()?194:204);lv_obj_set_width(vl,th_null()?86:76);lv_obj_set_style_text_font(vl,TF(UI_14),0);lv_label_set_long_mode(vl,LV_LABEL_LONG_CLIP);kit_keep(vl);}
+        if (display_entry(s)) {
+            int disabled = display_disabled_reason(s) != NULL;
+            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : 202);
+            lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
+            lv_obj_set_height(lbl, LV_SIZE_CONTENT);
+            lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 18, 0);
+            if (disabled) {
+                lv_obj_set_x(vl, th_null() ? 194 : 204);
+                lv_obj_set_width(vl, th_null() ? 86 : 76);
+                lv_obj_set_style_text_font(vl, TF(UI_14), 0);
+                lv_label_set_long_mode(vl, LV_LABEL_LONG_CLIP);
+                kit_keep(vl);
+            }
         }
         /* Keep the explanatory tap available while clearly dimming the inactive action. */
-        if(display_disabled_reason(s)){
-            lv_obj_set_style_opa(row,150,0);
-            lv_obj_set_style_text_color(lbl,TC(TEXT_MUTED),0);
-            lv_obj_set_style_text_color(vl,TC(TEXT_MUTED),0);
+        if (display_disabled_reason(s)) {
+            lv_obj_set_style_opa(row, 150, 0);
+            lv_obj_set_style_text_color(lbl, TC(TEXT_MUTED), 0);
+            lv_obj_set_style_text_color(vl, TC(TEXT_MUTED), 0);
         }
-        if(th_null() && s->cfg_key && !strcmp(s->cfg_key,"null_side")){lv_obj_set_style_text_color(lbl,TC(TEXT_MUTED),0);lv_obj_set_style_text_color(vl,TC(TEXT_MUTED),0);}
+        if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) {
+            lv_obj_set_style_text_color(lbl, TC(TEXT_MUTED), 0);
+            lv_obj_set_style_text_color(vl, TC(TEXT_MUTED), 0);
+        }
         /* Read-only/unsupported status belongs beneath its title. Two narrow
          * columns clipped long names at the curved screen edge. */
-        if(s->type==ST_READONLY || setting_unavailable(s) || display_disabled_reason(s)){
-            lv_obj_set_pos(lbl,18,4);lv_obj_set_width(lbl,lv_pct(88));
-            lv_obj_set_height(lbl,lv_font_get_line_height(TH_F_LIST));
-            lv_label_set_long_mode(lbl,LV_LABEL_LONG_SCROLL_CIRCULAR);
-            lv_obj_set_pos(vl,18,36);lv_obj_set_width(vl,lv_pct(88));lv_obj_set_height(vl,18);
-            lv_obj_set_style_text_align(vl,LV_TEXT_ALIGN_LEFT,0);
-            lv_obj_set_style_text_font(vl,TF(UI_14),0);
-            lv_label_set_long_mode(vl,LV_LABEL_LONG_SCROLL_CIRCULAR);
-            kit_keep(lbl);kit_keep(vl);
+        if (s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s)) {
+            lv_obj_set_pos(lbl, 18, 4);
+            lv_obj_set_width(lbl, lv_pct(88));
+            lv_obj_set_height(lbl, lv_font_get_line_height(TH_F_LIST));
+            lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+            lv_obj_set_pos(vl, 18, 36);
+            lv_obj_set_width(vl, lv_pct(88));
+            lv_obj_set_height(vl, 18);
+            lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_LEFT, 0);
+            lv_obj_set_style_text_font(vl, TF(UI_14), 0);
+            lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+            kit_keep(lbl);
+            kit_keep(vl);
         }
     }
     curvelist_update(&cl);
 }
-void settings_open_disco(void){ apply_disco_options(0); }   /* host renders */
-void settings_open_group(const char *g){ if(!g)return;g=display_group_alias(g); for(int i=0;i<N_GROUPS;i++)if(!strcmp(g,GROUPS[i])){g_active_group=GROUPS[i];setlist_refresh();return;} for(size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++) if(!strcmp(g, SUBGROUP[i].child)){ g_active_group = SUBGROUP[i].child; setlist_refresh(); return; } }   /* host renders */
-void settings_test_scroll(int y){                                     /* host renders: scroll the rows by y px */
-    if(!g_setlist_root) return;
-    lv_obj_t *st[64]; int n = 0; st[n++] = g_setlist_root;
-    while(n){ lv_obj_t *c = st[--n];
-        if(lv_obj_get_scroll_bottom(c) > 0){ lv_obj_scroll_to_y(c, y, LV_ANIM_OFF); return; }
-        for(uint32_t i = 0; i < lv_obj_get_child_count(c) && n < 64; i++) st[n++] = lv_obj_get_child(c, i); } }
+void settings_open_disco(void) {
+    apply_disco_options(0);
+}   /* host renders */
+void settings_open_group(const char *g) {
+    if (!g) return;
+    g = display_group_alias(g);
+    for (int i = 0; i < N_GROUPS; i++) if (!strcmp(g, GROUPS[i])) {
+        g_active_group = GROUPS[i];
+        setlist_refresh();
+        return;
+    }
+    for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++) if (!strcmp(g, SUBGROUP[i].child)) {
+        g_active_group = SUBGROUP[i].child;
+        setlist_refresh();
+        return;
+    }
+}   /* host renders */
+void settings_test_scroll(int y) {                                     /* host renders: scroll the rows by y px */
+    if (!g_setlist_root) return;
+    lv_obj_t *st[64];
+    int n = 0;
+    st[n++] = g_setlist_root;
+    while (n) {
+        lv_obj_t *c = st[--n];
+        if (lv_obj_get_scroll_bottom(c) > 0) {
+            lv_obj_scroll_to_y(c, y, LV_ANIM_OFF);
+            return;
+        }
+        for (uint32_t i = 0; i < lv_obj_get_child_count(c) && n < 64; i++) st[n++] = lv_obj_get_child(c, i);
+    }
+}
 /* host renders: open the detail page of the setting saved under key */
-void settings_test_open_key(const char *key){
-    for(int i = 0; key && i < N_SETTINGS; i++) if(TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)){
-        g_active = &TABLE[i]; screen_show(SCR_SETTING_DETAIL); setting_detail_refresh(); return; }
+void settings_test_open_key(const char *key) {
+    for (int i = 0; key && i < N_SETTINGS; i++) if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)) {
+        g_active = &TABLE[i];
+        screen_show(SCR_SETTING_DETAIL);
+        setting_detail_refresh();
+        return;
+    }
 }
 
 /* Host verification uses the production collector; no saved preferences change. */
-void settings_test_manifest(void){
-    for(int g=0;g<N_GROUPS;g++)printf("SETTINGS_ROOT|%d|%s\n",g,GROUPS[g]);
-    const char *pages[N_SETTINGS];int np=0;
-    for(int i=0;i<N_SETTINGS;i++){
-        const char *page=settings_page(&TABLE[i]);
-        if(!page || display_variant_hidden(&TABLE[i]))continue;
-        int seen=0;for(int j=0;j<np;j++)if(!strcmp(page,pages[j]))seen=1;
-        if(!seen)pages[np++]=page;
+void settings_test_manifest(void) {
+    for (int g = 0; g < N_GROUPS; g++) printf("SETTINGS_ROOT|%d|%s\n", g, GROUPS[g]);
+    const char *pages[N_SETTINGS];
+    int np = 0;
+    for (int i = 0; i < N_SETTINGS; i++) {
+        const char *page = settings_page(&TABLE[i]);
+        if (!page || display_variant_hidden(&TABLE[i])) continue;
+        int seen = 0;
+        for (int j = 0; j < np; j++) if (!strcmp(page, pages[j])) seen = 1;
+        if (!seen) pages[np++] = page;
     }
-    for(int g=0;g<np;g++){
-        int indices[N_SETTINGS],n=settings_collect(pages[g],indices);
-        for(int j=0;j<n;j++){
-            const setting_t *s=&TABLE[indices[j]];
-            printf("SETTINGS_ROW|%s|%s|%d|%s|%d\n",pages[g],display_label(s),setting_is_onoff(s),s->cfg_key?s->cfg_key:"",s->type);
+    for (int g = 0; g < np; g++) {
+        int indices[N_SETTINGS], n = settings_collect(pages[g], indices);
+        for (int j = 0; j < n; j++) {
+            const setting_t *s = &TABLE[indices[j]];
+            printf("SETTINGS_ROW|%s|%s|%d|%s|%d\n", pages[g], display_label(s), setting_is_onoff(s), s->cfg_key ? s->cfg_key : "", s->type);
         }
     }
 }
 
 /* Exercise actual submenu handlers and Back paths without invoking device actions. */
-void settings_test_submenus(void){
+void settings_test_submenus(void) {
     int saved[N_SETTINGS];
-    for(int i=0;i<N_SETTINGS;i++)saved[i]=TABLE[i].cfg_key?simple_cfg_get_int(TABLE[i].cfg_key,-999):0;
-    for(int i=0;i<N_SETTINGS;i++){
-        const setting_t *s=&TABLE[i];const char *parent=settings_page(s);
-        if(!parent||display_variant_hidden(s)||settings_hidden(s))continue;
-        void (*f)(int)=s->apply;
-        if(!(f==apply_theme_settings||f==apply_theme_navigation||f==apply_library_appearance||f==apply_sleep_settings||f==apply_bluetooth_settings||f==apply_shared_navigation||
-             f==apply_grp_musictext||f==apply_grp_musicinfo||f==apply_grp_clockinfo||f==apply_grp_musicprogress||f==apply_grp_immersive||f==apply_grp_zune||f==apply_grp_textlayout||f==apply_grp_screenstandby||f==apply_grp_onlineextras||f==apply_grp_musicscreen||f==apply_grp_discocolours||f==apply_grp_discoqs||f==apply_grp_discolayout||f==apply_grp_datetime||f==apply_grp_library||f==apply_grp_controls||f==apply_grp_maintenance||f==apply_grp_about||f==apply_volkeys_group||f==apply_ma_group||f==apply_howto))continue;
-        g_active_group=parent;f(0);
+    for (int i = 0; i < N_SETTINGS; i++) saved[i] = TABLE[i].cfg_key ? simple_cfg_get_int(TABLE[i].cfg_key, -999) : 0;
+    for (int i = 0; i < N_SETTINGS; i++) {
+        const setting_t *s = &TABLE[i];
+        const char *parent = settings_page(s);
+        if (!parent || display_variant_hidden(s) || settings_hidden(s)) continue;
+        void (*f)(int) = s->apply;
+        if (!(f == apply_theme_settings || f == apply_theme_navigation || f == apply_library_appearance || f == apply_sleep_settings || f == apply_bluetooth_settings || f == apply_shared_navigation ||
+             f == apply_grp_musictext || f == apply_grp_musicinfo || f == apply_grp_clockinfo || f == apply_grp_musicprogress || f == apply_grp_immersive || f == apply_grp_zune || f == apply_grp_textlayout || f == apply_grp_screenstandby || f == apply_grp_onlineextras || f == apply_grp_musicscreen || f == apply_grp_discocolours || f == apply_grp_discoqs || f == apply_grp_discolayout || f == apply_grp_datetime || f == apply_grp_library || f == apply_grp_controls || f == apply_grp_maintenance || f == apply_grp_about || f == apply_volkeys_group || f == apply_ma_group || f == apply_howto)) continue;
+        g_active_group = parent;
+        f(0);
         int indices[N_SETTINGS];
-        if(strcmp(g_active_group,"How to")&&!settings_collect(g_active_group,indices)){fprintf(stderr,"Empty submenu: %s\n",g_active_group);abort();}
-        if(!settings_back_consumed()||strcmp(g_active_group,parent)){fprintf(stderr,"Wrong Back path for %s; expected %s got %s\n",display_label(s),parent,g_active_group);abort();}
+        if (strcmp(g_active_group, "How to") && !settings_collect(g_active_group, indices)) {
+            fprintf(stderr, "Empty submenu: %s\n", g_active_group);
+            abort();
+        }
+        if (!settings_back_consumed() || strcmp(g_active_group, parent)) {
+            fprintf(stderr, "Wrong Back path for %s; expected %s got %s\n", display_label(s), parent, g_active_group);
+            abort();
+        }
     }
-    for(int i=0;i<N_SETTINGS;i++)if(TABLE[i].cfg_key&&saved[i]!=simple_cfg_get_int(TABLE[i].cfg_key,-999)){fprintf(stderr,"Navigation changed %s\n",TABLE[i].cfg_key);abort();}
+    for (int i = 0; i < N_SETTINGS; i++) if (TABLE[i].cfg_key && saved[i] != simple_cfg_get_int(TABLE[i].cfg_key, -999)) {
+        fprintf(stderr, "Navigation changed %s\n", TABLE[i].cfg_key);
+        abort();
+    }
     puts("PASS all visible submenu handlers, nonempty destinations, Back paths and saved settings");
 }
 
-void settings_test_open_accent(void){apply_open_colorpick(0);}
+void settings_test_open_accent(void) {
+    apply_open_colorpick(0);
+}

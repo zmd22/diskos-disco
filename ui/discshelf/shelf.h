@@ -9,29 +9,29 @@
 #define IDLEN 160
 enum { HOME, ARTISTS, ALBUMS, TRACKS, ARTIST_ALBUMS, SMB_DIR, SMB_FILE, SMB_BROWSER };
 typedef struct {
-  int kind, track, disc, count, local, year;
-  int64_t size;
-  char id[IDLEN], name[STR], artist[STR], album[STR], suffix[24], cover[IDLEN];
+    int kind, track, disc, count, local, year;
+    int64_t size;
+    char id[IDLEN], name[STR], artist[STR], album[STR], suffix[24], cover[IDLEN];
 } item_t;
 typedef struct {
-  int view, offset, scroll_y, jump;
-  unsigned generation;
-  char id[IDLEN], letter;
+    int view, offset, scroll_y, jump;
+    unsigned generation;
+    char id[IDLEN], letter;
 } request_t;
 typedef struct {
-  pthread_mutex_t mu;
-  pthread_cond_t wake;
-  item_t rows[PAGE], scratch[PAGE];
-  int count, total_count, more, offset, view, revision, busy, done, fatal;
-  unsigned result_generation;
-  char letter;
-  char message[256];
-  item_t picks[PICKS];
-  int npicks, replace;
-  int64_t byte_done, byte_total;
-  unsigned transfer_serial; /* Distinguishes consecutive files of equal size. */
-  request_t req;
-  int command;
+    pthread_mutex_t mu;
+    pthread_cond_t wake;
+    item_t rows[PAGE], scratch[PAGE];
+    int count, total_count, more, offset, view, revision, busy, done, fatal;
+    unsigned result_generation;
+    char letter;
+    char message[256];
+    item_t picks[PICKS];
+    int npicks, replace;
+    int64_t byte_done, byte_total;
+    unsigned transfer_serial; /* Distinguishes consecutive files of equal size. */
+    request_t req;
+    int command;
 } shared_t;
 extern shared_t *ds_context;
 #define ds_shared (*ds_context)
@@ -41,9 +41,9 @@ void *shelf_worker(void *arg);
 void shelf_close(void);
 void shelf_wake(void);
 int ds_api_fetch(const char *endpoint, const char *args, const char *file,
-              int64_t max, int64_t expected, int media);
+                            int64_t max, int64_t expected, int media);
 int ds_parse_response(const char *file, int (*emit)(const item_t *, void *),
-                   void *ctx);
+                                      void *ctx);
 void ds_url_encode(const char *s, char *out, size_t cap);
 void ds_status_text(const char *fmt, ...);
 /* Worker-scoped Wi-Fi PM guard; restore token is -1 when no change is needed. */
@@ -60,4 +60,4 @@ int ds_backend_active(void);
 int ds_fetch_entry(int argc, char **argv);
 
 #include "connection.h"
-void *ds_smb_worker(void*);
+void *ds_smb_worker(void *);

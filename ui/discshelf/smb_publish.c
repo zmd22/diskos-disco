@@ -12,7 +12,10 @@
 #include <unistd.h>
 
 static int interrupted(int (*cancelled)(void)) {
-    if (cancelled && cancelled()) { errno = ECANCELED; return 1; }
+    if (cancelled && cancelled()) {
+        errno = ECANCELED;
+        return 1;
+    }
     return 0;
 }
 
@@ -40,7 +43,10 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
                        void *buffer, size_t capacity,
                        int (*cancelled)(void), int (*space)(uint64_t)) {
     if (!leaf(tmp) || !leaf(name) || !strcmp(tmp, name) || !buffer ||
-        !capacity || capacity > (size_t)SSIZE_MAX) { errno = EINVAL; return 0; }
+        !capacity || capacity > (size_t)SSIZE_MAX) {
+            errno = EINVAL;
+            return 0;
+        }
     if (interrupted(cancelled)) return 0;
 #ifdef SYS_renameat2
     if (!syscall(SYS_renameat2, dir, tmp, dir, name, 1u)) return 1;
@@ -54,9 +60,15 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
     int dest = -1, have_identity = 0, ok = 0, saved_error;
     struct stat before, after, created;
     if (fstat(source, &before)) goto finish;
-    if (!S_ISREG(before.st_mode) || before.st_size < 0) { errno = EINVAL; goto finish; }
+    if (!S_ISREG(before.st_mode) || before.st_size < 0) {
+        errno = EINVAL;
+        goto finish;
+    }
     if (interrupted(cancelled)) goto finish;
-    if (space && !space((uint64_t)before.st_size)) { errno = ENOSPC; goto finish; }
+    if (space && !space((uint64_t)before.st_size)) {
+        errno = ENOSPC;
+        goto finish;
+    }
     dest = openat(dir, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (dest < 0) goto finish;
     if (fstat(dest, &created)) goto finish;
@@ -67,13 +79,19 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
         size_t count = (uint64_t)remaining < capacity ? (size_t)remaining : capacity;
         ssize_t got = read(source, buffer, count);
         if (got < 0 && errno == EINTR) continue;
-        if (got <= 0) { if (!got) errno = EIO; goto finish; }
+        if (got <= 0) {
+            if (!got) errno = EIO;
+            goto finish;
+        }
         size_t at = 0;
         while (at < (size_t)got) {
             if (interrupted(cancelled)) goto finish;
             ssize_t written = write(dest, (char *)buffer + at, (size_t)got - at);
             if (written < 0 && errno == EINTR) continue;
-            if (written <= 0) { if (!written) errno = EIO; goto finish; }
+            if (written <= 0) {
+                if (!written) errno = EIO;
+                goto finish;
+            }
             at += (size_t)written;
         }
         remaining -= got;
@@ -83,7 +101,10 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
         after.st_mtim.tv_sec != before.st_mtim.tv_sec ||
         after.st_mtim.tv_nsec != before.st_mtim.tv_nsec ||
         after.st_ctim.tv_sec != before.st_ctim.tv_sec ||
-        after.st_ctim.tv_nsec != before.st_ctim.tv_nsec) { errno = EIO; goto finish; }
+        after.st_ctim.tv_nsec != before.st_ctim.tv_nsec) {
+            errno = EIO;
+            goto finish;
+        }
     if (interrupted(cancelled)) goto finish;
     while (fsync(dest)) {
         if (errno != EINTR || interrupted(cancelled)) goto finish;

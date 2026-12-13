@@ -48,7 +48,8 @@ int         theme_outdoor(void);                    /* 1 = Outdoor mode (light v
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */
 #define THEME_PRESET_BRAUN2 14
-int th_braun2(void); int th_braun_family(void);
+int th_braun2(void);
+int th_braun_family(void);
 #define THEME_PRESET_ZUNE 13   /* fork: Zune HD / Metro-inspired round theme */
 int th_zune(void);
 #define THEME_PRESET_STONE 6
@@ -129,7 +130,7 @@ const lv_font_t *theme_font_original(int px); /* stable symbol-bearing faces for
 const lv_font_t *theme_font_base(int px);          /* Montserrat 14/16/18/20: the symbol-carrying base of the
                                                     * international/CJK fallback chains (never themed) */
 lv_color_t  theme_color(theme_color_role_t role);
-lv_color_t theme_color_mix(lv_color_t foreground,lv_color_t background,uint8_t opacity);
+lv_color_t theme_color_mix(lv_color_t foreground, lv_color_t background, uint8_t opacity);
 lv_color_t  theme_color_from_rgb(uint32_t rgb);     /* runtime colours: album accent, user-picked RGB */
 lv_color_t  theme_on_color(lv_color_t bg);          /* readable text on a fill of bg (ON_ACCENT, else black/white) */
 lv_color_t  theme_accent_from_rgb(uint32_t rgb);    /* an album/user ACCENT made readable on this variant's surfaces */

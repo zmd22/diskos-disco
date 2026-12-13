@@ -24,7 +24,7 @@ const aptx_file_t APTX_FILES[APTX_NFILES] = {
     { "LICENSE-bluez-alsa.txt",  aptx_lic_bluealsa_start,    0644 },
     { "LICENSE-libfreeaptx.txt", aptx_lic_libfreeaptx_start, 0644 },
 };
-size_t aptx_file_size(int i){
+size_t aptx_file_size(int i) {
     static const unsigned char *const end[APTX_NFILES] = { aptx_libfreeaptx_end, aptx_bluealsa_end,
                                                            aptx_lic_bluealsa_end, aptx_lic_libfreeaptx_end };
     return (size_t)(end[i] - APTX_FILES[i].data);

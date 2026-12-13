@@ -47,56 +47,74 @@ static int g_digits;                                       /* 0 = letters, 1 = d
 static const char *const LET[4] = { "ABCDEFG", "HIJKLMNO", "PQRSTUV", "WXYZ_\b" };
 static const char *const DIG[4] = { "1234567", "890'&-.!", "?,:()/+", "#@\"*_\b" };
 
-void search_set_song_click_cb(library_song_click_cb_t cb){ g_song_cb = cb; }
-lv_obj_t *search_scroller(void){
+void search_set_song_click_cb(library_song_click_cb_t cb) {
+    g_song_cb = cb;
+}
+lv_obj_t *search_scroller(void) {
     return (g_res_page && !lv_obj_has_flag(g_res_page, LV_OBJ_FLAG_HIDDEN)) ? g_res_list : NULL;
 }
 
 #include "zune_dial.h"
 LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
 static lv_obj_t *g_zq;                                         /* Zune: the query as the pivot title */
-static void zcap(const char *t){
-    lv_obj_t *l = lv_label_create(g_res_list); kit_keep(l); lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, &font_zune_semibold_11, 0); lv_obj_set_style_text_letter_space(l, 2, 0);
-    lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0); lv_obj_set_width(l, RES_W); lv_obj_set_style_pad_left(l, 14, 0);
+static void zcap(const char *t) {
+    lv_obj_t *l = lv_label_create(g_res_list);
+    kit_keep(l);
+    lv_label_set_text(l, t);
+    lv_obj_set_style_text_font(l, &font_zune_semibold_11, 0);
+    lv_obj_set_style_text_letter_space(l, 2, 0);
+    lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
+    lv_obj_set_width(l, RES_W);
+    lv_obj_set_style_pad_left(l, 14, 0);
     lv_obj_set_style_margin_top(l, 6, 0);
 }
-static void zrow(lv_obj_t *r, lv_obj_t *t, lv_obj_t *sub){
-    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0); lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, LV_STATE_PRESSED);
-    lv_obj_set_style_opa(r, LV_OPA_60, LV_STATE_PRESSED); kit_keep(r);
-    lv_obj_set_style_text_font(t, TF(UI_24), 0); lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0); kit_keep(t);
-    if(sub){ lv_obj_set_style_text_font(sub, zune_font(&font_zune_regular_12), 0); lv_obj_set_style_text_color(sub, TC(TEXT_MUTED), 0); kit_keep(sub); }
+static void zrow(lv_obj_t *r, lv_obj_t *t, lv_obj_t *sub) {
+    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, LV_STATE_PRESSED);
+    lv_obj_set_style_opa(r, LV_OPA_60, LV_STATE_PRESSED);
+    kit_keep(r);
+    lv_obj_set_style_text_font(t, TF(UI_24), 0);
+    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
+    kit_keep(t);
+    if (sub) {
+        lv_obj_set_style_text_font(sub, zune_font(&font_zune_regular_12), 0);
+        lv_obj_set_style_text_color(sub, TC(TEXT_MUTED), 0);
+        kit_keep(sub);
+    }
 }
 /* ---- results page --------------------------------------------------------------------------------- */
-static void results_close(void){
-    if(!g_res_page || th_zune()) return;
+static void results_close(void) {
+    if (!g_res_page || th_zune()) return;
     lv_obj_add_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clean(g_res_list);
 }
-int search_back_consumed(void){                    /* screen_back(): the results page closes first */
-    if(th_zune()) return 0;
-    if(!g_res_page || lv_obj_has_flag(g_res_page, LV_OBJ_FLAG_HIDDEN)) return 0;
+int search_back_consumed(void) {                    /* screen_back(): the results page closes first */
+    if (th_zune()) return 0;
+    if (!g_res_page || lv_obj_has_flag(g_res_page, LV_OBJ_FLAG_HIDDEN)) return 0;
     results_close();
     return 1;
 }
-int search_back_to_landing(void){                    /* screen_back(): Disco's keyboard returns to the landing page */
-    if(!g_land || g_land_on) return 0;
+int search_back_to_landing(void) {                    /* screen_back(): Disco's keyboard returns to the landing page */
+    if (!g_land || g_land_on) return 0;
     search_landing_reset();
     return 1;
 }
-static void res_back_cb(lv_event_t *e){ if(lv_event_get_code(e) == LV_EVENT_CLICKED) results_close(); }
-static void result_cb(lv_event_t *e){
-    if(lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
+static void res_back_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) results_close();
+}
+static void result_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
     int id = (int)(uintptr_t)lv_event_get_user_data(e);
-    if(!g_song_cb || !g_song_cb(id)) return;   /* refused / not sent: already toasted, stay on the results */
+    if (!g_song_cb || !g_song_cb(id)) return;   /* refused / not sent: already toasted, stay on the results */
     screen_show(SCR_NOWPLAYING);
 }
-static void result_long_cb(lv_event_t *e){     /* hold a result: the track menu, like the Library */
-    if(lv_event_get_code(e) != LV_EVENT_LONG_PRESSED) return;
+static void result_long_cb(lv_event_t *e) {     /* hold a result: the track menu, like the Library */
+    if (lv_event_get_code(e) != LV_EVENT_LONG_PRESSED) return;
     int id = (int)(uintptr_t)lv_event_get_user_data(e);
-    char p[300]; if(mdb_song_path(id, p, sizeof p) == 1) songmenu_open_song(p);
+    char p[300];
+    if (mdb_song_path(id, p, sizeof p) == 1) songmenu_open_song(p);
 }
-static void res_note(const char *msg){
+static void res_note(const char *msg) {
     lv_obj_t *l = lv_label_create(g_res_list);
     lv_label_set_text(l, msg);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
@@ -104,9 +122,9 @@ static void res_note(const char *msg){
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_20) : TF(UI_16), 0);
-    if(th_simple()) lv_obj_set_style_margin_top(l, 36, 0);
+    if (th_simple()) lv_obj_set_style_margin_top(l, 36, 0);
 }
-static void res_row(const mdb_song_t *s){
+static void res_row(const mdb_song_t *s) {
     lv_obj_t *r = lv_obj_create(g_res_list);
     lv_obj_remove_style_all(r);
     lv_obj_set_size(r, RES_W, RES_ROW_H);
@@ -116,57 +134,87 @@ static void res_row(const mdb_song_t *s){
     lv_obj_set_style_bg_opa(r, LV_OPA_70, LV_STATE_PRESSED);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
-    ui_on(r, result_cb, LV_EVENT_SHORT_CLICKED, (void*)(uintptr_t)s->id, "search.result", UI_CORE);
-    ui_on(r, result_long_cb, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)s->id, "search.result.long", UI_CORE);
+    ui_on(r, result_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)s->id, "search.result", UI_CORE);
+    ui_on(r, result_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)s->id, "search.result.long", UI_CORE);
     lv_obj_t *t = lv_label_create(r);
     lv_label_set_text(t, s->title[0] ? s->title : "Untitled");
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_pos(t, 12, 6); lv_obj_set_size(t, 244, 24);
+    lv_obj_set_pos(t, 12, 6);
+    lv_obj_set_size(t, 244, 24);
     lv_obj_set_style_text_font(t, ui_font_user(18), 0);           /* CJK titles via the fallback chain */
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_t *a = lv_label_create(r);
     char sub[2 * MDB_STR + 8];
-    if(s->album[0]) snprintf(sub, sizeof sub, "%s \xC2\xB7 %s", s->artist, s->album); else snprintf(sub, sizeof sub, "%s", s->artist);
+    if (s->album[0]) snprintf(sub, sizeof sub, "%s \xC2\xB7 %s", s->artist, s->album);
+    else snprintf(sub, sizeof sub, "%s", s->artist);
     lv_label_set_text(a, sub);
     lv_label_set_long_mode(a, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_pos(a, 12, 31); lv_obj_set_size(a, 244, 20);
+    lv_obj_set_pos(a, 12, 31);
+    lv_obj_set_size(a, 244, 20);
     lv_obj_set_style_text_font(a, ui_font_user(16), 0);
     lv_obj_set_style_text_color(a, TC(TEXT_LYRICS), 0);
     /* the Zune title font is taller than 24 px: a fixed height would make the circular scroll run vertically */
-    if(th_zune()){ zrow(r, t, a); lv_obj_set_height(t, LV_SIZE_CONTENT); lv_obj_set_pos(t, 12, 4); lv_obj_set_pos(a, 14, 34); lv_obj_set_height(r, 56); }
+    if (th_zune()) {
+        zrow(r, t, a);
+        lv_obj_set_height(t, LV_SIZE_CONTENT);
+        lv_obj_set_pos(t, 12, 4);
+        lv_obj_set_pos(a, 14, 34);
+        lv_obj_set_height(r, 56);
+    }
 }
 /* an artist hit: one line with the microphone; a tap opens the artist's albums */
 static char g_res_art[5][MDB_STR];
-static void artist_cb(lv_event_t *e){
+static void artist_cb(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if(i < 0 || i >= 4) return;
-    library_open_artist(g_res_art[i]); screen_show(SCR_LIBRARY);
+    if (i < 0 || i >= 4) return;
+    library_open_artist(g_res_art[i]);
+    screen_show(SCR_LIBRARY);
 }
-static void res_artist(int i){
-    lv_obj_t *r = lv_obj_create(g_res_list); lv_obj_remove_style_all(r);
+static void res_artist(int i) {
+    lv_obj_t *r = lv_obj_create(g_res_list);
+    lv_obj_remove_style_all(r);
     lv_obj_set_size(r, RES_W, 44);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);
     lv_obj_set_style_radius(r, (th_disco_family() || th_null()) ? LV_RADIUS_CIRCLE : TH_R_ROW, 0);
-    lv_obj_set_style_bg_color(r, TC(SURFACE), 0); lv_obj_set_style_bg_opa(r, LV_OPA_50, 0);
+    lv_obj_set_style_bg_color(r, TC(SURFACE), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_50, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_RAISED), LV_STATE_PRESSED);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE); lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, artist_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    lv_obj_t *ic = lv_label_create(r); lv_label_set_text(ic, "\xEF\x84\xB0");          /* microphone */
-    lv_obj_set_style_text_font(ic, TF(ICON_20), 0); lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
+    lv_obj_t *ic = lv_label_create(r);
+    lv_label_set_text(ic, "\xEF\x84\xB0");          /* microphone */
+    lv_obj_set_style_text_font(ic, TF(ICON_20), 0);
+    lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
     lv_obj_align(ic, LV_ALIGN_LEFT_MID, 14, 0);
-    lv_obj_t *t = lv_label_create(r); lv_label_set_text(t, g_res_art[i]); lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(t, RES_W - 90); lv_obj_set_style_text_font(t, ui_font_user(18), 0);
-    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0); lv_obj_align(t, LV_ALIGN_LEFT_MID, 42, 0);
-    lv_obj_t *c = lv_label_create(r); lv_label_set_text(c, "Artist"); lv_obj_set_style_text_font(c, TF(UI_12), 0);
-    lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0); lv_obj_align(c, LV_ALIGN_RIGHT_MID, -14, 0);
-    if(th_zune()){ zrow(r, t, NULL); lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN); lv_obj_set_style_text_color(ic, TC(TEXT_MUTED), 0); }
+    lv_obj_t *t = lv_label_create(r);
+    lv_label_set_text(t, g_res_art[i]);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_width(t, RES_W - 90);
+    lv_obj_set_style_text_font(t, ui_font_user(18), 0);
+    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, 42, 0);
+    lv_obj_t *c = lv_label_create(r);
+    lv_label_set_text(c, "Artist");
+    lv_obj_set_style_text_font(c, TF(UI_12), 0);
+    lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
+    lv_obj_align(c, LV_ALIGN_RIGHT_MID, -14, 0);
+    if (th_zune()) {
+        zrow(r, t, NULL);
+        lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_text_color(ic, TC(TEXT_MUTED), 0);
+    }
 }
-static void res_rule(void){                                       /* the line between artists and songs */
-    lv_obj_t *l = lv_obj_create(g_res_list); lv_obj_remove_style_all(l);
-    lv_obj_set_size(l, RES_W - 40, 1); lv_obj_set_style_bg_color(l, TC(TEXT_SECONDARY), 0); lv_obj_set_style_bg_opa(l, 90, 0);
-    lv_obj_set_style_margin_top(l, 4, 0); lv_obj_set_style_margin_bottom(l, 4, 0);
+static void res_rule(void) {                                       /* the line between artists and songs */
+    lv_obj_t *l = lv_obj_create(g_res_list);
+    lv_obj_remove_style_all(l);
+    lv_obj_set_size(l, RES_W - 40, 1);
+    lv_obj_set_style_bg_color(l, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_bg_opa(l, 90, 0);
+    lv_obj_set_style_margin_top(l, 4, 0);
+    lv_obj_set_style_margin_bottom(l, 4, 0);
 }
-static void results_open(void){
+static void results_open(void) {
     lv_obj_clean(g_res_list);
     lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(g_res_page);
@@ -174,173 +222,266 @@ static void results_open(void){
     int n = mdb_search(g_query, buf, MAX_RESULTS + 1);
     int shown = n > MAX_RESULTS ? MAX_RESULTS : (n > 0 ? n : 0);
     char cnt[64];
-    if(n <= 0) snprintf(cnt, sizeof cnt, "\xE2\x80\x9C%s\xE2\x80\x9D", g_query);
+    if (n <= 0) snprintf(cnt, sizeof cnt, "\xE2\x80\x9C%s\xE2\x80\x9D", g_query);
     else snprintf(cnt, sizeof cnt, "%s%d for \xE2\x80\x9C%s\xE2\x80\x9D", n > MAX_RESULTS ? "First " : "", shown, g_query);
     lv_label_set_text(g_res_count, cnt);
     int na = mdb_search_artists(g_query, g_res_art, 5);            /* artists first, then the songs */
-    if(th_zune() && na) zcap("ARTISTS");
-    for(int i = 0; i < na; i++) res_artist(i);
-    if(th_zune() && shown) zcap("SONGS");
-    else if(na && shown) res_rule();
-    if(th_zune() && g_zq){ lv_label_set_text(g_zq, g_query[0] ? g_query : "search"); }
-    if(n <= 0 && !na && th_zune()) zune_empty(g_res_list, "nothing found", "tap the word at the top to search again.");
-    else if(n <= 0 && !na) res_note("No results\nGo back to change the search");
-    for(int i = 0; i < shown; i++) res_row(buf[i]);
-    if(n > MAX_RESULTS) res_note("Type more to narrow it down");
-    lv_obj_update_layout(g_res_list); curvelist_update(&g_rcl);
+    if (th_zune() && na) zcap("ARTISTS");
+    for (int i = 0; i < na; i++) res_artist(i);
+    if (th_zune() && shown) zcap("SONGS");
+    else if (na && shown) res_rule();
+    if (th_zune() && g_zq) {
+        lv_label_set_text(g_zq, g_query[0] ? g_query : "search");
+    }
+    if (n <= 0 && !na && th_zune()) zune_empty(g_res_list, "nothing found", "tap the word at the top to search again.");
+    else if (n <= 0 && !na) res_note("No results\nGo back to change the search");
+    for (int i = 0; i < shown; i++) res_row(buf[i]);
+    if (n > MAX_RESULTS) res_note("Type more to narrow it down");
+    lv_obj_update_layout(g_res_list);
+    curvelist_update(&g_rcl);
     lv_obj_scroll_to_y(g_res_list, 0, LV_ANIM_OFF);
 }
 
 /* ---- query + keyboard ----------------------------------------------------------------------------- */
-static void query_changed(void){
+static void query_changed(void) {
     lv_label_set_text(g_query_lbl, g_query[0] ? g_query : "Search");
     lv_obj_set_style_text_color(g_query_lbl, g_query[0] ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), 0);
     lv_obj_update_layout(g_query_lbl);                          /* the caret sits right after the text */
     int w = g_query[0] ? lv_obj_get_width(g_query_lbl) : 0;
-    lv_obj_set_x(g_caret, g_query[0] ? 47 + (w > (th_simple()?142:190) ? (th_simple()?142:190) : w) + 1 : 43);
+    lv_obj_set_x(g_caret, g_query[0] ? 47 + (w > (th_simple() ? 142 : 190) ? (th_simple() ? 142 : 190) : w) + 1 : 43);
     int on = g_query[0] != 0;                                   /* Search is live only with something typed */
     lv_obj_set_style_bg_color(g_go, on ? ui_current_accent() : TC(SURFACE), 0);
-    if(th_simple())lv_obj_set_style_bg_color(g_go,theme_color_mix(TC(ACCENT_PRIMARY),TC(CANVAS),on?60:24),0);
-    if(th_null())lv_obj_set_style_bg_opa(g_go,LV_OPA_TRANSP,0);
-    if(th_classic()){   /* Graphite: a framed button, filled ink once there is something to search */
-        lv_obj_set_style_bg_color(g_go,TC(TEXT_PRIMARY),0);lv_obj_set_style_bg_opa(g_go,on?LV_OPA_COVER:LV_OPA_TRANSP,0);
-        lv_obj_set_style_border_color(g_go,on?TC(TEXT_PRIMARY):TC(TEXT_MUTED),0);
-        lv_obj_set_style_text_color(g_go_lbl,on?TC(CANVAS):TC(TEXT_MUTED),0);
+    if (th_simple()) lv_obj_set_style_bg_color(g_go, theme_color_mix(TC(ACCENT_PRIMARY), TC(CANVAS), on ? 60 : 24), 0);
+    if (th_null()) lv_obj_set_style_bg_opa(g_go, LV_OPA_TRANSP, 0);
+    if (th_classic()) {   /* Graphite: a framed button, filled ink once there is something to search */
+        lv_obj_set_style_bg_color(g_go, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_bg_opa(g_go, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_color(g_go, on ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), 0);
+        lv_obj_set_style_text_color(g_go_lbl, on ? TC(CANVAS) : TC(TEXT_MUTED), 0);
         return;
     }
-    lv_obj_set_style_text_color(g_go_lbl, (th_null()||th_simple())?(on?TC(TEXT_PRIMARY):TC(TEXT_SECONDARY)):(on?TC(ON_ACCENT):TC(TEXT_DISABLED)), 0);
+    lv_obj_set_style_text_color(g_go_lbl, (th_null() || th_simple()) ? (on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY)) : (on ? TC(ON_ACCENT) : TC(TEXT_DISABLED)), 0);
 }
-static void bksp(int all){
+static void bksp(int all) {
     size_t n = strlen(g_query);
-    if(!n) return;
-    if(all) n = 0;
-    else do { n--; } while(n > 0 && ((unsigned char)g_query[n] & 0xC0) == 0x80);   /* whole UTF-8 character */
+    if (!n) return;
+    if (all) n = 0;
+    else do {
+        n--;
+    } while (n > 0 && ((unsigned char)g_query[n] & 0xC0) == 0x80);   /* whole UTF-8 character */
     g_query[n] = 0;
     query_changed();
 }
-static void key_press(char c){
-    if(c == BKSP){ bksp(0); return; }
+static void key_press(char c) {
+    if (c == BKSP) {
+        bksp(0);
+        return;
+    }
     size_t n = strlen(g_query);
-    if(n + 1 >= sizeof g_query) return;
-    if(c == '_') c = ' ';
-    if(c == ' ' && (n == 0 || g_query[n-1] == ' ')) return;    /* no leading or double spaces */
-    g_query[n] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c; g_query[n+1] = 0;
+    if (n + 1 >= sizeof g_query) return;
+    if (c == '_') c = ' ';
+    if (c == ' ' && (n == 0 || g_query[n-1] == ' ')) return;    /* no leading or double spaces */
+    g_query[n] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+    g_query[n+1] = 0;
     query_changed();
 }
 /* ---- Disco: the landing page (Menu > Search): a big search row + recent searches; the keyboard goes full screen --- */
 #define RECENT_N 3
 /* one setting per search (settings values hold at most 47 bytes): search_r1 = the newest */
-static void recent_get(char out[RECENT_N][96], int *n){
+static void recent_get(char out[RECENT_N][96], int *n) {
     *n = 0;
-    for(int i = 0; i < RECENT_N; i++){
-        char k[16]; snprintf(k, sizeof k, "search_r%d", i + 1);
+    for (int i = 0; i < RECENT_N; i++) {
+        char k[16];
+        snprintf(k, sizeof k, "search_r%d", i + 1);
         const char *v = simple_cfg_get_str(k, "");
-        if(v && v[0]) snprintf(out[(*n)++], 96, "%s", v);
+        if (v && v[0]) snprintf(out[(*n)++], 96, "%s", v);
     }
 }
-static void recent_add(const char *q){
-    char nq[48]; size_t l = strlen(q); if(l > 47) l = 47;
-    while(l > 0 && ((unsigned char)q[l] & 0xC0) == 0x80) l--;      /* never cut a character in half */
-    memcpy(nq, q, l); nq[l] = 0;
-    if(!nq[0]) return;
-    char r[RECENT_N][96]; int n; recent_get(r, &n);
-    if(n && !strcmp(r[0], nq)) return;                                 /* already the newest: no settings rewrite */
-    const char *list[RECENT_N]; int m = 0;
+static void recent_add(const char *q) {
+    char nq[48];
+    size_t l = strlen(q);
+    if (l > 47) l = 47;
+    while (l > 0 && ((unsigned char)q[l] & 0xC0) == 0x80) l--;      /* never cut a character in half */
+    memcpy(nq, q, l);
+    nq[l] = 0;
+    if (!nq[0]) return;
+    char r[RECENT_N][96];
+    int n;
+    recent_get(r, &n);
+    if (n && !strcmp(r[0], nq)) return;                                 /* already the newest: no settings rewrite */
+    const char *list[RECENT_N];
+    int m = 0;
     list[m++] = nq;
-    for(int i = 0; i < n && m < RECENT_N; i++) if(strcasecmp(r[i], nq)) list[m++] = r[i];   /* the newest copy only */
-    for(int i = 0; i < RECENT_N; i++){
-        char k[16]; snprintf(k, sizeof k, "search_r%d", i + 1);
+    for (int i = 0; i < n && m < RECENT_N; i++) if (strcasecmp(r[i], nq)) list[m++] = r[i];   /* the newest copy only */
+    for (int i = 0; i < RECENT_N; i++) {
+        char k[16];
+        snprintf(k, sizeof k, "search_r%d", i + 1);
         simple_cfg_set_str_deferred(k, i < m ? list[i] : "");
     }
     cfg_flush();
 }
-int search_landing_active(void){ return g_land && g_land_on; }
-void disco_nav_refresh(void);
-static void land_hide(void){ if(!g_land) return; g_land_on = 0; lv_obj_add_flag(g_land, LV_OBJ_FLAG_HIDDEN); disco_nav_refresh(); }
-void search_landing_leave(void){ land_hide(); }
-static void land_build(void);
-static void land_go_cb(lv_event_t *e){ (void)e; land_hide(); }                            /* into the full-screen search */
-static char g_recent[RECENT_N][96];                                 /* the full text (a row's label may end in an ellipsis) */
-static void land_recent_cb(lv_event_t *e){
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if(i < 0 || i >= RECENT_N || !g_recent[i][0]) return;
-    snprintf(g_query, sizeof g_query, "%s", g_recent[i]);
-    land_hide(); query_changed(); results_open();                 /* straight to the results; back = the keyboard */
+int search_landing_active(void) {
+    return g_land && g_land_on;
 }
-static void land_build(void){
+void disco_nav_refresh(void);
+static void land_hide(void) {
+    if (!g_land) return;
+    g_land_on = 0;
+    lv_obj_add_flag(g_land, LV_OBJ_FLAG_HIDDEN);
+    disco_nav_refresh();
+}
+void search_landing_leave(void) {
+    land_hide();
+}
+static void land_build(void);
+static void land_go_cb(lv_event_t *e) {
+    (void)e;
+    land_hide();
+}                            /* into the full-screen search */
+static char g_recent[RECENT_N][96];                                 /* the full text (a row's label may end in an ellipsis) */
+static void land_recent_cb(lv_event_t *e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i < 0 || i >= RECENT_N || !g_recent[i][0]) return;
+    snprintf(g_query, sizeof g_query, "%s", g_recent[i]);
+    land_hide();
+    query_changed();
+    results_open();                 /* straight to the results; back = the keyboard */
+}
+static void land_build(void) {
     lv_obj_clean(g_land);
     lv_obj_set_style_bg_image_src(g_land, lv_obj_get_style_bg_image_src(g_root, 0), 0);   /* the same blurred cover */
     disco_title(g_land, "Search");
     lv_obj_t *big = disco_row(g_land, 74 - library_lift(), 56, TH_IC_SEARCH, &font_theme_20, th_null() ? "Search" : "Search library", land_go_cb, NULL);   /* Null: the wide face fits only the short word */
-    lv_obj_set_style_border_width(big, 1, 0); lv_obj_set_style_border_color(big, ui_current_accent(), 0); lv_obj_set_style_border_opa(big, 160, 0);
-    char (*r)[96] = g_recent; int n; memset(g_recent, 0, sizeof g_recent); recent_get(g_recent, &n);
-    lv_obj_t *cap = lv_label_create(g_land); lv_label_set_text(cap, n ? "Recent" : "Your recent searches show up here");
-    lv_obj_set_style_text_font(cap, th_simple() ? TF(UI_18) : TF(UI_14), 0); lv_obj_set_style_text_color(cap, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_border_width(big, 1, 0);
+    lv_obj_set_style_border_color(big, ui_current_accent(), 0);
+    lv_obj_set_style_border_opa(big, 160, 0);
+    char (*r)[96] = g_recent;
+    int n;
+    memset(g_recent, 0, sizeof g_recent);
+    recent_get(g_recent, &n);
+    lv_obj_t *cap = lv_label_create(g_land);
+    lv_label_set_text(cap, n ? "Recent" : "Your recent searches show up here");
+    lv_obj_set_style_text_font(cap, th_simple() ? TF(UI_18) : TF(UI_14), 0);
+    lv_obj_set_style_text_color(cap, TC(TEXT_SECONDARY), 0);
     lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 146 - library_lift());
-    if(library_lift()){ lv_label_set_long_mode(cap, LV_LABEL_LONG_WRAP); lv_obj_set_width(cap, 220); lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0); }
-    if(!n && library_lift()){   /* nothing yet: a large, quiet magnifier fills the empty page */
-        lv_obj_t *ring = lv_obj_create(g_land); lv_obj_remove_style_all(ring);
-        lv_obj_set_size(ring, 64, 64); lv_obj_align(ring, LV_ALIGN_TOP_MID, -8, th_null() ? 212 : 196);
-        lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0); lv_obj_set_style_border_width(ring, 6, 0);
-        lv_obj_set_style_border_color(ring, TC(TEXT_SECONDARY), 0); lv_obj_set_style_border_opa(ring, LV_OPA_30, 0);
+    if (library_lift()) {
+        lv_label_set_long_mode(cap, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(cap, 220);
+        lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    if (!n && library_lift()) {   /* nothing yet: a large, quiet magnifier fills the empty page */
+        lv_obj_t *ring = lv_obj_create(g_land);
+        lv_obj_remove_style_all(ring);
+        lv_obj_set_size(ring, 64, 64);
+        lv_obj_align(ring, LV_ALIGN_TOP_MID, -8, th_null() ? 212 : 196);
+        lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(ring, 6, 0);
+        lv_obj_set_style_border_color(ring, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_style_border_opa(ring, LV_OPA_30, 0);
         lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         static const lv_point_precise_t H[2] = { { 0, 0 }, { 20, 20 } };
-        lv_obj_t *h = lv_line_create(g_land); lv_line_set_points(h, H, 2); lv_obj_align(h, LV_ALIGN_TOP_MID, 30, th_null() ? 268 : 252);
-        lv_obj_set_style_line_width(h, 8, 0); lv_obj_set_style_line_rounded(h, true, 0);
-        lv_obj_set_style_line_color(h, TC(TEXT_SECONDARY), 0); lv_obj_set_style_line_opa(h, LV_OPA_30, 0);
-        if(th_null()){ lv_obj_set_style_radius(ring, 0, 0); lv_obj_set_style_line_rounded(h, false, 0); }   /* Null: square ends */
+        lv_obj_t *h = lv_line_create(g_land);
+        lv_line_set_points(h, H, 2);
+        lv_obj_align(h, LV_ALIGN_TOP_MID, 30, th_null() ? 268 : 252);
+        lv_obj_set_style_line_width(h, 8, 0);
+        lv_obj_set_style_line_rounded(h, true, 0);
+        lv_obj_set_style_line_color(h, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_style_line_opa(h, LV_OPA_30, 0);
+        if (th_null()) {
+            lv_obj_set_style_radius(ring, 0, 0);
+            lv_obj_set_style_line_rounded(h, false, 0);
+        }   /* Null: square ends */
     }
-    for(int i = 0; i < n; i++){
+    for (int i = 0; i < n; i++) {
         lv_obj_t *row = disco_row(g_land, 172 - library_lift() + i * 50, 44, LV_SYMBOL_REFRESH, NULL, r[i], land_recent_cb, (void *)(intptr_t)i);
         lv_obj_set_style_text_font(lv_obj_get_child(row, 1), ui_font_cjk(18), 0);
     }
 }
-void search_landing_reset(void){                                   /* disco.c: on entry to Search */
-    if(!g_land) return;
-    results_close(); g_query[0] = 0; query_changed();
-    g_land_on = 1; land_build();
-    lv_obj_remove_flag(g_land, LV_OBJ_FLAG_HIDDEN); lv_obj_move_foreground(g_land);
-}
-static void go_cb(lv_event_t *e){
-    if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
-    size_t n = strlen(g_query);
-    while(n && g_query[n-1] == ' ') g_query[--n] = 0;          /* a trailing space never matters */
-    if(!n){ ui_toast("Type something to search for"); query_changed(); return; }
+void search_landing_reset(void) {                                   /* disco.c: on entry to Search */
+    if (!g_land) return;
+    results_close();
+    g_query[0] = 0;
     query_changed();
-    if((th_disco_family() || th_null())) recent_add(g_query);
+    g_land_on = 1;
+    land_build();
+    lv_obj_remove_flag(g_land, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(g_land);
+}
+static void go_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    size_t n = strlen(g_query);
+    while (n && g_query[n-1] == ' ') g_query[--n] = 0;          /* a trailing space never matters */
+    if (!n) {
+        ui_toast("Type something to search for");
+        query_changed();
+        return;
+    }
+    query_changed();
+    if ((th_disco_family() || th_null())) recent_add(g_query);
     results_open();
 }
-static void paint_keys(void){
+static void paint_keys(void) {
     const char *const *set = g_digits ? DIG : LET;
-    for(int r = 0; r < 4; r++){
+    for (int r = 0; r < 4; r++) {
         int cnt = (int)strlen(set[r]), kw = KW[r], g = KG[r];
         int x = 180 - (cnt * kw + (cnt - 1) * g) / 2;
-        for(int c = 0; c < 8; c++){
-            lv_obj_t *k = g_keys[r][c]; if(!k) continue;
-            if(c >= cnt){ lv_obj_add_flag(k, LV_OBJ_FLAG_HIDDEN); continue; }
+        for (int c = 0; c < 8; c++) {
+            lv_obj_t *k = g_keys[r][c];
+            if (!k) continue;
+            if (c >= cnt) {
+                lv_obj_add_flag(k, LV_OBJ_FLAG_HIDDEN);
+                continue;
+            }
             char ch = set[r][c];
             lv_obj_remove_flag(k, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_user_data(k, (void*)(uintptr_t)(unsigned char)ch);
-            lv_obj_set_pos(k, x, GRID_Y + r * ROW_P); x += kw + g;
+            lv_obj_set_user_data(k, (void *)(uintptr_t)(unsigned char)ch);
+            lv_obj_set_pos(k, x, GRID_Y + r * ROW_P);
+            x += kw + g;
             char s[2] = { ch, 0 };
             lv_obj_t *l = g_key_lbl[r][c];
-            if(ch == '_'){ lv_label_set_text(l, th_classic() ? "SPC" : "space"); lv_obj_set_style_text_font(l, TF(UI_12), 0); lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0); }
-            else if(ch == BKSP){ lv_label_set_text(l, LV_SYMBOL_BACKSPACE); lv_obj_set_style_text_font(l, TF(UI_18), 0); lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0); }
-            else { lv_label_set_text(l, s); lv_obj_set_style_text_font(l, TF(UI_24), 0); lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0); }
+            if (ch == '_') {
+                lv_label_set_text(l, th_classic() ? "SPC" : "space");
+                lv_obj_set_style_text_font(l, TF(UI_12), 0);
+                lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
+            }
+            else if (ch == BKSP) {
+                lv_label_set_text(l, LV_SYMBOL_BACKSPACE);
+                lv_obj_set_style_text_font(l, TF(UI_18), 0);
+                lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
+            }
+            else {
+                lv_label_set_text(l, s);
+                lv_obj_set_style_text_font(l, TF(UI_24), 0);
+                lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+            }
         }
     }
     lv_label_set_text(g_mode_lbl, g_digits ? "ABC" : "123");
 }
-static void keyev_cb(lv_event_t *e){
+static void keyev_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     char ch = (char)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
-    if(c == LV_EVENT_LONG_PRESSED){ if(ch == BKSP) bksp(1); return; }   /* hold Backspace: clear all */
-    if(c == LV_EVENT_SHORT_CLICKED) key_press(ch);
+    if (c == LV_EVENT_LONG_PRESSED) {
+        if (ch == BKSP) bksp(1);
+        return;
+    }   /* hold Backspace: clear all */
+    if (c == LV_EVENT_SHORT_CLICKED) key_press(ch);
 }
-static void mode_cb(lv_event_t *e){ (void)e; g_digits = !g_digits; paint_keys(); }
-static void back_cb(lv_event_t *e){ (void)e; if(g_land && !g_land_on){ search_landing_reset(); return; } screen_back(); }
+static void mode_cb(lv_event_t *e) {
+    (void)e;
+    g_digits = !g_digits;
+    paint_keys();
+}
+static void back_cb(lv_event_t *e) {
+    (void)e;
+    if (g_land && !g_land_on) {
+        search_landing_reset();
+        return;
+    }
+    screen_back();
+}
 
-static void key_style(lv_obj_t *k, int radius){
+static void key_style(lv_obj_t *k, int radius) {
     lv_obj_remove_style_all(k);
     lv_obj_set_style_radius(k, radius, 0);
     lv_obj_set_style_bg_color(k, TC(SURFACE), 0);
@@ -350,50 +491,87 @@ static void key_style(lv_obj_t *k, int radius){
 
 /* Zune (Figma 33): the query is the pivot header; a tap on it opens the round keyboard; results grouped under small
  * capitals. Entering Search with nothing typed opens the keyboard straight away. */
-static void zq_back_async(void *u){ (void)u; if(screen_current() == SCR_SEARCH) screen_back(); }
-static void zq_done(const char *text){
-    /* cancelled (or nothing typed) with no search showing: leave Search, don't strand an empty page */
-    if(!text){ if(!g_query[0]) lv_async_call(zq_back_async, NULL); return; }   /* cancel: keep a search that's showing */
-    if(!text[0]){ g_query[0] = 0; if(g_zq) lv_label_set_text(g_zq, "search"); lv_async_call(zq_back_async, NULL); return; }
-    snprintf(g_query, sizeof g_query, "%s", text);
-    for(char *c = g_query; *c; c++) if(*c >= 'A' && *c <= 'Z') *c += 32;
-    if(g_query[0]){ recent_add(g_query); results_open(); }
-    else if(g_zq) lv_label_set_text(g_zq, "search");
+static void zq_back_async(void *u) {
+    (void)u;
+    if (screen_current() == SCR_SEARCH) screen_back();
 }
-static void zq_edit(lv_event_t *e){ (void)e; kbinput_open("search", g_query, zq_done); }
-static void zq_edit_async(void *u){ (void)u; if(screen_current() == SCR_SEARCH) kbinput_open("search", g_query, zq_done); }
-static void zq_back(lv_event_t *e){ (void)e; screen_back(); }
-static void zsearch_build(lv_obj_t *root){
+static void zq_done(const char *text) {
+    /* cancelled (or nothing typed) with no search showing: leave Search, don't strand an empty page */
+    if (!text) {
+        if (!g_query[0]) lv_async_call(zq_back_async, NULL);
+        return;
+    }   /* cancel: keep a search that's showing */
+    if (!text[0]) {
+        g_query[0] = 0;
+        if (g_zq) lv_label_set_text(g_zq, "search");
+        lv_async_call(zq_back_async, NULL);
+        return;
+    }
+    snprintf(g_query, sizeof g_query, "%s", text);
+    for (char *c = g_query; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+    if (g_query[0]) {
+        recent_add(g_query);
+        results_open();
+    }
+    else if (g_zq) lv_label_set_text(g_zq, "search");
+}
+static void zq_edit(lv_event_t *e) {
+    (void)e;
+    kbinput_open("search", g_query, zq_done);
+}
+static void zq_edit_async(void *u) {
+    (void)u;
+    if (screen_current() == SCR_SEARCH) kbinput_open("search", g_query, zq_done);
+}
+static void zq_back(lv_event_t *e) {
+    (void)e;
+    screen_back();
+}
+static void zsearch_build(lv_obj_t *root) {
     (void)root;
     lv_obj_clean(g_res_page);                                     /* the stock header goes; the page stays as the results */
-    g_res_list = lv_obj_create(g_res_page); lv_obj_remove_style_all(g_res_list);
-    lv_obj_set_pos(g_res_list, (360 - RES_W) / 2, 104); lv_obj_set_size(g_res_list, RES_W, 256);
+    g_res_list = lv_obj_create(g_res_page);
+    lv_obj_remove_style_all(g_res_list);
+    lv_obj_set_pos(g_res_list, (360 - RES_W) / 2, 104);
+    lv_obj_set_size(g_res_list, RES_W, 256);
     lv_obj_set_style_pad_bottom(g_res_list, 80, 0);
     lv_obj_set_flex_flow(g_res_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(g_res_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(g_res_list, 2, 0);
-    lv_obj_set_scroll_dir(g_res_list, LV_DIR_VER); lv_obj_set_scrollbar_mode(g_res_list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scroll_dir(g_res_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(g_res_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_res_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
     curvelist_attach(&g_rcl, g_res_list, g_res_page, RES_W);
-    g_res_count = lv_label_create(g_res_page); lv_obj_add_flag(g_res_count, LV_OBJ_FLAG_HIDDEN);
+    g_res_count = lv_label_create(g_res_page);
+    lv_obj_add_flag(g_res_count, LV_OBJ_FLAG_HIDDEN);
     g_zq = zune_pivot(g_res_page, "search", zq_back);
-    lv_obj_add_flag(g_zq, LV_OBJ_FLAG_CLICKABLE); lv_obj_set_ext_click_area(g_zq, 10);
+    lv_obj_add_flag(g_zq, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(g_zq, 10);
     lv_obj_add_event_cb(g_zq, zq_edit, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *ul = lv_obj_create(g_res_page); lv_obj_remove_style_all(ul); kit_keep(ul);   /* the field line under the word */
-    lv_obj_set_size(ul, 230, 1); lv_obj_set_pos(ul, 100, 94); lv_obj_set_style_bg_color(ul, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_bg_opa(ul, LV_OPA_COVER, 0); lv_obj_remove_flag(ul, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *ul = lv_obj_create(g_res_page);
+    lv_obj_remove_style_all(ul);
+    kit_keep(ul);   /* the field line under the word */
+    lv_obj_set_size(ul, 230, 1);
+    lv_obj_set_pos(ul, 100, 94);
+    lv_obj_set_style_bg_color(ul, TC(ACCENT_PRIMARY), 0);
+    lv_obj_set_style_bg_opa(ul, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(ul, LV_OBJ_FLAG_CLICKABLE);
     zune_status(g_res_page, SCR_SEARCH);
-    lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN); lv_obj_move_foreground(g_res_page);
+    lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(g_res_page);
 }
-int search_zune_enter(void){                                     /* screenmgr: on entry to Search */
-    if(!th_zune() || !g_res_page) return 0;
+int search_zune_enter(void) {                                     /* screenmgr: on entry to Search */
+    if (!th_zune() || !g_res_page) return 0;
     lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     const char *tq = getenv("ZSEARCH_Q");                          /* host renders */
-    if(tq){ zq_done(tq); return 1; }
-    if(!g_query[0]) lv_async_call(zq_edit_async, NULL);
+    if (tq) {
+        zq_done(tq);
+        return 1;
+    }
+    if (!g_query[0]) lv_async_call(zq_edit_async, NULL);
     return 1;
 }
-void search_create(lv_obj_t *root){
+void search_create(lv_obj_t *root) {
     g_root = root;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -435,7 +613,7 @@ void search_create(lv_obj_t *root){
     lv_obj_set_style_text_font(g_go_lbl, TF(UI_18), 0);
     lv_obj_center(g_go_lbl);
     /* the keyboard: big keys in the wide middle of the circle */
-    for(int r = 0; r < 4; r++) for(int c = 0; c < KN[r]; c++){
+    for (int r = 0; r < 4; r++) for (int c = 0; c < KN[r]; c++) {
         lv_obj_t *k = lv_button_create(root);
         key_style(k, 12);
         lv_obj_set_size(k, KW[r], KEY_H);
@@ -448,38 +626,58 @@ void search_create(lv_obj_t *root){
     /* bottom: back, and the letters/digits switch */
     lv_obj_t *bk = lv_button_create(root);
     lv_obj_remove_style_all(bk);
-    lv_obj_set_size(bk, 40, 28); lv_obj_align(bk, LV_ALIGN_TOP_MID, -28, 318);
+    lv_obj_set_size(bk, 40, 28);
+    lv_obj_align(bk, LV_ALIGN_TOP_MID, -28, 318);
     lv_obj_set_ext_click_area(bk, 8);
     lv_obj_add_event_cb(bk, back_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *bkl = lv_label_create(bk); lv_label_set_text(bkl, LV_SYMBOL_LEFT);
+    lv_obj_t *bkl = lv_label_create(bk);
+    lv_label_set_text(bkl, LV_SYMBOL_LEFT);
     lv_obj_set_style_text_font(bkl, TF(UI_16), 0);
-    lv_obj_set_style_text_color(bkl, TC(TEXT_SECONDARY), 0); lv_obj_center(bkl);
+    lv_obj_set_style_text_color(bkl, TC(TEXT_SECONDARY), 0);
+    lv_obj_center(bkl);
     g_mode_btn = lv_button_create(root);
     key_style(g_mode_btn, 14);
-    lv_obj_set_size(g_mode_btn, 48, 28); lv_obj_align(g_mode_btn, LV_ALIGN_TOP_MID, 26, 318);
+    lv_obj_set_size(g_mode_btn, 48, 28);
+    lv_obj_align(g_mode_btn, LV_ALIGN_TOP_MID, 26, 318);
     lv_obj_set_ext_click_area(g_mode_btn, 6);
     lv_obj_add_event_cb(g_mode_btn, mode_cb, LV_EVENT_CLICKED, NULL);
     g_mode_lbl = lv_label_create(g_mode_btn);
     lv_obj_set_style_text_font(g_mode_lbl, TF(UI_14), 0);
     lv_obj_set_style_text_color(g_mode_lbl, TC(TEXT_SECONDARY), 0);
     lv_obj_center(g_mode_lbl);
-    if(th_classic()){   /* Graphite: framed field and button, its own face */
-        lv_obj_set_size(g_field,210,36);lv_obj_align(g_field,LV_ALIGN_TOP_MID,0,28);
-        lv_obj_set_style_radius(g_field,4,0);lv_obj_set_style_bg_opa(g_field,LV_OPA_TRANSP,0);
-        lv_obj_set_style_border_width(g_field,2,0);lv_obj_set_style_border_color(g_field,TC(TEXT_PRIMARY),0);
-        lv_obj_set_style_text_color(mg,TC(TEXT_PRIMARY),0);lv_obj_align(mg,LV_ALIGN_LEFT_MID,10,0);
-        lv_obj_set_style_max_width(g_query_lbl,150,0);lv_obj_set_style_text_font(g_query_lbl,TF(UI_20),0);
-        lv_obj_set_style_bg_color(g_caret,TC(TEXT_PRIMARY),0);
-        lv_obj_set_size(g_go,124,32);lv_obj_align(g_go,LV_ALIGN_TOP_MID,0,74);
-        lv_obj_set_style_radius(g_go,16,0);lv_obj_set_style_border_width(g_go,2,0);
-        lv_obj_set_style_bg_color(g_go,TC(TEXT_PRIMARY),LV_STATE_PRESSED);lv_obj_set_style_bg_opa(g_go,LV_OPA_COVER,LV_STATE_PRESSED);
-        lv_label_set_text(g_go_lbl,"Search");lv_obj_set_style_text_font(g_go_lbl,TF(UI_18),0);kit_keep(g_go);kit_keep(g_go_lbl);
+    if (th_classic()) {   /* Graphite: framed field and button, its own face */
+        lv_obj_set_size(g_field, 210, 36);
+        lv_obj_align(g_field, LV_ALIGN_TOP_MID, 0, 28);
+        lv_obj_set_style_radius(g_field, 4, 0);
+        lv_obj_set_style_bg_opa(g_field, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(g_field, 2, 0);
+        lv_obj_set_style_border_color(g_field, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_text_color(mg, TC(TEXT_PRIMARY), 0);
+        lv_obj_align(mg, LV_ALIGN_LEFT_MID, 10, 0);
+        lv_obj_set_style_max_width(g_query_lbl, 150, 0);
+        lv_obj_set_style_text_font(g_query_lbl, TF(UI_20), 0);
+        lv_obj_set_style_bg_color(g_caret, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_size(g_go, 124, 32);
+        lv_obj_align(g_go, LV_ALIGN_TOP_MID, 0, 74);
+        lv_obj_set_style_radius(g_go, 16, 0);
+        lv_obj_set_style_border_width(g_go, 2, 0);
+        lv_obj_set_style_bg_color(g_go, TC(TEXT_PRIMARY), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(g_go, LV_OPA_COVER, LV_STATE_PRESSED);
+        lv_label_set_text(g_go_lbl, "Search");
+        lv_obj_set_style_text_font(g_go_lbl, TF(UI_18), 0);
+        kit_keep(g_go);
+        kit_keep(g_go_lbl);
     }
-    if(th_simple()){
-        lv_obj_set_size(g_field,200,42);lv_obj_align(g_field,LV_ALIGN_TOP_MID,0,28);
-        lv_obj_set_style_max_width(g_query_lbl,142,0);lv_obj_set_style_text_font(g_query_lbl,TF(UI_20),0);
-        lv_obj_set_style_border_width(g_field,1,0);lv_obj_set_style_border_color(g_field,TC(ACCENT_PRIMARY),0);lv_obj_set_style_border_opa(g_field,80,0);
-        lv_obj_set_size(g_go,150,36);lv_obj_align(g_go,LV_ALIGN_TOP_MID,0,76);
+    if (th_simple()) {
+        lv_obj_set_size(g_field, 200, 42);
+        lv_obj_align(g_field, LV_ALIGN_TOP_MID, 0, 28);
+        lv_obj_set_style_max_width(g_query_lbl, 142, 0);
+        lv_obj_set_style_text_font(g_query_lbl, TF(UI_20), 0);
+        lv_obj_set_style_border_width(g_field, 1, 0);
+        lv_obj_set_style_border_color(g_field, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_border_opa(g_field, 80, 0);
+        lv_obj_set_size(g_go, 150, 36);
+        lv_obj_align(g_go, LV_ALIGN_TOP_MID, 0, 76);
     }
     /* the results page: covers the keyboard; its back header returns to it with the query kept */
     g_res_page = lv_obj_create(root);
@@ -499,7 +697,8 @@ void search_create(lv_obj_t *root){
     lv_obj_align(g_res_count, LV_ALIGN_TOP_MID, 0, 66);
     g_res_list = lv_obj_create(g_res_page);
     lv_obj_remove_style_all(g_res_list);
-    lv_obj_set_pos(g_res_list, (360 - RES_W) / 2, 88); lv_obj_set_size(g_res_list, RES_W, 272);
+    lv_obj_set_pos(g_res_list, (360 - RES_W) / 2, 88);
+    lv_obj_set_size(g_res_list, RES_W, 272);
     lv_obj_set_style_pad_bottom(g_res_list, 40, 0);   /* the last row clears the round bottom bezel */
     lv_obj_set_flex_flow(g_res_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(g_res_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -509,15 +708,23 @@ void search_create(lv_obj_t *root){
     lv_obj_add_flag(g_res_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
     curvelist_attach(&g_rcl, g_res_list, g_res_page, RES_W);
     lv_obj_add_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
-    g_digits = 0; paint_keys();
-    g_query[0] = 0; query_changed();
-    if(th_zune()) zsearch_build(root);
-    if((th_disco_family() || th_null())){
-        g_land = lv_obj_create(root); lv_obj_remove_style_all(g_land);
+    g_digits = 0;
+    paint_keys();
+    g_query[0] = 0;
+    query_changed();
+    if (th_zune()) zsearch_build(root);
+    if ((th_disco_family() || th_null())) {
+        g_land = lv_obj_create(root);
+        lv_obj_remove_style_all(g_land);
         lv_obj_set_size(g_land, 360, 360);
-        lv_obj_set_style_bg_color(g_land, TC(CANVAS), 0); lv_obj_set_style_bg_opa(g_land, LV_OPA_COVER, 0);
-        lv_obj_add_flag(g_land, LV_OBJ_FLAG_CLICKABLE); lv_obj_clear_flag(g_land, LV_OBJ_FLAG_SCROLLABLE);
-        g_land_on = 1; land_build();
+        lv_obj_set_style_bg_color(g_land, TC(CANVAS), 0);
+        lv_obj_set_style_bg_opa(g_land, LV_OPA_COVER, 0);
+        lv_obj_add_flag(g_land, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(g_land, LV_OBJ_FLAG_SCROLLABLE);
+        g_land_on = 1;
+        land_build();
     }
 }
-void search_test_query(const char *q){ if(th_zune()) zq_done(q); }   /* host renders */
+void search_test_query(const char *q) {
+    if (th_zune()) zq_done(q);
+}   /* host renders */

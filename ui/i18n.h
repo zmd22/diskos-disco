@@ -11,8 +11,14 @@
 typedef enum { LANG_ZH, LANG_TW, LANG_EN, LANG_JA, LANG_KO, LANG_ES, LANG_PT, LANG_IT, LANG_DE, LANG_FR, LANG_RU,
                LANG_COUNT } i18n_lang_t;
 
-typedef struct { const char *en; const char *text; } i18n_entry_t;
-typedef struct { const i18n_entry_t *e; int n; } i18n_table_t;
+typedef struct {
+    const char *en;
+    const char *text;
+} i18n_entry_t;
+typedef struct {
+    const i18n_entry_t *e;
+    int n;
+} i18n_table_t;
 
 extern const char *const i18n_lang_names[LANG_COUNT];   /* each language's name in its own script */
 extern const i18n_table_t i18n_tables[LANG_COUNT];      /* sorted by .en; LANG_EN is empty */

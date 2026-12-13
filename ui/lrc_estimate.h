@@ -9,24 +9,24 @@
 #include "lyrics_timing.h"
 
 /* Strict bounded UTF-8 decoder: a bad or truncated sequence rejects the line. */
-static inline int lrc_estimate_cp(const unsigned char *s, int left, uint32_t *cp){
-    if(left < 1) return 0;
+static inline int lrc_estimate_cp(const unsigned char *s, int left, uint32_t *cp) {
+    if (left < 1) return 0;
     unsigned c = s[0];
     int n = c < 0x80 ? 1 : c >= 0xC2 && c <= 0xDF ? 2 :
             c >= 0xE0 && c <= 0xEF ? 3 : c >= 0xF0 && c <= 0xF4 ? 4 : 0;
-    if(!n || n > left) return 0;
+    if (!n || n > left) return 0;
     uint32_t v = c & (n == 1 ? 0x7F : n == 2 ? 0x1F : n == 3 ? 0x0F : 0x07);
-    for(int k = 1; k < n; k++){
-        if((s[k] & 0xC0) != 0x80) return 0;
+    for (int k = 1; k < n; k++) {
+        if ((s[k] & 0xC0) != 0x80) return 0;
         v = (v << 6) | (s[k] & 0x3F);
     }
-    if((n == 2 && v < 0x80) || (n == 3 && v < 0x800) ||
+    if ((n == 2 && v < 0x80) || (n == 3 && v < 0x800) ||
        (n == 4 && v < 0x10000) || v > 0x10FFFF || (v >= 0xD800 && v <= 0xDFFF)) return 0;
     *cp = v;
     return n;
 }
 
-static inline int lrc_estimate_space(uint32_t cp){
+static inline int lrc_estimate_space(uint32_t cp) {
     return cp == 0x20 || (cp >= 0x09 && cp <= 0x0D) || cp == 0x85 || cp == 0xA0 ||
            cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 ||
            cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000;
@@ -36,7 +36,7 @@ static inline int lrc_estimate_space(uint32_t cp){
  * unicodedata. Marks stay attached in the original byte span and contribute no
  * extra timing weight, so decomposed accents do not run slower than composed
  * accents. This is character weighting, not linguistic syllable alignment. */
-static inline int lrc_estimate_mark(uint32_t cp){
+static inline int lrc_estimate_mark(uint32_t cp) {
     static const uint32_t ranges[][2] = {
         { 0x300, 0x36F },
         { 0x483, 0x489 },
@@ -361,10 +361,10 @@ static inline int lrc_estimate_mark(uint32_t cp){
         { 0xE0100, 0xE01EF },
     };
     int lo = 0, hi = (int)(sizeof ranges / sizeof ranges[0]);
-    while(lo < hi){
+    while (lo < hi) {
         int mid = lo + (hi - lo) / 2;
-        if(cp < ranges[mid][0]) hi = mid;
-        else if(cp > ranges[mid][1]) lo = mid + 1;
+        if (cp < ranges[mid][0]) hi = mid;
+        else if (cp > ranges[mid][1]) lo = mid + 1;
         else return 1;
     }
     return 0;
@@ -372,23 +372,26 @@ static inline int lrc_estimate_mark(uint32_t cp){
 
 /* 1 = next whitespace-separated word, 0 = end, -1 = malformed UTF-8. */
 static inline int lrc_estimate_next(const unsigned char *s, int len, int *position,
-                                  int *first, int *last, unsigned *weight){
+                                  int *first, int *last, unsigned *weight) {
     int i = *position;
     uint32_t cp;
-    while(i < len){
+    while (i < len) {
         int n = lrc_estimate_cp(s + i, len - i, &cp);
-        if(!n) return -1;
-        if(!lrc_estimate_space(cp)) break;
+        if (!n) return -1;
+        if (!lrc_estimate_space(cp)) break;
         i += n;
     }
-    if(i == len){ *position = i; return 0; }
+    if (i == len) {
+        *position = i;
+        return 0;
+    }
     *first = i;
     unsigned count = 0;
-    while(i < len){
+    while (i < len) {
         int n = lrc_estimate_cp(s + i, len - i, &cp);
-        if(!n) return -1;
-        if(lrc_estimate_space(cp)) break;
-        if(!lrc_estimate_mark(cp) && cp != 0x200D) count++;
+        if (!n) return -1;
+        if (lrc_estimate_space(cp)) break;
+        if (!lrc_estimate_mark(cp) && cp != 0x200D) count++;
         i += n;
     }
     *last = *position = i;
@@ -405,24 +408,25 @@ static inline int lrc_estimate_next(const unsigned char *s, int len, int *positi
  * Final word ends exactly at end_ms. There are no guessed pauses or tail length. */
 static inline int lrc_estimate_line_words(const char *text, int text_cap,
                                           long start_ms, long end_ms,
-                                          lrc_word_t *out, int word_cap){
-    if(!text || text_cap <= 0 || !out || word_cap <= 0 || start_ms < 0 || end_ms <= start_ms) return 0;
+                                          lrc_word_t *out, int word_cap) {
+    if (!text || text_cap <= 0 || !out || word_cap <= 0 || start_ms < 0 || end_ms <= start_ms) return 0;
     const char *end = (const char *)memchr(text, 0, (size_t)text_cap);
-    if(!end) return 0;
+    if (!end) return 0;
     int len = (int)(end - text), position = 0, first, last, count = 0, result;
     unsigned weight;
     uint64_t total = 0;
-    while((result = lrc_estimate_next((const unsigned char *)text, len, &position,
-                                       &first, &last, &weight)) > 0){
-        if(count >= word_cap) return 0;
-        count++; total += weight;
+    while ((result = lrc_estimate_next((const unsigned char *)text, len, &position,
+                                       &first, &last, &weight)) > 0) {
+        if (count >= word_cap) return 0;
+        count++;
+        total += weight;
     }
-    if(result < 0 || !count || end_ms - start_ms < count) return 0;
+    if (result < 0 || !count || end_ms - start_ms < count) return 0;
     uint64_t remaining = (uint64_t)(end_ms - start_ms) - (unsigned)count;
     uint64_t quotient = remaining / total, remainder = remaining % total, accumulated = 0;
     long previous = start_ms;
     position = 0;
-    for(int i = 0; i < count; i++){
+    for (int i = 0; i < count; i++) {
         (void)lrc_estimate_next((const unsigned char *)text, len, &position, &first, &last, &weight);
         accumulated += weight;
         /* total <= text_cap <= INT_MAX, so remainder*accumulated fits uint64_t

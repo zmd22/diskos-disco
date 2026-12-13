@@ -78,12 +78,16 @@ typedef struct {
 #define QS_TILES_MAX 6
 typedef struct {
     lv_obj_t *root, *grab, *bright, *prev, *pp, *next;
-    int n; lv_obj_t *tile[QS_TILES_MAX], *cap[QS_TILES_MAX];
+    int n;
+    lv_obj_t *tile[QS_TILES_MAX], *cap[QS_TILES_MAX];
 } qs_parts_t;
 
 /* The screensaver (saver.c) after it laid out the user's saver style (0 Cover, 1 Analog, 2 Minimal, 3 Digital,
  * 4 Vinyl). Display only: any touch wakes it. */
-typedef struct { lv_obj_t *root, *clock, *date, *weather, *track, *artist, *face; int style; } saver_parts_t;
+typedef struct {
+    lv_obj_t *root, *clock, *date, *weather, *track, *artist, *face;
+    int style;
+} saver_parts_t;
 
 /* ---- the kit: component builders. NULL entries fall back to Default's. ---- */
 typedef struct theme_kit {

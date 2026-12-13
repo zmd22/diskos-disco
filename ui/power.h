@@ -46,7 +46,9 @@ void power_idle_reset(void);
  *          is unreadable: the running player may not match the database); a failed send restores *stock_secs, returns -1.
  *   next:  re-read POWER_SAVE (0664 calls the player's config setter, so it must now read 0): 0 = CONFIRMED (returns 1);
  *          on = send again next step; unreadable = keep waiting. Returns 0 while unconfirmed. */
-typedef struct { int sent; } pw_take_t;
+typedef struct {
+    int sent;
+} pw_take_t;
 void power_takeover_reset(pw_take_t *t);
 int  power_takeover_step(pw_take_t *t, int (*read_secs)(void), int (*send)(const char *), int *stock_secs);
 

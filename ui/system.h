@@ -36,7 +36,10 @@ typedef struct {
 } sys_paths_t;
 extern const sys_paths_t SYS_DEV_PATHS;
 
-typedef struct { char label[20]; char value[64]; } sys_about_row_t;
+typedef struct {
+    char label[20];
+    char value[64];
+} sys_about_row_t;
 /* Fills up to `max` rows; returns the count. `diskos_id` is the diskOS version+build text (settings.c read_about). */
 int  sys_about_collect(const sys_paths_t *p, const char *diskos_id, sys_about_row_t *rows, int max);
 int  sys_is_mounted(const char *mounts, const char *dir);   /* 1 = dir is a mount point in mounts */
@@ -45,7 +48,12 @@ void sys_fw_label(int ver, char *buf, size_t n);                        /* 257 -
 void sys_fmt_bytes(unsigned long long b, char *buf, size_t n);          /* "1.5 GB" */
 
 /* ---- local update from the SD card ---- */
-typedef struct { char path[320]; char name[128]; int version; long long size; } sys_update_t;
+typedef struct {
+    char path[320];
+    char name[128];
+    int version;
+    long long size;
+} sys_update_t;
 int  sys_update_name_ok(const char *name);        /* stock's match: contains SNOWSKY_DISC, not "._*"; and ends in .zip */
 int  sys_update_version(const char *name);        /* "v257.zip" -> 257; -1 if the name carries no version */
 int  sys_find_update(const char *dir, sys_update_t *out);   /* 1 = found (highest version), 0 = none */
