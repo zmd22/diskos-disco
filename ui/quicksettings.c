@@ -13,7 +13,6 @@
 #include "modes.h"
 #include "braun.h"
 #include "braun2.h"
-#include "theme.h"
 #include "orbit.h"
 #include "ipc.h"
 #include "config.h"
@@ -21,6 +20,7 @@
 #include "scanner.h"
 #include "i18n.h"
 #include "npmenus.h"
+#include "anim.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -376,9 +376,6 @@ static void prog_tick(lv_timer_t *t) {
     if (abs(v - lv_arc_get_value(g_prog)) >= 3) lv_arc_set_value(g_prog, v);
 }
 /* rescan: while the library scan runs, the Rescan icon turns red and spins (1 turn/s) */
-static void spin_exec(void *var, int32_t v) {
-    lv_obj_set_style_transform_rotation((lv_obj_t *)var, v, 0);
-}
 static void rescan_show(int on) {
     if (th_disco_family() || th_null() || th_zune() || th_braun2()) {
         g_scanning = on;
@@ -392,7 +389,7 @@ static void rescan_show(int on) {
     }   /* not shown: paint it once it is */
     g_scanning = on;
     lv_obj_t *ic = g_orb.icon[sl];
-    lv_anim_delete(ic, spin_exec);
+    lv_anim_delete(ic, anim_obj_rotation_exec);
     lv_obj_set_style_text_color(ic, on ? TC(ACCENT_PRIMARY) : (th_braun_family() ? TC(ON_CONTROL) : TC(TEXT_PRIMARY)), 0);
     if (g_orb.cap[sl]) {
         lv_label_set_text(g_orb.cap[sl], on ? "Scanning" : "Rescan");
@@ -405,7 +402,7 @@ static void rescan_show(int on) {
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, ic);
-        lv_anim_set_exec_cb(&a, spin_exec);
+        lv_anim_set_exec_cb(&a, anim_obj_rotation_exec);
         lv_anim_set_values(&a, 0, 3600);
         lv_anim_set_duration(&a, 1000);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);

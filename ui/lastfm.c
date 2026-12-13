@@ -40,6 +40,7 @@
 #include "jsmn.h"
 #include "musicdb.h"   /* mdb_is_book_path: audiobooks are never scrobbled */
 #include "screens.h"
+#include "monotime.h"
 
 #define LFM_ENDPOINT      "https://ws.audioscrobbler.com/2.0/"
 #define LFM_MAX_FORM      (32u * 1024u)
@@ -229,11 +230,6 @@ static int lfm_body_fd(const void *body, size_t len) {
     return fd;
 }
 
-static int64_t lfm_now_ms(void) {    /* 64-bit: 32-bit ms would wrap after ~24.9 days of uptime */
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec*1000 + ts.tv_nsec/1000000;
-}
 
 /* POST body to Last.fm, capture response. Body + session key never touch argv. */
 static lfm_http_err_t lfm_http_post(const void *body, size_t body_len, lfm_http_result_t *res) {
@@ -275,11 +271,11 @@ static lfm_http_err_t lfm_http_post(const void *body, size_t body_len, lfm_http_
         }
         return LFM_HTTP_IO;
     }
-    int64_t deadline = lfm_now_ms() + LFM_HTTP_DEADLINE_MS;
+    int64_t deadline = mono_ms() + LFM_HTTP_DEADLINE_MS;
     lfm_http_err_t err = LFM_HTTP_OK;
     int status = 0, reaped = 0;
     for (;;) {
-        int64_t remain = deadline - lfm_now_ms();
+        int64_t remain = deadline - mono_ms();
         if (remain <= 0) {
             err = LFM_HTTP_TIMEOUT;
             break;
@@ -313,8 +309,8 @@ static lfm_http_err_t lfm_http_post(const void *body, size_t body_len, lfm_http_
     close(pfd[0]);
     if (!reaped) {
         kill(pid, SIGTERM);
-        int64_t t2 = lfm_now_ms()+250;
-        while (waitpid(pid, &status, WNOHANG) == 0 && lfm_now_ms() < t2) usleep(10000);
+        int64_t t2 = mono_ms()+250;
+        while (waitpid(pid, &status, WNOHANG) == 0 && mono_ms() < t2) usleep(10000);
         if (waitpid(pid, &status, WNOHANG) == 0) {
             kill(pid, SIGKILL);
         }
@@ -899,7 +895,7 @@ static void lfm_handle_result(const lfm_result_t *r) {
                 snprintf(g_auth_token, sizeof g_auth_token, "%s", r->api.token);
                 lfm_build_auth_url();
                 g_auth_state = LFM_AUTH_WAIT;
-                g_auth_next_ms = lfm_now_ms()+3000;
+                g_auth_next_ms = mono_ms()+3000;
             } else g_auth_state = LFM_AUTH_ERR;
             break;
         case JOB_GET_SESSION:
@@ -931,13 +927,13 @@ static void lfm_handle_result(const lfm_result_t *r) {
                 lfm_clear_session();
             }               /* bad session -> wipe + re-auth (keep the queue) */
             else if (r->ok && (r->api.api_error == 11 || r->api.api_error == 16 || r->api.api_error == 29)) {
-                g_backoff_ms = lfm_now_ms()+60000;                                       /* service down / rate-limit -> keep, back off */
+                g_backoff_ms = mono_ms()+60000;                                       /* service down / rate-limit -> keep, back off */
             }
             else if (r->ok && r->api.api_error > 0) {
                 lfm_queue_pop();
             }                     /* permanent bad entry -> drop, don't block */
             else {
-                g_backoff_ms = lfm_now_ms()+30000;
+                g_backoff_ms = mono_ms()+30000;
             }                                  /* no ack / unrecognized / transport fail -> KEEP + back off
                                                                                           * (was: popped on any !api_error -> silent scrobble loss on a "{}" reply) */
             break;
@@ -945,7 +941,7 @@ static void lfm_handle_result(const lfm_result_t *r) {
 }
 static void lfm_drive_token(void) {          /* start getToken once the worker is free (decoupled from auth_begin) */
     if (!g_auth_want_token) return;
-    if (lfm_now_ms() > g_auth_deadline_ms) {
+    if (mono_ms() > g_auth_deadline_ms) {
         g_auth_want_token = 0;
         g_auth_state = LFM_AUTH_ERR;
         return;
@@ -955,7 +951,7 @@ static void lfm_drive_token(void) {          /* start getToken once the worker i
 }
 static void lfm_drive_auth(void) {
     if (g_auth_state != LFM_AUTH_WAIT) return;
-    int64_t now = lfm_now_ms();
+    int64_t now = mono_ms();
     if (now > g_auth_deadline_ms) {
         g_auth_state = LFM_AUTH_ERR;
         return;
@@ -971,7 +967,7 @@ static void lfm_drive_auth(void) {
 }
 static void lfm_drive_jobs(void) {
     if (!g_enabled || !g_connected) return;
-    if (lfm_now_ms() < g_backoff_ms || lfm_busy()) return;
+    if (mono_ms() < g_backoff_ms || lfm_busy()) return;
     if (g_np_pending && g_have_cur && ui_is_playing()) {   /* a candidate started while playing but dispatch was delayed
                                                           * (backoff/busy) then paused -> do not send Now Playing while paused */
         lfm_job_t *j = lfm_new_job(JOB_NOWPLAYING);
@@ -1141,9 +1137,9 @@ static void lfm_setup_handle(int c) {
     setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     char buf[4096];
     int n = 0;
-    int64_t deadline = lfm_now_ms()+8000;
+    int64_t deadline = mono_ms()+8000;
     for (;;) {
-        if (!g_setup_run || lfm_now_ms() > deadline) break;      /* total deadline + stop flag: no slow-client hang */
+        if (!g_setup_run || mono_ms() > deadline) break;      /* total deadline + stop flag: no slow-client hang */
         if (n >= (int)sizeof buf-1) break;
         int r = recv(c, buf+n, sizeof buf-1-n, 0);
         if (r <= 0) break;
@@ -1450,7 +1446,7 @@ void lastfm_auth_begin(void) {
     g_gen++;                                                /* invalidate any prior auth result */
     g_auth_token[0] = 0;
     g_auth_url[0] = 0;
-    g_auth_started_ms = lfm_now_ms();
+    g_auth_started_ms = mono_ms();
     g_auth_deadline_ms = g_auth_started_ms+600000;
     g_auth_state = LFM_AUTH_TOKEN;
     g_auth_want_token = 1;       /* lfm_drive_token() starts it when idle */

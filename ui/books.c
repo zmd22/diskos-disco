@@ -10,7 +10,6 @@
 #include "zune_dial.h"
 #include "musicdb.h"
 #include "artcache.h"
-#include "theme.h"
 #include "curvelist.h"
 #include <math.h>
 #include "scanner.h"   /* scan_read_chapters for the chapter-navigation screen */

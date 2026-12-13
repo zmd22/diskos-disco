@@ -18,6 +18,7 @@
 #include "ipc.h"
 #include "sendspin_crypto.h"
 #include "textutil.h"
+#include "anim.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -334,21 +335,18 @@ static lv_obj_t *g_ring, *g_glyph, *g_title, *g_status, *g_d1, *g_d2, *g_pill, *
 static lv_timer_t *g_timer;
 static int g_spin = -1;
 
-static void spin_exec(void *var, int32_t v) {
-    lv_arc_set_rotation((lv_obj_t *)var, v % 360);
-}
 static void set_spin(int spin, int full) {
     int key = spin ? 2 : full;
     if (key == g_spin || !g_ring) return;
     g_spin = key;
-    lv_anim_delete(g_ring, spin_exec);
+    lv_anim_delete(g_ring, anim_arc_rotation_exec);
     lv_obj_set_style_arc_color(g_ring, ui_current_accent(), LV_PART_INDICATOR);
     if (spin) {
         lv_arc_set_value(g_ring, 260);
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, g_ring);
-        lv_anim_set_exec_cb(&a, spin_exec);
+        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
         lv_anim_set_values(&a, 270, 270 + 360);
         lv_anim_set_duration(&a, 1400);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);

@@ -66,6 +66,7 @@ static void profile_poll(lv_timer_t *timer) {
 /* ==== Zune (Figma 36): the presets on a dial, the one in use in the accent; "equalizer on" with a switch at the foot;
  * edit / rename under it while a user profile is on the focus line ==== */
 #include "zune_dial.h"
+#include "textutil.h"
 static void toggle(lv_event_t *e);
 static void renamed(const char *text);
 LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_13)
@@ -73,11 +74,6 @@ static lv_obj_t *g_zroot, *g_zsw, *g_zlinks;
 static lv_timer_t *g_zfoc_tm;
 static int g_zlast_focus = -1;
 static char g_znames[20][40];
-static void zlow(char *o, size_t n, const char *s) {
-    size_t i = 0;
-    for (; s[i] && i + 1 < n; i++) o[i] = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i];
-    o[i] = 0;
-}
 static void zsw_paint(void) {
     if (!g_zsw) return;
     int on = selected() != 0;
@@ -149,7 +145,7 @@ static void zeq_build(void) {
     for (int i = 0; i < 20; i++) {
         char b[40];
         name_for(i + 1, b, sizeof b);
-        zlow(g_znames[i], sizeof g_znames[i], b);
+        text_lower(g_znames[i], sizeof g_znames[i], b);
         lb[i] = g_znames[i];
     }
     int cur = selected(), focus = cur ? cur - 1 : simple_cfg_get_int("eq_last", 1) - 1;

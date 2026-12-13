@@ -30,6 +30,7 @@
 #include <strings.h>
 #include <time.h>
 #include <unistd.h>
+#include "monotime.h"
 
 #ifndef STATS_DB_PATH
 #define STATS_DB_PATH "/usr/data/fiio/db/song.db"
@@ -64,11 +65,6 @@ static void rec_start(const track_state_t *st) {
     r_last_pos = st->position_ms;
     r_at = (long long)time(NULL);
     r_active = !mdb_is_book_path(st->path);                                      /* audiobooks have their own progress */
-}
-static long long mono_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 /* Listening time is how far the song's position moved while it played, never more than the time that really
  * passed: a seek forward doesn't count, and music that played on while an app had the screen (this loop waits

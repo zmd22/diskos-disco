@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "../monotime.h"
 extern char ds_server[1024], ds_username[256], ds_password[256], ds_download_root[1024], ds_state_dir[1100];
 #define PATHCAP 1024
 #define MAX_ENTRIES 100000
@@ -43,11 +44,6 @@ static int cancelled(void) {
 static int sql_stop(void *p) {
     (void)p;
     return cancelled();
-}
-static long long now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec*1000LL+t.tv_nsec/1000000;
 }
 static void rpc_cb(struct smb2_context *c, int status, void *data, void *arg) {
     (void)c;
@@ -79,14 +75,14 @@ static int fail_errno(smb_state_t *s, int error) {
     return 0;
 }
 static int wait_rpc(smb_state_t *s) {
-    long long end = now_ms()+30000;
+    long long end = mono_ms()+30000;
     while (!s->done) {
         if (cancelled()) {
             fail_errno(s, ECANCELED);
             drop(s);
             return 0;
         }
-        if (now_ms() > end) {
+        if (mono_ms() > end) {
             fail_errno(s, ETIMEDOUT);
             drop(s);
             return 0;

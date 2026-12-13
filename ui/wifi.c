@@ -18,6 +18,7 @@
 #include "config.h"
 #include "fwcaps.h"
 #include "ipc.h"
+#include "anim.h"
 #include <stdio.h>
 #include <dirent.h>
 #include <string.h>
@@ -497,9 +498,6 @@ void wifi_supervise(void) {
 /* a single status message (Scanning / off / empty) - centered in the list area */
 /* ---- the status header: a ring showing the state (grey = off, a short spinning arc = turning on, a ring
  * that fills with the signal strength once connected), the network name and a line under it ----------- */
-static void hring_spin_exec(void *var, int32_t v) {
-    lv_arc_set_rotation((lv_obj_t *)var, v % 360);
-}
 enum { WS_OFF, WS_TURNING, WS_IDLE, WS_CONNECTED };
 static int sig_fill(int dbm) {
     return dbm >= -45 ? 1000 : dbm <= -90 ? 150 : 150 + (dbm + 90) * 850 / 45;
@@ -507,7 +505,7 @@ static int sig_fill(int dbm) {
 static void b2_ring(void) {
     if (!g_b2 || !g_hring) return;
     int spin = g_hstate == WS_TURNING || g_b2_scanning;
-    lv_anim_delete(g_hring, hring_spin_exec);
+    lv_anim_delete(g_hring, anim_arc_rotation_exec);
     lv_obj_set_style_arc_color(g_hring, b2_accent(), LV_PART_INDICATOR);
     lv_arc_set_rotation(g_hring, 270);
     lv_arc_set_value(g_hring, spin ? 220 : g_hstate == WS_CONNECTED ? sig_fill(g_hsig) : 0);
@@ -515,7 +513,7 @@ static void b2_ring(void) {
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, g_hring);
-        lv_anim_set_exec_cb(&a, hring_spin_exec);
+        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
         lv_anim_set_values(&a, 270, 270 + 360);
         lv_anim_set_duration(&a, 1100);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
@@ -541,7 +539,7 @@ static void hdr_set(int state, const char *name, const char *sub, int sig_dbm) {
         lv_obj_set_style_text_color(g_hname, state == WS_OFF ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY), 0);
         return;
     }
-    lv_anim_delete(g_hring, hring_spin_exec);
+    lv_anim_delete(g_hring, anim_arc_rotation_exec);
     lv_arc_set_rotation(g_hring, 270);
     lv_color_t acc = ui_current_accent();
     int v = 0;
@@ -554,7 +552,7 @@ static void hdr_set(int state, const char *name, const char *sub, int sig_dbm) {
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, g_hring);
-        lv_anim_set_exec_cb(&a, hring_spin_exec);
+        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
         lv_anim_set_values(&a, 270, 270 + 360);
         lv_anim_set_duration(&a, 1000);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);

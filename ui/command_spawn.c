@@ -9,6 +9,7 @@
 #include <time.h>
 #include <dirent.h>
 #include <stdlib.h>
+#include "monotime.h"
 extern char **environ;
 int command_spawn(pid_t *pid, char *const argv[]) {
     return command_spawn_io(pid, argv, -1, -1);
@@ -55,22 +56,17 @@ int command_spawn_io(pid_t *pid, char *const argv[], int out_fd, int pass_fd) {
     posix_spawn_file_actions_destroy(&fa);
     return rc;
 }
-static long long now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long)t.tv_sec*1000+t.tv_nsec/1000000;
-}
 int command_wait(char *const argv[], int timeout_ms) {
     pid_t pid;
     int rc = command_spawn(&pid, argv);
     if (rc) return -1;
-    long long deadline = now_ms()+timeout_ms;
+    long long deadline = mono_ms()+timeout_ms;
     for (;;) {
         int status;
         pid_t w = waitpid(pid, &status, WNOHANG);
         if (w == pid) return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
         if (w < 0 && errno != EINTR) return -1;
-        if (now_ms() >= deadline) {
+        if (mono_ms() >= deadline) {
             kill(-pid, SIGKILL);
             kill(pid, SIGKILL);
             while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {

@@ -1,4 +1,3 @@
-#include "theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "anim.h"
@@ -172,4 +171,10 @@ void anim_arc_value(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_complete
 void anim_zoom(lv_obj_t *o, int in, uint32_t ms, lv_anim_completed_cb_t done) {
     start_expo(o, exec_zoom, in ? 246 : 256, in ? 256 : 246, ms, done);   /* 246/256 = 96% */
     start_expo(o, exec_opa,  in ? 0   : 255, in ? 255 : 0,   ms, NULL);
+}
+void anim_arc_rotation_exec(void *arc, int32_t v) {
+    lv_arc_set_rotation((lv_obj_t *)arc, v % 360);
+}
+void anim_obj_rotation_exec(void *obj, int32_t v) {
+    lv_obj_set_style_transform_rotation((lv_obj_t *)obj, v, 0);
 }

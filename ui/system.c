@@ -7,6 +7,7 @@
 #include "config.h"
 #include "settings.h"
 #include "zune_dial.h"
+#include "textutil.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -315,11 +316,6 @@ static void cb_close(lv_event_t *e) {
 /* Zune: these dialogs take the whole glass (black, the title in Light, lower case) and their buttons become the
  * split cap along the bottom, as in the confirm screen (Figma 07): left grey, right (or a lone one) in the accent */
 LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_light_28) LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_17)
-static void zlow(char *o, size_t n, const char *s) {
-    size_t i = 0;
-    for (; s[i] && i + 1 < n; i++) o[i] = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i];
-    o[i] = 0;
-}
 static lv_obj_t *modal_card(const char *title, int h) {
     modal_close();
     if (th_zune()) {
@@ -338,7 +334,7 @@ static lv_obj_t *modal_card(const char *title, int h) {
         lv_obj_set_size(card, 360, 360);
         lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
         char lt[80];
-        zlow(lt, sizeof lt, tr(title));
+        text_lower(lt, sizeof lt, tr(title));
         lv_obj_t *t = lv_label_create(card);
         kit_keep(t);
         lv_label_set_text(t, lt);
@@ -432,7 +428,7 @@ static void modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_
         lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
         ui_on(b, cb, LV_EVENT_CLICKED, NULL, action, UI_CORE);
         char lt[40];
-        zlow(lt, sizeof lt, tr(txt));
+        text_lower(lt, sizeof lt, tr(txt));
         lv_obj_t *l = lv_label_create(b);
         kit_keep(l);
         lv_label_set_text(l, lt);
@@ -507,7 +503,7 @@ void system_about_open(int v) {
             lv_obj_set_style_text_font(v, zune_font(&font_zune_regular_17), 0);
             lv_obj_set_style_text_color(v, TC(TEXT_PRIMARY), 0);
             char lb[48];
-            zlow(lb, sizeof lb, rows[i].label);
+            text_lower(lb, sizeof lb, rows[i].label);
             lv_obj_t *l = lv_label_create(list);
             kit_keep(l);
             lv_label_set_text(l, lb);

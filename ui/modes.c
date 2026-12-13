@@ -16,6 +16,7 @@
 #include "theme_kit.h"
 #include "modes.h"
 #include "config.h"
+#include "anim.h"
 #include <unistd.h>
 #include <glob.h>
 #include <math.h>
@@ -440,24 +441,21 @@ static const int DISCO_ORD[] = { 0, 5, 2, 1, 4 };            /* MODES[] slots: L
 #define N_DISCO ((int)(sizeof DISCO_ORD / sizeof DISCO_ORD[0]))
 static lv_obj_t *g_drow[N_MODES];
 /* while a mode changes: the turning-arrows icon spins (instead of a "Switching..." text) */
-static void spin_exec(void *o, int32_t v) {
-    lv_obj_set_style_transform_rotation((lv_obj_t *)o, v, 0);
-}
 static void icon_spin(lv_obj_t *l, int on) {
     if (!l) return;
     if (!on) {
-        lv_anim_delete(l, spin_exec);
+        lv_anim_delete(l, anim_obj_rotation_exec);
         lv_obj_set_style_transform_rotation(l, 0, 0);
         return;
     }
-    if (lv_anim_get(l, spin_exec)) return;                       /* already turning */
+    if (lv_anim_get(l, anim_obj_rotation_exec)) return;                       /* already turning */
     lv_obj_update_layout(l);
     lv_obj_set_style_transform_pivot_x(l, lv_obj_get_width(l) / 2, 0);
     lv_obj_set_style_transform_pivot_y(l, lv_obj_get_height(l) / 2, 0);
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, l);
-    lv_anim_set_exec_cb(&a, spin_exec);
+    lv_anim_set_exec_cb(&a, anim_obj_rotation_exec);
     lv_anim_set_values(&a, 0, 3600);
     lv_anim_set_duration(&a, 1000);
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);

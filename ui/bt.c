@@ -17,6 +17,7 @@
 #include "textutil.h"
 #include "bt.h"
 #include "main.h"
+#include "anim.h"
 #include <sys/statvfs.h>
 #include <stdio.h>
 #include <spawn.h>
@@ -232,13 +233,10 @@ static int run_cap(const char *cmd, char *out, int cap) {
 
 /* ---- the state header: the ring says it at a glance - grey = off, a short spinning arc = turning on, a full
  * accent ring = on - with the connected device (or the state) under it ---------------------------------- */
-static void hring_spin_exec(void *var, int32_t v) {
-    lv_arc_set_rotation((lv_obj_t *)var, v % 360);
-}
 static void b2_ring(void) {
     if (!g_b2 || !g_hring) return;
     int spin = g_hstate == BT_TURNING_ON || g_b2_scanning;
-    lv_anim_delete(g_hring, hring_spin_exec);
+    lv_anim_delete(g_hring, anim_arc_rotation_exec);
     lv_obj_set_style_arc_color(g_hring, b2_accent(), LV_PART_INDICATOR);
     lv_arc_set_rotation(g_hring, 270);
     lv_arc_set_value(g_hring, spin ? 220 : 0);
@@ -246,7 +244,7 @@ static void b2_ring(void) {
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, g_hring);
-        lv_anim_set_exec_cb(&a, hring_spin_exec);
+        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
         lv_anim_set_values(&a, 270, 270 + 360);
         lv_anim_set_duration(&a, 1100);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
@@ -271,7 +269,7 @@ static void hdr_set(int state, const char *name, const char *sub) {
         lv_obj_set_style_text_color(g_hname, state == BT_OFF ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY), 0);
         return;
     }
-    lv_anim_delete(g_hring, hring_spin_exec);
+    lv_anim_delete(g_hring, anim_arc_rotation_exec);
     lv_arc_set_rotation(g_hring, 270);
     lv_arc_set_value(g_hring, state == BT_ON ? 1000 : state == BT_TURNING_ON ? 260 : 0);
     lv_obj_set_style_arc_color(g_hring, ui_current_accent(), LV_PART_INDICATOR);
@@ -279,7 +277,7 @@ static void hdr_set(int state, const char *name, const char *sub) {
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, g_hring);
-        lv_anim_set_exec_cb(&a, hring_spin_exec);
+        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
         lv_anim_set_values(&a, 270, 270 + 360);
         lv_anim_set_duration(&a, 1000);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);

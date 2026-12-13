@@ -6,7 +6,6 @@
 #include "classic.h"
 #include "theme_kit.h"
 #include "anim.h"
-#include "theme.h"
 #include "braun.h"
 #include "braun2.h"
 #include "orbit.h"

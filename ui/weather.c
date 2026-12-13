@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <time.h>
 #include <math.h>
-#include "theme.h"
 #include "braun.h"
 #include "braun2.h"
 #include "textutil.h"

@@ -20,14 +20,10 @@ int artdec_inproc(const char *mode, const char *input, const char *out);   /* ar
 #include <sys/stat.h>
 #include <dirent.h>
 #include <sys/syscall.h>
+#include "monotime.h"
 
 /* int64 so tv_sec*1000 can't overflow a 32-bit long after ~24.9 days of monotonic uptime (which would
  * corrupt every deadline comparison below and kill fresh decodes on sight). */
-static int64_t art_now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec*1000LL + t.tv_nsec/1000000LL;
-}
 
 /* Artwork is made by diskos-artdec, a small helper shipped in the image: it extracts the embedded cover (or reads
  * a sibling cover file), decodes it and writes the 148px cover, 42px Home thumb and 360px blurred backdrop as 24-bit
@@ -205,7 +201,7 @@ static int art_run_helper(const char *input, const char *saver_raw, const char *
                     const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0,
                     int64_t deadline_ms, int raw_size) {
     t_art_exit = -1;
-    if (art_now_ms() >= deadline_ms) return -1;     /* request deadline already spent: never start another child */
+    if (mono_ms() >= deadline_ms) return -1;     /* request deadline already spent: never start another child */
     /* A fresh directory per attempt, on the same filesystem as the outputs: the helper creates its three files
      * inside it exclusively, and only a complete, validated set is renamed into place. Leftovers from a killed
      * or failed attempt can never be mistaken for a result. */
@@ -243,7 +239,7 @@ static int art_run_helper(const char *input, const char *saver_raw, const char *
      * revocation takes: no cancel can land between the check and the publish. (Renames are within tmpfs.) */
     pthread_mutex_lock(&g_pid_mu);
     if ((cancellable && g_cancel_gen != gen0) || (t_kill_armed && g_kill_gen != t_kill0)) ret = -2;
-    else if (art_now_ms() >= deadline_ms) ret = -1;          /* finished past the request deadline: not used */
+    else if (mono_ms() >= deadline_ms) ret = -1;          /* finished past the request deadline: not used */
     else if (saver_raw) ret = rename(sv, saver_raw) == 0 ? 0 : -1;
     else if (rename(sc, cover_bmp) != 0) ret = -1;
     /* all or nothing: a later rename failing takes back the earlier ones */
@@ -326,7 +322,7 @@ static int art_make_all_ex_gen_leased(const char *track, const char *cover_bmp,
                     const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0) {
     /* One 15s deadline across the whole request (embedded + every sibling-cover attempt), so a slow/hung
      * album can't hold g_decode_mu for attempts x 15s. Absolute monotonic so every attempt shares it. */
-    int64_t deadline = art_now_ms() + 15000;
+    int64_t deadline = mono_ms() + 15000;
     /* SD revocation (art_kill_all) stops every request: arm this thread's token, checked before each fork. The
      * token comes from before admission when the public wrapper captured one; direct callers snapshot here. */
     if (t_kill_preset_valid) {
@@ -360,7 +356,7 @@ static int art_make_all_ex_gen_leased(const char *track, const char *cover_bmp,
         return -1;
     }
     for (unsigned i = 0; i < sizeof ART_COVER_NAMES/sizeof ART_COVER_NAMES[0]; i++) {
-        if (art_now_ms() >= deadline) break;        /* request deadline spent -> stop trying */
+        if (mono_ms() >= deadline) break;        /* request deadline spent -> stop trying */
         unsigned kg;
         pthread_mutex_lock(&g_pid_mu);
         kg = g_kill_gen;
@@ -400,7 +396,7 @@ static int art_make_raw(const char *track, const char *out_raw, int64_t deadline
         const char *slash = strrchr(track, '/');
         size_t dlen = slash ? (size_t)(slash - track) : 0;
         for (unsigned i = 0; dlen > 0 && dlen <= 900 && i < ART_COVER_N; i++) {
-            if (art_now_ms() >= deadline) break;
+            if (mono_ms() >= deadline) break;
             unsigned kg;
             pthread_mutex_lock(&g_pid_mu);
             kg = g_kill_gen;
@@ -449,13 +445,13 @@ static int art_upscale_364(const char *in, const char *out) {
     return rc;
 }
 int art_make_poster(const char *track, const char *out_raw, unsigned gen0) {
-    int r = art_make_raw(track, out_raw, art_now_ms() + 8000, 364, 1, gen0);
+    int r = art_make_raw(track, out_raw, mono_ms() + 8000, 364, 1, gen0);
     if (r == 0 || art_last_exit() != 2) return r;
     /* exit 2 = usage: an older diskos-artdec without "poster" (e.g. the stock 1.2.0 payload). Use its 360px
      * "saver" picture, scaled to the 364px geometry, so the sharp cover and immersive still work. */
     char tmp[300];
     snprintf(tmp, sizeof tmp, "%s.360", out_raw);
-    r = art_make_raw(track, tmp, art_now_ms() + 8000, 360, 1, gen0);
+    r = art_make_raw(track, tmp, mono_ms() + 8000, 360, 1, gen0);
     if (r == 0) r = art_upscale_364(tmp, out_raw) == 0 ? 0 : -1;
     unlink(tmp);
     return r;

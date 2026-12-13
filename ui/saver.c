@@ -179,6 +179,7 @@ int saver_wants_bright(void) {
 #include <pthread.h>
 #include <fcntl.h>
 #include "art.h"
+#include "monotime.h"
 static char g_vpath[1024];               /* UI thread: the track the vinyl cover is for ("" = none) */
 static unsigned g_vgen;                  /* UI thread: bumped on every track change */
 static pthread_mutex_t g_vmu = PTHREAD_MUTEX_INITIALIZER;
@@ -189,11 +190,6 @@ static unsigned g_vwant_gen;             /* under g_vmu */
 static int64_t g_vwant_deadline;         /* under g_vmu: CLOCK_MONOTONIC ms, fixed when the request was posted */
 static int g_vfails;                     /* UI thread: failed attempts for the current track (retry limit) */
 #define VIN_RETRIES 3
-static int64_t vin_now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
 static uint8_t *g_vres;
 static unsigned g_vres_gen;
 static int g_vres_ready;   /* under g_vmu: finished decode */
@@ -222,7 +218,7 @@ static void *vinyl_worker(void *arg)
         pthread_mutex_lock(&g_vmu);
         int superseded = g_vwant && g_vwant_gen != gen;
         pthread_mutex_unlock(&g_vmu);
-        int rc = (superseded || vin_now_ms() >= deadline) ? -1 : art_make_saver(path, out, deadline);
+        int rc = (superseded || mono_ms() >= deadline) ? -1 : art_make_saver(path, out, deadline);
         ui_decode_unlock();
         if (rc == 0) {
             int fd = open(out, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
@@ -329,7 +325,7 @@ static void vinyl_load_sharp_cover(void)
         snprintf(g_vwant_path, sizeof g_vwant_path, "%s", g_vpath);
         g_vwant_gen = g_vgen;
         g_vwant = 1;
-        g_vwant_deadline = vin_now_ms() + 15000;       /* time spent queued behind other decodes counts */
+        g_vwant_deadline = mono_ms() + 15000;       /* time spent queued behind other decodes counts */
         pthread_cond_signal(&g_vcv);
         g_vasked_gen = g_vgen;
     }

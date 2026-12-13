@@ -7,6 +7,7 @@
 #include "braun2.h"
 #include "theme_kit.h"
 #include "theme.h"
+#include "anim.h"
 #include <math.h>
 #include <stdint.h>
 extern const lv_font_t font_theme_20, font_theme_24;
@@ -255,9 +256,6 @@ void orbit_braun_icons(orbit_t *o) {
     for (int i = 0; i < o->n; i++) if (o->icon[i]) lv_obj_set_style_text_color(o->icon[i], TC(ON_CONTROL), 0);
 }
 
-static void spin_exec(void *var, int32_t v) {
-    lv_arc_set_rotation((lv_obj_t *)var, v % 360);
-}
 void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const char *glyph, const char *cap) {
     o->ring = lv_arc_create(root);
     lv_obj_remove_style(o->ring, NULL, LV_PART_KNOB);
@@ -301,7 +299,7 @@ void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const ch
 void orbit_hub_ring(orbit_t *o, int mode, lv_color_t col, int value) {
     if (th_braun_family()) col = TC(ACCENT_PRIMARY);                 /* Braun: progress / active rings in orange */
     if (!o->ring) return;
-    lv_anim_delete(o->ring, spin_exec);
+    lv_anim_delete(o->ring, anim_arc_rotation_exec);
     lv_arc_set_rotation(o->ring, 270);                                  /* 12 o'clock */
     lv_obj_set_style_arc_color(o->ring, col, LV_PART_INDICATOR);
     switch (mode) {
@@ -319,7 +317,7 @@ void orbit_hub_ring(orbit_t *o, int mode, lv_color_t col, int value) {
             lv_anim_t a;
             lv_anim_init(&a);
             lv_anim_set_var(&a, o->ring);
-            lv_anim_set_exec_cb(&a, spin_exec);
+            lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
             lv_anim_set_values(&a, 270, 270 + 360);
             lv_anim_set_duration(&a, 1000);
             lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);

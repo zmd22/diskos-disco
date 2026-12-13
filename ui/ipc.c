@@ -15,6 +15,7 @@
 #include <time.h>
 #include "jsmn.h"
 #include "musicdb.h"
+#include "monotime.h"
 
 static mqd_t g_rx = (mqd_t)-1, g_tx = (mqd_t)-1;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -626,11 +627,6 @@ static struct {
     int speed;
     unsigned bump, path_seq;
 } g_ext;
-static long long mono_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
-}
 void ipc_set_external(const char *title, const char *artist, const char *album, const char *path,
                       long dur_ms, long pos_ms, long long pos_at_ms, int speed) {
     pthread_mutex_lock(&g_mu);

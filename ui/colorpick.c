@@ -5,7 +5,6 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "config.h"
-#include "theme.h"
 #include "ui.h"
 #include "zune_dial.h"
 #include <stdint.h>

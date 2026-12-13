@@ -45,4 +45,11 @@ static inline int text_format(char *dst, size_t n, const char *fmt, ...) {
     return r;
 }
 
+/* ASCII-lowercase copy of s into o (n bytes, always terminated). */
+static inline void text_lower(char *o, size_t n, const char *s) {
+    size_t i = 0;
+    for (; s[i] && i + 1 < n; i++) o[i] = (s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i];
+    o[i] = 0;
+}
+
 #endif
