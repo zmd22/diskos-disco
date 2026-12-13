@@ -24,18 +24,26 @@ fileops_test: fileops_test.c ../fileops.c
 apps_shortcut_test: apps_shortcut_test.c ../apps.c ../config.c ../md5.c
 	$(CC) $(CFLAGS) $(subst diskos_cfgtest,diskos_shortcuttest,$(DEFS)) -D_GNU_SOURCE -DLV_CONF_INCLUDE_SIMPLE -ffunction-sections -fdata-sections -I.. $< ../config.c ../md5.c -Wl,--gc-sections -o $@
 
+# macOS ships iconv as its own library; glibc has it built in
+ICONV := $(if $(filter Darwin,$(shell uname -s)),-liconv)
+
+scanner_prune_test: scanner_prune_test.c ../scanner.c
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -DSCAN_ROOT_ALWAYS_READY -I.. $< ../sqlite3.c -pthread $(ICONV) -o $@
+
 .PHONY: review
 review: fileops_test apps_shortcut_test
 	./fileops_test
 	./apps_shortcut_test
 
 .PHONY: run clean
-run: config_test playstate_test battcycle_test
+run: config_test playstate_test battcycle_test scanner_prune_test
 	./config_test
 	@echo "--- playstate ---"
 	./playstate_test
 	@echo "--- battcycle ---"
 	./battcycle_test
+	@echo "--- scanner prune ---"
+	./scanner_prune_test
 
 clean:
-	rm -f config_test playstate_test battcycle_test fileops_test apps_shortcut_test
+	rm -f scanner_prune_test config_test playstate_test battcycle_test fileops_test apps_shortcut_test
