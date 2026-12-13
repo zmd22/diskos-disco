@@ -1,5 +1,5 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "simple_theme.h"
 #include "curvelist.h"
 #include "lvgl/src/misc/lv_area_private.h"   /* lv_area_intersect */
 #include "null_theme.h"

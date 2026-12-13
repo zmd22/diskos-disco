@@ -1,7 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "scrub_math.h"
 #include "simple_theme.h"
 #include "onboarding.h"
-/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Music / Home in the Disco theme (fork): the playing album's cover, sharp, across the whole screen; the clock with a
  * small weather icon and the temperature under it in a glass pill at the top (Settings > Display > Show Clock); the
  * title and artist next to the menu picker; previous / play-pause / next on an arc that runs with the progress arc on

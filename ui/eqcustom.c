@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 /* The round equalizer. Ten bands as pizza slices around a centre, each filled out to its gain:
  * a soft accent fill up to the dashed 0 dB ring, a bright one for boosts beyond it, a faint line per dB.
  *   - range -6..+6 dB in 0.1 dB steps; each band's centre frequency is free (Q preserves stock 0.7/0.71, peaking filter)

@@ -1,7 +1,7 @@
-#include "null_theme.h"
-#include "battery.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "null_theme.h"
+#include "battery.h"
 #include "screens.h"
 #include "fork_theme.h"
 #include "theme_kit.h"
@@ -15,7 +15,6 @@
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
-#include <math.h>
 #include "ipc.h"
 #include "braun_home.h"
 #include "disco_saver.h"

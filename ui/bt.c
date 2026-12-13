@@ -30,15 +30,11 @@
 #include <string.h>
 #include <strings.h>
 #include <ctype.h>
-#include <time.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <errno.h>
 #include <pthread.h>
 #include <stdint.h>
-#include <sys/wait.h>
-#include <poll.h>
-#include <signal.h>
 
 /* Bluetooth settings (SCR_BT) + a details screen (SCR_BT_INFO).
  * The BT chip (BCM43438 / AP6212, 2.4GHz-only) sits on UART /dev/ttyS0. RE of the
@@ -1160,7 +1156,6 @@ static void bt_guard_boot(void) {
     }
     cfg_remove_if(bt_bad_key);           /* 3.3.x's "failed to confirm" marks: no longer used, and they kept pairs on AAC */
 }
-/* Settings > Quiet Wi-Fi for Bluetooth changed: applied on the next auto-route poll (a few seconds). */
 /* Settings > Bluetooth Codec chosen (again): every skipped codec gets another chance. */
 void bt_codec_setting_changed(void) {
     cfg_set_int("bt_skip_gen", (cfg_get_int("bt_skip_gen", 0) + 1) & 0xffffff);

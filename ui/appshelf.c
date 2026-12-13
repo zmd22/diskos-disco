@@ -1,5 +1,5 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "simple_theme.h"
 /* Apps (a Disco menu section): up to five apps you pick, each with its icon, opening its landing page.
  *
  * The list: the built-in apps (Boomshine, Listening Stats) and every installed app in /usr/data/apps (menu_apps.c

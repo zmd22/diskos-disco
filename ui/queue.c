@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 /* The Queue: songs you enqueue play right after the current song (after the last enqueued one, if any), in
  * the order you enqueued them - Shuffle/Repeat paused - then playback returns to what you were playing.
  *

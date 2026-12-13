@@ -1,5 +1,5 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "simple_theme.h"
 #include "screens.h"
 #include "braun.h"
 #include "classic.h"
@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
+#include "zune_dial.h"
+#include "textutil.h"
 static lv_obj_t *name_label, *edit_button, *rename_button, *switch_button, *switch_label, *note_label;
 static int rename_preset;
 static lv_obj_t *switch_pointer;
@@ -65,8 +67,6 @@ static void profile_poll(lv_timer_t *timer) {
 
 /* ==== Zune (Figma 36): the presets on a dial, the one in use in the accent; "equalizer on" with a switch at the foot;
  * edit / rename under it while a user profile is on the focus line ==== */
-#include "zune_dial.h"
-#include "textutil.h"
 static void toggle(lv_event_t *e);
 static void renamed(const char *text);
 LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_13)

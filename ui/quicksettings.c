@@ -1,11 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "null_theme.h"
 #include "battery.h"
 #include "quicksettings.h"
 #include "folderbrowser.h"
-/* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Copyright (C) 2026 diskOS contributors */
 #include "fwcaps.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -26,6 +26,9 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#include "zune_dial.h"
+#include "discshelf.h"
+#include "classic.h"
 
 /* Quick Settings, "orbit on rails": six round toggles orbit a hub showing the playing cover inside its
  * progress ring (the Ring Now Playing motif). Brightness is a control arc on the top rim; the battery is
@@ -1033,8 +1036,6 @@ void quicksettings_null_action(int id, int hold) {
 /* ==== Zune (Figma 04): six round toggles in two rows - wi-fi, bluetooth, gain, shuffle, sleep, mode - each with its
  * name and state under it (on: the accent); brightness as an arc round the bottom of the glass with the sun above ====
  * Taps act as before (a radio toggles, its hold opens its page); gain and shuffle toggle; sleep and mode open theirs. */
-#include "zune_dial.h"
-#include "discshelf.h"
 LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_light_24)
 LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_16)
 enum { ZQ_N = 6 };
@@ -1474,7 +1475,6 @@ static void br2qs_create(lv_obj_t *root) {
 
 /* ==== Classic: the drawer as a settings list - name left, state right, the pressed row inverted - and brightness as
  * the theme's pill bar between a small and a large sun. Taps and holds act as in Zune. ==== */
-#include "classic.h"
 enum { CQ_ROW_H = 30, CQ_TOP = 78 };
 static lv_obj_t *g_cq_row[QS_TILES_MAX + 2], *g_cq_val[QS_TILES_MAX + 2], *g_cq_list, *g_cq_bright;
 static const char *cq_name(int id) {

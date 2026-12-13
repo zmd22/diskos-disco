@@ -1,7 +1,7 @@
-#include "simple_theme.h"
-#include "onboarding.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
+#include "onboarding.h"
 #include "screens.h"
 #include "classic.h"
 #include "theme.h"

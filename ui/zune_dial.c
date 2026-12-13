@@ -12,6 +12,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ipc.h"
+#include "scanner.h"
+#include "musicdb.h"
 
 LV_FONT_DECLARE(font_zune_light_24)
 LV_FONT_DECLARE(font_zune_regular_16)
@@ -298,7 +301,6 @@ void zdial_set_text(int i, const char *t) {
 }
 
 /* ---- shared Zune pieces ---- */
-#include "ipc.h"
 const lv_font_t *zune_font(const lv_font_t *base) {
     static struct {
         const lv_font_t *base;
@@ -909,8 +911,6 @@ void zune_empty(lv_obj_t *parent, const char *msg, const char *help) {
 }
 
 /* ---- library scan (Figma 34): full glass, a turning accent arc, the file count in Light, then a summary ---- */
-#include "scanner.h"
-#include "musicdb.h"
 static struct {
     lv_obj_t *ov, *arc, *title, *num, *sub, *link;
     lv_timer_t *t;

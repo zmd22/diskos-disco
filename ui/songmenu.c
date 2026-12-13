@@ -1,6 +1,6 @@
-#include "onboarding.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "onboarding.h"
 /* Long-press menus in the orbit style (like Quick Settings and the file operations):
  *   Library song:   Add to queue, Playlist, Favourite, Album, Artist, Info, Tags
  *   folder song:    Add to queue, Playlist, Favourite, Info, Tags, Rename, Copy / Move, Delete
@@ -19,6 +19,9 @@
 #include "disco.h"
 #include <stdio.h>
 #include <string.h>
+#include "zune_dial.h"
+#include "theme_kit.h"
+#include "track_sheet.h"
 
 enum { A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE, A_PLAY, A_SHUFFLE, A_MOOD, A_SELECT, A_LYRICS, A_VQUEUE, A_N };   /* LYRICS, VQUEUE: the song ring only */
 static void (*g_sel_next)(void), (*g_sel)(void);   /* Zune: "Select" starts picking from this item (the Library sets it per hold) */
@@ -162,8 +165,6 @@ static void hub_cb(lv_event_t *e) {
     close_ov();
 }
 /* Zune (Figma 32): the item small at the top (its cover beside it), the actions as a dial; tap off the dial = close */
-#include "zune_dial.h"
-#include "theme_kit.h"
 LV_FONT_DECLARE(font_zune_regular_16)
 static void zpick_async(void *u) {
     pick((int)(intptr_t)u);
@@ -211,7 +212,6 @@ static void zune_menu(const char *title, const int *acts, int n) {
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 26);
     if (screen_current() == SCR_LIBRARY) onboarding_discovered(HINT_LIBRARY);
 }
-#include "track_sheet.h"
 static void sheet_pick(lv_event_t *e) {
     pick((int)(intptr_t)lv_event_get_user_data(e));
 }

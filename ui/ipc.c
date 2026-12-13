@@ -12,7 +12,6 @@
 #include <pthread.h>
 #include <mqueue.h>
 #include <sys/stat.h>
-#include <time.h>
 #include "jsmn.h"
 #include "musicdb.h"
 #include "monotime.h"

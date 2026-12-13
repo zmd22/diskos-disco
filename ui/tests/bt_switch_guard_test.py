@@ -94,7 +94,7 @@ static void *bt_codec_probe_thread(void *arg){   /* fake probe: BlueALSA's answe
     free(pa); return NULL;
 }
 ''' + fn("static int bt_codec_select_direct(") + "\n" + block("#ifndef BT_SWITCH_MARK", "static int bt_daemon_switch_allowed(") + fn("static int bt_daemon_switch_allowed(") + "\n" + fn("static void bt_daemon_switch(") + "\n" + \
-    block("#define BT_GUARD_SECS", "void ui_resume_guard_arm(int reason, const char *mac);\nint bt_codec_upgrade_step") + \
+    block("#define BT_GUARD_SECS", "int bt_codec_upgrade_step(void) {") + \
     fn("int bt_codec_upgrade_step(") + r'''
 static void arm(const char *mac, int choice){
     pthread_mutex_lock(&g_cq_mu);

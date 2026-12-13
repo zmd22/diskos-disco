@@ -1,11 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "azjump.h"
 #include "discshelf.h"
 #include "zune_dial.h"
 #include "null_theme.h"
-/* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Copyright (C) 2026 diskOS contributors */
 #include "lvgl/src/indev/lv_indev_private.h"   /* long_pr_sent: was the press that sent this click a long press? */
 #include "screens.h"
 #include "npshade.h"

@@ -41,6 +41,16 @@
 #include "musicdb.h"   /* mdb_is_book_path: audiobooks are never scrobbled */
 #include "screens.h"
 #include "monotime.h"
+#include <pthread.h>
+#include <stdatomic.h>
+#include <ctype.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <net/if.h>
+#include "config.h"
+#include "lastfm.h"
 
 #define LFM_ENDPOINT      "https://ws.audioscrobbler.com/2.0/"
 #define LFM_MAX_FORM      (32u * 1024u)
@@ -573,16 +583,6 @@ static int lfm_auth_get_session(const char *api_key, const char *secret, const c
 
 /* ===================== [engine: config + worker + watch + queue] ======= */
 #ifndef LFM_SELFTEST
-#include <pthread.h>
-#include <stdatomic.h>
-#include <ctype.h>
-#include <sys/socket.h>
-#include <sys/ioctl.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <net/if.h>
-#include "config.h"
-#include "lastfm.h"
 
 #define LFM_CFG_API   "lastfm_api_key"
 #define LFM_CFG_SEC   "lastfm_secret"

@@ -37,6 +37,8 @@
 #include "sqlite3.h"
 #include "scanner.h"
 #include "musicdb.h"   /* DISKOS_AUDIOBOOKS gate: whether .m4b files are indexed */
+#include <iconv.h>
+#include <unistd.h>
 
 #ifndef DB_PATH
 #define DB_PATH   "/usr/data/fiio/db/song.db"
@@ -1965,7 +1967,6 @@ static void cue_finish(void) {
  * reads fine but is no longer a usable SACD image loses its rows. Rows keep their IDs across
  * rescans (PATH + TRACK); tracks the image no longer has go; an unreadable image keeps its rows (the walk marked it
  * seen) and a deleted one is pruned with the other formats. */
-#include <iconv.h>
 #define ISO_MAX 1024
 #define ISO_SECT 2048
 static char (*g_isos)[MAXPATH];
@@ -2613,7 +2614,6 @@ int scanner_start(void) {
 
 /* ===================== [isolated test harness] =========================== */
 #ifdef SCANNER_TEST
-#include <unistd.h>
 int main(void) {
     fprintf(stderr, "scan test -> %s (root %s)\n", DB_PATH, SCAN_ROOT);
     if (scanner_start() != 0) {

@@ -1,5 +1,5 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "simple_theme.h"
 #include "menu_apps.h"
 #include "config.h"
 #include "md5.h"

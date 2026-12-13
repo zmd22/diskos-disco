@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 #include "screens.h"
 #include "braun.h"
 #include "braun2.h"
@@ -21,6 +21,7 @@
 #include <glob.h>
 #include <math.h>
 #include <ctype.h>
+#include "zune_dial.h"
 
 /* Working Mode (audio source) picker - mirrors stock's "Working mode" list. Tapping a mode replays
  * the captured V2.28 switch sequence via ui_set_source_mode() and marks it selected.
@@ -686,7 +687,6 @@ static void squash_modes_create(lv_obj_t *root) {
     mark_selected();
 }
 LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_14)
-#include "zune_dial.h"
 #define ZM_N 6
 static const int ZM_SLOT[ZM_N] = {0, 1, 5, 4, 2, -1};
 static const char *const ZM_NAME[ZM_N] = {"playback", "usb dac", "storage", "airplay", "bt receiver", "usb-c out"};

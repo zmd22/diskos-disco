@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 /* Battery & usage: an open charge gauge around the navigation side.
  * Right: 100% upper-right, counter-clockwise down to 0%; Left mirrors it.
  * The centre shows charge and an estimate; two pills show playback/screen-on totals.

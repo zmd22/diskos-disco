@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 /* The standby screen in the Disco theme: the Music screen at rest. The sharp cover stays, dimmed under a dark veil;
  * the status icons, a large clock and the weather sit in the middle, the track below, and the progress runs round
  * the rim as a thin arc (rainbow, accent or none, like Settings > Display > Progress Bar). Nothing moves between

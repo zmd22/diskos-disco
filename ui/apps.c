@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
 #include "classic.h"
@@ -20,6 +20,7 @@
 #include <string.h>
 #include <dirent.h>
 #include <unistd.h>
+#include "zune_dial.h"
 
 /* Homebrew app launcher. Lists /usr/data/apps/<name>/ entries; each may carry an
  * app.conf ("name=...", "exec=..."), else defaults to dir name + .../app. Tapping
@@ -327,7 +328,6 @@ static void disco_build(void) {
     }
 }
 /* Zune: a pivot ("apps" / "all apps") over the dial list, lower case, every item in one scroll (no pages) */
-#include "zune_dial.h"
 static void zapps_pick_async(void *u) {
     apps_pick((int)(intptr_t)u);
 }

@@ -16,7 +16,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
 #include <unistd.h>
 #include "../monotime.h"
 extern char ds_server[1024], ds_username[256], ds_password[256], ds_download_root[1024], ds_state_dir[1100];

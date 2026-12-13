@@ -20,6 +20,17 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
+#include <stdarg.h>
+#include "screens.h"
+#include "theme.h"
+#include "theme_kit.h"
+#include "scanner.h"
+#include "ota.h"
+#include "sdio.h"
+#include "fork_build.h"
+#include "i18n.h"
+#include <pthread.h>
+#include <stdatomic.h>
 
 const sys_paths_t SYS_DEV_PATHS = {
     "/etc/product_version/version.in", "/sys/class/net/wlan0/address", "/sys/class/bluetooth/hci0/address",
@@ -90,7 +101,6 @@ unsigned long long sys_sd_free(const sys_paths_t *pp) {
     return (unsigned long long)sv.f_bavail * (unsigned long long)sv.f_frsize;
 }
 static void add_row(sys_about_row_t *rows, int *n, int max, const char *label, const char *fmt, ...) __attribute__((format(printf, 5, 6)));
-#include <stdarg.h>
 static void add_row(sys_about_row_t *rows, int *n, int max, const char *label, const char *fmt, ...) {
     if (*n >= max) return;
     snprintf(rows[*n].label, sizeof rows[*n].label, "%s", label);
@@ -288,16 +298,6 @@ int sys_reset_settings(void) {
 
 #ifndef SYSTEM_CORE_ONLY
 /* ================================================================ LVGL flow */
-#include "screens.h"
-#include "theme.h"
-#include "theme_kit.h"
-#include "scanner.h"
-#include "ota.h"
-#include "sdio.h"
-#include "fork_build.h"
-#include "i18n.h"
-#include <pthread.h>
-#include <stdatomic.h>
 
 
 static lv_obj_t *g_m;                          /* the one open modal (top layer) */

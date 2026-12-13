@@ -9,6 +9,16 @@
 #include <string.h>
 #include "sqlite3.h"
 #include "main.h"
+#include "screens.h"
+#include "config.h"
+#include "fwcaps.h"
+#include "ipc.h"
+#include "art.h"
+#include "scanner.h"
+#include <stdlib.h>
+#include <unistd.h>
+#include <signal.h>
+#include <sys/wait.h>
 
 /* ---- option tables and frames ------------------------------------------------------------------------------------ */
 /* Stock's Idle poweroff menu (V2.57 mq_ui 0x46e298 jump table): Off, 5, 10, 30, 60, 90, 120 minutes, sent as seconds. */
@@ -244,16 +254,6 @@ pw_phase_t power_shutdown_tick(void) {
 }
 
 #ifndef POWER_CORE_ONLY
-#include "screens.h"
-#include "config.h"
-#include "fwcaps.h"
-#include "ipc.h"
-#include "art.h"
-#include "scanner.h"
-#include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
-#include <sys/wait.h>
 
 
 #define POWER_SYSCONFIG "/usr/data/fiio/db/sysconfig.db"

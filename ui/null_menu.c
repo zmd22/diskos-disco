@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 /* Standalone LVGL 9 continuous menu prototype. No player or screen-stack dependencies. */
 #include "null_menu.h"
 #include <math.h>

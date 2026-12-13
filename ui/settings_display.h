@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 /* Presentation only: TABLE retains saved keys, defaults and handlers. */
 typedef struct {
     const char *key;

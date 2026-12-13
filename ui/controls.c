@@ -6,6 +6,14 @@
 #include <string.h>
 #include <stdint.h>
 #include "sqlite3.h"
+#include "config.h"
+#include "fwcaps.h"
+#include "ipc.h"
+#include "fb_pan.h"
+#include "i18n.h"
+#include "theme_kit.h"
+#include "screens.h"
+#include "theme.h"
 
 int ctl_supported_ver(int os_ver) {
     return os_ver == 257;
@@ -225,10 +233,6 @@ void ctl_mirror_via(const ctl_state_t *st, void (*set_int)(const char *key, int 
 }
 
 #ifndef CTL_CORE_ONLY
-#include "config.h"
-#include "fwcaps.h"
-#include "ipc.h"
-#include "fb_pan.h"
 int ctl_supported(void) {
     return ctl_supported_ver(fw_os_ver());
 }
@@ -310,10 +314,6 @@ int ui_set_volume_key(int key, int act) {
 #endif
 
 #if !defined(CTL_NO_UI) && !defined(CTL_CORE_ONLY)
-#include "i18n.h"
-#include "theme_kit.h"
-#include "screens.h"
-#include "theme.h"
 static lv_obj_t *g_pr, *g_pr_count;
 static lv_timer_t *g_pr_timer;
 static uint32_t ctl_now(void) {

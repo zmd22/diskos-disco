@@ -1,5 +1,5 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "simple_theme.h"
 /* Listening Stats (built in, opened from its landing page like Boomshine).
  *
  * Recording: every song that really plays leaves one row in the diskOS-owned PLAY_LOG table (musicdb.c writes it on

@@ -1,5 +1,5 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "simple_theme.h"
 /* Contextual first-use hints. Only short-lived timers; no idle polling. */
 #include "onboarding.h"
 #include "screens.h"

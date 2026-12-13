@@ -1,11 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
 #include "version.h"
 #include "logrotate.h"
 #include "azjump.h"
-/* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Copyright (C) 2026 diskOS contributors */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -4174,153 +4174,197 @@ static void loop_rest(void) {
     if (rt) lv_timer_resume(rt);   /* overdue now, so the next pass reads the panel straight away */
 }
 
-int main(int argc, char **argv) {
-    {
-        int f = ds_fetch_entry(argc, argv);
-        if (f >= 0) return f;
-    }
-    /* fiio_init starts us with stdin/stdout closed. Fill 0..2 with /dev/null first, so no descriptor opened later
-     * can land there and be overwritten when a helper child dup2()s its stdio (that broke every SD-card update). */
+/* fiio_init starts us with stdin/stdout closed. Fill 0..2 with /dev/null first, so no descriptor opened later
+ * can land there and be overwritten when a helper child dup2()s its stdio (that broke every SD-card update). */
+static void stdio_fill_standard_fds(void) {
     for (int fd = 0; fd < 3; fd++) if (fcntl(fd, F_GETFD) < 0) {
         int n = open("/dev/null", O_RDWR);
         if (n > 2) close(n);
     }
-    /* MA Sendspin: this same binary runs the Music Assistant player as a child (ma.c starts it as
-     * "ma-sendspin --sendspin ...": a different argv[0], so fiio_init's `pgrep -x mq_ui` never mistakes it for the UI) */
-    if (argc > 1 && !strcmp(argv[1], "--sendspin")) {
-        return sendspin_main(argc - 1, argv + 1);
-    }
-    crashlog_install();          /* /usr/data/diskos_crash.log: a line per start, player restart and crash */
-    if (argc > 1 && !strcmp(argv[1], "--boomshine")) {        /* the built-in game (Disco menu > Boomshine); log as the app did */
-        int boomshine_main(int, char **);
-        if (!freopen("/tmp/boomshine.log", "w", stdout)) { /* keep going without a log */
+}
+
+/* Arm the boot watchdog: SIGALRM after `secs` runs boot_alarm_handler, which _exit()s so fiio_init respawns us. */
+static void boot_watchdog_arm(unsigned secs) {
+    struct sigaction al;
+    memset(&al, 0, sizeof al);
+    al.sa_handler = boot_alarm_handler;
+    sigemptyset(&al.sa_mask);
+    al.sa_flags = 0;
+    sigaction(SIGALRM, &al, NULL);
+    alarm(secs);
+}
+
+/* argv[0] dispatch for the read-only fiio_init watchdog.
+ * busybox `pgrep -x NAME` matches the FULL cmdline (argv[0]), not comm, and
+ * the watchdog greps bare "mq_ui"/"mq_player". fiio_init launches the override
+ * with FULL paths (/usr/data/mq_ui, /usr/data/mq_player) -> pgrep -x never
+ * matches -> it kills us and respawns stock. So normalise argv[0] to the bare
+ * name the watchdog expects:
+ *   - invoked as .../mq_player (the player symlink -> this binary): exec the
+ *     real stock player with argv[0]="mq_player".
+ *   - invoked as anything other than exactly "mq_ui": re-exec self with
+ *     argv[0]="mq_ui" so `pgrep -x mq_ui` matches. */
+static void argv0_normalize(int argc, char **argv) {
+    const char *a0 = (argv[0] && argv[0][0]) ? argv[0] : "mq_ui";
+    const char *slash = strrchr(a0, '/');
+    const char *base = slash ? slash+1 : a0;
+    if (strcmp(base, "mq_player") == 0) {
+        if (strcmp(a0, "mq_player") != 0) {
+            /* argv strings are writable. Normalize before any safe hold,
+             * without re-opening a NAND pathname that could disappear. */
+            size_t old_len = strlen(argv[0]);
+            memmove(argv[0], "mq_player", sizeof "mq_player");
+            memset(argv[0] + sizeof "mq_player", 0, old_len + 1 - sizeof "mq_player");
         }
-        dup2(fileno(stdout), fileno(stderr));
-        return boomshine_main(argc - 1, argv + 1);
+        player_launch_prepare();   /* verified guard + fresh local-mode confirmation */
+        exec_stock_player();       /* single handoff: child cleanup + signal normalisation + exec */
     }
-    /* Arm the boot watchdog before anything else - in particular before the argv dispatch and the
-     * stock-UI selection below. Those read /usr/data and /dev/mem, so they can block; until now they
-     * ran with no deadline at all, and a hang there took away the user's route to the stock firmware
-     * with no recovery but a reflash. On timeout the handler _exit()s, fiio_init's `pgrep -x mq_ui`
-     * misses us, and its watchdog relaunches the bare name - which resolves to the STOCK UI. So a wedge
-     * here now ends up in stock rather than nowhere. Re-armed again below for the init phase proper. */
-    {
-        struct sigaction al;
-        memset(&al, 0, sizeof al);
-        al.sa_handler = boot_alarm_handler;
-        sigemptyset(&al.sa_mask);
-        al.sa_flags = 0;
-        sigaction(SIGALRM, &al, NULL);
-        alarm(45);
+    if (strcmp(a0, "mq_ui") != 0) {
+        char *ua[3];
+        ua[0] = "mq_ui";
+        ua[1] = (argc > 1 ? argv[1] : NULL);
+        ua[2] = NULL;
+        handoff_signal_reset();         /* the pending 45s timer must not cross into the new image */
+        execv("/proc/self/exe", ua);    /* the running image (same bytes), not a mutable path; fall through and run if exec fails */
+        alarm(45);                      /* exec failed: we keep running, so re-arm */
     }
-#ifdef DISKOS_DIAG_FBMARK
-    /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
-     * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
-     * but no real UI => we reached main() and died during init. Never ship. */
-    system("/bin/sh /etc/diag_fb.sh magenta");
-#endif
-    /* argv[0] dispatch for the read-only fiio_init watchdog.
-     * busybox `pgrep -x NAME` matches the FULL cmdline (argv[0]), not comm, and
-     * the watchdog greps bare "mq_ui"/"mq_player". fiio_init launches the override
-     * with FULL paths (/usr/data/mq_ui, /usr/data/mq_player) -> pgrep -x never
-     * matches -> it kills us and respawns stock. So normalise argv[0] to the bare
-     * name the watchdog expects:
-     *   - invoked as .../mq_player (the player symlink -> this binary): exec the
-     *     real stock player with argv[0]="mq_player".
-     *   - invoked as anything other than exactly "mq_ui": re-exec self with
-     *     argv[0]="mq_ui" so `pgrep -x mq_ui` matches. */
-    {
-        const char *a0 = (argv[0] && argv[0][0]) ? argv[0] : "mq_ui";
-        const char *slash = strrchr(a0, '/');
-        const char *base = slash ? slash+1 : a0;
-        if (strcmp(base, "mq_player") == 0) {
-            if (strcmp(a0, "mq_player") != 0) {
-                /* argv strings are writable. Normalize before any safe hold,
-                 * without re-opening a NAND pathname that could disappear. */
-                size_t old_len = strlen(argv[0]);
-                memmove(argv[0], "mq_player", sizeof "mq_player");
-                memset(argv[0] + sizeof "mq_player", 0, old_len + 1 - sizeof "mq_player");
-            }
-            player_launch_prepare();   /* verified guard + fresh local-mode confirmation */
-            exec_stock_player();       /* single handoff: child cleanup + signal normalisation + exec */
-        }
-        if (strcmp(a0, "mq_ui") != 0) {
-            char *ua[3];
-            ua[0] = "mq_ui";
-            ua[1] = (argc > 1 ? argv[1] : NULL);
-            ua[2] = NULL;
-            handoff_signal_reset();         /* the pending 45s timer must not cross into the new image */
-            execv("/proc/self/exe", ua);    /* the running image (same bytes), not a mutable path; fall through and run if exec fails */
-            alarm(45);                      /* exec failed: we keep running, so re-arm */
-        }
+}
+
+/* Boot-default UI + Vol-Up override: CONSUME the boot's one decision, never re-sample it.
+ * S96diskos_select read /usr/data/boot_default_stock and the Vol-Up pin once, before any diskOS code
+ * ran, and wrote exactly "diskos" or "stock" to /tmp/.diskos_boot_select (tmpfs: this boot only).
+ * We used to sample the pin again here, which could disagree with S96: default Stock + Vol-Up held
+ * selected diskOS at S96, the user let go while S97 ran, and we switched back to Stock.
+ * FAILURE POLICY matches S96/S97/the boot hook: only a positive "diskos" record runs diskOS; missing,
+ * unreadable, non-regular or malformed means stock. The read is non-blocking and tmpfs-only, and the
+ * 45s boot watchdog above is already armed if anything here stalls. */
+static void boot_select_consume(void) {
+    /* Diagnostic, gated behind /usr/data/volup_dbg so a release image logs nothing by default. */
+    FILE *bl = (access("/usr/data/volup_dbg", F_OK) == 0) ? fopen("/usr/data/volup_boot.log", "a") : NULL;
+    if (bl) {
+        fprintf(bl, "boot select record run_diskos=%d\n", boot_select_is_diskos("/tmp/.diskos_boot_select"));
+        fclose(bl);
     }
-    /* Boot-default UI + Vol-Up override: CONSUME the boot's one decision, never re-sample it.
-     * S96diskos_select read /usr/data/boot_default_stock and the Vol-Up pin once, before any diskOS code
-     * ran, and wrote exactly "diskos" or "stock" to /tmp/.diskos_boot_select (tmpfs: this boot only).
-     * We used to sample the pin again here, which could disagree with S96: default Stock + Vol-Up held
-     * selected diskOS at S96, the user let go while S97 ran, and we switched back to Stock.
-     * FAILURE POLICY matches S96/S97/the boot hook: only a positive "diskos" record runs diskOS; missing,
-     * unreadable, non-regular or malformed means stock. The read is non-blocking and tmpfs-only, and the
-     * 45s boot watchdog above is already armed if anything here stalls. */
-    {
-        /* Diagnostic, gated behind /usr/data/volup_dbg so a release image logs nothing by default. */
-        FILE *bl = (access("/usr/data/volup_dbg", F_OK) == 0) ? fopen("/usr/data/volup_boot.log", "a") : NULL;
-        if (bl) {
-            fprintf(bl, "boot select record run_diskos=%d\n", boot_select_is_diskos("/tmp/.diskos_boot_select"));
-            fclose(bl);
-        }
-        boot_select_enforce("/tmp/.diskos_boot_select");
-    }
-    if (!ui_instance_acquire()) {
-        static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
-        (void)write(2, msg, sizeof msg-1);
-        return 75;
-    }
-    /* Preserve recent evidence across boots; keep open append descriptors valid. */
+    boot_select_enforce("/tmp/.diskos_boot_select");
+}
+
+/* stdout and stderr go to the boot log. Preserve recent evidence across boots; keep open append descriptors valid. */
+static void boot_log_open(void) {
     diskos_log_rotate("/usr/data/diskos_boot.log", 256*1024);
     freopen("/usr/data/diskos_boot.log", "a", stderr);
     dup2(fileno(stderr), fileno(stdout));
     setvbuf(stdout, NULL, _IOLBF, 0);
     setvbuf(stderr, NULL, _IOLBF, 0);
-    {
-        static char altstk[32768];   /* run the handler on its own stack so a stack-overflow crash can still report */
-        stack_t ss;
-        ss.ss_sp = altstk;
-        ss.ss_size = sizeof altstk;
-        ss.ss_flags = 0;
-        sigaltstack(&ss, NULL);
-        struct sigaction sa;
-        memset(&sa, 0, sizeof sa);
-        sa.sa_sigaction = crash_log;
-        sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
-        sigemptyset(&sa.sa_mask);
-        sigaction(SIGSEGV, &sa, NULL);
-        sigaction(SIGBUS, &sa, NULL);
-        sigaction(SIGABRT, &sa, NULL);
-        sigaction(SIGFPE, &sa, NULL);
-        sigaction(SIGILL, &sa, NULL);
-        sigaction(SIGTRAP, &sa, NULL);
-    }   /* MIPS: a division by zero traps (SIGTRAP/SIGFPE) */
-    /* Boot-hang backstop: if we don't reach the main loop + first paint within
-     * BOOT_DEADLINE_S, SIGALRM _exit()s us so fiio_init respawns a fresh mq_ui
-     * (an alive-but-hung mq_ui is invisible to its `pgrep -x` watchdog). The
-     * ceiling is generous so a slow-but-progressing boot never trips it; it's
-     * disarmed (alarm(0)) the instant the first frame is on screen. */
-    #define BOOT_DEADLINE_S 45
-    {
-        struct sigaction al;
-        memset(&al, 0, sizeof al);
-        al.sa_handler = boot_alarm_handler;
-        sigemptyset(&al.sa_mask);
-        al.sa_flags = 0;
-        sigaction(SIGALRM, &al, NULL);
-        alarm(BOOT_DEADLINE_S);
+}
+
+/* crash_log reports fatal signals on its own stack (so a stack overflow can still report).
+ * MIPS: a division by zero traps (SIGTRAP/SIGFPE). */
+static void crash_handlers_install(void) {
+    static char altstk[32768];   /* run the handler on its own stack so a stack-overflow crash can still report */
+    stack_t ss;
+    ss.ss_sp = altstk;
+    ss.ss_size = sizeof altstk;
+    ss.ss_flags = 0;
+    sigaltstack(&ss, NULL);
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = crash_log;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGSEGV, &sa, NULL);
+    sigaction(SIGBUS, &sa, NULL);
+    sigaction(SIGABRT, &sa, NULL);
+    sigaction(SIGFPE, &sa, NULL);
+    sigaction(SIGILL, &sa, NULL);
+    sigaction(SIGTRAP, &sa, NULL);
+}
+
+/* seed rand() (the shuffle start position) from /dev/urandom, else the clock */
+static void rng_seed(void) {
+    unsigned seed = 0;
+    FILE *r = fopen("/dev/urandom", "rb");
+    if (r) {
+        if (fread(&seed, 1, sizeof seed, r) != sizeof seed) seed = (unsigned)time(NULL);
+        fclose(r);
+    } else seed = (unsigned)time(NULL);
+    srand(seed);
+}
+
+/* /dev/fb0 may not be ready the instant fiio_init launches us at boot: retry for 5 s. 1 = open. */
+static int framebuffer_open(void) {
+    for (int i = 0; i < 20; i++) {
+        if (fbpan_create("/dev/fb0")) return 1;
+        fprintf(stderr, "fbpan try %d failed, retry\n", i);
+        fflush(stderr);
+        usleep(250000);
     }
-    fprintf(stderr, "=== diskOS Disco %s main start argc=%d ===\n", DISCO_VERSION, argc);
+    return 0;
+}
+
+/* Touch is default-ON: the whole UI is dead without it, and a fresh install carries no
+ * /usr/data/touch_on marker, so opt-in gating meant a stock image booted untouchable.
+ * /usr/data/touch_off is the recovery override (e.g. a wedged panel). */
+static void touch_init(void) {
+    if (access("/usr/data/touch_off", 0) != 0) {
+        g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, "/dev/input/event1");
+        /* 2nd RAW fd on the same evdev (evdev fans events out to every open fd) - drained each loop
+         * purely to detect any touch for the screen-off wake, immune to LVGL's tap-coalescing. */
+        g_touch_raw = open("/dev/input/event1", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (g_touch) {
+            /* panel mounted 180deg, fb does reverse-copy -> invert both axes (or the stored Screen rotation's inverse) */
+            fbpan_bind_touch(g_touch);
+            /* Match Disc Shelf's LVGL drag threshold on every scrollable screen.
+             * Keep the existing momentum/throw defaults and gesture routing. */
+            lv_indev_set_scroll_limit(g_touch, 10);
+            g_dbg = (access("/usr/data/touch_dbg", 0) == 0);
+            if (g_dbg) dbgdot_init();
+            fprintf(stderr, "touch ENABLED indev=%p dbg=%d thresh=%d\n", (void *)g_touch, g_dbg, g_swipe_thresh);
+        } else fprintf(stderr, "touch create FAILED\n");
+    } else fprintf(stderr, "touch OFF (/usr/data/touch_off present)\n");
     fflush(stderr);
-    /* WiFi bring-up + keep-alive is handled by wifi_supervise() in the main loop (which
-     * also restarts the supplicant if it dies, so a known net returning in range auto-
-     * joins). Intent is seeded from SYSCONFIG.WIFI_STATUS after cfg_load, below. */
+}
+
+/* the first screen: argv[1] names one (a deep link); no argument = Home (the boot supervisor passes none) */
+static int start_screen(int argc, char **argv) {
+    int start = SCR_HOME;
+    if (argc > 1) {
+        if (!strcmp(argv[1], "home"))    start = SCR_HOME;
+        else if (!strcmp(argv[1], "library")) start = SCR_LIBRARY;
+        else if (!strcmp(argv[1], "nowplaying")) start = SCR_NOWPLAYING;
+        else if (!strcmp(argv[1], "settings")) start = SCR_SETTINGS;
+        else if (!strcmp(argv[1], "workmode")) start = SCR_WORKMODE;
+        else if (!strcmp(argv[1], "search")) start = SCR_SEARCH;
+        else if (!strcmp(argv[1], "quick")) start = SCR_QUICK;
+        else if (!strcmp(argv[1], "songinfo")) start = SCR_SONGINFO;
+        else if (!strcmp(argv[1], "tune")) start = SCR_TUNE;
+        else if (!strcmp(argv[1], "ctx")) start = SCR_NPMENU;
+        else if (!strcmp(argv[1], "eq")) start = SCR_EQ;
+        else if (!strcmp(argv[1], "apps")) start = SCR_APPS;
+        else if (!strcmp(argv[1], "weather")) start = SCR_WEATHER;
+        else if (!strcmp(argv[1], "lyrics")) start = SCR_LYRICS;
+        else if (!strcmp(argv[1], "saver")) start = SCR_SAVER;
+        else if (!strcmp(argv[1], "hub")) start = SCR_NPHUB;
+        else if (!strcmp(argv[1], "upnext")) start = SCR_UPNEXT;
+        else if (!strcmp(argv[1], "datetime")) start = SCR_DATETIME;
+    }
+    return start;
+}
+
+/* The first frame is painted: log it, then disarm the boot watchdog with SIGALRM masked, so a timer already
+ * pending cannot fire after the disarm. */
+static void boot_watchdog_disarm(void) {
+    static const char okm[] = "=== diskos reached main loop (first frame painted; boot watchdog disarmed) ===\n";
+    (void)write(2, okm, sizeof okm - 1);
+    sigset_t as;
+    sigemptyset(&as);
+    sigaddset(&as, SIGALRM);
+    sigprocmask(SIG_BLOCK, &as, NULL);
+    alarm(0);
+    signal(SIGALRM, SIG_IGN);
+    sigprocmask(SIG_UNBLOCK, &as, NULL);
+}
+/* Boot: the stock player starts in Local mode (no USB gadget); if that cannot be confirmed, hold our SD activity. */
+static void boot_workmode_reset(void) {
     /* Default the persisted work-mode to 0 (Local) at boot. The stock player's startup jump
      * table (RE 2026-09-05) maps SYSCONFIG.WORK_MODE -> USB gadget: 4=mass-storage EXPORT of the
      * SD, 1=USB-DAC, 0/3/5=Local/no gadget. diskOS previously forced 4 believing it was
@@ -4345,59 +4389,11 @@ int main(int argc, char **argv) {
             fflush(stderr);
         }
     }
-    /* SD guard: establish it now (before the player is launched 2s after us) so the launcher finds it. If no
-     * guard can exist on this system, hold our SD activity: nothing of ours may keep the card busy. */
-    if (!rmguard_ensure()) {
-        g_sd_hold = 1;
-        fprintf(stderr, "SD guard could NOT be established -> diskOS SD activity held this boot\n");
-        fflush(stderr);
-    }
-    /* Start the SSH server at boot (if installed) so a wedged USB serial can never
-     * strand dev access again: dropbear listens once wlan0 gets an address. Harmless
-     * if /usr/data/sshd isn't present; start-ssh.sh no-ops if already running. */
-    system("[ -x /usr/data/sshd/start-ssh.sh ] && /usr/data/sshd/start-ssh.sh >/dev/null 2>&1 &");
-    (void)fw_os_ver();  /* populate fwcaps' static cache on this (main) thread before coldplug_start()
-                         * creates the worker - pthread_create is a memory barrier, so the worker reads
-                         * the already-initialised cache (no first-init data race between the threads). */
-    storage_init();
-    /* coldplug_start() now runs from sd_features_gate_cb, after the launcher publishes its verdict */
-    {
-        unsigned seed = 0;
-        FILE *r = fopen("/dev/urandom", "rb");
-        if (r) {
-            if (fread(&seed, 1, sizeof seed, r) != sizeof seed) seed = (unsigned)time(NULL);
-            fclose(r);
-        } else seed = (unsigned)time(NULL);
-        srand(seed);
-    }  /* seed RNG (shuffle start pos) */
-    lv_init();
-    /* /dev/fb0 may not be ready the instant fiio_init launches us at boot; retry. */
-    int fbok = 0;
-    for (int i = 0; i < 20; i++) {
-        if (fbpan_create("/dev/fb0")) {
-            fbok = 1;
-            break;
-        }
-        fprintf(stderr, "fbpan try %d failed, retry\n", i);
-        fflush(stderr);
-        usleep(250000);
-    }
-    if (!fbok) {
-        fprintf(stderr, "fbpan failed (gave up)\n");
-        return 1;
-    }
-    cfg_load();
-    {
-        char *a[] = { "hwclock", "-s", NULL };
-        run_bounded(a, 6000);
-    }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
-    theme_init();   /* the palette for this run: before any screen is built */
-    swipe_thresh_load();
-    settings_apply_startup();   /* restore saved brightness */
-    wifi_init_intent();         /* seed wifi_on intent from stock WIFI_STATUS (first run only) */
-    fprintf(stderr, "step:screens_init\n");
-    fflush(stderr);
-    screens_init();
+}
+
+/* The click callbacks and the periodic services: clock, status, Bluetooth, weather, lyrics, Last.fm, scanner,
+ * books, playlists, SD features, album art and the player work mode. */
+static void services_start(void) {
     ma_boot();   /* MA Sendspin comes back if it was on */
     home_set_settings_click_cb(go_settings);
     library_set_song_click_cb(on_song_play);   /* tap a song -> play it */
@@ -4421,10 +4417,10 @@ int main(int argc, char **argv) {
     lv_timer_create(sd_features_gate_cb, 500, NULL);     /* start SD-backed features only on a positive launcher verdict */
     g_t_art = lv_timer_create(ui_art_poll, 120, NULL);    /* apply finished album-art decode (worker thread) */
     lv_timer_create(localplayer_workmode_cb, 500, NULL);  /* V2.40: solicit a2, settle past the mode-control thread, then set LOCALPLAYER work-mode once */
-    /* Background cover/accent prewarm. The worker self-gates on the user's "Album art
-     * caching" setting (off/idle/charging) + a battery-temp throttle, so it's safe to
-     * always spawn - it just sleeps while disabled or while the player is warm. */
-    /* auto-scan + prewarm now start from sd_features_gate_cb, once the launcher verdict is known */
+}
+
+/* Connect to the player and ask for its current state; both retry in the background at a cold boot. */
+static void player_link_start(void) {
     /* Try to connect now; if the player's /ui queue isn't up yet (cold boot),
      * keep retrying in the background so the UI still comes up immediately. */
     if (pipe2(g_wake_pipe, O_NONBLOCK | O_CLOEXEC) != 0) {
@@ -4450,49 +4446,103 @@ int main(int argc, char **argv) {
     lv_timer_t *sync_t = lv_timer_create(state_sync_retry_cb, 2000, NULL);
     lv_timer_set_repeat_count(sync_t, 5);   /* 2,4,6,8,10s then auto-deletes */
     lv_timer_create(ipc_health_cb, 30000, NULL);   /* keep IPC warm + self-heal a player restart */
-
-    /* Touch is default-ON: the whole UI is dead without it, and a fresh install carries no
-     * /usr/data/touch_on marker, so opt-in gating meant a stock image booted untouchable.
-     * /usr/data/touch_off is the recovery override (e.g. a wedged panel). */
-    if (access("/usr/data/touch_off", 0) != 0) {
-        g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, "/dev/input/event1");
-        /* 2nd RAW fd on the same evdev (evdev fans events out to every open fd) - drained each loop
-         * purely to detect any touch for the screen-off wake, immune to LVGL's tap-coalescing. */
-        g_touch_raw = open("/dev/input/event1", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (g_touch) {
-            /* panel mounted 180deg, fb does reverse-copy -> invert both axes (or the stored Screen rotation's inverse) */
-            fbpan_bind_touch(g_touch);
-            /* Match Disc Shelf's LVGL drag threshold on every scrollable screen.
-             * Keep the existing momentum/throw defaults and gesture routing. */
-            lv_indev_set_scroll_limit(g_touch, 10);
-            g_dbg = (access("/usr/data/touch_dbg", 0) == 0);
-            if (g_dbg) dbgdot_init();
-            fprintf(stderr, "touch ENABLED indev=%p dbg=%d thresh=%d\n", (void *)g_touch, g_dbg, g_swipe_thresh);
-        } else fprintf(stderr, "touch create FAILED\n");
-    } else fprintf(stderr, "touch OFF (no /usr/data/touch_on)\n");
-    fflush(stderr);
-
-    int start = SCR_HOME;   /* no-arg default = home (boot supervisor launches with no args) */
-    if (argc > 1) {
-        if (!strcmp(argv[1], "home"))    start = SCR_HOME;
-        else if (!strcmp(argv[1], "library")) start = SCR_LIBRARY;
-        else if (!strcmp(argv[1], "nowplaying")) start = SCR_NOWPLAYING;
-        else if (!strcmp(argv[1], "settings")) start = SCR_SETTINGS;
-        else if (!strcmp(argv[1], "workmode")) start = SCR_WORKMODE;
-        else if (!strcmp(argv[1], "search")) start = SCR_SEARCH;
-        else if (!strcmp(argv[1], "quick")) start = SCR_QUICK;
-        else if (!strcmp(argv[1], "songinfo")) start = SCR_SONGINFO;
-        else if (!strcmp(argv[1], "tune")) start = SCR_TUNE;
-        else if (!strcmp(argv[1], "ctx")) start = SCR_NPMENU;
-        else if (!strcmp(argv[1], "eq")) start = SCR_EQ;
-        else if (!strcmp(argv[1], "apps")) start = SCR_APPS;
-        else if (!strcmp(argv[1], "weather")) start = SCR_WEATHER;
-        else if (!strcmp(argv[1], "lyrics")) start = SCR_LYRICS;
-        else if (!strcmp(argv[1], "saver")) start = SCR_SAVER;
-        else if (!strcmp(argv[1], "hub")) start = SCR_NPHUB;
-        else if (!strcmp(argv[1], "upnext")) start = SCR_UPNEXT;
-        else if (!strcmp(argv[1], "datetime")) start = SCR_DATETIME;
+}
+int main(int argc, char **argv) {
+    {
+        int f = ds_fetch_entry(argc, argv);
+        if (f >= 0) return f;
     }
+    stdio_fill_standard_fds();
+    /* MA Sendspin: this same binary runs the Music Assistant player as a child (ma.c starts it as
+     * "ma-sendspin --sendspin ...": a different argv[0], so fiio_init's `pgrep -x mq_ui` never mistakes it for the UI) */
+    if (argc > 1 && !strcmp(argv[1], "--sendspin")) {
+        return sendspin_main(argc - 1, argv + 1);
+    }
+    crashlog_install();          /* /usr/data/diskos_crash.log: a line per start, player restart and crash */
+    if (argc > 1 && !strcmp(argv[1], "--boomshine")) {        /* the built-in game (Disco menu > Boomshine); log as the app did */
+        int boomshine_main(int, char **);
+        if (!freopen("/tmp/boomshine.log", "w", stdout)) { /* keep going without a log */
+        }
+        dup2(fileno(stdout), fileno(stderr));
+        return boomshine_main(argc - 1, argv + 1);
+    }
+    /* Arm the boot watchdog before anything else - in particular before the argv dispatch and the
+     * stock-UI selection below. Those read /usr/data and /dev/mem, so they can block; until now they
+     * ran with no deadline at all, and a hang there took away the user's route to the stock firmware
+     * with no recovery but a reflash. On timeout the handler _exit()s, fiio_init's `pgrep -x mq_ui`
+     * misses us, and its watchdog relaunches the bare name - which resolves to the STOCK UI. So a wedge
+     * here now ends up in stock rather than nowhere. Re-armed again below for the init phase proper. */
+    boot_watchdog_arm(45);
+#ifdef DISKOS_DIAG_FBMARK
+    /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
+     * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
+     * but no real UI => we reached main() and died during init. Never ship. */
+    system("/bin/sh /etc/diag_fb.sh magenta");
+#endif
+    argv0_normalize(argc, argv);
+    boot_select_consume();
+    if (!ui_instance_acquire()) {
+        static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
+        (void)write(2, msg, sizeof msg-1);
+        return 75;
+    }
+    boot_log_open();
+    crash_handlers_install();
+    /* Boot-hang backstop: if we don't reach the main loop + first paint within
+     * BOOT_DEADLINE_S, SIGALRM _exit()s us so fiio_init respawns a fresh mq_ui
+     * (an alive-but-hung mq_ui is invisible to its `pgrep -x` watchdog). The
+     * ceiling is generous so a slow-but-progressing boot never trips it; it's
+     * disarmed (alarm(0)) the instant the first frame is on screen. */
+    #define BOOT_DEADLINE_S 45
+    boot_watchdog_arm(BOOT_DEADLINE_S);
+    fprintf(stderr, "=== diskOS Disco %s main start argc=%d ===\n", DISCO_VERSION, argc);
+    fflush(stderr);
+    /* WiFi bring-up + keep-alive is handled by wifi_supervise() in the main loop (which
+     * also restarts the supplicant if it dies, so a known net returning in range auto-
+     * joins). Intent is seeded from SYSCONFIG.WIFI_STATUS after cfg_load, below. */
+    boot_workmode_reset();
+    /* SD guard: establish it now (before the player is launched 2s after us) so the launcher finds it. If no
+     * guard can exist on this system, hold our SD activity: nothing of ours may keep the card busy. */
+    if (!rmguard_ensure()) {
+        g_sd_hold = 1;
+        fprintf(stderr, "SD guard could NOT be established -> diskOS SD activity held this boot\n");
+        fflush(stderr);
+    }
+    /* Start the SSH server at boot (if installed) so a wedged USB serial can never
+     * strand dev access again: dropbear listens once wlan0 gets an address. Harmless
+     * if /usr/data/sshd isn't present; start-ssh.sh no-ops if already running. */
+    system("[ -x /usr/data/sshd/start-ssh.sh ] && /usr/data/sshd/start-ssh.sh >/dev/null 2>&1 &");
+    (void)fw_os_ver();  /* populate fwcaps' static cache on this (main) thread before coldplug_start()
+                         * creates the worker - pthread_create is a memory barrier, so the worker reads
+                         * the already-initialised cache (no first-init data race between the threads). */
+    storage_init();
+    /* coldplug_start() runs from sd_features_gate_cb, after the launcher publishes its verdict */
+    rng_seed();
+    lv_init();
+    if (!framebuffer_open()) {
+        fprintf(stderr, "fbpan failed (gave up)\n");
+        return 1;
+    }
+    cfg_load();
+    {
+        char *a[] = { "hwclock", "-s", NULL };
+        run_bounded(a, 6000);
+    }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
+    theme_init();   /* the palette for this run: before any screen is built */
+    swipe_thresh_load();
+    settings_apply_startup();   /* restore saved brightness */
+    wifi_init_intent();         /* seed wifi_on intent from stock WIFI_STATUS (first run only) */
+    fprintf(stderr, "step:screens_init\n");
+    fflush(stderr);
+    screens_init();
+    services_start();
+    /* Auto-scan and the cover/accent prewarm start from sd_features_gate_cb, once the launcher verdict is known
+     * (the prewarm worker then gates itself on the "Album art caching" setting and the battery temperature). */
+    player_link_start();
+
+    touch_init();
+
+    int start = start_screen(argc, argv);
     screen_show(start);
     onboarding_start();
     if (!getenv("DISKOS_THEME_RELOAD")) splash_cover();   /* the boot splash comes later: until then Home stays hidden */
@@ -4557,17 +4607,7 @@ int main(int argc, char **argv) {
         ui_toast("SD protection unavailable - library and artwork are off");
         lv_timer_create(sd_degraded_notice_cb, 300000, NULL);   /* keep saying so; a toast is missable */
     }
-    {
-        static const char okm[] = "=== diskos reached main loop (first frame painted; boot watchdog disarmed) ===\n";
-        (void)write(2, okm, sizeof okm - 1);
-        sigset_t as;
-        sigemptyset(&as);
-        sigaddset(&as, SIGALRM);
-        sigprocmask(SIG_BLOCK, &as, NULL);
-        alarm(0);
-        signal(SIGALRM, SIG_IGN);
-        sigprocmask(SIG_UNBLOCK, &as, NULL);
-    }
+    boot_watchdog_disarm();
     log_maintenance_start();
     for (;;) {
         if (ipc_take_reconnected()) {       /* player restarted + /ui reattached: resync UI-owned state */

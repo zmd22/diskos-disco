@@ -22,9 +22,7 @@
 #include <fcntl.h>
 
 #ifndef DB_PATH
-#ifndef DB_PATH
 #define DB_PATH "/usr/data/fiio/db/song.db"
-#endif
 #endif
 
 /* The whole library is held in a dynamically-sized array (no fixed cap): sized to

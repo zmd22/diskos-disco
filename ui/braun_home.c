@@ -1,6 +1,6 @@
-#include "battery.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "battery.h"
 /* Home in the Braun theme: a Braun wall clock on the grille (the face drawn once into a canvas; only the
  * hands move - the second hand once a second while Home is on screen), the weather in a window at 3
  * o'clock, the playing track and Library / play-pause / Search on the lower segment, the battery as a thin

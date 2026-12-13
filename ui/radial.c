@@ -1,5 +1,5 @@
-#include "theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "theme.h"
 #include "radial.h"
 #include <math.h>
 #include <stdint.h>

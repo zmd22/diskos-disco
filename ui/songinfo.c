@@ -15,14 +15,12 @@ LV_FONT_DECLARE(font_zune_regular_16)
 #include "musicdb.h"   /* mdb_is_book_path: this page doubles as "Book details" for an audiobook */
 #include "scanner.h"   /* scan_read_narrator */
 #include <stdio.h>
-#include <string.h>
 #include <strings.h>
 #include <ctype.h>
 #include <stdint.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <pthread.h>
-#include <sys/stat.h>
 
 /* Song Info: a metadata detail page (title/artist/album/genre/format/rate/depth/bitrate/channels/duration/size/folder/
  * file). Opened by tapping the Now Playing album art; back-swipe / back returns. Populated from the live track_state_t

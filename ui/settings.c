@@ -1,10 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
 #include "home_shortcuts.h"
-/* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Copyright (C) 2026 diskOS contributors */
 #include "screens.h"
 #include "ma.h"
 #include "fork_build.h"
@@ -44,6 +44,15 @@
 #include "ota.h"
 #include "controls.h"
 #include "i18n.h"
+#include "netart.h"
+#include "disco.h"
+#include "disco_home.h"
+#include "eqcustom.h"
+#include "main.h"
+#include "settings.h"
+#include "ui.h"
+#include "zune_dial.h"
+#include "modes.h"
 
 /* Killed children are always collected, so none is left a zombie: kill_and_reap() waits up to 300 ms (a SIGKILLed
  * child normally exits at once), and anything still unreaped (e.g. stuck in kernel I/O) is parked and swept by a
@@ -123,15 +132,6 @@ typedef struct setting_s {
 } setting_t;
 
 /* apply hooks (decode seams live in main.c) */
-#include "netart.h"
-#include "disco.h"
-#include "disco_home.h"
-#include "eqcustom.h"
-#include "main.h"
-#include "settings.h"
-#include "ui.h"
-#include "zune_dial.h"
-#include "modes.h"
 
 static const char *accent_disabled_reason(void) {
     if (th_braun2()) return "Braun 2.0 uses a fixed orange accent for active controls.";

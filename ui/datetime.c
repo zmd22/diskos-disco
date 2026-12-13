@@ -12,6 +12,8 @@
 #include <string.h>
 #include <time.h>
 #include <sys/time.h>
+#include <math.h>
+#include <stdlib.h>
 
 #define YEAR0  2024
 #define YEARS  17                       /* 2024..2040 */
@@ -82,8 +84,6 @@ void datetime_create(lv_obj_t *root) {
 
 /* ==== Zune (Figma 79): the date on three short dials, then the time on a real clock face - drag the accent minute
  * knob round the rim (the hour hand follows) or the hour hand itself; am / pm under the readout ==== */
-#include <math.h>
-#include <stdlib.h>
 LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_13)
 LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_light_32)
 static int zd_day, zd_mon, zd_year, zt_h, zt_m;           /* the date picked on page 1; the time on page 2 (0..23) */

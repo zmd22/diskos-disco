@@ -1,8 +1,8 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
-/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Disco theme (fork): the Ring interface on the album cover.
  *   - Backdrop: every screen except Music, Now Playing, the saver and Quick Settings shows the blurred cover, darkened
  *     (dark) or lightened (light). The cover decoder already makes the blurred 360 px picture; it is tinted once per

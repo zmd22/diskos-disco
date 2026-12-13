@@ -1,7 +1,7 @@
-#include "simple_theme.h"
-#include "null_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
+#include "null_theme.h"
 #include "screens.h"
 #include "braun.h"
 #include "theme.h"
@@ -19,6 +19,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <fcntl.h>
+#include "art.h"
+#include "monotime.h"
 
 /* Idle screensaver with selectable STYLES (cfg "saver_style"):
  *   0 Cover   - dim blurred album-art backdrop + digital clock + track (classic)
@@ -176,10 +180,6 @@ int saver_wants_bright(void) {
  * It reads the result into a new buffer and hands it back. A poll timer on the UI thread installs it only if its
  * generation is still the current one, so a track change during the decode can never show the previous cover.
  * A track change hides the old cover at once. If the worker cannot start, the cover simply stays hidden. */
-#include <pthread.h>
-#include <fcntl.h>
-#include "art.h"
-#include "monotime.h"
 static char g_vpath[1024];               /* UI thread: the track the vinyl cover is for ("" = none) */
 static unsigned g_vgen;                  /* UI thread: bumped on every track change */
 static pthread_mutex_t g_vmu = PTHREAD_MUTEX_INITIALIZER;

@@ -6,7 +6,6 @@
  * rename(incoming, pending). Nothing here installs a binary or touches /usr/data/mq_ui. */
 #include <spawn.h>
 #include <signal.h>
-extern char **environ;
 #include "ota.h"
 #include "command_spawn.h"
 #include "fork_build.h"
@@ -23,12 +22,12 @@ extern char **environ;
 #include <unistd.h>
 #include <dirent.h>
 #include <glob.h>
-#include <signal.h>
 #include <sys/stat.h>
 #include <sys/resource.h>
 #include <poll.h>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
+extern char **environ;
 
 const ota_paths_t OTA_DEV = {
     "/usr/data/updates", "/etc/diskos-ota/root.pub.pem", "/etc/diskos-ota/epochs", "/etc/diskos-ota/diskos-verify.sh",

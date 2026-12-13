@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 /* Search, laid out for the round panel (fork rework):
  *   - the query field at the top,
  *   - a Search (check) button between the field and the keyboard: nothing is searched until it is pressed,
@@ -19,6 +19,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include "zune_dial.h"
+#include "textutil.h"
+#include "disco.h"
+#include "search.h"
 
 #define MAX_RESULTS 80
 #define KEY_H 46
@@ -53,10 +57,6 @@ lv_obj_t *search_scroller(void) {
     return (g_res_page && !lv_obj_has_flag(g_res_page, LV_OBJ_FLAG_HIDDEN)) ? g_res_list : NULL;
 }
 
-#include "zune_dial.h"
-#include "textutil.h"
-#include "disco.h"
-#include "search.h"
 LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
 static lv_obj_t *g_zq;                                         /* Zune: the query as the pivot title */
 static void zcap(const char *t) {

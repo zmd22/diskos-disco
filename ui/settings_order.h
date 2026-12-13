@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 /* Hide irrelevant theme rows, but retain dependency-blocked controls. */
 static int settings_hidden(const setting_t *s) {
     const char *k = s->cfg_key ? s->cfg_key : "";

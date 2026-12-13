@@ -1,6 +1,6 @@
-#include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "simple_theme.h"
 #include "screens.h"
 #include "i18n.h"
 #include "theme_kit.h"
@@ -24,8 +24,10 @@
 #include "main.h"
 #include "npmenus.h"
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "power.h"
+#include <math.h>
+#include <time.h>
+#include "track_sheet.h"
 
 /* Two Now Playing side panels:
  *  - SCR_NPMENU  (right "3-dot" icon): context - Song Info / Go to Album / Artist
@@ -394,9 +396,6 @@ static void zune_playmode(lv_obj_t *box) {
  * top - with the minutes huge in the middle, when it stops, what happens then (pause / power off) and "start". While
  * it runs the arc shrinks with the time left, with "+15 min" and "cancel timer". ---- */
 LV_FONT_DECLARE(font_zune_light_96)
-#include "power.h"
-#include <math.h>
-#include <time.h>
 static lv_obj_t *g_zs_arc, *g_zs_big, *g_zs_sub, *g_zs_then[3], *g_zs_under, *g_zs_go, *g_zs_plus, *g_zs_cancel;
 static lv_timer_t *g_zs_tm;
 static int g_zs_min = 45, g_zs_drag;
@@ -674,7 +673,6 @@ static void zune_actions(lv_obj_t *box, const track_state_t *st) {
     else snprintf(t, sizeof t, "nothing playing");
     zune_header(box, t, 1);
 }
-#include "track_sheet.h"
 /* The sheet's own order: Immersive sits after Lyrics. Entries map to the shared ZA_ actions; SHEET_IMM is the sheet's
  * one extra (the Zune dial keeps its own list). */
 #define SHEET_IMM ZA_N
