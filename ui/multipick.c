@@ -182,24 +182,24 @@ void mp_start(mp_host_t *h, int index) {                                    /* s
 }
 /* ---- the row gestures -------------------------------------------------------------------------------------- */
 int mp_swipe_event(mp_gesture_t *g, lv_event_t *e) {
- lv_indev_t *in = lv_indev_active();
- if (!in) return 0;
- lv_event_code_t c = lv_event_get_code(e);
- if (c == LV_EVENT_PRESSED) {
-     lv_indev_get_point(in, &g->start);
-     g->done = 0;
-     g->since = lv_tick_get();
-     return 0;
- }
- if (c != LV_EVENT_PRESSING || g->done || g->start.x < MP_EDGE || g->start.x > 360-MP_EDGE) return 0;
- lv_point_t p;
- lv_indev_get_point(in, &p);
- if (abs(p.x-g->start.x) >= 36 && abs(p.y-g->start.y) < 22 && lv_tick_elaps(g->since) < 900) {
-     g->done = 1;
-     lv_indev_wait_release(in);
-     return 1;
- }
- return 0;
+    lv_indev_t *in = lv_indev_active();
+    if (!in) return 0;
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_PRESSED) {
+        lv_indev_get_point(in, &g->start);
+        g->done = 0;
+        g->since = lv_tick_get();
+        return 0;
+    }
+    if (c != LV_EVENT_PRESSING || g->done || g->start.x < MP_EDGE || g->start.x > 360-MP_EDGE) return 0;
+    lv_point_t p;
+    lv_indev_get_point(in, &p);
+    if (abs(p.x-g->start.x) >= 36 && abs(p.y-g->start.y) < 22 && lv_tick_elaps(g->since) < 900) {
+        g->done = 1;
+        lv_indev_wait_release(in);
+        return 1;
+    }
+    return 0;
 }
 static mp_gesture_t g_sw;
 static void row_cb(lv_event_t *e) {
@@ -325,14 +325,14 @@ static void more_item_cb(lv_event_t *e) {
     else if (a == 4) {
         int n = h->count ? h->count() : 0, c = 0;
         if (n > h->cap) n = h->cap;
-                     for (int i = 0; i < n; i++) {
-                         h->sel[i] = !h->pickable || h->pickable(i);
-                         c += h->sel[i];
-                     }   /* only what can be ticked */
-                     h->cnt = c;
-                     restyle_all(h);
-                     set_title(h);
-                 }
+        for (int i = 0; i < n; i++) {
+            h->sel[i] = !h->pickable || h->pickable(i);
+            c += h->sel[i];
+        }   /* only what can be ticked */
+        h->cnt = c;
+        restyle_all(h);
+        set_title(h);
+    }
 }
 static void more_bg_cb(lv_event_t *e) {
     mp_host_t *h = g_pop_host;

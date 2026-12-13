@@ -147,11 +147,11 @@ lv_display_t *fbpan_create(const char *dev) {
         perror("fbpan: aligned_alloc");
         free(b1);
         free(b2);
-                    munmap(f->map, f->finfo.smem_len);
-                    close(f->fd);
-                    free(f);
-                    return NULL;
-                }
+        munmap(f->map, f->finfo.smem_len);
+        close(f->fd);
+        free(f);
+        return NULL;
+    }
 
     lv_tick_set_cb(tick_cb);
     lv_display_t *disp = lv_display_create(f->vinfo.xres, f->vinfo.yres);

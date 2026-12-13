@@ -332,22 +332,22 @@ static void gz_create(lv_obj_t *root) {
     {
         lv_obj_t *dots = g_gz_hint[3] = lv_obj_create(root);
         lv_obj_remove_style_all(dots);   /* two dots: tap twice */
-      lv_obj_set_size(dots, 16, 5);
-      lv_obj_set_pos(dots, 172, 304);
-      lv_obj_clear_flag(dots, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-      for (int k = 0; k < 2; k++) {
-          lv_obj_t *d = lv_obj_create(dots);
-          lv_obj_remove_style_all(d);
-          lv_obj_set_size(d, 5, 5);
-          lv_obj_set_pos(d, k * 11, 0);
-          lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
-          lv_obj_set_style_bg_color(d, TC(TEXT_PRIMARY), 0);
-          lv_obj_set_style_bg_opa(d, 140, 0);
-          lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
-      }
-      kit_keep(dots);
-      lv_obj_add_flag(dots, LV_OBJ_FLAG_USER_2);
-  }
+        lv_obj_set_size(dots, 16, 5);
+        lv_obj_set_pos(dots, 172, 304);
+        lv_obj_clear_flag(dots, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        for (int k = 0; k < 2; k++) {
+            lv_obj_t *d = lv_obj_create(dots);
+            lv_obj_remove_style_all(d);
+            lv_obj_set_size(d, 5, 5);
+            lv_obj_set_pos(d, k * 11, 0);
+            lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_color(d, TC(TEXT_PRIMARY), 0);
+            lv_obj_set_style_bg_opa(d, 140, 0);
+            lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
+        }
+        kit_keep(dots);
+        lv_obj_add_flag(dots, LV_OBJ_FLAG_USER_2);
+    }
     g_gz_fx = lv_label_create(root);
     lv_obj_set_style_text_font(g_gz_fx, TF(UI_34), 0);   /* what was done, flashed */
     lv_obj_set_style_text_color(g_gz_fx, g_acc, 0);
@@ -389,7 +389,7 @@ static int gz_owns(int x, int y) {
     if (th_simple()) return g_gz && !lv_obj_has_flag(g_gz, LV_OBJ_FLAG_HIDDEN) && x >= lv_obj_get_x(g_gz) && x < lv_obj_get_x(g_gz)+lv_obj_get_width(g_gz) && y >= lv_obj_get_y(g_gz) && y < lv_obj_get_y(g_gz)+lv_obj_get_height(g_gz) && !gz_arc_point(x, y);
     return g_gz && ctl_mode() == 2 && !lv_obj_has_flag(g_gz, LV_OBJ_FLAG_HIDDEN)
                                          && x >= lv_obj_get_x(g_gz) && x < lv_obj_get_x(g_gz) + GZ_W && y >= GZ_Y && y < GZ_Y + GZ_H && !gz_arc_point(x, y);
-                                     }
+}
 /* ---- the progress underline: a rainbow (the CD's sheen) that fills from left to right; drag or tap it to seek ---- */
 /* wider now that a swipe can't press - from near the free edge to just short of the closed shard */
 #define UL_W 276
@@ -403,17 +403,17 @@ static void zoom_show(int on, int frac) {
     if (!g_zb) return;
     if (!on) {
         lv_obj_add_flag(g_zb, LV_OBJ_FLAG_HIDDEN);
-             if (g_ul_knob) {
-                 lv_obj_set_size(g_ul_knob, 10, 10);
-                 lv_obj_set_y(g_ul_knob, UL_Y - 3);
-             }
-             if (g_pa_knob) lv_obj_set_style_outline_width(g_pa_knob, 3, 0);
-             return;
-         }
+        if (g_ul_knob) {
+            lv_obj_set_size(g_ul_knob, 10, 10);
+            lv_obj_set_y(g_ul_knob, UL_Y - 3);
+        }
+        if (g_pa_knob) lv_obj_set_style_outline_width(g_pa_knob, 3, 0);
+        return;
+    }
     track_state_t st;
     ipc_get_state(&st);
     if (!st.have_track || st.duration_ms <= 0) return;
-    char a[16], b[24];
+    char a[24], b[24];
     long pos = (long)((long long)st.duration_ms * frac / 1000);
     long sp = pos / 1000, sd = st.duration_ms / 1000;
     if (sp >= 3600) snprintf(a, sizeof a, "%ld:%02ld:%02ld", sp / 3600, sp / 60 % 60, sp % 60);
@@ -941,10 +941,10 @@ static void ov_mood_pill(lv_obj_t *p, int y) {
         lv_color_t c = sphere_ui_mood_colour(x, yy);
         lv_obj_set_style_bg_color(d, c, 0);
         lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
-             lv_obj_set_style_shadow_width(d, 10, 0);
-             lv_obj_set_style_shadow_color(d, c, 0);
-             lv_obj_set_style_shadow_opa(d, LV_OPA_50, 0);
-         }
+        lv_obj_set_style_shadow_width(d, 10, 0);
+        lv_obj_set_style_shadow_color(d, c, 0);
+        lv_obj_set_style_shadow_opa(d, LV_OPA_50, 0);
+    }
     else {
         lv_obj_set_style_border_width(d, 2, 0);
         lv_obj_set_style_border_color(d, g_acc, 0);
@@ -1636,183 +1636,183 @@ void dhome_test_imm_parts(int v) {
 /* Squash rearranges the retained Music controls; their handlers and track overlay remain shared. */
 static lv_obj_t *simple_album;
 static void simple_label_pair(dlabel_t *d, int x, int y, int w, int h, const lv_font_t *f) {
- if (!d->fg) return;
- lv_obj_add_flag(d->sh, LV_OBJ_FLAG_HIDDEN);
- d->scroll = 0;
- lv_label_set_long_mode(d->fg, LV_LABEL_LONG_WRAP);
- lv_obj_set_align(d->fg, LV_ALIGN_TOP_LEFT);
- lv_obj_set_pos(d->fg, x, y);
- lv_obj_set_size(d->fg, w, h);
- lv_obj_set_style_text_font(d->fg, f, 0);
- lv_obj_set_style_text_align(d->fg, LV_TEXT_ALIGN_CENTER, 0);
- lv_obj_set_style_text_color(d->fg, TC(TEXT_PRIMARY), 0);
- kit_keep(d->fg);
+    if (!d->fg) return;
+    lv_obj_add_flag(d->sh, LV_OBJ_FLAG_HIDDEN);
+    d->scroll = 0;
+    lv_label_set_long_mode(d->fg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_align(d->fg, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(d->fg, x, y);
+    lv_obj_set_size(d->fg, w, h);
+    lv_obj_set_style_text_font(d->fg, f, 0);
+    lv_obj_set_style_text_align(d->fg, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(d->fg, TC(TEXT_PRIMARY), 0);
+    kit_keep(d->fg);
 }
 static void simple_music_content(int force) {
- static char title[192], artist[192], album[160], path[512];
- track_state_t st;
- ipc_get_state(&st);
- int changed = force || strcmp(title, L_TITLE.cur) || strcmp(artist, L_ARTIST.cur) || strcmp(album, st.album) || strcmp(path, st.path);
- if (!L_TITLE.fg || !simple_album) return;
- if (changed) {
-  snprintf(title, sizeof title, "%s", L_TITLE.cur);
-  snprintf(artist, sizeof artist, "%s", L_ARTIST.cur);
-  snprintf(album, sizeof album, "%s", st.album);
-  snprintf(path, sizeof path, "%s", st.path);
-  int h = lv_font_get_line_height(TF(MUSIC_TITLE));
-  lv_obj_set_height(L_TITLE.fg, h);
-  lv_obj_set_y(L_TITLE.fg, SIMPLE_TEXT_Y-h);
-  lv_label_set_long_mode(L_TITLE.fg, LV_LABEL_LONG_CLIP);
-  lv_label_set_long_mode(L_ARTIST.fg, LV_LABEL_LONG_CLIP);
-  lv_label_set_long_mode(simple_album, LV_LABEL_LONG_CLIP);
-  lv_obj_set_style_text_font(L_ARTIST.fg, g_idle ? TF(UI_22) : TF(MUSIC_ARTIST), 0);   /* idle: the song count, a line that must fit */
-  lv_label_set_text(L_TITLE.fg, L_TITLE.cur);
-  lv_label_set_text(L_ARTIST.fg, L_ARTIST.cur);
-  lv_label_set_text(simple_album, g_idle ? "" : st.album);
-  ui_music_scroll(L_TITLE.fg);
-  ui_music_scroll(L_ARTIST.fg);
-  ui_music_scroll(simple_album);
- }
+    static char title[192], artist[192], album[160], path[512];
+    track_state_t st;
+    ipc_get_state(&st);
+    int changed = force || strcmp(title, L_TITLE.cur) || strcmp(artist, L_ARTIST.cur) || strcmp(album, st.album) || strcmp(path, st.path);
+    if (!L_TITLE.fg || !simple_album) return;
+    if (changed) {
+        snprintf(title, sizeof title, "%s", L_TITLE.cur);
+        snprintf(artist, sizeof artist, "%s", L_ARTIST.cur);
+        snprintf(album, sizeof album, "%s", st.album);
+        snprintf(path, sizeof path, "%s", st.path);
+        int h = lv_font_get_line_height(TF(MUSIC_TITLE));
+        lv_obj_set_height(L_TITLE.fg, h);
+        lv_obj_set_y(L_TITLE.fg, SIMPLE_TEXT_Y-h);
+        lv_label_set_long_mode(L_TITLE.fg, LV_LABEL_LONG_CLIP);
+        lv_label_set_long_mode(L_ARTIST.fg, LV_LABEL_LONG_CLIP);
+        lv_label_set_long_mode(simple_album, LV_LABEL_LONG_CLIP);
+        lv_obj_set_style_text_font(L_ARTIST.fg, g_idle ? TF(UI_22) : TF(MUSIC_ARTIST), 0);   /* idle: the song count, a line that must fit */
+        lv_label_set_text(L_TITLE.fg, L_TITLE.cur);
+        lv_label_set_text(L_ARTIST.fg, L_ARTIST.cur);
+        lv_label_set_text(simple_album, g_idle ? "" : st.album);
+        ui_music_scroll(L_TITLE.fg);
+        ui_music_scroll(L_ARTIST.fg);
+        ui_music_scroll(simple_album);
+    }
 }
 static void simple_music_art(void) {
- if (!g_cover) return;
- extern unsigned ui_art_revision(void);
- static unsigned revision;
- static int bg_prev = -1;
- static const void *prev;
- static lv_obj_t *target;
- int bg = simple_cfg_get_int("simple_background", 0);
- unsigned current = ui_art_revision();
- const void *src = bg == 1 ? ui_current_backdrop_img() : bg == 2 ? ui_current_sharp_img() : NULL;
- if (target == g_cover && revision == current && bg_prev == bg && prev == src) return;
- target = g_cover;
- revision = current;
- bg_prev = bg;
- prev = src;
- lv_image_set_src(g_cover, NULL);
- if (src) {
-     lv_image_set_src(g_cover, src);
-     lv_obj_remove_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
- } else lv_obj_add_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
+    if (!g_cover) return;
+    extern unsigned ui_art_revision(void);
+    static unsigned revision;
+    static int bg_prev = -1;
+    static const void *prev;
+    static lv_obj_t *target;
+    int bg = simple_cfg_get_int("simple_background", 0);
+    unsigned current = ui_art_revision();
+    const void *src = bg == 1 ? ui_current_backdrop_img() : bg == 2 ? ui_current_sharp_img() : NULL;
+    if (target == g_cover && revision == current && bg_prev == bg && prev == src) return;
+    target = g_cover;
+    revision = current;
+    bg_prev = bg;
+    prev = src;
+    lv_image_set_src(g_cover, NULL);
+    if (src) {
+        lv_image_set_src(g_cover, src);
+        lv_obj_remove_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
+    } else lv_obj_add_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
 }
 static void simple_music_layout(void) {
- if (!th_simple() || !g_ul_hit || !g_gz) return;
- g_acc = TC(ACCENT_PRIMARY);
- kit_keep(g_pill);
- kit_keep(g_trk);
- lv_obj_set_style_border_width(g_pill, 0, 0);
- lv_obj_set_style_bg_opa(g_pill, 0, 0);
- lv_obj_set_style_border_width(g_trk, 0, 0);
- lv_obj_set_style_bg_opa(g_trk, 0, 0);
- kit_keep(g_top_hit);
- lv_obj_set_align(g_pill, LV_ALIGN_TOP_LEFT);
- lv_obj_set_align(g_top_hit, LV_ALIGN_TOP_LEFT);
- lv_obj_set_pos(g_pill, 80, 14);
- lv_obj_set_size(g_pill, 200, 82);
- lv_obj_set_pos(g_top_hit, 80, 14);
- lv_obj_set_size(g_top_hit, 200, 82);
- simple_label_pair(&L_STAT, 0, 0, 200, 20, TF(UI_16));
- simple_label_pair(&L_TIME, 0, 20, 200, 35, TF(UI_30));
- simple_label_pair(&L_WX, 0, 56, 200, 26, &g_wfont);   /* a touch larger, still inside the 82 px field */
- int aligned_left = simple_cfg_get_int("disco_title_al", 0) == 1;
- lv_obj_set_pos(g_trk, 36, 94);
- lv_obj_set_size(g_trk, 288, 136);
- simple_label_pair(&L_TITLE, 0, 0, 288, SIMPLE_TEXT_Y, TF(MUSIC_TITLE));
- simple_label_pair(&L_ARTIST, 0, SIMPLE_TEXT_Y, 288, 39, TF(MUSIC_ARTIST));
- /* title, artist and album sit midway between the clock and the progress line */lv_label_set_long_mode(L_ARTIST.fg, LV_LABEL_LONG_DOT);
- lv_obj_set_style_text_align(L_TITLE.fg, aligned_left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
- lv_obj_set_style_text_align(L_ARTIST.fg, aligned_left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
- if (!simple_album) {
-     simple_album = lv_label_create(lv_obj_get_parent(g_trk));
-     lv_label_set_long_mode(simple_album, LV_LABEL_LONG_DOT);
-     kit_keep(simple_album);
- }
- lv_obj_set_style_text_font(simple_album, TF(MUSIC_ALBUM), 0);
- lv_obj_set_style_text_color(simple_album, TC(TEXT_SECONDARY), 0);
- lv_obj_set_style_text_align(simple_album, aligned_left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
- lv_obj_set_pos(simple_album, 36, 208);
- lv_obj_set_size(simple_album, 288, 35);   /* clear of the progress line */
- simple_music_content(1);
- lv_obj_set_pos(g_gz, 36, 94);
- lv_obj_set_size(g_gz, 288, 171);
- lv_obj_move_foreground(g_gz);
- lv_label_set_text(g_gz_hint[0], LV_SYMBOL_LEFT LV_SYMBOL_LEFT);
- lv_obj_set_pos(g_gz_hint[0], 112, 306);
- lv_label_set_text(g_gz_hint[2], LV_SYMBOL_RIGHT LV_SYMBOL_RIGHT);
- lv_obj_set_pos(g_gz_hint[2], 228, 306);
- lv_obj_set_pos(g_gz_hint[3], 172, 270);
- lv_obj_add_flag(g_gz_hint[1], LV_OBJ_FLAG_HIDDEN);
- lv_obj_set_pos(g_gz_fx, 140, 150);
- lv_obj_move_foreground(g_gz_fx);
- lv_obj_set_size(g_mode, 44, 44);
- lv_obj_set_align(g_mode, LV_ALIGN_TOP_LEFT);
- lv_obj_set_pos(g_mode, 248, 44);
- lv_obj_add_flag(g_mode, LV_OBJ_FLAG_HIDDEN);
- for (int k = 0; k < 2; k++) {
-     lv_obj_t *l = k ? L_MODE.fg : L_MODE.sh;
-     if (k) {
-         lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
-         kit_keep(l);
-     } else lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
- }
- lv_obj_set_style_bg_color(g_ul_solid, TC(ACCENT_PRIMARY), 0);
- if (!pa_on()) lv_obj_remove_flag(g_ul_solid, LV_OBJ_FLAG_HIDDEN);
- lv_obj_set_style_bg_color(g_ul_knob, TC(ACCENT_PRIMARY), 0);
- lv_obj_set_style_outline_opa(g_ul_knob, 0, 0);
- simple_label_pair(&L_EL, 40, 272, 90, 28, TF(UI_20));
- simple_label_pair(&L_RM, 230, 272, 90, 28, TF(UI_20));
- if (!simple_play_state) {
-  lv_obj_t *root = lv_obj_get_parent(g_trk);
-  simple_play_state = lv_label_create(root);
-  simple_mode_state = lv_label_create(root);
-  lv_obj_t *o[2] = {simple_play_state, simple_mode_state};
-  for (int k = 0; k < 2; k++) {
-      kit_keep(o[k]);
-      lv_obj_clear_flag(o[k], LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-      lv_obj_set_style_text_font(o[k], TF(UI_20), 0);
-      lv_obj_set_style_text_align(o[k], LV_TEXT_ALIGN_CENTER, 0);
-      lv_obj_set_size(o[k], 28, 28);
-      lv_obj_set_pos(o[k], k ? 226 : 106, 304);
-  }
- }
- simple_music_indicators();
- simple_music_art();
- idle_row_apply();
- lv_obj_set_style_bg_opa(g_wash, simple_cfg_get_int("simple_background", 0) == 1 ? 51 : 77, 0);
- lv_obj_set_style_bg_grad_dir(g_wash, LV_GRAD_DIR_NONE, 0);
- lv_obj_set_pos(g_wash, 0, 0);
- lv_obj_set_size(g_wash, 360, 360);
- acc_paint();
+    if (!th_simple() || !g_ul_hit || !g_gz) return;
+    g_acc = TC(ACCENT_PRIMARY);
+    kit_keep(g_pill);
+    kit_keep(g_trk);
+    lv_obj_set_style_border_width(g_pill, 0, 0);
+    lv_obj_set_style_bg_opa(g_pill, 0, 0);
+    lv_obj_set_style_border_width(g_trk, 0, 0);
+    lv_obj_set_style_bg_opa(g_trk, 0, 0);
+    kit_keep(g_top_hit);
+    lv_obj_set_align(g_pill, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_align(g_top_hit, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(g_pill, 80, 14);
+    lv_obj_set_size(g_pill, 200, 82);
+    lv_obj_set_pos(g_top_hit, 80, 14);
+    lv_obj_set_size(g_top_hit, 200, 82);
+    simple_label_pair(&L_STAT, 0, 0, 200, 20, TF(UI_16));
+    simple_label_pair(&L_TIME, 0, 20, 200, 35, TF(UI_30));
+    simple_label_pair(&L_WX, 0, 56, 200, 26, &g_wfont);   /* a touch larger, still inside the 82 px field */
+    int aligned_left = simple_cfg_get_int("disco_title_al", 0) == 1;
+    lv_obj_set_pos(g_trk, 36, 94);
+    lv_obj_set_size(g_trk, 288, 136);
+    simple_label_pair(&L_TITLE, 0, 0, 288, SIMPLE_TEXT_Y, TF(MUSIC_TITLE));
+    simple_label_pair(&L_ARTIST, 0, SIMPLE_TEXT_Y, 288, 39, TF(MUSIC_ARTIST));
+    /* title, artist and album sit midway between the clock and the progress line */lv_label_set_long_mode(L_ARTIST.fg, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(L_TITLE.fg, aligned_left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_align(L_ARTIST.fg, aligned_left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
+    if (!simple_album) {
+        simple_album = lv_label_create(lv_obj_get_parent(g_trk));
+        lv_label_set_long_mode(simple_album, LV_LABEL_LONG_DOT);
+        kit_keep(simple_album);
+    }
+    lv_obj_set_style_text_font(simple_album, TF(MUSIC_ALBUM), 0);
+    lv_obj_set_style_text_color(simple_album, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_align(simple_album, aligned_left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(simple_album, 36, 208);
+    lv_obj_set_size(simple_album, 288, 35);   /* clear of the progress line */
+    simple_music_content(1);
+    lv_obj_set_pos(g_gz, 36, 94);
+    lv_obj_set_size(g_gz, 288, 171);
+    lv_obj_move_foreground(g_gz);
+    lv_label_set_text(g_gz_hint[0], LV_SYMBOL_LEFT LV_SYMBOL_LEFT);
+    lv_obj_set_pos(g_gz_hint[0], 112, 306);
+    lv_label_set_text(g_gz_hint[2], LV_SYMBOL_RIGHT LV_SYMBOL_RIGHT);
+    lv_obj_set_pos(g_gz_hint[2], 228, 306);
+    lv_obj_set_pos(g_gz_hint[3], 172, 270);
+    lv_obj_add_flag(g_gz_hint[1], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(g_gz_fx, 140, 150);
+    lv_obj_move_foreground(g_gz_fx);
+    lv_obj_set_size(g_mode, 44, 44);
+    lv_obj_set_align(g_mode, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(g_mode, 248, 44);
+    lv_obj_add_flag(g_mode, LV_OBJ_FLAG_HIDDEN);
+    for (int k = 0; k < 2; k++) {
+        lv_obj_t *l = k ? L_MODE.fg : L_MODE.sh;
+        if (k) {
+            lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
+            kit_keep(l);
+        } else lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_style_bg_color(g_ul_solid, TC(ACCENT_PRIMARY), 0);
+    if (!pa_on()) lv_obj_remove_flag(g_ul_solid, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_bg_color(g_ul_knob, TC(ACCENT_PRIMARY), 0);
+    lv_obj_set_style_outline_opa(g_ul_knob, 0, 0);
+    simple_label_pair(&L_EL, 40, 272, 90, 28, TF(UI_20));
+    simple_label_pair(&L_RM, 230, 272, 90, 28, TF(UI_20));
+    if (!simple_play_state) {
+        lv_obj_t *root = lv_obj_get_parent(g_trk);
+        simple_play_state = lv_label_create(root);
+        simple_mode_state = lv_label_create(root);
+        lv_obj_t *o[2] = {simple_play_state, simple_mode_state};
+        for (int k = 0; k < 2; k++) {
+            kit_keep(o[k]);
+            lv_obj_clear_flag(o[k], LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_style_text_font(o[k], TF(UI_20), 0);
+            lv_obj_set_style_text_align(o[k], LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_size(o[k], 28, 28);
+            lv_obj_set_pos(o[k], k ? 226 : 106, 304);
+        }
+    }
+    simple_music_indicators();
+    simple_music_art();
+    idle_row_apply();
+    lv_obj_set_style_bg_opa(g_wash, simple_cfg_get_int("simple_background", 0) == 1 ? 51 : 77, 0);
+    lv_obj_set_style_bg_grad_dir(g_wash, LV_GRAD_DIR_NONE, 0);
+    lv_obj_set_pos(g_wash, 0, 0);
+    lv_obj_set_size(g_wash, 360, 360);
+    acc_paint();
 }
 
 static void simple_music_indicators(void) {
- if (!th_simple()) return;
- int visible = !g_idle;
- static const char *const modes[5] = {LV_SYMBOL_RIGHT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP "1", LV_SYMBOL_LOOP, LV_SYMBOL_RIGHT "1"};
- if (simple_play_state) {
-     int playing = ui_is_playing();
-     const char *glyph = playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE;
-  if (strcmp(lv_label_get_text(simple_play_state), glyph)) {
-      lv_label_set_text(simple_play_state, glyph);
-      lv_obj_set_style_text_color(simple_play_state, playing ? TC(STATUS_SUCCESS) : TC(TEXT_SECONDARY), 0);
-  }
-  int mode = cfg_get_int("work_mode", 0);
-  glyph = modes[mode >= 0 && mode < 5 ? mode : 0];
-  if (strcmp(lv_label_get_text(simple_mode_state), glyph)) {
-      lv_label_set_text(simple_mode_state, glyph);
-      lv_obj_set_style_text_color(simple_mode_state, TC(TEXT_SECONDARY), 0);
-  }
-  lv_obj_t *o[2] = {simple_play_state, simple_mode_state};
-  for (int k = 0; k < 2; k++) {
-      if (visible && cfg_get_int(k ? "simple_play_mode" : "simple_play_state", 1)) lv_obj_remove_flag(o[k], LV_OBJ_FLAG_HIDDEN);
-      else lv_obj_add_flag(o[k], LV_OBJ_FLAG_HIDDEN);
-  }
-}
- int hints = 0; /* Squash uses status icons, without gesture glyphs around the logo. */
- for (int k = 0; k < 4; k++) if (g_gz_hint[k]) {
-     if (hints && k != 1) lv_obj_remove_flag(g_gz_hint[k], LV_OBJ_FLAG_HIDDEN);
-     else lv_obj_add_flag(g_gz_hint[k], LV_OBJ_FLAG_HIDDEN);
- }
+    if (!th_simple()) return;
+    int visible = !g_idle;
+    static const char *const modes[5] = {LV_SYMBOL_RIGHT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP "1", LV_SYMBOL_LOOP, LV_SYMBOL_RIGHT "1"};
+    if (simple_play_state) {
+        int playing = ui_is_playing();
+        const char *glyph = playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE;
+        if (strcmp(lv_label_get_text(simple_play_state), glyph)) {
+            lv_label_set_text(simple_play_state, glyph);
+            lv_obj_set_style_text_color(simple_play_state, playing ? TC(STATUS_SUCCESS) : TC(TEXT_SECONDARY), 0);
+        }
+        int mode = cfg_get_int("work_mode", 0);
+        glyph = modes[mode >= 0 && mode < 5 ? mode : 0];
+        if (strcmp(lv_label_get_text(simple_mode_state), glyph)) {
+            lv_label_set_text(simple_mode_state, glyph);
+            lv_obj_set_style_text_color(simple_mode_state, TC(TEXT_SECONDARY), 0);
+        }
+        lv_obj_t *o[2] = {simple_play_state, simple_mode_state};
+        for (int k = 0; k < 2; k++) {
+            if (visible && cfg_get_int(k ? "simple_play_mode" : "simple_play_state", 1)) lv_obj_remove_flag(o[k], LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(o[k], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    int hints = 0; /* Squash uses status icons, without gesture glyphs around the logo. */
+    for (int k = 0; k < 4; k++) if (g_gz_hint[k]) {
+        if (hints && k != 1) lv_obj_remove_flag(g_gz_hint[k], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_gz_hint[k], LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 int simple_music_protected(lv_obj_t *o) {

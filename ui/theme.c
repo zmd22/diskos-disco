@@ -397,7 +397,7 @@ static void theme_fonts_install(void) {
             else if (choice == 1) face = inter[i];
         }
         if (th_null() && cfg_get_int("null_music_fonts", 0) == 3) {
-            extern const lv_font_t null_dot_31, null_dot_36, null_vt323_18, null_vt323_21, null_vt323_24, null_vt323_27, null_vt323_30, null_vt323_33;
+            extern const lv_font_t null_dot_31, null_dot_36, null_vt323_18, null_vt323_24, null_vt323_27, null_vt323_30, null_vt323_33;
             if (r == THEME_FONT_HEADER || r == THEME_FONT_CLOCK) face = &null_dot_31;
             else if (r == THEME_FONT_HEADER_SM) face = &null_dot_31;
             else if (px >= 28) face = &null_dot_36;
@@ -639,93 +639,93 @@ static void disco_palettes_init(void) {
     }
 }
 static void null_palettes_init(void) {
- int scheme = cfg_get_int("null_palette", 0);
- int matrix = scheme == 2;
- uint32_t off = matrix ? 0x39FF14 : scheme == 1 ? 0xFF3045 : 0x009FFF;
- uint32_t on = matrix ? 0xFFFFFF : scheme == 1 ? 0xC5F56A : 0xFFE34D;
- for (int v = 0; v < 2; v++) {
-     uint32_t *p = FORK_NULL[v];
-     memcpy(p, DEFAULT_DARK, sizeof FORK_NULL[v]);
- for (int r = THEME_CLR_CANVAS; r <= THEME_CLR_RAISED_PRESSED; r++) p[r] = 0;
- p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = 0x18232B;
- p[THEME_CLR_OUTLINE_BRIGHT] = on;
- p[THEME_CLR_TEXT_PRIMARY] = on;
- p[THEME_CLR_TEXT_SECONDARY] = off;
- p[THEME_CLR_TEXT_MUTED] = off;
- p[THEME_CLR_TEXT_DISABLED] = 0x666B70;
- p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = 0xC7BD76;
- p[THEME_CLR_TEXT_LYRICS] = on;
- p[THEME_CLR_TEXT_SEPARATOR] = off;
- p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = off;
- p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_CONTROL_TRACK_STRONG] = off;
- p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = on;
- p[THEME_CLR_CONTROL_FILL_MUTED] = off;
- p[THEME_CLR_ON_CONTROL] = on;
- p[THEME_CLR_CONTROL_OFF] = 0;
- p[THEME_CLR_GRABBER] = off;
- p[THEME_CLR_PAGE_DOT_ACTIVE] = on;
- p[THEME_CLR_PAGE_DOT_INACTIVE] = off;
- p[THEME_CLR_KEY_SURFACE] = 0;
- p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x15212B;
- p[THEME_CLR_KEY_TEXT] = off;
- p[THEME_CLR_SWITCH_OFF] = off;
- p[THEME_CLR_SWITCH_ON] = on;
- p[THEME_CLR_SWITCH_KNOB] = 0;
- p[THEME_CLR_INPUT_CURSOR] = on;
- p[THEME_CLR_INPUT_PLACEHOLDER] = off;
- p[THEME_CLR_ACTION_SURFACE] = 0;
- p[THEME_CLR_ON_ACTION] = off;
- p[THEME_CLR_ACTION_SHADOW] = 0;
- p[THEME_CLR_WIDGET_PRIMARY] = on;
- p[THEME_CLR_WIDGET_TRACK] = off;
- p[THEME_CLR_ON_ACCENT] = 0;
- p[THEME_CLR_SIGNAL_ACTIVE] = on;
- p[THEME_CLR_STATUS_SUCCESS] = DEFAULT_DARK[THEME_CLR_STATUS_SUCCESS];
- p[THEME_CLR_STATUS_INFO] = off;
- p[THEME_CLR_FOLDER_ICON] = off;
- if (matrix) {
-  p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = 0x12330D;
-  p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = off;
-  p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x10280B;
-  p[THEME_CLR_STATUS_SUCCESS] = off;
- }
- }
+    int scheme = cfg_get_int("null_palette", 0);
+    int matrix = scheme == 2;
+    uint32_t off = matrix ? 0x39FF14 : scheme == 1 ? 0xFF3045 : 0x009FFF;
+    uint32_t on = matrix ? 0xFFFFFF : scheme == 1 ? 0xC5F56A : 0xFFE34D;
+    for (int v = 0; v < 2; v++) {
+        uint32_t *p = FORK_NULL[v];
+        memcpy(p, DEFAULT_DARK, sizeof FORK_NULL[v]);
+        for (int r = THEME_CLR_CANVAS; r <= THEME_CLR_RAISED_PRESSED; r++) p[r] = 0;
+        p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = 0x18232B;
+        p[THEME_CLR_OUTLINE_BRIGHT] = on;
+        p[THEME_CLR_TEXT_PRIMARY] = on;
+        p[THEME_CLR_TEXT_SECONDARY] = off;
+        p[THEME_CLR_TEXT_MUTED] = off;
+        p[THEME_CLR_TEXT_DISABLED] = 0x666B70;
+        p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = 0xC7BD76;
+        p[THEME_CLR_TEXT_LYRICS] = on;
+        p[THEME_CLR_TEXT_SEPARATOR] = off;
+        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = off;
+        p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_CONTROL_TRACK_STRONG] = off;
+        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = on;
+        p[THEME_CLR_CONTROL_FILL_MUTED] = off;
+        p[THEME_CLR_ON_CONTROL] = on;
+        p[THEME_CLR_CONTROL_OFF] = 0;
+        p[THEME_CLR_GRABBER] = off;
+        p[THEME_CLR_PAGE_DOT_ACTIVE] = on;
+        p[THEME_CLR_PAGE_DOT_INACTIVE] = off;
+        p[THEME_CLR_KEY_SURFACE] = 0;
+        p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x15212B;
+        p[THEME_CLR_KEY_TEXT] = off;
+        p[THEME_CLR_SWITCH_OFF] = off;
+        p[THEME_CLR_SWITCH_ON] = on;
+        p[THEME_CLR_SWITCH_KNOB] = 0;
+        p[THEME_CLR_INPUT_CURSOR] = on;
+        p[THEME_CLR_INPUT_PLACEHOLDER] = off;
+        p[THEME_CLR_ACTION_SURFACE] = 0;
+        p[THEME_CLR_ON_ACTION] = off;
+        p[THEME_CLR_ACTION_SHADOW] = 0;
+        p[THEME_CLR_WIDGET_PRIMARY] = on;
+        p[THEME_CLR_WIDGET_TRACK] = off;
+        p[THEME_CLR_ON_ACCENT] = 0;
+        p[THEME_CLR_SIGNAL_ACTIVE] = on;
+        p[THEME_CLR_STATUS_SUCCESS] = DEFAULT_DARK[THEME_CLR_STATUS_SUCCESS];
+        p[THEME_CLR_STATUS_INFO] = off;
+        p[THEME_CLR_FOLDER_ICON] = off;
+        if (matrix) {
+            p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = 0x12330D;
+            p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = off;
+            p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x10280B;
+            p[THEME_CLR_STATUS_SUCCESS] = off;
+        }
+    }
 }
 
 
 /* Zune: pure black, white type, one hot accent (magenta by default; cfg zune_accent overrides). Hierarchy comes from
  * size and opacity, so surfaces stay near-black and the accent marks only what is live or selected. */
 static void zune_palettes_init(void) {
- uint32_t acc = (uint32_t)cfg_get_int("zune_accent", 0xEC008C);
- for (int v = 0; v < 2; v++) {
-  uint32_t *p = FORK_ZUNE[v];
-  memcpy(p, FORK_RING[v], sizeof FORK_ZUNE[v]);
-  if (!v) {
-   p[THEME_CLR_CANVAS] = 0x000000;
-   p[THEME_CLR_SURFACE] = 0x1C1C1F;
-   p[THEME_CLR_SURFACE_RAISED] = 0x2A2A2E;
-   p[THEME_CLR_CONTROL_TRACK] = 0x2E2E2E;
-   p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
-   p[THEME_CLR_TEXT_SECONDARY] = 0x8A8A8A;
-   p[THEME_CLR_TEXT_MUTED] = 0x8A8A8A;
-   p[THEME_CLR_TEXT_LYRICS] = 0xFFFFFF;
-   p[THEME_CLR_TEXT_DISABLED] = 0x4A4A4A;
-   p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-  } else {
-   p[THEME_CLR_CANVAS] = 0xFFFFFF;
-   p[THEME_CLR_SURFACE] = 0xF0F0F0;
-   p[THEME_CLR_SURFACE_RAISED] = 0xE4E4E4;
-   p[THEME_CLR_CONTROL_TRACK] = 0xD6D6D6;
-   p[THEME_CLR_TEXT_PRIMARY] = 0x000000;
-   p[THEME_CLR_TEXT_SECONDARY] = 0x6E6E6E;
-   p[THEME_CLR_TEXT_MUTED] = 0x6E6E6E;
-   p[THEME_CLR_TEXT_LYRICS] = 0x000000;
-   p[THEME_CLR_TEXT_DISABLED] = 0xB4B4B4;
-   p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-  }
-  p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = acc;
-  p[THEME_CLR_SWITCH_ON] = p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_PAGE_DOT_ACTIVE] = acc;
- }
+    uint32_t acc = (uint32_t)cfg_get_int("zune_accent", 0xEC008C);
+    for (int v = 0; v < 2; v++) {
+        uint32_t *p = FORK_ZUNE[v];
+        memcpy(p, FORK_RING[v], sizeof FORK_ZUNE[v]);
+        if (!v) {
+            p[THEME_CLR_CANVAS] = 0x000000;
+            p[THEME_CLR_SURFACE] = 0x1C1C1F;
+            p[THEME_CLR_SURFACE_RAISED] = 0x2A2A2E;
+            p[THEME_CLR_CONTROL_TRACK] = 0x2E2E2E;
+            p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
+            p[THEME_CLR_TEXT_SECONDARY] = 0x8A8A8A;
+            p[THEME_CLR_TEXT_MUTED] = 0x8A8A8A;
+            p[THEME_CLR_TEXT_LYRICS] = 0xFFFFFF;
+            p[THEME_CLR_TEXT_DISABLED] = 0x4A4A4A;
+            p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
+        } else {
+            p[THEME_CLR_CANVAS] = 0xFFFFFF;
+            p[THEME_CLR_SURFACE] = 0xF0F0F0;
+            p[THEME_CLR_SURFACE_RAISED] = 0xE4E4E4;
+            p[THEME_CLR_CONTROL_TRACK] = 0xD6D6D6;
+            p[THEME_CLR_TEXT_PRIMARY] = 0x000000;
+            p[THEME_CLR_TEXT_SECONDARY] = 0x6E6E6E;
+            p[THEME_CLR_TEXT_MUTED] = 0x6E6E6E;
+            p[THEME_CLR_TEXT_LYRICS] = 0x000000;
+            p[THEME_CLR_TEXT_DISABLED] = 0xB4B4B4;
+            p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
+        }
+        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = acc;
+        p[THEME_CLR_SWITCH_ON] = p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_PAGE_DOT_ACTIVE] = acc;
+    }
 }
 int th_zune(void) {
     return g_preset == THEME_PRESET_ZUNE;
@@ -737,69 +737,69 @@ int theme_classic_backlight(void) {
     return b >= 0 && b <= 2 ? b : 0;
 }
 static uint32_t classic_mix(uint32_t a, uint32_t b, int pct) {   /* pct% of a over b, per channel */
- uint32_t o = 0;
- for (int sh = 0; sh < 24; sh += 8) {
-     uint32_t x = a>>sh&255, y = b>>sh&255;
-     o |= ((x*pct+y*(100-pct))/100)<<sh;
- }
- return o;
+    uint32_t o = 0;
+    for (int sh = 0; sh < 24; sh += 8) {
+        uint32_t x = a>>sh&255, y = b>>sh&255;
+        o |= ((x*pct+y*(100-pct))/100)<<sh;
+    }
+    return o;
 }
 static void classic_palettes_init(void) {
- static const uint32_t LIGHT[3][3] = {{0xE2E5E6, 0x141416, 0x5E6064}, {0xB8BFAE, 0x1E211C, 0x4E5448}, {0xF6B25C, 0x241608, 0x6A4216}};
- const uint32_t *l = LIGHT[theme_classic_backlight()];
- const uint32_t DARK[3] = {0x121412, 0xD6DCCE, 0x9AA092};
- for (int v = 0; v < 2; v++) {
-  const uint32_t *c = v ? l : DARK;
-  uint32_t bg = c[0], ink = c[1], mid = c[2];
-  uint32_t *p = FORK_CLASSIC[v];
-  memcpy(p, v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof FORK_CLASSIC[v]);
-  uint32_t t12 = classic_mix(ink, bg, 12), t25 = classic_mix(ink, bg, 25), t35 = classic_mix(ink, bg, 35);
-  p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = p[THEME_CLR_IMAGE_TINT] = p[THEME_CLR_KEY_SURFACE] = bg;
-  p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_ART_PLACEHOLDER] = p[THEME_CLR_CONNECTED_SURFACE] = p[THEME_CLR_ART_WALL_FRONT] = t12;
-  p[THEME_CLR_SURFACE_STRONG] = p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_ART_WALL_SIDE] = t25;
-  p[THEME_CLR_LIST_PRESSED] = p[THEME_CLR_SURFACE_PRESSED] = p[THEME_CLR_RAISED_PRESSED] = p[THEME_CLR_KEY_PRESSED] = p[THEME_CLR_KEY_SELECTED] = t35;
-  p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = t35;
-  p[THEME_CLR_BORDER_STRONG] = ink;
-  p[THEME_CLR_TEXT_PRIMARY] = p[THEME_CLR_TEXT_LYRICS] = p[THEME_CLR_KEY_TEXT] = p[THEME_CLR_INPUT_CURSOR] = ink;
-  p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_INPUT_PLACEHOLDER] = p[THEME_CLR_FOLDER_ICON] = mid;
-  p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = mid;
-  p[THEME_CLR_TEXT_DISABLED] = t35;
-  p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = ink;
-  p[THEME_CLR_ON_ACCENT] = bg;
-  p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_PAGE_DOT_ACTIVE] = ink;
-  p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_CONTROL_TRACK_STRONG] = p[THEME_CLR_WIDGET_TRACK] = p[THEME_CLR_PAGE_DOT_INACTIVE] = t25;
-  p[THEME_CLR_SWITCH_ON] = ink;
-  p[THEME_CLR_SWITCH_OFF] = t35;
-  p[THEME_CLR_SWITCH_KNOB] = bg;
-  p[THEME_CLR_ACTION_SURFACE] = ink;
-  p[THEME_CLR_ON_ACTION] = bg;
-  p[THEME_CLR_SIGNAL_ACTIVE] = ink;
-  p[THEME_CLR_SIGNAL_INACTIVE] = mid;
-  p[THEME_CLR_GRABBER] = mid;
-  p[THEME_CLR_DOT_GRID] = t12;
-  p[THEME_CLR_STATUS_SUCCESS] = p[THEME_CLR_STATUS_INFO] = ink;
-  p[THEME_CLR_STATUS_WARNING] = p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = ink;
-  p[THEME_CLR_DANGER_SURFACE] = p[THEME_CLR_DANGER_BUTTON_SURFACE] = p[THEME_CLR_DANGER_PANEL_SURFACE] = p[THEME_CLR_DANGER_DIALOG] = t12;
-  p[THEME_CLR_DANGER_SURFACE_PRESSED] = t25;
-  p[THEME_CLR_EQ_ZERO] = p[THEME_CLR_EQ_READONLY] = mid;
-  p[THEME_CLR_EQ_SLOT] = t12;
-  p[THEME_CLR_EQ_FADER] = ink;
-  p[THEME_CLR_EQ_CHIP] = bg;
-  p[THEME_CLR_EQ_FADER_DISABLED] = p[THEME_CLR_EQ_CAP_DISABLED] = t35;
-  p[THEME_CLR_WEATHER_SUN] = p[THEME_CLR_WEATHER_MOON] = p[THEME_CLR_WEATHER_RAIN] = ink;
-  p[THEME_CLR_WEATHER_BORDER] = t35;
-  p[THEME_CLR_TOAST_SURFACE] = bg;
-  p[THEME_CLR_TOAST_BORDER] = ink;
-  p[THEME_CLR_TOAST_ORB] = mid;
-  p[THEME_CLR_VOLUME_TRACK] = t25;
-  p[THEME_CLR_VOLUME_BADGE] = bg;
-  p[THEME_CLR_VOLUME_TICK_MAJOR] = p[THEME_CLR_VOLUME_DIGITS] = ink;
-  p[THEME_CLR_VOLUME_TICK_MINOR] = p[THEME_CLR_VOLUME_CAPTION] = mid;
-  p[THEME_CLR_ORBIT_PRESSED] = t35;
-  p[THEME_CLR_ORBIT_SHADOW] = t25;
-  p[THEME_CLR_ORBIT_POINTER] = ink;
-  p[THEME_CLR_ORBIT_HUB] = bg;
- }
+    static const uint32_t LIGHT[3][3] = {{0xE2E5E6, 0x141416, 0x5E6064}, {0xB8BFAE, 0x1E211C, 0x4E5448}, {0xF6B25C, 0x241608, 0x6A4216}};
+    const uint32_t *l = LIGHT[theme_classic_backlight()];
+    const uint32_t DARK[3] = {0x121412, 0xD6DCCE, 0x9AA092};
+    for (int v = 0; v < 2; v++) {
+        const uint32_t *c = v ? l : DARK;
+        uint32_t bg = c[0], ink = c[1], mid = c[2];
+        uint32_t *p = FORK_CLASSIC[v];
+        memcpy(p, v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof FORK_CLASSIC[v]);
+        uint32_t t12 = classic_mix(ink, bg, 12), t25 = classic_mix(ink, bg, 25), t35 = classic_mix(ink, bg, 35);
+        p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = p[THEME_CLR_IMAGE_TINT] = p[THEME_CLR_KEY_SURFACE] = bg;
+        p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_ART_PLACEHOLDER] = p[THEME_CLR_CONNECTED_SURFACE] = p[THEME_CLR_ART_WALL_FRONT] = t12;
+        p[THEME_CLR_SURFACE_STRONG] = p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_ART_WALL_SIDE] = t25;
+        p[THEME_CLR_LIST_PRESSED] = p[THEME_CLR_SURFACE_PRESSED] = p[THEME_CLR_RAISED_PRESSED] = p[THEME_CLR_KEY_PRESSED] = p[THEME_CLR_KEY_SELECTED] = t35;
+        p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = t35;
+        p[THEME_CLR_BORDER_STRONG] = ink;
+        p[THEME_CLR_TEXT_PRIMARY] = p[THEME_CLR_TEXT_LYRICS] = p[THEME_CLR_KEY_TEXT] = p[THEME_CLR_INPUT_CURSOR] = ink;
+        p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_INPUT_PLACEHOLDER] = p[THEME_CLR_FOLDER_ICON] = mid;
+        p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = mid;
+        p[THEME_CLR_TEXT_DISABLED] = t35;
+        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = ink;
+        p[THEME_CLR_ON_ACCENT] = bg;
+        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_PAGE_DOT_ACTIVE] = ink;
+        p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_CONTROL_TRACK_STRONG] = p[THEME_CLR_WIDGET_TRACK] = p[THEME_CLR_PAGE_DOT_INACTIVE] = t25;
+        p[THEME_CLR_SWITCH_ON] = ink;
+        p[THEME_CLR_SWITCH_OFF] = t35;
+        p[THEME_CLR_SWITCH_KNOB] = bg;
+        p[THEME_CLR_ACTION_SURFACE] = ink;
+        p[THEME_CLR_ON_ACTION] = bg;
+        p[THEME_CLR_SIGNAL_ACTIVE] = ink;
+        p[THEME_CLR_SIGNAL_INACTIVE] = mid;
+        p[THEME_CLR_GRABBER] = mid;
+        p[THEME_CLR_DOT_GRID] = t12;
+        p[THEME_CLR_STATUS_SUCCESS] = p[THEME_CLR_STATUS_INFO] = ink;
+        p[THEME_CLR_STATUS_WARNING] = p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = ink;
+        p[THEME_CLR_DANGER_SURFACE] = p[THEME_CLR_DANGER_BUTTON_SURFACE] = p[THEME_CLR_DANGER_PANEL_SURFACE] = p[THEME_CLR_DANGER_DIALOG] = t12;
+        p[THEME_CLR_DANGER_SURFACE_PRESSED] = t25;
+        p[THEME_CLR_EQ_ZERO] = p[THEME_CLR_EQ_READONLY] = mid;
+        p[THEME_CLR_EQ_SLOT] = t12;
+        p[THEME_CLR_EQ_FADER] = ink;
+        p[THEME_CLR_EQ_CHIP] = bg;
+        p[THEME_CLR_EQ_FADER_DISABLED] = p[THEME_CLR_EQ_CAP_DISABLED] = t35;
+        p[THEME_CLR_WEATHER_SUN] = p[THEME_CLR_WEATHER_MOON] = p[THEME_CLR_WEATHER_RAIN] = ink;
+        p[THEME_CLR_WEATHER_BORDER] = t35;
+        p[THEME_CLR_TOAST_SURFACE] = bg;
+        p[THEME_CLR_TOAST_BORDER] = ink;
+        p[THEME_CLR_TOAST_ORB] = mid;
+        p[THEME_CLR_VOLUME_TRACK] = t25;
+        p[THEME_CLR_VOLUME_BADGE] = bg;
+        p[THEME_CLR_VOLUME_TICK_MAJOR] = p[THEME_CLR_VOLUME_DIGITS] = ink;
+        p[THEME_CLR_VOLUME_TICK_MINOR] = p[THEME_CLR_VOLUME_CAPTION] = mid;
+        p[THEME_CLR_ORBIT_PRESSED] = t35;
+        p[THEME_CLR_ORBIT_SHADOW] = t25;
+        p[THEME_CLR_ORBIT_POINTER] = ink;
+        p[THEME_CLR_ORBIT_HUB] = bg;
+    }
 }
 int th_classic(void) {
     return g_preset == THEME_PRESET_CLASSIC;
@@ -811,48 +811,48 @@ int theme_squash_follows_accent(void) {
     return cfg_get_int("squash_accent", 0) == 1;
 }
 int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel) {
- if (!th_simple() || !theme_squash_follows_accent()) return 0;
- uint32_t *p = FORK_SIMPLE[g_variant ? 1 : 0];
- if (g_pal != p) return 0;
- uint32_t rgb = lv_color_to_u32(theme_accent_from_rgb(lv_color_to_u32(c)&0xFFFFFFu))&0xFFFFFFu;
- if (p[THEME_CLR_ACCENT_PRIMARY] == rgb) return 0;
- if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
- if (old_sel) *old_sel = p[THEME_CLR_SURFACE_SELECTED];
- p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = rgb;
- p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = rgb;
- uint32_t sel = lv_color_to_u32(lv_color_mix(lv_color_hex(rgb), lv_color_hex(p[THEME_CLR_CANVAS]), g_variant ? 40 : 51))&0xFFFFFFu;
- p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = sel;
- return 1;
+    if (!th_simple() || !theme_squash_follows_accent()) return 0;
+    uint32_t *p = FORK_SIMPLE[g_variant ? 1 : 0];
+    if (g_pal != p) return 0;
+    uint32_t rgb = lv_color_to_u32(theme_accent_from_rgb(lv_color_to_u32(c)&0xFFFFFFu))&0xFFFFFFu;
+    if (p[THEME_CLR_ACCENT_PRIMARY] == rgb) return 0;
+    if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
+    if (old_sel) *old_sel = p[THEME_CLR_SURFACE_SELECTED];
+    p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = rgb;
+    p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = rgb;
+    uint32_t sel = lv_color_to_u32(lv_color_mix(lv_color_hex(rgb), lv_color_hex(p[THEME_CLR_CANVAS]), g_variant ? 40 : 51))&0xFFFFFFu;
+    p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = sel;
+    return 1;
 }
 
 static void simple_palettes_init(void) {
- for (int v = 0; v < 2; v++) {
-  uint32_t *p = FORK_SIMPLE[v];
-  memcpy(p, v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof FORK_SIMPLE[v]);
-  p[THEME_CLR_CANVAS] = v ? 0xF3F0E8 : 0x202124;
-  p[THEME_CLR_SURFACE] = v ? 0xE8E4DC : 0x2A2B2E;
-  p[THEME_CLR_SURFACE_RAISED] = v ? 0xDEDAD2 : 0x343538;
-  p[THEME_CLR_TEXT_PRIMARY] = v ? 0x17181A : 0xFAFAF7;
-  p[THEME_CLR_TEXT_SECONDARY] = v ? 0x51504B : 0xC9C7C1;
-  p[THEME_CLR_TEXT_MUTED] = v ? 0x62605A : 0xA8A7A0;
-  p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = cfg_get_int("simple_accent_color", v ? 0xB84C0C : 0xF28A32);
-  p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = v ? 0xC75B17 : 0xF28A32;
-  p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = p[THEME_CLR_ACCENT_PRIMARY];
-  p[THEME_CLR_CONTROL_TRACK] = v ? 0xC9C5BD : 0x505154;
-  p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = v ? 0xF0D8C3 : 0x493628;
-  p[THEME_CLR_ON_ACCENT] = v ? 0xFFFFFF : 0x17181A;
- }
+    for (int v = 0; v < 2; v++) {
+        uint32_t *p = FORK_SIMPLE[v];
+        memcpy(p, v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof FORK_SIMPLE[v]);
+        p[THEME_CLR_CANVAS] = v ? 0xF3F0E8 : 0x202124;
+        p[THEME_CLR_SURFACE] = v ? 0xE8E4DC : 0x2A2B2E;
+        p[THEME_CLR_SURFACE_RAISED] = v ? 0xDEDAD2 : 0x343538;
+        p[THEME_CLR_TEXT_PRIMARY] = v ? 0x17181A : 0xFAFAF7;
+        p[THEME_CLR_TEXT_SECONDARY] = v ? 0x51504B : 0xC9C7C1;
+        p[THEME_CLR_TEXT_MUTED] = v ? 0x62605A : 0xA8A7A0;
+        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = cfg_get_int("simple_accent_color", v ? 0xB84C0C : 0xF28A32);
+        p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = v ? 0xC75B17 : 0xF28A32;
+        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = p[THEME_CLR_ACCENT_PRIMARY];
+        p[THEME_CLR_CONTROL_TRACK] = v ? 0xC9C5BD : 0x505154;
+        p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = v ? 0xF0D8C3 : 0x493628;
+        p[THEME_CLR_ON_ACCENT] = v ? 0xFFFFFF : 0x17181A;
+    }
 }
 uint32_t theme_squash_orange(void) {
     return (uint32_t)cfg_get_int("simple_accent_color", g_variant ? 0xB84C0C : 0xF28A32) & 0xFFFFFFu;
 }
 int theme_squash_reset_palette(uint32_t *old_acc, uint32_t *old_sel) {
- if (!th_simple()) return 0;
- const uint32_t *p = FORK_SIMPLE[g_variant ? 1 : 0];
- if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
- if (old_sel) *old_sel = p[THEME_CLR_SURFACE_SELECTED];
- simple_palettes_init();
- return 1;
+    if (!th_simple()) return 0;
+    const uint32_t *p = FORK_SIMPLE[g_variant ? 1 : 0];
+    if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
+    if (old_sel) *old_sel = p[THEME_CLR_SURFACE_SELECTED];
+    simple_palettes_init();
+    return 1;
 }
 static void fork_config_migrate(void) {
     if (cfg_get_int("fork_theme_migrated", 0)) return;
@@ -925,13 +925,13 @@ void theme_init(void) {
     for (int r = THEME_CLR_FIXED_LASTFM; r <= THEME_CLR_FIXED_MEDIA_ARTIST; r++)
         if (g_pal[r] != DEFAULT_DARK[r]) {
             fprintf(stderr, "theme: palette changes fixed role %d, using dark\n", r);
-                                         g_pal = FORK_DISCO[0];
-                                         g_variant = 0;
-                                         g_preset = THEME_PRESET_DISCO;
-                                         g_custom_on = 0;
-                                         g_def = theme_def_find("Disco");
-                                         break;
-                                     }
+            g_pal = FORK_DISCO[0];
+            g_variant = 0;
+            g_preset = THEME_PRESET_DISCO;
+            g_custom_on = 0;
+            g_def = theme_def_find("Disco");
+            break;
+        }
     g_traits = g_def ? g_def->traits : 0;
     if (g_def && g_def->texture != THEME_TEX_NONE) g_traits |= 1u << THEME_TRAIT_DOT_GRID;   /* textured screens */
     theme_fonts_install();
@@ -969,50 +969,50 @@ lv_color_t theme_color_from_rgb(uint32_t rgb) {
 
 const lv_font_t *theme_font_original(int px) {
     switch (px) {
-    case 8:
-        return &lv_font_montserrat_8;
-    case 10:
-        return &lv_font_montserrat_10;
-    case 12:
-        return &lv_font_montserrat_12;
-    case 14:
-        return &lv_font_montserrat_14;
-    case 16:
-        return &lv_font_montserrat_16;
-    case 18:
-        return &lv_font_montserrat_18;
-    case 20:
-        return &lv_font_montserrat_20;
-    case 22:
-        return &lv_font_montserrat_22;
-    case 24:
-        return &lv_font_montserrat_24;
-    case 26:
-        return &lv_font_montserrat_26;
-    case 28:
-        return &lv_font_montserrat_28;
-    case 30:
-        return &lv_font_montserrat_30;
-    case 32:
-        return &lv_font_montserrat_32;
-    case 34:
-        return &lv_font_montserrat_34;
-    case 36:
-        return &lv_font_montserrat_36;
-    case 38:
-        return &lv_font_montserrat_38;
-    case 40:
-        return &lv_font_montserrat_40;
-    case 42:
-        return &lv_font_montserrat_42;
-    case 44:
-        return &lv_font_montserrat_44;
-    case 46:
-        return &lv_font_montserrat_46;
-    case 48:
-        return &lv_font_montserrat_48;
-    default:
-        return &lv_font_montserrat_16;
+        case 8:
+            return &lv_font_montserrat_8;
+        case 10:
+            return &lv_font_montserrat_10;
+        case 12:
+            return &lv_font_montserrat_12;
+        case 14:
+            return &lv_font_montserrat_14;
+        case 16:
+            return &lv_font_montserrat_16;
+        case 18:
+            return &lv_font_montserrat_18;
+        case 20:
+            return &lv_font_montserrat_20;
+        case 22:
+            return &lv_font_montserrat_22;
+        case 24:
+            return &lv_font_montserrat_24;
+        case 26:
+            return &lv_font_montserrat_26;
+        case 28:
+            return &lv_font_montserrat_28;
+        case 30:
+            return &lv_font_montserrat_30;
+        case 32:
+            return &lv_font_montserrat_32;
+        case 34:
+            return &lv_font_montserrat_34;
+        case 36:
+            return &lv_font_montserrat_36;
+        case 38:
+            return &lv_font_montserrat_38;
+        case 40:
+            return &lv_font_montserrat_40;
+        case 42:
+            return &lv_font_montserrat_42;
+        case 44:
+            return &lv_font_montserrat_44;
+        case 46:
+            return &lv_font_montserrat_46;
+        case 48:
+            return &lv_font_montserrat_48;
+        default:
+            return &lv_font_montserrat_16;
     }
 }
 
@@ -1154,32 +1154,32 @@ static uint32_t mix(uint32_t a, uint32_t b, int k) {   /* a -> b by k/256 */
 /* one texel of the active theme's background texture (the texture colour is DOT_GRID) */
 static uint32_t texel(int x, int y, uint32_t bg, uint32_t tx, uint32_t ink) {
     switch (g_def ? g_def->texture : THEME_TEX_NONE) {
-    case THEME_TEX_DOTS:
-        return (x % 12 >= 5 && x % 12 < 7 && y % 12 >= 5 && y % 12 < 7) ? tx : bg;
-    case THEME_TEX_GRID:      /* drafting paper: a fine line every 12 px, a rule in the drawing ink every 60 */
-        if (x % 60 == 0 || y % 60 == 0) return mix(bg, ink, 72);
-        return (x % 12 == 0 || y % 12 == 0) ? tx : bg;
-    case THEME_TEX_SCANLINES:
-        return (y % 3 == 0) ? tx : bg;
-    case THEME_TEX_PAPER: {   /* photocopy grain: sparse deterministic speckle */
-        uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
-        h = (h ^ (h >> 13)) * 1274126177u;
-        h ^= h >> 16;
-        return (h & 1023) < 22 ? tx : bg;
-    }
-    case THEME_TEX_BEZEL: {   /* hi-fi: minute ticks round the whole rim (no gap: a gap read as a flaw), a longer one every 5 */
-        int dx = x - 180, dy = y - 180, r2 = dx * dx + dy * dy;
-        if (r2 < 166 * 166 || r2 > 176 * 176) return bg;
-        double a = __builtin_atan2(dy, dx) * 60.0 / 6.283185307179586;   /* in minute steps */
-        double f = a - __builtin_floor(a + 0.5);
-        int m = (int)__builtin_floor(a + 0.5);
-        int major = (m % 5) == 0;
-        if (!major && r2 < 170 * 170) return bg;
-        double half = (major ? 0.9 : 0.5) / 2.0 * 60.0 / (6.283185307179586 * 171);   /* ~1.8 / 1 px wide */
-        return (f > -half && f < half) ? tx : bg;
-    }
-    default:
-        return bg;
+        case THEME_TEX_DOTS:
+            return (x % 12 >= 5 && x % 12 < 7 && y % 12 >= 5 && y % 12 < 7) ? tx : bg;
+        case THEME_TEX_GRID:      /* drafting paper: a fine line every 12 px, a rule in the drawing ink every 60 */
+            if (x % 60 == 0 || y % 60 == 0) return mix(bg, ink, 72);
+            return (x % 12 == 0 || y % 12 == 0) ? tx : bg;
+        case THEME_TEX_SCANLINES:
+            return (y % 3 == 0) ? tx : bg;
+        case THEME_TEX_PAPER: {   /* photocopy grain: sparse deterministic speckle */
+            uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= h >> 16;
+            return (h & 1023) < 22 ? tx : bg;
+        }
+        case THEME_TEX_BEZEL: {   /* hi-fi: minute ticks round the whole rim (no gap: a gap read as a flaw), a longer one every 5 */
+            int dx = x - 180, dy = y - 180, r2 = dx * dx + dy * dy;
+            if (r2 < 166 * 166 || r2 > 176 * 176) return bg;
+            double a = __builtin_atan2(dy, dx) * 60.0 / 6.283185307179586;   /* in minute steps */
+            double f = a - __builtin_floor(a + 0.5);
+            int m = (int)__builtin_floor(a + 0.5);
+            int major = (m % 5) == 0;
+            if (!major && r2 < 170 * 170) return bg;
+            double half = (major ? 0.9 : 0.5) / 2.0 * 60.0 / (6.283185307179586 * 171);   /* ~1.8 / 1 px wide */
+            return (f > -half && f < half) ? tx : bg;
+        }
+        default:
+            return bg;
     }
 }
 void theme_screen_bg(lv_obj_t *root) {
@@ -1260,107 +1260,107 @@ static const lv_font_t *font_for_role(theme_font_role_t role, int themed) {
     if (themed && (unsigned)role < THEME_FONT_COUNT && g_tfp[role]) return g_tfp[role];
     if (i18n_needs_fallback_font()) {
         switch (role) {
-        case THEME_FONT_UI_12:
-            return lang_font(12, &lv_font_montserrat_12);
-        case THEME_FONT_UI_14:
-            return lang_font(14, &lv_font_montserrat_14);
-        case THEME_FONT_UI_16:
-            return lang_font(16, &lv_font_montserrat_16);
-        case THEME_FONT_UI_18:
-            return lang_font(18, &lv_font_montserrat_18);
-        case THEME_FONT_UI_20:
-            return lang_font(20, &lv_font_montserrat_20);
-        case THEME_FONT_UI_24:
-            return lang_font(24, &lv_font_montserrat_24);
-        default:
-            break;
+            case THEME_FONT_UI_12:
+                return lang_font(12, &lv_font_montserrat_12);
+            case THEME_FONT_UI_14:
+                return lang_font(14, &lv_font_montserrat_14);
+            case THEME_FONT_UI_16:
+                return lang_font(16, &lv_font_montserrat_16);
+            case THEME_FONT_UI_18:
+                return lang_font(18, &lv_font_montserrat_18);
+            case THEME_FONT_UI_20:
+                return lang_font(20, &lv_font_montserrat_20);
+            case THEME_FONT_UI_24:
+                return lang_font(24, &lv_font_montserrat_24);
+            default:
+                break;
         }
     }
     switch (role) {
-    case THEME_FONT_QS_BOLD_16:
-        return &font_inter_bold_16;
-    case THEME_FONT_QS_BOLD_18:
-        return &font_inter_bold_18;
-    case THEME_FONT_QS_BOLD_22:
-        return &font_inter_bold_22;
-    case THEME_FONT_UI_8:
-        return theme_font_original(8);
-    case THEME_FONT_UI_26:
-        return theme_font_original(26);
-    case THEME_FONT_UI_30:
-        return theme_font_original(30);
-    case THEME_FONT_UI_34:
-        return theme_font_original(34);
-    case THEME_FONT_UI_38:
-        return theme_font_original(38);
-    case THEME_FONT_UI_42:
-        return theme_font_original(42);
-    case THEME_FONT_UI_44:
-        return theme_font_original(44);
-    case THEME_FONT_UI_46:
-        return theme_font_original(46);
-    case THEME_FONT_UI_48:
-        return theme_font_original(48);
-    case THEME_FONT_UI_10:
-        return &lv_font_montserrat_10;
-    case THEME_FONT_UI_12:
-        return &lv_font_montserrat_12;
-    case THEME_FONT_UI_14:
-        return &lv_font_montserrat_14;
-    case THEME_FONT_UI_16:
-        return &lv_font_montserrat_16;
-    case THEME_FONT_UI_18:
-        return &lv_font_montserrat_18;
-    case THEME_FONT_UI_20:
-        return &lv_font_montserrat_20;
-    case THEME_FONT_UI_22:
-        return &lv_font_montserrat_22;
-    case THEME_FONT_UI_24:
-        return &lv_font_montserrat_24;
-    case THEME_FONT_UI_28:
-        return &lv_font_montserrat_28;
-    case THEME_FONT_UI_32:
-        return &lv_font_montserrat_32;
-    case THEME_FONT_UI_36:
-        return &lv_font_montserrat_36;
-    case THEME_FONT_UI_40:
-        return &lv_font_montserrat_40;
-    case THEME_FONT_USER_14:
-        return ui_font_cjk(14);
-    case THEME_FONT_USER_16:
-        return ui_font_cjk(16);
-    case THEME_FONT_USER_18:
-        return ui_font_cjk(18);
-    case THEME_FONT_USER_20:
-        return ui_font_cjk(20);
-    case THEME_FONT_HEADER:
-        return ui_font_cjk(18);
-    case THEME_FONT_CLOCK:
-        return &lv_font_montserrat_28;
-    case THEME_FONT_SAVER_CLOCK:
-        return &lv_font_montserrat_40;
-    case THEME_FONT_DATE:
-        return &lv_font_montserrat_14;
-    case THEME_FONT_ICON_20:
-        return &font_icons_20;
-    case THEME_FONT_ICON_28:
-        return &font_icons_28;
-    case THEME_FONT_QS_ICON_36:
-        return &font_icons_28;
-    case THEME_FONT_LAUNCHER_ICON_80:
-        return &font_icons_28;
-    case THEME_FONT_QS_ICON_28: {
-        static lv_font_t base, extra, symbols;
-        extern const lv_font_t font_theme_24;
-        symbols = font_theme_24;
-        extra = font_icons_28;
-        extra.fallback = &symbols;
-        base = lv_font_montserrat_28;
-        base.fallback = &extra;
-        return &base;
-    }
-    default:
-        return &lv_font_montserrat_16;
+        case THEME_FONT_QS_BOLD_16:
+            return &font_inter_bold_16;
+        case THEME_FONT_QS_BOLD_18:
+            return &font_inter_bold_18;
+        case THEME_FONT_QS_BOLD_22:
+            return &font_inter_bold_22;
+        case THEME_FONT_UI_8:
+            return theme_font_original(8);
+        case THEME_FONT_UI_26:
+            return theme_font_original(26);
+        case THEME_FONT_UI_30:
+            return theme_font_original(30);
+        case THEME_FONT_UI_34:
+            return theme_font_original(34);
+        case THEME_FONT_UI_38:
+            return theme_font_original(38);
+        case THEME_FONT_UI_42:
+            return theme_font_original(42);
+        case THEME_FONT_UI_44:
+            return theme_font_original(44);
+        case THEME_FONT_UI_46:
+            return theme_font_original(46);
+        case THEME_FONT_UI_48:
+            return theme_font_original(48);
+        case THEME_FONT_UI_10:
+            return &lv_font_montserrat_10;
+        case THEME_FONT_UI_12:
+            return &lv_font_montserrat_12;
+        case THEME_FONT_UI_14:
+            return &lv_font_montserrat_14;
+        case THEME_FONT_UI_16:
+            return &lv_font_montserrat_16;
+        case THEME_FONT_UI_18:
+            return &lv_font_montserrat_18;
+        case THEME_FONT_UI_20:
+            return &lv_font_montserrat_20;
+        case THEME_FONT_UI_22:
+            return &lv_font_montserrat_22;
+        case THEME_FONT_UI_24:
+            return &lv_font_montserrat_24;
+        case THEME_FONT_UI_28:
+            return &lv_font_montserrat_28;
+        case THEME_FONT_UI_32:
+            return &lv_font_montserrat_32;
+        case THEME_FONT_UI_36:
+            return &lv_font_montserrat_36;
+        case THEME_FONT_UI_40:
+            return &lv_font_montserrat_40;
+        case THEME_FONT_USER_14:
+            return ui_font_cjk(14);
+        case THEME_FONT_USER_16:
+            return ui_font_cjk(16);
+        case THEME_FONT_USER_18:
+            return ui_font_cjk(18);
+        case THEME_FONT_USER_20:
+            return ui_font_cjk(20);
+        case THEME_FONT_HEADER:
+            return ui_font_cjk(18);
+        case THEME_FONT_CLOCK:
+            return &lv_font_montserrat_28;
+        case THEME_FONT_SAVER_CLOCK:
+            return &lv_font_montserrat_40;
+        case THEME_FONT_DATE:
+            return &lv_font_montserrat_14;
+        case THEME_FONT_ICON_20:
+            return &font_icons_20;
+        case THEME_FONT_ICON_28:
+            return &font_icons_28;
+        case THEME_FONT_QS_ICON_36:
+            return &font_icons_28;
+        case THEME_FONT_LAUNCHER_ICON_80:
+            return &font_icons_28;
+        case THEME_FONT_QS_ICON_28: {
+            static lv_font_t base, extra, symbols;
+            extern const lv_font_t font_theme_24;
+            symbols = font_theme_24;
+            extra = font_icons_28;
+            extra.fallback = &symbols;
+            base = lv_font_montserrat_28;
+            base.fallback = &extra;
+            return &base;
+        }
+        default:
+            return &lv_font_montserrat_16;
     }
 }
 

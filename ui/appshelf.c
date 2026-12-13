@@ -158,7 +158,7 @@ lv_image_dsc_t *app_icon_load(const char *path, int size) {
     d->header.stride = (uint32_t)size * 4;
     d->data = dst;
     d->data_size = (uint32_t)size * size * 4;
-out:
+    out:
     free(src);
     fclose(f);
     return d;

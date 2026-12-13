@@ -6,7 +6,7 @@ usage_plugged_in(), which adds the charge-cycle and USB-host checks on top) on a
 import subprocess, tempfile
 from pathlib import Path
 ui = Path(__file__).resolve().parents[1]; src = (ui / "usage.c").read_text()
-start = src.index("static int plugged_listed(void){"); end = src.index("\n}\n", start) + 3
+start = src.index("static int plugged_listed(void) {"); end = src.index("\n}\n", start) + 3
 cases = [
     ("unplugged",                {"cw221X-bat": ("Battery", "1"), "usb": ("USB", "0")}, 0),
     ("plugged into USB",         {"cw221X-bat": ("Battery", "1"), "usb": ("USB", "1")}, 1),

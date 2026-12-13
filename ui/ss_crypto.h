@@ -218,23 +218,7 @@ static void aes_init(aes_t *a, const uint8_t key[16]) {
 static uint8_t xt(uint8_t x) {
     return (uint8_t)(x << 1) ^ ((x >> 7) * 0x1b);
 }
-static void aes_block(const aes_t *a, uint8_t s[16]) {
-    for (int i = 0; i < 16; i++) s[i] ^= a->rk[i];
-    for (int r = 1; r <= 10; r++) {
-        uint8_t t[16];
-        for (int i = 0; i < 16; i++) t[i] = SBOX[s[i]];
-        for (int c = 0; c < 4; c++) for (int rr = 0; rr < 4; rr++) s[4*c + rr] = t[4*((c + rr) % 4) + rr];   /* ShiftRows */
-        if (r < 10) for (int c = 0; c < 4; c++) {                                                            /* MixColumns */
-            uint8_t *p = s + 4*c, a0 = p[0], a1 = p[1], a2 = p[2], a3 = p[3], all = a0 ^ a1 ^ a2 ^ a3;
-            p[0] ^= all ^ xt(a0 ^ a1);
-            p[1] ^= all ^ xt(a1 ^ a2);
-            p[2] ^= all ^ xt(a2 ^ a3);
-            p[3] ^= all ^ xt(a3 ^ a0);
-        }
-        for (int i = 0; i < 16; i++) s[i] ^= a->rk[16*r + i];
-    }
-}
-/* Table-driven AES-128 encrypt (the classic T-table form): ~4x faster than the byte-wise rounds above, which matters
+/* Table-driven AES-128 encrypt (the classic T-table form): ~4x faster than byte-wise rounds, which matters
  * on the Disc's CPU at 125 packets a second. The tables are built once from SBOX. */
 static uint32_t TE[4][256];
 static int te_ready;

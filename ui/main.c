@@ -455,11 +455,11 @@ void ui_set_maxvol(int v) {
 /* balance: v in -N..+N; 0=center, v>0 -> 0x00NN (one side), v<0 -> 0x01NN (other side). */
 void ui_set_balance(int v) {
     if (v < -10 || v > 10) return;   /* enforce UI range; avoids -INT_MIN UB */
-                            int fv = (v > 0) ? (v & 0xFF) : (v < 0) ? (0x0100 | ((-v) & 0xFF)) : 0;
-                            char f[16];
-                            snprintf(f, sizeof f, "0713000C%04X", fv);
-                            ipc_send_cmd(f);
-                        }
+    int fv = (v > 0) ? (v & 0xFF) : (v < 0) ? (0x0100 | ((-v) & 0xFF)) : 0;
+    char f[16];
+    snprintf(f, sizeof f, "0713000C%04X", fv);
+    ipc_send_cmd(f);
+}
 
 /* ---- Bluetooth audio output routing (live-captured from working stock mq_ui) --------------
  * Follow stock's pre-stop/mode/work/BT-init/route/work/codec/volume transition. The
@@ -580,9 +580,9 @@ static void route_hold_tick(void) {
             g_hold_follow_until = 0;
             if (g_hold_gen != ipc_generation() || strcmp(g_hold_path, st.path) || g_hold_pos_id != st.pos_id
                || g_hold_path_seq != st.path_seq) {
-                   ui_route_hold_cancel();
-                   return;
-               }
+                ui_route_hold_cancel();
+                return;
+            }
         }
     }
     int pending = bt_codec_upgrade_pending();
@@ -683,7 +683,7 @@ int ui_route_bt(const char *mac) {
         if (ipc_send_cmd(steps[i]) < 0) {
             fprintf(stderr, "route BT %s incomplete: step %u (%.12s) rejected%s\n", norm, i + 1, steps[i],
                     was_playing ? "; music was paused for it" : "");
-                    fflush(stderr);
+            fflush(stderr);
             if (was_playing) ui_toast("Bluetooth didn't start - press Play to resume");
             return -1;
         }
@@ -917,9 +917,9 @@ static int source_send(int mode) {
         case 3:
             if (ipc_send_cmd("0642000C0001") < 0) return -1;
             return ipc_send_cmd("0657000C0008");
-        /* BT streaming and AirPlay: the 0657 values verified on the hardware before the 1.2.0 rebase (WORK_MODE 5 and a
-         * listener on port 5000 for AirPlay). The rebase took upstream's switch, which has no such modes, so these two
-         * rows silently did nothing since. */
+            /* BT streaming and AirPlay: the 0657 values verified on the hardware before the 1.2.0 rebase (WORK_MODE 5 and a
+             * listener on port 5000 for AirPlay). The rebase took upstream's switch, which has no such modes, so these two
+             * rows silently did nothing since. */
         case 4:
             if (ipc_send_cmd("0642000C0000") < 0) return -1;
             return ipc_send_cmd("0657000C0007");
@@ -1330,7 +1330,7 @@ static void resume_guard_tick(int playing) {
     ui_resume_guard_cancel();
     fprintf(stderr, "resume guard: position not advancing for 3.5 s after a %s; hint shown, no command sent\n",
             g_rg_reason == 2 ? "codec switch" : "route");
-            fflush(stderr);
+    fflush(stderr);
     ui_toast("Playback paused - press Play to resume");
 }
 static char g_play_initpath[256] = "";   /* track path at play-initiation (for the pending-clear) */
@@ -1489,7 +1489,7 @@ static void scanner_poll(lv_timer_t *t) {
         else if (oc == SCAN_OUT_FAILED) snprintf(b, sizeof b, "Scan failed - library kept");   /* before any count branch: a failure with 0 files counted is not "No music found" */
         else if (total > 0 && skipped > 0) snprintf(b, sizeof b, "Scanned %d song%s; %d files skipped", total, total == 1 ? "" : "s", skipped);
         else if (total > 0 && unsup > 0)
-                             snprintf(b, sizeof b, "Scanned %d song%s (%d unsupported)", total, total == 1 ? "" : "s", unsup);
+            snprintf(b, sizeof b, "Scanned %d song%s (%d unsupported)", total, total == 1 ? "" : "s", unsup);
         else if (total > 0)     snprintf(b, sizeof b, "Scanned %d song%s", total, total == 1 ? "" : "s");
         else if (done > 0)      snprintf(b, sizeof b, "Scan failed - library kept");   /* rolled back */
         else if (skipped > 0)   snprintf(b, sizeof b, "Couldn't read %d files - library kept", skipped);
@@ -1660,9 +1660,9 @@ static void play_defer_tick(void) {
     if (g_dp.kind == 1) {
         int was = g_q_internal;
         g_q_internal = g_dp.q_internal;
-                        ui_play_list_ex(g_dp.list_type, g_dp.name, g_dp.pos1, g_dp.build_idx);
-                        g_q_internal = was;
-                    }
+        ui_play_list_ex(g_dp.list_type, g_dp.name, g_dp.pos1, g_dp.build_idx);
+        g_q_internal = was;
+    }
     else ipc_send_cmd("0201000C0000");                         /* Play on a paused song */
     g_dp.running = 0;
 }
@@ -3201,9 +3201,9 @@ static int coldplug_mounted(void) {
         if (sscanf(line, "%127s %127s", dev, target) != 2) continue;
         if (!strcmp(target, "/tmp/sdcard") &&
            (!strcmp(dev, "/dev/mmcblk0p1") || !strcmp(dev, "/dev/mmcblk0"))) {
-               ok = 1;
-               break;
-           }
+            ok = 1;
+            break;
+        }
     }
     fclose(m);
     return ok;
@@ -3280,7 +3280,7 @@ static int sd_exported_to_host(void) {
     struct dirent *e;
     while (!exported && (e = readdir(d))) {
         if (strncmp(e->d_name, "mass_storage.", 13) != 0) continue;
-        char lunp[300];
+        char lunp[512];
         snprintf(lunp, sizeof lunp, "%s/%s/lun.0/file", fndir, e->d_name);
         FILE *g = fopen(lunp, "r");
         if (!g) {
@@ -3745,25 +3745,25 @@ static int launch_status_get(void) {
     {
         char sp[64];
         snprintf(sp, sizeof sp, "/proc/%ld/stat", pid);
-      int sfd = open(sp, O_RDONLY|O_CLOEXEC);
-      if (sfd < 0) return -1;
-      char sb[256];
-      ssize_t sg = read(sfd, sb, sizeof sb - 1);
-      close(sfd);
-      if (sg <= 0) return -1;
-      sb[sg] = 0;
-      const char *rp = strrchr(sb, ')');                 /* comm can contain spaces; state follows ") " */
-      if (!rp || !rp[1] || !rp[2]) return -1;
-      if (rp[2] == 'Z' || rp[2] == 'X') return -1;        /* zombie/dead is not a running player */
-  }
+        int sfd = open(sp, O_RDONLY|O_CLOEXEC);
+        if (sfd < 0) return -1;
+        char sb[256];
+        ssize_t sg = read(sfd, sb, sizeof sb - 1);
+        close(sfd);
+        if (sg <= 0) return -1;
+        sb[sg] = 0;
+        const char *rp = strrchr(sb, ')');                 /* comm can contain spaces; state follows ") " */
+        if (!rp || !rp[1] || !rp[2]) return -1;
+        if (rp[2] == 'Z' || rp[2] == 'X') return -1;        /* zombie/dead is not a running player */
+    }
     /* PIN the generation: once a verdict has been accepted, a DIFFERENT player may not inherit it.
      * (A replacement writes its own record, or none at all if the firmware watchdog respawned stock
      * directly - either way this rejects it and the gate timer revokes.) */
     {
         static long pinned = 0;
-      if (pinned == 0) pinned = pid;
-      else if (pinned != pid) return -1;
-  }
+        if (pinned == 0) pinned = pid;
+        else if (pinned != pid) return -1;
+    }
     return (guard == 1 && local == 1) ? 1 : 0;
 }
 /* Bounded, best-effort APPEND to the boot log. Usable before stderr is redirected (the launcher runs
@@ -3840,12 +3840,12 @@ static void player_launch_prepare(void) {
     {
         struct sigaction sa;
         memset(&sa, 0, sizeof sa);
-      sa.sa_handler = launch_deadline_exec;
-      sigemptyset(&sa.sa_mask);
-      sa.sa_flags = 0;                     /* no SA_RESTART: blocking syscalls return EINTR */
-      sigaction(SIGALRM, &sa, NULL);
-      alarm(LAUNCH_DEADLINE_S);
-  }
+        sa.sa_handler = launch_deadline_exec;
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = 0;                     /* no SA_RESTART: blocking syscalls return EINTR */
+        sigaction(SIGALRM, &sa, NULL);
+        alarm(LAUNCH_DEADLINE_S);
+    }
 
     int guard = 0, local = 0;
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -3982,14 +3982,14 @@ int ui_theme_reload(const char *screen) {
 }
 /* Publish completed artwork only on track/decode events, never on position ticks. */
 void ui_publish_art_surfaces(const track_state_t *st, int playing) {
- home_set_art_src(ui_current_thumb_src());
- home_set_backdrop(ui_current_backdrop_img());
- if (th_null()) null_art_changed();
- if (th_disco_family()) disco_art_changed();   /* Disco's sharp cover + tinted backdrops */
- quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
- quicksettings_set_now_playing(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, playing);
- saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, ui_current_backdrop_src(), st->have_track ? st->path : NULL);
- npmenu_set(st->have_track ? st : NULL, playing, ui_current_thumb_src());
+    home_set_art_src(ui_current_thumb_src());
+    home_set_backdrop(ui_current_backdrop_img());
+    if (th_null()) null_art_changed();
+    if (th_disco_family()) disco_art_changed();   /* Disco's sharp cover + tinted backdrops */
+    quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
+    quicksettings_set_now_playing(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, playing);
+    saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, ui_current_backdrop_src(), st->have_track ? st->path : NULL);
+    npmenu_set(st->have_track ? st : NULL, playing, ui_current_thumb_src());
 }
 /* Art poll cadence: 30 ms while a decode runs, 120 ms while a song's cover is settling, once a second otherwise
  * (only an online-art download, which takes seconds anyway, can land then). ui_art_wake() is called the moment a
@@ -4210,12 +4210,12 @@ int main(int argc, char **argv) {
     {
         struct sigaction al;
         memset(&al, 0, sizeof al);
-      al.sa_handler = boot_alarm_handler;
-      sigemptyset(&al.sa_mask);
-      al.sa_flags = 0;
-      sigaction(SIGALRM, &al, NULL);
-      alarm(45);
-  }
+        al.sa_handler = boot_alarm_handler;
+        sigemptyset(&al.sa_mask);
+        al.sa_flags = 0;
+        sigaction(SIGALRM, &al, NULL);
+        alarm(45);
+    }
 #ifdef DISKOS_DIAG_FBMARK
     /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
      * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
@@ -4287,23 +4287,23 @@ int main(int argc, char **argv) {
     setvbuf(stderr, NULL, _IOLBF, 0);
     {
         static char altstk[32768];   /* run the handler on its own stack so a stack-overflow crash can still report */
-      stack_t ss;
-      ss.ss_sp = altstk;
-      ss.ss_size = sizeof altstk;
-      ss.ss_flags = 0;
-      sigaltstack(&ss, NULL);
-      struct sigaction sa;
-      memset(&sa, 0, sizeof sa);
-      sa.sa_sigaction = crash_log;
-      sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
-      sigemptyset(&sa.sa_mask);
-      sigaction(SIGSEGV, &sa, NULL);
-      sigaction(SIGBUS, &sa, NULL);
-      sigaction(SIGABRT, &sa, NULL);
-      sigaction(SIGFPE, &sa, NULL);
-      sigaction(SIGILL, &sa, NULL);
-      sigaction(SIGTRAP, &sa, NULL);
-  }   /* MIPS: a division by zero traps (SIGTRAP/SIGFPE) */
+        stack_t ss;
+        ss.ss_sp = altstk;
+        ss.ss_size = sizeof altstk;
+        ss.ss_flags = 0;
+        sigaltstack(&ss, NULL);
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_sigaction = crash_log;
+        sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+        sigemptyset(&sa.sa_mask);
+        sigaction(SIGSEGV, &sa, NULL);
+        sigaction(SIGBUS, &sa, NULL);
+        sigaction(SIGABRT, &sa, NULL);
+        sigaction(SIGFPE, &sa, NULL);
+        sigaction(SIGILL, &sa, NULL);
+        sigaction(SIGTRAP, &sa, NULL);
+    }   /* MIPS: a division by zero traps (SIGTRAP/SIGFPE) */
     /* Boot-hang backstop: if we don't reach the main loop + first paint within
      * BOOT_DEADLINE_S, SIGALRM _exit()s us so fiio_init respawns a fresh mq_ui
      * (an alive-but-hung mq_ui is invisible to its `pgrep -x` watchdog). The
@@ -4313,12 +4313,12 @@ int main(int argc, char **argv) {
     {
         struct sigaction al;
         memset(&al, 0, sizeof al);
-      al.sa_handler = boot_alarm_handler;
-      sigemptyset(&al.sa_mask);
-      al.sa_flags = 0;
-      sigaction(SIGALRM, &al, NULL);
-      alarm(BOOT_DEADLINE_S);
-  }
+        al.sa_handler = boot_alarm_handler;
+        sigemptyset(&al.sa_mask);
+        al.sa_flags = 0;
+        sigaction(SIGALRM, &al, NULL);
+        alarm(BOOT_DEADLINE_S);
+    }
     fprintf(stderr, "=== diskOS Disco %s main start argc=%d ===\n", DISCO_VERSION, argc);
     fflush(stderr);
     /* WiFi bring-up + keep-alive is handled by wifi_supervise() in the main loop (which
@@ -4334,20 +4334,20 @@ int main(int argc, char **argv) {
     {
         char *a[] = { "sh", "-c",
                     "[ -f /usr/data/fiio/db/sysconfig.db ] && sqlite3 -cmd '.timeout 3000' /usr/data/fiio/db/sysconfig.db 'UPDATE SYSCONFIG SET WORK_MODE=0 WHERE ID=1 AND WORK_MODE IS NOT 0'", NULL };
-      run_bounded(a, 8000);   /* bounded: a locked/corrupt sysconfig.db can't wedge boot */
-  }
+        run_bounded(a, 8000);   /* bounded: a locked/corrupt sysconfig.db can't wedge boot */
+    }
     /* Confirm the row rather than trusting an UPDATE that may have matched no row.
      * Unconfirmed -> hold this UI's SD activity for the boot. The player launcher
      * performs its own fresh reset/read-back instead of trusting a shared marker. */
     {
         char *v[] = { "sh", "-c",
                     "[ -f /usr/data/fiio/db/sysconfig.db ] && [ \"$(sqlite3 -cmd '.timeout 3000' /usr/data/fiio/db/sysconfig.db 'SELECT WORK_MODE FROM SYSCONFIG WHERE ID=1')\" = \"0\" ]", NULL };
-      if (run_bounded(v, 5000) != 0) {
-          g_sd_hold = 1;
-          fprintf(stderr, "WORK_MODE reset UNCONFIRMED -> diskOS SD activity held this boot\n");
-          fflush(stderr);
-      }
-  }
+        if (run_bounded(v, 5000) != 0) {
+            g_sd_hold = 1;
+            fprintf(stderr, "WORK_MODE reset UNCONFIRMED -> diskOS SD activity held this boot\n");
+            fflush(stderr);
+        }
+    }
     /* SD guard: establish it now (before the player is launched 2s after us) so the launcher finds it. If no
      * guard can exist on this system, hold our SD activity: nothing of ours may keep the card busy. */
     if (!rmguard_ensure()) {
@@ -4392,8 +4392,8 @@ int main(int argc, char **argv) {
     cfg_load();
     {
         char *a[] = { "hwclock", "-s", NULL };
-      run_bounded(a, 6000);
-  }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
+        run_bounded(a, 6000);
+    }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
     theme_init();   /* the palette for this run: before any screen is built */
     swipe_thresh_load();
     settings_apply_startup();   /* restore saved brightness */
@@ -4563,15 +4563,15 @@ int main(int argc, char **argv) {
     }
     {
         static const char okm[] = "=== diskos reached main loop (first frame painted; boot watchdog disarmed) ===\n";
-      (void)write(2, okm, sizeof okm - 1);
-      sigset_t as;
-      sigemptyset(&as);
-      sigaddset(&as, SIGALRM);
-      sigprocmask(SIG_BLOCK, &as, NULL);
-      alarm(0);
-      signal(SIGALRM, SIG_IGN);
-      sigprocmask(SIG_UNBLOCK, &as, NULL);
-  }
+        (void)write(2, okm, sizeof okm - 1);
+        sigset_t as;
+        sigemptyset(&as);
+        sigaddset(&as, SIGALRM);
+        sigprocmask(SIG_BLOCK, &as, NULL);
+        alarm(0);
+        signal(SIGALRM, SIG_IGN);
+        sigprocmask(SIG_UNBLOCK, &as, NULL);
+    }
     log_maintenance_start();
     for (;;) {
         if (ipc_take_reconnected()) {       /* player restarted + /ui reattached: resync UI-owned state */
@@ -4799,10 +4799,10 @@ int main(int argc, char **argv) {
         unsigned long long prof_h = (unsigned long long)(pb.tv_sec - pa.tv_sec) * 1000000000ULL + (unsigned long long)(pb.tv_nsec - pa.tv_nsec);
         {
             static time_t last_slow;
-          if (prof_h >= 150000000ULL && (!last_slow || pb.tv_sec-last_slow >= 10)) {
-              last_slow = pb.tv_sec;
-              fprintf(stderr, "slow UI frame: %llu ms screen=%d animations=%u\n", prof_h/1000000ULL, screen_current(), (unsigned)lv_anim_count_running());
-          }
+            if (prof_h >= 150000000ULL && (!last_slow || pb.tv_sec-last_slow >= 10)) {
+                last_slow = pb.tv_sec;
+                fprintf(stderr, "slow UI frame: %llu ms screen=%d animations=%u\n", prof_h/1000000ULL, screen_current(), (unsigned)lv_anim_count_running());
+            }
         }
         /* (boot watchdog was already disarmed before the loop, after the first frame
          * actually painted - see lv_refr_now above.) */
@@ -4965,71 +4965,71 @@ int main(int argc, char **argv) {
                     if (lvgl_owned || (cur == SCR_NOWPLAYING && ui_np_fsart_active())) {
                         /* swallow - LVGL handled (or will handle) the open/close */
                     } else if (!seek_consumed) {
-                    if (npshade_active()) {   /* the shade: swipes start anywhere on it, even on the cover */
-                        if (sy > 320 && vert && dy < 0 && ady >= g_swipe_thresh*2 && dt < 900) {
-                            npshade_dismiss();
-                            screen_show(SCR_HOME);
-                        }   /* Home, as everywhere */
-                        else if (vert && dy < 0 && ady >= g_swipe_thresh && dt < 900) npshade_close();       /* up: away */
-                        else if (vert && dy > 0 && ady >= g_swipe_thresh && dt < 900) npshade_grow();        /* down: Quick settings */
-                    } else
-                    if (cur == SCR_QUICK && vert && dy < 0 && ady >= g_swipe_thresh && dt < 700) {
-                        onboarding_discovered(HINT_QUICK);
-                        screen_back();                       /* swipe up closes quick settings */
-                    } else if (cur != SCR_HOME && cur != SCR_SAVER && (cur != SCR_NOWPLAYING || th_classic()) && sy > 320 &&
-                              vert && dy < 0 && ady >= g_swipe_thresh*2 && dt < 700) {
-                        /* swipe UP from the bottom edge = go Home. Mirrors the top-edge pull-down.
-                         * Starts below y=320 and needs twice the normal travel so it can't be confused
-                         * with a list flick; Now Playing keeps its own gestures (seek ring). */
-                        screen_show(SCR_HOME);
-                    } else if (cur != SCR_QUICK && cur != SCR_SAVER && sy < 40 &&
-                              vert && dy > 0 && dy >= g_swipe_thresh && dt < 700) {
-                        onboarding_discovered(HINT_QUICK);
-                        if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();   /* QS style "Shade": now playing first */
-                        else {
-                            screen_show(SCR_QUICK);
-                            quicksettings_refresh(playing);
-                        }       /* pull down from top edge */
-                    } else if (cur == SCR_NOWPLAYING) {
-                        /* On Now Playing a nav swipe must be a LONG, STRAIGHT,
-                         * horizontal slide (so it's not confused with a seek drag
-                         * along the ring): right = hub, left = back. */
-                        int ui_np_gz_owns(int x, int y);   /* Braun 2.0's gesture zone: its swipes skip tracks */
-                        if (adx >= NP_NAV_DIST && adx > ady*NP_NAV_STRAIGHT && dt < 900 && !ui_np_gz_owns(sx, sy)) {
-                            if (dx < 0) screen_show(SCR_NPHUB);
-                            else       screen_back();
-                        }
-                    } else if (cur == SCR_HOME && horiz && SIDE_DX(dx) < 0 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
-                        apps_reload();
-                        onboarding_discovered(HINT_SHORTCUTS);
-                        screen_show(SCR_APPS);    /* slide in the Apps panel */
-                    } else if (cur == SCR_ALBUMWALL && s_press_scr == SCR_ALBUMWALL) {
-                        /* gated on s_press_scr so the very tap that OPENED the cover flow (a click on the
-                         * Library "Albums" row) is never re-read here as a cover tap that plays. */
-                        if (BACK_EDGE(sx) && horiz && SIDE_DX(dx) > 0 && adx >= g_swipe_thresh && dt < 700) {
-                            albumwall_drag_cancel();            /* left-edge right-swipe = back (drag wasn't armed here) */
-                            screen_back();
-                        } else if (sy < 106) {
-                            albumwall_drag_cancel();
-                        } else if (adx < 18 && ady < 18 && sx >= 100 && sx <= 260 && sy >= 106 && sy <= 253 && dt < 900) {
-                            albumwall_drag_cancel();            /* a still touch on the centre cover = tap */
-                            if (dt >= 500) albumwall_play();     /* long-press the cover = play the whole album */
-                            else          albumwall_open();     /* tap the cover = open the album's track list */
-                        } else {
-                            albumwall_drag(lastx);              /* apply the (fused) final finger position first */
-                            albumwall_drag_end();               /* then finger drag -> inertial fling + snap */
-                        }
-                    } else if (horiz && SIDE_DX(dx) > 0 && adx >= g_swipe_thresh && dt < 700 &&
-                              BACK_EDGE(sx)) {
-                        onboarding_discovered(HINT_BACK);
-                        fprintf(stderr, "BACK swipe sx=%d dx=%d dy=%d dt=%u\n", sx, dx, dy, dt);
-                        fflush(stderr);
-                        /* inside Library, step through its sub-views first */
-                        {
-                            int folderbrowser_pick_back(void);
-                        if (!(cur == SCR_LIBRARY && library_back()) && !(cur == SCR_FOLDER && folderbrowser_pick_back())) screen_back();
-                    }
-                    }
+                        if (npshade_active()) {   /* the shade: swipes start anywhere on it, even on the cover */
+                            if (sy > 320 && vert && dy < 0 && ady >= g_swipe_thresh*2 && dt < 900) {
+                                npshade_dismiss();
+                                screen_show(SCR_HOME);
+                            }   /* Home, as everywhere */
+                            else if (vert && dy < 0 && ady >= g_swipe_thresh && dt < 900) npshade_close();       /* up: away */
+                            else if (vert && dy > 0 && ady >= g_swipe_thresh && dt < 900) npshade_grow();        /* down: Quick settings */
+                        } else
+                            if (cur == SCR_QUICK && vert && dy < 0 && ady >= g_swipe_thresh && dt < 700) {
+                                onboarding_discovered(HINT_QUICK);
+                                screen_back();                       /* swipe up closes quick settings */
+                            } else if (cur != SCR_HOME && cur != SCR_SAVER && (cur != SCR_NOWPLAYING || th_classic()) && sy > 320 &&
+                                      vert && dy < 0 && ady >= g_swipe_thresh*2 && dt < 700) {
+                                /* swipe UP from the bottom edge = go Home. Mirrors the top-edge pull-down.
+                                 * Starts below y=320 and needs twice the normal travel so it can't be confused
+                                 * with a list flick; Now Playing keeps its own gestures (seek ring). */
+                                screen_show(SCR_HOME);
+                            } else if (cur != SCR_QUICK && cur != SCR_SAVER && sy < 40 &&
+                                      vert && dy > 0 && dy >= g_swipe_thresh && dt < 700) {
+                                onboarding_discovered(HINT_QUICK);
+                                if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();   /* QS style "Shade": now playing first */
+                                else {
+                                    screen_show(SCR_QUICK);
+                                    quicksettings_refresh(playing);
+                                }       /* pull down from top edge */
+                            } else if (cur == SCR_NOWPLAYING) {
+                                /* On Now Playing a nav swipe must be a LONG, STRAIGHT,
+                                 * horizontal slide (so it's not confused with a seek drag
+                                 * along the ring): right = hub, left = back. */
+                                int ui_np_gz_owns(int x, int y);   /* Braun 2.0's gesture zone: its swipes skip tracks */
+                                if (adx >= NP_NAV_DIST && adx > ady*NP_NAV_STRAIGHT && dt < 900 && !ui_np_gz_owns(sx, sy)) {
+                                    if (dx < 0) screen_show(SCR_NPHUB);
+                                    else       screen_back();
+                                }
+                            } else if (cur == SCR_HOME && horiz && SIDE_DX(dx) < 0 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                                apps_reload();
+                                onboarding_discovered(HINT_SHORTCUTS);
+                                screen_show(SCR_APPS);    /* slide in the Apps panel */
+                            } else if (cur == SCR_ALBUMWALL && s_press_scr == SCR_ALBUMWALL) {
+                                /* gated on s_press_scr so the very tap that OPENED the cover flow (a click on the
+                                 * Library "Albums" row) is never re-read here as a cover tap that plays. */
+                                if (BACK_EDGE(sx) && horiz && SIDE_DX(dx) > 0 && adx >= g_swipe_thresh && dt < 700) {
+                                    albumwall_drag_cancel();            /* left-edge right-swipe = back (drag wasn't armed here) */
+                                    screen_back();
+                                } else if (sy < 106) {
+                                    albumwall_drag_cancel();
+                                } else if (adx < 18 && ady < 18 && sx >= 100 && sx <= 260 && sy >= 106 && sy <= 253 && dt < 900) {
+                                    albumwall_drag_cancel();            /* a still touch on the centre cover = tap */
+                                    if (dt >= 500) albumwall_play();     /* long-press the cover = play the whole album */
+                                    else          albumwall_open();     /* tap the cover = open the album's track list */
+                                } else {
+                                    albumwall_drag(lastx);              /* apply the (fused) final finger position first */
+                                    albumwall_drag_end();               /* then finger drag -> inertial fling + snap */
+                                }
+                            } else if (horiz && SIDE_DX(dx) > 0 && adx >= g_swipe_thresh && dt < 700 &&
+                                      BACK_EDGE(sx)) {
+                                onboarding_discovered(HINT_BACK);
+                                fprintf(stderr, "BACK swipe sx=%d dx=%d dy=%d dt=%u\n", sx, dx, dy, dt);
+                                fflush(stderr);
+                                /* inside Library, step through its sub-views first */
+                                {
+                                    int folderbrowser_pick_back(void);
+                                    if (!(cur == SCR_LIBRARY && library_back()) && !(cur == SCR_FOLDER && folderbrowser_pick_back())) screen_back();
+                                }
+                            }
                     }
                 }
             }
@@ -5044,24 +5044,24 @@ int main(int argc, char **argv) {
         /* sleep timer: pause when it elapses */
         switch (power_sleep_decide(g_sleep_ms, g_sleep_ms ? lv_tick_elaps(g_sleep_start) : 0, sleep_guarded, playing,
                                   simple_cfg_get_int("sleep_action", POWER_SLEEP_PAUSE))) {
-        case PW_SLEEP_SHUTDOWN:        /* stock "sleep" powers off: close the card, sync, then the player's own power-off */
-            g_sleep_ms = 0;
-            simple_cfg_set_int("sleep_idx", 0);
-            power_shutdown_request();
-            break;
-        case PW_SLEEP_DISARM:
-            g_sleep_ms = 0;
-            simple_cfg_set_int("sleep_idx", 0);
-            break;                 /* already stopped -> just disarm */
-        case PW_SLEEP_PAUSE:
-            if (ipc_send_cmd("0201000C0000") == 0) {
+            case PW_SLEEP_SHUTDOWN:        /* stock "sleep" powers off: close the card, sync, then the player's own power-off */
                 g_sleep_ms = 0;
                 simple_cfg_set_int("sleep_idx", 0);
-            }  /* paused OK -> disarm */
-            /* else: send failed -> keep armed, retry next loop */
-            break;
-        case PW_SLEEP_WAIT:
-            break;
+                power_shutdown_request();
+                break;
+            case PW_SLEEP_DISARM:
+                g_sleep_ms = 0;
+                simple_cfg_set_int("sleep_idx", 0);
+                break;                 /* already stopped -> just disarm */
+            case PW_SLEEP_PAUSE:
+                if (ipc_send_cmd("0201000C0000") == 0) {
+                    g_sleep_ms = 0;
+                    simple_cfg_set_int("sleep_idx", 0);
+                }  /* paused OK -> disarm */
+                /* else: send failed -> keep armed, retry next loop */
+                break;
+            case PW_SLEEP_WAIT:
+                break;
         }
         /* end-of-chapter sleep: pause once this book reaches the target position; disarm if the track
          * changed (the target is a position in a specific book, meaningless against another track). */
@@ -5162,8 +5162,8 @@ int main(int argc, char **argv) {
                     if (m >= 0) {
                         void *mp = mmap(NULL, 4096, PROT_READ, MAP_SHARED, m, 0x10010000);
                         close(m);
-                                if (mp != MAP_FAILED) gpe = (volatile uint32_t *)((char *)mp + 0x400);
-                            }
+                        if (mp != MAP_FAILED) gpe = (volatile uint32_t *)((char *)mp + 0x400);
+                    }
                 }
                 int d = gpe ? (((*gpe >> 31) & 1u) == 0) : 0;
                 if (!d) pk_seen_up = 1;
@@ -5384,9 +5384,9 @@ int main(int argc, char **argv) {
         {
             struct timespec pc;
             clock_gettime(CLOCK_MONOTONIC, &pc);
-          unsigned long long body = (unsigned long long)(pc.tv_sec - pa.tv_sec) * 1000000000ULL + (unsigned long long)(pc.tv_nsec - pa.tv_nsec) - prof_h;
-          prof_loop(busy, bl_state, lv_anim_count_running(), prof_h, body);
-      }
+            unsigned long long body = (unsigned long long)(pc.tv_sec - pa.tv_sec) * 1000000000ULL + (unsigned long long)(pc.tv_nsec - pa.tv_nsec) - prof_h;
+            prof_loop(busy, bl_state, lv_anim_count_running(), prof_h, body);
+        }
 #endif
         if (rest) loop_rest();
         else if (g_touch_raw >= 0 && bl_state == 2) {   /* screen off: same 200 ms rhythm, but a touch wakes at once */

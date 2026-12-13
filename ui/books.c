@@ -15,6 +15,7 @@
 #include <math.h>
 #include "scanner.h"   /* scan_read_chapters for the chapter-navigation screen */
 #include "ipc.h"       /* ipc_get_state: current book + position for the chapter list */
+#include "textutil.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -265,7 +266,7 @@ static void books_rebuild(void) {
             snprintf(au_l, sizeof au_l, "%s", b->author);
             for (char *c = left; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
             for (char *c = au_l; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
-            snprintf(line, sizeof line, "%s%s%s", au_l, au_l[0] && left[0] ? " \xC2\xB7 " : "", left);
+            text_format(line, sizeof line, "%s%s%s", au_l, au_l[0] && left[0] ? " \xC2\xB7 " : "", left);
             lv_label_set_text(au, line);
             lv_obj_set_style_text_font(au, zune_font(&font_zune_regular_16), 0);
             lv_obj_set_style_text_color(au, TC(TEXT_MUTED), 0);
@@ -305,7 +306,7 @@ void books_create(lv_obj_t *root) {
         lv_obj_set_ext_click_area(cl, 12);
         lv_obj_add_event_cb(cl, zcontinue_cb, LV_EVENT_CLICKED, NULL);
     } else
-    ui_header(root, "Books");
+        ui_header(root, "Books");
 
     g_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_list);
@@ -552,11 +553,11 @@ static void chapters_paint(void) {
     if (dsc) {
         const lv_image_dsc_t *d = dsc;
         lv_image_set_src(g_ch_cimg, dsc);
-             if (d->header.w > 0) lv_image_set_scale(g_ch_cimg, (uint32_t)(76 * 256 / d->header.w) + 2);
-             lv_obj_center(g_ch_cimg);
-             lv_obj_remove_flag(g_ch_cimg, LV_OBJ_FLAG_HIDDEN);
-             lv_obj_add_flag(g_ch_cnote, LV_OBJ_FLAG_HIDDEN);
-         }
+        if (d->header.w > 0) lv_image_set_scale(g_ch_cimg, (uint32_t)(76 * 256 / d->header.w) + 2);
+        lv_obj_center(g_ch_cimg);
+        lv_obj_remove_flag(g_ch_cimg, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(g_ch_cnote, LV_OBJ_FLAG_HIDDEN);
+    }
     else {
         lv_obj_add_flag(g_ch_cimg, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_ch_cnote, LV_OBJ_FLAG_HIDDEN);

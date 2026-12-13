@@ -473,22 +473,22 @@ static void relayout(int style)
             long p_, d_;
             int pl_;
             if (ring && saver_song(&p_, &d_, &pl_)) lv_obj_remove_flag(rparts[i], LV_OBJ_FLAG_HIDDEN);
-                         else lv_obj_add_flag(rparts[i], LV_OBJ_FLAG_HIDDEN);
-                     }
+            else lv_obj_add_flag(rparts[i], LV_OBJ_FLAG_HIDDEN);
+        }
     lv_color_t dimw = ring ? TC(SAVER_TITLE) : TC(FIXED_MEDIA_WHITE);
     if (g_clock) lv_obj_set_style_text_color(g_clock, dimw, 0);
     {
         lv_color_t dimg = ring ? TC(SAVER_SUBTITLE) : TC(TEXT_SECONDARY);   /* the Ring saver: greys only */
-      if (g_date) lv_obj_set_style_text_color(g_date, dimg, 0);
-      if (g_weather) lv_obj_set_style_text_color(g_weather, dimg, 0);
-  }
+        if (g_date) lv_obj_set_style_text_color(g_date, dimg, 0);
+        if (g_weather) lv_obj_set_style_text_color(g_weather, dimg, 0);
+    }
 
     /* backdrop only in Cover AND only when a track is loaded (never reveal a stale cover on an
      * idle player when the style changes or the saver is entered manually) */
     if (g_bg) {
         if (cover && g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-                else                        lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-            }
+        else                        lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+    }
 
     /* vinyl: just the spinning square cover (shown only in vinyl style + when a cover
      * has been decoded; saver_show_sync/saver_set_track drive the decode + visibility) */
@@ -500,54 +500,54 @@ static void relayout(int style)
     for (unsigned i = 0; i < sizeof(aparts)/sizeof(aparts[0]); i++)
         if (aparts[i]) {
             if (analog) lv_obj_remove_flag(aparts[i], LV_OBJ_FLAG_HIDDEN);
-                         else        lv_obj_add_flag(aparts[i], LV_OBJ_FLAG_HIDDEN);
-                     }
+            else        lv_obj_add_flag(aparts[i], LV_OBJ_FLAG_HIDDEN);
+        }
     for (int i = 0; i < 12; i++)
         if (g_tick[i]) {
             if (analog) lv_obj_remove_flag(g_tick[i], LV_OBJ_FLAG_HIDDEN);
-                         else         lv_obj_add_flag(g_tick[i], LV_OBJ_FLAG_HIDDEN);
-                     }
+            else         lv_obj_add_flag(g_tick[i], LV_OBJ_FLAG_HIDDEN);
+        }
 
     /* digital clock: shown in every style except analog + vinyl */
     if (g_clock) {
         if (analog || vinyl) lv_obj_add_flag(g_clock, LV_OBJ_FLAG_HIDDEN);
         else {
             lv_obj_remove_flag(g_clock, LV_OBJ_FLAG_HIDDEN);
-               lv_obj_set_style_text_font(g_clock, ring ? TF(UI_48) : TF(UI_40), 0);
-               /* Ring: 48 px is the largest built-in size, so scale it up ~1.3x (redrawn once a minute: cheap) */
-               lv_obj_set_style_transform_pivot_x(g_clock, lv_pct(50), 0);
-               lv_obj_set_style_transform_pivot_y(g_clock, lv_pct(50), 0);
-               lv_obj_set_style_transform_scale(g_clock, ring ? 333 : 256, 0);
-               lv_obj_align(g_clock, LV_ALIGN_TOP_MID, 0, ring ? 134 : (minim ? 150 : 110));
-           }
+            lv_obj_set_style_text_font(g_clock, ring ? TF(UI_48) : TF(UI_40), 0);
+            /* Ring: 48 px is the largest built-in size, so scale it up ~1.3x (redrawn once a minute: cheap) */
+            lv_obj_set_style_transform_pivot_x(g_clock, lv_pct(50), 0);
+            lv_obj_set_style_transform_pivot_y(g_clock, lv_pct(50), 0);
+            lv_obj_set_style_transform_scale(g_clock, ring ? 333 : 256, 0);
+            lv_obj_align(g_clock, LV_ALIGN_TOP_MID, 0, ring ? 134 : (minim ? 150 : 110));
+        }
     }
     /* date: every style except vinyl, position varies */
     if (g_date) {
         if (vinyl || ring) lv_obj_add_flag(g_date, LV_OBJ_FLAG_HIDDEN);   /* Ring: no date */
         else {
             lv_obj_remove_flag(g_date, LV_OBJ_FLAG_HIDDEN);
-               lv_obj_align(g_date, LV_ALIGN_TOP_MID, 0, ring ? 184 : (analog ? 250 : (minim ? 206 : 170)));
-           }
+            lv_obj_align(g_date, LV_ALIGN_TOP_MID, 0, ring ? 184 : (analog ? 250 : (minim ? 206 : 170)));
+        }
     }
     /* weather: Cover + Digital */
     if (g_weather) {
         if (cover || style == 3 || ring) lv_obj_remove_flag(g_weather, LV_OBJ_FLAG_HIDDEN);
-                     else lv_obj_add_flag(g_weather, LV_OBJ_FLAG_HIDDEN);
-                     lv_obj_set_style_text_font(g_weather, ring ? &s_swfont_big : &s_swfont, 0);
-                     if (ring) lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, 80);    /* Ring: weather on top */
-                     else lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, 200);
-                     weather_apply();
-                 }
+        else lv_obj_add_flag(g_weather, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_text_font(g_weather, ring ? &s_swfont_big : &s_swfont, 0);
+        if (ring) lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, 80);    /* Ring: weather on top */
+        else lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, 200);
+        weather_apply();
+    }
     /* track/artist: Cover only */
     if (g_track)  {
         if (cover || ring) lv_obj_remove_flag(g_track, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_track, LV_OBJ_FLAG_HIDDEN);
-                    lv_obj_set_style_text_font(g_track, ring ? ui_font_cjk(28) : TF(UI_16), 0);
-                    lv_obj_set_width(g_track, ring ? 240 : 320);   /* inside the ring */
-                    lv_label_set_long_mode(g_track, ring ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
-                    if (ring) lv_obj_align(g_track, LV_ALIGN_TOP_MID, 0, 208);
-                    else lv_obj_align(g_track, LV_ALIGN_TOP_MID, 0, 254);
-                }
+        lv_obj_set_style_text_font(g_track, ring ? ui_font_cjk(28) : TF(UI_16), 0);
+        lv_obj_set_width(g_track, ring ? 240 : 320);   /* inside the ring */
+        lv_label_set_long_mode(g_track, ring ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
+        if (ring) lv_obj_align(g_track, LV_ALIGN_TOP_MID, 0, 208);
+        else lv_obj_align(g_track, LV_ALIGN_TOP_MID, 0, 254);
+    }
     if (ring) {
         g_rlast[0] = 0;
         ring_progress();
@@ -555,13 +555,13 @@ static void relayout(int style)
     if (g_artist) {
         if (cover || ring) lv_obj_remove_flag(g_artist, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_artist, LV_OBJ_FLAG_HIDDEN);
-                    lv_obj_set_style_text_font(g_artist, ring ? ui_font_cjk(24) : TF(UI_14), 0);
-                    lv_obj_set_width(g_artist, ring ? 230 : 320);
-                    lv_label_set_long_mode(g_artist, ring ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
-                    lv_obj_set_style_text_color(g_artist, ring ? TC(SAVER_ARTIST) : TC(TEXT_MUTED), 0);
-                    if (ring) lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 244);
-                    else lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 278);
-                }
+        lv_obj_set_style_text_font(g_artist, ring ? ui_font_cjk(24) : TF(UI_14), 0);
+        lv_obj_set_width(g_artist, ring ? 230 : 320);
+        lv_label_set_long_mode(g_artist, ring ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_style_text_color(g_artist, ring ? TC(SAVER_ARTIST) : TC(TEXT_MUTED), 0);
+        if (ring) lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 244);
+        else lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 278);
+    }
     if (th_braun2()) {
         if (g_bg) lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
         if (g_sec) lv_obj_add_flag(g_sec, LV_OBJ_FLAG_HIDDEN);
@@ -972,10 +972,10 @@ static void saver_put(const char *title, const char *artist, const void *backdro
         if (dsc) {
             const lv_image_dsc_t *d = dsc;
             lv_image_set_src(g_rdisc_img, dsc);
-                  if (d->header.w > 0) lv_image_set_scale(g_rdisc_img, (uint32_t)(SR_DISC * 256 / d->header.w) + 2);
-                  lv_obj_center(g_rdisc_img);
-              }
-          }
+            if (d->header.w > 0) lv_image_set_scale(g_rdisc_img, (uint32_t)(SR_DISC * 256 / d->header.w) + 2);
+            lv_obj_center(g_rdisc_img);
+        }
+    }
     if (g_style == 5) relayout(5);
     if (g_track)  lv_label_set_text(g_track, title ? title : "");
     if (g_artist) lv_label_set_text(g_artist, artist ? artist : "");

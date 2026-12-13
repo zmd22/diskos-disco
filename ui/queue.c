@@ -205,9 +205,9 @@ static void load(void) {
             if (!queue_unhex(q.path, sizeof q.path, fields[0]) ||
                !queue_unhex(q.title, sizeof q.title, fields[1]) ||
                !queue_unhex(q.artist, sizeof q.artist, fields[2])) {
-                   valid = 0;
-                   break;
-               }
+                valid = 0;
+                break;
+            }
         } else {
             if (strlen(fields[0]) >= sizeof q.path || strlen(fields[1]) >= sizeof q.title || strlen(fields[2]) >= sizeof q.artist) {
                 valid = 0;
@@ -519,8 +519,8 @@ static void pop_through(int k) {
     g_qn -= k + 1;
     save();
     ui_queue_changed();
-                                if (screen_current() == SCR_QUEUE) view_reload();
-                            }
+    if (screen_current() == SCR_QUEUE) view_reload();
+}
 /* Nothing to come back to (nothing loaded, or nothing playing whose song we can identify): the queue is the whole
  * list. Song `first` starts now and the rest follow in order; in the Shuffle play mode the queue is shuffled first.
  * When the queue is done, playback stops - unless remember_resume() kept the list it interrupted (queue_tick). */
@@ -692,10 +692,10 @@ void queue_tick(const track_state_t *st, int playing) {
             else {
                 int *rows = malloc(sizeof(*rows) * RMAX);
                 int nr = rows ? mdb_queue_live_ids(rows, RMAX) : 0;
-                   int a = idx_of(rows, nr, current), b = idx_of(rows, nr, prev);
-                   back = a >= 0 && b >= 0 && a < b;
-                   free(rows);
-               }
+                int a = idx_of(rows, nr, current), b = idx_of(rows, nr, prev);
+                back = a >= 0 && b >= 0 && a < b;
+                free(rows);
+            }
         }
         int forward = !back;
         if (!g_active) {
@@ -882,10 +882,10 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
     if (now) {
         lv_obj_t *ic = lv_label_create(r);
         lv_label_set_text(ic, LV_SYMBOL_VOLUME_MAX);
-             lv_obj_set_pos(ic, 20, 25);
-             lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
-             x = 48;
-         }
+        lv_obj_set_pos(ic, 20, 25);
+        lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
+        x = 48;
+    }
     else lv_obj_add_event_cb(r, row_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)idx);   /* tap: jump to it */
     lv_obj_t *tl = lv_label_create(r);
     lv_label_set_text(tl, t);
@@ -940,27 +940,27 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
             lv_obj_set_pos(tl, 22, 6);
             lv_obj_set_height(tl, 28);
             lv_label_set_long_mode(tl, LV_LABEL_LONG_DOT);
-                lv_obj_set_style_text_font(tl, now ? zune_font(&font_zune_regular_19) : zune_font(&font_zune_light_21), 0);
-                lv_obj_set_style_text_color(tl, now ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
-            }
+            lv_obj_set_style_text_font(tl, now ? zune_font(&font_zune_regular_19) : zune_font(&font_zune_light_21), 0);
+            lv_obj_set_style_text_color(tl, now ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
+        }
         if (al) {
             lv_obj_set_pos(al, 22, 33);
             lv_obj_set_height(al, 24);
             lv_label_set_long_mode(al, LV_LABEL_LONG_DOT);
-                lv_obj_set_style_text_font(al, zune_font(&font_zune_regular_16), 0);
-                lv_obj_set_style_text_color(al, TC(TEXT_MUTED), 0);
-            }
+            lv_obj_set_style_text_font(al, zune_font(&font_zune_regular_16), 0);
+            lv_obj_set_style_text_color(al, TC(TEXT_MUTED), 0);
+        }
         if (now) zrow_bars(r);
         else {
             lv_obj_t *h = lv_obj_get_child(r, -1);
             if (h) {
                 lv_obj_set_size(h, 26, 56);
                 lv_obj_align(h, LV_ALIGN_RIGHT_MID, -14, 0);
-               lv_obj_set_ext_click_area(h, 14);                   /* narrow: the kit leaves it as a plain glyph */
-               lv_obj_t *g = lv_obj_get_child(h, 0);
-               if (g) lv_obj_set_style_text_color(g, TC(TEXT_MUTED), 0);
-           }
-       }
+                lv_obj_set_ext_click_area(h, 14);                   /* narrow: the kit leaves it as a plain glyph */
+                lv_obj_t *g = lv_obj_get_child(h, 0);
+                if (g) lv_obj_set_style_text_color(g, TC(TEXT_MUTED), 0);
+            }
+        }
         lv_obj_set_user_data(r, NULL);                       /* let the curve size it afresh */
     }
     if (th_classic()) {   /* Graphite: a 34 px menu row - the title (a play mark on the current song), the handle */
@@ -973,10 +973,10 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
         if (now) {
             lv_obj_t *ic = lv_obj_get_child(r, 0);
             lv_label_set_text(ic, LV_SYMBOL_PLAY);
-                 lv_obj_set_style_text_font(ic, TF(UI_14), 0);
-                 lv_obj_set_style_text_color(ic, TC(TEXT_PRIMARY), 0);
-                 lv_obj_align(ic, LV_ALIGN_LEFT_MID, 10, 0);
-             }
+            lv_obj_set_style_text_font(ic, TF(UI_14), 0);
+            lv_obj_set_style_text_color(ic, TC(TEXT_PRIMARY), 0);
+            lv_obj_align(ic, LV_ALIGN_LEFT_MID, 10, 0);
+        }
         lv_obj_t *tl = lv_obj_get_child(r, now ? 1 : 0), *al = lv_obj_get_child(r, now ? 2 : 1);
         lv_obj_add_flag(al, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_font(tl, ui_font_user(20), 0);
@@ -988,9 +988,9 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
             lv_obj_t *h = lv_obj_get_child(r, -1);
             lv_obj_set_size(h, 40, 34);
             lv_obj_align(h, LV_ALIGN_RIGHT_MID, 0, 0);
-                  lv_obj_t *g = lv_obj_get_child(h, 0);
-                  if (g) lv_obj_set_style_text_color(g, TC(TEXT_PRIMARY), 0);
-              }
+            lv_obj_t *g = lv_obj_get_child(h, 0);
+            if (g) lv_obj_set_style_text_color(g, TC(TEXT_PRIMARY), 0);
+        }
         classic_row_style(r);
     }
     return r;
@@ -1084,12 +1084,12 @@ static lv_obj_t *pill(const char *icon, const char *t, int x, int w, lv_event_cb
     lv_obj_set_style_text_color(i, accent ? theme_on_color(bg) : TC(TEXT_PRIMARY), 0);
     if (t) {
         lv_obj_align(i, LV_ALIGN_LEFT_MID, 12, 0);
-           lv_obj_t *l = lv_label_create(b);
-           lv_label_set_text(l, t);
-           lv_obj_set_style_text_font(l, TF(UI_18), 0);
-           lv_obj_set_style_text_color(l, accent ? theme_on_color(bg) : TC(TEXT_PRIMARY), 0);
-           lv_obj_align(l, LV_ALIGN_LEFT_MID, 36, 0);
-       }
+        lv_obj_t *l = lv_label_create(b);
+        lv_label_set_text(l, t);
+        lv_obj_set_style_text_font(l, TF(UI_18), 0);
+        lv_obj_set_style_text_color(l, accent ? theme_on_color(bg) : TC(TEXT_PRIMARY), 0);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 36, 0);
+    }
     else lv_obj_center(i);
     return b;
 }
@@ -1135,9 +1135,9 @@ void queue_create(lv_obj_t *root) {
             lv_obj_set_size(b3[k], w3[k], th_simple() ? 46 : 40);
             lv_obj_set_pos(b3[k], x, th_simple() ? 78 : 74);
             x += w3[k] + 8;
-                                    ui_pill_style(b3[k], k == 0);
-                                    if (th_simple()) for (uint32_t c = 0; c < lv_obj_get_child_count(b3[k]); c++) lv_obj_set_style_text_font(lv_obj_get_child(b3[k], c), TF(UI_20), 0);
-                                }   /* the shared Play / Shuffle pills */
+            ui_pill_style(b3[k], k == 0);
+            if (th_simple()) for (uint32_t c = 0; c < lv_obj_get_child_count(b3[k]); c++) lv_obj_set_style_text_font(lv_obj_get_child(b3[k], c), TF(UI_20), 0);
+        }   /* the shared Play / Shuffle pills */
     }
     g_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_list);
@@ -1249,7 +1249,7 @@ void queue_create(lv_obj_t *root) {
         curvelist_attach(&g_cl, g_list, root, 340);
         for (int k = 0; k < 11; k++) if (g_cl.dot[k]) lv_obj_add_flag(g_cl.dot[k], LV_OBJ_FLAG_HIDDEN);   /* Zune: no position dots */
     } else
-    curvelist_wheel_exclude(g_list);   /* the Queue keeps its own rows in Wheel mode */
+        curvelist_wheel_exclude(g_list);   /* the Queue keeps its own rows in Wheel mode */
     curvelist_attach(&g_cl, g_list, root, QW);
     lv_obj_add_event_cb(g_list, queue_position_cb, LV_EVENT_SCROLL, NULL);
     lv_obj_add_event_cb(g_list, queue_position_cb, LV_EVENT_SCROLL_END, NULL);

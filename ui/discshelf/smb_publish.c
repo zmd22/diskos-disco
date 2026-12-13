@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef _GNU_SOURCE
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #endif
 #include "smb_publish.h"
 #include <errno.h>
@@ -44,9 +46,9 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
                        int (*cancelled)(void), int (*space)(uint64_t)) {
     if (!leaf(tmp) || !leaf(name) || !strcmp(tmp, name) || !buffer ||
         !capacity || capacity > (size_t)SSIZE_MAX) {
-            errno = EINVAL;
-            return 0;
-        }
+        errno = EINVAL;
+        return 0;
+    }
     if (interrupted(cancelled)) return 0;
 #ifdef SYS_renameat2
     if (!syscall(SYS_renameat2, dir, tmp, dir, name, 1u)) return 1;
@@ -102,9 +104,9 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
         after.st_mtim.tv_nsec != before.st_mtim.tv_nsec ||
         after.st_ctim.tv_sec != before.st_ctim.tv_sec ||
         after.st_ctim.tv_nsec != before.st_ctim.tv_nsec) {
-            errno = EIO;
-            goto finish;
-        }
+        errno = EIO;
+        goto finish;
+    }
     if (interrupted(cancelled)) goto finish;
     while (fsync(dest)) {
         if (errno != EINTR || interrupted(cancelled)) goto finish;
@@ -119,7 +121,7 @@ int ds_smb_publish_new(int dir, const char *tmp, const char *name,
         goto finish;
     }
     ok = 1;
-finish:
+    finish:
     saved_error = errno;
     if (dest >= 0) {
         /* Keep the fd open through identity checking so its inode cannot be

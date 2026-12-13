@@ -86,9 +86,9 @@ static void fmt_freq(char *b, size_t n, int hz, int with_unit) {
             k++;
             d = 0;
         }
-           if (d == 0) snprintf(b, n, with_unit ? "%d kHz" : "%dk", k);
-           else snprintf(b, n, with_unit ? "%d.%d kHz" : "%d.%dk", k, d);
-       }
+        if (d == 0) snprintf(b, n, with_unit ? "%d kHz" : "%dk", k);
+        else snprintf(b, n, with_unit ? "%d.%d kHz" : "%d.%dk", k, d);
+    }
 }
 static void preset_name(int p, char *b, size_t n) {
     char key[24];
@@ -308,8 +308,8 @@ static void braun_faders_paint(void) {
                 lv_obj_remove_flag(g_ffill[i], LV_OBJ_FLAG_HIDDEN);
                 lv_obj_set_pos(g_ffill[i], fx(i) - 2, top);
                 lv_obj_set_size(g_ffill[i], 4, h);
-                   lv_obj_set_style_bg_opa(g_ffill[i], sel ? LV_OPA_COVER : LV_OPA_70, 0);
-               }
+                lv_obj_set_style_bg_opa(g_ffill[i], sel ? LV_OPA_COVER : LV_OPA_70, 0);
+            }
             continue;
         }
         lv_obj_set_pos(g_fcap[i], fx(i) - 9, y - 6);
@@ -931,8 +931,8 @@ static void pad_open(void) {
     if (g_mode_freq) {
         fmt_freq(lo, sizeof lo, band_lo(g_sel), 0);
         fmt_freq(hi, sizeof hi, band_hi(g_sel), 0);
-                     snprintf(r, sizeof r, "%s - %s (between neighbours)", lo, hi);
-                 }
+        snprintf(r, sizeof r, "%s - %s (between neighbours)", lo, hi);
+    }
     else snprintf(r, sizeof r, "-6.0 to +6.0 dB, 0.1 steps");
     lv_obj_t *rl = lv_label_create(g_pad);
     lv_label_set_text(rl, r);

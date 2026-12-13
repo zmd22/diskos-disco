@@ -110,9 +110,9 @@ static int jg_string(jg_t *g) {
                 for (int k = 0; k < 4; k++) {
                     if (++g->i >= g->n) return 0;
                     c = (unsigned char)g->s[g->i];
-                          if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return 0;
-                      }
-                  }
+                    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return 0;
+                }
+            }
             else if (!strchr("\"\\/bfnrt", c)) return 0;
         }
     }
@@ -429,7 +429,7 @@ int theme_validate_and_save(const char *json, int len, int expect_revision, cons
         goto done;
     }
     rc = THEME_OK;
-done:
+    done:
     if (lfd >= 0) close(lfd);                          /* closing releases the flock */
     if (locked) pthread_mutex_unlock(&g_save_mu);
     free(m);

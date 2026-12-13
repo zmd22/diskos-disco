@@ -117,103 +117,103 @@ lv_obj_t *br2_header(lv_obj_t *root, const char *text, lv_event_cb_t cb) {
 }
 void br2_style(lv_obj_t *o, kit_role_t role) {
     switch (role) {
-    case KIT_SCREEN:
-        br_face(o);
-        break;
-    case KIT_TITLE:
-        lv_obj_set_style_text_font(o, br_font(22, 1), 0);
-        lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), 0);
-        break;
-    case KIT_CARD:
-        /* Keep the grille visible behind full-width content containers. */
-        if (lv_obj_get_width(o) >= 340 && lv_obj_get_height(o) >= 340) {
+        case KIT_SCREEN:
             br_face(o);
-        }
-        else if (lv_obj_get_width(o) >= 300) {
-            lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
-            lv_obj_set_style_border_width(o, 0, 0);
-        }
-        else if (lv_obj_get_style_radius(o, 0) != LV_RADIUS_CIRCLE) {
-            lv_obj_set_style_radius(o, 24, 0);
+            break;
+        case KIT_TITLE:
+            lv_obj_set_style_text_font(o, br_font(22, 1), 0);
+            lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), 0);
+            break;
+        case KIT_CARD:
+            /* Keep the grille visible behind full-width content containers. */
+            if (lv_obj_get_width(o) >= 340 && lv_obj_get_height(o) >= 340) {
+                br_face(o);
+            }
+            else if (lv_obj_get_width(o) >= 300) {
+                lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+                lv_obj_set_style_border_width(o, 0, 0);
+            }
+            else if (lv_obj_get_style_radius(o, 0) != LV_RADIUS_CIRCLE) {
+                lv_obj_set_style_radius(o, 24, 0);
+                lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
+            }   /* circles (artwork, discs) stay round */
+            break;
+        case KIT_ROW:
+            lv_obj_set_style_radius(o, 14, 0);
+            /* squircle rows */lv_obj_set_style_border_width(o, 0, 0);
             lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
-        }   /* circles (artwork, discs) stay round */
-        break;
-    case KIT_ROW:
-        lv_obj_set_style_radius(o, 14, 0);
-        /* squircle rows */lv_obj_set_style_border_width(o, 0, 0);
-        lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_color(o, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_STATE_PRESSED);
-        br2_emboss(o, 0);
-        break;
-    case KIT_ROW_TEXT:
-        lv_obj_set_style_text_font(o, br_font(20, 0), 0);
-        lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), 0);
-        break;
-    case KIT_ROW_SUB:
-        lv_obj_set_style_text_font(o, br_font(14, 0), 0);
-        lv_obj_set_style_text_color(o, TC(TEXT_SECONDARY), 0);
-        break;
-    case KIT_TOGGLE:
-        br_style_switch(o);
-        break;
-    case KIT_SLIDER:
-    case KIT_BAR:
-        lv_obj_set_style_bg_color(o, TC(CONTROL_TRACK), LV_PART_MAIN);
-        lv_obj_set_style_radius(o, 4, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(o, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
-        lv_obj_set_style_radius(o, 4, LV_PART_INDICATOR);
-        if (role == KIT_SLIDER) {
-            lv_obj_set_style_bg_color(o, TC(CONTROL_KNOB), LV_PART_KNOB);
-            lv_obj_set_style_border_color(o, TC(BORDER), LV_PART_KNOB);
-            lv_obj_set_style_border_width(o, 1, LV_PART_KNOB);
-        }
-        break;
-    case KIT_ROLLER:
-        lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), LV_PART_SELECTED);
-        lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), LV_PART_SELECTED);
-        lv_obj_set_style_text_color(o, TC(TEXT_SECONDARY), LV_PART_MAIN);
-        break;
-    case KIT_KEYBOARD:
-        lv_obj_set_style_bg_color(o, TC(CANVAS), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), LV_PART_ITEMS);
-        lv_obj_set_style_bg_color(o, TC(ACCENT_PRIMARY), LV_PART_ITEMS|LV_STATE_PRESSED);
-        lv_obj_set_style_text_color(o, TC(ON_ACCENT), LV_PART_ITEMS|LV_STATE_PRESSED);
-        lv_obj_set_style_radius(o, 12, LV_PART_ITEMS);
-        break;
-    case KIT_BUTTON:
-    case KIT_ICON_BUTTON:
-        if (lv_obj_has_flag(o, LV_OBJ_FLAG_USER_2)) break;   /* an accent-filled primary (e.g. Queue's Play) stays orange */
-        lv_obj_set_style_radius(o, role == KIT_ICON_BUTTON ? LV_RADIUS_CIRCLE : 24, 0);
-        lv_obj_set_style_bg_color(o, role == KIT_ICON_BUTTON ? TC(CONTROL_KNOB) : TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-        br2_depth(o, 0);
-        for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {   /* icon glyphs glow orange; text stays neutral */
-            lv_obj_t *c = lv_obj_get_child(o, i);
-            if (!lv_obj_check_type(c, &lv_label_class)) continue;
-            const char *t = lv_label_get_text(c);
-            int icon = t && (uint8_t)t[0] == 0xEF;
-            lv_obj_set_style_text_color(c, icon ? TC(ACCENT_PRIMARY) : role == KIT_ICON_BUTTON ? TC(ON_CONTROL) : TC(TEXT_PRIMARY), 0);
-        }
-        lv_obj_set_style_shadow_color(o, TC(ACCENT_PRIMARY), 0);
-        lv_obj_set_style_shadow_width(o, 14, 0);
-        lv_obj_set_style_shadow_opa(o, 46, 0);
-        br2_emboss(o, 0);   /* the glow is its shadow; the light top edge gives the relief */
-        lv_obj_set_style_bg_color(o, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        break;
-    case KIT_POPUP:
-        lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(o, 28, 0);
-        lv_obj_set_style_border_color(o, TC(BORDER), 0);
-        break;
-    case KIT_TEXTAREA:
-        lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_radius(o, 24, 0);
-        lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), 0);
-        break;
-    default:
-        break;
+            lv_obj_set_style_bg_color(o, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_STATE_PRESSED);
+            br2_emboss(o, 0);
+            break;
+        case KIT_ROW_TEXT:
+            lv_obj_set_style_text_font(o, br_font(20, 0), 0);
+            lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), 0);
+            break;
+        case KIT_ROW_SUB:
+            lv_obj_set_style_text_font(o, br_font(14, 0), 0);
+            lv_obj_set_style_text_color(o, TC(TEXT_SECONDARY), 0);
+            break;
+        case KIT_TOGGLE:
+            br_style_switch(o);
+            break;
+        case KIT_SLIDER:
+        case KIT_BAR:
+            lv_obj_set_style_bg_color(o, TC(CONTROL_TRACK), LV_PART_MAIN);
+            lv_obj_set_style_radius(o, 4, LV_PART_MAIN);
+            lv_obj_set_style_bg_color(o, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
+            lv_obj_set_style_radius(o, 4, LV_PART_INDICATOR);
+            if (role == KIT_SLIDER) {
+                lv_obj_set_style_bg_color(o, TC(CONTROL_KNOB), LV_PART_KNOB);
+                lv_obj_set_style_border_color(o, TC(BORDER), LV_PART_KNOB);
+                lv_obj_set_style_border_width(o, 1, LV_PART_KNOB);
+            }
+            break;
+        case KIT_ROLLER:
+            lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), LV_PART_SELECTED);
+            lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), LV_PART_SELECTED);
+            lv_obj_set_style_text_color(o, TC(TEXT_SECONDARY), LV_PART_MAIN);
+            break;
+        case KIT_KEYBOARD:
+            lv_obj_set_style_bg_color(o, TC(CANVAS), LV_PART_MAIN);
+            lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), LV_PART_ITEMS);
+            lv_obj_set_style_bg_color(o, TC(ACCENT_PRIMARY), LV_PART_ITEMS|LV_STATE_PRESSED);
+            lv_obj_set_style_text_color(o, TC(ON_ACCENT), LV_PART_ITEMS|LV_STATE_PRESSED);
+            lv_obj_set_style_radius(o, 12, LV_PART_ITEMS);
+            break;
+        case KIT_BUTTON:
+        case KIT_ICON_BUTTON:
+            if (lv_obj_has_flag(o, LV_OBJ_FLAG_USER_2)) break;   /* an accent-filled primary (e.g. Queue's Play) stays orange */
+            lv_obj_set_style_radius(o, role == KIT_ICON_BUTTON ? LV_RADIUS_CIRCLE : 24, 0);
+            lv_obj_set_style_bg_color(o, role == KIT_ICON_BUTTON ? TC(CONTROL_KNOB) : TC(SURFACE_STRONG), 0);
+            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+            br2_depth(o, 0);
+            for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {   /* icon glyphs glow orange; text stays neutral */
+                lv_obj_t *c = lv_obj_get_child(o, i);
+                if (!lv_obj_check_type(c, &lv_label_class)) continue;
+                const char *t = lv_label_get_text(c);
+                int icon = t && (uint8_t)t[0] == 0xEF;
+                lv_obj_set_style_text_color(c, icon ? TC(ACCENT_PRIMARY) : role == KIT_ICON_BUTTON ? TC(ON_CONTROL) : TC(TEXT_PRIMARY), 0);
+            }
+            lv_obj_set_style_shadow_color(o, TC(ACCENT_PRIMARY), 0);
+            lv_obj_set_style_shadow_width(o, 14, 0);
+            lv_obj_set_style_shadow_opa(o, 46, 0);
+            br2_emboss(o, 0);   /* the glow is its shadow; the light top edge gives the relief */
+            lv_obj_set_style_bg_color(o, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+            break;
+        case KIT_POPUP:
+            lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
+            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+            lv_obj_set_style_radius(o, 28, 0);
+            lv_obj_set_style_border_color(o, TC(BORDER), 0);
+            break;
+        case KIT_TEXTAREA:
+            lv_obj_set_style_bg_color(o, TC(SURFACE_STRONG), 0);
+            lv_obj_set_style_radius(o, 24, 0);
+            lv_obj_set_style_text_color(o, TC(TEXT_PRIMARY), 0);
+            break;
+        default:
+            break;
     }
 }
 const theme_kit_t theme_kit_braun2 = {.id = "braun2", .header = br2_header, .style = br2_style, .home_build = bhome_create, .fork_np_layout = kit_fork_np_braun2};

@@ -137,8 +137,8 @@ static void rebuild(void) {
         if (q > 0) {
             char qb[48];
             snprintf(qb, sizeof qb, "%d scrobble%s queued", q, q == 1 ? "" : "s");
-                   body_label(qb, TF(UI_14), THEME_CLR_TEXT_MUTED);
-               }
+            body_label(qb, TF(UI_14), THEME_CLR_TEXT_MUTED);
+        }
         body_button("Disconnect", on_disconnect);
     }
     else if (st == LFM_AUTH_WAIT && lastfm_auth_url()[0]) {

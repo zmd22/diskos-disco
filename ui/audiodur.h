@@ -250,14 +250,14 @@ static long long ad_m4a(FILE *f, off_t fsz) {
             if (ad_be32(eh + 4) != 1) return 0;                               /* entry count */
             if (eh[0] == 1) {
                 if (ele - el < 8 + 20 || !ad_read_at(f, el + 8, en, 20)) return 0;
-                            seg = ((unsigned long long)ad_be32(en) << 32) | ad_be32(en + 4);
-                            if (ad_be32(en + 8) == 0xffffffffu && ad_be32(en + 12) == 0xffffffffu) return 0;
-                        }   /* empty edit */
+                seg = ((unsigned long long)ad_be32(en) << 32) | ad_be32(en + 4);
+                if (ad_be32(en + 8) == 0xffffffffu && ad_be32(en + 12) == 0xffffffffu) return 0;
+            }   /* empty edit */
             else if (eh[0] == 0) {
                 if (ele - el < 8 + 12 || !ad_read_at(f, el + 8, en, 12)) return 0;
-                                 seg = ad_be32(en);
-                                 if (ad_be32(en + 4) == 0xffffffffu) return 0;
-                             }
+                seg = ad_be32(en);
+                if (ad_be32(en + 4) == 0xffffffffu) return 0;
+            }
             else return 0;
             if (ad_mp4_find(f, mv, mve, "mvhd", &mh, &mhe) != 1 || !ad_mp4_ts(f, mh, mhe, &mts, &mdur) || seg == 0) return 0;
             (void)mdur;

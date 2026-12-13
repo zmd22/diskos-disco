@@ -123,8 +123,8 @@ static int header_align(lv_obj_t *back, lv_obj_t *title) {
     if (th_simple()) {
         lv_obj_set_style_border_width(back, 0, 0);
         lv_obj_set_style_bg_opa(back, LV_OPA_TRANSP, 0);
-                     lv_obj_set_style_shadow_width(back, 0, 0);
-                 }
+        lv_obj_set_style_shadow_width(back, 0, 0);
+    }
     lv_obj_t *icon = lv_obj_get_child_count(back) ? lv_obj_get_child(back, 0) : back;
     lv_obj_update_layout(back);
     lv_area_t g;
@@ -132,11 +132,11 @@ static int header_align(lv_obj_t *back, lv_obj_t *title) {
     {
         lv_area_t ra;
         lv_obj_get_coords(lv_obj_get_parent(back), &ra);   /* relative to its screen, even mid-slide */
-      g.x1 -= ra.x1;
-      g.x2 -= ra.x1;
-      g.y1 -= ra.y1;
-      g.y2 -= ra.y1;
-  }
+        g.x1 -= ra.x1;
+        g.x2 -= ra.x1;
+        g.y1 -= ra.y1;
+        g.y2 -= ra.y1;
+    }
     lv_point_t gs;
     lv_text_get_size(&gs, lv_label_get_text(icon), lv_obj_get_style_text_font(icon, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     int gx1 = (g.x1 + g.x2) / 2 - gs.x / 2, gx2 = gx1 + gs.x;  /* the glyph itself, not its label box */
@@ -427,15 +427,6 @@ static void sel_exit(void);           /* stop picking several items (multi-selec
 /* g_mp is declared with the category header, whose title follows selection. */
 static void az_show(int on);
 static void focus_scroll_begin(lv_event_t *);
-/* album order: disc, then track number (untagged tracks after tagged ones), then title */
-static int track_cmp(const void *pa, const void *pb) {
-    const mdb_song_t *a = *(const mdb_song_t *const *)pa, *b = *(const mdb_song_t *const *)pb;
-    int da = a->disc > 0 ? a->disc : 1, db = b->disc > 0 ? b->disc : 1;
-    if (da != db) return da < db ? -1 : 1;
-    int ta = a->track > 0 ? a->track : 1 << 30, tb = b->track > 0 ? b->track : 1 << 30;
-    if (ta != tb) return ta < tb ? -1 : 1;
-    return strcasecmp(a->title, b->title);
-}
 
 static char first_letter(const char *s) {
     while (*s == ' ') s++;
@@ -585,29 +576,29 @@ static void curve_rows(void) {
         if (curvelist_disco_geom(mode, a.y1, a.y2, ROW_W_FULL, &w, &shift)) {
             lean_free_edge(a.y1, a.y2, &w, &shift);
         } else {
-        int dy = abs((a.y1 + a.y2) / 2 - 180) + ROW_H / 2;          /* the row's far edge sets the limit */
-        int half = dy < 176 ? curvelist_circle_half(180, dy) - 8 : 0;
-        w = 2 * half;
-        if (w > ROW_W_FULL) w = ROW_W_FULL;
-        if (w < 186) w = 186;
-        shift = 0;
-        int L = disco_clear_left(a.y1, a.y2);
-        {
-            int R = disco_clear_right(a.y1, a.y2);                              /* Disco: clear of the closed sliver */
-          if (R && 180 + w / 2 > R) {
-              int lft = 180 - w / 2;
-              w = R - lft;
-              shift = (lft + R) / 2 - 180;
-          }
-      }
-        if (th_disco_family()) lean_free_edge(a.y1, a.y2, &w, &shift);
-        if (L && 180 - w / 2 < L) {
-            int right = 180 + w / 2;
-            int nw = right - L;
-            if (nw < 120) nw = 120;
-            shift = L + nw / 2 - 180;
-            w = nw;
-        }   /* Disco: start right of the picker (never narrower than 120) */
+            int dy = abs((a.y1 + a.y2) / 2 - 180) + ROW_H / 2;          /* the row's far edge sets the limit */
+            int half = dy < 176 ? curvelist_circle_half(180, dy) - 8 : 0;
+            w = 2 * half;
+            if (w > ROW_W_FULL) w = ROW_W_FULL;
+            if (w < 186) w = 186;
+            shift = 0;
+            int L = disco_clear_left(a.y1, a.y2);
+            {
+                int R = disco_clear_right(a.y1, a.y2);                              /* Disco: clear of the closed sliver */
+                if (R && 180 + w / 2 > R) {
+                    int lft = 180 - w / 2;
+                    w = R - lft;
+                    shift = (lft + R) / 2 - 180;
+                }
+            }
+            if (th_disco_family()) lean_free_edge(a.y1, a.y2, &w, &shift);
+            if (L && 180 - w / 2 < L) {
+                int right = 180 + w / 2;
+                int nw = right - L;
+                if (nw < 120) nw = 120;
+                shift = L + nw / 2 - 180;
+                w = nw;
+            }   /* Disco: start right of the picker (never narrower than 120) */
         }
         intptr_t key = ((intptr_t)w << 16 | (unsigned)(shift + 32768)) + 1; /* exact width and translation */
         if ((intptr_t)lv_obj_get_user_data(r) == key) continue;
@@ -743,9 +734,9 @@ static void row_two(lv_obj_t *r, const char *top, const char *sub, const char *r
     if (right && right[0]) {
         lv_point_t sz;
         lv_text_get_size(&sz, right, TF(UI_18), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-                           tw = 256 - 12 - sz.x - 8;
-                           if (tw > 230) tw = 230;
-                       }
+        tw = 256 - 12 - sz.x - 8;
+        if (tw > 230) tw = 230;
+    }
     lv_obj_t *t = lv_label_create(r);
     lv_label_set_text(t, top);
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
@@ -1430,7 +1421,7 @@ static void add_row(int i) {
                 snprintf(num, sizeof num, "%d %s", g_buf[i]->track, g_buf[i]->title[0] ? g_buf[i]->title : "Untitled");
                 row_two(r, num, g_buf[i]->artist, dur);
             } else
-            row_two(r, g_buf[i]->title[0] ? g_buf[i]->title : "Untitled", g_buf[i]->artist, dur);
+                row_two(r, g_buf[i]->title[0] ? g_buf[i]->title : "Untitled", g_buf[i]->artist, dur);
             break;
         case VIEW_ALBUMS: {
             ui_on(r, group_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)i, "library.group", UI_CORE);
@@ -1896,8 +1887,8 @@ static void hdr_btn(lv_obj_t *row, int x, const char *txt, lv_event_cb_t cb) {
         lv_obj_set_style_shadow_color(b, TC(ACCENT_PRIMARY), 0);
         lv_obj_set_style_shadow_width(b, 14, 0);
         lv_obj_set_style_shadow_opa(b, 46, 0);
-                     lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
-                 }   /* the theme's soft orange glow */
+        lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
+    }   /* the theme's soft orange glow */
 }
 /* Album detail header: the album cover on top (from the art cache) with the artist beneath it, shown
  * above the Play All / Shuffle row for an album drill - from EITHER the list view or the cover flow. */
@@ -2245,10 +2236,10 @@ static void zrow_two(lv_obj_t *r, const char *top, const char *sub, const char *
     if (rw) {
         lv_obj_t *l = lv_label_create(r);
         lv_label_set_text(l, right);
-            lv_obj_set_style_text_font(l, fs, 0);
-            lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
-            lv_obj_align(l, LV_ALIGN_RIGHT_MID, 0, 0);
-        }
+        lv_obj_set_style_text_font(l, fs, 0);
+        lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
+        lv_obj_align(l, LV_ALIGN_RIGHT_MID, 0, 0);
+    }
     ui_library_row(r);
 }
 /* every list row starts on the bezel curve (Figma: x = the circle's edge at the row + 40) and stops short of the
@@ -2453,7 +2444,7 @@ static void ztrack_row(lv_obj_t *r, int i) {
     const mdb_song_t *so = g_buf[i];
     int now = so->id == g_znow_id;
     const lv_font_t *ft = zlist_font(2), *fs = zlist_font(1);
-    char num[8], dur[12];
+    char num[12], dur[12];
     snprintf(num, sizeof num, "%d", so->track > 0 ? so->track : i + 1);
     fmt_dur(dur, sizeof dur, so->dur_ms);
     zlabel(r, so->title[0] ? so->title : "Untitled", ft, now ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 24, (ROW_H - lv_font_get_line_height(ft)) / 2, 50);
@@ -2572,13 +2563,13 @@ static void zadd_row(lv_obj_t *r, int i) {
             {
                 lv_obj_t *hl = lv_label_create(r);
                 lv_label_set_text(hl, TH_IC_HEART);     /* Figma 27: a small magenta heart */
-              lv_obj_set_style_text_font(hl, &font_theme_20, 0);
-              lv_obj_set_style_text_color(hl, TC(ACCENT_PRIMARY), 0);
-              lv_obj_set_style_transform_pivot_x(hl, LV_PCT(50), 0);
-              lv_obj_set_style_transform_pivot_y(hl, LV_PCT(50), 0);
-              lv_obj_set_style_transform_scale(hl, 128, 0);
-              lv_obj_align(hl, LV_ALIGN_RIGHT_MID, -2, 0);
-          }
+                lv_obj_set_style_text_font(hl, &font_theme_20, 0);
+                lv_obj_set_style_text_color(hl, TC(ACCENT_PRIMARY), 0);
+                lv_obj_set_style_transform_pivot_x(hl, LV_PCT(50), 0);
+                lv_obj_set_style_transform_pivot_y(hl, LV_PCT(50), 0);
+                lv_obj_set_style_transform_scale(hl, 128, 0);
+                lv_obj_align(hl, LV_ALIGN_RIGHT_MID, -2, 0);
+            }
             return;
         case VIEW_MOSTPLAYED:
         case VIEW_RECENT:
@@ -3115,7 +3106,7 @@ static void library_reload_inner(void) {
         zlib_layout();
         zlib_title((g_view == VIEW_GROUP && g_scope_lvl == 2 && g_drill_kind != 1) ? g_scope_album
                                              : (g_view == VIEW_GROUP || g_view == VIEW_ARTIST_ALBUMS) ? ttl : g_view == VIEW_RECENT ? "history" : zlow(tr(ttl)));
-                                         }
+    }
     else if (g_title) {
         lv_label_set_text(g_title, ttl);
         library_title_refit(g_title, ttl);
@@ -3224,13 +3215,13 @@ static void library_reload_inner(void) {
                 zlinks(L, C, A, 3);
             }
         } else {
-        if (is_album && curvelist_wheel()) {   /* Wheel: one compact first row - cover with Play and Shuffle beside it */
-            add_album_wheel_header(g_scope_lvl == 2 && g_drill_kind != 1 ? g_scope_album : g_drill, n > 0 ? g_buf[0]->artist : NULL);
-        } else {
-        if (is_album) add_album_cover_header(g_scope_lvl == 2 && g_drill_kind != 1 ? g_scope_album : g_drill, n > 0 ? g_buf[0]->artist : NULL);  /* album drill: cover on top */
-        add_play_header(is_album);                                       /* centre the pair under the album cover */
-        if (g_view == VIEW_GROUP) add_plist_row(is_album);                  /* album / artist / genre: add these songs to a playlist */
-        }
+            if (is_album && curvelist_wheel()) {   /* Wheel: one compact first row - cover with Play and Shuffle beside it */
+                add_album_wheel_header(g_scope_lvl == 2 && g_drill_kind != 1 ? g_scope_album : g_drill, n > 0 ? g_buf[0]->artist : NULL);
+            } else {
+                if (is_album) add_album_cover_header(g_scope_lvl == 2 && g_drill_kind != 1 ? g_scope_album : g_drill, n > 0 ? g_buf[0]->artist : NULL);  /* album drill: cover on top */
+                add_play_header(is_album);                                       /* centre the pair under the album cover */
+                if (g_view == VIEW_GROUP) add_plist_row(is_album);                  /* album / artist / genre: add these songs to a playlist */
+            }
         }
         for (int i = 0; i < n; i++) g_first[i] = first_letter(g_buf[i]->title);
         g_count = n;
@@ -3252,9 +3243,9 @@ static void library_reload_inner(void) {
             fill_start((n+2)/3);
             az_show(1);
         } else {
-        g_count = n;
-        fill_start(n);
-        az_show(1);
+            g_count = n;
+            fill_start(n);
+            az_show(1);
         }
     } else if (g_view == VIEW_ARTIST_ALBUMS) {
         lib_ensure_group_cap(512);
@@ -3281,13 +3272,13 @@ static void library_reload_inner(void) {
         if (th_zune()) {
             g_zac = malloc((size_t)n * sizeof *g_zac);
             g_zsc = malloc((size_t)n * sizeof *g_zsc);
-                       if (g_zac && g_zsc) for (int i = 0; i < n; i++) g_zac[i] = g_zsc[i] = -1;
-                       else {
-                           free(g_zac);
-                           free(g_zsc);
-                           g_zac = g_zsc = NULL;
-                       }
-                   }
+            if (g_zac && g_zsc) for (int i = 0; i < n; i++) g_zac[i] = g_zsc[i] = -1;
+            else {
+                free(g_zac);
+                free(g_zsc);
+                g_zac = g_zsc = NULL;
+            }
+        }
         for (int i = 0; i < n; i++) g_first[i] = first_letter(g_gnames[i]);
         g_count = n;
         fill_start(n);
@@ -3317,15 +3308,15 @@ static void library_reload_inner(void) {
         }
         if (th_zune()) {
             static const char *const L[] = { "play", "shuffle" }, *const A[] = { "library.play_all", "library.shuffle" };
-                       static const lv_event_cb_t C[] = { play_all_cb, shuffle_all_cb };
-                       zlinks(L, C, A, 2);
-                       lv_obj_t *hr = lv_obj_get_child(g_list, -1), *c = lv_label_create(hr);   /* Figma 27: "38 songs" after them */
-                       char b[24];
-                       snprintf(b, sizeof b, "%d song%s", n, n == 1 ? "" : "s");
-                       lv_label_set_text(c, b);
-                       lv_obj_set_style_text_font(c, zune_font(&font_zune_regular_13), 0);
-                       lv_obj_set_style_text_color(c, TC(TEXT_MUTED), 0);
-                   }
+            static const lv_event_cb_t C[] = { play_all_cb, shuffle_all_cb };
+            zlinks(L, C, A, 2);
+            lv_obj_t *hr = lv_obj_get_child(g_list, -1), *c = lv_label_create(hr);   /* Figma 27: "38 songs" after them */
+            char b[24];
+            snprintf(b, sizeof b, "%d song%s", n, n == 1 ? "" : "s");
+            lv_label_set_text(c, b);
+            lv_obj_set_style_text_font(c, zune_font(&font_zune_regular_13), 0);
+            lv_obj_set_style_text_color(c, TC(TEXT_MUTED), 0);
+        }
         else add_play_header(0);
         for (int i = 0; i < n; i++) g_first[i] = first_letter(g_favs[i].title);
         g_count = n;
@@ -3348,9 +3339,9 @@ static void library_reload_inner(void) {
         }
         if (th_zune() && g_view == VIEW_RECENT) {
             static const char *const L[] = { "most played" }, *const A[] = { "library.mostplayed" };
-                                              static const lv_event_cb_t C[] = { zmost_cb };
-                                              zlinks(L, C, A, 1);
-                                          }
+            static const lv_event_cb_t C[] = { zmost_cb };
+            zlinks(L, C, A, 1);
+        }
         g_count = n;
         fill_start(n);   /* ordered by plays / recency -> no Play-All header, no A-Z */
     } else { /* VIEW_PLAYLISTS */
@@ -3372,7 +3363,7 @@ static void library_reload_inner(void) {
         ui_on(nr, pl_new_cb, LV_EVENT_CLICKED, NULL, "library.pl_new", UI_CORE);
         if (th_zune()) zplaylist_new_row(nr);
         else
-        row_two(nr, tr_sym(LV_SYMBOL_PLUS, "New Playlist"), NULL, NULL);
+            row_two(nr, tr_sym(LV_SYMBOL_PLUS, "New Playlist"), NULL, NULL);
         theme_list_row(nr);
         for (int i = 0; i < n; i++) {
             lv_obj_t *r = base_row();

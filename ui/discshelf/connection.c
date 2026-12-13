@@ -207,6 +207,6 @@ int ds_settings_save(const char *path, const ds_settings_t *c, char *err, size_t
     pthread_mutex_unlock(&secrets_mu);
     snprintf(err, cap, "%s", durable ? "Server settings saved" : "Saved; folder sync failed");
     return 1;
-fail:snprintf(err, cap, "Cannot save; previous settings kept");
-return 0;
+    fail:snprintf(err, cap, "Cannot save; previous settings kept");
+    return 0;
 }

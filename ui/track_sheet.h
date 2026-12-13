@@ -31,9 +31,9 @@ static void track_sheet_build(lv_obj_t *root, const char *title, const char *art
     int up = library_lift();                       /* header and contents in line with the Library's */
     {
         uint32_t n0 = lv_obj_get_child_count(root);
-     lv_obj_t *ht = th_null() ? kit_default_header(root, "Track", back) : ui_header_cb(root, "Track", back);
-     library_header_lift(root, n0, ht);
- }
+        lv_obj_t *ht = th_null() ? kit_default_header(root, "Track", back) : ui_header_cb(root, "Track", back);
+        library_header_lift(root, n0, ht);
+    }
     lv_obj_t *tile = lv_obj_create(root);
     lv_obj_remove_style_all(tile);
     kit_keep(tile);
@@ -80,8 +80,8 @@ static void track_sheet_build(lv_obj_t *root, const char *title, const char *art
         track_sheet_text(row, icons[k], 11, 12, 27, k == 0 ? &font_theme_20 : TF(UI_18), TC(ACCENT_PRIMARY));
         {
             const lv_font_t *rf = track_sheet_row_font();
-         track_sheet_text(row, names[k], 43, (43-lv_font_get_line_height(rf))/2, 187, rf, TC(TEXT_PRIMARY));
-     }
+            track_sheet_text(row, names[k], 43, (43-lv_font_get_line_height(rf))/2, 187, rf, TC(TEXT_PRIMARY));
+        }
     }
     track_sheet_text(root, LV_SYMBOL_DOWN, 165, up ? 326 : 318, 30, TF(UI_16), TC(ACCENT_PRIMARY));
     lv_obj_update_layout(list);

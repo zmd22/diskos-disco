@@ -63,9 +63,9 @@ const lv_font_t *br_font(int size, int bold) {
     }
     if (bold) {
         if (size >= 22) return &f[5];
-              if (size >= 18) return &f[4];
-              return &f[3];
-          }
+        if (size >= 18) return &f[4];
+        return &f[3];
+    }
     if (size >= 20) {
         static lv_font_t m20;
         static int i20;
@@ -190,9 +190,9 @@ void br_face(lv_obj_t *root) {
         lv_obj_t *im = lv_image_create(root);
         lv_image_set_src(im, g);
         lv_obj_set_pos(im, 0, 0);
-           lv_obj_clear_flag(im, LV_OBJ_FLAG_CLICKABLE);
-           lv_obj_move_to_index(im, 0);
-       }
+        lv_obj_clear_flag(im, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_move_to_index(im, 0);
+    }
 }
 lv_obj_t *br_segment(lv_obj_t *root, int y) {
     lv_obj_t *s = lv_obj_create(root);
@@ -403,8 +403,8 @@ void br_weather_text(lv_obj_t *label, const char *s) {
         if ((s[i] == 'C' || s[i] == 'F') && n > 1 && (unsigned char)o[n-1] == 0xB0) continue;
         if (s[i] == ' ') {
             o[n] = 0;                                   /* stop before the condition, one space or two (o was not terminated yet) */
-                         if (n > 3 && strchr(o, 0xB0)) break;
-                     }
+            if (n > 3 && strchr(o, 0xB0)) break;
+        }
         o[n++] = s[i];
     }
     while (n > 0 && o[n-1] == ' ') n--;

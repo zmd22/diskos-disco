@@ -312,9 +312,9 @@ static int lrc_parse_words(const char *src, lrc_line_t *lines, int maxl, char *t
     return n;
 }
 
-/* Legacy line/plain API: callers that do not request words have unchanged text
+/* Line/plain API (used by tests/lyrics_word_test.py): callers that do not request words have unchanged text
  * and timestamp behavior, with zero word_count on every line. */
-static int lrc_parse(const char *src, lrc_line_t *lines, int maxl, char *text, int tcap,
+__attribute__((unused)) static int lrc_parse(const char *src, lrc_line_t *lines, int maxl, char *text, int tcap,
                      char *plain, int pcap, int *synced) {
     return lrc_parse_words(src, lines, maxl, text, tcap, plain, pcap, synced, NULL, 0, NULL);
 }

@@ -67,7 +67,7 @@ static void pick(int i) {
             }
             else ui_toast_icon(LV_SYMBOL_LIST, ui_current_accent(), r > 0 ? "Added to the queue" : r < 0 ? "The queue is full" : "Can't queue that");
         }
-        break;
+            break;
         case A_LYRICS:
             if (is_current(g_path)) lyrics_open();
             else ui_toast("Lyrics show for the song that's playing");
@@ -90,19 +90,19 @@ static void pick(int i) {
             }
             ui_toast(on ? "Added to Favourites" : "Removed from Favourites");
         }
-        break;
+            break;
         case A_ALBUM:
             if (g_have_song && g_song.album[0]) {
                 library_open_album(g_song.album);
                 screen_show(SCR_LIBRARY);
-        } else ui_toast("No album tag");
-        break;
+            } else ui_toast("No album tag");
+            break;
         case A_ARTIST:
             if (g_have_song && g_song.artist[0]) {
                 library_open_artist(g_song.artist);
                 screen_show(SCR_LIBRARY);
-        } else ui_toast("No artist tag");
-        break;
+            } else ui_toast("No artist tag");
+            break;
         case A_INFO: {
             track_state_t st;
             memset(&st, 0, sizeof st);
@@ -118,13 +118,13 @@ static void pick(int i) {
             if (g_have_song) {
                 snprintf(st.title, sizeof st.title, "%s", g_song.title);
                 snprintf(st.artist, sizeof st.artist, "%s", g_song.artist);
-                             snprintf(st.album, sizeof st.album, "%s", g_song.album);
-                             st.duration_ms = g_song.dur_ms;
-                         }
+                snprintf(st.album, sizeof st.album, "%s", g_song.album);
+                st.duration_ms = g_song.dur_ms;
+            }
             else snprintf(st.title, sizeof st.title, "%.150s", g_name);
             songinfo_show_song(&st);
         }
-        break;
+            break;
         case A_TAGS:
             if (g_gcol[0]) {
                 if (!strcmp(g_gcol, "ALBUM")) tagfix_album(g_gval);
@@ -316,9 +316,9 @@ static void open_menu(const char *title, const int *acts, int n) {
         void disco_vec_icon(lv_obj_t *, const char *, int);   /* album: a record; artist: a microphone */
         for (int i = 0; i < g_nact; i++) {
             if (g_act[i] == A_ALBUM) disco_vec_icon(g_orb.icon[i], "@vinyl", 24);
-                                         if (g_act[i] == A_ARTIST) disco_vec_icon(g_orb.icon[i], "@mic", 24);
-                                     }
-                                 }
+            if (g_act[i] == A_ARTIST) disco_vec_icon(g_orb.icon[i], "@mic", 24);
+        }
+    }
     if (g_fav) for (int i = 0; i < g_nact; i++) if (g_act[i] == A_FAV) orbit_set_on(&g_orb, i, 1, ui_current_accent());
     if (screen_current() == SCR_LIBRARY) onboarding_discovered(HINT_LIBRARY);
     disco_menu_glass(&g_orb, g_ov);                                   /* Disco: glass over the cover backdrop */

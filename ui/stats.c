@@ -20,6 +20,7 @@
 #include "curvelist.h"
 #include "art.h"
 #include "sqlite3.h"
+#include "textutil.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>
@@ -696,7 +697,7 @@ static void two_lines(lv_obj_t *r, int x, int w, const char *top, const char *su
     if (two) lv_obj_add_flag(text(r, sub, x, y + h1, w, fs, TC(TEXT_LYRICS), LV_TEXT_ALIGN_LEFT), LV_OBJ_FLAG_USER_2);
 }
 static void rank(lv_obj_t *r, int n) {
-    char t[8];
+    char t[12];
     snprintf(t, sizeof t, "%d", n);
     const lv_font_t *f = TF(UI_24);
     int lh = lv_font_get_line_height(f);
@@ -822,16 +823,6 @@ static lv_obj_t *strip(lv_obj_t *p, int y, int h, int which) {
     lv_obj_add_event_cb(s, strip_cb, LV_EVENT_RELEASED, (void *)(intptr_t)which);
     return s;
 }
-/* a label on the top arc: centred at `deg` from 12 o'clock (clockwise +), turned along the rim */
-static void arc_label(lv_obj_t *p, const char *s, int deg, int rad, const lv_font_t *f, lv_color_t c) {
-    int w = 96, h = lv_font_get_line_height(f);
-    float a = (float)deg * 3.14159265f / 180.0f;
-    int cx = 180 + (int)lroundf(sinf(a) * rad), cy = 180 - (int)lroundf(cosf(a) * rad);
-    lv_obj_t *l = text(p, s, cx - w / 2, cy - h / 2, w, f, c, LV_TEXT_ALIGN_CENTER);
-    lv_obj_set_style_transform_pivot_x(l, w / 2, 0);
-    lv_obj_set_style_transform_pivot_y(l, h / 2, 0);
-    if (deg) lv_obj_set_style_transform_rotation(l, deg * 10, 0);
-}
 
 /* ================================ the overview ================================ */
 static void build_overview(void) {
@@ -847,10 +838,10 @@ static void build_overview(void) {
     static const char *const P[3] = { "Week", "Month", "Year" };
     {
         lv_obj_t *pill = box(b, 72, 44, 216, 34, 17, TC(SURFACE), LV_OPA_COVER);
-      box(pill, (g_ptype - P_WEEK) * 72 + 2, 2, 68, 30, 15, TC(ACCENT_PRIMARY), LV_OPA_COVER);
-      for (int i = 0; i < 3; i++)
-          text(pill, P[i], i * 72, (34 - lv_font_get_line_height(th_simple() ? TF(UI_18) : TF(UI_16))) / 2, 72, th_simple() ? TF(UI_18) : TF(UI_16), i == g_ptype - P_WEEK ? TC(ON_ACCENT) : TC(TEXT_SECONDARY), LV_TEXT_ALIGN_CENTER);
-      }
+        box(pill, (g_ptype - P_WEEK) * 72 + 2, 2, 68, 30, 15, TC(ACCENT_PRIMARY), LV_OPA_COVER);
+        for (int i = 0; i < 3; i++)
+            text(pill, P[i], i * 72, (34 - lv_font_get_line_height(th_simple() ? TF(UI_18) : TF(UI_16))) / 2, 72, th_simple() ? TF(UI_18) : TF(UI_16), i == g_ptype - P_WEEK ? TC(ON_ACCENT) : TC(TEXT_SECONDARY), LV_TEXT_ALIGN_CENTER);
+    }
     strip(b, 40, 42, 0);                                                         /* on top: tap or drag it */
     /* the period, bigger, with < > to step back and forward */
     lv_obj_t *s1 = strip(b, 90, 44, 1);
@@ -861,13 +852,13 @@ static void build_overview(void) {
         long long a0, z0;
         struct tm f0;
         period_range(g_ptype, g_poff, &a0, &z0, &f0);
-      int can[2] = { g_first_at && g_first_at < a0, g_poff < 0 }, ah = lv_font_get_line_height(TF(UI_22));
-      text(s1, LV_SYMBOL_LEFT, 44, (44 - ah) / 2, 36, TF(UI_22), can[0] ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED), LV_TEXT_ALIGN_CENTER);
-      text(s1, LV_SYMBOL_RIGHT, 280, (44 - ah) / 2, 36, TF(UI_22), can[1] ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED), LV_TEXT_ALIGN_CENTER);
-  }
+        int can[2] = { g_first_at && g_first_at < a0, g_poff < 0 }, ah = lv_font_get_line_height(TF(UI_22));
+        text(s1, LV_SYMBOL_LEFT, 44, (44 - ah) / 2, 36, TF(UI_22), can[0] ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED), LV_TEXT_ALIGN_CENTER);
+        text(s1, LV_SYMBOL_RIGHT, 280, (44 - ah) / 2, 36, TF(UI_22), can[1] ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED), LV_TEXT_ALIGN_CENTER);
+    }
     /* the time, on one line across the widest part: big figures, bigger units, then "of music" ("2h 40m of music") */
     long long m = g_s.ms / 60000;
-    char n1[16], n2[16];
+    char n1[24], n2[24];
     const char *u1, *u2 = NULL;
     if (m >= 60) {
         snprintf(n1, sizeof n1, "%lld", m / 60);
@@ -928,13 +919,13 @@ static void build_overview(void) {
         text(b, cap[i], 42 + i * 92, y + lv_font_get_line_height(TF(UI_32)), 92, TF(UI_16), TC(TEXT_SECONDARY), LV_TEXT_ALIGN_CENTER);
         if (i) {
             for (int hlf = 0; hlf < 2; hlf++) {                                 /* two halves: clear -> line -> clear */
-            lv_obj_t *ln = box(b, 42 + i * 92 - 1, y + 2 + hlf * 28, 2, 28, 0, TC(TEXT_SECONDARY), LV_OPA_COVER);
-            lv_obj_set_style_bg_grad_color(ln, TC(TEXT_SECONDARY), 0);
-            lv_obj_set_style_bg_grad_dir(ln, LV_GRAD_DIR_VER, 0);
-            lv_obj_set_style_bg_main_opa(ln, hlf ? 150 : 0, 0);
-            lv_obj_set_style_bg_grad_opa(ln, hlf ? 0 : 150, 0);
+                lv_obj_t *ln = box(b, 42 + i * 92 - 1, y + 2 + hlf * 28, 2, 28, 0, TC(TEXT_SECONDARY), LV_OPA_COVER);
+                lv_obj_set_style_bg_grad_color(ln, TC(TEXT_SECONDARY), 0);
+                lv_obj_set_style_bg_grad_dir(ln, LV_GRAD_DIR_VER, 0);
+                lv_obj_set_style_bg_main_opa(ln, hlf ? 150 : 0, 0);
+                lv_obj_set_style_bg_grad_opa(ln, hlf ? 0 : 150, 0);
+            }
         }
-    }
     }
     y += lv_font_get_line_height(TF(UI_32)) + lv_font_get_line_height(TF(UI_16)) + 8;
     const char *fav = "Your favourites";
@@ -987,7 +978,7 @@ static void hero(int k) {
     char d[24], line[96];
     fmt_dur(top->ms, d, sizeof d);
     if (k == K_ART) snprintf(line, sizeof line, "%d %s in %s", top->plays, top->plays == 1 ? "play" : "plays", d);
-    else snprintf(line, sizeof line, "%s  \xC2\xB7  %d %s", top->sub[0] ? top->sub : d, top->plays, top->plays == 1 ? "play" : "plays");
+    else text_format(line, sizeof line, "%s  \xC2\xB7  %d %s", top->sub[0] ? top->sub : d, top->plays, top->plays == 1 ? "play" : "plays");
     centre(h, line, 156, 280, ui_font_cjk(18), TC(TEXT_SECONDARY));
 }
 static void build_section(int k) {
@@ -1131,7 +1122,7 @@ static void wrap_open(int k) {
     if (k == K_ART) np = artist_covers(it[0].name, paths, albs);
     else for (; np < 3 && np < n; np++) {
         snprintf(paths[np], 256, "%s", it[np].path);
-        snprintf(albs[np], 128, "%s", k == K_ALB ? it[np].name : "");
+        text_copy(albs[np], 128, k == K_ALB ? it[np].name : "");
     }
     if (!np) {
         snprintf(paths[0], 256, "%s", it[0].path);
@@ -1158,13 +1149,13 @@ static void wrap_open(int k) {
         lv_obj_set_style_shadow_opa(pc, LV_OPA_60, 0);
     }
     char cap[64];
-    snprintf(cap, sizeof cap, "%s, %s", k == K_ART ? "YOUR TOP ARTIST" : k == K_ALB ? "YOUR TOP ALBUM" : "YOUR SONG", per);
+    text_format(cap, sizeof cap, "%s, %s", k == K_ART ? "YOUR TOP ARTIST" : k == K_ALB ? "YOUR TOP ALBUM" : "YOUR SONG", per);
     centre(p1, cap, 30, 230, TF(UI_12), TC(ACCENT_PRIMARY));
     centre(p1, it[0].name, 254, 280, ui_font_cjk(28), TC(TEXT_PRIMARY));
     char d[24], line[96];
     fmt_dur(it[0].ms, d, sizeof d);
     if (k == K_ART) snprintf(line, sizeof line, "%s  \xC2\xB7  %d %s", d, it[0].plays, it[0].plays == 1 ? "play" : "plays");
-    else snprintf(line, sizeof line, "%s  \xC2\xB7  %d %s", it[0].sub, it[0].plays, it[0].plays == 1 ? "play" : "plays");
+    else text_format(line, sizeof line, "%s  \xC2\xB7  %d %s", it[0].sub, it[0].plays, it[0].plays == 1 ? "play" : "plays");
     centre(p1, line, 292, 250, ui_font_cjk(16), TC(TEXT_SECONDARY));
     char more[48];
     snprintf(more, sizeof more, LV_SYMBOL_DOWN "  Your top %d", n < 5 ? n : 5);
@@ -1180,7 +1171,7 @@ static void wrap_open(int k) {
         int y = y0 + i * 56;
         const lv_font_t *fn = ui_font_cjk(i ? 20 : 24);
         char nm[160];
-        snprintf(nm, sizeof nm, "%s", it[i].name);
+        text_copy(nm, sizeof nm, it[i].name);
         int nw = text_w(nm, fn);
         if (nw > 220) nw = 220;
         int dx = 180 - (nw + 22) / 2;
@@ -1243,14 +1234,14 @@ static void build_highlights(void) {
         time_t t = (time_t)((g_s.best_day - 2440587.5) * 86400.0) + 43200;
         struct tm tm;
         localtime_r(&t, &tm);
-      static const char *const WD[7] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
-      static const char *const MO[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-      fmt_dur_short(g_s.best_day_ms, d, sizeof d);
-      snprintf(v[1], 32, "%s", d);
-      static char cb[48];
-      snprintf(cb, sizeof cb, "on %s, %d %s", WD[tm.tm_wday], tm.tm_mday, MO[tm.tm_mon]);
-      cap[1] = cb;
-  }
+        static const char *const WD[7] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+        static const char *const MO[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+        fmt_dur_short(g_s.best_day_ms, d, sizeof d);
+        snprintf(v[1], 32, "%s", d);
+        static char cb[48];
+        snprintf(cb, sizeof cb, "on %s, %d %s", WD[tm.tm_wday], tm.tm_mday, MO[tm.tm_mon]);
+        cap[1] = cb;
+    }
     fmt_dur_short(g_s.ms / g_s.days, d, sizeof d);
     snprintf(v[2], 32, "%s", d);
     cap[2] = "a day you listen";

@@ -138,23 +138,23 @@ static void sphere_icon(lv_obj_t *label, int size) {                /* SongSpher
             lv_obj_center(o);
             lv_obj_set_style_border_width(o, size >= 24 ? 2 : 1, 0);
             lv_obj_set_style_border_color(o, color, 0);
-                    lv_obj_set_style_bg_color(o, color, 0);
-                    lv_obj_set_style_bg_opa(o, LV_OPA_20, 0);
-                }
+            lv_obj_set_style_bg_color(o, color, 0);
+            lv_obj_set_style_bg_opa(o, LV_OPA_20, 0);
+        }
         else {
             int d = i == 1 ? size * 3 / 8 : size / 6;
             if (d < 3) d = 3;
             lv_obj_set_size(o, d, d);
-               lv_obj_align(o, LV_ALIGN_CENTER, size / 6, -size / 6);
-               if (i == 1) {
-                   lv_obj_set_style_border_width(o, size >= 24 ? 2 : 1, 0);
-                   lv_obj_set_style_border_color(o, color, 0);
-               }
-               else {
-                   lv_obj_set_style_bg_color(o, color, 0);
-                   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-               }
-           }
+            lv_obj_align(o, LV_ALIGN_CENTER, size / 6, -size / 6);
+            if (i == 1) {
+                lv_obj_set_style_border_width(o, size >= 24 ? 2 : 1, 0);
+                lv_obj_set_style_border_color(o, color, 0);
+            }
+            else {
+                lv_obj_set_style_bg_color(o, color, 0);
+                lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+            }
+        }
     }
 }
 /* A jewel case with a visible spine and CD: shared by Apps and navigation. */
@@ -211,13 +211,13 @@ static void mic_icon(lv_obj_t *label, int size) {
         lv_obj_t *o = lv_obj_get_child(label, i);
         if (!o) {
             o = i == 1 ? lv_arc_create(label) : lv_obj_create(label);
-                if (i == 1) {
-                    lv_obj_remove_style(o, NULL, LV_PART_KNOB);
-                    lv_obj_remove_style(o, NULL, LV_PART_MAIN);
-                }
-                else lv_obj_remove_style_all(o);
-                lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+            if (i == 1) {
+                lv_obj_remove_style(o, NULL, LV_PART_KNOB);
+                lv_obj_remove_style(o, NULL, LV_PART_MAIN);
             }
+            else lv_obj_remove_style_all(o);
+            lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        }
         if (i == 0) {   /* the head: filled capsule */
             lv_obj_set_size(o, size * 2 / 5, size * 3 / 5);
             lv_obj_align(o, LV_ALIGN_TOP_MID, 0, 0);
@@ -514,10 +514,10 @@ void disco_menu_glass(orbit_t *o, lv_obj_t *ov) {
     if (o->hub) {
         lv_obj_set_style_bg_color(o->hub, TC(SURFACE), 0);
         lv_obj_set_style_bg_opa(o->hub, theme_variant() ? 190 : 170, 0);
-                lv_obj_set_style_border_width(o->hub, 1, 0);
-                lv_obj_set_style_border_color(o->hub, TC(TEXT_PRIMARY), 0);
-                lv_obj_set_style_border_opa(o->hub, 60, 0);
-            }
+        lv_obj_set_style_border_width(o->hub, 1, 0);
+        lv_obj_set_style_border_color(o->hub, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_border_opa(o->hub, 60, 0);
+    }
     if (o->ring) lv_obj_add_flag(o->ring, LV_OBJ_FLAG_HIDDEN);                    /* the hub's own ring says it */
 }
 /* ---- shading: Disco's buttons get a little depth - lighter at the top, a fine light edge along the top and a soft
@@ -727,7 +727,7 @@ void disco_nav_action_run(int action) {
             ipc_get_state(&st);
             ui_show_volume(st.volume);
         }
-        break;   /* the rim arc, ready to drag */
+            break;   /* the rim arc, ready to drag */
         case DISCO_NAV_SCREENOFF:
             ui_request_sleep();
             break;                   /* as the old Screen off tile: dims, then off */
@@ -792,10 +792,10 @@ static void picker_paint(void) {
     lv_label_set_text(g_pk_name, s->name);
     if (g_tab_icon) {
         lv_label_set_text(g_tab_icon, s->icon);
-                    lv_obj_set_style_text_font(g_tab_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
-                    roulette_icon(g_tab_icon, s->icon, 18);
-                    lv_obj_set_style_border_color(g_tab, acc, 0);
-                }
+        lv_obj_set_style_text_font(g_tab_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
+        roulette_icon(g_tab_icon, s->icon, 18);
+        lv_obj_set_style_border_color(g_tab, acc, 0);
+    }
     for (int i = 0; i < MAXM; i++) {
         if (!g_pk_dot[i]) continue;
         if (i >= g_nmenu) {
@@ -919,9 +919,9 @@ static void nav_show(void) {                                             /* show
     if (want && g_open) {
         lv_obj_remove_flag(g_catch, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(g_catch);
-                        lv_obj_remove_flag(g_pk, LV_OBJ_FLAG_HIDDEN);
-                        lv_obj_move_foreground(g_pk);
-                    }
+        lv_obj_remove_flag(g_pk, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(g_pk);
+    }
     else {
         lv_obj_add_flag(g_catch, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_pk, LV_OBJ_FLAG_HIDDEN);
@@ -1238,11 +1238,11 @@ void disco_screen_entered(int which, lv_obj_t *root) {
     g_sheen_scr = which;
     if (g_sheen) {
         lv_obj_add_flag(g_sheen, LV_OBJ_FLAG_HIDDEN);
-                 if ((which == SCR_HOME || which == SCR_PLVIEW) && simple_cfg_get_int("disco_sheen", 1) && !g_sh_tm) {
-                     g_sh_tm = lv_timer_create(sheen_show_cb, 260, NULL);
-                     if (g_sh_tm) lv_timer_set_repeat_count(g_sh_tm, 1);
-                 }
-             }
+        if ((which == SCR_HOME || which == SCR_PLVIEW) && simple_cfg_get_int("disco_sheen", 1) && !g_sh_tm) {
+            g_sh_tm = lv_timer_create(sheen_show_cb, 260, NULL);
+            if (g_sh_tm) lv_timer_set_repeat_count(g_sh_tm, 1);
+        }
+    }
     if (g_pk) {
         g_cur_scr = which;
         picker_paint();

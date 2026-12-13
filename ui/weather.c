@@ -12,6 +12,7 @@
 #include "theme.h"
 #include "braun.h"
 #include "braun2.h"
+#include "textutil.h"
 #include <string.h>
 #include <stdint.h>
 #include <pthread.h>
@@ -122,12 +123,12 @@ static void *weather_thread(void *arg)
         cond[cl] = 0;
         char *tp = temp;
         if (*tp == '+') tp++;   /* drop leading + on positive temps */
-        snprintf(result, sizeof result, "%s  %s  %s", ic, tp, cond);   /* into local; g_wbuf write is under the lock */
+        text_format(result, sizeof result, "%s  %s  %s", ic, tp, cond);   /* into local; g_wbuf write is under the lock */
         {
             size_t n = strlen(result);                    /* the service can pad the condition: trailing blanks would
                                                          * count in the centred label's width and push it off centre */
-          while (n && (result[n - 1] == ' ' || result[n - 1] == '\t' || result[n - 1] == '\r' || result[n - 1] == '\n')) result[--n] = 0;
-      }
+            while (n && (result[n - 1] == ' ' || result[n - 1] == '\t' || result[n - 1] == '\r' || result[n - 1] == '\n')) result[--n] = 0;
+        }
         fail = 0;
     }
     if (fail) fprintf(stderr, "weather: no usable data (resp='%.48s')\n", line);
@@ -550,8 +551,8 @@ static void weather_app_refresh(void)
     if (th_zune()) {
         size_t tl = strlen(temp);
         if (tl && (temp[tl - 1] == 'C' || temp[tl - 1] == 'F')) temp[tl - 1] = 0;   /* the Light figure has no letters */
-                   for (char *c = cond; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
-               }
+        for (char *c = cond; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+    }
     set_if(g_wd_ctemp, g_have ? temp : (wfail ? "n/a" : "..."));
     set_if(g_wd_cond, g_have ? cond : (wfail ? "Weather unavailable" : "Fetching..."));
     const char *l = simple_cfg_get_str("weather_loc", "");

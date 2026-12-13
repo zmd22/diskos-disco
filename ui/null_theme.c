@@ -910,7 +910,7 @@ static void qs_construct(void)
     lv_obj_set_style_border_width(qpanel, 1, 0);
     lv_obj_set_style_border_color(qpanel, TC(TEXT_SECONDARY), 0);
     lv_obj_set_style_border_opa(qpanel, 45, 0);
-        qdate = text(qpanel, "", 8, 8, 200, TF(HEADER), TC(TEXT_PRIMARY));
+    qdate = text(qpanel, "", 8, 8, 200, TF(HEADER), TC(TEXT_PRIMARY));
     lv_obj_set_style_text_align(qdate, LV_TEXT_ALIGN_CENTER, 0);
     qcover = box(qpanel, 72, 246, 72, 72);
     lv_obj_set_style_shadow_color(qcover, TC(TEXT_PRIMARY), 0);

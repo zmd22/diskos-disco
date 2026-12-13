@@ -251,10 +251,10 @@ static int run_capture(char *const argv[], int use_path, int merge_err, char *bu
     pfd[1] = fd_hi(pfd[1]);
     if (pfd[0] < 0 || pfd[1] < 0) {
         snprintf(buf, cap, "fd move failed (errno %d)", errno);
-                                  if (pfd[0] >= 0) close(pfd[0]);
-                                  if (pfd[1] >= 0) close(pfd[1]);
-                                  return RC_NOSTART;
-                              }
+        if (pfd[0] >= 0) close(pfd[0]);
+        if (pfd[1] >= 0) close(pfd[1]);
+        return RC_NOSTART;
+    }
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
@@ -648,11 +648,11 @@ static int fin_at(int ufd, int ifd, int rc, int line) {                    /* fa
         if (fd >= 0) {
             char b[900];
             int n = snprintf(b, sizeof b, "rc=%d at ota.c:%d\n%s\n", rc, line, rc == OTA_OK ? "" : g_why);
-                     if (n > (int)sizeof b - 1) n = (int)sizeof b - 1;
-                     if (write(fd, b, (size_t)n) < 0) { /* best effort */
-                     }
-                     close(fd);
-                 }
+            if (n > (int)sizeof b - 1) n = (int)sizeof b - 1;
+            if (write(fd, b, (size_t)n) < 0) { /* best effort */
+            }
+            close(fd);
+        }
     }
     g_why[0] = 0;
     if (ifd >= 0) close(ifd);
@@ -732,8 +732,8 @@ int ota_stage(const ota_paths_t *p, const char *running, const char *tag, ota_pr
     int vrc = run_capture(vargv, 0, 1, out, sizeof out, &got, &capped, 180000);
     if (vrc != 0 || capped) {
         snprintf(g_why, sizeof g_why, "verifier exit %d%s: %s", vrc, capped ? " (output cut)" : "", out);
-                            return fin(ufd, ifd, vrc < 0 ? OTA_E_RUN : (vrc == 1 && !capped) ? reject_class(out) : OTA_E_BAD);
-                        }   /* couldn't run != damaged */
+        return fin(ufd, ifd, vrc < 0 ? OTA_E_RUN : (vrc == 1 && !capped) ? reject_class(out) : OTA_E_BAD);
+    }   /* couldn't run != damaged */
     char ver[40], ep[16];
     if (strncmp(out, "OK ", 3) != 0 || tok(out, "version", ver, sizeof ver) != 0 || tok(out, "epoch", ep, sizeof ep) != 0 || !all_digits(ep, 18)) return fin(ufd, ifd, OTA_E_BAD);
     if (ota_ver_parse(ver, 0, tv) != 0) return fin(ufd, ifd, OTA_E_BAD);                  /* signed version must be strict N.N.N too */
@@ -834,7 +834,7 @@ static int copy_in(const char *src, const char *name, int ifd, const char *local
     return rc;
 }
 int ota_stage_dir(const ota_paths_t *p, const char *src, ota_prog_t *pg) {
-    char kep[16], uep[16];
+    char kep[16], uep[24];
     atomic_store(&pg->done, 0);
     atomic_store(&pg->total, 0);
     atomic_store(&pg->phase, 1);
@@ -894,22 +894,22 @@ int ota_stage_dir(const ota_paths_t *p, const char *src, ota_prog_t *pg) {
     int vrc = run_capture(vargv, 0, 1, out, sizeof out, &got, &capped, 180000);
     if (vrc != 0 || capped) {
         snprintf(g_why, sizeof g_why, "verifier exit %d%s: %s", vrc, capped ? " (output cut)" : "", out);
-                            return fin(ufd, ifd, vrc < 0 ? OTA_E_RUN : (vrc == 1 && !capped) ? reject_class(out) : OTA_E_BAD);
-                        }   /* couldn't run != damaged */
+        return fin(ufd, ifd, vrc < 0 ? OTA_E_RUN : (vrc == 1 && !capped) ? reject_class(out) : OTA_E_BAD);
+    }   /* couldn't run != damaged */
     char ver[40], ep[16];
     if (strncmp(out, "OK ", 3) != 0 || tok(out, "version", ver, sizeof ver) != 0 || tok(out, "epoch", ep, sizeof ep) != 0 || !all_digits(ep, 18)) return fin(ufd, ifd, OTA_E_BAD);
     /* boot drops a binary it once rolled back (updates/rejected), however freshly it is signed: say so now */
     {
         char mt[8192 + 1], msha[80], rj[1024];
-      if (read_at(ifd, OTA_FILES[OTA_MANIFEST_IDX].local, mt, sizeof mt) > 0 && sys_kv(mt, "sha256", msha, sizeof msha) == 0 && hex64(msha)
-         && read_at(ufd, "rejected", rj, sizeof rj) > 0) {
-          for (char *l = strtok(rj, "\n"); l; l = strtok(NULL, "\n"))
-              if (!strcmp(l, msha)) {
-                  snprintf(g_why, sizeof g_why, "sha256 %.16s... was rolled back before (updates/rejected)", msha);
-                  return fin(ufd, ifd, OTA_E_REJECTED);
-              }
-      }
-  }
+        if (read_at(ifd, OTA_FILES[OTA_MANIFEST_IDX].local, mt, sizeof mt) > 0 && sys_kv(mt, "sha256", msha, sizeof msha) == 0 && hex64(msha)
+           && read_at(ufd, "rejected", rj, sizeof rj) > 0) {
+            for (char *l = strtok(rj, "\n"); l; l = strtok(NULL, "\n"))
+                if (!strcmp(l, msha)) {
+                    snprintf(g_why, sizeof g_why, "sha256 %.16s... was rolled back before (updates/rejected)", msha);
+                    return fin(ufd, ifd, OTA_E_REJECTED);
+                }
+        }
+    }
 
     if (atomic_load(&pg->cancel)) return fin(ufd, ifd, OTA_E_CANCEL);
     atomic_store(&pg->phase, 3);
@@ -1049,29 +1049,29 @@ int ota_rollback_take(const ota_paths_t *p) {
 
 const char *ota_err_text(int code) {
     switch (code) {
-    case OTA_OK:
-        return NULL;
-    case OTA_E_CANCEL:
-        return "Update cancelled";
-    case OTA_E_NET:
-        return "Couldn't reach GitHub. Check that Wi-Fi is connected.";
-    case OTA_E_SPACE:
-        return "Not enough space on the device";
-    case OTA_E_UNSUPPORTED:
-        return "Updates are not supported on this install";
-    case OTA_E_OFF:
-        return "Updates are turned off in Settings";
-    case OTA_E_SIG:
-        return "Update rejected - not signed by diskOS";
-    case OTA_E_OLDER:
-        return "Update refused - older than what you have";
-    case OTA_E_BAD:
-        return "Update rejected - the download is damaged";
-    case OTA_E_RUN:
-        return "Couldn't check the update. Restart the player and try again.";
-    case OTA_E_REJECTED:
-        return "Update refused - this exact build was rolled back before. Use a new build.";
-    default:
-        return "Couldn't save the update. Try again.";
+        case OTA_OK:
+            return NULL;
+        case OTA_E_CANCEL:
+            return "Update cancelled";
+        case OTA_E_NET:
+            return "Couldn't reach GitHub. Check that Wi-Fi is connected.";
+        case OTA_E_SPACE:
+            return "Not enough space on the device";
+        case OTA_E_UNSUPPORTED:
+            return "Updates are not supported on this install";
+        case OTA_E_OFF:
+            return "Updates are turned off in Settings";
+        case OTA_E_SIG:
+            return "Update rejected - not signed by diskOS";
+        case OTA_E_OLDER:
+            return "Update refused - older than what you have";
+        case OTA_E_BAD:
+            return "Update rejected - the download is damaged";
+        case OTA_E_RUN:
+            return "Couldn't check the update. Restart the player and try again.";
+        case OTA_E_REJECTED:
+            return "Update refused - this exact build was rolled back before. Use a new build.";
+        default:
+            return "Couldn't save the update. Try again.";
     }
 }

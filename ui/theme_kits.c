@@ -51,28 +51,12 @@ static void np_sides_on_cover(const np_parts_t *p, int times_y) {
         lv_obj_set_y(p->remain, times_y);
     }
 }
-/* Now Playing's title/artist/album rows moved as a block (y of each label's top): used where a theme's play key sits
- * higher than the default's, so the album line clears it (tests/host/np_overlap.py checks the ink clearance) */
-static void np_text_rows(const np_parts_t *p, int title_y, int artist_y, int album_y) {
-    lv_obj_set_y(p->title, title_y);
-    lv_obj_set_y(p->artist, artist_y);
-    lv_obj_set_y(p->album, album_y);
-}
 /* the unique themes keep their own backgrounds: no blurred cover behind Home and Now Playing */
 static void own_backgrounds(void) {
     home_set_backdrop_enabled(0);
     ui_np_backdrop_enabled(0);
 }
 
-/* Home's Search: the drawn magnifier replaced by the icon glyph in one colour (for filled or small buttons) */
-static void home_search_glyph(lv_obj_t *btn, lv_color_t c) {
-    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); i++) lv_obj_add_flag(lv_obj_get_child(btn, (int32_t)i), LV_OBJ_FLAG_HIDDEN);
-    lv_obj_t *mg = lv_label_create(btn);
-    lv_label_set_text(mg, "\xEF\x80\x82");                                   /* f002 search */
-    lv_obj_set_style_text_font(mg, TF(ICON_20), 0);
-    lv_obj_set_style_text_color(mg, c, 0);
-    lv_obj_center(mg);
-}
 /* Home's Library pill resized by a theme: its icon and word laid out again inside the new width */
 static void home_library_fit(lv_obj_t *btn) {
     lv_obj_t *icon = NULL, *word = NULL;
@@ -129,49 +113,49 @@ static void stone_pill(lv_obj_t *o, lv_color_t bg) {
 }
 static void stone_style(lv_obj_t *o, kit_role_t r) {
     switch (r) {
-    case KIT_ROW:
-        stone_pill(o, TC(SURFACE));
-        lv_obj_set_style_bg_color(o, TC(SURFACE_RAISED), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_STATE_PRESSED);
-        break;
-    case KIT_ROW_CHEVRON:
-        lv_obj_set_style_text_color(o, TC(ACCENT_PRIMARY), 0);
-        break;
-    case KIT_BUTTON:
-    case KIT_ICON_BUTTON:
-        if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_10) stone_pill(o, lv_obj_get_style_bg_color(o, 0));
-        else lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-        break;
-    case KIT_CARD:
-        if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_10) lv_obj_set_style_radius(o, 22, 0);
-        break;
-    case KIT_POPUP:
-        lv_obj_set_style_radius(o, 26, 0);
-        if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_10) stone_edge(o, 4);
-        break;
-    case KIT_SLIDER:
-    case KIT_BAR:
-        lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-        lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
-        lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_KNOB);
-        break;
-    case KIT_ROLLER:
-    case KIT_TEXTAREA:
-        lv_obj_set_style_radius(o, 18, 0);
-        lv_obj_set_style_radius(o, 14, LV_PART_SELECTED);
-        break;
-    case KIT_KEYBOARD:
-        lv_obj_set_style_radius(o, 12, LV_PART_ITEMS);
-        lv_obj_set_style_border_side(o, LV_BORDER_SIDE_BOTTOM, LV_PART_ITEMS);
-        lv_obj_set_style_border_width(o, 2, LV_PART_ITEMS);
-        lv_obj_set_style_border_color(o, TC(DOT_GRID), LV_PART_ITEMS);
-        lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_ITEMS);
-        break;
-    case KIT_TEXT:
-        if (is_large_default_text(o)) lv_obj_set_style_text_font(o, TF(UI_24), 0);
-        break;
-    default:
-        break;
+        case KIT_ROW:
+            stone_pill(o, TC(SURFACE));
+            lv_obj_set_style_bg_color(o, TC(SURFACE_RAISED), LV_STATE_PRESSED);
+            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_STATE_PRESSED);
+            break;
+        case KIT_ROW_CHEVRON:
+            lv_obj_set_style_text_color(o, TC(ACCENT_PRIMARY), 0);
+            break;
+        case KIT_BUTTON:
+        case KIT_ICON_BUTTON:
+            if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_10) stone_pill(o, lv_obj_get_style_bg_color(o, 0));
+            else lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+            break;
+        case KIT_CARD:
+            if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_10) lv_obj_set_style_radius(o, 22, 0);
+            break;
+        case KIT_POPUP:
+            lv_obj_set_style_radius(o, 26, 0);
+            if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_10) stone_edge(o, 4);
+            break;
+        case KIT_SLIDER:
+        case KIT_BAR:
+            lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+            lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
+            lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_KNOB);
+            break;
+        case KIT_ROLLER:
+        case KIT_TEXTAREA:
+            lv_obj_set_style_radius(o, 18, 0);
+            lv_obj_set_style_radius(o, 14, LV_PART_SELECTED);
+            break;
+        case KIT_KEYBOARD:
+            lv_obj_set_style_radius(o, 12, LV_PART_ITEMS);
+            lv_obj_set_style_border_side(o, LV_BORDER_SIDE_BOTTOM, LV_PART_ITEMS);
+            lv_obj_set_style_border_width(o, 2, LV_PART_ITEMS);
+            lv_obj_set_style_border_color(o, TC(DOT_GRID), LV_PART_ITEMS);
+            lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_ITEMS);
+            break;
+        case KIT_TEXT:
+            if (is_large_default_text(o)) lv_obj_set_style_text_font(o, TF(UI_24), 0);
+            break;
+        default:
+            break;
     }
 }
 /* a clock drawn as separate hours and minutes (12-hour: AM/PM is dropped here; the date line keeps the day) */
@@ -301,9 +285,9 @@ static void stone_saver(const saver_parts_t *p) {
     if (!shown) {
         lv_obj_add_flag(ph, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(pm, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(g_stone_smer, LV_OBJ_FLAG_HIDDEN);
-                return;
-            }
+        lv_obj_add_flag(g_stone_smer, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
     int y = p->style == 2 ? 112 : 78;                         /* Minimal: lower, nothing under the date */
     lv_obj_remove_flag(ph, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(pm, LV_OBJ_FLAG_HIDDEN);
@@ -329,49 +313,49 @@ void kit_fork_np_braun(void);
  * list - wears a 2 px ring in the interface accent (red in Ring, lime in Ring Light) and shows its glyph / text in
  * the album colour. Re-run on every album change (kit_accent_changed). */
 static void ring_btn_ink(lv_obj_t *o, lv_color_t c) {
- for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) {
-     lv_obj_t *ch = lv_obj_get_child(o, (int32_t)k);
-  if (lv_obj_check_type(ch, &lv_label_class)) lv_obj_set_style_text_color(ch, c, 0);
-}
- if (lv_obj_check_type(o, &lv_label_class)) lv_obj_set_style_text_color(o, c, 0);
+    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) {
+        lv_obj_t *ch = lv_obj_get_child(o, (int32_t)k);
+        if (lv_obj_check_type(ch, &lv_label_class)) lv_obj_set_style_text_color(ch, c, 0);
+    }
+    if (lv_obj_check_type(o, &lv_label_class)) lv_obj_set_style_text_color(o, c, 0);
 }
 /* the ring's colour: the theme's own (red / lime), or the Accent colour you picked in Settings > Display */
 lv_color_t ring_border_color(void) {
     return ui_accent_is_static() ? ui_current_accent() : TC(ACCENT_PRIMARY);
 }
 void ring_button_style(lv_obj_t *b) {            /* one Ring button - accent ring, glyph in the album colour */
- if (!b || !th_ringlike()) return;
- if (th_disco_family()) {                                 /* Disco: glass buttons - a fine light ring, glyphs in the text colour */
-  lv_obj_set_style_border_width(b, 1, 0);
-  lv_obj_set_style_border_opa(b, 60, 0);
-  lv_obj_set_style_border_color(b, TC(TEXT_PRIMARY), 0);
-  lv_obj_set_style_border_side(b, LV_BORDER_SIDE_FULL, 0);
-  return;
-}
- lv_obj_set_style_border_width(b, 2, 0);
- lv_obj_set_style_border_opa(b, LV_OPA_COVER, 0);
- lv_obj_set_style_border_color(b, ring_border_color(), 0);
- lv_obj_set_style_border_side(b, LV_BORDER_SIDE_FULL, 0);
- /* a button already filled with an accent (Date & Time's Set, the Equalizer's On) keeps text readable on that fill:
-  * the album colour on an accent fill vanished */
- lv_color_t bg = lv_obj_get_style_bg_color(b, 0);
- if (lv_obj_get_style_bg_opa(b, 0) >= LV_OPA_50 && (lv_color_eq(bg, ui_current_accent()) || lv_color_eq(bg, TC(ACCENT_PRIMARY)) || lv_color_eq(bg, ui_media_accent())))
-  ring_btn_ink(b, theme_on_color(bg));
- else ring_btn_ink(b, ui_media_accent());
+    if (!b || !th_ringlike()) return;
+    if (th_disco_family()) {                                 /* Disco: glass buttons - a fine light ring, glyphs in the text colour */
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_border_opa(b, 60, 0);
+        lv_obj_set_style_border_color(b, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_border_side(b, LV_BORDER_SIDE_FULL, 0);
+        return;
+    }
+    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_set_style_border_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(b, ring_border_color(), 0);
+    lv_obj_set_style_border_side(b, LV_BORDER_SIDE_FULL, 0);
+    /* a button already filled with an accent (Date & Time's Set, the Equalizer's On) keeps text readable on that fill:
+     * the album colour on an accent fill vanished */
+    lv_color_t bg = lv_obj_get_style_bg_color(b, 0);
+    if (lv_obj_get_style_bg_opa(b, 0) >= LV_OPA_50 && (lv_color_eq(bg, ui_current_accent()) || lv_color_eq(bg, TC(ACCENT_PRIMARY)) || lv_color_eq(bg, ui_media_accent())))
+        ring_btn_ink(b, theme_on_color(bg));
+    else ring_btn_ink(b, ui_media_accent());
 }
 static void ring_style(lv_obj_t *o, kit_role_t role) {
- if (role == KIT_TITLE) {
-     lv_obj_set_style_border_width(o, 0, 0);
-     lv_obj_set_style_outline_width(o, 0, 0);
- }
- if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
- int w = lv_obj_get_width(o), h = lv_obj_get_height(o), floating = 0;
- for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) if (lv_obj_has_flag(p, LV_OBJ_FLAG_USER_2)) floating = 1;
- lv_obj_set_style_shadow_width(o, 0, 0);
- if (!floating && (role == KIT_BUTTON || role == KIT_ICON_BUTTON) && w >= 28 && h >= 28 && w <= 120 && h <= 80) {
-  if (lv_obj_get_style_radius(o, 0) < w/4) lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-  ring_button_style(o);
- }
+    if (role == KIT_TITLE) {
+        lv_obj_set_style_border_width(o, 0, 0);
+        lv_obj_set_style_outline_width(o, 0, 0);
+    }
+    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
+    int w = lv_obj_get_width(o), h = lv_obj_get_height(o), floating = 0;
+    for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) if (lv_obj_has_flag(p, LV_OBJ_FLAG_USER_2)) floating = 1;
+    lv_obj_set_style_shadow_width(o, 0, 0);
+    if (!floating && (role == KIT_BUTTON || role == KIT_ICON_BUTTON) && w >= 28 && h >= 28 && w <= 120 && h <= 80) {
+        if (lv_obj_get_style_radius(o, 0) < w/4) lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+        ring_button_style(o);
+    }
 }
 const theme_kit_t theme_kit_ring = { .id = "ring", .style = ring_style };
 lv_obj_t *zune_pivot(lv_obj_t *, const char *, lv_event_cb_t);
@@ -380,13 +364,13 @@ void kit_fork_np_zune(void);
 /* Zune: no button rings at all - its type and the accent carry everything. Ring's pass used to put a 2 px accent ring
  * on any 28-120 px tap target it met (stock pages, links, hit areas), the stray "outline" on some taps. */
 static void zune_style(lv_obj_t *o, kit_role_t role) {
- if (role == KIT_TITLE) {
-     lv_obj_set_style_border_width(o, 0, 0);
-     lv_obj_set_style_outline_width(o, 0, 0);
- }
- if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
- lv_obj_set_style_shadow_width(o, 0, 0);
- lv_obj_set_style_outline_width(o, 0, LV_STATE_ANY);
+    if (role == KIT_TITLE) {
+        lv_obj_set_style_border_width(o, 0, 0);
+        lv_obj_set_style_outline_width(o, 0, 0);
+    }
+    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
+    lv_obj_set_style_shadow_width(o, 0, 0);
+    lv_obj_set_style_outline_width(o, 0, LV_STATE_ANY);
 }
 const theme_kit_t theme_kit_zune = { .id = "zune", .header = zune_pivot, .style = zune_style, .home_build = zhome_create, .fork_np_layout = kit_fork_np_zune };
 const theme_kit_t theme_kit_braun = { .id = "braun", .home_build = bhome_create, .fork_np_layout = kit_fork_np_braun };

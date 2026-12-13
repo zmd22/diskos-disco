@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix='disco-bt-fav-') as tmp:
         subprocess.run([str(binary)],check=True,timeout=10)
 
 # ---- 2.5.8: route hold (music waits for the AAC/LDAC switch, then plays once on the final codec) ----
-hold = main[main.index('static uint32_t g_hold_since'):main.index('int ui_route_analog(void){')]   # incl. ui_route_bt
+hold = main[main.index('static uint32_t g_hold_since'):main.index('int ui_route_analog(void) {')]   # incl. ui_route_bt
 h = r"""
 #include <assert.h>
 #include <stdint.h>

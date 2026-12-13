@@ -433,8 +433,8 @@ static void aw_labels(void) {
     lv_label_set_text(g_counter, cc);
     if (g_zpos) {
         int st = 112 - (g_nalb > 1 ? g_cur * 62 / (g_nalb - 1) : 31);   /* Zune: a short arc travelling along the bottom rim */
-                lv_arc_set_bg_angles(g_zpos, st, st + 18);
-            }
+        lv_arc_set_bg_angles(g_zpos, st, st + 18);
+    }
 }
 static void aw_render_all(void) {
     for (int c = 0; c < AW_CARDS; c++) aw_render_card(c);
@@ -778,14 +778,14 @@ void albumwall_refresh(void) {
                 d[2] = fc>>16&255;
                 d[3] = 0xFF;
             }
-                                   for (int x = 0; x < AW_SIDE_W; x++) {
-                                       uint8_t *d = sb+(y*AW_SIDE_W+x)*4;
-                                       d[0] = sc&255;
-                                       d[1] = sc>>8&255;
-                                       d[2] = sc>>16&255;
-                                       d[3] = 0xFF;
-                                   }
-                               }
+            for (int x = 0; x < AW_SIDE_W; x++) {
+                uint8_t *d = sb+(y*AW_SIDE_W+x)*4;
+                d[0] = sc&255;
+                d[1] = sc>>8&255;
+                d[2] = sc>>16&255;
+                d[3] = 0xFF;
+            }
+        }
         g_blank.has_cover = 0;
         g_blank.idx = -2;
         aw_set_dsc(&g_blank.fdsc, fb, AW_SRC, AW_SPR_H);
@@ -797,36 +797,36 @@ void albumwall_refresh(void) {
      * Library list sizes dynamically too). They're repopulated fresh below, so free+malloc on grow is safe. */
     {
         int want = mdb_album_count();
-      if (want < 0) {                       /* album cache couldn't be built (OOM) -> don't fake a capacity-1 buffer;
-                                           * drop to the "Out of memory" path below instead of a 1-album list */
-          free(g_names);
-          free(g_artists);
-          free(g_counts);
-          g_names = NULL;
-          g_artists = NULL;
-          g_counts = NULL;
-          g_names_cap = 0;
-      } else {
-          if (want < 1) want = 1;
-          if (!g_names || g_names_cap < want) {
-              free(g_names);
-              free(g_artists);
-              free(g_counts);
-              g_names   = malloc((size_t)want * MDB_STR);
-              g_artists = malloc((size_t)want * MDB_STR);
-              g_counts  = malloc((size_t)want * sizeof(int));
-              if (!g_names || !g_artists || !g_counts) {
-                  free(g_names);
-                  free(g_artists);
-                  free(g_counts);
-                  g_names = NULL;
-                  g_artists = NULL;
-                  g_counts = NULL;
-                  g_names_cap = 0;
-              }
-              else g_names_cap = want;
-          }
-      }
+        if (want < 0) {                       /* album cache couldn't be built (OOM) -> don't fake a capacity-1 buffer;
+                                             * drop to the "Out of memory" path below instead of a 1-album list */
+            free(g_names);
+            free(g_artists);
+            free(g_counts);
+            g_names = NULL;
+            g_artists = NULL;
+            g_counts = NULL;
+            g_names_cap = 0;
+        } else {
+            if (want < 1) want = 1;
+            if (!g_names || g_names_cap < want) {
+                free(g_names);
+                free(g_artists);
+                free(g_counts);
+                g_names   = malloc((size_t)want * MDB_STR);
+                g_artists = malloc((size_t)want * MDB_STR);
+                g_counts  = malloc((size_t)want * sizeof(int));
+                if (!g_names || !g_artists || !g_counts) {
+                    free(g_names);
+                    free(g_artists);
+                    free(g_counts);
+                    g_names = NULL;
+                    g_artists = NULL;
+                    g_counts = NULL;
+                    g_names_cap = 0;
+                }
+                else g_names_cap = want;
+            }
+        }
     }
     lv_anim_delete(&g_anim_tag, NULL);           /* stop any in-flight fling before lv_obj_clean frees the widgets it animates */
     for (int i = 0; i < AW_LRU; i++) g_lru[i].idx = -1;   /* album list may have changed -> reload */

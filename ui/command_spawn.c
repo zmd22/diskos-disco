@@ -28,8 +28,8 @@ int command_spawn_io(pid_t *pid, char *const argv[], int out_fd, int pass_fd) {
     if (!rc && pass_fd >= 0) {                                                         /* handed over as fd 3 */
         if (pass_fd == 3) {
             rc = posix_spawn_file_actions_adddup2(&fa, 3, 255);            /* dup2(3,3) would keep close-on-exec */
-                        if (!rc) rc = posix_spawn_file_actions_adddup2(&fa, 255, 3);
-                    }
+            if (!rc) rc = posix_spawn_file_actions_adddup2(&fa, 255, 3);
+        }
         else rc = posix_spawn_file_actions_adddup2(&fa, pass_fd, 3);
     }
     /* The legacy runner closed 3..255. Also close observed high descriptors.
@@ -39,12 +39,12 @@ int command_spawn_io(pid_t *pid, char *const argv[], int out_fd, int pass_fd) {
     if (d) {
         struct dirent *e;
         while (!rc && (e = readdir(d))) {
-        char *end;
-        long fd = strtol(e->d_name, &end, 10);
-        if (!*end && fd >= 256 && fd != dirfd(d)) rc = posix_spawn_file_actions_addclose(&fa, (int)fd);
+            char *end;
+            long fd = strtol(e->d_name, &end, 10);
+            if (!*end && fd >= 256 && fd != dirfd(d)) rc = posix_spawn_file_actions_addclose(&fa, (int)fd);
+        }
+        closedir(d);
     }
-    closedir(d);
-}
     sigset_t mask;
     sigemptyset(&mask);
     if (!rc) rc = posix_spawnattr_setsigmask(&at, &mask);

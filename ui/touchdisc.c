@@ -53,7 +53,7 @@ int main(void) {
             fflush(stdout);
         }
     }
-done:
+    done:
     printf("DISCOVER done (%d events)\n", n);
     return 0;
 }

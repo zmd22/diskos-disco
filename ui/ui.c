@@ -911,11 +911,11 @@ static void poster_bake(int w, int h) {
         for (int x = 0; x < w; x++) {
             dst[0] = (uint8_t)((src[0] * m) >> 8);
             dst[1] = (uint8_t)((src[1] * m) >> 8);
-                                    dst[2] = (uint8_t)((src[2] * m) >> 8);
-                                    dst[3] = 0xFF;
-                                    src += 3;
-                                    dst += 4;
-                                }
+            dst[2] = (uint8_t)((src[2] * m) >> 8);
+            dst[3] = 0xFF;
+            src += 3;
+            dst += 4;
+        }
     }
     (void)ox;
     memset(&g_posterxdsc, 0, sizeof g_posterxdsc);
@@ -1275,10 +1275,10 @@ static void spin_from_poster(void) {                       /* RGB888 -> the disp
             }            /* spindle hole */
             if (r < 27.0f) {
                 float k = r > 26.0f ? (27.0f - r) : 1.0f;                   /* dark label, soft edge */
-                           int a = (int)(235 * k);
-                           for (int c = 0; c < 3; c++) p[c] = (uint8_t)((p[c] * (255 - a) + 0x0D * a) / 255);
-                           continue;
-                       }
+                int a = (int)(235 * k);
+                for (int c = 0; c < 3; c++) p[c] = (uint8_t)((p[c] * (255 - a) + 0x0D * a) / 255);
+                continue;
+            }
             for (int g = 0; g < 4; g++) {
                 float d = fabsf(r - groove[g]);
                 if (d < 1.0f) {
@@ -1289,45 +1289,6 @@ static void spin_from_poster(void) {                       /* RGB888 -> the disp
         }
     }
     g_spin_ok = 1;
-}
-static int poster_decode_ram(const char *src) {
-    lv_image_decoder_dsc_t d;
-    memset(&d, 0, sizeof d);
-    if (lv_image_decoder_open(&d, src, NULL) != LV_RESULT_OK) return -1;
-    int w = d.header.w, h = d.header.h;
-    if (d.header.cf != LV_COLOR_FORMAT_RGB888 || w <= 0 || h <= 0 || w > PSZ || h > PSZ) {
-        lv_image_decoder_close(&d);
-        return -1;
-    }
-    lv_area_t full = { 0, 0, w - 1, h - 1 }, ar = { LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MIN };
-    int ok = 0;
-    for (int guard = 0; guard < 40000; guard++) {                     /* one MCU block per call */
-        if (lv_image_decoder_get_area(&d, &full, &ar) != LV_RESULT_OK) break;
-        const lv_draw_buf_t *db = d.decoded;
-        if (!db || !db->data) break;
-        int bw = lv_area_get_width(&ar), bh = lv_area_get_height(&ar);
-        if (ar.x1 < 0 || ar.x1 + bw > w) break;
-        for (int y = 0; y < bh; y++) {
-            int dy = ar.y1 + y;
-            if (dy < 0 || dy >= h) continue;
-            memcpy(g_posterbuf + ((size_t)dy * w + ar.x1) * 3, (const uint8_t *)db->data + (size_t)y * db->header.stride, (size_t)bw * 3);
-        }
-        if (ar.y2 >= h - 1 && ar.x2 >= w - 1) {
-            ok = 1;
-            break;
-        }
-    }
-    lv_image_decoder_close(&d);
-    if (!ok) return -1;
-    memset(&g_posterdsc, 0, sizeof g_posterdsc);
-    g_posterdsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-    g_posterdsc.header.cf = LV_COLOR_FORMAT_RGB888;
-    g_posterdsc.header.w = w;
-    g_posterdsc.header.h = h;
-    g_posterdsc.header.stride = w * 3;
-    g_posterdsc.data = g_posterbuf;
-    g_posterdsc.data_size = (uint32_t)(w * h * 3);
-    return 0;
 }
 static void poster_reload(void) {
     if (!poster_img) return;
@@ -1479,19 +1440,19 @@ static void imm_tick(lv_timer_t *t) {
     {
         int ui_main_is_idle(void);
         static int was_idle;
-      if (ui_main_is_idle()) {
-          imm_last_spin = lv_tick_get();
-          if (!was_idle) {
-              was_idle = 1;
-              if (imm_timer) lv_timer_set_period(imm_timer, 500);
-          }
-          return;
-      }
-      if (was_idle) {
-          was_idle = 0;
-          if (imm_timer) lv_timer_set_period(imm_timer, imm_playing ? imm_frame_period : 250);
-      }
-  }
+        if (ui_main_is_idle()) {
+            imm_last_spin = lv_tick_get();
+            if (!was_idle) {
+                was_idle = 1;
+                if (imm_timer) lv_timer_set_period(imm_timer, 500);
+            }
+            return;
+        }
+        if (was_idle) {
+            was_idle = 0;
+            if (imm_timer) lv_timer_set_period(imm_timer, imm_playing ? imm_frame_period : 250);
+        }
+    }
     imm_words_tick();
     if (g_zi_ctl_on && lv_tick_elaps(g_zi_updated) >= 500) zi_tick(NULL);
     uint32_t el = lv_tick_elaps(imm_last_spin);
@@ -1518,27 +1479,27 @@ static void imm_tick(lv_timer_t *t) {
             lv_image_set_antialias(imm_spin, false);
     }
     if (lv_tick_elaps(imm_last_lyr) >= 250) {                         /* cache + progress polling stays at 4 Hz */
-    imm_last_lyr = lv_tick_get();
-    track_state_t st;
-    ipc_get_state(&st);
-    if (imm_tracking && imm_action == 0 && !imm_same_track(&st)) imm_control_reset();
-    if (imm_dragging && imm_action == 0) {
-        if (imm_prog) lv_arc_set_value(imm_prog, (int)((int64_t)imm_seek_target*1000/imm_drag_track.duration_ms));
-        imm_ring_update((int)((int64_t)imm_seek_target*1000/imm_drag_track.duration_ms));
-        return; /* Keep the displayed lyric lines frozen until the seek is released. */
-    }
-    if (imm_echo_until) st.position_ms = imm_word_pos; /* Do not redraw an old seek echo. */
-    int pl = g_np_is_playing;                             /* never the raw ipc state: it reports 0 while playing */
-    if (pl != imm_playing) {
-        imm_playing = pl;
-        if (imm_timer) lv_timer_set_period(imm_timer, imm_dragging || pl ? imm_frame_period : 250);
-    }
-    imm_lyrics_reload();
-    int progress = st.duration_ms > 0 ? (int)((long long)st.position_ms*1000/st.duration_ms) : 0;
-    if (progress < 0) progress = 0;
-    if (progress > 1000) progress = 1000;
-    if (imm_prog && lv_arc_get_value(imm_prog) != progress) lv_arc_set_value(imm_prog, progress);
-    imm_ring_update(progress); /* Unknown duration must clear the previous track's progress. */
+        imm_last_lyr = lv_tick_get();
+        track_state_t st;
+        ipc_get_state(&st);
+        if (imm_tracking && imm_action == 0 && !imm_same_track(&st)) imm_control_reset();
+        if (imm_dragging && imm_action == 0) {
+            if (imm_prog) lv_arc_set_value(imm_prog, (int)((int64_t)imm_seek_target*1000/imm_drag_track.duration_ms));
+            imm_ring_update((int)((int64_t)imm_seek_target*1000/imm_drag_track.duration_ms));
+            return; /* Keep the displayed lyric lines frozen until the seek is released. */
+        }
+        if (imm_echo_until) st.position_ms = imm_word_pos; /* Do not redraw an old seek echo. */
+        int pl = g_np_is_playing;                             /* never the raw ipc state: it reports 0 while playing */
+        if (pl != imm_playing) {
+            imm_playing = pl;
+            if (imm_timer) lv_timer_set_period(imm_timer, imm_dragging || pl ? imm_frame_period : 250);
+        }
+        imm_lyrics_reload();
+        int progress = st.duration_ms > 0 ? (int)((long long)st.position_ms*1000/st.duration_ms) : 0;
+        if (progress < 0) progress = 0;
+        if (progress > 1000) progress = 1000;
+        if (imm_prog && lv_arc_get_value(imm_prog) != progress) lv_arc_set_value(imm_prog, progress);
+        imm_ring_update(progress); /* Unknown duration must clear the previous track's progress. */
     }
     if (g_lyr_n <= 0 || imm_dragging) return;
     int cur = -1;
@@ -1979,9 +1940,9 @@ static lv_obj_t *zi_btn(lv_obj_t *par, const char *glyph, int x, int d, const ch
     if (ring) {
         lv_obj_set_style_radius(b, th_null() ? 6 : LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(b, 2, 0);
-              lv_obj_set_style_border_color(b, TC(FIXED_MEDIA_WHITE), 0);
-              lv_obj_set_style_border_opa(b, LV_OPA_COVER, 0);
-          }
+        lv_obj_set_style_border_color(b, TC(FIXED_MEDIA_WHITE), 0);
+        lv_obj_set_style_border_opa(b, LV_OPA_COVER, 0);
+    }
     lv_obj_t *l = lv_label_create(b);
     kit_keep(l);
     lv_label_set_text(l, glyph);
@@ -2083,22 +2044,22 @@ void ui_imm_edge_open(int which) {
 static void imm_controls_build(lv_obj_t *fs) {
     g_zi_title_input[0] = g_zi_artist_input[0] = 0;
     if (th_zune()) {                  /* once, on top of the record's layers */
-    imm_record_set_ring_full(1);                           /* the baked ring: the whole rim */
-    for (int j = 0; j < 3; j++) if (imm_lyr[j]) {              /* the record's lyric lines in Open Sans Light */
-        const lv_font_t *f = zune_font(j == 1 ? TF(UI_24) : TF(UI_18));
-        lv_obj_set_style_text_font(imm_lyr[j], f, 0);
-        lv_obj_set_style_max_height(imm_lyr[j], (j == 1 ? 4 : 2) * lv_font_get_line_height(f), 0);
-    }
-    if (imm_hint) {
-        lv_obj_set_style_text_font(imm_hint, TF(UI_14), 0);
-        lv_label_set_text(imm_hint, "no synced lyrics for this song");
-    }
-    if (imm_prog) {
-        lv_obj_set_size(imm_prog, 352, 352);
-        lv_obj_center(imm_prog);   /* (the plain renderer's ring, the same) */
-                  lv_arc_set_rotation(imm_prog, 270);
-                  lv_arc_set_bg_angles(imm_prog, 0, 360);
-              }
+        imm_record_set_ring_full(1);                           /* the baked ring: the whole rim */
+        for (int j = 0; j < 3; j++) if (imm_lyr[j]) {              /* the record's lyric lines in Open Sans Light */
+            const lv_font_t *f = zune_font(j == 1 ? TF(UI_24) : TF(UI_18));
+            lv_obj_set_style_text_font(imm_lyr[j], f, 0);
+            lv_obj_set_style_max_height(imm_lyr[j], (j == 1 ? 4 : 2) * lv_font_get_line_height(f), 0);
+        }
+        if (imm_hint) {
+            lv_obj_set_style_text_font(imm_hint, TF(UI_14), 0);
+            lv_label_set_text(imm_hint, "no synced lyrics for this song");
+        }
+        if (imm_prog) {
+            lv_obj_set_size(imm_prog, 352, 352);
+            lv_obj_center(imm_prog);   /* (the plain renderer's ring, the same) */
+            lv_arc_set_rotation(imm_prog, 270);
+            lv_arc_set_bg_angles(imm_prog, 0, 360);
+        }
     }
     g_zi_dim = lv_obj_create(fs);
     lv_obj_remove_style_all(g_zi_dim);
@@ -2480,13 +2441,13 @@ static void fsart_click_cb(lv_event_t *e) {
                 track_state_t now;
                 ipc_get_state(&now);
                 if (imm_same_track(&now)) {
-                if (ui_seek_to(imm_seek_target) == 0) {
-                    ui_book_user_seeked(imm_seek_target);
-                    imm_seek_sequence = now.pos_seq;
-                    accepted = 1;
-                } else ui_toast("Couldn't seek - try again");
+                    if (ui_seek_to(imm_seek_target) == 0) {
+                        ui_book_user_seeked(imm_seek_target);
+                        imm_seek_sequence = now.pos_seq;
+                        accepted = 1;
+                    } else ui_toast("Couldn't seek - try again");
+                }
             }
-        }
         }
         imm_control_reset();
         if (seeking) {
@@ -2618,13 +2579,13 @@ static void cover_click_cb(lv_event_t *e)
         lv_point_t zp;
         if (zi) {
             lv_indev_get_point(zi, &zp);
-                if (code == LV_EVENT_PRESSED) {
-                    g_zcover_rim = zune_on_rim(zp.x, zp.y);
-                    g_cover_px = zp.x;
-                    g_cover_py = zp.y;
-                }
-                else if (code == LV_EVENT_CLICKED && (abs(zp.x - g_cover_px) > 20 || abs(zp.y - g_cover_py) > 20)) return;
-            }   /* a swipe, not a tap: the swipe decides */
+            if (code == LV_EVENT_PRESSED) {
+                g_zcover_rim = zune_on_rim(zp.x, zp.y);
+                g_cover_px = zp.x;
+                g_cover_py = zp.y;
+            }
+            else if (code == LV_EVENT_CLICKED && (abs(zp.x - g_cover_px) > 20 || abs(zp.y - g_cover_py) > 20)) return;
+        }   /* a swipe, not a tap: the swipe decides */
         if (g_zcover_rim) return;
     }
     if (code == LV_EVENT_CLICKED && g_np_ring) {
@@ -2674,9 +2635,9 @@ void ui_zune_art_sync(void) {
 }
 static lv_color_t np_col(void) {
     if (th_zune()) return (g_zart && np_acc_set) ? np_acc : TC(ACCENT_PRIMARY);
-                                if (th_braun_family() || th_classic()) return TC(ACCENT_PRIMARY);
-                                return ((g_np_poster || g_np_ring) && np_acc_set && !ui_accent_is_static()) ? np_acc : accent;
-                            }
+    if (th_braun_family() || th_classic()) return TC(ACCENT_PRIMARY);
+    return ((g_np_poster || g_np_ring) && np_acc_set && !ui_accent_is_static()) ? np_acc : accent;
+}
 lv_color_t ui_media_accent(void) {
     if (th_zune()) return (g_zart && np_acc_set) ? np_acc : TC(ACCENT_PRIMARY);
     if (th_simple() || th_classic()) return TC(ACCENT_PRIMARY);
@@ -3136,8 +3097,8 @@ static void np_layout_ring(int on) {
     SHOW(np_mid_btn, 1);
     if (cover) {
         lv_obj_set_style_radius(cover, COVER_D / 2, LV_PART_MAIN);
-               lv_obj_align(cover, LV_ALIGN_TOP_MID, 0, RING_Y - COVER_D / 2);
-           }
+        lv_obj_align(cover, LV_ALIGN_TOP_MID, 0, RING_Y - COVER_D / 2);
+    }
     if (spindle) lv_obj_add_flag(spindle, LV_OBJ_FLAG_HIDDEN);
     if (ring) {
         lv_obj_set_size(ring, 2 * RING_RR, 2 * RING_RR);
@@ -3196,13 +3157,13 @@ static void np_layout_ring(int on) {
     if (t_elapsed) {
         lv_obj_set_style_text_font(t_elapsed, TH_F_CAPTION, 0);
         lv_obj_set_style_text_color(t_elapsed, tc, 0);
-                   lv_obj_align(t_elapsed, LV_ALIGN_TOP_MID, -108, 294);
-               }
+        lv_obj_align(t_elapsed, LV_ALIGN_TOP_MID, -108, 294);
+    }
     if (t_remain) {
         lv_obj_set_style_text_font(t_remain, TH_F_CAPTION, 0);
         lv_obj_set_style_text_color(t_remain, tc, 0);
-                   lv_obj_align(t_remain, LV_ALIGN_TOP_MID, 108, 294);
-               }
+        lv_obj_align(t_remain, LV_ALIGN_TOP_MID, 108, 294);
+    }
     SHOW(t_sep, 0);
 }
 /* Braun Now Playing: the grille face, the cover on its own panel disc inside an orange progress ring, and
@@ -3221,20 +3182,20 @@ void kit_fork_np_braun(void) {
     if (ring) {
         lv_obj_set_style_arc_color(ring, TC(SURFACE), LV_PART_MAIN);
         lv_obj_set_style_arc_width(ring, 5, LV_PART_MAIN);
-              lv_obj_set_style_arc_width(ring, 5, LV_PART_INDICATOR);
-          }
+        lv_obj_set_style_arc_width(ring, 5, LV_PART_INDICATOR);
+    }
     if (title) {
         lv_obj_set_style_text_font(title, br_font(24, 1), 0);
         lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
-               lv_obj_set_width(title, 260);
-               lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 216);
-           }
+        lv_obj_set_width(title, 260);
+        lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 216);
+    }
     if (artist) {
         lv_obj_set_style_text_font(artist, br_font(20, 0), 0);
         lv_obj_set_style_text_color(artist, TC(TEXT_SECONDARY), 0);
-                lv_obj_set_width(artist, 240);
-                lv_obj_align(artist, LV_ALIGN_TOP_MID, 0, 247);
-            }
+        lv_obj_set_width(artist, 240);
+        lv_obj_align(artist, LV_ALIGN_TOP_MID, 0, 247);
+    }
     if (np_mid_btn) {
         lv_obj_set_size(np_mid_btn, 260, 64);
         lv_obj_align(np_mid_btn, LV_ALIGN_TOP_MID, 0, 212);
@@ -3252,15 +3213,15 @@ void kit_fork_np_braun(void) {
     if (btn_pp) {
         lv_obj_set_style_text_font(btn_pp, TF(UI_24), 0);
         lv_obj_set_style_text_color(btn_pp, TC(ON_ACCENT), 0);
-                lv_obj_set_style_bg_color(btn_pp, TC(ACCENT_PRIMARY), 0);
-                lv_obj_set_style_bg_opa(btn_pp, LV_OPA_COVER, 0);
-                lv_obj_set_style_radius(btn_pp, LV_RADIUS_CIRCLE, 0);
-                lv_obj_set_style_pad_all(btn_pp, 0, 0);
-                lv_obj_set_size(btn_pp, 50, 50);
-                lv_obj_set_style_text_align(btn_pp, LV_TEXT_ALIGN_CENTER, 0);
-                lv_obj_set_style_pad_top(btn_pp, (50 - lv_font_get_line_height(TF(UI_24))) / 2, 0);   /* a round button, glyph centred */
-                lv_obj_align(btn_pp, LV_ALIGN_TOP_MID, 0, 276);
-            }
+        lv_obj_set_style_bg_color(btn_pp, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_bg_opa(btn_pp, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(btn_pp, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_pad_all(btn_pp, 0, 0);
+        lv_obj_set_size(btn_pp, 50, 50);
+        lv_obj_set_style_text_align(btn_pp, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_pad_top(btn_pp, (50 - lv_font_get_line_height(TF(UI_24))) / 2, 0);   /* a round button, glyph centred */
+        lv_obj_align(btn_pp, LV_ALIGN_TOP_MID, 0, 276);
+    }
     lv_color_t tc = TC(TEXT_SECONDARY);
     if (t_elapsed) {
         lv_obj_set_style_text_font(t_elapsed, br_font(12, 0), 0);
@@ -3285,9 +3246,9 @@ void kit_fork_np_braun(void) {
     if (btn_queue) {
         for (uint32_t k = 0; k < lv_obj_get_child_count(btn_queue); k++) {
             lv_obj_t *c = lv_obj_get_child(btn_queue, k);
-                     if (lv_obj_check_type(c, &lv_label_class) && lv_obj_get_child_count(c) == 0 && k == 0) lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
-                 }
-             }
+            if (lv_obj_check_type(c, &lv_label_class) && lv_obj_get_child_count(c) == 0 && k == 0) lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
+        }
+    }
 }
 /* Type-first Music C uses the same transport, track popup and seek controller. */
 #define BR2_SCALE_Y 222   /* the tuning scale; the elapsed time sits under it */
@@ -3887,8 +3848,8 @@ static void zune_fmt_update(const track_state_t *st) {
             q[0] = '/';
             memmove(q+1, q+3, strlen(q+3)+1);
         }
-                 lv_text_get_size(&z, b, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-             }
+        lv_text_get_size(&z, b, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
     if (z.x > room) f = TF(UI_10);
     if (lv_obj_get_style_text_font(g_zfmt, 0) != f) lv_obj_set_style_text_font(g_zfmt, f, 0);
     if (strcmp(lv_label_get_text(g_zfmt), b)) lv_label_set_text(g_zfmt, b);
@@ -4110,9 +4071,9 @@ static void np_idle_apply(int idle, int force) {
     ui_idle_actions_show(g_np_idle_row, idle);
     if (idle) {
         lv_obj_update_layout(g_np_scr);                /* the row's width is known once it is laid out */
-              lv_obj_align_to(g_np_idle_row, btn_pp, LV_ALIGN_CENTER, 0, th_braun2() ? -18 : 0);   /* Braun 2.0: its keys sit on the rim, where the pair would not fit */
-              lv_obj_move_foreground(g_np_idle_row);
-          }
+        lv_obj_align_to(g_np_idle_row, btn_pp, LV_ALIGN_CENTER, 0, th_braun2() ? -18 : 0);   /* Braun 2.0: its keys sit on the rim, where the pair would not fit */
+        lv_obj_move_foreground(g_np_idle_row);
+    }
 }
 static lv_obj_t *zune_link(const char *t, lv_color_t c, lv_event_cb_t cb, const char *action) {
     lv_obj_t *b = lv_label_create(g_np_scr);
@@ -4133,8 +4094,8 @@ static void zune_idle(int idle) {
     }
     if (!g_zshuf) {
         g_zshuf = zune_link("shuffle all", TC(ACCENT_PRIMARY), zune_shuffle_all_cb, "np.zune.shuffle_all");
-                  g_zbrowse = zune_link("browse music", TC(TEXT_PRIMARY), zune_browse_cb, "np.zune.browse");
-              }
+        g_zbrowse = zune_link("browse music", TC(TEXT_PRIMARY), zune_browse_cb, "np.zune.browse");
+    }
     lv_obj_t *hide[] = { t_elapsed, t_sep, t_remain, g_zfmt, btn_prev, btn_pp, btn_next, album };
     for (unsigned i = 0; i < sizeof hide / sizeof hide[0]; i++) SHOW(hide[i], !idle);
     SHOW(g_zshuf, idle);
@@ -4150,17 +4111,17 @@ static void zune_idle(int idle) {
         if (artist) {
             lv_label_set_text(artist, cnt);
             lv_obj_set_style_text_color(artist, TC(TEXT_MUTED), 0);
-                    lv_obj_set_style_text_font(artist, TF(UI_12), 0);
-                    lv_label_set_long_mode(artist, LV_LABEL_LONG_WRAP);
-                    lv_obj_set_size(artist, ZNP_COL_W, LV_SIZE_CONTENT);
-                }
+            lv_obj_set_style_text_font(artist, TF(UI_12), 0);
+            lv_label_set_long_mode(artist, LV_LABEL_LONG_WRAP);
+            lv_obj_set_size(artist, ZNP_COL_W, LV_SIZE_CONTENT);
+        }
         SHOW(g_zshuf, n > 0);
     } else if (artist) {
         lv_obj_set_style_text_color(artist, TC(TEXT_PRIMARY), 0);
-                       lv_obj_set_style_text_font(artist, TF(MUSIC_ARTIST), 0);
-                       lv_label_set_long_mode(artist, LV_LABEL_LONG_DOT);
-                       lv_obj_set_size(artist, ZNP_COL_W, lv_font_get_line_height(TF(MUSIC_ARTIST)));
-                   }
+        lv_obj_set_style_text_font(artist, TF(MUSIC_ARTIST), 0);
+        lv_label_set_long_mode(artist, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(artist, ZNP_COL_W, lv_font_get_line_height(TF(MUSIC_ARTIST)));
+    }
     zune_col_chain();
     zune_col_schedule();
 }
@@ -4274,9 +4235,9 @@ void kit_fork_np_zune(void) {
     lv_obj_t *icn[3] = { fav_icon, mode_icon, NULL };
     for (int i = 0; i < 3; i++) if (icn[i]) {
         lv_obj_set_style_transform_scale(icn[i], 168, 0);   /* the 28px icons at ~18px */
-                                           lv_obj_set_style_transform_pivot_x(icn[i], LV_PCT(50), 0);
-                                           lv_obj_set_style_transform_pivot_y(icn[i], LV_PCT(50), 0);
-                                       }
+        lv_obj_set_style_transform_pivot_x(icn[i], LV_PCT(50), 0);
+        lv_obj_set_style_transform_pivot_y(icn[i], LV_PCT(50), 0);
+    }
 
     /* transport */
     lv_color_t w = TC(TEXT_PRIMARY);
@@ -4467,10 +4428,10 @@ static void np_layout(int poster) {
     if (ring) {
         lv_arc_set_bg_angles(ring, 0, g_arc_sweep);
         lv_arc_set_rotation(ring, g_arc_rot);
-              lv_arc_set_mode(ring, poster ? LV_ARC_MODE_REVERSE : LV_ARC_MODE_NORMAL);   /* fills from the left end */
-              lv_obj_set_style_arc_width(ring, poster ? 4 : 6, LV_PART_MAIN);
-              lv_obj_set_style_arc_width(ring, poster ? 4 : 6, LV_PART_INDICATOR);
-          }
+        lv_arc_set_mode(ring, poster ? LV_ARC_MODE_REVERSE : LV_ARC_MODE_NORMAL);   /* fills from the left end */
+        lv_obj_set_style_arc_width(ring, poster ? 4 : 6, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(ring, poster ? 4 : 6, LV_PART_INDICATOR);
+    }
     if (btn_fav)   lv_obj_align(btn_fav,   LV_ALIGN_TOP_MID, poster ? 142 : 118, poster ? 144 : 126);
     if (btn_sleep) lv_obj_align(btn_sleep, LV_ALIGN_TOP_MID, poster ? 142 : 118, poster ? 144 : 126);
     if (btn_mode)  lv_obj_align(btn_mode,  LV_ALIGN_TOP_MID, poster ? 140 : -118, poster ? 186 : 126);
@@ -4489,20 +4450,20 @@ static void np_layout(int poster) {
     if (title_sh) {
         lv_obj_set_style_text_font(title_sh, &s_font28, 0);
         lv_obj_set_size(title_sh, 236, 70);
-                  lv_label_set_long_mode(title_sh, LV_LABEL_LONG_SCROLL_CIRCULAR);
-                  lv_obj_align(title_sh, LV_ALIGN_TOP_MID, 1, 148);
-              }
+        lv_label_set_long_mode(title_sh, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_align(title_sh, LV_ALIGN_TOP_MID, 1, 148);
+    }
     if (artist_sh) {
         lv_obj_set_style_text_font(artist_sh, &s_font16, 0);
         lv_obj_set_width(artist_sh, 220);
-                   lv_label_set_long_mode(artist_sh, LV_LABEL_LONG_SCROLL_CIRCULAR);
-                   lv_obj_align(artist_sh, LV_ALIGN_TOP_MID, 1, 224);
-               }
+        lv_label_set_long_mode(artist_sh, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_align(artist_sh, LV_ALIGN_TOP_MID, 1, 224);
+    }
     if (artist) {
         lv_obj_set_width(artist, poster ? 220 : 238);
-                lv_obj_set_style_text_color(artist, poster ? TC(POSTER_SUBTITLE) : TC(TEXT_LYRICS), 0);
-                lv_obj_align(artist, LV_ALIGN_TOP_MID, 0, poster ? 222 : 226);
-            }
+        lv_obj_set_style_text_color(artist, poster ? TC(POSTER_SUBTITLE) : TC(TEXT_LYRICS), 0);
+        lv_obj_align(artist, LV_ALIGN_TOP_MID, 0, poster ? 222 : 226);
+    }
     lv_color_t side = poster ? TC(POSTER_SIDE) : TC(TEXT_MUTED);
     if (btn_prev) {
         lv_obj_set_style_text_color(btn_prev, side, 0);
@@ -4756,128 +4717,128 @@ static int accent_from_buf(const uint8_t *cbuf, uint32_t *out_rgb)
     {
         const int K = 8;
         float cL[8], cA[8], cB[8], pop[8];
-    {
-        int bi = 0;
-        float bc = -1;
-        for (int i = 0; i < n; i++) {
-            float c = pA[i]*pA[i]+pB[i]*pB[i];
-            if (c > bc) {
-                bc = c;
-                bi = i;
-            }
-        }
-      cL[0] = pL[bi];
-      cA[0] = pA[bi];
-      cB[0] = pB[bi];
-  }
-    for (int k = 1; k < K; k++) {
-        int bi = 0;
-        float bd = -1;
-        for (int i = 0; i < n; i++) {
-            float md = 1e9f;
-            for (int j = 0; j < k; j++) {
-                float dL = pL[i]-cL[j], da = pA[i]-cA[j], db = pB[i]-cB[j];
-                float d = 1.25f*dL*dL+da*da+db*db;
-                if (d < md) md = d;
-            }
-            if (md > bd) {
-                bd = md;
-                bi = i;
-            }
-        }
-        cL[k] = pL[bi];
-        cA[k] = pA[bi];
-        cB[k] = pB[bi];
-    }
-    for (int it = 0; it < 10; it++) {
-        float sL[8] = {0}, sA[8] = {0}, sB[8] = {0}, sw[8] = {0};
-        for (int i = 0; i < n; i++) {
-            int bj = 0;
-            float bd = 1e9f;
-            for (int j = 0; j < K; j++) {
-                float dL = pL[i]-cL[j], da = pA[i]-cA[j], db = pB[i]-cB[j];
-                float d = 1.25f*dL*dL+da*da+db*db;
-                if (d < bd) {
-                    bd = d;
-                    bj = j;
+        {
+            int bi = 0;
+            float bc = -1;
+            for (int i = 0; i < n; i++) {
+                float c = pA[i]*pA[i]+pB[i]*pB[i];
+                if (c > bc) {
+                    bc = c;
+                    bi = i;
                 }
             }
-            float w = pW[i];
-            sL[bj] += pL[i]*w;
-            sA[bj] += pA[i]*w;
-            sB[bj] += pB[i]*w;
-            sw[bj] += w;
+            cL[0] = pL[bi];
+            cA[0] = pA[bi];
+            cB[0] = pB[bi];
         }
-        for (int j = 0; j < K; j++) {
-            if (sw[j] > 0) {
-                cL[j] = sL[j]/sw[j];
-                cA[j] = sA[j]/sw[j];
-                cB[j] = sB[j]/sw[j];
+        for (int k = 1; k < K; k++) {
+            int bi = 0;
+            float bd = -1;
+            for (int i = 0; i < n; i++) {
+                float md = 1e9f;
+                for (int j = 0; j < k; j++) {
+                    float dL = pL[i]-cL[j], da = pA[i]-cA[j], db = pB[i]-cB[j];
+                    float d = 1.25f*dL*dL+da*da+db*db;
+                    if (d < md) md = d;
+                }
+                if (md > bd) {
+                    bd = md;
+                    bi = i;
+                }
             }
-            pop[j] = sw[j];
+            cL[k] = pL[bi];
+            cA[k] = pA[bi];
+            cB[k] = pB[bi];
         }
-    }
-    /* score clusters against a Vibrant-on-dark target (L 0.72, C 0.16) */
-    float best = -1;
-    int bk = -1;
-    for (int j = 0; j < K; j++) {
-        float L = cL[j], a = cA[j], b = cB[j];
-        float C = sqrtf(a*a+b*b);
-        float pf = wsum > 0 ? pop[j]/wsum : 0;
-        if (pf < 0.008f || C < 0.035f || L < 0.18f || L > 0.92f) continue;
-        float popS = sqrtf(pf);
-        float lS = 1.0f-a_clamp01(fabsf(L-0.72f)/0.32f);
-        float cS = 1.0f-a_clamp01(fabsf(C-0.16f)/0.14f);
-        float vivid = a_smooth(0.07f, 0.18f, C);
-        float darkP = a_smooth(0.18f, 0.38f, L);
-        float lightP = 1.0f-a_smooth(0.88f, 0.98f, L);
-        float sc = (0.42f*popS+0.28f*cS+0.22f*lS+0.08f*vivid)*darkP*lightP;
-        if (pf < 0.02f && C < 0.12f) sc *= 0.5f;                  /* stability: distrust small low-chroma specks */
-        if (sc > best) {
-            best = sc;
-            bk = j;
+        for (int it = 0; it < 10; it++) {
+            float sL[8] = {0}, sA[8] = {0}, sB[8] = {0}, sw[8] = {0};
+            for (int i = 0; i < n; i++) {
+                int bj = 0;
+                float bd = 1e9f;
+                for (int j = 0; j < K; j++) {
+                    float dL = pL[i]-cL[j], da = pA[i]-cA[j], db = pB[i]-cB[j];
+                    float d = 1.25f*dL*dL+da*da+db*db;
+                    if (d < bd) {
+                        bd = d;
+                        bj = j;
+                    }
+                }
+                float w = pW[i];
+                sL[bj] += pL[i]*w;
+                sA[bj] += pA[i]*w;
+                sB[bj] += pB[i]*w;
+                sw[bj] += w;
+            }
+            for (int j = 0; j < K; j++) {
+                if (sw[j] > 0) {
+                    cL[j] = sL[j]/sw[j];
+                    cA[j] = sA[j]/sw[j];
+                    cB[j] = sB[j]/sw[j];
+                }
+                pop[j] = sw[j];
+            }
         }
-    }
-    if (bk < 0) {
-        *out_rgb = 0xAEB4BE;
-        rc = 1;
-        goto done;
-    }    /* no usable colour -> neutral */
+        /* score clusters against a Vibrant-on-dark target (L 0.72, C 0.16) */
+        float best = -1;
+        int bk = -1;
+        for (int j = 0; j < K; j++) {
+            float L = cL[j], a = cA[j], b = cB[j];
+            float C = sqrtf(a*a+b*b);
+            float pf = wsum > 0 ? pop[j]/wsum : 0;
+            if (pf < 0.008f || C < 0.035f || L < 0.18f || L > 0.92f) continue;
+            float popS = sqrtf(pf);
+            float lS = 1.0f-a_clamp01(fabsf(L-0.72f)/0.32f);
+            float cS = 1.0f-a_clamp01(fabsf(C-0.16f)/0.14f);
+            float vivid = a_smooth(0.07f, 0.18f, C);
+            float darkP = a_smooth(0.18f, 0.38f, L);
+            float lightP = 1.0f-a_smooth(0.88f, 0.98f, L);
+            float sc = (0.42f*popS+0.28f*cS+0.22f*lS+0.08f*vivid)*darkP*lightP;
+            if (pf < 0.02f && C < 0.12f) sc *= 0.5f;                  /* stability: distrust small low-chroma specks */
+            if (sc > best) {
+                best = sc;
+                bk = j;
+            }
+        }
+        if (bk < 0) {
+            *out_rgb = 0xAEB4BE;
+            rc = 1;
+            goto done;
+        }    /* no usable colour -> neutral */
 
-    float L = cL[bk], a = cA[bk], b = cB[bk];
-    float C = sqrtf(a*a+b*b), H = atan2f(b, a);
-    /* tone-map (preserve hue) */
-    if (L < 0.58f) L = 0.58f;
-    else if (L > 0.84f) L = 0.84f;
-    if (C < 0.075f) C = 0.075f;
-    else if (C > 0.22f) C = 0.22f;
-    if (C > 0.18f && L > 0.72f) C *= 0.92f;
-    if (C < 0.10f) C = C+(0.10f-C)*0.35f;
-    a = C*cosf(H);
-    b = C*sinf(H);
-    /* WCAG contrast lift vs #1C1C1E (>=4.5:1 for glyphs); shrink C only if out of gamut */
-    float Ybg = wcag_lum(0x1C, 0x1C, 0x1E);
-    int R = 0, G = 0, Bo = 0;
-    for (int iter = 0; iter < 48; iter++) {
+        float L = cL[bk], a = cA[bk], b = cB[bk];
+        float C = sqrtf(a*a+b*b), H = atan2f(b, a);
+        /* tone-map (preserve hue) */
+        if (L < 0.58f) L = 0.58f;
+        else if (L > 0.84f) L = 0.84f;
+        if (C < 0.075f) C = 0.075f;
+        else if (C > 0.22f) C = 0.22f;
+        if (C > 0.18f && L > 0.72f) C *= 0.92f;
+        if (C < 0.10f) C = C+(0.10f-C)*0.35f;
         a = C*cosf(H);
         b = C*sinf(H);
-        int in = oklab2rgb(L, a, b, &R, &G, &Bo);
-        if (!in && C > 0.04f) {
-            C *= 0.94f;
-            continue;
+        /* WCAG contrast lift vs #1C1C1E (>=4.5:1 for glyphs); shrink C only if out of gamut */
+        float Ybg = wcag_lum(0x1C, 0x1C, 0x1E);
+        int R = 0, G = 0, Bo = 0;
+        for (int iter = 0; iter < 48; iter++) {
+            a = C*cosf(H);
+            b = C*sinf(H);
+            int in = oklab2rgb(L, a, b, &R, &G, &Bo);
+            if (!in && C > 0.04f) {
+                C *= 0.94f;
+                continue;
+            }
+            float Y = wcag_lum(R, G, Bo);
+            float hi = Y > Ybg ? Y : Ybg, lo = Y > Ybg ? Ybg : Y;
+            if ((hi+0.05f)/(lo+0.05f) >= 4.5f || L >= 0.88f) break;
+            L += 0.015f;
         }
-        float Y = wcag_lum(R, G, Bo);
-        float hi = Y > Ybg ? Y : Ybg, lo = Y > Ybg ? Ybg : Y;
-        if ((hi+0.05f)/(lo+0.05f) >= 4.5f || L >= 0.88f) break;
-        L += 0.015f;
+        a = C*cosf(H);
+        b = C*sinf(H);
+        oklab2rgb(L, a, b, &R, &G, &Bo);
+        *out_rgb = ((uint32_t)R<<16)|((uint32_t)G<<8)|(uint32_t)Bo;
+        rc = 1;
     }
-    a = C*cosf(H);
-    b = C*sinf(H);
-    oklab2rgb(L, a, b, &R, &G, &Bo);
-    *out_rgb = ((uint32_t)R<<16)|((uint32_t)G<<8)|(uint32_t)Bo;
-    rc = 1;
-    }
-done:
+    done:
     free(pL);
     free(pA);
     free(pB);
@@ -5241,41 +5202,41 @@ static void *art_worker(void *arg)
         if (job.is_clear) rc = -1;
         else if (artcache_get(job.track, job.out, job.tout, job.bout) == 0) {
             rc = 0;   /* cached -> fast copy, no decode */
-               if (artcache_key(job.track, fp0, sizeof fp0) != 0) fp0[0] = 0;
-           }
+            if (artcache_key(job.track, fp0, sizeof fp0) != 0) fp0[0] = 0;
+        }
         else {
             int have_fp = artcache_key(job.track, fp0, sizeof fp0) == 0;   /* identity before decoding */
-               pthread_mutex_lock(&g_decode_mu);                                     /* miss -> decode (killable), then cache */
-               /* Pass OUR captured token: if a skip supersedes this decode any time after the snapshot (it
-                * always bumps g_cancel_gen via art_cancel), the per-child gen check trips and no obsolete
-                * decode runs - closing the window between request-validation and the decode. */
-               rc = art_make_all_ex_gen(job.track, job.out, job.tout, job.bout, 1, my_gen);
-               /* no cover of its own: a picture saved by Online Album Art (netart.c), decoded the same way */
-               char np[300];
-               if (rc != 0 && rc != -2 && job.online && netart_have(job.artist, job.album, job.title, np, sizeof np)) {
-                   if (netart_touch(np)) {                      /* in use: the prune leaves it alone (and it is still there) */
-                       rc = art_make_all_ex_gen(np, job.out, job.tout, job.bout, 1, my_gen);
-                       from_net = rc == 0;
-                       if (from_net) copy_cstr(sharp_src, sizeof sharp_src, np);
-                       int ex = art_last_exit();              /* the helper itself said: no picture / unsupported / malformed */
-                       if (rc != 0 && (ex == 3 || ex == 4 || ex == 5)) netart_reject(np);   /* never offer it again */
-                   }
-               }
-               decode_exit = art_last_exit();
-               /* no cover anywhere: the default artwork (grey note on dark grey), decoded like a real one */
-               char na[64];
-               if (rc != 0 && rc != -2 && art_noart_source(na, sizeof na) == 0) {
-                   fail_rc = rc;
-                   if (art_make_all_ex_gen(na, job.out, job.tout, job.bout, 1, my_gen) == 0) {
-                       rc = 0;
-                       noart = 1;
-                       copy_cstr(sharp_src, sizeof sharp_src, na);
-                   }
-               }
-               pthread_mutex_unlock(&g_decode_mu);
-               /* an online picture is never cached as the song's own cover: turning the setting off must drop it */
-               cache_primary = rc == 0 && have_fp && !from_net && !noart;
-           }
+            pthread_mutex_lock(&g_decode_mu);                                     /* miss -> decode (killable), then cache */
+            /* Pass OUR captured token: if a skip supersedes this decode any time after the snapshot (it
+             * always bumps g_cancel_gen via art_cancel), the per-child gen check trips and no obsolete
+             * decode runs - closing the window between request-validation and the decode. */
+            rc = art_make_all_ex_gen(job.track, job.out, job.tout, job.bout, 1, my_gen);
+            /* no cover of its own: a picture saved by Online Album Art (netart.c), decoded the same way */
+            char np[300];
+            if (rc != 0 && rc != -2 && job.online && netart_have(job.artist, job.album, job.title, np, sizeof np)) {
+                if (netart_touch(np)) {                      /* in use: the prune leaves it alone (and it is still there) */
+                    rc = art_make_all_ex_gen(np, job.out, job.tout, job.bout, 1, my_gen);
+                    from_net = rc == 0;
+                    if (from_net) copy_cstr(sharp_src, sizeof sharp_src, np);
+                    int ex = art_last_exit();              /* the helper itself said: no picture / unsupported / malformed */
+                    if (rc != 0 && (ex == 3 || ex == 4 || ex == 5)) netart_reject(np);   /* never offer it again */
+                }
+            }
+            decode_exit = art_last_exit();
+            /* no cover anywhere: the default artwork (grey note on dark grey), decoded like a real one */
+            char na[64];
+            if (rc != 0 && rc != -2 && art_noart_source(na, sizeof na) == 0) {
+                fail_rc = rc;
+                if (art_make_all_ex_gen(na, job.out, job.tout, job.bout, 1, my_gen) == 0) {
+                    rc = 0;
+                    noart = 1;
+                    copy_cstr(sharp_src, sizeof sharp_src, na);
+                }
+            }
+            pthread_mutex_unlock(&g_decode_mu);
+            /* an online picture is never cached as the song's own cover: turning the setting off must drop it */
+            cache_primary = rc == 0 && have_fp && !from_net && !noart;
+        }
 
         unlink(job.sharp);
         if (rc == 0 && !job.is_clear) {
@@ -5722,8 +5683,8 @@ void ui_art_poll(lv_timer_t *t)
     art_settle_tick();
     {
         char got[512];                        /* Online Album Art saved a picture: redo that song's cover if it's on */
-      if (netart_take_ready(got, sizeof got) && simple_cfg_get_int("online_art", 0) && strcmp(got, last_path) == 0) ui_art_retry();
-  }
+        if (netart_take_ready(got, sizeof got) && simple_cfg_get_int("online_art", 0) && strcmp(got, last_path) == 0) ui_art_retry();
+    }
     int ready = 0, rc = -1, inflight;
     art_req_t res;
     unsigned done_req = 0, cur_req = 0;
@@ -5964,11 +5925,11 @@ static void *art_prewarm_worker(void *arg)
             pthread_mutex_lock(&g_art_mu);
             busy = g_art_inflight;
             pthread_mutex_unlock(&g_art_mu);
-          if (busy) {
-              usleep(300*1000);
-              continue;
-          }
-      }
+            if (busy) {
+                usleep(300*1000);
+                continue;
+            }
+        }
 
         char path[300];
         if (!mdb_prewarm_next(id, &id, path, sizeof path)) {   /* swept the whole library */
@@ -6419,10 +6380,10 @@ void ui_create(lv_obj_t *root)
     {
         lv_obj_t *ql = lv_label_create(btn_queue);
         lv_label_set_text(ql, LV_SYMBOL_LIST);
-      lv_obj_set_style_text_font(ql, TF(UI_18), 0);
-      lv_obj_set_style_text_color(ql, TC(ON_ACCENT), 0);
-      lv_obj_center(ql);
-  }
+        lv_obj_set_style_text_font(ql, TF(UI_18), 0);
+        lv_obj_set_style_text_color(ql, TC(ON_ACCENT), 0);
+        lv_obj_center(ql);
+    }
     queue_badge = lv_obj_create(btn_queue);
     lv_obj_remove_style_all(queue_badge);
     lv_obj_set_size(queue_badge, 17, 17);
@@ -6780,18 +6741,18 @@ void ui_update(const track_state_t *st)
     } else np_idle_apply(0, 0);
     {
         const char *nt = st->title[0] ? st->title : "Untitled";
-      if (th_zune()) {
-          if (strcmp(g_ztitle_input, nt)) {
-              copy_cstr(g_ztitle_input, sizeof g_ztitle_input, nt);
-              lv_label_set_text(title, nt);
-              zune_title_fit_text(nt);
-          }
-          goto zune_title_done;
-      }
-      int changed = strcmp(lv_label_get_text(title), nt) != 0;
-      set_label_text_changed(title, nt);
-      if (changed) ui_np_rescroll();
-  }                      /* a new track may scroll again */
+        if (th_zune()) {
+            if (strcmp(g_ztitle_input, nt)) {
+                copy_cstr(g_ztitle_input, sizeof g_ztitle_input, nt);
+                lv_label_set_text(title, nt);
+                zune_title_fit_text(nt);
+            }
+            goto zune_title_done;
+        }
+        int changed = strcmp(lv_label_get_text(title), nt) != 0;
+        set_label_text_changed(title, nt);
+        if (changed) ui_np_rescroll();
+    }                      /* a new track may scroll again */
     zune_title_done:
     if (th_zune()) {
         if (strcmp(g_zartist_input, st->artist)) {
@@ -7462,10 +7423,10 @@ void ui_show_volume(int vol)
     }
     if (!th_braun_family() && !th_classic()) {
         lv_color_t acc = ui_current_accent();       /* follow an accent change (Braun: always orange) */
-      lv_obj_set_style_arc_color(g_vol_arc, acc, LV_PART_INDICATOR);
-      lv_obj_set_style_bg_color(g_vol_arc, acc, LV_PART_KNOB);
-      lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_parent(g_vol_num), 0), acc, 0);
-  }
+        lv_obj_set_style_arc_color(g_vol_arc, acc, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(g_vol_arc, acc, LV_PART_KNOB);
+        lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_parent(g_vol_num), 0), acc, 0);
+    }
     if (vol < 0) vol = 0;
     if (vol > VOL_MAX) vol = VOL_MAX;
     /* Don't yank the arc out from under an active finger drag: while the arc is

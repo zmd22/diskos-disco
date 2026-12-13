@@ -97,8 +97,8 @@ static int ap_read_reply(int fd, char *buf, int n) {
         if (e) {
             char *cl = strcasestr(buf, "Content-Length:");
             int bl = cl ? atoi(cl + 15) : 0;
-               if (got >= (e - buf) + 4 + bl) break;
-           }
+            if (got >= (e - buf) + 4 + bl) break;
+        }
     }
     buf[got > 0 ? got : 0] = 0;
     return got;
@@ -230,16 +230,6 @@ static void ap_flush(airplay_t *a) {
     a->first = 1;
 }
 
-typedef struct {
-    uint8_t *p;
-    int bit;
-} ap_bw_t;
-static void ap_bw(ap_bw_t *w, unsigned v, int nbits) {
-    for (int i = nbits - 1; i >= 0; i--) {
-        if (v >> i & 1) w->p[w->bit >> 3] |= 0x80 >> (w->bit & 7);
-        w->bit++;
-    }
-}
 /* answer the receiver's timing requests (newer receivers ask; the Disc's doesn't) */
 static void ap_service(airplay_t *a) {
     if (a->tim < 0) return;

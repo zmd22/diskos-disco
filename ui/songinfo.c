@@ -711,11 +711,11 @@ static void header_update(const track_state_t *st) {         /* cover (the playi
     if (dsc) {
         const lv_image_dsc_t *d = dsc;
         lv_image_set_src(g_cover_img, dsc);
-             if (d->header.w > 0) lv_image_set_scale(g_cover_img, (uint32_t)((th_braun2() ? 96 : (th_disco_family() || th_null()) ? (th_null() ? 56 : 52) : 88) * 256 / d->header.w) + 2);
-             lv_obj_center(g_cover_img);
-             lv_obj_remove_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
-             lv_obj_add_flag(g_cover_note, LV_OBJ_FLAG_HIDDEN);
-         }
+        if (d->header.w > 0) lv_image_set_scale(g_cover_img, (uint32_t)((th_braun2() ? 96 : (th_disco_family() || th_null()) ? (th_null() ? 56 : 52) : 88) * 256 / d->header.w) + 2);
+        lv_obj_center(g_cover_img);
+        lv_obj_remove_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(g_cover_note, LV_OBJ_FLAG_HIDDEN);
+    }
     else {
         lv_obj_add_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_cover_note, LV_OBJ_FLAG_HIDDEN);

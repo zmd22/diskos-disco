@@ -258,7 +258,7 @@ static int art_run_helper(const char *input, const char *saver_raw, const char *
     }
     else ret = 0;
     pthread_mutex_unlock(&g_pid_mu);
-cleanup:
+    cleanup:
     unlink(sc);
     unlink(st_);
     unlink(sb);
@@ -441,7 +441,7 @@ static int art_upscale_364(const char *in, const char *out) {
     fo = NULL;
     if (rc == -1 && rename(tmp, out) == 0) rc = 0;
     else unlink(tmp);
-done:
+    done:
     if (fi) fclose(fi);
     if (fo) fclose(fo);
     free(s);

@@ -137,9 +137,9 @@ static void obs_spawn(rn_obs_t *b) {
         b->o = lv_obj_create(g_root);
         lv_obj_remove_style_all(b->o);
         kit_keep(b->o);
-               lv_obj_remove_flag(b->o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-               lv_obj_add_flag(b->o, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-           }
+        lv_obj_remove_flag(b->o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(b->o, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    }
     lv_obj_clean(b->o);
     b->wing = NULL;
     lv_obj_set_style_bg_opa(b->o, LV_OPA_TRANSP, 0);
@@ -246,11 +246,11 @@ static void tick(lv_timer_t *t) {
             g_state = RN_READY;
             g_duck = 0;
             lv_label_set_text(g_msg, "Paused - tap to go on");
-                                        lv_obj_remove_flag(g_msg, LV_OBJ_FLAG_HIDDEN);
-                                    }
-                                    run_timer(0);
-                                    return;
-                                }
+            lv_obj_remove_flag(g_msg, LV_OBJ_FLAG_HIDDEN);
+        }
+        run_timer(0);
+        return;
+    }
     uint32_t now = lv_tick_get();
     float dt = (now - g_last) / 1000.0f;
     g_last = now;

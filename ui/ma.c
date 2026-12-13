@@ -17,6 +17,7 @@
 #include "theme_kit.h"
 #include "ipc.h"
 #include "sendspin_crypto.h"
+#include "textutil.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -416,8 +417,8 @@ void ma_refresh(void) {
         case MA_PLAYING:
             if (g_mt[0]) {                                     /* a track: what it is (Music shows it in full) */
                 snprintf(st, sizeof st, g_state == MA_PLAYING ? "Playing" : "Paused");
-                snprintf(d1, sizeof d1, "%s", g_mt);
-                snprintf(d2, sizeof d2, "%s", g_martist);
+                text_copy(d1, sizeof d1, g_mt);
+                text_copy(d2, sizeof d2, g_martist);
             } else {
                 snprintf(st, sizeof st, g_paired ? "Ready, paired" : "Ready");
                 snprintf(d1, sizeof d1, "Pick %s there", g_ma_name_lbl);
@@ -428,9 +429,9 @@ void ma_refresh(void) {
             if (!wifi_radio_live()) {
                 snprintf(st, sizeof st, "Wi-Fi is off");
                 snprintf(d1, sizeof d1, "Turn on Wi-Fi to reach");
-                                    snprintf(d2, sizeof d2, "Music Assistant");
-                                    break;
-                                }
+                snprintf(d2, sizeof d2, "Music Assistant");
+                break;
+            }
             snprintf(st, sizeof st, "Can't reach Music Assistant");
             snprintf(d1, sizeof d1, "%s", g_msg[0] ? g_msg : (srv[0] ? srv : "Check the server in Settings"));
             snprintf(d2, sizeof d2, "Trying again");

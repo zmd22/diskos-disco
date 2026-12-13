@@ -365,9 +365,9 @@ static int flac_write(const char *path, const char *tmp, const char *lrc, const 
     {
         uint8_t hdr[4] = { 1 | 0x80, 0, 0x10, 0 };
         bb_add(&meta, hdr, 4);     /* 4 KB padding, last block */
-      static uint8_t z[4096];
-      bb_add(&meta, z, sizeof z);
-  }
+        static uint8_t z[4096];
+        bb_add(&meta, z, sizeof z);
+    }
     if (meta.oom) goto bad;
     /* the old "last block" bits are cleared: only our padding carries the flag */
     for (size_t off = 0; off < meta.n; ) {
@@ -393,7 +393,7 @@ static int flac_write(const char *path, const char *tmp, const char *lrc, const 
         return -1;
     }
     return 0;
-bad:
+    bad:
     fclose(in);
     free(meta.p);
     flac_free(&f);
@@ -641,14 +641,14 @@ static int file_has_picture_(const char *p, int fmt) {         /* headers only -
         id3_t t;
         int r = id3_read(in, &t);
         pic = 0;
-           if (r == 1) {
-               id3_copy_t c = { 0, NULL, 0 };
-               id3_walk(&t, id3_scan_cb, &c);
-               pic = c.apic;
-               free(t.frames);
-           }
-           else if (r < 0) pic = 1;
-       }
+        if (r == 1) {
+            id3_copy_t c = { 0, NULL, 0 };
+            id3_walk(&t, id3_scan_cb, &c);
+            pic = c.apic;
+            free(t.frames);
+        }
+        else if (r < 0) pic = 1;
+    }
     fclose(in);
     return pic;
 }
@@ -854,7 +854,7 @@ const char *tf_json_str(const char *from, const char *key, char *out, size_t cap
                     out[k++] = (char)(0x80 | (cp & 0x3F));
                 }
             }
-            break;
+                break;
             default:
                 out[k++] = *p++;
                 break;                  /* \" \\ \/ */
@@ -916,8 +916,8 @@ static uint8_t *fetch_art(const char *title, const char *artist, const char *alb
     if (s) {
         char big[1100];
         snprintf(big, sizeof big, "%.*s600x600bb%.900s", (int)(s - art), art, s + 9);
-           if (strlen(big) < sizeof art) memcpy(art, big, strlen(big) + 1);
-       }
+        if (strlen(big) < sizeof art) memcpy(art, big, strlen(big) + 1);
+    }
     for (char *c = art; *c; c++) if (*c == '\'' || *c == ' ') return NULL;   /* never let a URL break the shell quotes */
     uint8_t *img;
     size_t il;

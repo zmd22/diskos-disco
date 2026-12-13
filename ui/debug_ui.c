@@ -73,8 +73,8 @@ static int wlan_ip(char *out, int n) {
     int ok = (ioctl(s, SIOCGIFADDR, &ifr) == 0);
     if (ok) {
         struct sockaddr_in *a = (struct sockaddr_in *)&ifr.ifr_addr;
-            snprintf(out, n, "%s", inet_ntoa(a->sin_addr));
-        }
+        snprintf(out, n, "%s", inet_ntoa(a->sin_addr));
+    }
     close(s);
     return ok;
 }
@@ -88,7 +88,7 @@ static int ssh_running(void) {
     int found = 0;
     while ((e = readdir(d))) {
         if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
-        char p[64];
+        char p[280];
         snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
         FILE *f = fopen(p, "r");
         if (!f) continue;
@@ -217,7 +217,7 @@ static void *debug_worker(void *unused) {
         }
         else snprintf(g_job.error, sizeof g_job.error, "SSH did not fully stop. Try Disable again.");
     }
-done:
+    done:
     atomic_store_explicit(&g_done, 1, memory_order_release);
     return NULL;
 }

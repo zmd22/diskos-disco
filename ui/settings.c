@@ -974,17 +974,17 @@ void settings_apply_startup(void) {
     apply_brightness(ui_effective_brightness());
     {
         int at = mdb_sysconfig_auto_time();              /* mirror the player's switch (it owns the value) */
-      if (at >= 0 && at != simple_cfg_get_int("auto_time", 1)) simple_cfg_set_int("auto_time", at);
-  }
+        if (at >= 0 && at != simple_cfg_get_int("auto_time", 1)) simple_cfg_set_int("auto_time", at);
+    }
     {
         int ac = mdb_artist_class_type();                 /* the player's Artist / Album Artist grouping (it owns it) */
-      if (ac >= 0 && ac != simple_cfg_get_int("artist_class", 0)) simple_cfg_set_int("artist_class", ac);
-      mdb_set_artist_mode(ac == 1);
-  }                   /* unknown -> by artist, as the player's queue can't be matched */
+        if (ac >= 0 && ac != simple_cfg_get_int("artist_class", 0)) simple_cfg_set_int("artist_class", ac);
+        mdb_set_artist_mode(ac == 1);
+    }                   /* unknown -> by artist, as the player's queue can't be matched */
     {
         int fj = mdb_sysconfig_folder_jump();             /* the player's Play Through Folders switch (it owns it) */
-      if (fj >= 0 && fj != simple_cfg_get_int("folder_jump", 0)) simple_cfg_set_int("folder_jump", fj);
-  }
+        if (fj >= 0 && fj != simple_cfg_get_int("folder_jump", 0)) simple_cfg_set_int("folder_jump", fj);
+    }
     power_startup_mirror();        /* the player's own Idle poweroff / Charging optimization values */
     controls_startup_mirror();     /* the player's Screen rotation and volume-key actions */
     simple_cfg_set_int("sleep_idx", 0);   /* never auto-arm a sleep timer across reboots */
@@ -1054,13 +1054,13 @@ static const char *const OPT_ARTCACHE[] = { "Covers only", "When Idle", "Idle & 
 
 /* Public EQ preset name lookup (Quick Settings drawer toast, etc.); mirrors OPT_EQ indexing 0..20. */
 const char *ui_eq_name(int i) {
- if (i >= 11 && i <= 20) {
-     char key[24];
-     snprintf(key, sizeof key, "eq_name%d", i);
-     const char *name = simple_cfg_get_str(key, NULL);
-     if (name && *name) return name;
- }
- return (i >= 0 && i < 21) ? OPT_EQ[i] : "Off";
+    if (i >= 11 && i <= 20) {
+        char key[24];
+        snprintf(key, sizeof key, "eq_name%d", i);
+        const char *name = simple_cfg_get_str(key, NULL);
+        if (name && *name) return name;
+    }
+    return (i >= 0 && i < 21) ? OPT_EQ[i] : "Off";
 }
 /* audio cluster cyclers - all use min=-1 so the value can be "System default" (unmanaged) */
 static const char *const OPT_DRE[]    = { "Off", "On" };
@@ -2015,11 +2015,11 @@ static int classic_detail_list(const setting_t *s, int v) {
         if (i == v) {
             lv_obj_t *ck = lv_label_create(row);
             lv_label_set_text(ck, LV_SYMBOL_OK);
-                    lv_obj_set_style_text_font(ck, TF(UI_16), 0);
-                    lv_obj_set_style_text_color(ck, TC(TEXT_PRIMARY), 0);
-                    lv_obj_align(ck, LV_ALIGN_RIGHT_MID, -10, 0);
-                    cur = row;
-                }
+            lv_obj_set_style_text_font(ck, TF(UI_16), 0);
+            lv_obj_set_style_text_color(ck, TC(TEXT_PRIMARY), 0);
+            lv_obj_align(ck, LV_ALIGN_RIGHT_MID, -10, 0);
+            cur = row;
+        }
     }
     if (cur && n > 6) {
         lv_obj_update_layout(list);
@@ -2185,12 +2185,12 @@ static void zsetlist(lv_obj_t *root) {
                 rr->lbl = l;
                 rr->vl = vl;
                 lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
-                    lv_obj_set_pos(l, 0, 4);
-                    lv_obj_set_pos(vl, 2, 33);
-                    rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
-                    lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
-                    rescan_row_tick(rr->tm);
-                }
+                lv_obj_set_pos(l, 0, 4);
+                lv_obj_set_pos(vl, 2, 33);
+                rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
+                lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
+                rescan_row_tick(rr->tm);
+            }
         }
         if (onoff) {
             lv_obj_t *sw = lv_obj_create(row);
@@ -2485,9 +2485,9 @@ void setting_detail_refresh(void) {
             if (is_theme) {
                 char nm[32];
                 snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));      /* "stone" -> "Stone" */
-                          if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 'a' - 'A';
-                          lv_label_set_text(lbl, nm);
-                      }
+                if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 'a' - 'A';
+                lv_label_set_text(lbl, nm);
+            }
             else lv_label_set_text(lbl, tr(s->opts[i]));
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
             lv_obj_set_style_text_font(lbl, s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
@@ -2740,13 +2740,13 @@ static void cat_pick(int gi) {
     screen_show(SCR_SETLIST);
 }
 void setlist_open(const char *group) {
- if (!group) return;
- group = display_group_alias(group);
- for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
-     g_active_group = GROUPS[i];
-     screen_show(SCR_SETLIST);
-     return;
- }
+    if (!group) return;
+    group = display_group_alias(group);
+    for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
+        g_active_group = GROUPS[i];
+        screen_show(SCR_SETLIST);
+        return;
+    }
 }
 static void hub_cb(lv_event_t *e) {
     list_back_cb(e);
@@ -2927,9 +2927,9 @@ static void classic_setlist(void) {
                 rr->lbl = lbl;
                 rr->vl = vl;
                 rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
-                    lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
-                    rescan_row_tick(rr->tm);
-                }
+                lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
+                rescan_row_tick(rr->tm);
+            }
         }
     }
 }

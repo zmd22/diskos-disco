@@ -14,7 +14,7 @@ import tempfile
 app = Path(__file__).resolve().parents[1]
 source = (app / "main.c").read_text()
 source = source[source.index("/* SD operations share"):source.index("static int book_session_active(void);")]
-a = source.index("static int storage_player_guarded(void){")
+a = source.index("static int storage_player_guarded(void) {")
 b = source.index("static int source_send(", a)
 source = source[:a] + "static int storage_player_guarded(void){ return test_guarded; }\n" + source[b:]
 source = source.replace("static int rmguard_dir_ok(const char *dir);", "")

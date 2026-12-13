@@ -263,11 +263,11 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb) 
     lv_obj_set_style_pad_bottom(g_ta, 8, 0);   /* 40 - 24 line = 16 -> 8/8 centres one full line */
     {
         lv_obj_t *ta_lbl = lv_textarea_get_label(g_ta);   /* pin to the FONT's 24px line height so the text can't clip and centring can't drift */
-      if (ta_lbl) {
-          lv_obj_set_style_min_height(ta_lbl, 24, 0);
-          lv_obj_set_style_max_height(ta_lbl, 24, 0);
-      }
-  }
+        if (ta_lbl) {
+            lv_obj_set_style_min_height(ta_lbl, 24, 0);
+            lv_obj_set_style_max_height(ta_lbl, 24, 0);
+        }
+    }
 
     if (th_zune()) {
         void zkb_build(lv_obj_t *modal, lv_obj_t *ta, const char *title, int password);
@@ -311,16 +311,16 @@ static struct {
     int page, n;
 } ZK;
 static void zk_hit_test(lv_event_t *e) {
- lv_hit_test_info_t *info = lv_event_get_param(e);
- if (!info || !info->res) return;
- int i = (int)(intptr_t)lv_event_get_user_data(e);
- lv_obj_t *h = lv_event_get_target(e);
- lv_area_t a;
- lv_obj_get_coords(lv_obj_get_parent(h), &a);
- float dx = info->point->x-a.x1-180, dy = info->point->y-a.y1-180, r2 = dx*dx+dy*dy, angle = atan2f(dy, dx)*57.2957795f+90;
- if (angle < 0) angle += 360;
- int nearest = ZK.n ? (int)floorf(angle*ZK.n/360+0.5f)%ZK.n : -1;
- info->res = r2 >= 124*124 && r2 <= 174*174 && nearest == i;
+    lv_hit_test_info_t *info = lv_event_get_param(e);
+    if (!info || !info->res) return;
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    lv_obj_t *h = lv_event_get_target(e);
+    lv_area_t a;
+    lv_obj_get_coords(lv_obj_get_parent(h), &a);
+    float dx = info->point->x-a.x1-180, dy = info->point->y-a.y1-180, r2 = dx*dx+dy*dy, angle = atan2f(dy, dx)*57.2957795f+90;
+    if (angle < 0) angle += 360;
+    int nearest = ZK.n ? (int)floorf(angle*ZK.n/360+0.5f)%ZK.n : -1;
+    info->res = r2 >= 124*124 && r2 <= 174*174 && nearest == i;
 }
 static void zk_paint(void) {
     const char *set = ZK_SET[ZK.page];
@@ -406,11 +406,11 @@ static lv_obj_t *zk_disc(lv_obj_t *m, int cx, int cy, lv_color_t bg, lv_event_cb
         lv_obj_t *l = lv_label_create(d);
         kit_keep(l);
         lv_label_set_text(l, txt);
-             lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_16), 0);
-             lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-             lv_obj_center(l);
-             if (lbl) *lbl = l;
-         }
+        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+        lv_obj_center(l);
+        if (lbl) *lbl = l;
+    }
     lv_obj_t *h = lv_obj_create(m);
     lv_obj_remove_style_all(h);
     kit_keep(h);   /* the tap target (see Quick Settings) */
@@ -533,8 +533,8 @@ void zkb_build(lv_obj_t *m, lv_obj_t *ta, const char *title, int password) {
     lv_obj_set_style_line_color(ck, TC(ON_ACCENT), 0);
     if (password) {
         zk_text(m, "cancel", TC(TEXT_MUTED), 132, 256, cancel_btn, "kb.zune.cancel");
-                  ZK.show_l = zk_text(m, "show", TC(ACCENT_PRIMARY), 228, 256, zk_show_cb, "kb.zune.show");
-              }
+        ZK.show_l = zk_text(m, "show", TC(ACCENT_PRIMARY), 228, 256, zk_show_cb, "kb.zune.show");
+    }
     else zk_text(m, "cancel", TC(TEXT_MUTED), 180, 256, cancel_btn, "kb.zune.cancel");
     zk_paint();
 }

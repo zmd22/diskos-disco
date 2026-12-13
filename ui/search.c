@@ -55,6 +55,7 @@ lv_obj_t *search_scroller(void) {
 }
 
 #include "zune_dial.h"
+#include "textutil.h"
 LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
 static lv_obj_t *g_zq;                                         /* Zune: the query as the pivot title */
 static void zcap(const char *t) {
@@ -222,8 +223,8 @@ static void results_open(void) {
     int n = mdb_search(g_query, buf, MAX_RESULTS + 1);
     int shown = n > MAX_RESULTS ? MAX_RESULTS : (n > 0 ? n : 0);
     char cnt[64];
-    if (n <= 0) snprintf(cnt, sizeof cnt, "\xE2\x80\x9C%s\xE2\x80\x9D", g_query);
-    else snprintf(cnt, sizeof cnt, "%s%d for \xE2\x80\x9C%s\xE2\x80\x9D", n > MAX_RESULTS ? "First " : "", shown, g_query);
+    if (n <= 0) text_format(cnt, sizeof cnt, "\xE2\x80\x9C%s\xE2\x80\x9D", g_query);
+    else text_format(cnt, sizeof cnt, "%s%d for \xE2\x80\x9C%s\xE2\x80\x9D", n > MAX_RESULTS ? "First " : "", shown, g_query);
     lv_label_set_text(g_res_count, cnt);
     int na = mdb_search_artists(g_query, g_res_art, 5);            /* artists first, then the songs */
     if (th_zune() && na) zcap("ARTISTS");

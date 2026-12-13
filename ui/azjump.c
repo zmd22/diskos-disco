@@ -47,8 +47,8 @@ static void wheel_close(azjump_t *a, int commit) {
         lv_obj_remove_flag(ov, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_fade_out(ov, 140, 0);
         lv_obj_delete_delayed(ov, 160);   /* eases out */
-                   if (a->btn && wheel_mode(a)) lv_obj_remove_flag(a->btn, LV_OBJ_FLAG_HIDDEN);
-               }
+        if (a->btn && wheel_mode(a)) lv_obj_remove_flag(a->btn, LV_OBJ_FLAG_HIDDEN);
+    }
     else lv_obj_delete(ov);
     if (commit && a->jump) a->jump(letter);
 }
@@ -60,11 +60,11 @@ int azjump_close_active(void) {
 int azjump_owns_point(int x, int y) {
     if (active_wheel) return 1;
     for (int i = 0; i < 4; i++) {
-      azjump_t *a = pickers[i];
-      if (!a || !wheel_mode(a) || !a->btn || !lv_obj_is_visible(a->btn)) continue;
-      lv_area_t box;
-      lv_obj_get_coords(a->btn, &box);
-      if (x >= box.x1-8 && x <= box.x2+8 && y >= box.y1-8 && y <= box.y2+8) return 1;
+        azjump_t *a = pickers[i];
+        if (!a || !wheel_mode(a) || !a->btn || !lv_obj_is_visible(a->btn)) continue;
+        lv_area_t box;
+        lv_obj_get_coords(a->btn, &box);
+        if (x >= box.x1-8 && x <= box.x2+8 && y >= box.y1-8 && y <= box.y2+8) return 1;
     }
     return 0;
 }
@@ -645,8 +645,8 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
         lv_obj_set_pos(a->btn, 138, 316);
         lv_obj_set_size(a->btn, 84, 36);
         lv_label_set_text(azl, "A - Z");
-                    lv_obj_set_style_text_font(azl, TF(UI_16), 0);
-                }
+        lv_obj_set_style_text_font(azl, TF(UI_16), 0);
+    }
     lv_obj_set_style_text_color(azl, TC(TEXT_PRIMARY), 0);
     lv_obj_center(azl);
     lv_obj_add_flag(a->btn, LV_OBJ_FLAG_HIDDEN);
@@ -756,9 +756,9 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
         lv_obj_set_style_bg_opa(a->grid, LV_OPA_COVER, 0);
         lv_obj_add_flag(gt, LV_OBJ_FLAG_HIDDEN);
         kit_keep(a->grid);
-                   lv_obj_remove_event_cb(a->grid, grid_bg_cb);
-                   lv_obj_add_event_cb(a->grid, zgrid_cb, LV_EVENT_CLICKED, NULL);
-               }
+        lv_obj_remove_event_cb(a->grid, grid_bg_cb);
+        lv_obj_add_event_cb(a->grid, zgrid_cb, LV_EVENT_CLICKED, NULL);
+    }
 }
 void azjump_show(azjump_t *a, int on) {
     if (!a->btn) return;
@@ -779,19 +779,19 @@ void azjump_show(azjump_t *a, int on) {
             lv_obj_set_style_pad_bottom(l, 3, 0);
             lv_obj_center(l);
         } else
-        if (!wheel_mode(a)) {
-            lv_obj_t *l = lv_obj_get_child(a->btn, 0);
-            int pill = th_disco_family() || th_null();
-            lv_obj_set_pos(a->btn, pill ? 138 : 308, pill ? 316 : 158);
-            lv_obj_set_size(a->btn, pill ? 84 : 44, pill ? 36 : 44);
-            lv_obj_set_style_radius(a->btn, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(a->btn, th_null() ? TC(FIXED_MEDIA_BLACK) : TC(SURFACE_RAISED), 0);
-            lv_obj_set_style_bg_opa(a->btn, th_null() ? 128 : LV_OPA_90, 0);
-            lv_label_set_text(l, pill ? "A - Z" : "A-Z");
-            lv_obj_set_style_text_font(l, pill ? TF(UI_16) : TF(UI_14), 0);
-            lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-            lv_obj_center(l);
-        }
+            if (!wheel_mode(a)) {
+                lv_obj_t *l = lv_obj_get_child(a->btn, 0);
+                int pill = th_disco_family() || th_null();
+                lv_obj_set_pos(a->btn, pill ? 138 : 308, pill ? 316 : 158);
+                lv_obj_set_size(a->btn, pill ? 84 : 44, pill ? 36 : 44);
+                lv_obj_set_style_radius(a->btn, LV_RADIUS_CIRCLE, 0);
+                lv_obj_set_style_bg_color(a->btn, th_null() ? TC(FIXED_MEDIA_BLACK) : TC(SURFACE_RAISED), 0);
+                lv_obj_set_style_bg_opa(a->btn, th_null() ? 128 : LV_OPA_90, 0);
+                lv_label_set_text(l, pill ? "A - Z" : "A-Z");
+                lv_obj_set_style_text_font(l, pill ? TF(UI_16) : TF(UI_14), 0);
+                lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+                lv_obj_center(l);
+            }
     }
     else {
         wheel_close(a, 0);
@@ -801,12 +801,12 @@ void azjump_show(azjump_t *a, int on) {
 }
 
 void azjump_destroy(azjump_t *a) {
- if (!a) return;
- wheel_close(a, 0);
- for (int i = 0; i < 4; i++) if (pickers[i] == a) pickers[i] = NULL;
- if (a->btn) lv_obj_delete(a->btn);
- if (a->grid) lv_obj_delete(a->grid);
- memset(a, 0, sizeof *a);
+    if (!a) return;
+    wheel_close(a, 0);
+    for (int i = 0; i < 4; i++) if (pickers[i] == a) pickers[i] = NULL;
+    if (a->btn) lv_obj_delete(a->btn);
+    if (a->grid) lv_obj_delete(a->grid);
+    memset(a, 0, sizeof *a);
 }
 /* Zune: the dot shows where the list is (its first visible row's letter, lower case) */
 void azjump_letter(azjump_t *a, char letter) {

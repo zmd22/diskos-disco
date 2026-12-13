@@ -20,6 +20,7 @@
 #include "zune_thumbs.h"
 int ui_sleep_state(int *secs_left);
 #include "lvgl/src/misc/lv_event_private.h"   /* Zune: run a context action as if its button was clicked */
+#include "textutil.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -200,10 +201,10 @@ static void npmenu_refresh_art_now(void) {
         if (dsc) {
             const lv_image_dsc_t *d = dsc;
             lv_image_set_src(g_cover_img, dsc);
-                 if (d->header.w > 0) lv_image_set_scale(g_cover_img, (uint32_t)(ORBIT_HUB * 256 / d->header.w) + 2);
-                 lv_obj_center(g_cover_img);
-                 lv_obj_remove_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
-             }
+            if (d->header.w > 0) lv_image_set_scale(g_cover_img, (uint32_t)(ORBIT_HUB * 256 / d->header.w) + 2);
+            lv_obj_center(g_cover_img);
+            lv_obj_remove_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
+        }
         else lv_obj_add_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
     }
     if (g_menu_bg) {
@@ -426,15 +427,15 @@ static void zs_paint(void) {
     if (run) {
         lv_obj_add_flag(g_zs_under, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zs_go, LV_OBJ_FLAG_HIDDEN);
-             lv_obj_remove_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
-             lv_obj_remove_flag(g_zs_cancel, LV_OBJ_FLAG_HIDDEN);
-         }
+        lv_obj_remove_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(g_zs_cancel, LV_OBJ_FLAG_HIDDEN);
+    }
     else   {
         lv_obj_remove_flag(g_zs_under, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_zs_go, LV_OBJ_FLAG_HIDDEN);
-             lv_obj_add_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
-             lv_obj_add_flag(g_zs_cancel, LV_OBJ_FLAG_HIDDEN);
-         }
+        lv_obj_add_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(g_zs_cancel, LV_OBJ_FLAG_HIDDEN);
+    }
     int min = run ? (secs + 59) / 60 : g_zs_min;
     lv_arc_set_value(g_zs_arc, run ? (secs > 7200 ? 7200 : secs) : g_zs_min * 60);
     snprintf(b, sizeof b, "%d", min);
@@ -486,20 +487,20 @@ static void zs_start_cb(lv_event_t *e) {
     ui_set_sleep_timer(g_zs_min);
     zune_status_refresh();
     zs_paint();
-                                        char t[48];
-                                        snprintf(t, sizeof t, "Sleep in %d min", g_zs_min);
-                                        ui_toast(t);
-                                    }
+    char t[48];
+    snprintf(t, sizeof t, "Sleep in %d min", g_zs_min);
+    ui_toast(t);
+}
 static void zs_plus_cb(lv_event_t *e) {
     (void)e;
     int secs = 0;
     ui_sleep_state(&secs);
     int m = (secs + 59) / 60 + 15;
     if (m > 120) m = 120;
-                                       ui_set_sleep_timer(m);
-                                       zune_status_refresh();
-                                       zs_paint();
-                                   }
+    ui_set_sleep_timer(m);
+    zune_status_refresh();
+    zs_paint();
+}
 static void zs_cancel_cb(lv_event_t *e) {
     (void)e;
     ui_set_sleep_timer(0);
@@ -620,44 +621,44 @@ static const char *const ZA_LABEL[ZA_N] = { "favourite", "go to album", "go to a
                                             "play mode", "lyrics", "song info", "sleep timer", "equalizer", "tags" };
 static void zune_fav_paint(void) {
     zdial_set_text(ZA_FAV, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
-                                  zdial_set_color(ZA_FAV, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
-                              }
+    zdial_set_color(ZA_FAV, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
+}
 static void zune_act_pick(int i) {
     switch (i) {
-    case ZA_FAV:
-        zune_run(ctx_fav_cb);
-        zune_fav_paint();
-        break;
-    case ZA_ALBUM:
-        zune_run(ctx_album_cb);
-        break;
-    case ZA_ARTIST:
-        zune_run(ctx_artist_cb);
-        break;
-    case ZA_PLAYLIST:
-        zune_run(ctx_addpl_cb);
-        break;
-    case ZA_QUEUE:
-        queue_open();
-        break;
-    case ZA_MODE:
-        if (g_zbox) zune_playmode(g_zbox);
-        break;
-    case ZA_LYRICS:
-        zune_run(ctx_lyrics_cb);
-        break;
-    case ZA_INFO:
-        zune_run(ctx_info_cb);
-        break;
-    case ZA_SLEEP:
-        if (g_zbox) zune_sleep(g_zbox);
-        break;
-    case ZA_EQ:
-        zune_run(hub_eq_open_cb);
-        break;
-    case ZA_TAGS:
-        zune_run(tags_cb);
-        break;
+        case ZA_FAV:
+            zune_run(ctx_fav_cb);
+            zune_fav_paint();
+            break;
+        case ZA_ALBUM:
+            zune_run(ctx_album_cb);
+            break;
+        case ZA_ARTIST:
+            zune_run(ctx_artist_cb);
+            break;
+        case ZA_PLAYLIST:
+            zune_run(ctx_addpl_cb);
+            break;
+        case ZA_QUEUE:
+            queue_open();
+            break;
+        case ZA_MODE:
+            if (g_zbox) zune_playmode(g_zbox);
+            break;
+        case ZA_LYRICS:
+            zune_run(ctx_lyrics_cb);
+            break;
+        case ZA_INFO:
+            zune_run(ctx_info_cb);
+            break;
+        case ZA_SLEEP:
+            if (g_zbox) zune_sleep(g_zbox);
+            break;
+        case ZA_EQ:
+            zune_run(hub_eq_open_cb);
+            break;
+        case ZA_TAGS:
+            zune_run(tags_cb);
+            break;
     }
 }
 static void zune_actions(lv_obj_t *box, const track_state_t *st) {
@@ -845,10 +846,10 @@ static void build_menu(lv_obj_t *box) {
     orbit_popup_polish(&g_orb);
     if (ring) {
         void disco_vec_icon(lv_obj_t *, const char *, int);   /* album: a record; artist: a microphone */
-              disco_vec_icon(g_orb.icon[2], "@vinyl", 24);
-              disco_vec_icon(g_orb.icon[3], "@mic", 24);
-              if (g_menu_title) lv_obj_add_flag(g_menu_title, LV_OBJ_FLAG_HIDDEN);
-          }   /* the wider ring reaches the top: the cover says which song */
+        disco_vec_icon(g_orb.icon[2], "@vinyl", 24);
+        disco_vec_icon(g_orb.icon[3], "@mic", 24);
+        if (g_menu_title) lv_obj_add_flag(g_menu_title, LV_OBJ_FLAG_HIDDEN);
+    }   /* the wider ring reaches the top: the cover says which song */
     orbit_hub_create(&g_orb, box, close_cb, "", "");            /* the hub: the cover inside its progress ring */
     lv_obj_set_style_clip_corner(g_orb.hub, true, 0);
     g_cover_img = lv_image_create(g_orb.hub);
@@ -875,11 +876,11 @@ static void build_menu(lv_obj_t *box) {
     if (th_braun_family()) {
         orbit_braun_icons(&g_orb);
         if (g_menu_bg) lv_obj_add_flag(g_menu_bg, LV_OBJ_FLAG_HIDDEN);
-                    if (g_menu_title) {
-                        lv_obj_set_style_text_color(g_menu_title, TC(TEXT_PRIMARY), 0);
-                        lv_obj_set_style_text_font(g_menu_title, br_font(14, 0), 0);
-                    }
-                }
+        if (g_menu_title) {
+            lv_obj_set_style_text_color(g_menu_title, TC(TEXT_PRIMARY), 0);
+            lv_obj_set_style_text_font(g_menu_title, br_font(14, 0), 0);
+        }
+    }
 }
 void npmenu_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -1246,14 +1247,14 @@ static void zpick_title(void) {
             snprintf(what, sizeof what, "%s", sg.title);
             art = sg.id;
         }
-                        else {
-                            const char *b = strrchr(g_pick_path, '/');
-                            snprintf(what, sizeof what, "%s", b ? b + 1 : g_pick_path);
-                        }
-                    }
+        else {
+            const char *b = strrchr(g_pick_path, '/');
+            text_copy(what, sizeof what, b ? b + 1 : g_pick_path);
+        }
+    }
     else if (g_pick_folder[0]) {
         const char *b = strrchr(g_pick_folder, '/');
-        snprintf(what, sizeof what, "%s", b && b[1] ? b + 1 : g_pick_folder);
+        text_copy(what, sizeof what, b && b[1] ? b + 1 : g_pick_folder);
     }
     else if (g_pick_nids > 0) {
         snprintf(what, sizeof what, "%d song%s", g_pick_nids, g_pick_nids == 1 ? "" : "s");
@@ -1274,11 +1275,11 @@ static void zpick_title(void) {
         int ids[1] = { art };
         g_zpick_art = lv_obj_create(g_zpick_hdr);
         lv_obj_remove_style_all(g_zpick_art);
-                 lv_obj_set_size(g_zpick_art, 18, 18);
-                 lv_obj_remove_flag(g_zpick_art, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-                 lv_obj_move_to_index(g_zpick_art, 0);
-                 zthumb_mosaic(g_zpick_art, 0, 0, 18, ids, 1);
-             }
+        lv_obj_set_size(g_zpick_art, 18, 18);
+        lv_obj_remove_flag(g_zpick_art, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_move_to_index(g_zpick_art, 0);
+        zthumb_mosaic(g_zpick_art, 0, 0, 18, ids, 1);
+    }
 }
 static void zpick_reload(void) {
     zpick_title();
@@ -1336,13 +1337,13 @@ static void zpick_reload(void) {
         lv_obj_remove_flag(tk, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         if (on) {
             static const lv_point_precise_t CK[3] = { { 6, 12 }, { 10, 16 }, { 18, 8 } };   /* the tick, drawn */
-                lv_obj_t *c = lv_line_create(tk);
-                lv_line_set_points(c, CK, 3);
-                lv_obj_set_style_line_width(c, 2, 0);
-                lv_obj_set_style_line_rounded(c, true, 0);
-                lv_obj_set_style_line_color(c, TC(ON_ACCENT), 0);
-                lv_obj_set_pos(c, 0, 0);
-            }
+            lv_obj_t *c = lv_line_create(tk);
+            lv_line_set_points(c, CK, 3);
+            lv_obj_set_style_line_width(c, 2, 0);
+            lv_obj_set_style_line_rounded(c, true, 0);
+            lv_obj_set_style_line_color(c, TC(ON_ACCENT), 0);
+            lv_obj_set_pos(c, 0, 0);
+        }
         ui_on(r, zpick_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)ids[i], "plpick.zune.row", UI_CORE);
     }
     free(names);

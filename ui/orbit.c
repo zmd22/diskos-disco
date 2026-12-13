@@ -172,8 +172,8 @@ void orbit_popup_polish(orbit_t *o) {
                 lv_label_set_long_mode(o->cap[i], LV_LABEL_LONG_CLIP);
                 lv_obj_set_size(o->cap[i], LV_SIZE_CONTENT, lv_font_get_line_height(TF(UI_16)));
             } else {
-            lv_label_set_long_mode(o->cap[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
-            lv_obj_set_size(o->cap[i], 96, lv_font_get_line_height(TF(UI_16)));
+                lv_label_set_long_mode(o->cap[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
+                lv_obj_set_size(o->cap[i], 96, lv_font_get_line_height(TF(UI_16)));
             }
             lv_obj_set_style_text_align(o->cap[i], LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_align(o->cap[i], LV_ALIGN_CENTER, cx, cy + 29);
@@ -209,8 +209,8 @@ void orbit_set_on(orbit_t *o, int i, int on, lv_color_t accent) {
         if (o->lamp[i]) lv_obj_add_flag(o->lamp[i], LV_OBJ_FLAG_HIDDEN);   /* no lamp */
         if (o->cap[i]) {
             lv_obj_set_style_text_color(o->cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-                       lv_obj_set_style_text_font(o->cap[i], br_font(12, 0), 0);
-                   }
+            lv_obj_set_style_text_font(o->cap[i], br_font(12, 0), 0);
+        }
         return;
     }
     lv_obj_set_style_bg_color(o->btn[i], on ? accent : TC(SURFACE), 0);
@@ -243,8 +243,8 @@ void orbit_set_pending(orbit_t *o, int p, lv_color_t accent) {
         }   /* fork */
         if (on) {
             lv_obj_set_style_bg_color(o->btn[i], TC(SURFACE_RAISED), 0);
-                lv_obj_set_style_text_color(o->icon[i], accent, 0);
-            }
+            lv_obj_set_style_text_color(o->icon[i], accent, 0);
+        }
     }
 }
 void orbit_set_glyph(orbit_t *o, int i, const char *glyph) {
@@ -288,8 +288,8 @@ void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const ch
     if (th_braun_family()) {
         lv_obj_set_style_text_font(o->hub_cap, br_font(12, 0), 0);
         lv_obj_set_style_text_color(o->hub_icon, TC(TEXT_PRIMARY), 0);
-                    lv_obj_set_style_arc_color(o->ring, TC(SURFACE), LV_PART_MAIN);
-                }
+        lv_obj_set_style_arc_color(o->ring, TC(SURFACE), LV_PART_MAIN);
+    }
     lv_obj_align(o->hub_cap, LV_ALIGN_CENTER, 0, 20);
     orbit_hub_set(o, glyph, TC(TEXT_PRIMARY), cap);
     orbit_hub_ring(o, ORBIT_RING_GREY, TC(CONTROL_TRACK), 0);
@@ -325,7 +325,7 @@ void orbit_hub_ring(orbit_t *o, int mode, lv_color_t col, int value) {
             lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
             lv_anim_start(&a);
         }
-        break;
+            break;
     }
 }
 void orbit_hub_set(orbit_t *o, const char *glyph, lv_color_t col, const char *cap) {

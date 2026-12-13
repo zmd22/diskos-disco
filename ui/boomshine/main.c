@@ -215,21 +215,21 @@ static void load_state(const char *argv0) {
     if (f) {
         char line[128];
         while (fgets(line, sizeof line, f)) {
-        int v;
-        if (sscanf(line, "best=%d", &v) == 1 && v >= 0 && v <= 1000000) best = v;
-        if (sscanf(line, "unlocked=%d", &v) == 1 && v >= 1 && v <= LEVELS) unlocked = v;
+            int v;
+            if (sscanf(line, "best=%d", &v) == 1 && v >= 0 && v <= 1000000) best = v;
+            if (sscanf(line, "unlocked=%d", &v) == 1 && v >= 1 && v <= LEVELS) unlocked = v;
+        }
+        fclose(f);
     }
-    fclose(f);
-}
     f = fopen("/usr/data/diskos.conf", "r");
     if (f) {
         char line[256];
         while (fgets(line, sizeof line, f)) {
-        int v;
-        if (sscanf(line, "screen_rot=%d", &v) == 1 && v >= 0 && v < 4) rotation = v;
+            int v;
+            if (sscanf(line, "screen_rot=%d", &v) == 1 && v >= 0 && v < 4) rotation = v;
+        }
+        fclose(f);
     }
-    fclose(f);
-}
 }
 static uint32_t background(void) {
     return style ? 0x15223b : 0x000000;
@@ -516,9 +516,9 @@ static int open_display(Display *d) {
     if (d->v.xres != W || d->v.yres != H || d->v.bits_per_pixel != 32 || d->f.line_length < W*4 || d->f.line_length%4 ||
        d->v.red.length != 8 || d->v.green.length != 8 || d->v.blue.length != 8 ||
        d->v.red.offset > 24 || d->v.green.offset > 24 || d->v.blue.offset > 24) {
-           errno = ENOTSUP;
-           goto fail;
-       }
+        errno = ENOTSUP;
+        goto fail;
+    }
     /* Preserve the visible page; the parent resumes rendering into that page. */
     d->offset = (size_t)d->v.yoffset*d->f.line_length+(size_t)d->v.xoffset*4;
     if (d->offset+(H-1)*(size_t)d->f.line_length+W*4 > d->f.smem_len) {
@@ -529,9 +529,9 @@ static int open_display(Display *d) {
     if (d->map == MAP_FAILED) goto fail;
     fprintf(stderr, "display=%ux%u bpp=%u stride=%u offset=%zu\n", d->v.xres, d->v.yres, d->v.bits_per_pixel, d->f.line_length, d->offset);
     return 0;
-fail:close(d->fd);
-d->fd = -1;
-return -1;
+    fail:close(d->fd);
+    d->fd = -1;
+    return -1;
 }
 static void present(Display *d) {
     /* Walk destination rows contiguously. Rotation and format are decided once,

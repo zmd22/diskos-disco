@@ -384,10 +384,10 @@ void classic_radio_skin(lv_obj_t *root, const char *title, lv_obj_t *ring, lv_ob
     if (cap) {
         lv_label_set_text(cap, "Scan");
         lv_obj_set_style_text_font(cap, TF(UI_16), 0);
-             lv_obj_set_style_text_color(cap, TC(TEXT_PRIMARY), 0);
-             lv_obj_center(cap);
-             kit_keep(cap);
-         }
+        lv_obj_set_style_text_color(cap, TC(TEXT_PRIMARY), 0);
+        lv_obj_center(cap);
+        kit_keep(cap);
+    }
     invert_on_press(scan);
     kit_keep(scan);
     lv_obj_set_align(sw, LV_ALIGN_DEFAULT);

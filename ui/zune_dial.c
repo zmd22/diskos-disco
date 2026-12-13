@@ -239,11 +239,11 @@ static void zdial_set_icon1(int i, const char *glyph, const char *badge) {
         lv_obj_t *b = lv_label_create(Z.row[i]);
         kit_keep(b);
         lv_label_set_text(b, badge);
-               lv_obj_set_style_text_font(b, TF(UI_10), 0);
-               lv_obj_set_style_text_color(b, lv_obj_get_style_text_color(Z.lbl[i], 0), 0);
-               lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
-               Z.badge[i] = b;
-           }
+        lv_obj_set_style_text_font(b, TF(UI_10), 0);
+        lv_obj_set_style_text_color(b, lv_obj_get_style_text_color(Z.lbl[i], 0), 0);
+        lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        Z.badge[i] = b;
+    }
     Z.size[i] = -1;
     layout();
 }
@@ -265,11 +265,11 @@ static void zdial_set_sub1(int i, const char *t) {
     if (!Z.sub[i]) {
         Z.sub[i] = lv_label_create(Z.row[i]);
         kit_keep(Z.sub[i]);
-                   lv_obj_set_style_text_font(Z.sub[i], zune_font(&font_zune_regular_16), 0);
-                   lv_obj_set_style_text_color(Z.sub[i], TC(TEXT_MUTED), 0);
-                   lv_obj_remove_flag(Z.sub[i], LV_OBJ_FLAG_CLICKABLE);
-                   lv_obj_add_flag(Z.sub[i], LV_OBJ_FLAG_IGNORE_LAYOUT);
-               }
+        lv_obj_set_style_text_font(Z.sub[i], zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_color(Z.sub[i], TC(TEXT_MUTED), 0);
+        lv_obj_remove_flag(Z.sub[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(Z.sub[i], LV_OBJ_FLAG_IGNORE_LAYOUT);
+    }
     lv_label_set_text(Z.sub[i], t);
     memset(Z.face[i], -1, sizeof Z.face[i]);
     Z.size[i] = -1;
@@ -354,8 +354,8 @@ lv_obj_t *zune_rim(lv_obj_t *parent, int scr, int knob) {
     if (knob) {
         lv_obj_set_style_bg_color(a, TC(ACCENT_PRIMARY), LV_PART_KNOB);
         lv_obj_set_style_bg_opa(a, LV_OPA_COVER, LV_PART_KNOB);
-              lv_obj_set_style_pad_all(a, 4, LV_PART_KNOB);
-          }
+        lv_obj_set_style_pad_all(a, 4, LV_PART_KNOB);
+    }
     else lv_obj_remove_style(a, NULL, LV_PART_KNOB);
     zrim_t *r = calloc(1, sizeof *r);
     if (r) {
@@ -363,9 +363,9 @@ lv_obj_t *zune_rim(lv_obj_t *parent, int scr, int knob) {
         r->scr = scr;
         r->next = z_rims;
         z_rims = r;
-           lv_obj_add_event_cb(a, rim_del, LV_EVENT_DELETE, r);
-           rim_tick(r);
-       }
+        lv_obj_add_event_cb(a, rim_del, LV_EVENT_DELETE, r);
+        rim_tick(r);
+    }
     return a;
 }
 
@@ -446,11 +446,11 @@ static void show_if(lv_obj_t *o, int on) {
 }   /* only on a change: each flip re-lays the flex row */
 static void zst_paint(int k) {
     if (!g_zst[k].row) return;
-    char t[24];
+    char t[32];
     int pct = -1, chg = 0;
     zhome_status_parts(t, sizeof t, &pct, &chg);
     if (g_zst[k].scr == SCR_QUICK && pct >= 0) {
-        char clock[24];
+        char clock[32];
         snprintf(clock, sizeof clock, "%s", t);
         snprintf(t, sizeof t, "%.12s   %d%%", clock, pct > 100 ? 100 : pct);
     }
@@ -472,8 +472,8 @@ static void zst_paint(int k) {
     if (on) {
         char m[16];
         snprintf(m, sizeof m, "%dm", (secs + 59) / 60);
-            if (strcmp(lv_label_get_text(g_zst[k].sleep), m)) lv_label_set_text(g_zst[k].sleep, m);
-        }
+        if (strcmp(lv_label_get_text(g_zst[k].sleep), m)) lv_label_set_text(g_zst[k].sleep, m);
+    }
     show_if(g_zst[k].sleep, on);
     show_if(g_zst[k].moon, on);
 }
@@ -481,15 +481,15 @@ void zune_status_refresh(void) {
     for (int k = 0; k < ZSTAT_MAX; k++) if (g_zst[k].row && !(g_zst[k].scr == SCR_NOWPLAYING && ui_np_fsart_active()) && lv_obj_is_visible(g_zst[k].row)) zst_paint(k);
 }   /* all of them: a screen shown next is current already */
 void zune_ui_tick(void) {
- static uint32_t at;
- if (ui_display_is_off() || !th_zune() || lv_tick_elaps(at) < 1000) return;
- at = lv_tick_get();
- zune_status_refresh();
- for (zrim_t *r = z_rims; r; r = r->next) rim_tick(r);
- if (screen_current() == SCR_SAVER) {
-     void zsaver_progress_tick(void);
-     zsaver_progress_tick();
- }
+    static uint32_t at;
+    if (ui_display_is_off() || !th_zune() || lv_tick_elaps(at) < 1000) return;
+    at = lv_tick_get();
+    zune_status_refresh();
+    for (zrim_t *r = z_rims; r; r = r->next) rim_tick(r);
+    if (screen_current() == SCR_SAVER) {
+        void zsaver_progress_tick(void);
+        zsaver_progress_tick();
+    }
 }
 static void zst_del(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
@@ -739,9 +739,9 @@ void zune_radio_skin(lv_obj_t *root, const char *title, const char *onlabel, con
         kit_keep(rl);
         lv_label_set_text(rl, scanlabel);
         lv_obj_set_style_text_font(rl, zune_font(&font_zune_regular_14), 0);
-            lv_obj_set_style_text_color(rl, TC(ACCENT_PRIMARY), 0);
-            lv_obj_center(rl);
-        }
+        lv_obj_set_style_text_color(rl, TC(ACCENT_PRIMARY), 0);
+        lv_obj_center(rl);
+    }
 }
 /* one list row: transparent, the name in Regular 19 and its line under it (accent when connected) */
 void zune_radio_row(lv_obj_t *r, lv_obj_t *name, const char *line, int on) {
@@ -1307,10 +1307,10 @@ void zune_toast_action(const char *icon, const char *title, const char *sub, con
     {
         lv_point_t sz;
         lv_text_get_size(&sz, title, zune_font(&font_zune_regular_14), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-      lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-      lv_obj_set_width(t, sz.x + 2 < 130 ? sz.x + 2 : 130);
-  }
-  lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(t, sz.x + 2 < 130 ? sz.x + 2 : 130);
+    }
+    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     if (sub) {
         lv_obj_t *s = lv_label_create(col);
         kit_keep(s);
@@ -1350,17 +1350,17 @@ void zune_overlays_close(void) {
     zat_close();
 }
 int zune_overlay_back(void) {
- if (zune_confirm_open()) {
-     zc_close();
-     return 1;
- }
- if (zune_takeover_open()) {
-     zune_takeover_close();
-     return 1;
- }
- if (ZS.ov) {
-     zscan_close();
-     return 1;
- }
- return 0;
+    if (zune_confirm_open()) {
+        zc_close();
+        return 1;
+    }
+    if (zune_takeover_open()) {
+        zune_takeover_close();
+        return 1;
+    }
+    if (ZS.ov) {
+        zscan_close();
+        return 1;
+    }
+    return 0;
 }

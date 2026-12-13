@@ -719,22 +719,22 @@ void *ds_smb_worker(void *unused) {
         pthread_mutex_unlock(&ds_shared.mu);
     }
     goto cleanup;
-fail:ds_status_text("Cannot open SMB catalogue. Check memory and SD card.");
-fail_no_state:pthread_mutex_lock(&ds_shared.mu);
-ds_shared.busy = 0;
-ds_shared.fatal = 1;
-ds_shared.revision++;
-pthread_mutex_unlock(&ds_shared.mu);
-cleanup:if (s) {
-    drop(s);
-    if (s->db) {
-        sqlite3_progress_handler(s->db, 0, NULL, NULL);
-        sqlite3_exec(s->db, "ROLLBACK", NULL, NULL, NULL);
-        sqlite3_close(s->db);
+    fail:ds_status_text("Cannot open SMB catalogue. Check memory and SD card.");
+    fail_no_state:pthread_mutex_lock(&ds_shared.mu);
+    ds_shared.busy = 0;
+    ds_shared.fatal = 1;
+    ds_shared.revision++;
+    pthread_mutex_unlock(&ds_shared.mu);
+    cleanup:if (s) {
+        drop(s);
+        if (s->db) {
+            sqlite3_progress_handler(s->db, 0, NULL, NULL);
+            sqlite3_exec(s->db, "ROLLBACK", NULL, NULL, NULL);
+            sqlite3_close(s->db);
+        }
+        free(s->buffer);
+        free(s);
     }
-    free(s->buffer);
-    free(s);
-}
-shelf_close();
-return NULL;
+    shelf_close();
+    return NULL;
 }

@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory(prefix='diskos-launcher-test-') as temp:
 
 # Exercise the real first-run predicate on real disposable paths, including
 # a dangling parent error (ENOTDIR must not count as an absent card).
-a=s.index('static int player_config_absent_without_card(void){')
+a=s.index('static int player_config_absent_without_card(void) {')
 b=s.index('/* ---- launch outcome, published by the player launcher',a)
 helper=s[a:b].replace('"/usr/data/fiio/db/sysconfig.db"','test_db').replace('"/sys/class/block/mmcblk0"','test_card')
 with tempfile.TemporaryDirectory(prefix='diskos-first-run-test-') as temp:

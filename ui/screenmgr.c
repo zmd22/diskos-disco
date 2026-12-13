@@ -135,26 +135,26 @@ static void transition(int from, int to, int dir)
     if (!th_disco_family() && !th_null()) disco_editor_back();
     if (th_null()) null_screen_leaving();
     if (th_null() && to == SCR_QUICK) {
-      npmenu_close_transients();
-      songmenu_close();
-      fileops_close();
-      ui_np_close_overlays();
-      quicksettings_build();
-      lv_obj_remove_flag(s_roots[to], LV_OBJ_FLAG_HIDDEN);
-      lv_obj_move_foreground(s_roots[to]);
-      null_qs_slide(1);
-      null_screen_entered(to);
-      return;
+        npmenu_close_transients();
+        songmenu_close();
+        fileops_close();
+        ui_np_close_overlays();
+        quicksettings_build();
+        lv_obj_remove_flag(s_roots[to], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(s_roots[to]);
+        null_qs_slide(1);
+        null_screen_entered(to);
+        return;
     }
     if (th_null() && from == SCR_QUICK) {
-      s_skip = 1;
-      transition_core(from, to, dir);
-      root_rest(s_roots[from]);
-      lv_obj_remove_flag(s_roots[from], LV_OBJ_FLAG_HIDDEN);
-      lv_obj_move_foreground(s_roots[from]);
-      null_qs_slide(0);
-      null_screen_entered(to);
-      return;
+        s_skip = 1;
+        transition_core(from, to, dir);
+        root_rest(s_roots[from]);
+        lv_obj_remove_flag(s_roots[from], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(s_roots[from]);
+        null_qs_slide(0);
+        null_screen_entered(to);
+        return;
     }                             /* the crash recorder's trail of screens */
     if (th_disco_family()) disco_screen_entering(to);   /* picker visibility first: the lists curve around it */
     transition_core(from, to, dir);

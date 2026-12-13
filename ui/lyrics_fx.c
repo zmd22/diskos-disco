@@ -95,7 +95,7 @@ int lyrics_fx_bind(lyrics_fx_t *fx, lv_obj_t *label, const lrc_word_t *words,
     lv_obj_add_event_cb(label, fx_event, LV_EVENT_DRAW_MAIN_END, fx);
     lv_obj_add_event_cb(label, fx_event, LV_EVENT_DELETE, fx);
     return 1;
-fallback:
+    fallback:
     memset(fx, 0, sizeof *fx);
     return 0;
 }

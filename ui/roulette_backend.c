@@ -335,7 +335,7 @@ void *prepare_albums(void *unused) {
     cache_trim();
     if (!atomic_load(&cancelled)) atomic_store(&prepared, 1);
     return NULL;
-fail:
+    fail:
     if (st) sqlite3_finalize(st);
     if (db) sqlite3_close(db);
     snprintf(load_error, sizeof load_error, "Library unavailable.\nExit and finish scanning first.");

@@ -88,36 +88,36 @@ static void plv_song_cb(lv_event_t *e);
 static void plv_remove_cb(lv_event_t *e);
 static void zplv_row(int i);
 static void plv_add_row(int i) {
-        if (i < 0 || i >= g_pl_n) return;
-        if (th_zune()) {
-            zplv_row(i);
-            return;
-        }
-        lv_obj_t *r = lv_button_create(g_song_list);
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, 280, 46);
-        lv_obj_set_style_radius(r, 8, 0);
-        lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(r, LV_OPA_70, LV_STATE_PRESSED);
-        lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_event_cb(r, plv_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)(i+1));
-        lv_obj_add_event_cb(r, plv_remove_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)(i+1));  /* hold to remove */
-        lv_obj_t *t = lv_label_create(r);
-        lv_label_set_text(t, g_pl_songs[i].title);
-        if (g_pl_songs[i].id == g_cur_id) lv_obj_set_style_text_color(t, ui_current_accent(), 0);   /* the playing song */
-        lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_pos(t, 12, 5);
-        lv_obj_set_size(t, 256, 19);
-        lv_obj_set_style_text_font(t, ui_font_user(16), 0);   /* CJK titles like Library/Search */
-        lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
-        lv_obj_t *a = lv_label_create(r);
-        lv_label_set_text(a, g_pl_songs[i].artist);
-        lv_label_set_long_mode(a, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_pos(a, 12, 25);
-        lv_obj_set_size(a, 256, 16);
-        lv_obj_set_style_text_font(a, ui_font_user(14), 0);
-        lv_obj_set_style_text_color(a, TC(TEXT_LYRICS), 0);
-        ui_library_row(r);
+    if (i < 0 || i >= g_pl_n) return;
+    if (th_zune()) {
+        zplv_row(i);
+        return;
+    }
+    lv_obj_t *r = lv_button_create(g_song_list);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, 280, 46);
+    lv_obj_set_style_radius(r, 8, 0);
+    lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(r, LV_OPA_70, LV_STATE_PRESSED);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(r, plv_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)(i+1));
+    lv_obj_add_event_cb(r, plv_remove_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)(i+1));  /* hold to remove */
+    lv_obj_t *t = lv_label_create(r);
+    lv_label_set_text(t, g_pl_songs[i].title);
+    if (g_pl_songs[i].id == g_cur_id) lv_obj_set_style_text_color(t, ui_current_accent(), 0);   /* the playing song */
+    lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_pos(t, 12, 5);
+    lv_obj_set_size(t, 256, 19);
+    lv_obj_set_style_text_font(t, ui_font_user(16), 0);   /* CJK titles like Library/Search */
+    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
+    lv_obj_t *a = lv_label_create(r);
+    lv_label_set_text(a, g_pl_songs[i].artist);
+    lv_label_set_long_mode(a, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_pos(a, 12, 25);
+    lv_obj_set_size(a, 256, 16);
+    lv_obj_set_style_text_font(a, ui_font_user(14), 0);
+    lv_obj_set_style_text_color(a, TC(TEXT_LYRICS), 0);
+    ui_library_row(r);
 }
 void zplv_curve(void);
 static void plv_scroll_cb(lv_event_t *e) {
@@ -148,10 +148,10 @@ static void plv_reload(void) {
         if (g_clear_btn) {
             if (q) lv_obj_remove_flag(g_clear_btn, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_add_flag(g_clear_btn, LV_OBJ_FLAG_HIDDEN);
-                         lv_obj_t *l = lv_obj_get_child(g_clear_btn, 0);
-                         if (l) lv_label_set_text(l, "Clear");
-                         g_clear_armed = 0;
-                     }
+            lv_obj_t *l = lv_obj_get_child(g_clear_btn, 0);
+            if (l) lv_label_set_text(l, "Clear");
+            g_clear_armed = 0;
+        }
         if (g_menu_btn) {
             if (q) lv_obj_add_flag(g_menu_btn, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_remove_flag(g_menu_btn, LV_OBJ_FLAG_HIDDEN);

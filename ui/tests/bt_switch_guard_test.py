@@ -80,7 +80,7 @@ static int bt_info_prop(const char *buf, const char *key, char *out, int cap){
     fn("static unsigned bt_codec_need(") + "\n" + fn("static const char *bt_codec_word(") + "\n" + fn("int bt_codec_pick(") + "\n" + \
     fn("static unsigned bt_codec_below(") + "\n" + fn("unsigned bt_codec_parse_avail(") + "\n" + fn("static unsigned bt_usable(") + "\n" + \
     fn("static unsigned bt_kind_can(") + "\n" + fn("static int bt_kind_for_v(") + "\n" + fn("static int bt_codec_frame_value(") + "\n" + \
-    block("static struct { char mac[18]; int state;", "#define BT_VERIFY_TRIES") + r'''
+    block("static struct {\n    char mac[18];\n    int state;", "#define BT_VERIFY_TRIES") + r'''
 #define BT_VERIFY_TRIES 8
 #define BT_PCM_TRIES 20
 static pthread_mutex_t g_cq_mu = PTHREAD_MUTEX_INITIALIZER;

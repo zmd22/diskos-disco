@@ -6,6 +6,7 @@
 #include "sqlite3.h"
 #define JSMN_HEADER      /* declarations only; the implementation lives in ipc.c */
 #include "jsmn.h"
+#include "textutil.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -941,9 +942,9 @@ int mdb_plan_materialize(mdb_plan_t *plan) {
     ok = 1;
     if (sqlite3_prepare_v2(d, "SELECT PATH,TRACK,IS_CUE,IS_ISO FROM CUSTOM_PLAYLIST WHERE PLAYLIST_ID=" XSTR(DISKOS_RSV_LISTID) ";",
                           -1, &rd, NULL) != SQLITE_OK) {
-                              free(order);
-                              return 0;
-                          }
+        free(order);
+        return 0;
+    }
     if (sqlite3_prepare_v2(d, "SELECT ID FROM SONG WHERE PATH=?1 AND TRACK IS ?2 AND IS_CUE IS ?3 AND IS_ISO IS ?4;", -1, &map, NULL) != SQLITE_OK) {
         sqlite3_finalize(rd);
         free(order);
@@ -1184,8 +1185,8 @@ int mdb_albums(char names[][MDB_STR], char artists[][MDB_STR], int *counts, int 
                 snprintf(g_calb[i], MDB_STR, "%s", tmp[i].al);
                 snprintf(g_calb_ar[i], MDB_STR, "%s", tmp[i].various ? "Various Artists" : tmp[i].ar);
                 g_calb_ct[i] = tmp[i].cnt;
-                                  g_calb_rep[i] = g_songs[tmp[i].first].id;
-                              }
+                g_calb_rep[i] = g_songs[tmp[i].first].id;
+            }
             g_calb_n = n;
         } else {
             free(g_calb);
@@ -1873,7 +1874,7 @@ static void *history_worker(void *unused) {
             if (st) sqlite3_finalize(st);
             if (rc != SQLITE_BUSY && rc != SQLITE_LOCKED) break;
         }
-history_done:
+        history_done:
         pthread_mutex_lock(&history_mu);
         history_active = 0;
         pthread_mutex_unlock(&history_mu);
@@ -2433,15 +2434,6 @@ static int stock_index_present(sqlite3 *d) {
 static int hidden_playlist_name(const char *name) {
     return name && name[0] == 0x01;
 }
-/* drop a UTF-8 sequence cut short at the end of s (a copy into a fixed buffer can split an emoji) */
-static void utf8_clip(char *s) {
-    size_t n = strlen(s), i = n;
-    while (i > 0 && ((unsigned char)s[i-1] & 0xC0) == 0x80) i--;          /* back over continuation bytes */
-    if (i == 0) return;
-    unsigned char lead = (unsigned char)s[i-1];
-    size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
-    if (lead >= 0xC0 && n - (i - 1) < need) s[i-1] = 0;                    /* incomplete: remove it */
-}
 /* set the stock index name for `pid` (insert its row when missing). 1 = done or nothing to do. */
 static int stock_index_put(sqlite3 *d, sqlite3_int64 pid, const char *name) {
     if (pid <= 0 || hidden_playlist_name(name) || !stock_index_present(d)) return 1;
@@ -2533,15 +2525,15 @@ int mdb_playlist_sync_registry(void) {
         sqlite3_int64 id = sqlite3_column_int64(sel, 0);
         char nm[MDB_STR];
         snprintf(nm, sizeof nm, "%s", colt(sel, 1));
-        utf8_clip(nm);
+        text_utf8_trim(nm);
         trim(nm);
         if (!nm[0] || hidden_playlist_name(nm)) snprintf(nm, sizeof nm, "custom list %lld", (long long)id);
         sqlite3_stmt *ins;
         if (sqlite3_prepare_v2(d, "INSERT INTO PLAYLIST_INFO (ID,NAME,ADD_TIME) VALUES (?1,?2,strftime('%s','now'));",
                               -1, &ins, NULL) != SQLITE_OK) {
-                                  ok = 0;
-                                  break;
-                              }
+            ok = 0;
+            break;
+        }
         sqlite3_bind_int64(ins, 1, id);
         sqlite3_bind_text(ins, 2, nm, -1, SQLITE_TRANSIENT);
         if (sqlite3_step(ins) != SQLITE_DONE) ok = 0;
@@ -2946,10 +2938,10 @@ int mdb_playlist_add_ids(long pid, const int *ids, int n) {
     if (sqlite3_exec(d, "SAVEPOINT pladdids;", 0, 0, 0) != SQLITE_OK) return -1;
     if (sqlite3_prepare_v2(d, "INSERT OR IGNORE INTO CUSTOM_PLAYLIST (" PL_COLS ") SELECT ?1," PL_SRC " FROM SONG S WHERE S.ID=?2 " PL_NODUP ";",
                           -1, &st, NULL) != SQLITE_OK) {
-                              sqlite3_exec(d, "ROLLBACK TO pladdids;", 0, 0, 0);
-                              sqlite3_exec(d, "RELEASE pladdids;", 0, 0, 0);
-                              return -1;
-                          }
+        sqlite3_exec(d, "ROLLBACK TO pladdids;", 0, 0, 0);
+        sqlite3_exec(d, "RELEASE pladdids;", 0, 0, 0);
+        return -1;
+    }
     int added = 0, ok = 1;
     for (int i = 0; i < n && ok; i++) {
         sqlite3_reset(st);
@@ -3059,15 +3051,15 @@ static int mdb_playlist_export_leased(long pid, const char *name, char *outname,
     int have_uid = 0;
     {
         sqlite3_stmt *st;
-      if (sqlite3_prepare_v2(d, "SELECT UID FROM DISKOS_PL_EXPORT WHERE PID=?;", -1, &st, NULL) == SQLITE_OK) {
-          sqlite3_bind_int64(st, 1, pid);
-          if (sqlite3_step(st) == SQLITE_ROW) {
-              uid = sqlite3_column_int64(st, 0);
-              have_uid = 1;
-          }
-          sqlite3_finalize(st);
-      }
-  }
+        if (sqlite3_prepare_v2(d, "SELECT UID FROM DISKOS_PL_EXPORT WHERE PID=?;", -1, &st, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(st, 1, pid);
+            if (sqlite3_step(st) == SQLITE_ROW) {
+                uid = sqlite3_column_int64(st, 0);
+                have_uid = 1;
+            }
+            sqlite3_finalize(st);
+        }
+    }
     if (!have_uid && sqlite3_exec(d, "BEGIN IMMEDIATE;", 0, 0, 0) == SQLITE_OK) {
         long long u = diskos_next_export_uid(d);
         int okk = (u > 0) && diskos_assign_export_uid_val(d, pid, u);
@@ -3093,7 +3085,7 @@ static int mdb_playlist_export_leased(long pid, const char *name, char *outname,
             if (access(cand, F_OK) != 0 || pl_export_is_ours(cand, name)) {   /* free, OR our own prior suffixed export -> (re)use it */
                 char nb[176];
                 snprintf(nb, sizeof nb, "%s_%d", base, nsfx);
-                snprintf(base, sizeof base, "%s", nb);
+                text_copy(base, sizeof base, nb);
                 snprintf(path, sizeof path, "%s", cand);
                 found = 1;
                 break;
@@ -3229,7 +3221,7 @@ static int mdb_set_peq_transaction(sqlite3 *d, int style_preset, double master_g
     if (!fw_custom_peq_curve_writecheck(band_hz, 10)) goto fail;
     if (sqlite3_exec(d, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK) goto fail;
     return 1;
-fail:
+    fail:
     if (st) sqlite3_finalize(st);
     sqlite3_exec(d, "ROLLBACK;", NULL, NULL, NULL);
     return 0;
@@ -3324,11 +3316,11 @@ static int peq_tok_int(const char *js, const jsmntok_t *t, long *out) {
     if (p < end && *p == '.') {
         p++;
         if (p >= end || !(*p >= '0' && *p <= '9')) return 0;   /* "32." -> require a fraction digit */
-                              while (p < end && *p >= '0' && *p <= '9') {
-                                  if (*p != '0') return 0;
-                                  p++;
-                              }
-                          }
+        while (p < end && *p >= '0' && *p <= '9') {
+            if (*p != '0') return 0;
+            p++;
+        }
+    }
     if (p != end) return 0;   /* exponent / extra dot / junk inside the token */
     *out = neg ? -v : v;
     return 1;
@@ -3590,19 +3582,6 @@ int mdb_playlist_count(long pid) {
     return n;
 }
 
-/* playlist id by exact name, or 0 if none (so re-import is idempotent). */
-static long playlist_id_by_name(const char *name) {
-    sqlite3 *d = db_read();
-    if (!d) return 0;
-    sqlite3_stmt *st;
-    long id = 0;
-    if (sqlite3_prepare_v2(d, "SELECT ID FROM PLAYLIST_INFO WHERE NAME=? LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_text(st, 1, name, -1, SQLITE_STATIC);
-        if (sqlite3_step(st) == SQLITE_ROW) id = (long)sqlite3_column_int64(st, 0);
-        sqlite3_finalize(st);
-    }
-    return id;
-}
 /* An existing playlist whose name, with the characters exFAT cannot store in a file name ( " * / : < > ? \ | ) each
  * shown as '_', equals `stem` - so a file named after a playlist ("punjabi music_.m3u" for "punjabi music?") is
  * recognised as that playlist instead of becoming a near-duplicate. Only for names taken from a file name. */
@@ -3767,16 +3746,6 @@ static int playlist_same_members(sqlite3 *d, long a, long b) {
     sqlite3_finalize(st);
     return same;
 }
-/* Cut a string that snprintf truncated mid-character back to the last whole UTF-8 character. */
-static void utf8_fix(char *s) {
-    size_t n = strlen(s), i = n;
-    while (i > 0 && n - i < 4 && ((unsigned char)s[i-1] & 0xC0) == 0x80) i--;   /* over the continuation bytes */
-    if (i == 0) return;
-    unsigned char lead = (unsigned char)s[i-1];
-    size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
-    if (need > 1 && n - (i-1) < need) s[i-1] = 0;
-    else if (need == 1 && lead >= 0x80) s[i-1] = 0;   /* a stray continuation byte */
-}
 /* 1 if SONG has a CUE/ISO row (path, track). */
 static int song_subtrack_exists(sqlite3 *d, const char *path, int track) {
     sqlite3_stmt *st;
@@ -3802,7 +3771,7 @@ static int import_m3u_file(const char *m3u_path) {
     const char *b = strrchr(m3u_path, '/');
     b = b ? b+1 : m3u_path;
     char name[512];
-    snprintf(name, sizeof name, "%s", b);   /* roomy: a long name is shortened with a hash below, never silently cut */
+    text_copy(name, sizeof name, b);   /* roomy: a long name is shortened with a hash below, never silently cut */
     char *dot = strrchr(name, '.');
     if (dot) *dot = 0;
     /* Pre-scan the header for a "#PLAYLIST:" directive. If found, it is the canonical name - use it for both
@@ -3819,38 +3788,38 @@ static int import_m3u_file(const char *m3u_path) {
      * later real directive still wins. */
     {
         char hl[192];
-      for (;;) {
-          int n = 0, ch, overlong = 0, binary = 0;
-          while ((ch = fgetc(fp)) != EOF && ch != '\n') {
-              if (ch == 0) binary = 1;                  /* a NUL byte -> this is not a text header line */
-              if (n < (int)sizeof hl - 1) hl[n++] = (char)ch;
-              else overlong = 1;   /* count every byte (incl '\r') */
-          }
-          if (ch == EOF && n == 0) break;               /* end of file */
-          if (binary || overlong) break;                /* binary or too-long line -> past the text header */
-          if (n > 0 && hl[n-1] == '\r') n--;            /* strip one terminal CR (CRLF); keep any interior CR */
-          hl[n] = 0;
-          char *q = hl;
-          if ((unsigned char)q[0] == 0xEF && (unsigned char)q[1] == 0xBB && (unsigned char)q[2] == 0xBF) q += 3;
-          while (*q == ' ' || *q == '\t') q++;
-          if (!*q) continue;                            /* blank / whitespace-only line -> keep scanning */
-          if (!strncmp(q, "#PLAYLIST:", 10)) {
-              char v[192];
-              snprintf(v, sizeof v, "%s", q+10);
-              trim(v);                                 /* trim the whole value before the name-length limit */
-              if (v[0]) {
-                  snprintf(name, sizeof name, "%s", v);
-                  from_directive = 1;
-                  break;
-              }
-              continue;                                /* empty directive -> keep looking for a real one */
-          }
-          if (*q != '#') break;                         /* first real entry line: no directive present */
-          /* any other comment (#EXTM3U, #EXTINF, ...) -> keep scanning */
-      }
-      rewind(fp);
+        for (;;) {
+            int n = 0, ch, overlong = 0, binary = 0;
+            while ((ch = fgetc(fp)) != EOF && ch != '\n') {
+                if (ch == 0) binary = 1;                  /* a NUL byte -> this is not a text header line */
+                if (n < (int)sizeof hl - 1) hl[n++] = (char)ch;
+                else overlong = 1;   /* count every byte (incl '\r') */
+            }
+            if (ch == EOF && n == 0) break;               /* end of file */
+            if (binary || overlong) break;                /* binary or too-long line -> past the text header */
+            if (n > 0 && hl[n-1] == '\r') n--;            /* strip one terminal CR (CRLF); keep any interior CR */
+            hl[n] = 0;
+            char *q = hl;
+            if ((unsigned char)q[0] == 0xEF && (unsigned char)q[1] == 0xBB && (unsigned char)q[2] == 0xBF) q += 3;
+            while (*q == ' ' || *q == '\t') q++;
+            if (!*q) continue;                            /* blank / whitespace-only line -> keep scanning */
+            if (!strncmp(q, "#PLAYLIST:", 10)) {
+                char v[192];
+                snprintf(v, sizeof v, "%s", q+10);
+                trim(v);                                 /* trim the whole value before the name-length limit */
+                if (v[0]) {
+                    snprintf(name, sizeof name, "%s", v);
+                    from_directive = 1;
+                    break;
+                }
+                continue;                                /* empty directive -> keep looking for a real one */
+            }
+            if (*q != '#') break;                         /* first real entry line: no directive present */
+            /* any other comment (#EXTM3U, #EXTINF, ...) -> keep scanning */
+        }
+        rewind(fp);
     }
-    utf8_fix(name);   /* snprintf may have cut a multi-byte character */
+    text_utf8_trim(name);   /* snprintf may have cut a multi-byte character */
     trim(name);
     /* Names must fit a playlist name (MDB_STR): a longer one keeps its first 130 bytes (whole characters) plus "~" and an
      * 8-digit hash of the FULL name, so two different long names can never become the same name, and the same long name
@@ -3897,57 +3866,57 @@ static int import_m3u_file(const char *m3u_path) {
     long clash[M3U_CLASH_MAX];
     int nclash = 0;
     char cname[MDB_STR];
-    snprintf(cname, sizeof cname, "%s", name);
+    text_copy(cname, sizeof cname, name);
     {
         unsigned char used[M3U_CLASH_MAX];
         memset(used, 0, sizeof used);
-      char nb[MDB_STR];
-      snprintf(nb, sizeof nb, "%.140s", name);
-      utf8_fix(nb);   /* the base numbered copies are made from */
-      size_t bl = strlen(nb), nl = strlen(name);
-      sqlite3_stmt *ns;
-      int rc = SQLITE_ERROR;
-      if (sqlite3_prepare_v2(d, "SELECT ID,NAME FROM PLAYLIST_INFO;", -1, &ns, NULL) == SQLITE_OK) {
-          while ((rc = sqlite3_step(ns)) == SQLITE_ROW) {
-              const char *nm = colt(ns, 1);
-              long id = (long)sqlite3_column_int64(ns, 0);
-              int k = 0;
-              if (!strcmp(nm, name)) k = 1;
-              else if (!strncmp(nm, nb, bl) && nm[bl] == ' ' && nm[bl+1] == '(') {
-                  char *e;
-                  long v = strtol(nm + bl + 2, &e, 10);
-                  if (v >= 2 && v < M3U_CLASH_MAX && !strcmp(e, ")")) k = (int)v;
-              }
-              if (k) {
-                  used[k] = 1;
-                  if (nclash < M3U_CLASH_MAX) clash[nclash++] = id;
-              }
-          }
-          sqlite3_finalize(ns);
-      }
-      if (rc != SQLITE_DONE) {
-          sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
-          fclose(fp);
-          return 0;
-      }   /* not "no copies": unknown */
-      (void)nl;
-      if (!used[1] && !from_directive) {
-          long id0 = playlist_id_by_file_name(name);
-          if (id0 > 0 && nclash < M3U_CLASH_MAX) {
-              used[1] = 1;
-              clash[nclash++] = id0;
-          }
-      }
-      if (used[1]) {
-          int k = 2;
-          while (k < M3U_CLASH_MAX && used[k]) k++;
-          if (k >= M3U_CLASH_MAX) {
-              sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
-              fclose(fp);
-              return 0;
-          }   /* 98 copies already */
-          snprintf(cname, sizeof cname, "%s (%d)", nb, k);
-      }
+        char nb[MDB_STR];
+        snprintf(nb, sizeof nb, "%.140s", name);
+        text_utf8_trim(nb);   /* the base numbered copies are made from */
+        size_t bl = strlen(nb), nl = strlen(name);
+        sqlite3_stmt *ns;
+        int rc = SQLITE_ERROR;
+        if (sqlite3_prepare_v2(d, "SELECT ID,NAME FROM PLAYLIST_INFO;", -1, &ns, NULL) == SQLITE_OK) {
+            while ((rc = sqlite3_step(ns)) == SQLITE_ROW) {
+                const char *nm = colt(ns, 1);
+                long id = (long)sqlite3_column_int64(ns, 0);
+                int k = 0;
+                if (!strcmp(nm, name)) k = 1;
+                else if (!strncmp(nm, nb, bl) && nm[bl] == ' ' && nm[bl+1] == '(') {
+                    char *e;
+                    long v = strtol(nm + bl + 2, &e, 10);
+                    if (v >= 2 && v < M3U_CLASH_MAX && !strcmp(e, ")")) k = (int)v;
+                }
+                if (k) {
+                    used[k] = 1;
+                    if (nclash < M3U_CLASH_MAX) clash[nclash++] = id;
+                }
+            }
+            sqlite3_finalize(ns);
+        }
+        if (rc != SQLITE_DONE) {
+            sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
+            fclose(fp);
+            return 0;
+        }   /* not "no copies": unknown */
+        (void)nl;
+        if (!used[1] && !from_directive) {
+            long id0 = playlist_id_by_file_name(name);
+            if (id0 > 0 && nclash < M3U_CLASH_MAX) {
+                used[1] = 1;
+                clash[nclash++] = id0;
+            }
+        }
+        if (used[1]) {
+            int k = 2;
+            while (k < M3U_CLASH_MAX && used[k]) k++;
+            if (k >= M3U_CLASH_MAX) {
+                sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
+                fclose(fp);
+                return 0;
+            }   /* 98 copies already */
+            text_format(cname, sizeof cname, "%s (%d)", nb, k);
+        }
     }
     long pid = 0;
     int added = 0;
@@ -4030,16 +3999,16 @@ static int import_m3u_file(const char *m3u_path) {
         for (int i = 0; i < nclash; i++)
         {
             int sm = playlist_same_members(d, pid, clash[i]);
-          if (sm < 0) {
-              fprintf(stderr, "m3u import: could not compare with playlist %ld - import incomplete, rolled back\n", clash[i]);
-                      sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
-                      return 0;
-                  }
-          if (sm) {
-              sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
-              return 0;
-          }
-      }   /* imported before */
+            if (sm < 0) {
+                fprintf(stderr, "m3u import: could not compare with playlist %ld - import incomplete, rolled back\n", clash[i]);
+                sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
+                return 0;
+            }
+            if (sm) {
+                sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
+                return 0;
+            }
+        }   /* imported before */
         if (sqlite3_exec(d, "COMMIT;", 0, 0, 0) == SQLITE_OK) return added;
     }
     sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
@@ -4492,9 +4461,6 @@ int mdb_sysconfig_set_auto_time(int on) {
 }
 
 /* Fork-specific queue, file tools and radial EQ, retained with card leases. */
-static int mdb_pstr_cmp(const void *a, const void *b) {
-    return strcasecmp(*(const char *const *)a, *(const char *const *)b);
-}
 __attribute__((unused)) static int pl_is_queue(sqlite3 *d, long pid) {
     sqlite3_stmt *st;
     int q = 0;

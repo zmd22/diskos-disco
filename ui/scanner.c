@@ -839,7 +839,7 @@ static void ogg_read(FILE *f, char *title, char *artist, char *album, char *genr
         if (!ogg_rd(&o.s, id+7, 1) || memcmp(id, "OpusTags", 8)) return;   /* not Vorbis/Opus comments: nothing to read */
     }
     if (vc_stream(&o.s, title, artist, album, genre, album_artist, track, disc)) return;
-fail:
+    fail:
     if (rerr && (o.pages > 0 || o.ioerr)) *rerr = 1;             /* an Ogg file whose tags couldn't be read to the end */
 }
 
@@ -1121,8 +1121,8 @@ static int tags_from_file(const char *path, const char *fname,
             ogg_read(f, title, artist, album, genre, album_artist, track, disc, &rerr);
         else if (has_ext(fname, ".ape")) {
             ape_read(f, title, artist, album, genre, album_artist, track, disc, &rerr);
-                                        if (!title[0] && fseek(f, 0, SEEK_SET) == 0) id3v1_read(f, title, artist, album, &rerr);
-                                    }
+            if (!title[0] && fseek(f, 0, SEEK_SET) == 0) id3v1_read(f, title, artist, album, &rerr);
+        }
         else if (has_ext(fname, ".aif") || has_ext(fname, ".aiff")) aiff_read(f, title, artist, album, genre, album_artist, track, disc, &rerr);
         else if (has_ext(fname, ".dsf")) dsf_read(f, title, artist, album, genre, album_artist, track, disc, &rerr);
         else if (has_ext(fname, ".wma")) wma_read(f, title, artist, album, genre, album_artist, track, disc, &rerr);
@@ -1361,9 +1361,9 @@ static void upsert_song(const char *path, const char *fname) {
                 sqlite3_stmt *du = NULL;
                 if (sqlite3_prepare_v2(g_db, "UPDATE SONG SET DURATION=?2 WHERE PATH=?1 AND COALESCE(IS_CUE,0)=0 "
                                             "AND COALESCE(IS_ISO,0)=0;", -1, &du, NULL) != SQLITE_OK) {
-                                                g_scan_err = 1;
-                                                return;
-                                            }
+                    g_scan_err = 1;
+                    return;
+                }
                 sqlite3_bind_text(du, 1, path, -1, SQLITE_TRANSIENT);
                 sqlite3_bind_int64(du, 2, (sqlite3_int64)dur_ms);
                 int urc = sqlite3_step(du);
@@ -1454,9 +1454,9 @@ typedef struct {
 typedef struct {
     char title[TAGLEN], perf[TAGLEN], genre[TAGLEN];
     int nfiles, ntr, bad;
-                 cue_file_t f[CUE_MAX_FILES];
-                 cue_track_t tr[CUE_MAX_TRACKS];
-             } cue_sheet_t;   /* ~120 KB, one per scan */
+    cue_file_t f[CUE_MAX_FILES];
+    cue_track_t tr[CUE_MAX_TRACKS];
+} cue_sheet_t;   /* ~120 KB, one per scan */
 static char (*g_cues)[MAXPATH];   /* .cue paths seen by the walk (processed after it) */
 static int g_ncues, g_cues_cap;
 
@@ -1677,14 +1677,14 @@ static int cue_write_file(const cue_sheet_t *cs, const cue_file_t *f, const char
     {
         sqlite3_stmt *q = NULL;
         int claimed = 0;           /* another sheet already described this file */
-      if (sqlite3_prepare_v2(g_db, "SELECT 1 FROM cue_claimed WHERE PATH=?1;", -1, &q, NULL) != SQLITE_OK) return -1;
-      sqlite3_bind_text(q, 1, audio, -1, SQLITE_TRANSIENT);
-      int rc = sqlite3_step(q);
-      sqlite3_finalize(q);
-      if (rc == SQLITE_ROW) claimed = 1;
-      else if (rc != SQLITE_DONE) return -1;
-      if (claimed) return 0;
-  }
+        if (sqlite3_prepare_v2(g_db, "SELECT 1 FROM cue_claimed WHERE PATH=?1;", -1, &q, NULL) != SQLITE_OK) return -1;
+        sqlite3_bind_text(q, 1, audio, -1, SQLITE_TRANSIENT);
+        int rc = sqlite3_step(q);
+        sqlite3_finalize(q);
+        if (rc == SQLITE_ROW) claimed = 1;
+        else if (rc != SQLITE_DONE) return -1;
+        if (claimed) return 0;
+    }
     const char *base = strrchr(audio, '/');
     base = base ? base + 1 : audio;
     char title[TAGLEN], artist[TAGLEN], album[TAGLEN], genre[TAGLEN], aa[TAGLEN];
@@ -1696,15 +1696,15 @@ static int cue_write_file(const cue_sheet_t *cs, const cue_file_t *f, const char
     {
         sqlite3_stmt *sh = NULL;
         int shape = -1;          /* stock embedded shape: CUE rows + ordinary row, not ours */
-      if (sqlite3_prepare_v2(g_db, "SELECT EXISTS(SELECT 1 FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=1) AND "
-            "EXISTS(SELECT 1 FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0) AND NOT "
-            "EXISTS(SELECT 1 FROM DISKOS_CUE_FILES WHERE PATH=?1);", -1, &sh, NULL) != SQLITE_OK) return -1;
-      sqlite3_bind_text(sh, 1, audio, -1, SQLITE_TRANSIENT);
-      if (sqlite3_step(sh) == SQLITE_ROW) shape = sqlite3_column_int(sh, 0);
-      sqlite3_finalize(sh);
-      if (shape < 0) return -1;
-      if (shape) return 0;
-  }
+        if (sqlite3_prepare_v2(g_db, "SELECT EXISTS(SELECT 1 FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=1) AND "
+              "EXISTS(SELECT 1 FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0) AND NOT "
+              "EXISTS(SELECT 1 FROM DISKOS_CUE_FILES WHERE PATH=?1);", -1, &sh, NULL) != SQLITE_OK) return -1;
+        sqlite3_bind_text(sh, 1, audio, -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(sh) == SQLITE_ROW) shape = sqlite3_column_int(sh, 0);
+        sqlite3_finalize(sh);
+        if (shape < 0) return -1;
+        if (shape) return 0;
+    }
     for (int i = 0; i < f->ntr; i++) {                    /* offsets present, increasing, inside the file; numbers unique */
         if (tr[i].ms < 0 || tr[i].ms >= dur) return 0;
         if (i && (tr[i].ms <= tr[i - 1].ms || tr[i].num <= tr[i - 1].num)) return 0;
@@ -1717,16 +1717,16 @@ static int cue_write_file(const cue_sheet_t *cs, const cue_file_t *f, const char
     /* the ordinary row becomes the first track (keeps its ID) unless that track already exists */
     {
         sqlite3_stmt *cv = NULL;
-      if (sqlite3_prepare_v2(g_db, "UPDATE SONG SET IS_CUE=1,IS_ISO=0,TRACK=?2,DISC=2147483647,ALBUM_ARTIST=NULL,"
-            "ALBUM_ARTIST_CODE=2147483647 WHERE ID=(SELECT MIN(ID) FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=0 "
-            "AND COALESCE(IS_ISO,0)=0) AND NOT EXISTS (SELECT 1 FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=1 "
-            "AND TRACK=?2);", -1, &cv, NULL) != SQLITE_OK) return -1;
-      sqlite3_bind_text(cv, 1, audio, -1, SQLITE_TRANSIENT);
-      sqlite3_bind_int(cv, 2, tr[0].num);
-      int crc = sqlite3_step(cv);
-      sqlite3_finalize(cv);
-      if (crc != SQLITE_DONE) return -1;
-  }
+        if (sqlite3_prepare_v2(g_db, "UPDATE SONG SET IS_CUE=1,IS_ISO=0,TRACK=?2,DISC=2147483647,ALBUM_ARTIST=NULL,"
+              "ALBUM_ARTIST_CODE=2147483647 WHERE ID=(SELECT MIN(ID) FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=0 "
+              "AND COALESCE(IS_ISO,0)=0) AND NOT EXISTS (SELECT 1 FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=1 "
+              "AND TRACK=?2);", -1, &cv, NULL) != SQLITE_OK) return -1;
+        sqlite3_bind_text(cv, 1, audio, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(cv, 2, tr[0].num);
+        int crc = sqlite3_step(cv);
+        sqlite3_finalize(cv);
+        if (crc != SQLITE_DONE) return -1;
+    }
     int rc = 1;
     char keep[CUE_MAX_TRACKS * 4 + 8] = "";
     int kl = 0;
@@ -1937,9 +1937,9 @@ static void cue_finish(void) {
                         "AND COALESCE(IS_ISO,0)=0);", gone[i], NULL) != 0
            || db_exec_path("DELETE FROM SONG WHERE PATH=?1 AND COALESCE(IS_CUE,0)=1;", gone[i], NULL) != 0
            || db_exec_path("DELETE FROM DISKOS_CUE_FILES WHERE PATH=?1;", gone[i], NULL) != 0) {
-               g_scan_err = 1;
-               break;
-           }
+            g_scan_err = 1;
+            break;
+        }
         struct stat st;
         const char *b = strrchr(gone[i], '/');
         if (lstat(gone[i], &st) == 0 && S_ISREG(st.st_mode) && b && is_audio(b + 1)) upsert_song(gone[i], b + 1);
@@ -2063,83 +2063,83 @@ static int iso_parse(const char *path, iso_disc_t *d) {
     if (iso_read(f, fsz, 510, m) != 1 || memcmp(m, "SACDMTOC", 8) || m[8] > 1 || m[9] > 20) goto out;   /* stock's limits */
     {
         unsigned char mt[ISO_SECT];                       /* the disc's own album title / artist (Master Text) */
-      if (iso_read(f, fsz, 511, mt) == 1 && !memcmp(mt, "SACDText", 8)) {
-          iso_text(mt, be16u(mt + 16), m[138], d->album, TAGLEN);
-          iso_text(mt, be16u(mt + 18), m[138], d->artist, TAGLEN);
-      }
-  }
+        if (iso_read(f, fsz, 511, mt) == 1 && !memcmp(mt, "SACDText", 8)) {
+            iso_text(mt, be16u(mt + 16), m[138], d->album, TAGLEN);
+            iso_text(mt, be16u(mt + 18), m[138], d->artist, TAGLEN);
+        }
+    }
     /* The player PLAYS the stereo area (it stores that area's index), stock's scanner lists the first area it can read.
      * Prefer the stereo area so the rows are the tracks that actually play; else the first readable one. */
     for (int pass = 0; pass < 2 && !ok && !g_iso_ioerr; pass++)           /* pass 0: stereo areas, pass 1: the others */
-    for (int area = 0; area < 2 && !ok && !g_iso_ioerr; area++) {
-        long start = (long)be32u(m + (area ? 72 : 64));
-        if (!start || iso_read(f, fsz, start, t) != 1) continue;
-        if ((memcmp(t, "TWOCHTOC", 8) && memcmp(t, "MULCHTOC", 8)) || t[8] > 1 || t[9] > 20) continue;
-        int stereo = t[32] == 2 && t[33] == 0;                            /* channel count 2, speaker config 0 */
-        if (stereo != (pass == 0)) continue;
-        unsigned size = be16u(t + 10);                                    /* the area's own sector count (stock) */
-        int n = t[69], charset = t[90];
-        if (n < 1 || size < 1 || size > 4096) continue;
-        memset(d->title, 0, sizeof d->title);
-        memset(d->perf, 0, sizeof d->perf);
-        memset(d->dur, 0, sizeof d->dur);
-        int have_trl2 = 0, have_trl1 = 0, got_text = 0;
-        for (long lsn = start + 1; lsn < start + (long)size; lsn++) {   /* the area's other sectors, in order */
-            if (atomic_load(&g_abort)) {
-                g_scan_err = 1;
-                break;
-            }   /* user cancel inside a long image read */
-            if (iso_read(f, fsz, lsn, s) != 1) break;
-            if (!memcmp(s, "SACDTTxt", 8)) {
-                if (!got_text) {
+        for (int area = 0; area < 2 && !ok && !g_iso_ioerr; area++) {
+            long start = (long)be32u(m + (area ? 72 : 64));
+            if (!start || iso_read(f, fsz, start, t) != 1) continue;
+            if ((memcmp(t, "TWOCHTOC", 8) && memcmp(t, "MULCHTOC", 8)) || t[8] > 1 || t[9] > 20) continue;
+            int stereo = t[32] == 2 && t[33] == 0;                            /* channel count 2, speaker config 0 */
+            if (stereo != (pass == 0)) continue;
+            unsigned size = be16u(t + 10);                                    /* the area's own sector count (stock) */
+            int n = t[69], charset = t[90];
+            if (n < 1 || size < 1 || size > 4096) continue;
+            memset(d->title, 0, sizeof d->title);
+            memset(d->perf, 0, sizeof d->perf);
+            memset(d->dur, 0, sizeof d->dur);
+            int have_trl2 = 0, have_trl1 = 0, got_text = 0;
+            for (long lsn = start + 1; lsn < start + (long)size; lsn++) {   /* the area's other sectors, in order */
+                if (atomic_load(&g_abort)) {
+                    g_scan_err = 1;
+                    break;
+                }   /* user cancel inside a long image read */
+                if (iso_read(f, fsz, lsn, s) != 1) break;
+                if (!memcmp(s, "SACDTTxt", 8)) {
+                    if (!got_text) {
+                        for (int i = 0; i < n; i++) {
+                            unsigned off = be16u(s + 8 + 2 * i);
+                            if (off < 8 || off + 4 >= ISO_SECT) continue;
+                            int items = s[off];
+                            unsigned p = off + 4;
+                            for (int k = 0; k < items && p + 2 < ISO_SECT; k++) {
+                                int type = s[p];
+                                p += 2;
+                                char txt[TAGLEN];
+                                iso_text(s, p, charset, txt, sizeof txt);
+                                if (type == 1) snprintf(d->title[i], TAGLEN, "%s", txt);
+                                else if (type == 2) snprintf(d->perf[i], TAGLEN, "%s", txt);
+                                while (p < ISO_SECT && s[p]) p++;                 /* past the text */
+                                while (p < ISO_SECT && !s[p]) p++;                /* and its padding */
+                            }
+                        }
+                        got_text = 1;
+                    }
+                } else if (!memcmp(s, "SACD_IGL", 8)) lsn += 1;
+                else if (!memcmp(s, "SACD_ACC", 8)) lsn += 31;
+                else if (!memcmp(s, "SACDTRL1", 8)) {                         /* every track's audio must be in the file */
+                    unsigned long long total = (unsigned long long)(fsz / ISO_SECT);
                     for (int i = 0; i < n; i++) {
-                        unsigned off = be16u(s + 8 + 2 * i);
-                        if (off < 8 || off + 4 >= ISO_SECT) continue;
-                        int items = s[off];
-                        unsigned p = off + 4;
-                        for (int k = 0; k < items && p + 2 < ISO_SECT; k++) {
-                            int type = s[p];
-                            p += 2;
-                            char txt[TAGLEN];
-                            iso_text(s, p, charset, txt, sizeof txt);
-                            if (type == 1) snprintf(d->title[i], TAGLEN, "%s", txt);
-                            else if (type == 2) snprintf(d->perf[i], TAGLEN, "%s", txt);
-                            while (p < ISO_SECT && s[p]) p++;                 /* past the text */
-                            while (p < ISO_SECT && !s[p]) p++;                /* and its padding */
+                        unsigned long long st0 = be32u(s + 8 + 4 * i), ln = be32u(s + 8 + 4 * 255 + 4 * i);
+                        if (!ln || st0 < (unsigned long long)start || st0 > total || ln > total - st0) {
+                            have_trl1 = -1;
+                            break;
                         }
                     }
-                    got_text = 1;
+                    if (have_trl1 == 0) have_trl1 = 1;
                 }
-            } else if (!memcmp(s, "SACD_IGL", 8)) lsn += 1;
-            else if (!memcmp(s, "SACD_ACC", 8)) lsn += 31;
-            else if (!memcmp(s, "SACDTRL1", 8)) {                         /* every track's audio must be in the file */
-                unsigned long long total = (unsigned long long)(fsz / ISO_SECT);
-                for (int i = 0; i < n; i++) {
-                    unsigned long long st0 = be32u(s + 8 + 4 * i), ln = be32u(s + 8 + 4 * 255 + 4 * i);
-                    if (!ln || st0 < (unsigned long long)start || st0 > total || ln > total - st0) {
-                        have_trl1 = -1;
-                        break;
+                else if (!memcmp(s, "SACDTRL2", 8)) {
+                    for (int i = 0; i < n; i++) {
+                        const unsigned char *r = s + 8 + 4 * 255 + 4 * i;
+                        if (r[1] > 59 || r[2] > 74) {
+                            have_trl2 = 0;
+                            break;
+                        }
+                        d->dur[i] = ((long long)r[0] * 60 + r[1]) * 1000 + r[2] * 1000 / 75;
+                        have_trl2 = 1;
                     }
-                }
-                if (have_trl1 == 0) have_trl1 = 1;
+                } else break;                                                     /* unknown sector: the area ends */
             }
-            else if (!memcmp(s, "SACDTRL2", 8)) {
-                for (int i = 0; i < n; i++) {
-                    const unsigned char *r = s + 8 + 4 * 255 + 4 * i;
-                    if (r[1] > 59 || r[2] > 74) {
-                        have_trl2 = 0;
-                        break;
-                    }
-                    d->dur[i] = ((long long)r[0] * 60 + r[1]) * 1000 + r[2] * 1000 / 75;
-                    have_trl2 = 1;
-                }
-            } else break;                                                     /* unknown sector: the area ends */
+            if (!have_trl2 || have_trl1 != 1) continue;     /* no track list, or audio cut off: not a playable image */
+            d->n = n;
+            ok = 1;
         }
-        if (!have_trl2 || have_trl1 != 1) continue;     /* no track list, or audio cut off: not a playable image */
-        d->n = n;
-        ok = 1;
-    }
-out:
+    out:
     {
         int err = ferror(f) || g_iso_ioerr;
         fclose(f);
@@ -2392,30 +2392,30 @@ static void *scan_thread(void *arg) {
         int in_txn = (sqlite3_exec(g_db, "BEGIN IMMEDIATE;", 0, 0, 0) == SQLITE_OK);
         if (!in_txn) g_scan_err = 1;
         if (in_txn) {
-        sqlite3_exec(g_db, SCHEMA_SONG, 0, 0, 0);
-        /* Bring an EXISTING (older diskOS or stock) SONG table up to the V2.28 superset before the
-         * scan transaction, so the stock player's playback SQL (which SELECTs IS_M3U/M3U_PATH) always
-         * finds the columns instead of depending on the player winning a startup migration race.
-         * ALTERs are idempotent here - a duplicate column just errors harmlessly. */
-        sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN IS_M3U INT DEFAULT 0;", 0, 0, 0);
-        sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN M3U_PATH TEXT DEFAULT '';", 0, 0, 0);
-        sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN ACCENT INTEGER DEFAULT 0;", 0, 0, 0);
-        /* Non-unique index on SONG(PATH): every scanned file looks its path up (UPDATE ... WHERE PATH=?, the
-         * cue check, the insert-if-new check), which without it is a full-table scan per file - quadratic, and
-         * all inside the scan's write transaction. Non-unique on purpose: stock rows may repeat a PATH (cue/iso
-         * tracks). Checked (sampled, not exhaustive) not to change the order of the stock player's queries, on the
-         * firmware's own SQLite over a real library plus duplicate cue/iso paths (tools/path_index_order_check.py:
-         * V2.40 + V2.57, 3,493 queries, 0 differences); the player's joins on SONG.PATH use it instead of building
-         * a temporary index each time. Best effort: without it a scan is only slower. */
-        sqlite3_exec(g_db, "CREATE INDEX IF NOT EXISTS diskos_song_path ON SONG(PATH);", 0, 0, 0);
-        /* PROVE the required columns exist (a duplicate-column ALTER error is fine, but a real
-         * failure - BUSY/FULL/IOERR/corruption - is not). If any is missing, flag a scan error so
-         * the commit gate below rolls back and keeps the existing library rather than rebuilding one
-         * the stock V2.28 player can't query (its playback SQL SELECTs IS_M3U/M3U_PATH). */
-        if (!song_has_col(g_db, "IS_M3U") || !song_has_col(g_db, "M3U_PATH") || !song_has_col(g_db, "ACCENT")) {
-            g_scan_err = 1;
-            fprintf(stderr, "scanner: SONG schema migration incomplete -> keeping existing library\n");
-        }
+            sqlite3_exec(g_db, SCHEMA_SONG, 0, 0, 0);
+            /* Bring an EXISTING (older diskOS or stock) SONG table up to the V2.28 superset before the
+             * scan transaction, so the stock player's playback SQL (which SELECTs IS_M3U/M3U_PATH) always
+             * finds the columns instead of depending on the player winning a startup migration race.
+             * ALTERs are idempotent here - a duplicate column just errors harmlessly. */
+            sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN IS_M3U INT DEFAULT 0;", 0, 0, 0);
+            sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN M3U_PATH TEXT DEFAULT '';", 0, 0, 0);
+            sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN ACCENT INTEGER DEFAULT 0;", 0, 0, 0);
+            /* Non-unique index on SONG(PATH): every scanned file looks its path up (UPDATE ... WHERE PATH=?, the
+             * cue check, the insert-if-new check), which without it is a full-table scan per file - quadratic, and
+             * all inside the scan's write transaction. Non-unique on purpose: stock rows may repeat a PATH (cue/iso
+             * tracks). Checked (sampled, not exhaustive) not to change the order of the stock player's queries, on the
+             * firmware's own SQLite over a real library plus duplicate cue/iso paths (tools/path_index_order_check.py:
+             * V2.40 + V2.57, 3,493 queries, 0 differences); the player's joins on SONG.PATH use it instead of building
+             * a temporary index each time. Best effort: without it a scan is only slower. */
+            sqlite3_exec(g_db, "CREATE INDEX IF NOT EXISTS diskos_song_path ON SONG(PATH);", 0, 0, 0);
+            /* PROVE the required columns exist (a duplicate-column ALTER error is fine, but a real
+             * failure - BUSY/FULL/IOERR/corruption - is not). If any is missing, flag a scan error so
+             * the commit gate below rolls back and keeps the existing library rather than rebuilding one
+             * the stock V2.28 player can't query (its playback SQL SELECTs IS_M3U/M3U_PATH). */
+            if (!song_has_col(g_db, "IS_M3U") || !song_has_col(g_db, "M3U_PATH") || !song_has_col(g_db, "ACCENT")) {
+                g_scan_err = 1;
+                fprintf(stderr, "scanner: SONG schema migration incomplete -> keeping existing library\n");
+            }
         }   /* in_txn */
         int decided = 0;
         g_ins = NULL;
@@ -2558,7 +2558,7 @@ static void *scan_thread(void *arg) {
     g_finished_seq++;
     pthread_mutex_unlock(&g_mu);
     sd_io_end();
-        return NULL;
+    return NULL;
 }
 
 /* Stop a running walk. The scan holds a single lease for its whole run, so closing admission alone

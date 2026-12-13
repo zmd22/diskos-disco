@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include "shelf.h"
 #include "sqlite3.h"
 #include "sdio.h"
@@ -41,14 +43,14 @@ static int dirs(const char *path) {
     for (char *p = b + 1;; p++) {
         if (*p == '/' || !*p) {
             char c = *p;
-      *p = 0;
+            *p = 0;
             struct stat s;
             if (lstat(b, &s)) {
                 if (errno != ENOENT || mkdir(b, 0755))
                     return 0;
             } else if (!S_ISDIR(s.st_mode) || S_ISLNK(s.st_mode))
                 return 0;
-      *p = c;
+            *p = c;
             if (!c)
                 break;
         }
@@ -760,7 +762,7 @@ static int next_item(const char *table, int kind, int64_t *cursor, item_t *r) {
     sqlite3_bind_int64(st, 2, *cursor);
     int rc = sqlite3_step(st);
     if (rc == SQLITE_ROW) {
-    *cursor = sqlite3_column_int64(st, 0);
+        *cursor = sqlite3_column_int64(st, 0);
         r->kind = sqlite3_column_int(st, 1);
 #define FIELD(i, member)                                                       \
     snprintf(r->member, sizeof r->member, "%s",                                  \
@@ -820,45 +822,45 @@ static void album_cover(const char *id) {
     unlink(tmp);
 }
 static int member_save(const char *album, const item_t *r) {
-  sqlite3_stmt *s = NULL;
-  char path[1600] = "";
-  if (sqlite3_prepare_v2(db, "SELECT path FROM downloads WHERE server=? AND id=?", -1, &s, NULL) != SQLITE_OK) return 0;
-  sqlite3_bind_text(s, 1, ds_server, -1, SQLITE_STATIC);
-  sqlite3_bind_text(s, 2, r->id, -1, SQLITE_STATIC);
-  if (sqlite3_step(s) == SQLITE_ROW) snprintf(path, sizeof path, "%s", sqlite3_column_text(s, 0));
-  sqlite3_finalize(s);
-  int64_t size = r->size;
-  if (!path[0]) {
-      char title[STR], artist[STR], name[STR];
-      normalize(r->name, title, sizeof title);
-      normalize(r->artist, artist, sizeof artist);
-      normalize(r->album, name, sizeof name);
-      if (sqlite3_prepare_v2(db, "SELECT path FROM local WHERE title=? AND album=? AND artist=?", -1, &s, NULL) != SQLITE_OK) return 0;
-      sqlite3_bind_text(s, 1, title, -1, SQLITE_TRANSIENT);
-      sqlite3_bind_text(s, 2, name, -1, SQLITE_TRANSIENT);
-      sqlite3_bind_text(s, 3, artist, -1, SQLITE_TRANSIENT);
-      while (sqlite3_step(s) == SQLITE_ROW) {
-          const char *p = (const char *)sqlite3_column_text(s, 0);
-          struct stat st;
-          if (p && strlen(p) < sizeof path && !lstat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0) {
-              strcpy(path, p);
-              size = st.st_size;
-              break;
-          }
-      }
-      sqlite3_finalize(s);
-      if (!path[0]) return 0;
-      /* Presence only: this does not add a download manifest or grant overwrite ownership. */
-  }
-  if (sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO album_members VALUES(?,?,?,?,?)", -1, &s, NULL) != SQLITE_OK) return 0;
-  sqlite3_bind_text(s, 1, ds_server, -1, SQLITE_STATIC);
-  sqlite3_bind_text(s, 2, album, -1, SQLITE_STATIC);
-  sqlite3_bind_text(s, 3, r->id, -1, SQLITE_STATIC);
-  sqlite3_bind_text(s, 4, path, -1, SQLITE_TRANSIENT);
-  sqlite3_bind_int64(s, 5, size);
-  int ok = sqlite3_step(s) == SQLITE_DONE;
-  sqlite3_finalize(s);
-  return ok;
+    sqlite3_stmt *s = NULL;
+    char path[1600] = "";
+    if (sqlite3_prepare_v2(db, "SELECT path FROM downloads WHERE server=? AND id=?", -1, &s, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_text(s, 1, ds_server, -1, SQLITE_STATIC);
+    sqlite3_bind_text(s, 2, r->id, -1, SQLITE_STATIC);
+    if (sqlite3_step(s) == SQLITE_ROW) snprintf(path, sizeof path, "%s", sqlite3_column_text(s, 0));
+    sqlite3_finalize(s);
+    int64_t size = r->size;
+    if (!path[0]) {
+        char title[STR], artist[STR], name[STR];
+        normalize(r->name, title, sizeof title);
+        normalize(r->artist, artist, sizeof artist);
+        normalize(r->album, name, sizeof name);
+        if (sqlite3_prepare_v2(db, "SELECT path FROM local WHERE title=? AND album=? AND artist=?", -1, &s, NULL) != SQLITE_OK) return 0;
+        sqlite3_bind_text(s, 1, title, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(s, 2, name, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(s, 3, artist, -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(s) == SQLITE_ROW) {
+            const char *p = (const char *)sqlite3_column_text(s, 0);
+            struct stat st;
+            if (p && strlen(p) < sizeof path && !lstat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0) {
+                strcpy(path, p);
+                size = st.st_size;
+                break;
+            }
+        }
+        sqlite3_finalize(s);
+        if (!path[0]) return 0;
+        /* Presence only: this does not add a download manifest or grant overwrite ownership. */
+    }
+    if (sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO album_members VALUES(?,?,?,?,?)", -1, &s, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_text(s, 1, ds_server, -1, SQLITE_STATIC);
+    sqlite3_bind_text(s, 2, album, -1, SQLITE_STATIC);
+    sqlite3_bind_text(s, 3, r->id, -1, SQLITE_STATIC);
+    sqlite3_bind_text(s, 4, path, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(s, 5, size);
+    int ok = sqlite3_step(s) == SQLITE_DONE;
+    sqlite3_finalize(s);
+    return ok;
 }
 static int download_album(const char *id, int *saved, int *skipped) {
     char encoded[500], args[600];
@@ -989,7 +991,7 @@ void *shelf_worker(void *arg) {
     }
     shelf_close();
     return NULL;
-fail:
+    fail:
     ds_status_text("Cannot check local library or open SD catalogue.\nDownloads "
                             "blocked; check SD/config.");
     pthread_mutex_lock(&ds_shared.mu);

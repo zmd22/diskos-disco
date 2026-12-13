@@ -14,6 +14,7 @@
 #include "ss_airplay.h"
 #include "sendspin_crypto.h"
 #include "version.h"
+#include "textutil.h"
 #include <math.h>
 #include <netdb.h>
 #include <signal.h>
@@ -508,7 +509,7 @@ static int ws_poll_msg(ws_t *w) {
             if (done) return 1;
             continue;
         }
-    more:
+        more:
         if (w->rxn >= w->rxcap && ws_grow(&w->rx, &w->rxcap, w->rxcap * 2) < 0) return -1;
         ssize_t r = recv(w->fd, w->rx + w->rxn, w->rxcap - w->rxn, 0);
         if (r == 0) return -1;
@@ -807,7 +808,7 @@ static void art_save(cl_t *c, const uint8_t *img, int n) {
     char dir[96], path[128], old[96];
     snprintf(old, sizeof old, "%s", c->art_dir);
     c->art_n++;
-    snprintf(dir, sizeof dir, "%s/a%d", g_dir, c->art_n);
+    if (snprintf(dir, sizeof dir, "%s/a%d", g_dir, c->art_n) >= (int)sizeof dir) return;   /* path too long: keep the old art */
     mkdir(dir, 0755);
     if (n > 0) {
         snprintf(path, sizeof path, "%s/cover.jpg", dir);
@@ -1135,14 +1136,14 @@ static int dec_field(const char *pl, const char *key, uint8_t *out, size_t want)
 }
 /* returns -1 when the connection must close (a pairing protocol error) */
 static int on_pairing(cl_t *c, const char *type, const char *pl) {
-    char m[256], e1[96], e2[96];
+    char m[320], e1[96], e2[96];
     if (!strcmp(type, "server/pair-finalize")) {
         if (c->pm == PM_NONE || !c->p_finalizing) return -1;
         ssc_keys_put(&c->keys, c->server_id, c->new_psk);
         persist_keys(c);
         logf_("pairing: paired with %s", c->server_name[0] ? c->server_name : c->server_id);
         char note[96];
-        snprintf(note, sizeof note, "Paired with %s", c->server_name[0] ? c->server_name : "Music Assistant");
+        text_format(note, sizeof note, "Paired with %s", c->server_name[0] ? c->server_name : "Music Assistant");
         c->p_fails = 0;
         pair_end(c, note);
         return 0;
@@ -1438,9 +1439,9 @@ static int noise_initial(cl_t *c, const uint8_t *sinit, size_t sinit_n, const ch
     char id[64] = "", cat[8] = "";
     if (!js_str(js_get((char *)pt, "psk_id"), id, sizeof id, 0) || !js_str(js_get((char *)pt, "psk_category"), cat, sizeof cat, 0) ||
        (strcmp(cat, "lt") && strcmp(cat, "pr") && strcmp(cat, "sn"))) {
-           ssc_wipe(&hs, sizeof hs);
-           return -1;
-       }
+        ssc_wipe(&hs, sizeof hs);
+        return -1;
+    }
     const uint8_t *psk = NULL;
     int kind = psk_lookup(c, id, cat, 1, &psk);
     if (kind < 0) {
@@ -1868,11 +1869,11 @@ static int run_once(cl_t *c) {
                         long long v = 0;
                         if (!js_str(js_get(pl, "server_id"), sid, sizeof sid, 0) || strlen(sid) != 43 || ssc_b64url_dec(sid, 43, c->rs, 32) != 32 ||
                            !js_int(js_get(pl, "version"), &v) || v != 1) {
-                               logf_("server/init: not one we understand");
-                               bad = 1;
-                           }
+                            logf_("server/init: not one we understand");
+                            bad = 1;
+                        }
                         else {
-                            snprintf(c->server_id, sizeof c->server_id, "%s", sid);
+                            text_copy(c->server_id, sizeof c->server_id, sid);
                             free(sinit);
                             sinit = malloc(c->ws.msgn);
                             if (!sinit) {
@@ -1946,7 +1947,7 @@ static int run_once(cl_t *c) {
         poll(p, c->cmdfd >= 0 ? 2 : 1, 40);
     }
     if (g_stop && c->phase >= PH_HELLO) send_goodbye(c, "shutdown");
-out:
+    out:
     free(sinit);
     session_reset(c);
     ws_close(&c->ws);
@@ -2040,7 +2041,7 @@ static int mdns_find(char *host, int hn, int *port) {
                 dns_name(m, n, rd + 6, target, sizeof target);
             } else if (type == 1 && rl == 4 && na < 8) {
                 memcpy(&a_rec[na], m + rd, 4);
-                snprintf(a_name[na], 128, "%s", nm);
+                text_copy(a_name[na], 128, nm);
                 na++;
             }
             p2 = rd + rl;
@@ -2132,19 +2133,19 @@ int sendspin_main(int argc, char **argv) {
                 c.fails++;
                 snprintf(c.msg, sizeof c.msg, "Not found - set the server in Settings");
                 status_write(&c);
-                   {
-                       for (int i = 0; i < 50 && !g_stop; i++) usleep(100000);
-                   }
-                   continue;
-               }
+                {
+                    for (int i = 0; i < 50 && !g_stop; i++) usleep(100000);
+                }
+                continue;
+            }
         }
-        snprintf(c.server_lbl, sizeof c.server_lbl, "%s", host);
+        text_copy(c.server_lbl, sizeof c.server_lbl, host);
         status_write(&c);
         char keep[96];
         snprintf(keep, sizeof keep, "%s", c.msg);
         if (run_once(&c) < 0) {
             c.fails++;
-            snprintf(c.msg, sizeof c.msg, "No answer from %s", host);
+            text_format(c.msg, sizeof c.msg, "No answer from %s", host);
         }
         else if (c.msg[0] && strcmp(c.msg, keep)) c.fails++;            /* refused / too old: shown, not "connecting" */
         status_write(&c);

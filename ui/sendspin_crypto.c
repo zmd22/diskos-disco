@@ -5,6 +5,7 @@
 #include "sendspin_crypto.h"
 #include "vendor/monocypher/monocypher.h"
 #include "vendor/monocypher/monocypher-ed25519.h"
+#include "textutil.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -672,7 +673,7 @@ static int keys_parse(ssc_keys *k, FILE *f) {
         else if (n >= 3 && !strcmp(a, "record") && strlen(b) == 43 && k->nrec < SSC_MAX_RECORDS) {
             ssc_record *r = &k->rec[k->nrec];
             if (!dec32(c, r->psk)) {
-                snprintf(r->server_id, sizeof r->server_id, "%s", b);
+                text_copy(r->server_id, sizeof r->server_id, b);
                 r->used = used;
                 k->nrec++;
             }

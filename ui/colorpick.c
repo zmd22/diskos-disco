@@ -59,9 +59,9 @@ static void rgb2hsv(int r, int g, int b, int *h, int *s, int *v) {
         if (mx == R) H = fmodf((G-B)/d, 6.0f);
         else if (mx == G) H = (B-R)/d+2.0f;
         else H = (R-G)/d+4.0f;
-             H *= 60.0f;
-             if (H < 0) H += 360.0f;
-         }
+        H *= 60.0f;
+        if (H < 0) H += 360.0f;
+    }
     *h = (int)(H+0.5f);
     if (*h >= 360) *h = 359;
     *s = (int)((mx > 0 ? d/mx : 0)*100+0.5f);

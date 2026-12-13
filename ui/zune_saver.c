@@ -9,6 +9,7 @@
 #include "zune_dial.h"
 #include "simple_theme.h"
 #include "ipc.h"
+#include "textutil.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -209,7 +210,7 @@ void zsaver_set_clock(const char *t) {
         snprintf(hh, sizeof hh, "%.*s", (int)(col - d), d);
         snprintf(mm, sizeof mm, "%s", col + 1);
     }
-    else snprintf(hh, sizeof hh, "%s", d);
+    else text_copy(hh, sizeof hh, d);
     lv_label_set_text(Z.it, hh);
     lv_label_set_text(Z.ic, col ? ":" : "");
     lv_label_set_text(Z.im, mm);

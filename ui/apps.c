@@ -153,7 +153,7 @@ static orbit_t g_orb;
 static char g_sckey[NSC][80];
 static void build_page(void);
 static const char *sc_key(int slot) {                                         /* the stored choice ("" = empty) */
-    char k[8];
+    char k[16];
     snprintf(k, sizeof k, "sc%d", slot + 1);
     const char *v = simple_cfg_get_str(k, NULL);
     if (v) return v;
@@ -291,7 +291,7 @@ static void disco_build(void) {
     if (g_page >= pages) g_page = 0;
     int first = g_all ? g_page * per : 0, cnt = g_nitems - first;
     if (cnt > per) cnt = per;
-    char t[32];
+    char t[48];
     if (g_all && pages > 1) snprintf(t, sizeof t, "All apps  %d/%d " LV_SYMBOL_RIGHT, g_page + 1, pages);
     else snprintf(t, sizeof t, "%s", g_all ? "All apps" : "Shortcuts");
     lv_obj_t *tl = disco_title(g_box, t);
@@ -361,9 +361,9 @@ static void zune_build(void) {
     zune_status(g_box, SCR_APPS);
     if (n < 1) {
         zune_empty(g_box, "no shortcuts", "choose them in settings > display > shortcuts");
-               lv_obj_align(lv_obj_get_child(g_box, -1), LV_ALIGN_TOP_MID, 0, 110);
-               return;
-           }
+        lv_obj_align(lv_obj_get_child(g_box, -1), LV_ALIGN_TOP_MID, 0, 110);
+        return;
+    }
     zdial_build(g_box, lb, n, 0, zapps_pick, 100, "apps.zune");
 }
 /* Braun 2.0: Quick Settings keys - three on the top row, the rest centred below, either side of the centre line - each
@@ -627,12 +627,12 @@ static void cfg_row(const char *left, const char *right, lv_event_cb_t cb, intpt
         lv_obj_t *v = lv_label_create(r);
         lv_label_set_text(v, right);
         lv_label_set_long_mode(v, LV_LABEL_LONG_SCROLL_CIRCULAR);
-               lv_obj_set_width(v, 110);
-               lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
-               lv_obj_set_style_text_font(v, ui_font_cjk(14), 0);
-               lv_obj_set_style_text_color(v, TC(TEXT_SECONDARY), 0);
-               lv_obj_align(v, LV_ALIGN_RIGHT_MID, -14, 0);
-           }
+        lv_obj_set_width(v, 110);
+        lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_style_text_font(v, ui_font_cjk(14), 0);
+        lv_obj_set_style_text_color(v, TC(TEXT_SECONDARY), 0);
+        lv_obj_align(v, LV_ALIGN_RIGHT_MID, -14, 0);
+    }
 }
 static void slot_cb(lv_event_t *e) {
     g_cfg_slot = (int)(intptr_t)lv_event_get_user_data(e);
@@ -640,7 +640,7 @@ static void slot_cb(lv_event_t *e) {
 }
 static void opt_cb(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    char k[8];
+    char k[16];
     snprintf(k, sizeof k, "sc%d", g_cfg_slot + 1);
     if (simple_cfg_set_str(k, i < 0 ? "" : g_opt_keys[i]) != 0) {
         ui_toast("Couldn't save shortcut");
@@ -670,7 +670,7 @@ static void cfg_build(void) {
             char nm[64] = "Empty";
             int f;
             if (k[0]) sc_describe(k, &gl, nm, sizeof nm, &f);
-            char left[16];
+            char left[24];
             snprintf(left, sizeof left, "Shortcut %d", s2 + 1);
             cfg_row(left, nm, slot_cb, s2, 0);
         }

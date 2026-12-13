@@ -19,57 +19,57 @@ void zune_main_run(int action) {
         return;
     }
     switch (action) {
-    case ZMAIN_UPNEXT:
-        upnext_open();
-        break;
-    case ZMAIN_QUEUE:
-        queue_open();
-        break;
-    case ZMAIN_MUSIC:
-        screen_show(SCR_NOWPLAYING);
-        break;
-    case ZMAIN_LIBRARY:
-        screen_show(SCR_LIBRARY);
-        break;
-    case ZMAIN_SEARCH:
-        screen_show(SCR_SEARCH);
-        break;
-    case ZMAIN_SHORTCUTS:
-        apps_reload();
-        screen_show(SCR_APPS);
-        break;
-    case ZMAIN_QUICK:
-        screen_show(SCR_QUICK);
-        break;
-    case ZMAIN_SETTINGS:
-        screen_show(SCR_SETTINGS);
-        break;
-    case ZMAIN_MODES:
-        screen_show(SCR_WORKMODE);
-        break;
-    case ZMAIN_WIFI:
-        screen_show(SCR_WIFI);
-        break;
-    case ZMAIN_BT:
-        screen_show(SCR_BT);
-        break;
-    case ZMAIN_VOLUME:
-        disco_nav_action_run(DISCO_NAV_VOLUME);
-        break;
-    case ZMAIN_SCREENOFF:
-        disco_nav_action_run(DISCO_NAV_SCREENOFF);
-        break;
-    case ZMAIN_PLAYPAUSE:
-        disco_nav_action_run(DISCO_NAV_PLAYPAUSE);
-        break;
-    case ZMAIN_NEXT:
-        disco_nav_action_run(DISCO_NAV_NEXT);
-        break;
-    case ZMAIN_SHUFFLE:
-        disco_nav_action_run(DISCO_NAV_SHUFFLE);
-        break;
-    default:
-        break;
+        case ZMAIN_UPNEXT:
+            upnext_open();
+            break;
+        case ZMAIN_QUEUE:
+            queue_open();
+            break;
+        case ZMAIN_MUSIC:
+            screen_show(SCR_NOWPLAYING);
+            break;
+        case ZMAIN_LIBRARY:
+            screen_show(SCR_LIBRARY);
+            break;
+        case ZMAIN_SEARCH:
+            screen_show(SCR_SEARCH);
+            break;
+        case ZMAIN_SHORTCUTS:
+            apps_reload();
+            screen_show(SCR_APPS);
+            break;
+        case ZMAIN_QUICK:
+            screen_show(SCR_QUICK);
+            break;
+        case ZMAIN_SETTINGS:
+            screen_show(SCR_SETTINGS);
+            break;
+        case ZMAIN_MODES:
+            screen_show(SCR_WORKMODE);
+            break;
+        case ZMAIN_WIFI:
+            screen_show(SCR_WIFI);
+            break;
+        case ZMAIN_BT:
+            screen_show(SCR_BT);
+            break;
+        case ZMAIN_VOLUME:
+            disco_nav_action_run(DISCO_NAV_VOLUME);
+            break;
+        case ZMAIN_SCREENOFF:
+            disco_nav_action_run(DISCO_NAV_SCREENOFF);
+            break;
+        case ZMAIN_PLAYPAUSE:
+            disco_nav_action_run(DISCO_NAV_PLAYPAUSE);
+            break;
+        case ZMAIN_NEXT:
+            disco_nav_action_run(DISCO_NAV_NEXT);
+            break;
+        case ZMAIN_SHUFFLE:
+            disco_nav_action_run(DISCO_NAV_SHUFFLE);
+            break;
+        default:
+            break;
     }
 }
 static int main_choice(const char *key, int def) {
@@ -106,11 +106,6 @@ static int tap_ok(void) {
     lv_point_t p;
     lv_indev_get_point(id, &p);
     return abs(p.x-g_press.x) <= 16 && abs(p.y-g_press.y) <= 16;
-}
-static void favourites_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED || !tap_ok()) return;
-    library_open_favourites();
-    screen_show(SCR_LIBRARY);
 }
 static void main_hold(lv_event_t *e) {
     (void)e;

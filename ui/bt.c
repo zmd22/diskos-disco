@@ -14,6 +14,7 @@
 #include "theme_kit.h"
 #include "config.h"       /* cfg_get_int/cfg_set_int: persist the BT on/off intent */
 #include "aptx_blob.h"    /* the aptX BlueALSA files carried inside mq_ui */
+#include "textutil.h"
 #include <sys/statvfs.h>
 #include <stdio.h>
 #include <spawn.h>
@@ -782,7 +783,7 @@ static void bt_alsa_restart_async(int born, int kind, const char *why) {
     static const char *const first[] = { "SBC", "AAC", "LDAC", "aptX", "aptX HD" };
     fprintf(stderr, "bt codec: %s BlueALSA restarting (%s first): %s\n", kind == 1 ? "aptX" : "FiiO's",
             first[born >= 0 && born <= 4 ? born : 0], why);
-            fflush(stderr);
+    fflush(stderr);
 }
 static void bt_ensure_services(void) {
     const char *last = cfg_get_str("bt_last", "");
@@ -962,15 +963,15 @@ static struct {
     int state;
     /* 0 idle, 1 running, 2 done */ int pcm, known;
     unsigned avail;
-                int choice, misses, armed, applied;
-                unsigned gen;
-                int verifying, want_v, verify_tries;
-                char sel[16];
-                char pcm_path[96];
-                unsigned allow;
-            } g_cq;
-    /* sel: BlueALSA's "Selected codec"; pcm_path: its PCM; allow: codecs still worth trying on this connection (a
-     * codec that did not get through, and everything above it, is dropped: no stepping back up) */
+    int choice, misses, armed, applied;
+    unsigned gen;
+    int verifying, want_v, verify_tries;
+    char sel[16];
+    char pcm_path[96];
+    unsigned allow;
+} g_cq;
+/* sel: BlueALSA's "Selected codec"; pcm_path: its PCM; allow: codecs still worth trying on this connection (a
+ * codec that did not get through, and everything above it, is dropped: no stepping back up) */
 #define BT_VERIFY_TRIES 8      /* after sending: probe ticks (0.7 s apart, ~5.6 s) for BlueALSA to report the codec */
 int ui_codec_switch_gate(const char *mac);   /* main.c: 1 = switch now (nothing playing, or held), 0 = wait */
 static int bt_info_prop(const char *buf, const char *key, char *out, int cap);   /* fwd */
@@ -1292,9 +1293,9 @@ int bt_codec_upgrade_step(void) {
                 g_cq.verify_tries = 0;
                 g_cq.state = 0;
                 done = 0;
-                      fprintf(stderr, "bt codec: %s requested, waiting for it\n", bt_codec_word(send));
-                      fflush(stderr);
-                  }
+                fprintf(stderr, "bt codec: %s requested, waiting for it\n", bt_codec_word(send));
+                fflush(stderr);
+            }
             else if (++g_cq.misses >= BT_PCM_TRIES) {
                 /* this codec never got through: the next one down the same order (LDAC -> aptX HD -> aptX -> AAC) */
                 int kr = bt_alsa_kind_running();
@@ -1318,14 +1319,14 @@ int bt_codec_upgrade_step(void) {
     }
     if (spawn) {
         pthread_t t;
-               if (pthread_create(&t, NULL, bt_codec_probe_thread, spawn) == 0) pthread_detach(t);
-               else {
-                   pthread_mutex_lock(&g_cq_mu);
-                   if (spawn->gen == g_cq.gen) g_cq.state = 0;
-                   pthread_mutex_unlock(&g_cq_mu);
-                   free(spawn);
-               }
-           }
+        if (pthread_create(&t, NULL, bt_codec_probe_thread, spawn) == 0) pthread_detach(t);
+        else {
+            pthread_mutex_lock(&g_cq_mu);
+            if (spawn->gen == g_cq.gen) g_cq.state = 0;
+            pthread_mutex_unlock(&g_cq_mu);
+            free(spawn);
+        }
+    }
     return done;
 }
 static lv_timer_t *g_cq_timer;
@@ -1456,14 +1457,14 @@ int ui_bt_live_codec(char *out, int cap) {
     pthread_mutex_unlock(&g_live_mu);
     if (arg) {
         pthread_t t;
-             if (pthread_create(&t, NULL, bt_live_thread, arg) == 0) pthread_detach(t);
-             else {
-                 free(arg);
-                 pthread_mutex_lock(&g_live_mu);
-                 g_live.busy = 0;
-                 pthread_mutex_unlock(&g_live_mu);
-             }
-         }
+        if (pthread_create(&t, NULL, bt_live_thread, arg) == 0) pthread_detach(t);
+        else {
+            free(arg);
+            pthread_mutex_lock(&g_live_mu);
+            g_live.busy = 0;
+            pthread_mutex_unlock(&g_live_mu);
+        }
+    }
     return have;
 }
 /* Full stock bring-up: download the chip firmware patch over /dev/ttyS0 (creates a
@@ -1681,8 +1682,8 @@ static void bt_autoroute_poll_cb(lv_timer_t *t) {
             if (born > 0 && ++orphan >= 3) {
                 orphan = 0;
                 int kr = bt_alsa_kind_running();
-                                           bt_alsa_restart_async(0, kr > 0 ? kr : 0, "a connection got no audio link");
-                                       }
+                bt_alsa_restart_async(0, kr > 0 ? kr : 0, "a connection got no audio link");
+            }
             else if (born <= 0) orphan = 0;
         } else orphan = 0;
         if (missing == 3) {
@@ -1839,7 +1840,7 @@ static int bt_conn_check(const char *mac) {            /* 1 = the last finished 
     int yes, start = 0;
     pthread_mutex_lock(&g_cc_mu);
     if (strcmp(mac, g_cc_mac)) {
-        snprintf(g_cc_mac, sizeof g_cc_mac, "%s", mac);
+        text_copy(g_cc_mac, sizeof g_cc_mac, mac);
         g_cc_yes = 0;
     }
     yes = g_cc_yes;
@@ -1851,12 +1852,12 @@ static int bt_conn_check(const char *mac) {            /* 1 = the last finished 
     if (start) {
         pthread_t th;
         if (pthread_create(&th, NULL, cc_worker, NULL) == 0) pthread_detach(th);
-               else {
-                   pthread_mutex_lock(&g_cc_mu);
-                   g_cc_busy = 0;
-                   pthread_mutex_unlock(&g_cc_mu);
-               }
-           }
+        else {
+            pthread_mutex_lock(&g_cc_mu);
+            g_cc_busy = 0;
+            pthread_mutex_unlock(&g_cc_mu);
+        }
+    }
     return yes;
 }
 static void bt_remember_last(const char *mac) {
@@ -1876,7 +1877,7 @@ static void bt_conn_poll_cb(lv_timer_t *t) {
          * autoroute poll keeps retrying the route. */
         int routed = ui_route_bt(g_bt_conn_mac);
         if (routed == 0) {
-            snprintf(g_bt_autorouted, sizeof g_bt_autorouted, "%s", g_bt_conn_mac);
+            text_copy(g_bt_autorouted, sizeof g_bt_autorouted, g_bt_conn_mac);
             if (!bt_codec_upgrade_pending()) bt_announce(g_bt_conn_mac, "SBC");   /* else: announced once the codec is known */
         } else if (routed == -2) {            /* deferred while a song starts: the auto-route poll routes it shortly */
             ui_toast("Connecting...");
@@ -2044,7 +2045,7 @@ static void *peer_worker(void *a) {
                 memcpy(mac, l + 7, 17);
                 mac[17] = 0;
                 if (bt_mac_valid(mac)) {
-                    snprintf(macs[n], 18, "%s", mac);
+                    text_copy(macs[n], 18, mac);
                     snprintf(names[n], 64, "%s", l + 7 + 17 + 1);
                     n++;
                 }
@@ -2187,8 +2188,8 @@ static void info_forget_cb(lv_event_t *e) {
             int ok = run_cap_to(cmd, o, sizeof o, 5000) >= 0 && g_last_exit == 0;     /* the command really succeeded */
             if (ok) {
                 snprintf(chk, sizeof chk, "bluetoothctl info %s 2>/dev/null", g_sel_mac);   /* and it's really gone */
-                    if (run_cap_to(chk, info, sizeof info, 3000) > 0 && strstr(info, g_sel_mac)) ok = 0;
-                }
+                if (run_cap_to(chk, info, sizeof info, 3000) > 0 && strstr(info, g_sel_mac)) ok = 0;
+            }
             if (ok && !strcmp(cfg_get_str("bt_last", ""), g_sel_mac)) cfg_set_str("bt_last", "");   /* don't call it back */
             ui_toast(ok ? "Device forgotten" : "Couldn't forget device");
         }
@@ -2273,10 +2274,10 @@ void bt_info_open(void) {
     info_row("Address", g_sel_mac);
     {
         char v[96];   /* line-anchored property reads: a device NAME can't spoof Connected/Icon */
-      info_row("Connected", (bt_info_prop(buf, "Connected:", v, sizeof v) && !strcmp(v, "yes")) ? "Yes" : "No");
-      info_row("Paired",    (bt_info_prop(buf, "Paired:",   v, sizeof v) && !strcmp(v, "yes")) ? "Yes" : "No");
-      if (bt_info_prop(buf, "Icon:", v, sizeof v)) info_row("Type", v);
-  }
+        info_row("Connected", (bt_info_prop(buf, "Connected:", v, sizeof v) && !strcmp(v, "yes")) ? "Yes" : "No");
+        info_row("Paired",    (bt_info_prop(buf, "Paired:",   v, sizeof v) && !strcmp(v, "yes")) ? "Yes" : "No");
+        if (bt_info_prop(buf, "Icon:", v, sizeof v)) info_row("Type", v);
+    }
     info_row("Audio", "On (beta)");   /* routing works; SBC over this CPU can be rough. short: value label is 142px */
     info_action_row("Forget This Device", info_forget_cb);   /* unpair + untrust */
     screen_show(SCR_BT_INFO);
@@ -2360,14 +2361,14 @@ static void add_dev_row(const char *mac, const char *name, int connected, const 
     if (connected) {
         lv_obj_t *ch = lv_label_create(r);
         lv_label_set_text(ch, LV_SYMBOL_RIGHT);   /* opens its details */
-                   lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -16, 0);
-                   lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-                   if (th_classic()) {
-                       lv_obj_set_style_text_font(ch, TF(UI_14), 0);
-                       lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
-                       lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
-                   }
-               }
+        lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -16, 0);
+        lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
+        if (th_classic()) {
+            lv_obj_set_style_text_font(ch, TF(UI_14), 0);
+            lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
+            lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
+        }
+    }
     if (th_classic()) {   /* Graphite: a 34 px menu row - the name, and the codec (or "On") when connected */
         lv_obj_set_size(r, 260, 34);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
@@ -2448,8 +2449,8 @@ static void bt_announce(const char *mac, const char *codec) {
     if (!name[0]) {
         char cmd[96], info[1024];
         snprintf(cmd, sizeof cmd, "bluetoothctl info %s 2>/dev/null", mac);
-                  if (run_cap_to(cmd, info, sizeof info, 1500) > 0) bt_info_prop(info, "Name:", name, sizeof name);
-              }
+        if (run_cap_to(cmd, info, sizeof info, 1500) > 0) bt_info_prop(info, "Name:", name, sizeof name);
+    }
     char msg[128];
     if (name[0]) snprintf(msg, sizeof msg, "Connected: %s\n%s", name, codec && codec[0] ? codec : "SBC");   /* name, then codec */
     else snprintf(msg, sizeof msg, "Connected\n%s", codec && codec[0] ? codec : "SBC");
@@ -2704,9 +2705,9 @@ static void radio_on_poll_cb(lv_timer_t *t) {
         if (screen_current() == SCR_BT) {
             if (cfg_get_str("bt_last", "")[0]) {
                 list_msg("Looking for your headphones...");
-                                               lv_timer_t *st = lv_timer_create(delayed_scan_cb, 9000, NULL);
-                                               lv_timer_set_repeat_count(st, 1);
-                                           }
+                lv_timer_t *st = lv_timer_create(delayed_scan_cb, 9000, NULL);
+                lv_timer_set_repeat_count(st, 1);
+            }
             else start_scan();
         }
         return;

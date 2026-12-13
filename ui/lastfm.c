@@ -171,7 +171,7 @@ static int lfm_signed_form(const lfm_param_t *base, size_t n, const char *secret
     *out_len = (size_t)o;
     lfm_wipe(sig, sizeof sig);
     return 0;
-over:
+    over:
     lfm_wipe(buf, LFM_MAX_FORM);
     free(buf);
     lfm_wipe(sig, sizeof sig);
@@ -543,8 +543,8 @@ static int lfm_parse_response(const char *json, size_t len, lfm_api_response_t *
      * --content-on-error would otherwise pop a still-unsent scrobble). */
     {
         int spi = lfm_object_get(json, len, tk, nt, 0, "scrobbles");
-      if (spi >= 0 && tk[spi].type == JSMN_OBJECT) out->scrobble_ack = 1;
-  }   /* require an OBJECT, not {"scrobbles":null} */
+        if (spi >= 0 && tk[spi].type == JSMN_OBJECT) out->scrobble_ack = 1;
+    }   /* require an OBJECT, not {"scrobbles":null} */
     return 0;   /* parseable; scrobble_ack set above iff it was a real ack */
 }
 
@@ -601,7 +601,7 @@ enum { JOB_GET_TOKEN = 1, JOB_GET_SESSION, JOB_NOWPLAYING, JOB_SCROBBLE };
 typedef struct {
     int kind;
     uint32_t gen;
-    char api_key[48], secret[48], sk[48];
+    char api_key[48], secret[48], sk[64];
     char token[64];
     char artist[160], track[160], album[160];
     long duration_s, timestamp;
@@ -622,7 +622,7 @@ static lfm_result_t g_result;
 
 /* main-thread-only state */
 static uint32_t g_gen = 1;
-static char g_api_key[48], g_secret[48], g_sk[48], g_user[128];
+static char g_api_key[48], g_secret[48], g_sk[64], g_user[128];
 static int  g_have_creds, g_connected, g_enabled, g_inited;
 static int  g_auth_state;
 static char g_auth_token[64];
@@ -646,7 +646,7 @@ static int lfm_busy(void) {
 
 /* ---- the API calls the worker performs (build params + sign+post+parse) ---- */
 static int lfm_do_nowplaying(const lfm_job_t *j, lfm_api_response_t *out) {
-    char dur[16];
+    char dur[24];
     snprintf(dur, sizeof dur, "%ld", j->duration_s > 0 ? j->duration_s : 0);
     lfm_param_t p[7];
     int n = 0;
@@ -660,7 +660,7 @@ static int lfm_do_nowplaying(const lfm_job_t *j, lfm_api_response_t *out) {
     return lfm_api_call(p, (size_t)n, j->secret, out);
 }
 static int lfm_do_scrobble(const lfm_job_t *j, lfm_api_response_t *out) {
-    char dur[16], ts[16];
+    char dur[24], ts[24];
     snprintf(dur, sizeof dur, "%ld", j->duration_s > 0 ? j->duration_s : 0);
     snprintf(ts, sizeof ts, "%ld", j->timestamp);
     lfm_param_t p[8];
@@ -894,53 +894,53 @@ static void lfm_clear_session(void) {
 static void lfm_handle_result(const lfm_result_t *r) {
     if ((r->kind == JOB_GET_TOKEN || r->kind == JOB_GET_SESSION) && r->gen != g_gen) return;  /* stale auth */
     switch (r->kind) {
-    case JOB_GET_TOKEN:
-        if (r->ok && !r->api.api_error && r->api.token[0]) {
-            snprintf(g_auth_token, sizeof g_auth_token, "%s", r->api.token);
-            lfm_build_auth_url();
-            g_auth_state = LFM_AUTH_WAIT;
-            g_auth_next_ms = lfm_now_ms()+3000;
-        } else g_auth_state = LFM_AUTH_ERR;
-        break;
-    case JOB_GET_SESSION:
-        if (r->ok && !r->api.api_error && r->api.session_key[0]) {
-            if (strlen(r->api.session_key) < sizeof g_sk) {
-                snprintf(g_sk, sizeof g_sk, "%s", r->api.session_key);
-                snprintf(g_user, sizeof g_user, "%s", r->api.username);
-                cfg_begin();
-                cfg_set_str_deferred(LFM_CFG_SK, g_sk);
-                cfg_set_str_deferred(LFM_CFG_USER, g_user);
-                cfg_commit();   /* atomic */
-                g_connected = 1;
-                g_auth_state = LFM_AUTH_OK;
-            } else g_auth_state = LFM_AUTH_ERR;      /* absurd key length -> refuse */
-        } else if (r->ok && r->api.api_error == 14) {  /* pending user authorization: keep polling */
-            /* stay WAIT; drive_auth reschedules */
-        } else if (r->transport_err) {
-            /* transient: stay WAIT, retry next interval */
-        } else g_auth_state = LFM_AUTH_ERR;          /* real API error */
-        break;
-    case JOB_NOWPLAYING:
-        if (r->ok && r->api.api_error == 9) lfm_clear_session();   /* invalid session -> wipe it, force re-auth (not just in-memory) */
-        break;
-    case JOB_SCROBBLE:
-        if (r->ok && r->api.scrobble_ack) {
-            lfm_queue_pop();
-        }                         /* Last.fm confirmed (ack) -> drop */
-        else if (r->ok && r->api.api_error == 9) {
-            lfm_clear_session();
-        }               /* bad session -> wipe + re-auth (keep the queue) */
-        else if (r->ok && (r->api.api_error == 11 || r->api.api_error == 16 || r->api.api_error == 29)) {
-            g_backoff_ms = lfm_now_ms()+60000;                                       /* service down / rate-limit -> keep, back off */
-        }
-        else if (r->ok && r->api.api_error > 0) {
-            lfm_queue_pop();
-        }                     /* permanent bad entry -> drop, don't block */
-        else {
-            g_backoff_ms = lfm_now_ms()+30000;
-        }                                  /* no ack / unrecognized / transport fail -> KEEP + back off
-                                                                                      * (was: popped on any !api_error -> silent scrobble loss on a "{}" reply) */
-        break;
+        case JOB_GET_TOKEN:
+            if (r->ok && !r->api.api_error && r->api.token[0]) {
+                snprintf(g_auth_token, sizeof g_auth_token, "%s", r->api.token);
+                lfm_build_auth_url();
+                g_auth_state = LFM_AUTH_WAIT;
+                g_auth_next_ms = lfm_now_ms()+3000;
+            } else g_auth_state = LFM_AUTH_ERR;
+            break;
+        case JOB_GET_SESSION:
+            if (r->ok && !r->api.api_error && r->api.session_key[0]) {
+                if (strlen(r->api.session_key) < sizeof g_sk) {
+                    snprintf(g_sk, sizeof g_sk, "%s", r->api.session_key);
+                    snprintf(g_user, sizeof g_user, "%s", r->api.username);
+                    cfg_begin();
+                    cfg_set_str_deferred(LFM_CFG_SK, g_sk);
+                    cfg_set_str_deferred(LFM_CFG_USER, g_user);
+                    cfg_commit();   /* atomic */
+                    g_connected = 1;
+                    g_auth_state = LFM_AUTH_OK;
+                } else g_auth_state = LFM_AUTH_ERR;      /* absurd key length -> refuse */
+            } else if (r->ok && r->api.api_error == 14) {  /* pending user authorization: keep polling */
+                /* stay WAIT; drive_auth reschedules */
+            } else if (r->transport_err) {
+                /* transient: stay WAIT, retry next interval */
+            } else g_auth_state = LFM_AUTH_ERR;          /* real API error */
+            break;
+        case JOB_NOWPLAYING:
+            if (r->ok && r->api.api_error == 9) lfm_clear_session();   /* invalid session -> wipe it, force re-auth (not just in-memory) */
+            break;
+        case JOB_SCROBBLE:
+            if (r->ok && r->api.scrobble_ack) {
+                lfm_queue_pop();
+            }                         /* Last.fm confirmed (ack) -> drop */
+            else if (r->ok && r->api.api_error == 9) {
+                lfm_clear_session();
+            }               /* bad session -> wipe + re-auth (keep the queue) */
+            else if (r->ok && (r->api.api_error == 11 || r->api.api_error == 16 || r->api.api_error == 29)) {
+                g_backoff_ms = lfm_now_ms()+60000;                                       /* service down / rate-limit -> keep, back off */
+            }
+            else if (r->ok && r->api.api_error > 0) {
+                lfm_queue_pop();
+            }                     /* permanent bad entry -> drop, don't block */
+            else {
+                g_backoff_ms = lfm_now_ms()+30000;
+            }                                  /* no ack / unrecognized / transport fail -> KEEP + back off
+                                                                                          * (was: popped on any !api_error -> silent scrobble loss on a "{}" reply) */
+            break;
     }
 }
 static void lfm_drive_token(void) {          /* start getToken once the worker is free (decoupled from auth_begin) */

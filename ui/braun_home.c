@@ -231,8 +231,8 @@ void bhome_set_now_playing(const char *title, const char *artist, bool playing) 
                 ui_music_scroll(g_artist);
             }
         }
-                 lv_obj_set_style_text_color(g_title, title ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), 0);
-             }
+        lv_obj_set_style_text_color(g_title, title ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), 0);
+    }
     if (g_artist && strcmp(lv_label_get_text(g_artist), artist ? artist : "")) {
         lv_label_set_text(g_artist, artist ? artist : "");
         if (!th_braun2()) ui_music_scroll(g_artist);

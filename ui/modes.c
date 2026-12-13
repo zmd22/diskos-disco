@@ -695,89 +695,89 @@ static const char *const ZM_NAME[ZM_N] = {"playback", "usb dac", "storage", "air
 static const char *const ZM_SUB[ZM_N] = {"local files", "computer audio", "SD card access", "wireless audio", "phone audio", "external DAC"};
 static lv_obj_t *g_zm_mark[ZM_N], *g_zm_label[ZM_N], *g_zm_sub[ZM_N];
 static void zmodes_paint(int slot, int pending) {
- for (int k = 0; k < ZM_N; k++) {
-     if (!g_zm_label[k]) continue;
-     int usb = modes_output_route() == OUT_USB;
- int target = g_rec ? OUT_INTERNAL : g_osw.target;
- int output_pending = modes_output_busy() && (usb || target == OUT_USB || g_rec);
- int active = output_pending ? (k == (target == OUT_USB ? 5 : 0)) : (k == 5 ? usb : (slot == ZM_SLOT[k] && !(k == 0 && usb)));
- if (output_pending) pending = 1;
- lv_color_t ink = active ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), mark = active ? TC(ACCENT_PRIMARY) : TC(CONTROL_TRACK);
- if (!lv_color_eq(lv_obj_get_style_text_color(g_zm_label[k], 0), ink)) lv_obj_set_style_text_color(g_zm_label[k], ink, 0);
- if (!lv_color_eq(lv_obj_get_style_bg_color(g_zm_mark[k], 0), mark)) lv_obj_set_style_bg_color(g_zm_mark[k], mark, 0);
- const char *sub = active ? (pending ? "switching..." : "active") : ZM_SUB[k];
- if (strcmp(lv_label_get_text(g_zm_sub[k]), sub)) lv_label_set_text(g_zm_sub[k], sub);
- }
+    for (int k = 0; k < ZM_N; k++) {
+        if (!g_zm_label[k]) continue;
+        int usb = modes_output_route() == OUT_USB;
+        int target = g_rec ? OUT_INTERNAL : g_osw.target;
+        int output_pending = modes_output_busy() && (usb || target == OUT_USB || g_rec);
+        int active = output_pending ? (k == (target == OUT_USB ? 5 : 0)) : (k == 5 ? usb : (slot == ZM_SLOT[k] && !(k == 0 && usb)));
+        if (output_pending) pending = 1;
+        lv_color_t ink = active ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), mark = active ? TC(ACCENT_PRIMARY) : TC(CONTROL_TRACK);
+        if (!lv_color_eq(lv_obj_get_style_text_color(g_zm_label[k], 0), ink)) lv_obj_set_style_text_color(g_zm_label[k], ink, 0);
+        if (!lv_color_eq(lv_obj_get_style_bg_color(g_zm_mark[k], 0), mark)) lv_obj_set_style_bg_color(g_zm_mark[k], mark, 0);
+        const char *sub = active ? (pending ? "switching..." : "active") : ZM_SUB[k];
+        if (strcmp(lv_label_get_text(g_zm_sub[k]), sub)) lv_label_set_text(g_zm_sub[k], sub);
+    }
 }
 static void zm_tap(lv_event_t *e) {
- int k = (int)(intptr_t)lv_event_get_user_data(e);
- if (k < 0 || k >= ZM_N) return;
- if (k == 5) {
-     if (g_settle) {
-         ui_toast("Working mode is switching");
-         return;
-     }
-     if (modes_output_route() == OUT_USB && !modes_output_busy()) return;
-     if (modes_output_mode_switch(OUT_USB) == 0) ui_toast("Connecting USB-C audio...");
-     return;
- }
- if (k == 0 && modes_output_route() == OUT_USB) {
-     modes_output_mode_switch(OUT_INTERNAL);
-     return;
- }
- row_cb(ZM_SLOT[k]);
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+    if (k < 0 || k >= ZM_N) return;
+    if (k == 5) {
+        if (g_settle) {
+            ui_toast("Working mode is switching");
+            return;
+        }
+        if (modes_output_route() == OUT_USB && !modes_output_busy()) return;
+        if (modes_output_mode_switch(OUT_USB) == 0) ui_toast("Connecting USB-C audio...");
+        return;
+    }
+    if (k == 0 && modes_output_route() == OUT_USB) {
+        modes_output_mode_switch(OUT_INTERNAL);
+        return;
+    }
+    row_cb(ZM_SLOT[k]);
 }
 static void zmodes_create(lv_obj_t *root) {
- lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
- zune_status(root, SCR_WORKMODE);
- lv_obj_t *title = lv_label_create(root);
- kit_keep(title);
- lv_label_set_text(title, "working modes");
- lv_obj_set_style_text_font(title, zune_font(&font_zune_light_32), 0);
- lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
- lv_obj_set_pos(title, 44, 49);
- lv_obj_set_size(title, 272, 57);
- lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
- lv_obj_t *line = lv_obj_create(root);
- lv_obj_remove_style_all(line);
- kit_keep(line);
- lv_obj_set_pos(line, 179, 116);
- lv_obj_set_size(line, 1, 166);
- lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
- lv_obj_set_style_bg_color(line, TC(CONTROL_TRACK), 0);
- lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
- for (int k = 0; k < ZM_N; k++) {
-     int x = k%2 ? 190 : 38, y = 113+k/2*60;
-     lv_obj_t *b = lv_obj_create(root);
-     lv_obj_remove_style_all(b);
-     kit_keep(b);
-     lv_obj_set_pos(b, x, y);
-     lv_obj_set_size(b, 144, 56);
-     lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-     ui_on(b, zm_tap, LV_EVENT_CLICKED, (void *)(intptr_t)k, "modes.zune", UI_CORE);
- lv_obj_t *m = lv_obj_create(b);
- lv_obj_remove_style_all(m);
- kit_keep(m);
- lv_obj_set_pos(m, 0, 7);
- lv_obj_set_size(m, 3, 42);
- lv_obj_set_style_bg_opa(m, LV_OPA_COVER, 0);
- lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
- g_zm_mark[k] = m;
- for (int j = 0; j < 2; j++) {
-     lv_obj_t *l = lv_label_create(b);
-     kit_keep(l);
-     lv_label_set_text(l, j ? ZM_SUB[k] : ZM_NAME[k]);
-     lv_obj_set_style_text_font(l, zune_font(j ? &font_zune_regular_14 : &font_zune_light_24), 0);
-     lv_obj_set_style_text_color(l, j ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
-     lv_obj_set_pos(l, 11, j ? 31 : 0);
-     lv_obj_set_size(l, 130, lv_font_get_line_height(zune_font(j ? &font_zune_regular_14 : &font_zune_light_24)));
-     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-     if (j) g_zm_sub[k] = l;
-     else g_zm_label[k] = l;
- }
- }
- mark_selected();
+    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    zune_status(root, SCR_WORKMODE);
+    lv_obj_t *title = lv_label_create(root);
+    kit_keep(title);
+    lv_label_set_text(title, "working modes");
+    lv_obj_set_style_text_font(title, zune_font(&font_zune_light_32), 0);
+    lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_pos(title, 44, 49);
+    lv_obj_set_size(title, 272, 57);
+    lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
+    lv_obj_t *line = lv_obj_create(root);
+    lv_obj_remove_style_all(line);
+    kit_keep(line);
+    lv_obj_set_pos(line, 179, 116);
+    lv_obj_set_size(line, 1, 166);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(line, TC(CONTROL_TRACK), 0);
+    lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    for (int k = 0; k < ZM_N; k++) {
+        int x = k%2 ? 190 : 38, y = 113+k/2*60;
+        lv_obj_t *b = lv_obj_create(root);
+        lv_obj_remove_style_all(b);
+        kit_keep(b);
+        lv_obj_set_pos(b, x, y);
+        lv_obj_set_size(b, 144, 56);
+        lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        ui_on(b, zm_tap, LV_EVENT_CLICKED, (void *)(intptr_t)k, "modes.zune", UI_CORE);
+        lv_obj_t *m = lv_obj_create(b);
+        lv_obj_remove_style_all(m);
+        kit_keep(m);
+        lv_obj_set_pos(m, 0, 7);
+        lv_obj_set_size(m, 3, 42);
+        lv_obj_set_style_bg_opa(m, LV_OPA_COVER, 0);
+        lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+        g_zm_mark[k] = m;
+        for (int j = 0; j < 2; j++) {
+            lv_obj_t *l = lv_label_create(b);
+            kit_keep(l);
+            lv_label_set_text(l, j ? ZM_SUB[k] : ZM_NAME[k]);
+            lv_obj_set_style_text_font(l, zune_font(j ? &font_zune_regular_14 : &font_zune_light_24), 0);
+            lv_obj_set_style_text_color(l, j ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
+            lv_obj_set_pos(l, 11, j ? 31 : 0);
+            lv_obj_set_size(l, 130, lv_font_get_line_height(zune_font(j ? &font_zune_regular_14 : &font_zune_light_24)));
+            lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+            if (j) g_zm_sub[k] = l;
+            else g_zm_label[k] = l;
+        }
+    }
+    mark_selected();
 }
 
 void modes_create(lv_obj_t *root) {
@@ -1042,7 +1042,7 @@ static void modeinfo_fill(int m) {
                 if (hz > 0) snprintf(d2, sizeof d2, "%d.%d kHz", hz / 1000, (hz % 1000) / 100);
             } else snprintf(d1, sizeof d1, "Plug the Disc into a computer");
         }
-        break;
+            break;
         case 3: {                                            /* USB storage */
             int host = udc_host_connected();
             wait = !host;
@@ -1051,7 +1051,7 @@ static void modeinfo_fill(int m) {
             if (gb > 0) snprintf(d1, sizeof d1, "SD card %ld GB", gb);
             snprintf(d2, sizeof d2, "Eject on the computer first");
         }
-        break;
+            break;
         case 2: {                                            /* BT DAC: a phone / computer plays to the Disc */
             char nm[64];
             int c = bt_peer_name(nm, sizeof nm);
@@ -1065,7 +1065,7 @@ static void modeinfo_fill(int m) {
             if (c) bt_peer_codec(cd, sizeof cd);
             snprintf(d2, sizeof d2, "%s%sVolume %d", cd, cd[0] ? " - " : "", ts.volume > 0 ? ts.volume : 0);
         }
-        break;
+            break;
         case 4: {                                            /* BT streaming: the Disc plays to a speaker */
             char nm[64];
             int c = bt_peer_name(nm, sizeof nm);
@@ -1074,7 +1074,7 @@ static void modeinfo_fill(int m) {
             if (c) snprintf(d1, sizeof d1, "%s", nm);
             else snprintf(d1, sizeof d1, "Pair one in Bluetooth settings");
         }
-        break;
+            break;
         case 5: {                                            /* AirPlay */
             int has = ts.have_track && ts.title[0];
             wait = !has;
@@ -1085,7 +1085,7 @@ static void modeinfo_fill(int m) {
             }
             else snprintf(d1, sizeof d1, "Pick the Disc on your device");
         }
-        break;
+            break;
     }
     mi_set_wait(wait);
     mi_text(g_mi_status, st);

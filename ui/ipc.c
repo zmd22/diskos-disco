@@ -835,9 +835,9 @@ static int ipc_send_internal(const char *frame, int quiet) {
             snprintf(e.f, sizeof e.f, "%s", frame);
             e.quiet = quiet;
             tx_fail(&e, err);
-                   pthread_mutex_unlock(&g_txmu);
-                   return -1;
-               }
+            pthread_mutex_unlock(&g_txmu);
+            return -1;
+        }
     }
     if (g_txn >= TX_MAX) {
         txe_t e;

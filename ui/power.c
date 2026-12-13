@@ -193,51 +193,51 @@ static int pw_guard(int handoff) {
 pw_phase_t power_shutdown_tick(void) {
     if ((g_pw.phase == PW_DRAIN || g_pw.phase == PW_SYNC) && !pw_guard(0)) return g_pw.phase;
     switch (g_pw.phase) {
-    case PW_OFF:
-        break;
-    case PW_DRAIN:
-        if (g_pw.ops.drained(g_pw.ops.ctx)) {
-            if (g_pw.ops.sync_start(g_pw.ops.ctx) != 0) {
-                pw_fail("Couldn't shut down - try again");
+        case PW_OFF:
+            break;
+        case PW_DRAIN:
+            if (g_pw.ops.drained(g_pw.ops.ctx)) {
+                if (g_pw.ops.sync_start(g_pw.ops.ctx) != 0) {
+                    pw_fail("Couldn't shut down - try again");
+                    break;
+                }
+                g_pw.phase = PW_SYNC;
+                g_pw.t0 = g_pw.ops.now_ms(g_pw.ops.ctx);
+            } else if (pw_elapsed() >= POWER_DRAIN_MS) pw_fail("Couldn't shut down - card busy, it reopens when free");
+            break;
+        case PW_SYNC: {
+            int r = g_pw.ops.sync_poll(g_pw.ops.ctx);
+            if (r < 0) {
+                pw_fail("Couldn't shut down - card flush failed");
                 break;
             }
-            g_pw.phase = PW_SYNC;
-            g_pw.t0 = g_pw.ops.now_ms(g_pw.ops.ctx);
-        } else if (pw_elapsed() >= POWER_DRAIN_MS) pw_fail("Couldn't shut down - card busy, it reopens when free");
-        break;
-    case PW_SYNC: {
-        int r = g_pw.ops.sync_poll(g_pw.ops.ctx);
-        if (r < 0) {
-            pw_fail("Couldn't shut down - card flush failed");
+            if (r == 1) {
+                if (!pw_guard(1)) break;   /* fresh audio evidence immediately before handoff */
+                /* 0806 is the stock sleep timer: 1 s should make the player run its own power-off routine within about 2 s.
+                 * UNVERIFIED: the player resets that counter every second while a separate state word equals 1
+                 * (mq_player_257.dis 0x4f4558-0x4f4560, 0x4f46a4); its meaning is not identified. The hand-off timeout below
+                 * covers it. */
+                if (g_pw.ops.send(g_pw.ops.ctx, "0806000C0001") != 0) {
+                    pw_fail("Couldn't shut down - try again");
+                    break;
+                }
+                g_pw.phase = PW_HANDOFF;
+                g_pw.t0 = g_pw.ops.now_ms(g_pw.ops.ctx);
+            } else if (pw_elapsed() >= POWER_SYNC_MS) {
+                g_pw.ops.sync_kill(g_pw.ops.ctx);
+                pw_fail("Couldn't shut down - card busy, try again");
+            }
             break;
         }
-        if (r == 1) {
-            if (!pw_guard(1)) break;   /* fresh audio evidence immediately before handoff */
-            /* 0806 is the stock sleep timer: 1 s should make the player run its own power-off routine within about 2 s.
-             * UNVERIFIED: the player resets that counter every second while a separate state word equals 1
-             * (mq_player_257.dis 0x4f4558-0x4f4560, 0x4f46a4); its meaning is not identified. The hand-off timeout below
-             * covers it. */
-            if (g_pw.ops.send(g_pw.ops.ctx, "0806000C0001") != 0) {
-                pw_fail("Couldn't shut down - try again");
-                break;
+        case PW_PROTECTED:
+            if (!g_pw.cancel_sent && pw_elapsed() >= POWER_CANCEL_RETRY_MS) {   /* keep trying to queue the cancel; never reopens */
+                g_pw.cancel_sent = g_pw.ops.send(g_pw.ops.ctx, "0806000C0000") == 0;
+                g_pw.t0 = g_pw.ops.now_ms(g_pw.ops.ctx);
             }
-            g_pw.phase = PW_HANDOFF;
-            g_pw.t0 = g_pw.ops.now_ms(g_pw.ops.ctx);
-        } else if (pw_elapsed() >= POWER_SYNC_MS) {
-            g_pw.ops.sync_kill(g_pw.ops.ctx);
-            pw_fail("Couldn't shut down - card busy, try again");
-        }
-        break;
-    }
-    case PW_PROTECTED:
-        if (!g_pw.cancel_sent && pw_elapsed() >= POWER_CANCEL_RETRY_MS) {   /* keep trying to queue the cancel; never reopens */
-            g_pw.cancel_sent = g_pw.ops.send(g_pw.ops.ctx, "0806000C0000") == 0;
-            g_pw.t0 = g_pw.ops.now_ms(g_pw.ops.ctx);
-        }
-        break;
-    case PW_HANDOFF:
-        if (pw_elapsed() >= POWER_HANDOFF_MS) pw_fail("Couldn't shut down - try again");   /* still running: the player did not power off */
-        break;
+            break;
+        case PW_HANDOFF:
+            if (pw_elapsed() >= POWER_HANDOFF_MS) pw_fail("Couldn't shut down - try again");   /* still running: the player did not power off */
+            break;
     }
     return g_pw.phase;
 }
@@ -453,10 +453,10 @@ void power_tick(uint32_t last_input_ms, int playing) {
         static unsigned pg;
         static int pg_set;
         unsigned g = ipc_generation();
-      if (pg_set && g != pg) power_shutdown_new_generation();   /* the player restarted: a pending stock power-off is gone */
-      pg = g;
-      pg_set = 1;
-  }
+        if (pg_set && g != pg) power_shutdown_new_generation();   /* the player restarted: a pending stock power-off is gone */
+        pg = g;
+        pg_set = 1;
+    }
     /* Invalidate takeover on reconnect before any idle decision, even between
      * the five-second database polls. A pending idle request's guard sees it too. */
     if (g_take_gen_set && ipc_generation() != g_take_gen) g_take_ok = 0;

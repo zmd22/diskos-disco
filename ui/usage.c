@@ -447,9 +447,9 @@ static void draw(void) {
         else {
             fmt_clock(t, sizeof t, time(NULL) + (time_t)m * 60);
             fmt_dur(d, sizeof d, m < 1 ? 1 : m);
-               snprintf(b, sizeof b, "%s at %s", lim ? "80%" : "Full", t);
-               snprintf(b2, sizeof b2, "Charging, %s to go", d);
-           }
+            snprintf(b, sizeof b, "%s at %s", lim ? "80%" : "Full", t);
+            snprintf(b2, sizeof b2, "Charging, %s to go", d);
+        }
     } else if (ps == PS_CHARGED) {
         snprintf(b, sizeof b, "Charged");
         snprintf(b2, sizeof b2, g_rise_at && time(NULL) - g_rise_at < 600 ? "Topping up" : "On the charger");
@@ -478,12 +478,12 @@ static void draw(void) {
         else {
             fmt_clock(t, sizeof t, time(NULL) + (time_t)m * 60);
             snprintf(b, sizeof b, "Lasts until %s", t);
-               if (m >= 120) snprintf(b2, sizeof b2, "About %d h at this pace", (m + 30) / 60);
-               else {
-                   fmt_dur(d, sizeof d, m);
-                   snprintf(b2, sizeof b2, "About %s at this pace", d);
-               }
-           }
+            if (m >= 120) snprintf(b2, sizeof b2, "About %d h at this pace", (m + 30) / 60);
+            else {
+                fmt_dur(d, sizeof d, m);
+                snprintf(b2, sizeof b2, "About %s at this pace", d);
+            }
+        }
     }
     lv_label_set_text(g_sub, b);
     lv_label_set_text(g_sub2, b2);

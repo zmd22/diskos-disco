@@ -511,10 +511,10 @@ static void show_text(const char *txt)
         g_nll = 0;
         g_lcur = -2;
         g_zcur_i = -3;
-                   if (plain) z_plain(txt);
-                   else z_message_for(txt);
-                   return;
-               }
+        if (plain) z_plain(txt);
+        else z_message_for(txt);
+        return;
+    }
     g_nll = 0;
     g_lcur = -2;
     if (g_lines_box) {

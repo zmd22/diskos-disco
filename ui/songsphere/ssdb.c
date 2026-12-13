@@ -46,7 +46,7 @@ int ssdb_open(void) {
         sqlite3_finalize(st);
     }
     return 1;
-fail:
+    fail:
     ssdb_close();
     return 0;
 }

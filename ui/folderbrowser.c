@@ -320,96 +320,96 @@ static void fb_ztitle_size(lv_event_t *e) {
     if (lv_obj_get_width(title) != width) lv_obj_set_width(title, width);
 }
 static void fb_add_row(int i) {
-        fb_entry_t *en = &g_ent[i];
-        lv_obj_t *r = lv_button_create(g_list);
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, FB_ROW_W, FB_ROW_H);
-        lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                         /* curves with the circle */
-        lv_obj_set_style_radius(r, TH_R_ROW, 0);
-        lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
-        lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_ext_click_area(r, 2);
-        if (fb_pickable(i)) mp_row(&g_fmp, r, i);   /* swipe to pick (before the row's own tap/hold) */
-        lv_obj_add_event_cb(r, fb_row_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i);   /* short: a hold opens the menu */
-        lv_obj_add_event_cb(r, fb_long_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
+    fb_entry_t *en = &g_ent[i];
+    lv_obj_t *r = lv_button_create(g_list);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, FB_ROW_W, FB_ROW_H);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                         /* curves with the circle */
+    lv_obj_set_style_radius(r, TH_R_ROW, 0);
+    lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_ext_click_area(r, 2);
+    if (fb_pickable(i)) mp_row(&g_fmp, r, i);   /* swipe to pick (before the row's own tap/hold) */
+    lv_obj_add_event_cb(r, fb_row_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i);   /* short: a hold opens the menu */
+    lv_obj_add_event_cb(r, fb_long_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
 
-        lv_obj_t *ic = lv_label_create(r);
-        lv_label_set_text(ic, en->is_dir ? LV_SYMBOL_DIRECTORY : LV_SYMBOL_AUDIO);
-        lv_obj_set_pos(ic, 12, 17);
-        lv_obj_set_style_text_font(ic, TF(UI_16), 0);
-        lv_obj_set_style_text_color(ic, en->is_dir ? ui_current_accent() : TC(TEXT_DISABLED), 0);
+    lv_obj_t *ic = lv_label_create(r);
+    lv_label_set_text(ic, en->is_dir ? LV_SYMBOL_DIRECTORY : LV_SYMBOL_AUDIO);
+    lv_obj_set_pos(ic, 12, 17);
+    lv_obj_set_style_text_font(ic, TF(UI_16), 0);
+    lv_obj_set_style_text_color(ic, en->is_dir ? ui_current_accent() : TC(TEXT_DISABLED), 0);
 
-        lv_obj_t *nm = lv_label_create(r);
-        lv_label_set_text(nm, en->name);
-        lv_label_set_long_mode(nm, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_pos(nm, 40, en->is_dir ? 15 : 6);
-        lv_obj_set_size(nm, en->is_dir ? FB_ROW_W - 72 : FB_ROW_W - 50, 22);
-        lv_obj_set_style_text_font(nm, ui_font_user(18), 0);           /* CJK filenames, like Library/Search */
-        lv_obj_set_style_text_color(nm, TC(TEXT_PRIMARY), 0);
+    lv_obj_t *nm = lv_label_create(r);
+    lv_label_set_text(nm, en->name);
+    lv_label_set_long_mode(nm, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_pos(nm, 40, en->is_dir ? 15 : 6);
+    lv_obj_set_size(nm, en->is_dir ? FB_ROW_W - 72 : FB_ROW_W - 50, 22);
+    lv_obj_set_style_text_font(nm, ui_font_user(18), 0);           /* CJK filenames, like Library/Search */
+    lv_obj_set_style_text_color(nm, TC(TEXT_PRIMARY), 0);
 
-        if (en->is_dir) {
-            lv_obj_t *ch = lv_label_create(r);
-            lv_label_set_text(ch, LV_SYMBOL_RIGHT);
-            lv_obj_set_pos(ch, FB_ROW_W - 26, 18);
-            lv_obj_set_style_text_font(ch, TF(UI_14), 0);
-            lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-        } else {                                                    /* detail: the format */
-            const char *e = strrchr(en->name, '.');
-            char fmt[8] = "";
-            if (e) {
-                int k = 0;
-                for (e++; *e && k < 6; e++) fmt[k++] = (char)((*e >= 'a' && *e <= 'z') ? *e - 32 : *e);
-                fmt[k] = 0;
-            }
-            lv_obj_t *dt = lv_label_create(r);
-            lv_label_set_text(dt, fmt[0] ? fmt : "Audio");
-            lv_obj_set_pos(dt, 40, 30);
-            lv_obj_set_style_text_font(dt, TH_F_DETAIL, 0);
-            lv_obj_set_style_text_color(dt, TC(TEXT_SECONDARY), 0);
+    if (en->is_dir) {
+        lv_obj_t *ch = lv_label_create(r);
+        lv_label_set_text(ch, LV_SYMBOL_RIGHT);
+        lv_obj_set_pos(ch, FB_ROW_W - 26, 18);
+        lv_obj_set_style_text_font(ch, TF(UI_14), 0);
+        lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
+    } else {                                                    /* detail: the format */
+        const char *e = strrchr(en->name, '.');
+        char fmt[8] = "";
+        if (e) {
+            int k = 0;
+            for (e++; *e && k < 6; e++) fmt[k++] = (char)((*e >= 'a' && *e <= 'z') ? *e - 32 : *e);
+            fmt[k] = 0;
         }
-        theme_list_row(r);
-        if (th_zune()) {                                              /* Figma 28: icon, name in Regular 19, a quiet line */
-            LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_16)
-            lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, LV_STATE_PRESSED);
-            lv_obj_set_style_opa(r, LV_OPA_60, LV_STATE_PRESSED);
-            kit_keep(r);
-            lv_obj_set_style_text_color(ic, TC(TEXT_MUTED), 0);
-            lv_obj_set_pos(ic, 12, 10);
-            kit_keep(ic);
-            lv_obj_set_style_text_font(nm, zune_font(&font_zune_regular_19), 0);
-            lv_obj_set_pos(nm, 40, 2);
-            lv_obj_set_width(nm, FB_ROW_W - 50);
-            kit_keep(nm);
-            lv_obj_set_height(nm, lv_font_get_line_height(zune_font(&font_zune_regular_19)));
-            lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
-            lv_obj_add_event_cb(r, fb_ztitle_size, LV_EVENT_SIZE_CHANGED, nm);
-            for (uint32_t k = 0; k < lv_obj_get_child_count(r); k++) {
-                lv_obj_t *o = lv_obj_get_child(r, (int32_t)k);
-                if (o == ic || o == nm || !lv_obj_check_type(o, &lv_label_class)) continue;
-                if (en->is_dir) {
-                    lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-                    continue;
-                }
-                char lo[16];
-                snprintf(lo, sizeof lo, "%s", lv_label_get_text(o));
-                for (char *c = lo; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
-                lv_label_set_text(o, lo);
-                lv_obj_set_style_text_font(o, zune_font(&font_zune_regular_16), 0);
-                lv_obj_set_style_text_color(o, TC(TEXT_MUTED), 0);
-                lv_obj_set_pos(o, 42, 28);
-                kit_keep(o);
-            }
+        lv_obj_t *dt = lv_label_create(r);
+        lv_label_set_text(dt, fmt[0] ? fmt : "Audio");
+        lv_obj_set_pos(dt, 40, 30);
+        lv_obj_set_style_text_font(dt, TH_F_DETAIL, 0);
+        lv_obj_set_style_text_color(dt, TC(TEXT_SECONDARY), 0);
+    }
+    theme_list_row(r);
+    if (th_zune()) {                                              /* Figma 28: icon, name in Regular 19, a quiet line */
+        LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_16)
+        lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, LV_STATE_PRESSED);
+        lv_obj_set_style_opa(r, LV_OPA_60, LV_STATE_PRESSED);
+        kit_keep(r);
+        lv_obj_set_style_text_color(ic, TC(TEXT_MUTED), 0);
+        lv_obj_set_pos(ic, 12, 10);
+        kit_keep(ic);
+        lv_obj_set_style_text_font(nm, zune_font(&font_zune_regular_19), 0);
+        lv_obj_set_pos(nm, 40, 2);
+        lv_obj_set_width(nm, FB_ROW_W - 50);
+        kit_keep(nm);
+        lv_obj_set_height(nm, lv_font_get_line_height(zune_font(&font_zune_regular_19)));
+        lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+        lv_obj_add_event_cb(r, fb_ztitle_size, LV_EVENT_SIZE_CHANGED, nm);
+        for (uint32_t k = 0; k < lv_obj_get_child_count(r); k++) {
+            lv_obj_t *o = lv_obj_get_child(r, (int32_t)k);
+            if (o == ic || o == nm || !lv_obj_check_type(o, &lv_label_class)) continue;
             if (en->is_dir) {
-                lv_obj_t *d = lv_label_create(r);
-                kit_keep(d);
-                lv_label_set_text(d, "folder");
-                            lv_obj_set_style_text_font(d, zune_font(&font_zune_regular_16), 0);
-                            lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
-                            lv_obj_set_pos(d, 42, 28);
-                        }
-            ui_library_row(r);
+                lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+                continue;
+            }
+            char lo[16];
+            snprintf(lo, sizeof lo, "%s", lv_label_get_text(o));
+            for (char *c = lo; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+            lv_label_set_text(o, lo);
+            lv_obj_set_style_text_font(o, zune_font(&font_zune_regular_16), 0);
+            lv_obj_set_style_text_color(o, TC(TEXT_MUTED), 0);
+            lv_obj_set_pos(o, 42, 28);
+            kit_keep(o);
         }
+        if (en->is_dir) {
+            lv_obj_t *d = lv_label_create(r);
+            kit_keep(d);
+            lv_label_set_text(d, "folder");
+            lv_obj_set_style_text_font(d, zune_font(&font_zune_regular_16), 0);
+            lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
+            lv_obj_set_pos(d, 42, 28);
+        }
+        ui_library_row(r);
+    }
 }
 /* Zune: the path under the header ("sd card › music › aurora") and "play folder" beside it */
 static lv_obj_t *g_zcrumb;
@@ -460,10 +460,10 @@ static void fb_rebuild(void) {
         if (th_zune()) {
             char lo[128];
             snprintf(lo, sizeof lo, "%s", at_root ? "folders" : fb_basename(g_dir));
-                       for (char *c = lo; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
-                       lv_label_set_text(g_title, lo);
-                       fb_zcrumb();
-                   }
+            for (char *c = lo; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+            lv_label_set_text(g_title, lo);
+            fb_zcrumb();
+        }
     }
     if (!g_list) return;
     vlist_end(&g_fbv);
@@ -654,7 +654,7 @@ void folderbrowser_create(lv_obj_t *root) {
         lv_obj_set_ext_click_area(pf, 12);
         lv_obj_add_event_cb(pf, fb_zplay_cb, LV_EVENT_CLICKED, NULL);
     } else
-    g_title = ui_header_cb(root, "Files", fb_header_back_cb);   /* back-chevron ascends a level */
+        g_title = ui_header_cb(root, "Files", fb_header_back_cb);   /* back-chevron ascends a level */
 
     g_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_list);

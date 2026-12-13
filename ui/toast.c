@@ -47,9 +47,9 @@ void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg)
     if (th_zune()) {
         void zune_toast(const char *icon, const char *msg);
         zune_toast(icon, msg);
-                   g_toast_timer = lv_timer_create(toast_hide_cb, 2400, NULL);
-                   return;
-               }
+        g_toast_timer = lv_timer_create(toast_hide_cb, 2400, NULL);
+        return;
+    }
     g_toast = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(g_toast);
     int br = th_braun_family();                                       /* Braun: an off-white panel, dark text, an orange lamp */
@@ -150,8 +150,8 @@ void ui_scan_orbit(int on) {
             int sz = k == 0 ? 14 : 11 - k;
             if (sz < 4) sz = 4;
             lv_obj_set_size(g_orb[k], sz, sz);
-                        lv_obj_set_style_border_width(g_orb[k], k == 0 ? 2 : 0, 0);
-                        lv_obj_set_style_border_color(g_orb[k], ui_current_accent(), 0);
+            lv_obj_set_style_border_width(g_orb[k], k == 0 ? 2 : 0, 0);
+            lv_obj_set_style_border_color(g_orb[k], ui_current_accent(), 0);
             if (on) lv_obj_move_foreground(g_orb[k]);
         }
         if (th_braun_family()) lv_obj_set_style_bg_color(g_orb[k], k == 0 ? TC(ACCENT_PRIMARY) : TC(TOAST_ORB), 0);

@@ -423,28 +423,28 @@ static void curve(curvelist_t *c) {
         if (a.y2 < -40 || a.y1 > 400) continue;                      /* off-screen: nothing to do */
         int w, shift;
         if (!curvelist_disco_geom(mode, a.y1, a.y2, c->full_w, &w, &shift)) {
-        int dy = abs((a.y1 + a.y2) / 2 - 180) + lv_area_get_height(&a) / 2;
-        int half = dy < 176 ? curvelist_circle_half(180, dy) - 10 : 0;
-        w = 2 * half;
-        if (w > c->full_w) w = c->full_w;
-        if (w < c->full_w - (NB - 1) * 20) w = c->full_w - (NB - 1) * 20;
-        shift = 0;
-        int L = disco_clear_left(a.y1, a.y2);
-        {
-            int R = disco_clear_right(a.y1, a.y2);                              /* Disco: clear of the closed sliver */
-          if (R && 180 + w / 2 > R) {
-              int lft = 180 - w / 2;
-              w = R - lft;
-              shift = (lft + R) / 2 - 180;
-          }
-      }
-        if (L && 180 - w / 2 < L) {
-            int right = 180 + w / 2;
-            int nw = right - L;
-            if (nw < 120) nw = 120;
-            shift = L + nw / 2 - 180;
-            w = nw;
-        }   /* Disco: start right of the picker (never narrower than 120) */   /* Disco: clear of the picker */
+            int dy = abs((a.y1 + a.y2) / 2 - 180) + lv_area_get_height(&a) / 2;
+            int half = dy < 176 ? curvelist_circle_half(180, dy) - 10 : 0;
+            w = 2 * half;
+            if (w > c->full_w) w = c->full_w;
+            if (w < c->full_w - (NB - 1) * 20) w = c->full_w - (NB - 1) * 20;
+            shift = 0;
+            int L = disco_clear_left(a.y1, a.y2);
+            {
+                int R = disco_clear_right(a.y1, a.y2);                              /* Disco: clear of the closed sliver */
+                if (R && 180 + w / 2 > R) {
+                    int lft = 180 - w / 2;
+                    w = R - lft;
+                    shift = (lft + R) / 2 - 180;
+                }
+            }
+            if (L && 180 - w / 2 < L) {
+                int right = 180 + w / 2;
+                int nw = right - L;
+                if (nw < 120) nw = 120;
+                shift = L + nw / 2 - 180;
+                w = nw;
+            }   /* Disco: start right of the picker (never narrower than 120) */   /* Disco: clear of the picker */
         }
         intptr_t key = ((intptr_t)w << 16 | (unsigned)(shift + 32768)) + 1;
         if ((intptr_t)lv_obj_get_user_data(r) == key) continue;      /* unchanged: no work */
@@ -473,11 +473,11 @@ static void curve(curvelist_t *c) {
             } else {
                 lv_obj_set_x(ch, ox - d);
                 if (shift || lv_obj_get_width(ch) < ow) lv_obj_set_width(ch, ow);   /* right-hand value slides in; a shrunk one gets its width back */
-                     {
-                         int tx = label_text_x(ch, ox - d, ow);
-                         if (tx < right_x) right_x = tx;
-                     }
-                 }
+                {
+                    int tx = label_text_x(ch, ox - d, ow);
+                    if (tx < right_x) right_x = tx;
+                }
+            }
         }
         /* ... and a one-line title reaching into that space gives way (it scrolls or ends in "..."), so a long name
          * ("Library management") never runs under the chevron on a narrowed row; it gets its width back further in */
@@ -703,8 +703,8 @@ void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w
         if (y < 40) y = 40;
         if (!th_braun2()) {
             lv_obj_t *seg = br_segment(root, y);
-        lv_obj_move_to_index(seg, 1);
-    }                            /* above the grille, below the list and the header */
+            lv_obj_move_to_index(seg, 1);
+        }                            /* above the grille, below the list and the header */
         curvelist_braun_watch(list);
     }
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   /* narrowed rows stay centred */

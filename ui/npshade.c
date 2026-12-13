@@ -72,14 +72,14 @@ static void refresh(void) {
     const void *cv = ui_current_cover_dsc();
     if (cv) {
         const lv_image_dsc_t *d = cv;
-            if (lv_image_get_src(g_cover) != cv || strcmp(g_cover_path, st.path)) {
-                snprintf(g_cover_path, sizeof g_cover_path, "%s", st.path);
-                lv_image_set_src(g_cover, cv);
-                if (d->header.w) lv_image_set_scale(g_cover, 256 * g_cov / d->header.w);
-                lv_obj_invalidate(g_cover);
-            }
-            lv_obj_remove_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
+        if (lv_image_get_src(g_cover) != cv || strcmp(g_cover_path, st.path)) {
+            snprintf(g_cover_path, sizeof g_cover_path, "%s", st.path);
+            lv_image_set_src(g_cover, cv);
+            if (d->header.w) lv_image_set_scale(g_cover, 256 * g_cov / d->header.w);
+            lv_obj_invalidate(g_cover);
         }
+        lv_obj_remove_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
+    }
     else {
         lv_obj_add_flag(g_cover, LV_OBJ_FLAG_HIDDEN);
         g_cover_path[0] = 0;
@@ -390,9 +390,9 @@ static void shard(int k, int cy) {
     const lv_font_t *f = TF(UI_20);
     {
         lv_color_t tx = TC(TEXT_PRIMARY), sc = TC(SCRIM);   /* the theme's text where it reads on the dark shard; light themes' dark text does not */
-      int dl = (int)lv_color_luminance(tx) - (int)lv_color_luminance(sc);
-      lv_obj_set_style_text_color(l, dl > 100 || dl < -100 ? tx : theme_on_color(sc), 0);
-  }
+        int dl = (int)lv_color_luminance(tx) - (int)lv_color_luminance(sc);
+        lv_obj_set_style_text_color(l, dl > 100 || dl < -100 ? tx : theme_on_color(sc), 0);
+    }
     lv_obj_set_style_text_font(l, f, 0);
     double ax = 0, ay = 0;
     long n = 0;   /* the oval: inside both the glass and the circle */
@@ -475,9 +475,9 @@ void npshade_open(void) {
     if (th_null()) {
         lv_obj_set_style_border_width(g_panel, 2, 0);
         lv_obj_set_style_border_side(g_panel, LV_BORDER_SIDE_BOTTOM, 0);
-                   lv_obj_set_style_border_color(g_panel, TC(TEXT_SECONDARY), 0);
-                   lv_obj_set_style_radius(g_panel, 0, 0);
-               }
+        lv_obj_set_style_border_color(g_panel, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_style_radius(g_panel, 0, 0);
+    }
     lv_obj_set_style_pad_top(g_panel, 40, 0);   /* the part above the screen */
     lv_obj_remove_flag(g_panel, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g_panel, LV_OBJ_FLAG_CLICKABLE);
@@ -501,16 +501,16 @@ void npshade_open(void) {
     g_artist = label(g_panel, TF(UI_16), th_null() ? TC(TEXT_SECONDARY) : mu, COVER_Y + COVER + 38, 244);
     {
         const lv_anim_t *disco_scroll5(void);
-      lv_obj_t *one[2] = { g_title, g_artist };
-      for (int i = 0; i < 2; i++) {
-          lv_label_set_long_mode(one[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
-          lv_obj_set_style_anim(one[i], disco_scroll5(), 0);
-                                  lv_obj_set_height(one[i], lv_font_get_line_height(lv_obj_get_style_text_font(one[i], 0)));
-                                  lv_obj_add_flag(one[i], LV_OBJ_FLAG_CLICKABLE);
-                                  lv_obj_set_ext_click_area(one[i], 6);
-                                  lv_obj_add_event_cb(one[i], album_ev, LV_EVENT_SHORT_CLICKED, NULL);
-                              }
-                          }   /* tap: the album */
+        lv_obj_t *one[2] = { g_title, g_artist };
+        for (int i = 0; i < 2; i++) {
+            lv_label_set_long_mode(one[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
+            lv_obj_set_style_anim(one[i], disco_scroll5(), 0);
+            lv_obj_set_height(one[i], lv_font_get_line_height(lv_obj_get_style_text_font(one[i], 0)));
+            lv_obj_add_flag(one[i], LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_ext_click_area(one[i], 6);
+            lv_obj_add_event_cb(one[i], album_ev, LV_EVENT_SHORT_CLICKED, NULL);
+        }
+    }   /* tap: the album */
     g_bar = lv_bar_create(g_panel);
     kit_keep(g_bar);
     lv_obj_set_size(g_bar, 200, 4);
@@ -554,8 +554,8 @@ void npshade_open(void) {
     lv_label_set_text(g_hint, LV_SYMBOL_DOWN);
     {
         lv_obj_t *tap[] = { g_scrim, g_panel, g_cover, g_title, g_artist, g_btn[0], g_btn[2], g_handle };
-      for (unsigned i = 0; i < sizeof tap / sizeof tap[0]; i++) if (tap[i]) lv_obj_add_event_cb(tap[i], down_ev, LV_EVENT_PRESSED, NULL);
-  }
+        for (unsigned i = 0; i < sizeof tap / sizeof tap[0]; i++) if (tap[i]) lv_obj_add_event_cb(tap[i], down_ev, LV_EVENT_PRESSED, NULL);
+    }
     if (th_braun2()) {   /* Braun 2.0: the warm canvas, dark knobs either side of a rounded tile, Inter type, a tuning bar */
         lv_obj_set_style_bg_color(g_panel, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(g_panel, LV_OPA_COVER, 0);

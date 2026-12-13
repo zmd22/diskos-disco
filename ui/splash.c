@@ -15,6 +15,7 @@
 #include "theme.h"
 #include "theme_fonts.h"
 #include "theme_kit.h"
+#include "textutil.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -378,15 +379,15 @@ static int zbuild(void) {
     else {
         FILE *f = fopen("/tmp/.diskos_run", "r");
         char ln[160];
-           if (f) {
-               while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "VERSION=", 8)) {
-                   ln[strcspn(ln, "\r\n")] = 0;
-                   snprintf(ver, sizeof ver, "%s", ln + 8);
-                   break;
-               }
-               fclose(f);
-           }
-       }
+        if (f) {
+            while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "VERSION=", 8)) {
+                ln[strcspn(ln, "\r\n")] = 0;
+                text_copy(ver, sizeof ver, ln + 8);
+                break;
+            }
+            fclose(f);
+        }
+    }
     if (ver[0] && strcmp(ver, "flashed")) {
         const char *v = strchr(ver, '-');
         v = v ? v + 1 : ver;
