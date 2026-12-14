@@ -15,11 +15,11 @@ don't apply are hidden, and options that need something else turned on first sta
 
 ## Display
 
-- **Theme:** Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- **Theme:** Dunkel (the default), Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
 - ***Your theme* settings:** the theme's own options: Appearance, Music screen, Navigation, Quick Settings layout
   and Screensaver design, where the theme has them.
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
-  Null is always dark.
+  Dunkel and Null are always dark.
 - **Immersive:** style (Vinyl, CD or Cover), lyrics, and the circular control (Duration or Volume). See
   [Immersive](IMMERSIVE_CONTROLS.md).
 - **Library appearance:** albums as List, Wall or Coverflow; track numbers in albums.
@@ -31,7 +31,7 @@ don't apply are hidden, and options that need something else turned on first sta
   words light up) and **Estimate word timing** (word highlights for lyrics that only have line timings). The Now
   Playing title font is set per theme.
 
-**List motion** (*your theme* settings › Navigation; Disco, Null and Squash) has four styles: Classic, Straight,
+**List motion** (*your theme* settings › Navigation; Dunkel, Disco, Null and Squash) has four styles: Classic, Straight,
 Disco and Wheel. Wheel enlarges and tints the rows around the centre while headers and buttons such as Play and
 Shuffle stay put. Main library lists show how many items they hold.
 
@@ -39,6 +39,7 @@ Shuffle stay put. Main library lists show how many items they hold.
 
 | Theme | Its own options |
 |---|---|
+| **Dunkel** | Progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
 | **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |

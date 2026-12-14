@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/site/zune-300.jpg" width="1000" alt="Zune theme by namastecoconut-imagined: Menu, Now Playing and Immersive">
+  <img src="docs/site/dunkel-400.jpg" width="1000" alt="Dunkel, the default theme in 4.0: Now Playing and the track menu">
 </p>
 
 <p align="center">
@@ -33,7 +33,9 @@
 
 ## What you get
 
-- **Nine themes:** Disco, Zune, Graphite, Braun 2.0, Null and Squash, plus the classic Ring, Braun and Stone.
+- **Dunkel, the new default theme:** modern, efficient design. Near-black, clean type, one accent colour from the
+  cover, and menus that slide up from Now Playing. [More](docs/themes/dunkel.md)
+- **Nine more themes:** Disco, Zune, Graphite, Braun 2.0, Null and Squash, plus the classic Ring, Braun and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
 - **Immersive mode:** a spinning record, CD or cover, with lyrics that light up word by word.
 - **Built-in apps:** Weather, Listening Stats, SongSphere, Album Roulette, Disc Shelf, Boomshine and Cat Dash.
@@ -43,8 +45,9 @@
 FiiO's own player still handles the audio underneath; Disco is everything you see and touch. Take the
 [tour](docs/DISCO_TOUR.md) for more.
 
-**New in 3.7.2:** the screensaver shows USB DAC, BT DAC, AirPlay or USB storage, a black-screen fix after Screen Off,
-and cover art in more Opus files. [Release notes](docs/releases/v3.7.2.md)
+**New in 4.0:** **Dunkel**, a modern, efficient design and the new default theme. Now Playing is home; swipe up for
+the menu, in from the right for Next up, and swipe or double-tap the cover to skip or pause. Every theme's Working mode
+list now includes USB-C out. [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -92,7 +95,7 @@ private and backed up: it's the only way to sign updates for your Disc.
 Once Disco is installed, new versions go on through the SD card. No reflashing.
 
 1. **Make a signed update.** Use the Update tab in the Windows or Linux app, or the command line:
-   `sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 3.7.2` (writes `./diskos-update/`).
+   `sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 4.0.0` (writes `./diskos-update/`).
 2. **Copy the six files** into `diskos-update/` at the root of the SD card, overwriting the old ones.
 3. **On the Disc:** **Settings › System › Maintenance › Update from SD Card › Update**, then restart.
 

@@ -1,6 +1,6 @@
 # Disco documentation
 
-These docs describe Disco 3.7.2. Changes made on `dev` after that release aren't covered yet.
+These docs describe Disco 4.0.
 
 ## Using Disco
 
@@ -14,7 +14,8 @@ These docs describe Disco 3.7.2. Changes made on `dev` after that release aren't
 | [Disc Shelf](DISC_SHELF_INSTALL.md) | Download music from Navidrome or an SMB3 share. |
 | [Privacy](PRIVACY.md) | Everything Disco and the installer send over the network. |
 
-Themes: [Null](themes/null.md) · [Squash](themes/squash.md) · [Zune](themes/zune.md) · [Braun 2.0](themes/BRAUN2.md).
+Themes: [Dunkel](themes/dunkel.md) (the default) · [Null](themes/null.md) · [Squash](themes/squash.md) ·
+[Zune](themes/zune.md) · [Braun 2.0](themes/BRAUN2.md).
 Disco and Graphite are covered in the [tour](DISCO_TOUR.md#themes); Ring, Braun and Stone are older themes without
 their own page.
 

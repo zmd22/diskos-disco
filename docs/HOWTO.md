@@ -6,7 +6,7 @@ hidden.
 | To… | Go to |
 |---|---|
 | Change theme | Display › Theme |
-| Switch light / dark / auto | Display › Light / dark (Null is always dark) |
+| Switch light / dark / auto | Display › Light / dark (Dunkel and Null are always dark) |
 | Show albums as list, wall or Coverflow | Display › Library appearance |
 | Turn on Wheel scrolling | Display › *your theme* settings › Navigation › List motion |
 | Change the Now Playing look | Display › *your theme* settings › Music screen |
@@ -15,6 +15,7 @@ hidden.
 | Choose Quick Settings items and Shortcuts | Display › Navigation |
 | Change the theme's menu and gestures | Display › *your theme* settings › Navigation |
 | Choose A–Z keys or the letter wheel | Playback › Library seek |
+| Use the Disc as a USB-C output | Audio › Working mode › USB-C out |
 | Set screensaver and screen-off delays | Battery & power |
 | Lock the screen when it turns off | Battery & power › Lock on timeout |
 | Set a sleep timer | Battery & power › Sleep timer |
@@ -26,7 +27,9 @@ hidden.
 
 A few gestures:
 
-- **Track actions:** tap the song title on Now Playing (Disco, Null, Squash).
+- **Track actions:** tap the song title on Now Playing (Dunkel, Disco, Null, Squash).
+- **In Dunkel:** swipe up on Now Playing for the menu, in from the right edge for Next up. Swipe the cover to skip,
+  double-tap it to play or pause, hold it to show the clock. [More](themes/dunkel.md)
 - **More options for a song, album or artist:** hold it in the library.
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 

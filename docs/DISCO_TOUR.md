@@ -1,6 +1,6 @@
 # Disco tour
 
-A quick look around Disco 3.7.2. FiiO's player still handles the audio underneath; Disco is everything you see and
+A quick look around Disco 4.0. FiiO's player still handles the audio underneath; Disco is everything you see and
 touch. Every setting is listed in [Settings](DISPLAY_SETTINGS.md).
 
 ## Getting around
@@ -11,16 +11,18 @@ Two gestures work in every theme:
 - **Pull down from the top** for Quick Settings. With the **Shade** style, the first pull shows what's playing and a
   second pull opens Quick Settings.
 
-Each theme reaches the main menu its own way: Disco's edge shard and navigation circle, Null's side menu, Squash's
-launcher, Zune's main menu, Graphite's single list and Braun 2.0's Home keys.
+Each theme reaches the main menu its own way: Dunkel's sheet that slides up from Now Playing, Disco's edge shard and
+navigation circle, Null's side menu, Squash's launcher, Zune's main menu, Graphite's single list and Braun 2.0's Home
+keys.
 
 ## Themes
 
 Choose one in **Settings › Display › Theme**. Light or dark, accent colours, fonts and shortcuts are under
-**Settings › Display** too.
+**Settings › Display** too. A fresh install starts in Dunkel; an update keeps the theme you had.
 
 | Theme | |
 |---|---|
+| **Dunkel** | Modern, efficient design: near-black, clean type and one accent from the cover. Now Playing is home and menus slide up from the bottom. The default. [More](themes/dunkel.md) |
 | **Disco** | Colour and artwork from the album you're playing, with a navigation circle on the edge. |
 | **Zune** | Big flowing type and an accent colour of your choice. By namastecoconut-imagined. [More](themes/zune.md) |
 | **Graphite** | A monochrome LCD look in the ChicagoFLF font. In Light, pick a White, Grey or Amber backlight. By ericklv. |
@@ -32,7 +34,7 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 ## Now playing
 
 Tap the song title for the track menu: Favourite, Lyrics, Album, Artist, View queue, Info, add to Queue and add to
-Playlist.
+Playlist. (Dunkel's track menu is a sheet with the same core actions, plus Shuffle and Repeat.)
 
 **Lyrics** come from your files first and can be looked up online. With **Progressive lyrics** on (the default),
 lines glide into place and words light up as they're sung. Tap a line to jump to it.

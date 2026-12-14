@@ -86,6 +86,7 @@ section+section,.news+section{border-top:1px solid var(--line)}
 .null .theme-name{font-family:'Courier New',monospace;font-weight:700}
 .squash .theme-name{font-family:Nunito,Arial,sans-serif;font-weight:700}
 .braun2 .theme-name{font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:700}
+.dunkel .theme-name{font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:800;letter-spacing:-.01em}
 .tagline{font-size:18px;font-weight:700;margin:0 0 12px}
 .viewer-copy>p{color:var(--muted);font-size:15px;margin:0 0 20px;max-width:52ch}
 .credit{font-size:13px!important;margin:20px 0 0!important}

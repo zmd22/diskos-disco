@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>diskOS Disco! · A touch interface for the Snowsky Disc</title>
-<meta name="description" content="Disco! is a free touch interface for the FiiO Snowsky Disc, made with love for its round screen: a queue that actually works, aptX, apps and so much to customise.">
+<meta name="description" content="Disco! is a free touch interface for the FiiO Snowsky Disc, made with love for its round screen. New in 4.0: Dunkel, a modern, efficient design. A queue that actually works, aptX, apps and so much to customise.">
 <meta name="theme-color" content="#0c0c0e">
-<meta property="og:title" content="diskOS Disco! · Your music. Your kind of Disco.">
-<meta property="og:description" content="Made with love for the Snowsky Disc’s round screen. A queue that actually works, aptX, apps and so much to customise. Make it yours!">
+<meta property="og:title" content="diskOS Disco! 4.0 · Your music. Nothing in the way.">
+<meta property="og:description" content="Meet Dunkel, the new default theme: modern, efficient design for the Snowsky Disc’s round screen. Plus a queue that actually works, aptX, apps and so much to customise.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://zmd22.github.io/diskos-disco/">
-<meta property="og:image" content="https://zmd22.github.io/diskos-disco/site/disco-322.jpg">
+<meta property="og:image" content="https://zmd22.github.io/diskos-disco/site/dunkel-400.jpg">
 <meta property="og:image:width" content="1600">
 <meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="site/site.css?v=3.7.2-2">
-<script defer src="site/site.js?v=3.7.2-2"></script>
+<link rel="stylesheet" href="site/site.css?v=4.0.0-1">
+<script defer src="site/site.js?v=4.0.0-1"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -23,40 +23,58 @@
 <header class="header wrap">
   <a class="brand" href="#top" aria-label="diskOS Disco home"><span class="brand-mark" aria-hidden="true">D!</span><span>diskOS <b class="disco-word">Disco!</b></span></a>
   <nav aria-label="Main navigation"><a href="#themes">Themes</a><a href="#collection">Library</a><a href="#features">Features</a><a href="#get">Install</a><a href="#docs">Docs</a></nav>
-  <a class="button small" href="#get">Get Disco <span class="version">3.7.2</span></a>
+  <a class="button small" href="#get">Get Disco <span class="version">4.0</span></a>
 </header>
 
 <main id="main">
 
 <section class="intro wrap" aria-labelledby="intro-title">
   <div class="intro-copy">
-    <p class="eyebrow">For the FiiO Snowsky Disc</p>
-    <h1 id="intro-title">Your music.<br><span>Your kind of Disco.</span></h1>
-    <p class="lead">Disco! is made with love, for the Disc’s round screen. A queue that actually works, aptX for your headphones, a handful of apps, and so much to customise. Make it yours!</p>
-    <p class="intro-note">Works offline. No accounts, no tracking. Free and open source.</p>
-    <div class="actions"><a class="button" href="#get">Install Disco!</a><a class="text-link" href="#themes">See the themes ↓</a></div>
+    <p class="eyebrow">For the FiiO Snowsky Disc · New in 4.0</p>
+    <h1 id="intro-title">Your music.<br><span>Nothing in the way.</span></h1>
+    <p class="lead">Meet <strong>Dunkel</strong>, the new default theme. Modern, efficient design, one colour from the cover, and everything a swipe away.</p>
+    <p class="intro-note">Plus a queue that actually works, aptX, apps and nine more themes. Works offline. No accounts, no tracking. Free and open source.</p>
+    <div class="actions"><a class="button" href="#get">Install Disco!</a><a class="text-link" href="#themes">See Dunkel ↓</a></div>
   </div>
   <div class="intro-discs" aria-hidden="true">
-    <img class="disc side left" src="site/zune/magenta-menu.webp" width="360" height="360" alt="">
-    <img class="disc center" src="site/screens/disco-music.webp" width="360" height="360" alt="" fetchpriority="high">
-    <img class="disc side right" src="site/graphite/amber-menu.webp" width="360" height="360" alt="">
+    <img class="disc side left" src="site/screens/dunkel-menu.webp" width="360" height="360" alt="">
+    <img class="disc center" src="site/screens/dunkel-music.webp" width="360" height="360" alt="" fetchpriority="high">
+    <img class="disc side right" src="site/screens/dunkel-clock.webp" width="360" height="360" alt="">
   </div>
 </section>
 
-<div class="news wrap"><span class="pill accent">New in 3.7.2</span><p>The screensaver shows what the Disc is doing: USB DAC, BT DAC, AirPlay or USB storage. Plus a black-screen fix and cover art in more Opus files.</p><a href="https://github.com/zmd22/diskos-disco/releases/tag/v3.7.2">Release notes ↗</a></div>
+<div class="news wrap"><span class="pill accent">New in 4.0</span><p><strong>Dunkel</strong> is the new default: swipe up for the menu, in from the right for Next up, and swipe or double-tap the cover to skip or pause. Plus USB-C out in every theme’s Working mode.</p><a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Release notes ↗</a></div>
 
 <section class="themes" id="themes" aria-labelledby="themes-title">
   <span id="looks" class="anchor"></span>
   <div class="wrap">
     <div class="section-head"><div><p class="eyebrow">Themes</p><h2 id="themes-title">Same Disc. <em>Different energy.</em></h2></div><p>Pick a theme, then a screen. On the Disc: Settings › Display › Theme.</p></div>
     <div class="theme-tabs" role="tablist" aria-label="Themes">
-      <button role="tab" type="button" id="tab-disco" aria-controls="disco" aria-selected="true">Disco</button>
+      <button role="tab" type="button" id="tab-dunkel" aria-controls="dunkel" aria-selected="true">Dunkel</button>
+      <button role="tab" type="button" id="tab-disco" aria-controls="disco" aria-selected="false">Disco</button>
       <button role="tab" type="button" id="tab-zune" aria-controls="zune" aria-selected="false">Zune</button>
       <button role="tab" type="button" id="tab-graphite" aria-controls="graphite" aria-selected="false">Graphite</button>
       <button role="tab" type="button" id="tab-braun2" aria-controls="braun2" aria-selected="false">Braun 2.0</button>
       <button role="tab" type="button" id="tab-null" aria-controls="null" aria-selected="false">Null</button>
       <button role="tab" type="button" id="tab-squash" aria-controls="squash" aria-selected="false">Squash</button>
     </div>
+
+    <article class="viewer dunkel" id="dunkel" role="tabpanel" aria-labelledby="tab-dunkel" data-pattern="site/screens/{s}.webp" style="--accent:#ea7580">
+      <a class="viewer-disc" href="site/screens/dunkel-music.webp"><img src="site/screens/dunkel-music.webp" width="360" height="360" alt="Dunkel Now Playing: the cover on near-black, white type and an accent taken from the art"></a>
+      <div class="viewer-copy">
+        <h3 class="theme-name">Dunkel</h3>
+        <p class="tagline">Modern, efficient design. The new default.</p>
+        <p>Near-black, clean white type and one accent colour from the cover. Now Playing is home: swipe up for the menu, in from the right for Next up, tap the title for the track menu. Swipe the cover to skip, double-tap it to pause, hold it for the clock. Menus slide up from the bottom.</p>
+        <div class="shots" role="group" aria-label="Dunkel screens">
+          <button type="button" data-shot="dunkel-music" aria-pressed="true"><img src="site/screens/dunkel-music.webp" width="360" height="360" alt="" loading="lazy"><span>Now Playing</span></button>
+          <button type="button" data-shot="dunkel-clock" aria-pressed="false"><img src="site/screens/dunkel-clock.webp" width="360" height="360" alt="" loading="lazy"><span>Arc &amp; clock</span></button>
+          <button type="button" data-shot="dunkel-menu" aria-pressed="false"><img src="site/screens/dunkel-menu.webp" width="360" height="360" alt="" loading="lazy"><span>Menu</span></button>
+          <button type="button" data-shot="dunkel-track" aria-pressed="false"><img src="site/screens/dunkel-track.webp" width="360" height="360" alt="" loading="lazy"><span>Track menu</span></button>
+          <button type="button" data-shot="dunkel-search" aria-pressed="false"><img src="site/screens/dunkel-search.webp" width="360" height="360" alt="" loading="lazy"><span>Search</span></button>
+          <button type="button" data-shot="dunkel-quick" aria-pressed="false"><img src="site/screens/dunkel-quick.webp" width="360" height="360" alt="" loading="lazy"><span>Quick Settings</span></button>
+        </div>
+      </div>
+    </article>
 
     <article class="viewer" id="disco" role="tabpanel" aria-labelledby="tab-disco" data-pattern="site/screens/{s}.webp" style="--accent:#ff791f">
       <a class="viewer-disc" href="site/screens/disco-music.webp"><img src="site/screens/disco-music.webp" width="360" height="360" alt="Disco Now Playing, coloured by the album, with a circular progress arc"></a>
@@ -166,7 +184,7 @@
       </div>
     </article>
 
-    <p class="note">Screens from the Disco! host renderer with sample music and illustrated sleeves (Zune and library from 3.2.2, Graphite from 3.6.1). Tap the big disc to enlarge it. The classic Ring, Braun and Stone themes are included too.</p>
+    <p class="note">Screens from the Disco! host renderer with sample music and illustrated sleeves (Dunkel from 4.0, Zune and library from 3.2.2, Graphite from 3.6.1). Tap the big disc to enlarge it. The classic Ring, Braun and Stone themes are included too.</p>
   </div>
 </section>
 
@@ -250,7 +268,7 @@
 
 <section class="get" id="get" aria-labelledby="get-title">
   <div class="wrap">
-    <div class="section-head"><div><p class="eyebrow">Install</p><h2 id="get-title">A fresh start for <em>your Disc.</em></h2></div><p><strong>Disco! 3.7.2</strong> · free and open source. <a href="https://github.com/zmd22/diskos-disco/releases/tag/v3.7.2">Release notes ↗</a></p></div>
+    <div class="section-head"><div><p class="eyebrow">Install</p><h2 id="get-title">A fresh start for <em>your Disc.</em></h2></div><p><strong>Disco! 4.0.0</strong> · free and open source. <a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Release notes ↗</a></p></div>
 
     <div class="need">
       <h3>You’ll need</h3>
@@ -291,6 +309,7 @@
   <h2 id="docs-title">Docs</h2>
   <div class="doc-links">
     <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCO_TOUR.md"><b>Tour</b><span>A look around</span></a>
+    <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/themes/dunkel.md"><b>Dunkel</b><span>The default theme</span></a>
     <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/HOWTO.md"><b>How-to</b><span>Where to find things</span></a>
     <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISPLAY_SETTINGS.md"><b>Settings</b><span>Every option</span></a>
     <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/WINDOWS.md"><b>Windows</b><span>Install with the app</span></a>
@@ -315,7 +334,7 @@
 
 <footer class="footer wrap">
   <div><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">D!</span><span>See you on the next album.</span></a>
-  <p>An independent hobby project for a little round player, provided as-is. Not affiliated with FiiO or Snowsky. diskOS Disco! 3.7.2</p></div>
+  <p>An independent hobby project for a little round player, provided as-is. Not affiliated with FiiO or Snowsky. diskOS Disco! 4.0.0</p></div>
   <nav aria-label="Project links"><a href="https://github.com/zmd22/diskos-disco">GitHub</a><a href="https://github.com/zmd22/diskos-disco/issues">Feedback</a><a href="https://github.com/zmd22/diskos-disco/blob/main/NOTICE.md">Licences</a></nav>
 </footer>
 
