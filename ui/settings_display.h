@@ -151,7 +151,14 @@ static const char *display_disabled_reason(const setting_t *s) {
     if (!strncmp(k, "simple_play_", 12) && !th_simple()) return "These indicators belong to the Squash music screen.";
     if (!strcmp(k, "saver_style") && (th_braun() || th_disco_family() || th_null())) return "This theme has its own screensaver design.";
     if ((!strcmp(k, "np_style") || !strcmp(k, "disc_colour")) && (th_disco_family() || th_null())) return "This theme uses its own Music and startup design.";
-    if (th_simple()) {
+    if (th_dunkel()) {
+        if (s->apply == apply_shortcuts)
+            return "Dunkel has no Shortcuts panel: swipe up on Music for the menu, or in from the right edge for Next up.";
+        if (!strcmp(k, "disco_sheen")) return "Dunkel draws no borders.";
+        if (!strcmp(k, "disco_side_pick")) return "Dunkel keeps its menu at the bottom and Next up at the right edge.";
+        if (!strcmp(k, "disco_qs_style")) return "Dunkel uses its own Quick settings layout.";
+    }
+    if (th_simple() && !th_dunkel()) {
         if (!strcmp(k, "disco_controls")) return "Squash uses gesture controls on its Music screen.";
         if (!strcmp(k, "disco_sheen")) return "Squash uses its own border styling.";
         if (!strcmp(k, "disco_side_pick")) return "Squash keeps its navigation on the right.";
@@ -188,6 +195,7 @@ static const char *settings_page_title(const char *page) {
     if (!strcmp(page, "Theme navigation")) return "Navigation";
     if (strcmp(page, "Theme settings")) return page;
     if (th_disco()) return "Disco settings";
+    if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";
     if (th_zune()) return "Zune settings";

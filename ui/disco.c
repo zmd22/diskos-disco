@@ -28,6 +28,7 @@
 #include "books.h"
 #include "disco.h"
 #include "disco_home.h"
+#include "dunkel.h"
 #include "library.h"
 #include "screenmgr.h"
 #include "search.h"
@@ -1193,6 +1194,7 @@ void disco_screen_entering(int which) {
         onboarding_dismiss();
         if (which == SCR_SEARCH && !screen_popping()) search_landing_reset();
         simple_nav_screen(which);
+        dunkel_sheet_close_all();                  /* sheets never outlive their screen */
         dhome_overlay_close();
         ed_close();
         return;
@@ -1541,8 +1543,12 @@ lv_obj_t *disco_row(lv_obj_t *root, int y, int h, const char *glyph, const lv_fo
 }
 /* Squash and Null share fixed five-row geometry for Shortcuts and Working mode. */
 lv_obj_t *squash_menu_row(lv_obj_t *root, int slot, const char *glyph, const lv_font_t *font, const char *name, lv_event_cb_t cb, void *ud) {
-    lv_obj_t *r = disco_row(root, 60+slot*54, 50, glyph, font, name, cb, ud);
-    int y = 60+slot*54, h = 50, dy = abs(y+h/2-180), radius = h/2;
+    return squash_menu_row_at(root, 60+slot*54, 50, glyph, font, name, cb, ud);
+}
+lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, const lv_font_t *font, const char *name, lv_event_cb_t cb, void *ud) {
+    lv_obj_t *r = disco_row(root, y, h, glyph, font, name, cb, ud);
+    int dy = abs(y+h/2-180), radius = h/2;
+    if (dy > 176-radius-8) dy = 176-radius-8;                       /* below the rim (a scrolled list): the narrowest fit */
     int half = (int)sqrtf((float)((176-radius)*(176-radius)-dy*dy))+radius;
     int left = 24+(int)(0.5f*(180-sqrtf((float)(180*180-dy*dy))));
     if (left < 180-half) left = 180-half;
@@ -1561,6 +1567,27 @@ lv_obj_t *squash_menu_row(lv_obj_t *root, int slot, const char *glyph, const lv_
         lv_obj_set_style_text_color(lv_obj_get_child(r, 0), TC(TEXT_SECONDARY), 0);
         kit_keep(label);
     } else simple_keep_label(label);
+    if (th_dunkel()) {   /* Dunkel: one straight column (glyphs centred in one slot, names on one line), a quiet press */
+        int l2 = 40, w2 = 280;
+        lv_obj_set_pos(r, l2, y);
+        lv_obj_set_size(r, w2, h);
+        lv_obj_t *g = lv_obj_get_child(r, 0);
+        lv_obj_set_width(g, 32);
+        lv_obj_set_style_text_align(g, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_color(g, TC(TEXT_PRIMARY), 0);
+        lv_obj_align(g, LV_ALIGN_LEFT_MID, 8, 0);
+        lv_obj_set_style_text_font(label, TF(UI_20), 0);
+        lv_obj_set_style_text_color(label, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_size(label, w2 - 92, lv_font_get_line_height(TF(UI_20)));
+        lv_obj_align(label, LV_ALIGN_LEFT_MID, 52, 0);
+        lv_obj_set_style_radius(r, 12, 0);
+        lv_obj_set_style_border_width(r, 0, 0);
+        lv_obj_set_style_border_width(r, 0, LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
+        kit_keep(g);
+        return r;
+    }
     lv_obj_set_style_border_width(r, 2, LV_STATE_PRESSED);
     lv_obj_set_style_border_color(r, TC(ACCENT_PRIMARY), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
@@ -1572,7 +1599,7 @@ lv_obj_t *disco_title(lv_obj_t *root, const char *t) {
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_26) : th_null() ? TF(HEADER) : TF(UI_20), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, (th_null() ? 36 : 28) - library_lift());   /* on the raised header line */
-    if (th_simple()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);           /* Squash titles are orange */
+    if (th_simple() && !th_dunkel()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);   /* Squash titles are orange; Dunkel's white */
     if (th_simple()) simple_keep_label(l);
     if (th_null()) {
         char upper[192];

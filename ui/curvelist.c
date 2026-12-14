@@ -3,6 +3,7 @@
 #include "curvelist.h"
 #include "lvgl/src/misc/lv_area_private.h"   /* lv_area_intersect */
 #include "null_theme.h"
+#include "dunkel.h"
 #include "theme.h"
 #include "classic.h"
 #include "braun.h"
@@ -503,13 +504,18 @@ static void dots(curvelist_t *c) {
         }
         return;
     }   /* Graphite: none */
+    if (th_dunkel()) {
+        int32_t y = lv_obj_get_scroll_y(c->list);
+        dunkel_scroll_thumb(c->dot, 11, y, y + lv_obj_get_scroll_bottom(c->list));
+        return;
+    }
     if (th_zune()) {
         if (c->cur != -3) {
             c->cur = -3;
             for (int k = 0; k < 11; k++) if (c->dot[k]) lv_obj_add_flag(c->dot[k], LV_OBJ_FLAG_HIDDEN);
         }
         return;
-    }   /* Zune: none either (hidden once, not on every scroll step) */
+    }   /* Zune and Dunkel: none either (hidden once, not on every scroll step) */
     int32_t sy = lv_obj_get_scroll_y(c->list), sb = lv_obj_get_scroll_bottom(c->list), tot = sy + sb;
     if (th_null() && !c->disco_style) {
         null_scroll_line(c->dot, 11, sy, tot);

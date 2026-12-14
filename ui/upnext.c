@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "screens.h"
+#include "dunkel.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "config.h"
@@ -239,6 +240,9 @@ static void un_watch_cb(lv_timer_t *t) {
     }
 }
 
+static void un_modes_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) dunkel_mode_sheet();
+}
 void upnext_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -256,11 +260,45 @@ void upnext_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_un_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_un_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_un_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    if (th_dunkel()) {                                              /* Dunkel: play mode and browsing, on the bottom rim */
+        lv_obj_set_height(g_un_list, 228);
+        lv_obj_t *b = lv_obj_create(root);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_size(b, 200, 48);
+        lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -14);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
+        kit_keep(b);
+        lv_obj_t *l = lv_label_create(b);
+        lv_label_set_text(l, "Library \xC2\xB7 Play mode");
+        lv_obj_set_style_text_font(l, TF(UI_16), 0);
+        lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
+        lv_obj_align(l, LV_ALIGN_CENTER, 0, -6);
+        kit_keep(l);
+        lv_obj_t *c = lv_label_create(b);
+        lv_label_set_text(c, LV_SYMBOL_DOWN);
+        lv_obj_set_style_text_font(c, TF(UI_12), 0);
+        lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
+        lv_obj_align(c, LV_ALIGN_CENTER, 0, 13);
+        kit_keep(c);
+        ui_on(b, un_modes_cb, LV_EVENT_CLICKED, NULL, "upnext.modes", UI_DECORATIVE);
+    }
 }
 
 /* Called on every SCR_UPNEXT show (screenmgr), so a deep link or a back-navigation also reads the queue fresh. */
+static void un_deferred_cb(lv_timer_t *t) {
+    lv_timer_delete(t);
+    if (screen_current() == SCR_UPNEXT) un_rebuild();
+}
 void upnext_refresh(void) {
     g_un_retries = 0;
+    if (th_dunkel() && g_un_list) {                 /* Dunkel: slide in at once; read the queue once it has arrived */
+        un_fill_stop();
+        lv_obj_clean(g_un_list);
+        lv_timer_create(un_deferred_cb, 260, NULL);   /* one shot: the callback deletes it */
+        if (!g_un_watch) g_un_watch = lv_timer_create(un_watch_cb, 1000, NULL);
+        return;
+    }
     un_rebuild();
     if (!g_un_watch) g_un_watch = lv_timer_create(un_watch_cb, 1000, NULL);
 }

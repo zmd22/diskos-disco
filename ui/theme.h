@@ -43,7 +43,9 @@ int         theme_variant(void);                    /* 0 dark, 1 light (the acti
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
-#define THEME_PRESET_COUNT 16 /* saved-ID capacity, including retired holes */
+#define THEME_PRESET_COUNT 17 /* saved-ID capacity, including retired holes */
+#define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
+int th_dunkel(void);
 #define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */
@@ -56,7 +58,8 @@ int th_zune(void);
 int theme_preset_available(int preset);
 #define THEME_PRESET_SQUASH 12
 #define THEME_PRESET_SIMPLE THEME_PRESET_SQUASH /* saved ID / internal compatibility */
-int th_simple(void);
+int th_simple(void);        /* the Squash family: Squash or Dunkel */
+int th_squash(void);        /* Squash itself */
 /* Squash's accent (cfg squash_accent, set in the Accent colour picker): 0 = Squash orange, 1 = the shared Accent
  * Colour (picked, or from the album art) */
 int theme_squash_follows_accent(void);

@@ -42,6 +42,7 @@ static const modeinfo_t MODES[] = {
     { "BT",      "streaming", LV_SYMBOL_VOLUME_MAX, 4 },
     { "AirPlay", "",          DISKOS_SYMBOL_AIRPLAY, 5 },
     { "USB",     "storage",   LV_SYMBOL_DRIVE,      3 },
+    { "USB-C",   "out",       LV_SYMBOL_AUDIO,      100 },   /* ROW_USB_AUDIO: Playback through an external USB DAC */
 };
 #define N_MODES ((int)(sizeof(MODES)/sizeof(MODES[0])))
 /* the one icon per working mode, used by every theme's Working mode screen and the Quick Settings Mode toggle */
@@ -49,7 +50,7 @@ const char *modes_glyph(int mode) {
     for (int i = 0; i < N_MODES; i++) if (MODES[i].mode == mode) return MODES[i].glyph;
     return MODES[0].glyph;
 }
-#define ROW_USB_AUDIO 100 /* legacy test-only route ID; not 4 (= BT streaming's mode) */
+#define ROW_USB_AUDIO 100 /* USB-C out (an output route of Playback, not a source mode); not 4 (= BT streaming's mode) */
 
 /* OUTPUT-ROUTE-BEGIN */
 /* Output route: Internal DAC / SPDIF / USB Audio (USB output is exposed by Zune; SPDIF remains test-only).
@@ -438,7 +439,7 @@ static int slot_of_mode(int m) {
 }
 
 /* Disco: the modes as rows (the Settings look); BT streaming left out (it's ordinary Bluetooth playback) */
-static const int DISCO_ORD[] = { 0, 5, 2, 1, 4 };            /* MODES[] slots: Local, USB storage, BT DAC, USB DAC, AirPlay */
+static const int DISCO_ORD[] = { 0, 5, 2, 1, 6, 4 };         /* MODES[] slots: Local, USB storage, BT DAC, USB DAC, USB-C out, AirPlay */
 #define N_DISCO ((int)(sizeof DISCO_ORD / sizeof DISCO_ORD[0]))
 static lv_obj_t *g_drow[N_MODES];
 /* while a mode changes: the turning-arrows icon spins (instead of a "Switching..." text) */
@@ -504,11 +505,12 @@ static void b2modes_paint(int slot, int pending) {
 static void b2modes_tap(lv_event_t *e);
 static void mark_selected(void);
 static void b2modes_create(lv_obj_t *root) {
-    static const char *NM[N_MODES] = { "Playback", "USB DAC", "BT DAC", "BT stream", "AirPlay", "USB storage" };
+    static const char *NM[N_MODES] = { "Playback", "USB DAC", "BT DAC", "BT stream", "AirPlay", "USB storage", "USB-C out" };
     br_face(root);
     ui_header(root, "Working mode");
     for (int i = 0; i < N_MODES; i++) {
-        int col = i % 3, x = 180 + (col - 1) * 96 - 44, y = i < 3 ? 96 : 184;
+        int col = i % 3, x = 180 + (col - 1) * 96 - 44, y = i < 3 ? 78 : i < 6 ? 162 : 246;   /* the seventh: centred below */
+        if (i == 6) x = 180 - 44;
         lv_obj_t *b = g_b2key[i] = lv_button_create(root);
         lv_obj_remove_style_all(b);
         lv_obj_set_pos(b, x, y);
@@ -565,6 +567,7 @@ static void paint(int slot, const char *glyph) {
     }
 }
 static void mark_selected_mode(int cur) {
+    if (cur == 0 && modes_output_route() == OUT_USB) cur = ROW_USB_AUDIO;   /* Playback out of USB-C: that row is the active one */
     paint(slot_of_mode(cur), LV_SYMBOL_OK);
 }
 static void mark_selected(void) {
@@ -611,6 +614,10 @@ static void settle_cb(lv_timer_t *t) {
      * mutate the intent mirror (g_source_mode) - it also guards coldplug, and a transient mid-transition
      * sample must not flip that guard. */
     int show = (intended >= 0) ? intended : ui_get_source_mode();
+    if (intended == ROW_USB_AUDIO) {                                    /* the output route says whether it took */
+        mark_selected();
+        return;
+    }
     if (intended == 0 || intended == 1 || intended == 3) {   /* USB gadget modes are readback-confirmable */
         int actual = ui_detect_source_mode();
         show = actual;
@@ -630,14 +637,20 @@ static void row_cb(int slot) {                 /* a tap inside a slice (the whee
      * always be allowed so Local works as a recover even if our cached mode is stale. */
     if (g_last_switch && lv_tick_elaps(g_last_switch) < 3000) return;   /* still switching: the arrows are turning */
     g_last_switch = lv_tick_get();
-    if (m == ROW_USB_AUDIO) {   /* USB Audio: an output route of the Local source, not a source mode */
-        if (modes_output_mode_switch(OUT_USB) == 0) {
+    if (m == ROW_USB_AUDIO || (m == 0 && modes_output_route() == OUT_USB)) {   /* USB-C out: an output route of Playback */
+        int to = m == ROW_USB_AUDIO ? OUT_USB : OUT_INTERNAL;
+        if (to == OUT_USB && modes_output_route() == OUT_USB && !modes_output_busy()) {
+            g_last_switch = 0;                                          /* already there */
+            mark_selected();
+            return;
+        }
+        if (modes_output_mode_switch(to) == 0) {
             g_pending_mode = m;
             mark_pending(m);
             if (g_settle) lv_timer_del(g_settle);
             g_settle = lv_timer_create(settle_cb, 500, NULL);
-            ui_toast("Switching to USB audio output");
-        }
+            ui_toast(to == OUT_USB ? "Connecting USB-C audio..." : "Switching to playback");
+        } else g_last_switch = 0;
         return;
     }
     if (ui_set_source_mode(m) == 0) {
@@ -675,15 +688,23 @@ static void b2modes_tap(lv_event_t *e) {
 /* Match Shortcuts: five fixed pill rows, with a larger shared header. */
 static void squash_modes_create(lv_obj_t *root) {
     disco_title(root, "Working mode");
-    static const char *names[N_MODES] = {"Playback", "USB DAC", "Bluetooth DAC", "BT streaming", "AirPlay", "USB storage"};
+    static const char *names[N_MODES] = {"Playback", "USB DAC", "Bluetooth DAC", "BT streaming", "AirPlay", "USB storage", "USB-C out"};
     memset(g_drow, 0, sizeof g_drow);
     for (int k = 0; k < N_DISCO; k++) {
         int i = DISCO_ORD[k];
-        lv_obj_t *r = squash_menu_row(root, k, MODES[i].glyph, TF(UI_24), names[i], NULL, NULL);
+        /* six rows: Dunkel (its straight column) and Null (its large face) scroll; Squash tightens to fit the panel */
+        int roomy = th_dunkel() || th_null();
+        int y = roomy ? 60 + k * 54 : 60 + k * 48, h = roomy ? 50 : 44;
+        lv_obj_t *r = squash_menu_row_at(root, y, h, MODES[i].glyph, TF(UI_24), names[i], NULL, NULL);
         g_drow[i] = r;
         ui_on(r, disco_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
     }
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    if (th_dunkel() || th_null()) {                                     /* the last row scrolls up into view */
+        lv_obj_add_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(root, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_style_pad_bottom(root, 40, 0);
+    } else lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     mark_selected();
 }
 LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_14)
@@ -798,7 +819,7 @@ void modes_create(lv_obj_t *root) {
         return;
     }
     if (th_classic()) {   /* Graphite: its header and menu list */
-        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", "AirPlay", "USB storage" };
+        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", "AirPlay", "USB storage", "USB-C out" };
         ui_header(root, "Working mode");
         lv_obj_t *list = classic_list(root, CLASSIC_LIST_Y, CLASSIC_LIST_H);
         memset(g_drow, 0, sizeof g_drow);
@@ -817,11 +838,11 @@ void modes_create(lv_obj_t *root) {
     }
     if ((th_disco_family() || th_null())) {
         disco_title(root, "Working mode");
-        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", "AirPlay", "USB storage" };
+        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", "AirPlay", "USB storage", "USB-C out" };
         memset(g_drow, 0, sizeof g_drow);
         for (int k = 0; k < N_DISCO; k++) {
             int i = DISCO_ORD[k];
-            int y = 54 + k * 58, h = 56;
+            int y = 54 + k * 48, h = 46;                                /* six rows inside the round panel */
             g_drow[i] = disco_row(root, y, h, MODES[i].glyph,
                                  i == 1 ? TF(UI_20) : TF(UI_24), NM[i], disco_row_cb, (void *)(intptr_t)i);
             lv_obj_remove_event_cb(g_drow[i], disco_row_cb);

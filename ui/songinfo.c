@@ -456,8 +456,9 @@ void songinfo_create(lv_obj_t *root)
         lv_obj_set_style_radius(sleeve, 20, 0);
         lv_obj_set_style_bg_color(sleeve, TC(SURFACE), 0);
         lv_obj_set_style_bg_opa(sleeve, 205, 0);
-        lv_obj_set_style_border_width(sleeve, 1, 0);
+        lv_obj_set_style_border_width(sleeve, th_dunkel() ? 0 : 1, 0);   /* Dunkel: flat, text on black */
         lv_obj_set_style_border_color(sleeve, TC(BORDER), 0);
+        if (th_dunkel()) lv_obj_set_style_bg_opa(sleeve, LV_OPA_TRANSP, 0);
         lv_obj_clear_flag(sleeve, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_move_to_index(sleeve, lv_obj_get_index(g_cover));
         lv_obj_set_size(g_cover, 52, 52);
@@ -744,8 +745,9 @@ static void autotag_button(lv_obj_t *root, int y) {
     lv_obj_set_style_radius(b, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(b, th_null() ? 0 : 205, 0);
-    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_width(b, th_dunkel() ? 0 : 1, 0);
     lv_obj_set_style_border_color(b, th_null() ? TC(TEXT_PRIMARY) : TC(BORDER), 0);
+    if (th_dunkel()) lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE_RAISED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_set_ext_click_area(b, 6);

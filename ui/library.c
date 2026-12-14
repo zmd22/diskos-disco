@@ -17,6 +17,7 @@
 #include "artcache.h"
 #include "azjump.h"
 #include "null_theme.h"
+#include "dunkel.h"
 #include "ipc.h"
 #include "zune_dial.h"
 #include "zune_thumbs.h"
@@ -639,6 +640,10 @@ static void pdots_update(void) {
         null_scroll_line(g_pdot, N_PDOTS, sy, tot);
         return;
     }
+    if (th_dunkel()) {
+        dunkel_scroll_thumb(g_pdot, N_PDOTS, sy, tot);
+        return;
+    }
     int idx = (tot <= 24) ? -1 : (int)((sy * (N_PDOTS - 1) + tot / 2) / tot);   /* -1: fits on one screen */
     if (idx > N_PDOTS - 1) idx = N_PDOTS - 1;
     if (idx == g_pdot_cur) return;
@@ -726,7 +731,7 @@ static void row_two(lv_obj_t *r, const char *top, const char *sub, const char *r
         crow_one(r, top, right);
         return;
     }
-    const lv_font_t *ft = lib_font(18), *fs = lib_font(16);
+    const lv_font_t *ft = th_dunkel() ? TF(UI_20) : lib_font(18), *fs = th_dunkel() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), two = sub && sub[0];
     int y1 = (ROW_H - (two ? h1 + h2 : h1)) / 2;
     if (y1 < 0) y1 = 0;
@@ -3137,6 +3142,7 @@ static void library_reload_inner(void) {
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
+            if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
             if (th_classic()) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
@@ -3157,6 +3163,7 @@ static void library_reload_inner(void) {
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
+            if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
             if (th_classic()) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);

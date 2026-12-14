@@ -67,6 +67,7 @@
 #include "system.h"
 #include "zune_dial.h"
 #include "zune_thumbs.h"
+#include "dunkel.h"
 
 static lv_indev_t *g_touch = NULL;
 static _Atomic int g_net_up = 0;          /* Wi-Fi has a link/address (status poll, every 3 s) */
@@ -4568,6 +4569,7 @@ int main(int argc, char **argv) {
     int cover_tap = 0;   /* press landed on the NP cover -> LVGL's cover click opens full-screen art (not a seek) */
     int shade_touch = 0; /* press began while the Shade was down: it owns the gesture, nothing beneath arms or hints */
     int fsart_touch = 0; /* press began while full-screen art was up -> LVGL's overlay click closes it; we only swallow */
+    int dk_fired = 0;    /* Dunkel: Next up already opened mid-swipe; the release does nothing more */
     int seek_touch = 0;  /* press began on Disco Music's progress line / ring -> no swipe-left to Apps */
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
     playstate_t g_ps = { -1, 0 };
@@ -4891,6 +4893,7 @@ int main(int argc, char **argv) {
                     lastx = p.x;
                     lasty = p.y;
                     sms = lv_tick_get();
+                    dk_fired = 0;
                     g_press_sx = g_press_lx = p.x;
                     g_press_sy = g_press_ly = p.y;
                     s_press_scr = screen_current();   /* a gesture belongs to the screen it STARTED on */
@@ -4936,8 +4939,15 @@ int main(int argc, char **argv) {
                    && !screen_back_leads_nowhere()                       /* no arrow where Back can't go anywhere */
                    && abs(p.x - sx) > 2 * abs(p.y - sy)) ui_back_hint(p.y, SIDE_DX(p.x - sx));   /* back-swipe feedback */
                 else ui_back_hint(0, 0);
+                if (!woke && !fsart_touch && !shade_touch && !sleep_touch && (!seek_touch || dhome_edge_yields()) && !dk_fired && th_dunkel() && screen_current() == SCR_HOME
+                   && !dunkel_sheet_active() && sx >= 296 && sx - p.x >= g_swipe_thresh && sx - p.x > 2 * abs(p.y - sy) && lv_tick_elaps(sms) < 700) {
+                    dk_fired = 1;                                 /* Dunkel: Next up as soon as the swipe counts, not on lift */
+                    dhome_scrub_cancel();                         /* the ring under the edge never seeks for it */
+                    ui_shortcuts_hint(0, 0);
+                    dunkel_next_up_open();
+                }
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
-                   && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
+                   && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);
                 if (!woke && !fsart_touch && !shade_touch && sy > 320 && screen_current() != SCR_HOME && screen_current() != SCR_QUICK && screen_current() != SCR_SAVER && (screen_current() != SCR_NOWPLAYING || th_zune()) && !sleep_touch
                    && sy - p.y > 0 && abs(p.y - sy) > 2 * abs(p.x - sx)) ui_home_hint(p.x, sy - p.y);   /* home-swipe feedback */
@@ -4964,6 +4974,8 @@ int main(int argc, char **argv) {
                 }
                 if (woke) {
                     woke = 0;   /* swallow the release that woke the saver */
+                } else if (dk_fired) {
+                    dk_fired = 0;   /* Dunkel's Next up opened mid-swipe */
                 } else if (!fsart_touch && !sleep_touch && ui_zune_home_swipe(s_press_scr, sx, sy, lastx, lasty, lv_tick_elaps(sms))) {
                     /* Bottom-edge Home takes priority over a list's rim recognizer. */
                     rim_release();
@@ -4997,7 +5009,11 @@ int main(int argc, char **argv) {
                     if (lvgl_owned || (cur == SCR_NOWPLAYING && ui_np_fsart_active())) {
                         /* swallow - LVGL handled (or will handle) the open/close */
                     } else if (!seek_consumed) {
-                        if (npshade_active()) {   /* the shade: swipes start anywhere on it, even on the cover */
+                        if (dunkel_sheet_active()) {   /* Dunkel's sheets: down from the top of one, or back, closes it */
+                            if ((vert && dy > 0 && ady >= g_swipe_thresh && dt < 900 && sy < dunkel_sheet_top_y() + 46) ||
+                                (horiz && SIDE_DX(dx) > 0 && adx >= g_swipe_thresh && dt < 700 && BACK_EDGE(sx)))
+                                dunkel_sheet_pop();
+                        } else if (npshade_active()) {   /* the shade: swipes start anywhere on it, even on the cover */
                             if (sy > 320 && vert && dy < 0 && ady >= g_swipe_thresh*2 && dt < 900) {
                                 npshade_dismiss();
                                 screen_show(SCR_HOME);
@@ -5030,8 +5046,12 @@ int main(int argc, char **argv) {
                                     if (dx < 0) screen_show(SCR_NPHUB);
                                     else       screen_back();
                                 }
-                            } else if (cur == SCR_HOME && horiz && SIDE_DX(dx) < 0 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
-                                apps_reload();
+                            } else if (cur == SCR_HOME && th_dunkel() && horiz && dx < 0 && sx >= 296 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                                dunkel_next_up_open();    /* Dunkel: from the right edge, what plays next */
+                            } else if (cur == SCR_HOME && th_dunkel() && vert && dy < 0 && sy > 120 && ady >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                                dunkel_nav_sheet();       /* Dunkel: swipe up for the menu */
+                            } else if (cur == SCR_HOME && !th_dunkel() && horiz && SIDE_DX(dx) < 0 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                                apps_reload();                                    /* (Dunkel: no Shortcuts panel) */
                                 onboarding_discovered(HINT_SHORTCUTS);
                                 screen_show(SCR_APPS);    /* slide in the Apps panel */
                             } else if (cur == SCR_ALBUMWALL && s_press_scr == SCR_ALBUMWALL) {

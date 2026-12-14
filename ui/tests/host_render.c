@@ -1,3 +1,4 @@
+#include "dunkel.h"
 #include "../zune_dial.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Render actual LVGL screens without starting diskOS's hardware main loop. */
@@ -2223,6 +2224,7 @@ int main(int argc, char **argv) {
         cfg_set_int_deferred("simple_clock", 1);
         cfg_set_str_deferred("simple_qs_items", "wbmerfhs");
     }
+    if (atoi(argv[1]) == THEME_PRESET_DUNKEL) cfg_set_str_deferred("dunkel_qs_items", "wbejfsdp");
     if (getenv("SIMPLE_SHAPE")) cfg_set_int_deferred("simple_prog_shape", atoi(getenv("SIMPLE_SHAPE")));
     if (getenv("SIMPLE_ALIGN")) cfg_set_int_deferred("simple_title_al", atoi(getenv("SIMPLE_ALIGN")));
     if (getenv("SIMPLE_BG")) cfg_set_int_deferred("simple_background", atoi(getenv("SIMPLE_BG")));
@@ -3634,6 +3636,18 @@ int main(int argc, char **argv) {
                 assert(list);
                 lv_obj_scroll_to_y(list, atoi(getenv("FB_SCROLL")), LV_ANIM_OFF);
                 nav_wait(500);
+            }
+        }
+        if (getenv("DK_SHEET")) {   /* Dunkel's sheets: 1 track menu, 2 + Add to playlist, 3 browse, 4 play mode */
+            int k = atoi(getenv("DK_SHEET"));
+            if (k == 1 || k == 2) dunkel_track_menu();
+            if (k == 2) dunkel_test_addpl();
+            if (k == 3) dunkel_nav_sheet();
+            if (k == 4) dunkel_mode_sheet();
+            nav_wait(400);
+            if (k == 3 && getenv("DK_MENU_SCROLL")) {
+                dunkel_test_menu_scroll(atoi(getenv("DK_MENU_SCROLL")));
+                nav_wait(100);
             }
         }
         if (getenv("ZUNE_CONFIRM")) {
@@ -5048,7 +5062,7 @@ int main(int argc, char **argv) {
                     }
                 }
                 assert(settings_back_consumed());
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_simple() ? "Squash settings" : th_braun() ? "Braun settings" : "Ring settings") : !strcmp(parent[i], "Theme navigation") ? "Navigation" : parent[i]));
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : th_braun() ? "Braun settings" : "Ring settings") : !strcmp(parent[i], "Theme navigation") ? "Navigation" : parent[i]));
             }
             settings_open_group("Appearance");
             if (th_null()) {

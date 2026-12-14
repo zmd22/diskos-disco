@@ -280,8 +280,18 @@ void home_set_settings_click_cb(home_settings_click_cb_t cb)
     g_settings_cb = cb;
 }
 
+/* the last status the Home screens were given, for anything else that shows it (Dunkel's menu) */
+static char g_st_time[24], g_st_wx[96];
+static int g_st_batt = -1, g_st_chg;
+void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t wn) {
+    if (t) snprintf(t, tn, "%s", g_st_time);
+    if (batt) *batt = g_st_batt;
+    if (chg) *chg = g_st_chg;
+    if (wx) snprintf(wx, wn, "%s", g_st_wx);
+}
 void home_set_clock(const char *time_text, const char *sub_text)
 {
+    snprintf(g_st_time, sizeof g_st_time, "%s", time_text ? time_text : "");
     if (th_braun_family()) {
         bhome_set_clock(time_text, sub_text);
         return;
@@ -323,6 +333,7 @@ void home_set_weather(const char *text)
 {
     char s[96];
     wx_short(text, s, sizeof s);
+    snprintf(g_st_wx, sizeof g_st_wx, "%s", s);
     if (th_braun_family()) {
         const char *p = s;
         while (*p == ' ') p++;
@@ -411,6 +422,8 @@ static void np_progress_tick(lv_timer_t *t) {
 
 void home_set_status(int batt, int charging, int wifi, int bt)
 {
+    g_st_batt = batt;
+    g_st_chg = charging;
     if (th_braun_family()) {
         bhome_set_status(batt, charging, wifi, bt);
         return;

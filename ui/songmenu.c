@@ -8,6 +8,7 @@
  *   album (Library, fork): Play, Shuffle, Add to queue, Playlist, Tags, Mood; artist: Play, Shuffle, Add to queue, Playlist, Mood;
  *   genre: Play, Shuffle, Add to queue, Playlist (Mood: SongSphere's tag page, when SongSphere is on)
  * The name sits at the top; the hub in the middle cancels. Favourite is filled red when it already is one. */
+#include "dunkel.h"
 #include "screens.h"
 #include "anim.h"
 #include "zune_thumbs.h"
@@ -215,10 +216,61 @@ static void zune_menu(const char *title, const int *acts, int n) {
 static void sheet_pick(lv_event_t *e) {
     pick((int)(intptr_t)lv_event_get_user_data(e));
 }
+static void dk_pick(int i) {
+    pick(i);
+}
+/* Dunkel: every item menu is a bottom sheet, its actions in one order and wording */
+static void dunkel_menu(const char *title, const int *acts, int n) {
+    static const int order[] = { A_PLAY, A_SHUFFLE, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_LYRICS, A_MOOD,
+                                 A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE, A_SELECT };   /* no View queue: Next up has it */
+    static const char *const NAME[A_N] = { [A_QUEUE] = "Add to queue", [A_PLAYLIST] = "Add to playlist", [A_FAV] = "Favourite",
+        [A_ALBUM] = "Go to album", [A_ARTIST] = "Go to artist", [A_INFO] = "Song info", [A_TAGS] = "Tags", [A_RENAME] = "Rename",
+        [A_COPYMOVE] = "Copy / Move", [A_DELETE] = "Delete", [A_PLAY] = "Play", [A_SHUFFLE] = "Shuffle", [A_MOOD] = "Mood",
+        [A_SELECT] = "Select", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "View queue" };
+    static const char *const SHORT[A_N] = { [A_QUEUE] = "Queue", [A_PLAYLIST] = "Playlist", [A_FAV] = "Favourite",
+        [A_ALBUM] = "Album", [A_ARTIST] = "Artist", [A_INFO] = "Info", [A_TAGS] = "Tags", [A_RENAME] = "Rename",
+        [A_COPYMOVE] = "Move", [A_DELETE] = "Delete", [A_PLAY] = "Play", [A_SHUFFLE] = "Shuffle", [A_MOOD] = "Mood",
+        [A_SELECT] = "Select", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "Queue" };
+    static const char *const GLYPH[A_N] = { [A_QUEUE] = LV_SYMBOL_PLUS, [A_PLAYLIST] = LV_SYMBOL_PLUS, [A_FAV] = "\xEF\x82\x8A",
+        [A_ALBUM] = "@vinyl", [A_ARTIST] = "@mic", [A_INFO] = LV_SYMBOL_FILE, [A_TAGS] = LV_SYMBOL_DOWNLOAD,
+        [A_RENAME] = LV_SYMBOL_EDIT, [A_COPYMOVE] = LV_SYMBOL_COPY, [A_DELETE] = LV_SYMBOL_TRASH, [A_PLAY] = LV_SYMBOL_PLAY,
+        [A_SHUFFLE] = LV_SYMBOL_SHUFFLE, [A_MOOD] = LV_SYMBOL_GPS, [A_SELECT] = LV_SYMBOL_OK, [A_LYRICS] = LV_SYMBOL_AUDIO,
+        [A_VQUEUE] = LV_SYMBOL_BARS };
+    const char *names[12], *glyphs[12];
+    int hot[12];
+    g_sel = g_sel_next;
+    g_sel_next = NULL;
+    int all[A_N + 1], na = 0;
+    for (int j = 0; j < n && na < A_N; j++) if (acts[j] != A_VQUEUE) all[na++] = acts[j];
+    if (g_sel) all[na++] = A_SELECT;
+    g_nact = 0;
+    for (int k = 0; k < (int)(sizeof order / sizeof order[0]); k++)
+        for (int j = 0; j < na; j++) if (all[j] == order[k] && g_nact < 12) g_act[g_nact++] = order[k];
+    for (int j = 0; j < na && g_nact < 12; j++) {                     /* anything not in the order keeps its place at the end */
+        int seen = 0;
+        for (int i = 0; i < g_nact; i++) seen |= g_act[i] == all[j];
+        if (!seen) g_act[g_nact++] = all[j];
+    }
+    int grid = g_nact > 5;
+    for (int i = 0; i < g_nact; i++) {
+        int a = g_act[i];
+        names[i] = (grid ? SHORT[a] : NAME[a]) ? (grid ? SHORT[a] : NAME[a]) : "";
+        glyphs[i] = GLYPH[a] ? GLYPH[a] : LV_SYMBOL_RIGHT;
+        if (a == A_FAV && g_fav) glyphs[i] = "\xEF\x80\x84";      /* filled when it is a favourite */
+        hot[i] = (a == A_FAV && g_fav) || a == A_DELETE;
+    }
+    const void *cover = !g_is_dir && !g_gcol[0] && is_current(g_path) ? ui_current_cover_dsc() : NULL;
+    dunkel_action_sheet(title, !g_is_dir && !g_gcol[0] && g_have_song ? g_song.artist : NULL, cover, names, glyphs, hot, g_nact, dk_pick);
+    if (screen_current() == SCR_LIBRARY) onboarding_discovered(HINT_LIBRARY);
+}
 static void open_menu(const char *title, const int *acts, int n) {
     close_ov();
     if (th_zune()) {
         zune_menu(title, acts, n);
+        return;
+    }
+    if (th_dunkel()) {
+        dunkel_menu(title, acts, n);
         return;
     }
     if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || th_null())) {

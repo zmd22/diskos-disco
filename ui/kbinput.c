@@ -73,7 +73,7 @@ static void bk_paint(void) {
     int sym = g_bk.page >= 2;
     lv_label_set_text(g_bk.shift_lbl, sym ? (g_bk.page == 2 ? "#+=" : "123") : "Aa");
     lv_label_set_text(g_bk.mode_lbl, sym ? "abc" : "123");
-    lv_obj_set_style_bg_color(g_bk.shift_btn, g_bk.page == 1 ? ui_current_accent() : TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(g_bk.shift_btn, g_bk.page == 1 ? ui_current_accent() : th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
     lv_obj_set_style_text_color(g_bk.shift_lbl, g_bk.page == 1 ? TC(ON_ACCENT) : TC(TEXT_SECONDARY), 0);
 }
 static void bk_key_cb(lv_event_t *e) {
@@ -113,7 +113,8 @@ static void bk_mode_cb(lv_event_t *e) {
 static void bk_style(lv_obj_t *k, int radius) {
     lv_obj_remove_style_all(k);
     lv_obj_set_style_radius(k, radius, 0);
-    lv_obj_set_style_bg_color(k, TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(k, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    if (th_dunkel()) kit_keep(k);
     lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(k, TC(SURFACE_RAISED), LV_STATE_PRESSED);
 }
@@ -198,7 +199,8 @@ static void pill(lv_obj_t *parent, int x, int y, const char *sym, lv_color_t col
     lv_obj_align(b, LV_ALIGN_TOP_MID, x, y);
     lv_obj_set_ext_click_area(b, 8);   /* Save/Cancel sit in open space - generous hit area */
     lv_obj_set_style_radius(b, 20, 0);
-    lv_obj_set_style_bg_color(b, TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(b, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    if (th_dunkel()) kit_keep(b);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(b, TC(CONTROL_TRACK), LV_STATE_PRESSED);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
@@ -250,7 +252,7 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb) 
     lv_obj_set_style_radius(g_ta, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_pad_left(g_ta, 18, 0);
     lv_obj_set_style_pad_right(g_ta, 18, 0);
-    lv_obj_set_style_bg_color(g_ta, TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(g_ta, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
     lv_obj_set_style_text_color(g_ta, TC(TEXT_PRIMARY), 0);
     /* typed text and the placeholder ("Password for <SSID>", a playlist name on Rename) are user
      * data: route both parts through the chain so Cyrillic/CJK don't tofu (issue #3). */

@@ -980,10 +980,10 @@ static void pick_toast_hide_cb(lv_timer_t *t) {
     g_pick_timer = NULL;
 }
 static void pick_toast(const char *msg) {
-    if (th_zune()) {
+    if (th_zune() || screen_current() != SCR_PLPICK) {
         ui_toast(msg);
         return;
-    }                         /* Zune: the shared toast */
+    }                         /* Zune, or added from elsewhere (Dunkel's sheet): the shared toast */
     if (!g_pick_toast) return;
     lv_label_set_text(lv_obj_get_child(g_pick_toast, 0), msg);
     lv_obj_clear_flag(g_pick_toast, LV_OBJ_FLAG_HIDDEN);
@@ -1110,6 +1110,20 @@ static void pick_newname_done(const char *name) {
         pick_added_toast(n, "Created + added", "Created (song not added)");
     } else
         pick_toast("Playlist created");
+}
+/* Dunkel's Add to playlist sheet: the song into one playlist, or into a new one (named on the keyboard) */
+void plpick_song_to(const char *path, long pid) {
+    plpick_set_song(path, 0, NULL);
+    if (!pick_have() || pick_refuse_unsure()) return;
+    if (pick_has_song(pid)) {
+        pick_toast("Already in this playlist");
+        return;
+    }
+    pick_added_toast(pick_add_to(pid), "Added to playlist", "Couldn't add");
+}
+void plpick_song_new(const char *path) {
+    plpick_set_song(path, 0, NULL);
+    kbinput_open("Playlist name", "", pick_newname_done);
 }
 static void pick_new_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) kbinput_open("Playlist name", "", pick_newname_done);

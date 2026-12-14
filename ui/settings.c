@@ -1169,7 +1169,7 @@ static const setting_t TABLE[] = {
       "What the screen does when you leave it: screensaver and when the screen switches off.", NULL },
     { "Display", "Online & Extras", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_onlineextras, 0,
       "Online album art and lyrics, the art cache, weather on Home, Shortcuts and the album view.", NULL },
-    { "Theme Colours",  "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DISCO,
+    { "Theme Colours",  "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DUNKEL,
       "Choose the UI theme. Restarts the screen; music continues.", NULL },
     { "Display", "Backlight", ST_CYCLER, "classic_backlight", 0, 0, 0, OPT_BACKLIGHT, 3, NULL, apply_backlight, 0,
       "Graphite: the LCD backlight colour in Light. Dark is always ink on black.", NULL },
@@ -1492,7 +1492,7 @@ static const char *val_text_value(const setting_t *s, char *buf, int n) {
     if (setting_unavailable(s)) return tr(s->cfg_key && !strcmp(s->cfg_key, "ota_allow") ? "Not supported on this install" : "Not on this firmware");
     /* Outdoor Mode overrides these two while it is on: show what is really in effect, not the saved choice (which
      * stays untouched and comes back when Outdoor Mode is turned off) */
-    if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Dark";
+    if ((th_null() || th_dunkel()) && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Dark";
     if (theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Light (Outdoor)";
     if (theme_auto_supported() && (simple_cfg_get_int("theme_variant", 0) == 2) && s->cfg_key && !strcmp(s->cfg_key, "theme_variant"))
         return theme_variant() ? "Light (Auto)" : "Dark (Auto)";
@@ -1892,8 +1892,8 @@ static void detail_cycle_cb(lv_event_t *e) {
         ui_toast("Null is right-handed only");
         return;
     }
-    if (th_null() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast("Null uses a fixed dark appearance");
+    if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
+        ui_toast(th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1955,7 +1955,7 @@ static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
 /* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
+static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
@@ -2507,7 +2507,7 @@ void setting_detail_refresh(void) {
         lv_obj_set_style_text_font(ri, TF(UI_24), 0);
         lv_obj_center(ri);
         lv_obj_add_event_cb(rb, detail_cycle_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)1);
-        if (th_null() && s->cfg_key && (!strcmp(s->cfg_key, "theme_variant") || !strcmp(s->cfg_key, "null_side"))) {
+        if ((th_null() || th_dunkel()) && s->cfg_key && (!strcmp(s->cfg_key, "theme_variant") || !strcmp(s->cfg_key, "null_side"))) {
             lv_obj_add_state(lb, LV_STATE_DISABLED);
             lv_obj_add_state(rb, LV_STATE_DISABLED);
             lv_obj_set_style_opa(lb, 90, 0);
@@ -2549,6 +2549,7 @@ void setting_detail_refresh(void) {
     if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v) : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -2750,12 +2751,12 @@ static void settings_disco_list(lv_obj_t *root) {          /* styled like the su
         lv_obj_add_event_cb(r, disco_cat_cb, LV_EVENT_CLICKED, (void *)(intptr_t)g);
         lv_obj_t *ic = lv_label_create(r);
         lv_label_set_text(ic, GROUP_ICONS[g]);
-        lv_obj_set_style_text_font(ic, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_font(ic, th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
         lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
         lv_obj_set_pos(ic, 18, 16);
         lv_obj_t *n = lv_label_create(r);
         lv_label_set_text(n, GROUPS[g]);
-        lv_obj_set_style_text_font(n, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_font(n, th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
         lv_obj_set_style_text_color(n, TC(TEXT_PRIMARY), 0);
         lv_obj_set_pos(n, th_simple() ? 52 : 50, th_simple() ? 14 : 16);
         if (th_simple()) lv_obj_set_y(ic, 14);
@@ -3044,7 +3045,7 @@ void setlist_refresh(void) {
         lv_obj_set_pos(lbl, 18, th_simple() ? 14 : 16);
         lv_obj_set_width(lbl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 116 : 202);
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_style_text_font(lbl, th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_font(lbl, th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
         lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
 
         char b[40];

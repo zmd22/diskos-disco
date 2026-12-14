@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Squash: presentation over Disco's action catalogue, configuration editor and Music behaviour. */
 #include "simple_theme.h"
+#include "dunkel.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
@@ -17,30 +18,38 @@
 #include <time.h>
 LV_FONT_DECLARE(diskos_splash_disco_72)
 /* Never remap shared system preferences. Only inherited theme-owned keys are namespaced. */
+/* Squash's keys are simple_*, Dunkel's dunkel_* (its own Music screen, hints and app shelf). */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
+    const char *ns = th_dunkel() ? "dunkel_" : "simple_";
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
-        snprintf(buf, n, "simple_%s", key);
+        snprintf(buf, n, "%s%s", ns, key);
         return buf;
     }
     if (!strncmp(key, "hint_", 5)) {
-        snprintf(buf, n, "simple_%s", key);
+        snprintf(buf, n, "%s%s", ns, key);
         return buf;
     }
     if (!strncmp(key, "disco_", 6)) {
-        snprintf(buf, n, "simple_%s", key+6);
+        snprintf(buf, n, "%s%s", ns, key+6);
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "sm_app%s", key+6);
+        snprintf(buf, n, "%s%s", th_dunkel() ? "dk_app" : "sm_app", key+6);
         return buf;
     }
     return key;
 }
 int simple_cfg_get_int(const char *k, int d) {
     char b[64];
-    if (th_simple()) {
+    if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
+        if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
+        if (!strcmp(k, "disco_sheen") || !strcmp(k, "disco_side")) return 0;
+        if (!strcmp(k, "disco_title_al")) d = 1;   /* titles from the left */
+        if (!strcmp(k, "disco_clock")) d = 0;      /* Music is the cover; the clock is a hold away */
+        if (!strcmp(k, "disco_scroll")) d = 1;     /* lists: straight, one left edge */
+    } else if (th_simple()) {
         if (!strcmp(k, "accent_color") && !theme_squash_follows_accent()) d = 0xF28A32;
         if (!strcmp(k, "disco_controls")) return 2;
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
@@ -111,6 +120,14 @@ static lv_obj_t *circle(lv_obj_t *p, int cx, int cy, int size) {
     lv_obj_set_style_bg_opa(b, 24, 0);
     lv_obj_set_style_bg_opa(b, 90, LV_STATE_PRESSED);
     simple_shade(b);
+    if (th_dunkel()) {                                  /* Dunkel: no pills - the glyph on black, a dark press */
+        lv_obj_set_style_border_width(b, 0, 0);
+        lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_NONE, 0);
+        lv_obj_set_style_bg_opa(b, 0, 0);
+        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(b, 255, LV_STATE_PRESSED);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+    }
     lv_obj_set_user_data(b, &simple_control_tag);
     lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
     kit_keep(b);
@@ -251,6 +268,11 @@ static void nav_closed(lv_anim_t *a) {
     if (!nav_on && nav_root) lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
 }
 void simple_nav_open(int open) {
+    if (th_dunkel()) {                      /* Dunkel: the menu is a sheet from the bottom */
+        if (open) dunkel_nav_sheet();
+        else dunkel_sheet_pop();                /* Back: the top sheet only */
+        return;
+    }
     if (!nav_root) return;
     nav_on = !!open;
     lv_obj_remove_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
@@ -270,6 +292,7 @@ void simple_nav_open(int open) {
     onboarding_screen(SCR_HOME, nav_on);
 }
 int simple_nav_is_open(void) {
+    if (th_dunkel()) return dunkel_sheet_active();
     return nav_on;
 }
 /* Both launcher icons and the D! hub use the same saved shortcut settings. */
@@ -406,6 +429,7 @@ void simple_nav_init(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(nav_hub, 26, 0);
     simple_logo(nav_hub);
     ui_on(nav_hub, hub_event, LV_EVENT_ALL, NULL, "simple.nav.toggle.shortcuts", UI_CORE);
+    if (th_dunkel()) lv_obj_add_flag(nav_hub, LV_OBJ_FLAG_HIDDEN);   /* Dunkel: swipe up for the menu instead */
     simple_nav_refresh();
     lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
 }
@@ -425,7 +449,7 @@ void simple_nav_screen(int scr) {
     }
     simple_qs_visible(scr == SCR_QUICK);
     if (!nav_hub) return;
-    int show = scr == SCR_HOME;
+    int show = scr == SCR_HOME && !th_dunkel();   /* Dunkel: no D! hub; swipe up for the menu */
     if (show) {
         lv_obj_remove_flag(nav_hub, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(nav_hub);
@@ -433,7 +457,7 @@ void simple_nav_screen(int scr) {
 }
 /* ---- Eight controls around circular artwork; rim arcs retain shared brightness/battery behaviour. ---- */
 static lv_obj_t *qs_root, *qs_grid, *qs_bright, *qs_batt, *qs_batt_icon, *qs_pp_icon, *qs_pp_badge, *qs_cover, *qs_cover_img, *qs_progress;
-static lv_obj_t *qs_tiles[8], *qs_glyphs[8];
+static lv_obj_t *qs_tiles[8], *qs_glyphs[8], *qs_names[8], *qs_dots[8];
 static int qs_ids[8], qs_n, qs_percent = -1, qs_charging;
 static lv_timer_t *qs_timer;
 static int qs_last_playing = -1, qs_last_progress = -1, qs_last_mode = -1, qs_active[8];
@@ -479,8 +503,8 @@ static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
     lv_arc_set_bg_angles(a, start, end);
     lv_arc_set_range(a, 0, 100);
     lv_arc_set_rotation(a, 0);
-    lv_obj_set_style_arc_width(a, 7, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(a, 7, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(a, th_dunkel() ? 4 : 7, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(a, th_dunkel() ? 4 : 7, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(a, TC(CONTROL_TRACK), LV_PART_MAIN);
     lv_obj_set_style_arc_color(a, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(a, TC(ACCENT_PRIMARY), LV_PART_KNOB);
@@ -514,9 +538,10 @@ void simple_qs_refresh(int playing) {
         lv_label_set_text(qs_pp_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
         if (qs_pp_badge) {
             lv_obj_set_style_bg_grad_dir(qs_pp_badge, LV_GRAD_DIR_NONE, 0);
-            lv_obj_set_style_bg_color(qs_pp_badge, playing ? TC(ACCENT_PRIMARY) : TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(qs_pp_badge, 255, 0);
-            lv_obj_set_style_text_color(qs_pp_icon, playing ? theme_on_color(TC(ACCENT_PRIMARY)) : TC(ACCENT_PRIMARY), 0);
+            int filled = playing && !th_dunkel();         /* Dunkel: a white glyph on the dimmed cover, no disc */
+            lv_obj_set_style_bg_color(qs_pp_badge, filled ? TC(ACCENT_PRIMARY) : TC(CANVAS), 0);
+            lv_obj_set_style_bg_opa(qs_pp_badge, th_dunkel() ? 150 : 255, 0);
+            lv_obj_set_style_text_color(qs_pp_icon, filled ? theme_on_color(TC(ACCENT_PRIMARY)) : th_dunkel() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY), 0);
         }
     }
     if (qs_bright && !lv_obj_has_state(qs_bright, LV_STATE_PRESSED)) lv_arc_set_value(qs_bright, ui_get_brightness());
@@ -528,7 +553,16 @@ void simple_qs_refresh(int playing) {
         int wifi = wifi_radio_live() > 0, bt = bt_state();
         for (int i = 0; i < qs_n; i++) {
             int active = qs_ids[i] == 0 ? wifi : qs_ids[i] == 1 ? bt : quicksettings_item_active(qs_ids[i]);
-            if (active != qs_active[i]) {
+            if (active != qs_active[i] && th_dunkel()) {
+                qs_active[i] = active;
+                lv_color_t c = active == 1 ? TC(ACCENT_PRIMARY) : active == BT_TURNING_ON ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY);
+                lv_obj_set_style_text_color(qs_glyphs[i], c, 0);
+                if (qs_names[i]) lv_obj_set_style_text_color(qs_names[i], active == 1 ? c : TC(TEXT_SECONDARY), 0);
+                if (qs_dots[i]) {
+                    if (active == 1) lv_obj_remove_flag(qs_dots[i], LV_OBJ_FLAG_HIDDEN);
+                    else lv_obj_add_flag(qs_dots[i], LV_OBJ_FLAG_HIDDEN);
+                }
+            } else if (active != qs_active[i]) {
                 qs_active[i] = active;
                 lv_obj_set_style_bg_grad_dir(qs_tiles[i], active == 1 ? LV_GRAD_DIR_NONE : LV_GRAD_DIR_VER, 0);
                 lv_obj_set_style_bg_color(qs_tiles[i], active == 1 ? TC(ACCENT_PRIMARY) : theme_color_mix(TC(ACCENT_PRIMARY), TC(CANVAS), active == BT_TURNING_ON ? 60 : 38), 0);
@@ -541,7 +575,7 @@ void simple_qs_refresh(int playing) {
         const char *g = quicksettings_item_glyph(qs_ids[i]);
         if (strcmp(lv_label_get_text(qs_glyphs[i]), g)) {
             lv_label_set_text(qs_glyphs[i], g);
-            lv_obj_center(qs_glyphs[i]);
+            lv_obj_align(qs_glyphs[i], LV_ALIGN_CENTER, 0, th_dunkel() ? -9 : 0);
         }
     }
     int mode = ui_get_source_mode();
@@ -550,7 +584,7 @@ void simple_qs_refresh(int playing) {
         for (int i = 0; i < qs_n; i++) if (qs_ids[i] == 4) {
             const char *g = mode == 0 ? "\xEF\x83\xAC" : quicksettings_item_glyph(4);
             lv_label_set_text(qs_glyphs[i], g);
-            lv_obj_center(qs_glyphs[i]);
+            lv_obj_align(qs_glyphs[i], LV_ALIGN_CENTER, 0, th_dunkel() ? -9 : 0);
         }
     }
     if (qs_progress) {
@@ -620,6 +654,25 @@ void simple_qs_build(void) {
         const char *g = ids[i] == 4 && ui_get_source_mode() == 0 ? "\xEF\x83\xAC" : quicksettings_item_glyph(ids[i]);
         lv_obj_t *l = qs_glyphs[i] = label(qs_tiles[i], g, 0, 0, 68, (unsigned char)g[0] < 128 ? TF(UI_26) : TF(QS_ICON_36), TC(ACCENT_PRIMARY));
         lv_obj_center(l);
+        qs_names[i] = qs_dots[i] = NULL;
+        if (th_dunkel()) {                              /* the glyph in white, its name under it; on: the accent + a dot */
+            lv_obj_set_style_text_font(l, (unsigned char)g[0] < 128 ? TF(UI_20) : TF(QS_ICON_28), 0);
+            lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+            lv_obj_align(l, LV_ALIGN_CENTER, 0, -9);
+            const qs_item_t *it = quicksettings_item(ids[i]);
+            qs_names[i] = label(qs_tiles[i], it && it->name ? it->name : "", 0, 0, 68, TF(UI_12), TC(TEXT_SECONDARY));
+            lv_obj_align(qs_names[i], LV_ALIGN_CENTER, 0, 16);
+            lv_obj_t *d = qs_dots[i] = lv_obj_create(qs_tiles[i]);
+            lv_obj_remove_style_all(d);
+            lv_obj_set_size(d, 4, 4);
+            lv_obj_align(d, LV_ALIGN_CENTER, 0, 28);
+            lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_color(d, TC(ACCENT_PRIMARY), 0);
+            lv_obj_set_style_bg_opa(d, 255, 0);
+            lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_flag(d, LV_OBJ_FLAG_HIDDEN);
+            kit_keep(d);
+        }
         ui_on(qs_tiles[i], qs_tile, LV_EVENT_ALL, (void *)(intptr_t)i, "simple.qs.item", UI_CORE);
     }
     qs_last_mode = -1;
@@ -681,9 +734,13 @@ void simple_qs_create(lv_obj_t *r) {
     simple_qs_visible(screen_current() == SCR_QUICK);
 }
 /* Scoped component styler: keep inherited Disco geometry; change only this theme's surfaces. */
+/* 1 = the Squash family's own code styled o (its labels, controls, Music and the nav orbit): a styler leaves it */
+int simple_kit_skip(lv_obj_t *o) {
+    if (lv_obj_get_user_data(o) == &simple_label_tag || lv_obj_get_user_data(o) == &simple_control_tag) return 1;
+    return simple_music_protected(o) || o == nav_root || o == nav_panel || o == nav_hub;
+}
 static void simple_style(lv_obj_t *o, kit_role_t role) {
-    if (lv_obj_get_user_data(o) == &simple_label_tag || lv_obj_get_user_data(o) == &simple_control_tag) return;
-    if (simple_music_protected(o) || o == nav_root || o == nav_panel || o == nav_hub) return;
+    if (simple_kit_skip(o)) return;
     /* Squash owns control ink; Ring's filled-button ink assumes an opaque accent. */
     if (lv_obj_check_type(o, &lv_label_class) && lv_label_get_long_mode(o) == LV_LABEL_LONG_SCROLL_CIRCULAR) lv_label_set_long_mode(o, LV_LABEL_LONG_DOT);
     switch (role) {
@@ -866,6 +923,15 @@ static lv_obj_t *sv_root, *sv_sheet, *sv_arc, *sv_value;
 static lv_timer_t *sv_timer, *sv_retry;
 static int sv_pending, sv_closing, sv_offset = 12, sv_target, sv_failures;
 static uint32_t sv_sent;
+/* Squash's volume is an arc; Dunkel's a straight slider on a bottom sheet */
+static int sv_get(void) {
+    return th_dunkel() ? lv_slider_get_value(sv_arc) : lv_arc_get_value(sv_arc);
+}
+static void sv_set(int v) {
+    if (th_dunkel()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
+    else lv_arc_set_value(sv_arc, v);
+}
+static void sv_dunkel_build(void);
 static void sv_frame(void *o, int32_t y) {
     sv_offset = y;
     lv_obj_set_y(o, y);
@@ -949,7 +1015,7 @@ static void sv_timeout(lv_timer_t *t) {
 }
 static void sv_event(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
-    int v = lv_arc_get_value(sv_arc);
+    int v = sv_get();
     if (c == LV_EVENT_VALUE_CHANGED) {
         sv_number(v);
         sv_target = v;
@@ -973,12 +1039,18 @@ void simple_volume_show(int value) {
         lv_obj_set_user_data(sv_root, &simple_control_tag);
         kit_keep(sv_root);
         lv_obj_add_event_cb(sv_root, sv_dismiss, LV_EVENT_CLICKED, NULL);
+        if (th_dunkel()) {                                  /* Dunkel: Music dims behind the sheet */
+            lv_obj_set_style_bg_color(sv_root, TC(CANVAS), 0);
+            lv_obj_set_style_bg_opa(sv_root, 140, 0);
+        }
         sv_sheet = lv_obj_create(sv_root);
         lv_obj_remove_style_all(sv_sheet);
         lv_obj_set_size(sv_sheet, 360, 360);
         lv_obj_clear_flag(sv_sheet, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
         lv_obj_set_user_data(sv_sheet, &simple_control_tag);
         kit_keep(sv_sheet);
+        if (th_dunkel()) sv_dunkel_build();
+        else {
         lv_obj_t *cap = circle(sv_sheet, 180, 468, 500);
         lv_obj_set_style_bg_color(cap, TC(SURFACE), 0);
         lv_obj_set_style_bg_opa(cap, 255, 0);
@@ -1017,6 +1089,7 @@ void simple_volume_show(int value) {
         char max[12];
         snprintf(max, sizeof max, "%d", VOL_MAX);
         label(sv_sheet, max, 270, 278, 44, TF(UI_18), TC(TEXT_SECONDARY));
+        }
         sv_timer = lv_timer_create(sv_timeout, 1800, NULL);
         lv_timer_pause(sv_timer);
         sv_retry = lv_timer_create(sv_retry_send, 120, NULL);
@@ -1027,7 +1100,7 @@ void simple_volume_show(int value) {
     /* Like Disco/Null, reflect player reports immediately outside an active drag.
   * An unsent local value stays visible until its final commit/retry completes. */
     if (!sv_pending && !lv_obj_has_state(sv_arc, LV_STATE_PRESSED)) {
-        lv_arc_set_value(sv_arc, value);
+        sv_set(value);
         sv_number(value);
     }
     lv_obj_remove_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
@@ -1053,6 +1126,54 @@ void simple_volume_show(int value) {
     }
 }
 
+/* Dunkel: a sheet rising from the bottom - "VOLUME", the number, a straight line with a white knob between the
+ * quiet and loud speaker glyphs. A tap above the sheet closes it, as on Squash. */
+static void sv_dunkel_build(void) {
+    lv_obj_t *p = lv_obj_create(sv_sheet);
+    lv_obj_remove_style_all(p);
+    lv_obj_set_pos(p, 0, 212);
+    lv_obj_set_size(p, 360, 190);
+    lv_obj_set_style_radius(p, 28, 0);
+    lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
+    lv_obj_set_style_bg_opa(p, 255, 0);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                      /* a tap on the sheet keeps it */
+    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_user_data(p, &simple_control_tag);
+    kit_keep(p);
+    lv_obj_t *grab = lv_obj_create(p);
+    lv_obj_remove_style_all(grab);
+    lv_obj_set_size(grab, 32, 4);
+    lv_obj_align(grab, LV_ALIGN_TOP_MID, 0, 10);
+    lv_obj_set_style_radius(grab, 2, 0);
+    lv_obj_set_style_bg_color(grab, TC(BORDER_STRONG), 0);
+    lv_obj_set_style_bg_opa(grab, 255, 0);
+    kit_keep(grab);
+    lv_obj_t *cap = label(p, "VOLUME", 0, 24, 360, TF(UI_12), TC(TEXT_SECONDARY));
+    (void)cap;
+    sv_value = label(p, "", 0, 40, 360, TF(UI_32), TC(TEXT_PRIMARY));
+    sv_arc = lv_slider_create(p);
+    lv_obj_remove_style_all(sv_arc);
+    lv_obj_set_size(sv_arc, 200, 4);
+    lv_obj_set_pos(sv_arc, 80, 102);
+    lv_slider_set_range(sv_arc, 0, VOL_MAX);
+    lv_obj_set_ext_click_area(sv_arc, 22);                         /* a 48 px band to grab */
+    lv_obj_clear_flag(sv_arc, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_style_radius(sv_arc, 2, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sv_arc, TC(CONTROL_TRACK), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_MAIN);
+    lv_obj_set_style_radius(sv_arc, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(sv_arc, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(sv_arc, LV_RADIUS_CIRCLE, LV_PART_KNOB);
+    lv_obj_set_style_bg_color(sv_arc, TC(TEXT_PRIMARY), LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(sv_arc, 6, LV_PART_KNOB);
+    lv_obj_set_user_data(sv_arc, &simple_control_tag);
+    kit_keep(sv_arc);
+    lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
+    label(p, LV_SYMBOL_VOLUME_MID, 40, 94, 32, TF(UI_16), TC(TEXT_SECONDARY));
+    label(p, LV_SYMBOL_VOLUME_MAX, 288, 94, 32, TF(UI_16), TC(TEXT_SECONDARY));
+}
 /* Shared Squash connection header: generous controls inside the round top safe area.
  * Fonts keep the theme's user-text fallbacks; live radio state still comes from wifi.c / bt.c. */
 void simple_radio_skin(lv_obj_t *ring, lv_obj_t *glyph, lv_obj_t *name, lv_obj_t *status,

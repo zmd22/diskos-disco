@@ -6892,7 +6892,10 @@ void ui_np_fav_toggle(void) {                       /* as the Now Playing heart 
 int ui_np_mode_next(void) {                          /* as the Now Playing play-mode button; returns the new mode */
     int cur = simple_cfg_get_int("work_mode", 0);
     if (cur < 0 || cur >= WORKMODE_COUNT) cur = 0;   /* a bad stored value never indexes out of range */
-    int wm = (cur + 1) % WORKMODE_COUNT;
+    return ui_np_mode_set((cur + 1) % WORKMODE_COUNT);
+}
+int ui_np_mode_set(int wm) {                         /* one mode directly (Dunkel's shuffle / repeat); toasts it */
+    if (wm < 0 || wm >= WORKMODE_COUNT) wm = 0;
     simple_cfg_set_int("work_mode", wm);
     ui_set_workmode(wm);
     mode_refresh(wm);

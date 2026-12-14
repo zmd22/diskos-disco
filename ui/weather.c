@@ -845,7 +845,7 @@ void weather_app_create(lv_obj_t *root)
         /* Squash: two balanced forecast pairs above its bottom circular flyout.
          * Static objects, no extra fetches, timers or artwork allocations. */
         lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_t *title = wlabel(root, TF(HEADER), TC(ACCENT_PRIMARY));
+        lv_obj_t *title = wlabel(root, TF(HEADER), th_dunkel() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY));
         lv_label_set_text(title, "Weather");
         lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 20);
         simple_keep_label(title);

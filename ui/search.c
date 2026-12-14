@@ -485,7 +485,8 @@ static void back_cb(lv_event_t *e) {
 static void key_style(lv_obj_t *k, int radius) {
     lv_obj_remove_style_all(k);
     lv_obj_set_style_radius(k, radius, 0);
-    lv_obj_set_style_bg_color(k, TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(k, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);   /* Dunkel: black keys on #0D0D0D */
+    if (th_dunkel()) kit_keep(k);                                   /* the kit would make it text-only */
     lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(k, TC(SURFACE_RAISED), LV_STATE_PRESSED);
 }
@@ -583,7 +584,7 @@ void search_create(lv_obj_t *root) {
     lv_obj_set_size(g_field, 248, 42);
     lv_obj_align(g_field, LV_ALIGN_TOP_MID, 0, 18);
     lv_obj_set_style_radius(g_field, TH_R_PILL, 0);
-    lv_obj_set_style_bg_color(g_field, TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(g_field, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(g_field, LV_OPA_COVER, 0);
     lv_obj_clear_flag(g_field, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *mg = lv_label_create(g_field);

@@ -81,6 +81,8 @@ void fileops_action(const char *dir, const char *name, int is_dir, void (*done)(
 void songinfo_show_song(const track_state_t *st);
 void songinfo_unpin(void);
 void plpick_set_folder(const char *dir);
+void plpick_song_to(const char *path, long pid);   /* add one song to a playlist now, toasted (Dunkel) */
+void plpick_song_new(const char *path);            /* ask a name, create, add the song (Dunkel) */
 void tagfix_song(const char *path, const char *title, const char *artist, const char *album, long dur_ms);
 void tagfix_folder(const char *dir);
 void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg);   /* toast with its own icon */
@@ -365,6 +367,8 @@ long ui_smart_rewind_ms(long idle_seconds);  /* how far to back up on resume, by
 void ui_defer_sleep(void);                    /* hold the sleep pause off briefly after a transport tap */
 void setting_detail_create(lv_obj_t *root);
 void setting_detail_refresh(void);
+int  dhome_edge_yields(void);          /* Dunkel + ring: a swipe in from the right edge wins over the ring */
+void dhome_scrub_cancel(void);         /* drop a scrub in progress, back to the real position */
 int  dhome_owns_point(int x, int y);     /* Disco Music: the progress line / arc (no swipe to Apps from there) */
 int  eqcustom_owns_point(int x, int y);   /* the round EQ's dial: no back-swipe starts there */
 void eqpreset_create(lv_obj_t *root);
@@ -478,6 +482,7 @@ void home_set_art_enabled(int on);   /* 0 = the theme's Home pill shows no album
 void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
 void home_set_status(int batt, int charging, int wifi, int bt);
 void home_set_weather(const char *text);
+void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t wn);   /* the last clock / battery / weather given */
 /* weather.c */
 void weather_fetch_async(void);
 void weather_poll(lv_timer_t *t);
@@ -542,7 +547,8 @@ const lv_font_t *ui_font_user(int size);   /* ui.c: list user text, sized by Fon
 const void *ui_current_sharp_img(void);           /* ui.c: the 364 px sharp cover (RGB888) or NULL */
 int  ui_np_fav_state(void);                       /* -1 no track, else 0/1 */
 void ui_np_fav_toggle(void);
-int  ui_np_mode_next(void);       /* 1 = Back closed the search results page */
+int  ui_np_mode_next(void);       /* the next play mode, toasted; returns it */
+int  ui_np_mode_set(int wm);      /* 0 in order, 1 shuffle, 2 repeat one, 3 repeat all, 4 single; returns it */
 lv_obj_t *apps_scroller(void);
 void search_set_song_click_cb(library_song_click_cb_t cb);  /* tap a search result -> play it */
 /* current album/artist/genre drill context (player list_type 3/2/10); 0 if flat */
@@ -553,6 +559,7 @@ int  library_back(void);
 lv_obj_t *disco_row(lv_obj_t *root, int y, int h, const char *glyph, const lv_font_t *gfont, const char *name, lv_event_cb_t cb, void *ud);
 lv_obj_t *disco_title(lv_obj_t *root, const char *t);
 lv_obj_t *squash_menu_row(lv_obj_t *root, int slot, const char *glyph, const lv_font_t *font, const char *name, lv_event_cb_t cb, void *ud);
+lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, const lv_font_t *font, const char *name, lv_event_cb_t cb, void *ud);
 void ui_np_open_album(void);    /* the playing song's album in the Library, the song focused */
 void ui_np_open_artist(void);   /* the playing song's artist, its album focused */
 void library_open_artist_focus(const char *artist, const char *album);
