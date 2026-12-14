@@ -1,4 +1,4 @@
-# Development targets after Disco 3.7.2
+# Development targets after Disco 4.0.0
 
 Targets below are proposals or verification work, not shipped features. Work belongs on dev; changes, builds and releases follow maintainer direction.
 

@@ -70,7 +70,7 @@ Built it yourself? Use `ui/mq_ui` ([build workflow](DEV_WORKFLOW.md)). Never put
 ## 3. Sign
 
 ```sh
-sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 3.7.2    # keys in ./diskos-keys, output in ./diskos-update/
+sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 4.0.0    # keys in ./diskos-keys, output in ./diskos-update/
 ```
 
 The full form is `diskos-sign.sh <binary> [label] [keys-folder] [output-folder]`. The label (up to 32 characters of

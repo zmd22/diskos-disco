@@ -47,7 +47,7 @@ FiiO's own player still handles the audio underneath; Disco is everything you se
 
 **New in 4.0:** **Dunkel**, a modern, efficient design and the new default theme. Now Playing is home; swipe up for
 the menu, in from the right for Next up, and swipe or double-tap the cover to skip or pause. Every theme's Working mode
-list now includes USB-C out. [Changelog](CHANGELOG.md)
+list now includes USB-C out. [Release notes](docs/releases/v4.0.0.md)
 
 ## Install
 

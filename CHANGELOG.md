@@ -2,9 +2,9 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## 4.0.0 (in development)
+## 4.0.0
 
-**Dunkel, the new default theme.**
+**Dunkel, the new default theme.** [Release notes](docs/releases/v4.0.0.md)
 
 - **Dunkel:** modern, efficient design. Near-black with clean white type, one accent colour taken from the cover and
   a background that fades from it. Now Playing is home: swipe up for the menu, in from the right edge for Next up, tap
