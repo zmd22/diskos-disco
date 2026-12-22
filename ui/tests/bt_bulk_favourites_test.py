@@ -129,7 +129,9 @@ static uint32_t lv_tick_elaps(uint32_t t){return now-t;}
 unsigned ipc_generation(void){return gen;}
 static const char *ui_route_mac(void){return route;}
 void ipc_get_state(track_state_t *s){*s=current;}
-int ipc_send_cmd(const char *s){(void)s;sends++;return 0;}
+static char sent[512];
+int ipc_send_cmd(const char *s){if(strlen(sent)+strlen(s)+2<sizeof sent){strcat(sent,s);strcat(sent," ");}sends++;return 0;}
+static int single_route;int fw_bt_route_single(void){return single_route;}
 static void ui_toast(const char *s){(void)s;notices++;}
 int bt_codec_upgrade_pending(void){return pending;}
 static int audio_run=-1; int ui_audio_running(void){return audio_run;}
@@ -172,6 +174,11 @@ int main(void){
  g_play_pending=0;g_playing=1;now=210000;
  assert(ui_route_bt("11:22:33:44:55:66")==0 && arms==1 && g_hold_since);   /* the song plays: routed, held for the codec */
  int before=sends;ui_route_hold_cancel();g_playing=0;(void)before;
+ /* V2.57's full sequence, then V2.73: stock's one command, and never a codec frame (it closes playback there) */
+ g_route_mac[0]=0;sent[0]=0;audio_run=0;assert(ui_route_bt("11:22:33:44:55:66")==0);
+ assert(!strcmp(sent,"0666000C0006 0642000C0000 0657000C0008 06c1000C0000 0666000C0002 0657000C0008 06b311:22:33:44:55:66 "));
+ g_route_mac[0]=0;sent[0]=0;single_route=1;assert(ui_route_bt("11:22:33:44:55:66")==0);
+ assert(!strcmp(sent,"06d5000C0006 ")&&!strcmp(g_route_mac,"11:22:33:44:55:66"));single_route=0;audio_run=-1;
  /* 2.6.1 audit: Next/Previous during the hold - it follows to the new song and plays it once the switch is done */
  ui_route_hold_cancel(); strcpy(g_route_mac,"AA:BB:CC:DD:EE:FF"); g_playing=0; sends=0; now=150000;
  strcpy(current.path,"/music/a.flac"); pending=1; route_hold_start(route); run(151000);

@@ -57,6 +57,7 @@ static int g_player_mode = -1;   /* [g_recov_mu] last a607 external-mode announc
 static dev_t g_tx_dev = 0;
 static ino_t g_tx_ino = 0;   /* [main-thread only] identity of /player g_tx sends to */
 static int g_tx_stale    = 0;   /* [main-thread only] health -> sender: /player recreated, drop g_tx */
+static unsigned g_nonlocal_seq;         /* a607 frames announcing any mode but local; RX thread adds, sender compares */
 static int g_thread_started = 0;         /* idempotency for ipc_start (not g_rx, which recovery swaps) */
 
 /* Record the (dev,ino) identity of an open queue descriptor. Returns 0 on success. */
@@ -97,6 +98,10 @@ static int tok_bool(const char *js, jsmntok_t *t) {
     copy_tok(js, t, b, sizeof b);
     return (b[0] == 't' || b[0] == '1' || b[0] == 'T');
 }
+static int g_a2_library;   /* V2.73: a2 frames come from a JSON library (set once, before the threads start) */
+void ipc_set_a2_library(int on) {
+    g_a2_library = on ? 1 : 0;
+}
 /* JSON string unescape (handles \" \\ \/ \n \t \r and \uXXXX -> UTF-8 BMP).
  * Returns the decoded length on success, or -1 if the input did not fit dst
  * (truncated). A silently-truncated path can alias a DIFFERENT real file, so
@@ -123,7 +128,9 @@ static int unescape(const char *s, int n, char *dst, int dstsz) {
                     dst[o++] = 0x80|((cp>>6)&0x3F);
                     dst[o++] = 0x80|(cp&0x3F);
                 }
-            } else dst[o++] = c; /* \" \\ \/ and others -> literal */
+            } else if (g_a2_library && c == 'b') dst[o++] = '\b';
+            else if (g_a2_library && c == 'f') dst[o++] = '\f';
+            else dst[o++] = c; /* \" \\ \/ and others -> literal */
         } else dst[o++] = s[i];
     }
     dst[o] = 0;
@@ -247,7 +254,21 @@ static int a2_repair(const char *payload, int len, char *out, int cap) {
     return o;
 }
 static void parse_a2_frame(const char *payload, int len);
+/* A plain JSON integer, so a "state" of another type is never read as 0. */
+static int tok_is_int(const char *js, const jsmntok_t *t) {
+    int i = t->start, n = t->end;
+    if (t->type != JSMN_PRIMITIVE) return 0;
+    if (i < n && js[i] == '-') i++;
+    if (i >= n || n - i > 9) return 0;
+    for (; i < n; i++) if (js[i] < '0' || js[i] > '9') return 0;
+    return 1;
+}
 static void parse_a2(const char *payload, int len) {
+    if (g_a2_library) {   /* escaped by a JSON library: well-formed as sent, or not a frame to guess at */
+        if (a2_valid(payload, len)) parse_a2_frame(payload, len);
+        else fprintf(stderr, "ipc: unreadable a2 frame (%d bytes), track not updated\n", len);
+        return;
+    }
     if (!a2_valid(payload, len)) {
         static char fixed[16384];
         int n = a2_repair(payload, len, fixed, sizeof fixed);
@@ -265,6 +286,13 @@ static void parse_a2_frame(const char *payload, int len) {
     jsmn_init(&p);
     int nt = jsmn_parse(&p, payload, len, tk, 64);
     if (nt < 1) return;
+    if (g_a2_library) {
+        int s = find_val(payload, tk, nt, "state");
+        if (s >= 0 && !tok_is_int(payload, &tk[s])) {
+            fprintf(stderr, "ipc: a2 frame with an unusable state, ignored\n");
+            return;
+        }
+    }
     pthread_mutex_lock(&g_mu);
     char oldpath[256];
     snprintf(oldpath, sizeof oldpath, "%s", g_state.path);   /* detect a track-identity change */
@@ -306,6 +334,11 @@ static void parse_a2_frame(const char *payload, int len) {
             sv = find_val(song, st, n2, "song_file_path");
             /* a truncated path can alias a DIFFERENT real file -> unescape overflow means NO usable identity */
             if (sv >= 0 && unescape(song+st[sv].start, st[sv].end-st[sv].start, t_path, sizeof t_path) >= 0 && t_path[0]) have_path = 1;
+            if (g_a2_library) {                              /* a missing field is printed as (null) */
+                if (!strcmp(t_path, "(null)")) have_path = 0;
+                if (!strcmp(t_artist, "(null)")) t_artist[0] = 0;
+                if (!strcmp(t_album, "(null)")) t_album[0] = 0;
+            }
             sv = find_val(song, st, n2, "song_duration_time");
             if (sv >= 0) t_dur = tok_long(song, &st[sv]);
             sv = find_val(song, st, n2, "song_sample_rate");
@@ -316,6 +349,11 @@ static void parse_a2_frame(const char *payload, int len) {
             if (sv >= 0) t_pos = tok_long(song, &st[sv]);
             if (have_path) {                 /* complete identity -> publish the whole track atomically */
                 fix_filename_title(t_title, (int)sizeof t_title, t_path);
+                if (g_a2_library && strcmp(t_path, g_state.path)) {   /* another track: a value it lacks is unknown, not the last song's */
+                    g_state.duration_ms = 0;
+                    g_state.sample_rate = 0;
+                    g_state.is_dsd = 0;
+                }
                 snprintf(g_state.path,   sizeof g_state.path,   "%s", t_path);
                 snprintf(g_state.title,  sizeof g_state.title,  "%s", t_title);
                 snprintf(g_state.artist, sizeof g_state.artist, "%s", t_artist);
@@ -400,6 +438,7 @@ static void parse_frame(const char *buf, int n) {
         char h[5] = {buf[8], buf[9], buf[10], buf[11], 0};
         if (!all_hex(h, 4)) return;
         int mode = (int)strtol(h, 0, 16);
+        if (mode != 8) __atomic_fetch_add(&g_nonlocal_seq, 1, __ATOMIC_RELAXED);   /* left local mode: assert it again before a play */
         pthread_mutex_lock(&g_recov_mu);
         g_player_mode = mode;
         pthread_mutex_unlock(&g_recov_mu);
@@ -719,7 +758,7 @@ static int tx_open(void) {
     }
     return g_tx != (mqd_t)-1;
 }
-static int tx_try(const char *frame, int *err) {
+static int tx_raw(const char *frame, int *err) {
     if (!tx_open()) {
         *err = ENOENT;
         return -1;
@@ -730,6 +769,53 @@ static int tx_try(const char *frame, int *err) {
     mq_close(g_tx);
     g_tx = (mqd_t)-1;   /* the player went away: reopen the CURRENT named /player next time */
     return -1;
+}
+/* V2.73: a 0100 play is opened as a network stream while the player's input mode is DLNA, which a phone can switch on at
+ * any time. So before a play, this exact /player queue must have been put in local mode (0657 0008, or 06d5, which ends
+ * in it) with no other mode sent or announced since; if it wasn't, that command goes first. Done at delivery, not when
+ * the play is queued, so a player restart in between is covered. Caller holds g_txmu. */
+#define TX_LOCAL "0657000C0008"
+static int g_local_guard;
+static struct {
+    int ok;
+    dev_t dev;
+    ino_t ino;
+    unsigned seq;
+} g_local;
+void ipc_set_local_guard(int on) {
+    g_local_guard = on ? 1 : 0;
+}
+static int tx_try(const char *frame, int *err) {
+    if (!g_local_guard) return tx_raw(frame, err);
+    unsigned seq = __atomic_load_n(&g_nonlocal_seq, __ATOMIC_RELAXED);   /* read before the send: a late one only repeats it */
+    if (!strncmp(frame, "0100", 4)) {
+        if (!tx_open()) {
+            *err = ENOENT;
+            return -1;
+        }
+        if (!g_local.ok || g_local.dev != g_tx_dev || g_local.ino != g_tx_ino || g_local.seq != seq) {
+            struct mq_attr a;                                /* room for both, or neither: a lone 0657 stops the song */
+            if (mq_getattr(g_tx, &a) == 0 && a.mq_maxmsg - a.mq_curmsgs < 2) {
+                *err = EAGAIN;
+                return 1;
+            }
+            int r = tx_raw(TX_LOCAL, err);
+            if (r != 0) return r;
+            g_local.ok = 1;
+            g_local.dev = g_tx_dev;
+            g_local.ino = g_tx_ino;
+            g_local.seq = seq;
+        }
+        return tx_raw(frame, err);
+    }
+    int r = tx_raw(frame, err);
+    if (r == 0 && (!strncmp(frame, "0657", 4) || !strncmp(frame, "06d5", 4))) {
+        g_local.ok = !strcmp(frame, TX_LOCAL) || !strcmp(frame, "06d5000C0006");
+        g_local.dev = g_tx_dev;
+        g_local.ino = g_tx_ino;
+        g_local.seq = seq;
+    }
+    return r;
 }
 /* How many frames are waiting in /player right now (-1 unknown). The player reads it serially; a deep queue means
  * it is busy, and more probes would only fill it up for the frames that matter. */
@@ -766,7 +852,7 @@ typedef struct {
  * the output route and work mode, Bluetooth init and codec - is dropped instead of delivered when the player has
  * restarted while it waited. Settings (volume, EQ...) still go out: they are wanted in any session. */
 static int tx_session_bound(const char *f) {
-    static const char *const p[] = { "0201", "0666", "0657", "0642", "06c1", "06b3", NULL };
+    static const char *const p[] = { "0201", "0666", "0657", "0642", "06c1", "06b3", "06d5", NULL };
     for (int i = 0; p[i]; i++) if (!strncmp(f, p[i], 4)) return 1;
     return 0;
 }

@@ -30,6 +30,10 @@ typedef struct {
 
 #define VOL_MAX 120   /* device MAX_VOL (sysconfig); a714 VV is on this same 0..120 scale */
 
+/* Set from the firmware version before ipc_start(). a2 library: V2.73's track messages (fw_a2_library). Local guard:
+ * put the player in local mode before a play it could take as a DLNA stream (fw_needs_local_before_play). */
+void ipc_set_a2_library(int on);
+void ipc_set_local_guard(int on);
 int  ipc_start(void);                  /* open queues + start thread; 0=ok */
 void ipc_get_state(track_state_t *out);
 void ipc_seed_state(const track_state_t *s);  /* startup resume-state seed */

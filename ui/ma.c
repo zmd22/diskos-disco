@@ -10,6 +10,7 @@
 #include "theme.h"
 #include "config.h"
 #include "ma.h"
+#include "fwcaps.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -56,7 +57,7 @@ static void pairs_label(void) {                              /* Settings > MA Se
     else snprintf(g_ma_pairs_lbl, sizeof g_ma_pairs_lbl, "None");
 }
 int ma_is_on(void) {
-    return cfg_get_int("ma_on", 0);
+    return fw_source_switchable() && cfg_get_int("ma_on", 0);   /* its audio arrives over AirPlay */
 }
 
 /* ---------------------------------------------------------------- the helper: this binary, run as "ma-sendspin --sendspin ..." */
@@ -274,6 +275,10 @@ static void status_read(void) {
     else ipc_clear_external();
 }
 void ma_set_on(int on) {
+    if (on && !fw_source_switchable()) {
+        ui_toast("Not on this firmware");
+        return;
+    }
     cfg_set_int("ma_on", on ? 1 : 0);
     if (on && !wifi_radio_live()) ui_toast("Wi-Fi is off - turn it on for Sendspin");   /* it waits, and connects once Wi-Fi is up */
     if (on) {

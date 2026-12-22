@@ -56,6 +56,7 @@ static int g_playing;
 static _Atomic int g_source_mode;
 static uint32_t lv_tick_get(void){ return test_clock; }
 static void ui_toast(const char *s){ (void)s; }
+static int fw_source_switchable(void){ return 1; }
 static void art_cancel(void){}
 static void discshelf_stop(void){}
 static void ui_route_forget(const char*why){(void)why;}

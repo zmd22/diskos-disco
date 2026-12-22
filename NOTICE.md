@@ -13,6 +13,13 @@ Copyright © 1991-2026 Unicode, Inc. Distributed under the
 [Unicode License V3](licenses/UNICODE-LICENSE-V3.txt).
 The official notice is available at <https://www.unicode.org/license.txt>.
 
+## Code from upstream diskOS
+
+`diskos_installer/boothook273.py` (the boot hook for FiiO firmware V2.73) and `tests/test_boothook273.py` are ported from
+[upstream diskOS](https://github.com/b0hemia/diskOS) 1.3.0, Copyright (C) 2026 diskOS contributors, and stay under
+**GPL-3.0-or-later** ([GPL-3.0.txt](licenses/GPL-3.0.txt)). The other installer files keep their MIT licence; the
+installer as a whole, which includes these files, is distributed under GPL-3.0-or-later.
+
 ## Bundled native programs (called as subprocesses - mere aggregation)
 
 | Component | Purpose | License | Source |

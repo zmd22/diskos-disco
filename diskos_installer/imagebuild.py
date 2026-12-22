@@ -16,7 +16,7 @@ import subprocess
 import sys
 import zipfile
 
-from . import bundle
+from . import boothook273, bundle
 from .reporter import CLIReporter
 
 IMG_SIZE = 100663296         # diskOS image size: 768 NAND blocks (~96 MiB) - fits v2.40's 88 MB rootfs and covers v2.09/v2.28. The NAND writer (my_write6) MUST be built for this many blocks (NLOGBLOCKS=768); the flasher checks the pinned writer's descriptor and dbg[6] so a mismatched writer can't silently truncate. Written to the start of the mtd2 rootfs partition (128 MB); the RO squashfs need not fill it.
@@ -33,16 +33,18 @@ PINNED_ROOTFS = {
     # V2.57: qualified 2026-09-28 on a real V2.57 Disc (installed-base probe x2, gate good/wrong-base/wrong-image,
     # production flash verified, first boot installed the embedded UI); fits the 768-block image.
     "257": ("111e4dd7ee3d7ff91ba7e61181690be7ffd22bd1bbd13ad513f5f015ffb302ae", 80596992),
+    # V2.73: extracted from FiiO's official 2026-12-16 package; the same identity upstream diskOS 1.3.0 pins.
+    "273": ("a6d97396d265c9df9ae7fcedc23df34fd1b1f7da30f2e0100f887380007f0073", 81620992),
 }
 # Firmware versions diskOS has been flash-tested against. Others have DIFFERENT command-tag
 # meanings, so diskOS built on them can send wrong commands and misbehave/reboot.
 # v2.40's 88 MB rootfs needs IMG_SIZE=96 MB + the 768-block writer (see IMG_SIZE note).
-TESTED_FW = {"209", "228", "240", "257"}
-# Firmware diskOS may be INSTALLED on in this release: the four stock versions it supports. Only their exact
+TESTED_FW = {"209", "228", "240", "257", "273"}
+# Firmware diskOS may be INSTALLED on in this release: the five stock versions it supports. Only their exact
 # pinned images are accepted (validate_stock_rootfs(..., allow_override=False) on install/build), and there is no
 # override. On the Disc the writer's base gate additionally proves the kernel + recovery are that version's.
 # TESTED_FW governs validation of saved stock images for restore.
-INSTALL_FW = {"209", "228", "240", "257"}
+INSTALL_FW = {"209", "228", "240", "257", "273"}
 
 
 def require_installable(mver):
@@ -471,7 +473,7 @@ _BLOCK = (
 # other script is refused outright - there is no override for this one - because the patch's safety rests
 # on the script's exact structure, and no text heuristic can establish shell control flow (the previous
 # heuristic was bypassed three different ways). A new firmware with a different script needs its own
-# reviewed entry here.
+# reviewed entry here. V2.73 has one: its script watches the UI by PID and is patched by boothook273.
 KNOWN_FIIO_INIT_SHA256 = {"ad8455ad0a3d9577260419a06ad2e0802c24bc6bb8e9ed4b64637b7bd968ccf2"}
 
 # The only forms in which a patched script may mention the diskOS (/usr/data) binaries, after strip().
@@ -572,20 +574,36 @@ def _check_decision_file(path, payload_path, name):
 
 def _check_boot_script_output(actual, expected):
     """The output-image check for the boot script, on RAW BYTES: sanity checks, then exact equality with
-    the bytes the build wrote (which _patch_fiio_init only ever derives from the one pinned script)."""
-    _validate_boot_hook(actual)
+    the bytes the build wrote (which _patch_fiio_init only ever derives from a pinned script)."""
+    if boothook273.BEGIN.encode() in bytes(actual):
+        try:
+            boothook273.validate(actual)
+        except BuildError as e:
+            raise BuildError(f"repacked image: {e}", code="E232", action="do NOT flash") from e
+    else:
+        _validate_boot_hook(actual)
     if actual != expected:
         raise BuildError("repacked image: fiio_init.sh differs from the patched script the build wrote - "
                          "do NOT flash", code="E232")
 
 
-def _patch_fiio_init(path, rep):
+def _patch_fiio_init(path, rep, base_ver=None):
     """Patch the stock boot script. Works on RAW BYTES end to end, so no newline translation or decoding
-    leniency can make the hashed, patched or written bytes differ from what is checked."""
+    leniency can make the hashed, patched or written bytes differ from what is checked. V2.73's script has its own
+    hook (boothook273); base_ver, when given, is the validated MAIN_OS_VER and must agree with the script found."""
     import hashlib
     with open(path, "rb") as f:
         raw = f.read()
     sha = hashlib.sha256(raw).hexdigest()
+    is_273 = sha == boothook273.KNOWN_FIIO_INIT_273_SHA256
+    if (is_273 or sha in KNOWN_FIIO_INIT_SHA256) and base_ver is not None and is_273 != (base_ver == "273"):
+        raise BuildError(f"fiio_init.sh belongs to {'V2.73' if is_273 else 'an older firmware'}, but the rootfs says "
+                         f"MAIN_OS_VER={base_ver} - refusing to patch a mixed firmware.", code="E270")
+    if is_273:
+        patched = boothook273.patch(raw)
+        with open(path, "wb") as f:
+            f.write(patched)
+        return
     if sha not in KNOWN_FIIO_INIT_SHA256:
         raise BuildError(f"fiio_init.sh (sha256 {sha[:12]}...) is not the stock boot script the diskOS boot "
                          "hook was built and tested against - refusing to patch this firmware.", code="E223")
@@ -1090,7 +1108,8 @@ def build_image(stock_squashfs, ui_binary, variant, out_bin, workdir, rep=None, 
             raise BuildError(f"unsquashfs failed: {r.stderr.strip()[:400]}", code="E230")
 
         rep.status("[2/6] validating base is a Snowsky Disc rootfs")
-        require_installable(validate_stock_rootfs(stock_squashfs, rep, allow_override=False))   # exact pin, then policy
+        mver = validate_stock_rootfs(stock_squashfs, rep, allow_override=False)   # exact pin, then policy
+        require_installable(mver)
 
         rep.status("[3/6] validating the diskOS UI binary")
         _validate_ui_elf(ui_binary)
@@ -1098,7 +1117,7 @@ def build_image(stock_squashfs, ui_binary, variant, out_bin, workdir, rep=None, 
         rep.status("[4/6] patching fiio_init.sh + installing first-boot hook")
         fiio_path = os.path.join(rf, "usr/project/fiio_init.sh")
         _assert_within_rf(rf, fiio_path)          # a crafted rootfs must not redirect the in-place patch
-        _patch_fiio_init(fiio_path, rep)
+        _patch_fiio_init(fiio_path, rep, mver)
         with open(fiio_path, "rb") as f:
             patched_fiio_init = f.read()
         # Runs before S97 so the stock choice is made ahead of any diskOS installation work.

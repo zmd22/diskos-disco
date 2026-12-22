@@ -1481,6 +1481,7 @@ static int setting_unavailable(const setting_t *s) {
                        || (!strcmp(s->cfg_key, "folder_jump") && !fw_folder_jump_settable())
                        || (!strcmp(s->cfg_key, "bt_codec") && fw_os_ver() != 257)
                        || (!strcmp(s->cfg_key, "bt_aptx") && fw_os_ver() != 257)
+                       || (!strcmp(s->cfg_key, "spdif") && !fw_source_switchable())
                        || (!strcmp(s->cfg_key, "ota_allow") && !ota_supported(&OTA_DEV))
                        || ((!strcmp(s->cfg_key, "idle_off_idx") || !strcmp(s->cfg_key, "charge_protect")
                             || !strcmp(s->cfg_key, "sleep_action")) && !power_supported())

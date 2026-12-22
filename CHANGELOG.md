@@ -2,6 +2,13 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Unreleased
+
+- **FiiO firmware V2.73 (in testing):** the installer accepts FiiO's V2.73 ZIP for a Disc that already runs V2.73, with
+  its own boot hook, and the interface understands V2.73's player. Not available there yet: Working mode (USB DAC, USB
+  storage, BT DAC, AirPlay and Sendspin), USB-C out, SPDIF, the Bluetooth codec choice, aptX and custom EQ editing.
+  V2.57 behaves as before. Based on the V2.73 work in upstream diskOS 1.3.0 by b0hemia and contributors.
+
 ## 4.0.0
 
 **Dunkel, the new default theme.** [Release notes](docs/releases/v4.0.0.md)

@@ -259,7 +259,8 @@ pw_phase_t power_shutdown_tick(void) {
 #define POWER_SYSCONFIG "/usr/data/fiio/db/sysconfig.db"
 
 int power_supported(void) {
-    return fw_os_ver() == 257;
+    int v = fw_os_ver();
+    return v == 257 || v == 273;
 }
 int power_apply_charge(int on) {
     return power_supported() ? power_apply_charge_via(ipc_send_cmd, on) : -1;

@@ -670,9 +670,11 @@ int ui_route_bt(const char *mac) {
     /* N02 (Bluetooth findings, 21 Oct): every step is required. A rejected one ends the route: nothing is recorded as
      * routed (the auto-route poll tries again later), the log names the step, and if the music was paused for the
      * switch the user is told, since no blind play/pause toggle is sent to undo it. */
+    int single = fw_bt_route_single();
     char f[48];
-    if (ui_bt_codec_frame(norm, f, sizeof f) < 0) return -1;   /* 06b3 with SBC (VALUE1 0) + MAC payload, as always */
-    const char *const steps[] = {
+    if (!single && ui_bt_codec_frame(norm, f, sizeof f) < 0) return -1;   /* 06b3 with SBC (VALUE1 0) + MAC payload, as always */
+    static const char *const one[] = { "06d5000C0006" };   /* V2.73: what stock's own UI sends; the player sets up route, mode and codec */
+    const char *const seq[] = {
         "0666000C0006",                                 /* stock pre-stop: normalize local output state */
         "0642000C0000",                                 /* reset network/output mode */
         "0657000C0008",                                 /* work-mode 8 (required orchestration, not our work_mode) */
@@ -681,7 +683,10 @@ int ui_route_bt(const char *mac) {
         "0657000C0008",
         f,                                              /* the route's SBC codec frame for this device */
     };
-    for (unsigned i = 0; i < sizeof steps / sizeof *steps; i++) {
+    const char *const *steps = single ? one : seq;
+    unsigned nsteps = single ? sizeof one / sizeof *one : sizeof seq / sizeof *seq;
+    unsigned routed_at = single ? 0 : 4;
+    for (unsigned i = 0; i < nsteps; i++) {
         if (ipc_send_cmd(steps[i]) < 0) {
             fprintf(stderr, "route BT %s incomplete: step %u (%.12s) rejected%s\n", norm, i + 1, steps[i],
                     was_playing ? "; music was paused for it" : "");
@@ -689,7 +694,7 @@ int ui_route_bt(const char *mac) {
             if (was_playing) ui_toast("Bluetooth didn't start - press Play to resume");
             return -1;
         }
-        if (i == 4) modes_output_reset();                /* no longer on SPDIF / USB audio */
+        if (i == routed_at) modes_output_reset();                /* no longer on SPDIF / USB audio */
     }
     if (st.volume_seq) {
         char v[16];
@@ -897,6 +902,7 @@ static int storage_player_guarded(void) {
     return found > 0 && ok;
 }
 static int source_send(int mode) {
+    if (!fw_source_switchable()) return -1;
     {
         ui_route_forget("source change");
         bt_autoroute_reset();
@@ -939,6 +945,10 @@ static void storage_unknown(const char *why) {
     ui_toast("Storage state uncertain - reboot device");
 }
 int ui_set_source_mode(int mode) {
+    if (!fw_source_switchable()) {
+        ui_toast("Not on this firmware");
+        return -1;
+    }
     if (modes_output_busy()) {
         ui_toast("Switching output - try again");
         return -1;
@@ -1517,6 +1527,7 @@ int ui_is_playing(void) {
 /* Admission for an output-route switch (modes.c): NULL = go, else the toast reason. 0666 re-inits the output, so never
  * during a start-up, a book, another source, a BT route or the post-restart settle. */
 const char *ui_output_blocked(void) {
+    if (!fw_source_switchable()) return "Not on this firmware";
     if (!ui_local_playback_allowed()) return "SD card is not ready";
     if (ui_get_source_mode() != 0) return "Return to local playback first";
     if (g_route_mac[0]) return "Bluetooth output is active";
@@ -4427,6 +4438,8 @@ static void player_link_start(void) {
     if (pipe2(g_wake_pipe, O_NONBLOCK | O_CLOEXEC) != 0) {
         g_wake_pipe[0] = g_wake_pipe[1] = -1;
     }
+    ipc_set_a2_library(fw_a2_library());
+    ipc_set_local_guard(fw_needs_local_before_play());
     ipc_set_rx_notify(ui_loop_wake);   /* a player frame wakes a resting loop at once */
     if (ipc_start() != 0) {
         fprintf(stderr, "ipc not ready, retrying in background\n");

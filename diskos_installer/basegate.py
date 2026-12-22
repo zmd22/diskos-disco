@@ -34,6 +34,10 @@ CATALOGUE = {
             "main_kernel": (4423744, "1a9484efcb64c391b23910306e867cb628af07e059d0d1ccc13e85269e030ed2"),
             "recovery_kernel": (4051008, "9561ccb7ad1bd752eb421509847760a5a88d4ccb49c8a75eb6710b1e9aaf9113"),
             "recovery_rootfs": (16527360, "73b0f8e834d36c0fae9b23f8832df59195bd0f4252a42a1afe4dd15ce0898780")},
+    "273": {"id": "v273-r18", "name": "V2.73 (recovery 18)",
+            "main_kernel": (4423744, "74c021b70d2f13c15fb0b66f98fef0e26de49b179466fb448b0a21387a6c8153"),
+            "recovery_kernel": (4051008, "9561ccb7ad1bd752eb421509847760a5a88d4ccb49c8a75eb6710b1e9aaf9113"),
+            "recovery_rootfs": (16527360, "73b0f8e834d36c0fae9b23f8832df59195bd0f4252a42a1afe4dd15ce0898780")},
 }
 PARTS = ("main_kernel", "recovery_kernel", "recovery_rootfs")
 
