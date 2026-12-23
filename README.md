@@ -34,7 +34,7 @@
 > [!NOTE]
 > **Coming next: Disco on [discfw](https://github.com/olegantonyan/discfw).** A development preview already runs on this
 > open-source system instead of FiiO's firmware, and is planned to become Disco! 5. This page describes Disco 4.0.
-> [Why, and what changes](docs/SWITCH_TO_DISCFW.md)
+> [Why, and what changes](docs/SWITCH_TO_DISCFW.md) · [Progress](docs/DISCFW_PROGRESS.md)
 
 ## What you get
 

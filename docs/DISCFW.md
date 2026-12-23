@@ -1,14 +1,15 @@
 # Disco on discfw
 
-[README](../README.md) · [Why Disco is moving to discfw](SWITCH_TO_DISCFW.md)
+[README](../README.md) · [Why Disco is moving to discfw](SWITCH_TO_DISCFW.md) · [Progress](DISCFW_PROGRESS.md)
 
 [discfw](https://github.com/olegantonyan/discfw) is an open system for the Snowsky Disc: MPD plays the music, and BlueZ and
 BlueALSA do Bluetooth. It replaces FiiO's root filesystem and keeps FiiO's boot loader and kernel, V2.57 or V2.73. This build
 puts Disco on it, in place of discfw's own interface. It lives on the branch `dev-discfw`.
 
-**State: in use on a real Disc.** Confirmed there by build `e08e6e2` (23 December 2026): installing, playback, Wi-Fi, the update over
-Wi-Fi from GitHub, Music Assistant (Sendspin), and pairing Bluetooth headphones. Not confirmed there yet: which codec real headphones
-get and how it sounds, finding Music Assistant without typing its address, the Power button, battery life.
+**State: in use on a real Disc** (23 December 2026). Confirmed there: installing, playback, Wi-Fi, updates over Wi-Fi from GitHub, Music
+Assistant (Sendspin), and pairing Bluetooth headphones. The newest test version, `774c3c2`, has no result from a real Disc yet. Not
+confirmed either: which codec real headphones get and how it sounds, finding Music Assistant without typing its address, the Power
+button, battery life. [What was tested in which build](DISCFW_PROGRESS.md#where-it-stands)
 
 ## What is different from Disco on FiiO's firmware
 
@@ -21,6 +22,18 @@ get and how it sounds, finding Music Assistant without typing its address, the P
 - Music Assistant (Sendspin) works as a receiver, as before. discfw does not take over the Wi-Fi password: set up Wi-Fi first.
 - Updates come over Wi-Fi (below).
 - MPD's network port is closed. Settings > Connectivity > MPD Remote Control opens it for MPD apps, without a password.
+
+### New in Disco itself
+
+These came with the discfw test versions and aren't in Disco 4.0.
+
+- **Queue:** queued songs play right after the current one, then your album, playlist or shuffle goes on. **Play next** (hold a song, album,
+  artist, genre or folder) puts them at the front, **Add to queue** at the end. Up Next shows them, marked *Queued*.
+- **Menus** have the same options, names and order in every theme.
+- **Faster screens** in all themes, most of all Dunkel, Squash and Zune.
+- **Letter picker:** lighter, closer to the edge, and it glides with your finger.
+- **Dunkel's volume popup** floats over the cover. **Apps** have icons and one landing screen that follows the theme.
+- **Startup:** a short Disco! animation. Most screens are built after it, so opening one in the first seconds can take a moment longer.
 
 ## Install
 
@@ -67,6 +80,8 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 |---|---|
 | Player: Disco's player commands, translated to MPD | `ui/ipc_mpd.c` |
 | Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
+| Queue: kept in `ui/queue.c`, lined up behind the current song in MPD | `ui/ipc_mpd.c`, `ipc_queue_set` |
+| Startup: animation; which screens are built later | `ui/splash.c`; `ui/screenmgr.c`, `LATER[]` |
 | Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
 | Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
 | Finding Music Assistant (mDNS both ways, port search) | `ui/ss_net.h` |
@@ -82,7 +97,7 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 
 ## Tests
 
-- `ui/tests/ipc_mpd_test.py`: the player link against a real MPD 0.24.
+- `ui/tests/ipc_mpd_test.py`: the player link and the queue against a real MPD 0.24.
 - `ui/tests/discfw_bt_test.py`: the Bluetooth switch, pairing, codecs and reconnecting, against a stand-in for `discsys`.
 - `ui/tests/sendspin_connect_test.py`: finding the server, reconnecting and pairing, on a virtual network.
 - `ui/tests/sendspin_output_test.py`: Sendspin timing, output switching and hand-over, with a sound card that runs fast or slow.
@@ -90,4 +105,5 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 ## Known limits
 
 - MPD sometimes notices a skip, seek or pause late, up to 1.5 seconds with normal music. The bug is in MPD.
+- Time Zone "Automatic" does nothing. Choose the zone yourself.
 - The equalizer presets are Disco's own approximations of FiiO's.

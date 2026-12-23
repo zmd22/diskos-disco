@@ -15,4 +15,7 @@ Choose **Dark**, **Light** or **Auto** in **Settings › Display › Light / dar
 screensaver are in **Settings › Display › Zune settings**. Immersive is set up in **Settings › Display › Immersive**,
 as in every theme.
 
+**In the [discfw preview](../DISCFW.md)** the look is the same. Scrolling and screen changes are smoother, and quick repeated flicks no longer
+crash it.
+
 All settings: [Settings](../DISPLAY_SETTINGS.md).

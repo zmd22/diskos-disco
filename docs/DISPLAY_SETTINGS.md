@@ -13,6 +13,10 @@ don't apply are hidden, and options that need something else turned on first sta
 | **Battery & power** | Details, Idle power-off, Lock on timeout, Restart, Screen-off delay, Screensaver delay, Shut down, Sleep timer, Battery percentage, Charging limit. |
 | **Help** | How to, About, Interaction hints, Show hints again. |
 
+**On the [discfw preview](DISCFW.md)** Gain, Gapless, DSD output, Play through folders and Default UI are gone, and so are aptX and Quiet
+Wi-Fi for Bluetooth, which are built in there. Connectivity has **MPD Remote Control** (off by default): it lets MPD apps on your network
+control the player, without a password. Maintenance has **Update Disco**, over Wi-Fi, instead of Update from SD Card.
+
 ## Display
 
 - **Theme:** Dunkel (the default), Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
