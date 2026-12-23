@@ -2,6 +2,8 @@
 
 [README](../README.md) · [Windows](WINDOWS.md) · [Linux](LINUX.md)
 
+This page is about Disco 4 on FiiO's firmware. The discfw preview works differently: see [Disco on discfw](DISCFW.md).
+
 After the first install, new versions of Disco go on through the SD card: no reflashing, no cables. Each update is
 signed with your own keys, and the Disc checks the signature before it installs anything. The new version then
 starts on trial, and if it doesn't work out, the Disc goes back to the previous one by itself.

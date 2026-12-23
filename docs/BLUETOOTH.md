@@ -2,6 +2,8 @@
 
 [README](../README.md) · [Settings](DISPLAY_SETTINGS.md)
 
+This page is about Disco 4 on FiiO's firmware. The discfw preview works differently: see [Disco on discfw](DISCFW.md).
+
 > [!WARNING]
 > Codec selection, aptX, Quiet Wi-Fi and everything else on this page are experimental. They were tested on one Disc
 > with two pairs of headphones. Wired is the reliable choice.
