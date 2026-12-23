@@ -74,6 +74,8 @@ int  sys_reset_settings(void);           /* 0 ok, -1 nothing changed, -2 file ch
 void system_about_open(int v);
 void system_update_sd_open(int v);
 void system_check_update_open(int v);
+void system_discfw_update_open(int v); /* the discfw build: look for, download and install a new image over Wi-Fi */
+void system_discfw_update_show(void);  /* its progress, when an update is already being installed at startup */
 void system_ota_allow_changed(int v);  /* row hook: OFF with a staged update asks to discard it (switch stays ON until Discard) */
 void settings_row_values_refresh(void);  /* settings.c: re-read every visible row value */
 void system_reset_open(int v);

@@ -1342,8 +1342,13 @@ static const setting_t TABLE[] = {
       "Choose the startup UI. Hold Vol-Up during power-on to start the other UI.", NULL },
     { "Controls",   "Language",    ST_CHOICE, "language", 0, 0, 0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
       "Interface language. Song, artist and album names are always shown as they are tagged.", NULL },
+#ifdef DISKOS_DISCFW
+    { "Maintenance",   "Update Disco", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_discfw_update_open, 0,
+      "Look for a new version over Wi-Fi and install it. If it doesn't start, the Disc goes back to this one.", NULL },
+#else
     { "Maintenance",   "Update from SD Card", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
       "Install a signed update from SD /diskos-update, made by your signing script. Otherwise shows stock-update instructions.", NULL },
+#endif
     /* Disco: no online updates (Update diskOS / Automatic Updates are gone); updates come from the SD card or a flash */
     { "Maintenance",   "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Restart", apply_restart, 0,
       "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },

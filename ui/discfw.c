@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef DISCFW_DATA                /* the tests use their own folder */
@@ -33,6 +34,7 @@ static const char *const OWNED[] = {
     "set keys.play.long.on none", "set keys.play.long.off none",
     "set play.through_folders 0",
     "set play.crossfade 0",
+    "set ota.channel nightly",                                /* updates go by build time: what is newest in the channel is offered */
     "set power.saver.dim_s 0", "set power.saver.off_s 0", "set power.saver.idle_off_min 0", "set power.saver.wifi_idle_min 0",
     "set power.balanced.dim_s 0", "set power.balanced.off_s 0", "set power.balanced.idle_off_min 0", "set power.balanced.wifi_idle_min 0",
     "set power.performance.dim_s 0", "set power.performance.off_s 0",
@@ -44,6 +46,7 @@ static int g_fd = -1;
 static discfw_state_t g_st = { .volume_pct = -1, .mode = "player" };
 static char g_toast[160];
 static int g_keys[8], g_key_n;
+static time_t g_ota_asked;
 static void (*g_vol_cb)(int);
 
 int discfw_field(const char *line, const char *key, char *out, int cap) {
@@ -102,6 +105,12 @@ int discfw_take_toast(char *out, int cap) {
     pthread_mutex_unlock(&g_mu);
     return have;
 }
+int discfw_ota(const char *verb) {
+    pthread_mutex_lock(&g_mu);
+    g_ota_asked = time(NULL);
+    pthread_mutex_unlock(&g_mu);
+    return discfw_send("ota %s", verb);
+}
 int discfw_take_key(void) {
     pthread_mutex_lock(&g_mu);
     int k = g_key_n ? g_keys[0] : 0;
@@ -113,6 +122,18 @@ void discfw_on_volume(void (*cb)(int pct)) {
     g_vol_cb = cb;
 }
 
+static void ota_line(const char *line) {                   /* caller holds g_mu */
+    char v[16];
+    if (!discfw_field(line, "ota", g_st.ota.st, sizeof g_st.ota.st)) return;
+    discfw_field(line, "otalabel", g_st.ota.label, sizeof g_st.ota.label);
+    discfw_field(line, "otaerr", g_st.ota.err, sizeof g_st.ota.err);
+    discfw_field(line, "otaneed", g_st.ota.need, sizeof g_st.ota.need);
+    discfw_field(line, "otaphase", g_st.ota.phase, sizeof g_st.ota.phase);
+    g_st.ota.size = discfw_field(line, "otasize", v, sizeof v) ? atol(v) : 0;
+    g_st.ota.pct = discfw_field(line, "otapct", v, sizeof v) ? atoi(v) : 0;
+    g_st.ota.done = discfw_field(line, "otadone", v, sizeof v) ? atoi(v) : 0;
+    g_st.ota.blocks = discfw_field(line, "otablocks", v, sizeof v) ? atoi(v) : 0;
+}
 static void on_line(const char *line) {
     char tag[16] = "", v[160];
     sscanf(line, "%15s", tag);
@@ -140,9 +161,14 @@ static void on_line(const char *line) {
         if (discfw_field(line, "out", v, sizeof v)) snprintf(g_st.out, sizeof g_st.out, "%.7s", v);
     }
     if (is_state && discfw_field(line, "mode", v, sizeof v)) snprintf(g_st.mode, sizeof g_st.mode, "%.15s", v);
+    if (is_state || !strcmp(tag, "!ota")) ota_line(line);
     if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
     if (!strcmp(tag, "!toast")) discfw_field(line, "text", g_toast, sizeof g_toast);
-    if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) fprintf(stderr, "discsys: %s\n", v);
+    if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) {
+        fprintf(stderr, "discsys: %s\n", v);
+        if (g_ota_asked && time(NULL) - g_ota_asked < 3) snprintf(g_toast, sizeof g_toast, "%s", v);
+        g_ota_asked = 0;
+    }
     pthread_mutex_unlock(&g_mu);
     if (vol >= 0 && g_vol_cb) g_vol_cb(vol);
     ui_loop_wake();

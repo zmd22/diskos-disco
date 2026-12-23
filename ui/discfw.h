@@ -16,6 +16,15 @@ typedef struct {
     char mode[16];             /* "player", "storage", "usbdac", "btrx", "airplay", "rtp" */
     char out[8];               /* "dac", "bt", "usb" */
     int shutting_down;
+    struct {                   /* update over Wi-Fi, as discsys reports it */
+        char st[12];           /* "off", "idle", "checking", "current", "available", "downloading", "verifying", "ready", "installing", "error" */
+        char label[64];        /* the offered version */
+        char err[12];          /* why it failed */
+        char need[8];          /* MB missing when it doesn't fit */
+        char phase[12];        /* while installing: "start", "test", "write", ... */
+        long size;
+        int pct, done, blocks;
+    } ota;
 } discfw_state_t;
 enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
 
@@ -33,6 +42,7 @@ int  discfw_set(const char *key, int value);           /* change a discfw settin
 void discfw_get_state(discfw_state_t *out);
 int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a message for the user */
 void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
+int  discfw_ota(const char *verb);                     /* "check", "install" or "cancel"; a refusal comes back as a toast */
 int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
 void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
 int  discfw_field(const char *line, const char *key, char *out, int cap);       /* key=value with %XX decoding; 1 = found */
@@ -53,6 +63,10 @@ static inline int discfw_set(const char *key, int value) {
 }
 static inline void discfw_get_state(discfw_state_t *out) {
     *out = (discfw_state_t){ .volume_pct = -1, .mode = "player" };
+}
+static inline int discfw_ota(const char *verb) {
+    (void)verb;
+    return -1;
 }
 static inline int discfw_take_key(void) {
     return 0;

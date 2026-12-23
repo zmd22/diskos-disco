@@ -4493,6 +4493,30 @@ static void discfw_tz_load(void) {
     }
     fclose(f);
 }
+/* An update is kept only if the new version proves it runs: discfw's updater waits for the first picture and then checks
+ * that this file stays fresh (discfw/overlay/usr/libexec/discfw/ota). */
+static void discfw_alive(void) {
+    static uint32_t last;
+    static int first = 1;
+    if (!first && lv_tick_elaps(last) < 2000) return;
+    last = lv_tick_get();
+    char up[32] = "0";
+    FILE *f = fopen("/proc/uptime", "r");
+    if (f) {
+        if (!fgets(up, sizeof up, f)) up[0] = 0;
+        fclose(f);
+    }
+    up[strcspn(up, ". \n")] = 0;
+    if ((f = fopen("/run/disco.alive.new", "w"))) {
+        int ok = fprintf(f, "%s\n", up) > 0;
+        if (fclose(f) == 0 && ok) rename("/run/disco.alive.new", "/run/disco.alive");
+    }
+    if (first && (f = fopen("/run/boot.log", "a"))) {
+        fprintf(f, "discui first-frame %s\n", up);
+        fclose(f);
+    }
+    first = 0;
+}
 /* What discsys has to say: its messages, its working mode, and that the Disc is going down. */
 static void discfw_tick(void) {
     static char shown[16] = "player";
@@ -4500,9 +4524,17 @@ static void discfw_tick(void) {
     char toast[160];
     discfw_state_t d;
     discfw_get_state(&d);
+    discfw_alive();
     if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
     for (int k; (k = discfw_take_key());)
         ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
+#ifdef DISKOS_DISCFW
+    static int installing;
+    if (!installing && !strcmp(d.ota.st, "installing")) {    /* this start is the trial of a new version: say what is going on */
+        installing = 1;
+        system_discfw_update_show();
+    }
+#endif
     if (strcmp(shown, d.mode)) {
         snprintf(shown, sizeof shown, "%s", d.mode);
         g_source_mode = !strcmp(d.mode, "usbdac") ? 1 : !strcmp(d.mode, "btrx") ? 2 : !strcmp(d.mode, "storage") ? 3 :
@@ -4548,6 +4580,7 @@ int main(int argc, char **argv) {
      * but no real UI => we reached main() and died during init. Never ship. */
     system("/bin/sh /etc/diag_fb.sh magenta");
 #endif
+    if (ON_DISCFW) setenv("PATH", "/opt/diskos/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);   /* our wget comes before BusyBox's */
     if (!ON_DISCFW) {                         /* there inittab starts us, by any name, and there is no stock interface */
         argv0_normalize(argc, argv);
         boot_select_consume();
