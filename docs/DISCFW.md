@@ -1,5 +1,7 @@
 # Disco on discfw
 
+[README](../README.md) · [Why Disco is moving to discfw](SWITCH_TO_DISCFW.md)
+
 [discfw](https://github.com/olegantonyan/discfw) is an open system for the Snowsky Disc: MPD plays the music, and BlueZ and
 BlueALSA do Bluetooth. It replaces FiiO's root filesystem and keeps FiiO's boot loader and kernel, V2.57 or V2.73. This build
 puts Disco on it, in place of discfw's own interface. It lives on the branch `dev-discfw`.

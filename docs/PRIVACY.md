@@ -1,5 +1,8 @@
 # Privacy and network use
 
+This page is about Disco 4 on FiiO's firmware. What differs on the discfw preview:
+[On your network](SWITCH_TO_DISCFW.md#on-your-network).
+
 Everything the installer and the on-device UI (`mq_ui`) send over the network. Based on the GPL source in
 [`ui/`](../ui/) and observed behaviour; a good-faith summary, not a guarantee.
 

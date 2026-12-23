@@ -31,6 +31,11 @@
 > Disco is a hobby project, provided as-is with no warranty. An interrupted flash can brick the Disc, so back up your
 > music and keep the stock backup the installer makes. Not affiliated with FiiO, Snowsky or Ingenic.
 
+> [!NOTE]
+> **Coming next: Disco on [discfw](https://github.com/olegantonyan/discfw).** A development preview already runs on this
+> open-source system instead of FiiO's firmware, and is planned to become Disco! 5. This page describes Disco 4.0.
+> [Why, and what changes](docs/SWITCH_TO_DISCFW.md)
+
 ## What you get
 
 - **Dunkel, the new default theme:** modern, efficient design. Near-black, clean type, one accent colour from the
@@ -135,6 +140,9 @@ goes back to the previous version by itself. Details and troubleshooting: [Updat
   theme Disco's is built on.
 - **[b0hemia](https://github.com/b0hemia/diskos)** for diskOS: the reverse engineering, installer, boot and recovery
   chain, signed updates and the base UI. [Support b0hemia on Ko-fi](https://ko-fi.com/b0hemia).
+- **[Oleg Antonyan](https://github.com/olegantonyan)** and contributors for
+  **[discfw](https://github.com/olegantonyan/discfw)**, the open-source system the
+  [next Disco](docs/SWITCH_TO_DISCFW.md#thanks) is built on.
 - **diskOS and Disco contributors** for reports, testing and patches, and
   **[ingvarr777](https://github.com/ingvarr777)** for Ogg Opus support.
 - **[LVGL](https://lvgl.io)**, SQLite, jsmn, musl, Inter, Montserrat, Font Awesome and everything in

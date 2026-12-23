@@ -2,6 +2,8 @@
 
 [README](../README.md) · [How-to](HOWTO.md) · [SD updates](UPDATING.md)
 
+This page is about Disco 4 on FiiO's firmware. The discfw preview works differently: see [Disco on discfw](DISCFW.md).
+
 What stays and what goes when you install, update, switch interfaces or go back to stock.
 
 ## Quick answers

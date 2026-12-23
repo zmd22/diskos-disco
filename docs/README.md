@@ -1,6 +1,13 @@
 # Disco documentation
 
-These docs describe Disco 4.0.
+These docs describe Disco 4.0, except the two pages about the discfw preview.
+
+## The next Disco (development preview)
+
+| | |
+|---|---|
+| [Why Disco is moving to discfw](SWITCH_TO_DISCFW.md) | The reasons, what you lose and gain, moving from Disco 4, and thanks. |
+| [Disco on discfw](DISCFW.md) | Installing, updating, going back, building, and how it fits together. |
 
 ## Using Disco
 

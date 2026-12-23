@@ -231,3 +231,14 @@ libfreeaptx stays a separate shared library next to `bluealsa` (found through RP
 with a modified build. Both license texts are also written to the Disc next to the files. The Disc's own libraries
 (GLib, BlueZ, SBC, fdk-aac, LDAC, ALSA) are used where they are and are not distributed. aptX is a trademark of
 Qualcomm; this is an independent open-source implementation, unaffiliated with Qualcomm.
+
+## discfw
+
+The development images of Disco on discfw (`discfw-disco-*.squashfs`, pre-release `discfw-dev`) are made from the released root
+filesystem of **discfw 1.0.2** by Oleg Antonyan and contributors, licensed under **GPL-3.0-or-later**
+(`licenses/GPL-3.0.txt`): https://github.com/olegantonyan/discfw, tag `1.0.2`. The packages in it (MPD, BlueZ, BlueALSA, BusyBox
+and others) keep their own licences; `make br-legal-info` in discfw's source lists them.
+
+Disco's changes to that filesystem are `discfw/rootfs.patch` and `discfw/overlay/`, and `discfw/build-image.sh` makes the image.
+Disco's interface replaces discfw's own. The images contain none of FiiO's files: discfw reads those from the Disc's own recovery
+partition. discfw's flasher is a separate program and is not distributed here.
