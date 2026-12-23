@@ -62,7 +62,7 @@ All built on 23 December 2026 (times in UTC). "Online" means it was published in
 | `1ed34e5` | 04:08 | yes | Faster Squash, no black gap at startup, MPD Remote Control. |
 | `0674e0b` | 04:53 | yes | Faster Zune and a crash fix, new letter picker, Dunkel's floating volume popup. |
 | `774c3c2` | 05:34 | yes | Queue rework and Play next, livelier and shorter startup. |
-| `ddf6317` | 12:41 | being published | Much less memory for large libraries, Sendspin in Working mode, smooth scrolling in all themes, faster covers. |
+| `ddf6317` | 12:41 | yes | Much less memory for large libraries, Sendspin in Working mode, smooth scrolling in all themes, faster covers. |
 
 If `774c3c2` crashes or shows an empty screen in the first seconds after a start, suspect the later building of screens
 (`1c65d14`) first. `0674e0b` is the one to go back to.
