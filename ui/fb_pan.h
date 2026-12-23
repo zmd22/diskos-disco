@@ -5,6 +5,9 @@
 #include "lvgl/lvgl.h"
 /* Custom triple-buffered framebuffer pan display driver for /dev/fb0 (XRGB8888, 360x360, vyres=1080). */
 lv_display_t *fbpan_create(const char *dev);
+/* Call before fbpan_create: what is on the panel (discfw's boot picture) stays until the first frame, instead of black.
+ * That frame must cover the whole screen. */
+void fbpan_keep_picture(void);
 /* Screen rotation (stock values 0..3, controls.c): fbpan_set_rotation turns the picture now and re-aims the touch bound
  * with fbpan_bind_touch (the evdev pointer; call it right after lv_evdev_create). */
 void fbpan_set_rotation(int v);

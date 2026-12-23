@@ -219,6 +219,10 @@ void fbpan_set_rotation(int v) {
     }
 }
 
+static int g_keep;
+void fbpan_keep_picture(void) {
+    g_keep = 1;
+}
 lv_display_t *fbpan_create(const char *dev) {
     fbpan_t *f = calloc(1, sizeof(*f));
     if (!f) {
@@ -258,7 +262,9 @@ lv_display_t *fbpan_create(const char *dev) {
      * own relaunch) the fb still holds the stock boot splash; partial rendering only touches
      * widget-dirty areas, so background regions would show the stale splash until a full redraw.
      * Starting black means any not-yet-rendered pixel is black, not leftover splash. */
-    memset(f->map, 0, f->finfo.smem_len);
+    size_t kept = g_keep && f->vinfo.yoffset == 0 && f->vinfo.xoffset == 0 ? f->frame_bytes : 0;   /* page 0 is the one showing */
+    if (kept > f->finfo.smem_len) kept = f->finfo.smem_len;
+    memset(f->map + kept, 0, f->finfo.smem_len - kept);
     controls_boot_rotation();                       /* the player's stored Screen rotation, from the first frame */
     fprintf(stderr, "fbpan: %ux%u bpp=%u frame=%zu pages=%d (rot=%d, PARTIAL)\n",
             f->vinfo.xres, f->vinfo.yres, f->vinfo.bits_per_pixel, f->frame_bytes, f->npages, ctl_rot_get());

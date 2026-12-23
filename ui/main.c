@@ -4607,6 +4607,7 @@ int main(int argc, char **argv) {
     /* coldplug_start() runs from sd_features_gate_cb, after the launcher publishes its verdict */
     rng_seed();
     lv_init();
+    if (ON_DISCFW && !getenv("DISKOS_THEME_RELOAD")) fbpan_keep_picture();   /* its boot picture, until splash_early / splash_cover */
     if (!framebuffer_open()) {
         fprintf(stderr, "fbpan failed (gave up)\n");
         return 1;
@@ -4619,6 +4620,7 @@ int main(int argc, char **argv) {
     theme_init();   /* the palette for this run: before any screen is built */
     swipe_thresh_load();
     settings_apply_startup();   /* restore saved brightness */
+    if (!getenv("DISKOS_THEME_RELOAD")) splash_early();   /* the slow part comes now: the name is up meanwhile */
     wifi_init_intent();         /* seed wifi_on intent from stock WIFI_STATUS (first run only) */
     fprintf(stderr, "step:screens_init\n");
     fflush(stderr);

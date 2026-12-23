@@ -4,7 +4,7 @@
  *
  * "Disco!" (Monoton, the "!" in the accent colour) stands on black for a moment with a few sparkles on it. It then
  * spins and flies at the viewer; at speed its strokes smear into the grooves of a disc, and the disc's hole grows until
- * only Home (Disco's Music screen) is left. 1.9 s, once per boot, on lv_layer_top; it swallows taps and deletes itself.
+ * only Home (Disco's Music screen) is left. The name is up from the moment the theme is known. 1.9 s, once per boot, on lv_layer_top; it swallows taps and deletes itself.
  * Zune and Graphite have their own splashes, at the end of this file.
  *
  * Cost on the GPU-less renderer: one opaque 360 px picture per frame, filled here. The word is kept unrolled (1024
@@ -26,6 +26,7 @@
 #define SP_MS   1900            /* the whole splash */
 #define SP_LIST_MS 2600         /* Zune and Graphite */
 #define T_SNAP  880             /* Home is drawn into its picture (the name is standing still) */
+#define T_STILL 200             /* where it starts when the name has been up since splash_early: just before the sparkles */
 #define T_SPIN  960             /* the name starts to turn */
 #define T_OPEN  1330            /* the hole starts to open */
 #define NANG    1024            /* the unrolled word: angles, radii */
@@ -43,6 +44,7 @@ static struct {
     lv_obj_t *root, *img;
     lv_obj_t *under;            /* the screen hidden meanwhile */
     lv_draw_buf_t *home;        /* its picture */
+    int early;                  /* splash_early put the name up: no fade-in */
     int frames;
     uint32_t t0;
 } g_sp;
@@ -255,7 +257,7 @@ static void splash_frame(int ms) {
         uint8_t len, col;
     } spark[] = { { 78, 154, 210, 17, 0 }, { 262, 146, 330, 12, 4 }, { 172, 210, 430, 14, 0 }, { 118, 205, 540, 10, 1 },
                   { 228, 160, 600, 20, 0 }, { 150, 150, 690, 11, 5 }, { 286, 204, 740, 15, 0 }, { 60, 196, 800, 12, 2 }, { 200, 143, 850, 13, 0 } };
-    if (ms < T_SPIN) still_draw(smooth(seg(ms, 0, 320)));
+    if (ms < T_SPIN) still_draw(g_sp.early ? 1 : smooth(seg(ms, 0, 320)));
     else {
         float u = seg(ms, T_SPIN, SP_MS), turn = 2.6f * u * u;       /* turns so far; speeding up all the way */
         float speed = 5.2f * u / (SP_MS - T_SPIN);                  /* turns per ms */
@@ -367,6 +369,7 @@ static int build(void) {
 /* A plain cover in the splash's colour, put up before the first frame is drawn: Home is built and painted during
  * startup, well before the splash can start (the loop isn't running yet), and showed for a moment without it. */
 void splash_cover(void) {
+    if (g_sp.root) lv_obj_move_foreground(g_sp.root);       /* over what was built since splash_early */
     if (g_cover || g_sp.root) return;
     g_cover = plain(lv_layer_top());
     kit_bare(g_cover);          /* or a theme makes it a dialog's see-through scrim, and Home shows through */
@@ -381,12 +384,25 @@ static void cover_off(void) {
         g_cover = NULL;
     }
 }
+/* Building the screens and connecting to the player takes a while, and showed as a black gap before the animation. */
+void splash_early(void) {
+    if (g_sp.root || th_zune() || th_classic()) return;     /* those two keep the boot picture until splash_cover */
+    if (!build()) {
+        splash_free();
+        return;
+    }                           /* no memory: a cover and another try later */
+    g_sp.early = 1;
+    g_sp.t0 = lv_tick_get();
+    splash_frame(0);
+    lv_refr_now(NULL);
+}
 void splash_start(void) {
-    if (g_sp.root) {
+    if (g_sp.root && !g_sp.early) {
         cover_off();
         return;
     }                           /* one splash at a time */
-    if (!build()) {
+    if (g_sp.early) fprintf(stderr, "splash: the name stood for %u ms while Disco loaded\n", (unsigned)lv_tick_elaps(g_sp.t0));
+    else if (!build()) {
         splash_free();
         cover_off();
         return;
@@ -394,13 +410,14 @@ void splash_start(void) {
     cover_off();                                                    /* the splash's own black takes over from here */
     g_sp.t0 = lv_tick_get();
     lv_display_add_event_cb(lv_display_get_default(), splash_drawn_cb, LV_EVENT_RENDER_READY, NULL);
-    splash_frame(0);
+    int from = g_sp.early ? T_STILL : 0;
+    splash_frame(from);
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, g_sp.root);
     int len = g_w ? SP_MS : SP_LIST_MS;
-    lv_anim_set_values(&a, 0, len);
-    lv_anim_set_duration(&a, len);
+    lv_anim_set_values(&a, from, len);
+    lv_anim_set_duration(&a, (uint32_t)(len - from));
     lv_anim_set_exec_cb(&a, splash_anim_cb);
     lv_anim_set_completed_cb(&a, splash_done);
     lv_anim_start(&a);
