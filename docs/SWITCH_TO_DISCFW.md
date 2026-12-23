@@ -147,9 +147,9 @@ This is what changes from [Privacy and network use](PRIVACY.md):
 - FiiO's player no longer runs, and neither do its update check, time zone lookup, DLNA, AirPlay, Roon and QPlay.
 - **Update Disco** asks GitHub for the newest build when you open it.
 - The clock is set from `pool.ntp.org`.
-- **The player can be reached from your home network.** discfw lets any MPD client on the same network control playback, on
-  port 6600 and without a password, and Disco doesn't change that yet. SSH runs too, but only accepts a password while Debug Mode
-  is on; otherwise it needs a key you put on the Disc. Use the preview on networks you trust.
+- **MPD apps can control the player over your network only if you allow it:** Settings › Connectivity › MPD Remote Control, off by
+  default. When it is on, anyone on the same network can control playback on port 6600, without a password.
+- SSH runs, but only accepts a password while Debug Mode is on; otherwise it needs a key you put on the Disc.
 
 ## Where it stands
 

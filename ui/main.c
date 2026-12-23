@@ -4613,6 +4613,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     cfg_load();
+    discfw_mpd_net(cfg_get_int(DISCFW_CFG_MPD_NET, 0));    /* before the link to discsys starts */
     if (!ON_DISCFW) {
         char *a[] = { "hwclock", "-s", NULL };
         run_bounded(a, 6000);
