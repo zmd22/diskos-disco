@@ -1,4 +1,5 @@
 #include "dunkel.h"
+#include "../discfw.h"
 #include "../zune_dial.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Render actual LVGL screens without starting diskOS's hardware main loop. */
@@ -4992,12 +4993,17 @@ int main(int argc, char **argv) {
             setlist_open("Audio");
             nav_wait(60);
             root = screen_get_root(SCR_SETLIST);
-            lv_obj_t *dsd = find_text(root, th_zune() ? "dsd output" : "DSD Output");
-            assert(dsd);
-            assert(find_text(root, th_zune() ? "player-managed" : "Player-managed"));
-            int before = send_count;
-            lv_obj_send_event(lv_obj_get_parent(dsd), LV_EVENT_CLICKED, NULL);
-            assert(screen_current() == SCR_SETLIST && send_count == before);
+            if (ON_DISCFW) {                                       /* FiiO-only rows are gone there */
+                static const char *const GONE[] = {"DSD Output", "dsd output", "Gain", "gain", "Gapless", "gapless"};
+                for (size_t i = 0; i < sizeof GONE/sizeof *GONE; i++) assert(!find_text(root, GONE[i]));
+            } else {
+                lv_obj_t *dsd = find_text(root, th_zune() ? "dsd output" : "DSD Output");
+                assert(dsd);
+                assert(find_text(root, th_zune() ? "player-managed" : "Player-managed"));
+                int before = send_count;
+                lv_obj_send_event(lv_obj_get_parent(dsd), LV_EVENT_CLICKED, NULL);
+                assert(screen_current() == SCR_SETLIST && send_count == before);
+            }
             setlist_open("Network");
             nav_wait(40);
             assert(find_heading(screen_get_root(SCR_SETLIST), th_zune() ? "connectivity" : "Connectivity"));

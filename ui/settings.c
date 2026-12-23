@@ -319,6 +319,10 @@ static void apply_auto_time(int v) {
         lv_async_call(detail_refresh_async, NULL);
         return;
     }
+    if (ON_DISCFW) {                                       /* discfw does the syncing, straight away */
+        discfw_set("time.ntp", v);
+        return;
+    }
     ui_toast("Applies after the next restart");        /* the player reads it only when it starts (see musicdb.c) */
 }
 /* Artists grouping (stock "Artist / Album Artist", ARTIST_CLASS_TYPE via 0648): the player owns the value (mirrored
@@ -896,7 +900,7 @@ static void apply_restart(int v) {
         const char *n = g_restart_note;
         g_restart_note = NULL;
         char b[160];
-        snprintf(b, sizeof b, "%s", n ? n : "boots your default ui. hold vol-up at power-on for the other one.");
+        snprintf(b, sizeof b, "%s", n ? n : ON_DISCFW ? "the music stops while the disc restarts." : "boots your default ui. hold vol-up at power-on for the other one.");
         if (n) for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         zune_confirm("restart now?", b, "cancel", "restart", boot_confirm_go);
         return;
@@ -925,7 +929,7 @@ static void apply_restart(int v) {
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 22);
     lv_obj_t *s = lv_label_create(card);
-    lv_label_set_text(s, g_restart_note ? g_restart_note : "Boots your default UI. Hold Vol-Up at power-on for the other one.");
+    lv_label_set_text(s, g_restart_note ? g_restart_note : ON_DISCFW ? "The music stops while the Disc restarts." : "Boots your default UI. Hold Vol-Up at power-on for the other one.");
     g_restart_note = NULL;
     lv_label_set_long_mode(s, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(s, 236);
@@ -1121,7 +1125,7 @@ static const setting_t TABLE[] = {
     { "Playback", "Resume Playback", ST_CYCLER, "memory_play", 0, 0, 0, OPT_MEMORY, 3, NULL, apply_memory, 0,
       "On startup: Off starts fresh; Position resumes the spot; Song resumes the track.", NULL },
     { "Playback", "Artists",     ST_CYCLER, "artist_class", 0, 0, 0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
-      "Group Artists by song artist or album artist, matching the stock player.", NULL },
+      "Group Artists by song artist or album artist.", NULL },
     { "Playback", "SongSphere", ST_TOGGLE, "songsphere", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Assign moods to albums, artists or songs. Off hides SongSphere and Mood actions.", NULL },
     { "Playback", "Play Through Folders", ST_TOGGLE, "folder_jump", 0, 1, 1, NULL, 0, NULL, apply_folder_jump, 0,
@@ -1313,9 +1317,9 @@ static const setting_t TABLE[] = {
     { "System", "Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_library, 0,
       "Rescan the library and import playlists from the card.", NULL },
     { "System", "Controls", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_controls, 0,
-      "Volume keys, the interface the Disc starts in, and the language.", NULL },
+      ON_DISCFW ? "What the volume keys do." : "Volume keys, the interface the Disc starts in, and the language.", NULL },
     { "System", "Maintenance", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_maintenance, 0,
-      "Update from the SD card, restart, reset settings and debug tools.", NULL },
+      ON_DISCFW ? "Update over Wi-Fi, reset settings and debug tools." : "Update from the SD card, restart, reset settings and debug tools.", NULL },
     { "Help", "How to", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_howto, 0,
       "Gestures, navigation and useful shortcuts for the current theme.", NULL },
     { "Help", "First-use hints", ST_CYCLER, "disco_hints", 0, 0, 0, OPT_HINTS, 3, NULL, apply_hints, 0,
@@ -1335,11 +1339,11 @@ static const setting_t TABLE[] = {
     { "Battery & power",   "Shut down player", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
       "Switch the player off.", NULL },
     { "Date & Time",   "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
-      "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
+      ON_DISCFW ? "Set the clock from the internet when Wi-Fi is connected." : "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
     { "Date & Time",   "Set Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
       "Set the clock by hand. With Automatic Time on, Wi-Fi may correct it later.", NULL },
     { "Date & Time",   "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
-      "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
+      ON_DISCFW ? "Choose the zone the Disc is in. Automatic leaves it as it is." : "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
     { "Library",   "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Scan", apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
     { "Library",   "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Import", apply_import_m3u, 0,
@@ -1359,7 +1363,7 @@ static const setting_t TABLE[] = {
 #endif
     /* Disco: no online updates (Update diskOS / Automatic Updates are gone); updates come from the SD card or a flash */
     { "Maintenance",   "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Restart", apply_restart, 0,
-      "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
+      ON_DISCFW ? "Restart the device." : "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
     { "Maintenance",   "Reset diskOS Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", system_reset_open, 0,
       "Reset UI appearance/behaviour. Keep music, Wi-Fi, Bluetooth, Last.fm, EQ and audio settings.", NULL },
     { "Maintenance",   "Debug Mode",  ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
@@ -1367,11 +1371,11 @@ static const setting_t TABLE[] = {
     { "About",   "About",       ST_READONLY, NULL, 0, 0, 0, NULL, 0, "diskOS beta", NULL, 0,
       "diskOS - a custom music player UI.", NULL },
     { "About",   "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
-      "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
+      ON_DISCFW ? "Model, Disco build, MAC addresses, storage and battery." : "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
     { "About",   "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
       "Battery/board temperature from the fuel gauge (this SoC exposes no core sensor).", NULL },
     { "Volume Keys", "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
-      "Single volume-key press: volume or track change. Saved by the stock player.", NULL },
+      "Single volume-key press: volume or track change.", NULL },
     { "Volume Keys", "Double Press", ST_CYCLER, "key_double", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_double, CTL_ACT_VOLUME,
       "What the volume keys do on a double press: adjust the volume or switch track.", NULL },
     { "Volume Keys", "Long Press", ST_CYCLER, "key_long", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_long, CTL_ACT_VOLUME,
@@ -2036,7 +2040,7 @@ static void zlower(char *o, size_t n, const char *s) {
 }
 /* Descriptions follow GROUPS; category names/order come from that shared root. */
 static const char *const GROUP_DESCRIPTIONS[] = {
-    "play mode, equalizer, library seek", "balance, DSD, gain, filter",
+    "play mode, equalizer, library seek", ON_DISCFW ? "balance, filter, volume, modes" : "balance, DSD, gain, filter",
     "appearance, music screen, navigation", "bluetooth, sendspin, wi-fi",
     "controls, date, library, maintenance", "battery, idle shutdown, sleep timer",
     "how to use disco, hints"
@@ -2972,16 +2976,19 @@ static void howto_body(lv_obj_t *root) {
         const char *imm = circ ? (vol ? "Full-screen artwork: turn it for volume; swipe from the edge to return." : "Full-screen artwork: turn it to seek; swipe from the edge to return.") : "Tap full-screen artwork for playback controls; swipe from the left edge to return.";
         snprintf(seek, sizeof seek, "%s %s The track menu closes from its middle.", th_null() ? "Tap or drag progress to seek; hold for a big time preview, let go to jump." : "Tap / drag progress to seek; hold for a big time preview, let go to jump.", imm);
     }
-    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, "Hold Volume Up at power-on: the other interface, once. Always: Controls > Default UI. Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Navigation > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
+    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, ON_DISCFW ? "Battery: hold the line under the bar to reset totals." : "Hold Volume Up at power-on: the other interface, once. Always: Controls > Default UI. Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Navigation > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
     _Static_assert(sizeof titles/sizeof *titles == sizeof bodies/sizeof *bodies, "one body per how-to page");
+    if (th_classic()) bodies[1] = "Home is the main menu: scroll the list and tap a row. Shortcuts has your shortcuts and all apps.";
+    if (apps_menu_entry()) bodies[1] = "Swipe left on Home for Shortcuts, then tap Menu: Library, Queue, Search, Settings and the rest, on two pages.";
+    if (ON_DISCFW) titles[9] = "Battery";
     if (th_zune()) {
-        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Music screen > Zune.";
+        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Zune settings > Navigation.";
     }
     if (th_simple()) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = nav;
+        bodies[1] = th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }

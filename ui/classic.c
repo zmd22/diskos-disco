@@ -263,17 +263,26 @@ static void go_apps(void) {
 static void go_settings(void) {
     screen_show(SCR_SETTINGS);
 }
+static void go_ma(void) {
+    screen_show(SCR_MA);
+}
+static void go_weather(void) {
+    weather_app_open();
+}
+/* The main menu's entries, names and order are the same in every theme (docs/SETTINGS_TEMPLATE.md). */
 static const citem_t ITEMS[] = {
-    { "Music",         "home.classic.music",      go_music,    1 },
     { "Now Playing",   "home.classic.nowplaying", go_np,       1 },
-    { "Shuffle Songs", "home.classic.shuffle",    go_shuffle,  0 },
-    { "Search",        "home.classic.search",     go_search,   1 },
+    { "Library",       "home.classic.music",      go_music,    1 },
     { "Queue",         "home.classic.queue",      go_queue,    1 },
+    { "Search",        "home.classic.search",     go_search,   1 },
+    { "Shuffle Songs", "home.classic.shuffle",    go_shuffle,  0 },
     { "Equalizer",     "home.classic.eq",         go_eq,       1 },
     { "Modes",         "home.classic.modes",      go_modes,    1 },
-    { "Apps",          "home.classic.apps",       go_apps,     1 },
+    { "Sendspin",      "home.classic.sendspin",   go_ma,       1 },
     { "Bluetooth",     "home.classic.bt",         go_bt,       1 },
     { "Wi-Fi",         "home.classic.wifi",       go_wifi,     1 },
+    { "Weather",       "home.classic.weather",    go_weather,  1 },
+    { "Shortcuts",     "home.classic.apps",       go_apps,     1 },
     { "Settings",      "home.classic.settings",   go_settings, 1 },
 };
 #define CN ((int)(sizeof ITEMS / sizeof ITEMS[0]))
