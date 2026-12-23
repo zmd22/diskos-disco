@@ -22,11 +22,10 @@
 #ifndef LEGACY_SWIPE
 #define LEGACY_SWIPE "/usr/data/swipe_thresh"   /* pre-config single-value file */
 #endif
-/* Headroom for every key the app can persist: 10 EQ slots x 11 keys (eqN_b0..b9 + eqN_master)
- * = 110, plus the legacy flat eq_* keys (migrated once), plus ~30 general settings. 64 was far
- * too small - once g_cfg filled, put() silently dropped new keys AND rewrite() flushed only the
- * first 64 entries back to diskos.conf, permanently deleting the rest. */
-#define CFG_MAX      512   /* 256 filled up on a well-used Disc (EQ slots, Disco options, MA, recents): new keys were refused */
+/* Room for every key the app can persist. Each theme built on Dunkel keeps its own settings, menu and seen hints (about 40
+ * keys), the ten EQ slots take over 200. When the store is full new keys are refused ("Couldn't save settings"): 256 and
+ * then 512 filled up on a Disc that has tried every theme. Unused entries cost no memory, their pages are never touched. */
+#define CFG_MAX      2048
 #define KLEN         28
 #define VLEN         48
 
@@ -64,7 +63,14 @@ static cfg_entry_t *find(const char *key) {
  * (atomic on POSIX), then fsync the directory. A power cut can no longer leave a
  * truncated/half-written diskos.conf - you keep either the old file or the new one.
  * Returns 0 on success, -1 on any failure (and sets the sticky save-error flag). */
+static int save_file(void);
 static int rewrite(void) {
+    errno = 0;
+    int bad = save_file();
+    if (bad) fprintf(stderr, "config: not saved, %s\n", g_load_failed ? "the file could not be read at the start" : strerror(errno));
+    return bad;
+}
+static int save_file(void) {
     if (g_load_failed) {
         g_save_err = 1;
         return -1;
@@ -118,6 +124,7 @@ int cfg_take_save_error(void) {
  * only when it actually changes a stored value. */
 static int put(const char *key, const char *val) {
     if (strlen(key) >= KLEN || strlen(val) >= VLEN) {
+        fprintf(stderr, "config: %s refused, too long\n", key);
         if (g_txn) g_txn_err = 1;
         return -1;
     }  /* too long -> reject, no mutation */
@@ -125,6 +132,7 @@ static int put(const char *key, const char *val) {
     int isnew = 0;
     if (!e) {
         if (g_n >= CFG_MAX) {
+            fprintf(stderr, "config: %s refused, all %d entries are taken\n", key, CFG_MAX);
             if (g_txn) g_txn_err = 1;
             return -1;
         }   /* store full -> reject */

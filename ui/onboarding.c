@@ -36,6 +36,7 @@ const char *onboarding_gesture_text(int id) {
     }
     if (th_blink()) {
         if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
+        if (id == HINT_BRIGHTNESS) return "Drag the line under the teeth for brightness.";
         if (id == HINT_MUSIC_GESTURES) return "Tap the mouth to play or pause. Tap the right eye for the next song, the left one for the previous.";
         if (id == HINT_SEEK) return "Drag the tongue to move in the song.";
         if (id == HINT_CLOCK) return "Tap the clock for the weather.";
