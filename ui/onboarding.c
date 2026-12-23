@@ -149,14 +149,16 @@ static void offer(lv_timer_t *t) {
         else if (th_null() && eligible(HINT_HANDLE)) id = HINT_HANDLE;
     }
     else if (id < 0 && (current == SCR_HOME || current == SCR_LIBRARY)) {
-        if (eligible(HINT_MENU)) id = HINT_MENU;
+        track_state_t st;
+        ipc_get_state(&st);
+        /* Blink has no play button: how to pause comes before everything else */
+        if (current == SCR_HOME && th_blink() && st.have_track && eligible(HINT_MUSIC_GESTURES)) id = HINT_MUSIC_GESTURES;
+        else if (eligible(HINT_MENU)) id = HINT_MENU;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_LIBRARY)) id = HINT_LIBRARY;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_PICK)) id = HINT_PICK;
         else if (current == SCR_LIBRARY && eligible(HINT_AZ)) id = HINT_AZ;
         else if (current == SCR_LIBRARY && eligible(HINT_RIM)) id = HINT_RIM;
         else if (current == SCR_HOME) {
-            track_state_t st;
-            ipc_get_state(&st);
             int choices[] = {HINT_MUSIC, HINT_SHORTCUTS, HINT_SEEK, HINT_CLOCK, HINT_QUICK, HINT_MUSIC_GESTURES, HINT_PRECISION};
             for (unsigned i = 0; i < sizeof choices/sizeof *choices; i++) {
                 int h = choices[i];
