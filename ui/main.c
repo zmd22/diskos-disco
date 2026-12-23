@@ -5051,6 +5051,7 @@ int main(int argc, char **argv) {
                         screen_back();
                     } else if (!down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
                     else dk_fired = 0;
+                    if (dk_fired && g_touch) lv_indev_wait_release(g_touch);   /* the button the swipe began on isn't tapped too */
                 }
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
                    && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
