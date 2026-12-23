@@ -944,12 +944,13 @@ void simple_test_feedback_frame(int v) {
     arrow_frame(action_arrow, v);
 }
 
-/* Squash volume B: a bottom cap concentric with the launcher, without a full-screen scrim. */
+/* The volume popup, without a full-screen scrim. Squash: a bottom cap concentric with the launcher. Dunkel: a dark,
+ * see-through pill floating over the cover, sv_dunkel_build. */
 static lv_obj_t *sv_root, *sv_sheet, *sv_arc, *sv_value;
 static lv_timer_t *sv_timer, *sv_retry;
 static int sv_pending, sv_closing, sv_offset = 12, sv_target, sv_failures;
 static uint32_t sv_sent;
-/* Squash's volume is an arc; Dunkel's a straight slider on a bottom sheet */
+/* Squash's volume is an arc; Dunkel's a straight slider in the pill */
 static int sv_get(void) {
     return th_dunkel() ? lv_slider_get_value(sv_arc) : lv_arc_get_value(sv_arc);
 }
@@ -958,8 +959,11 @@ static void sv_set(int v) {
     else lv_arc_set_value(sv_arc, v);
 }
 static void sv_dunkel_build(void);
-/* Squash's sheet starts here, just above its cap, so moving it redraws the bottom of the screen and not all of it */
-#define SV_TOP (th_dunkel() ? 0 : 212)
+#define SV_DW 268                                             /* Dunkel's pill */
+#define SV_DH 72
+#define SV_DY 76                                              /* over the cover on Music, clear of the title */
+/* The sheet starts here: just above Squash's cap, or Dunkel's pill itself. Moving it redraws that much, not all of it */
+#define SV_TOP (th_dunkel() ? SV_DY : 212)
 static void sv_frame(void *o, int32_t y) {
     sv_offset = y;
     lv_obj_set_y(o, SV_TOP+y);
@@ -967,18 +971,18 @@ static void sv_frame(void *o, int32_t y) {
 int simple_volume_visible(void) {
     return sv_root && !lv_obj_has_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
 }
-/* The root only catches taps; on Squash it paints nothing, so showing or hiding it redraws the sheet alone. */
+/* The root only catches taps and paints nothing, so showing or hiding it redraws the sheet alone. */
 static void sv_root_show(int show) {
     lv_display_t *d = lv_obj_get_display(sv_root);
-    int quiet = !th_dunkel(), was = simple_volume_visible();
-    if (quiet && !show) lv_obj_invalidate(sv_sheet);
-    if (quiet) lv_display_enable_invalidation(d, false);
+    int was = simple_volume_visible();
+    if (!show) lv_obj_invalidate(sv_sheet);
+    lv_display_enable_invalidation(d, false);
     if (show) {
         lv_obj_remove_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(sv_root);
     } else lv_obj_add_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
-    if (quiet) lv_display_enable_invalidation(d, true);
-    if (quiet && show && !was) lv_obj_invalidate(sv_sheet);
+    lv_display_enable_invalidation(d, true);
+    if (show && !was) lv_obj_invalidate(sv_sheet);
 }
 static void sv_hidden(lv_anim_t *a) {
     (void)a;
@@ -1016,8 +1020,13 @@ static void sv_wake(void) {
     lv_timer_reset(sv_timer);
     lv_timer_resume(sv_timer);
 }
+static lv_obj_t *sv_glyph;                                   /* Dunkel: silent, quiet or loud */
 static void sv_number(int v) {
     char b[12];
+    if (sv_glyph) {
+        const char *g = v <= 0 ? LV_SYMBOL_MUTE : v < VOL_MAX / 2 ? LV_SYMBOL_VOLUME_MID : LV_SYMBOL_VOLUME_MAX;
+        if (strcmp(lv_label_get_text(sv_glyph), g)) lv_label_set_text_static(sv_glyph, g);
+    }
     snprintf(b, sizeof b, "%d", v);
     if (strcmp(lv_label_get_text(sv_value), b)) lv_label_set_text(sv_value, b);
 }
@@ -1080,10 +1089,6 @@ void simple_volume_show(int value) {
         lv_obj_set_user_data(sv_root, &simple_control_tag);
         kit_keep(sv_root);
         lv_obj_add_event_cb(sv_root, sv_dismiss, LV_EVENT_CLICKED, NULL);
-        if (th_dunkel()) {                                  /* Dunkel: Music dims behind the sheet */
-            lv_obj_set_style_bg_color(sv_root, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(sv_root, 140, 0);
-        }
         sv_sheet = lv_obj_create(sv_root);
         lv_obj_remove_style_all(sv_sheet);
         lv_obj_set_size(sv_sheet, 360, 360-SV_TOP);
@@ -1166,53 +1171,40 @@ void simple_volume_show(int value) {
     }
 }
 
-/* Dunkel: a sheet rising from the bottom - "VOLUME", the number, a straight line with a white knob between the
- * quiet and loud speaker glyphs. A tap above the sheet closes it, as on Squash. */
+/* Dunkel: a pill floating over whatever is on - the speaker, a straight line with a white knob, the number. The screen
+ * shows through it a little and stays as it is around it. A tap beside the pill closes it, as on Squash. */
 static void sv_dunkel_build(void) {
-    lv_obj_t *p = lv_obj_create(sv_sheet);
-    lv_obj_remove_style_all(p);
-    lv_obj_set_pos(p, 0, 212);
-    lv_obj_set_size(p, 360, 190);
-    lv_obj_set_style_radius(p, 28, 0);
-    lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(p, 255, 0);
-    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                      /* a tap on the sheet keeps it */
-    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
-    lv_obj_set_user_data(p, &simple_control_tag);
-    kit_keep(p);
-    lv_obj_t *grab = lv_obj_create(p);
-    lv_obj_remove_style_all(grab);
-    lv_obj_set_size(grab, 32, 4);
-    lv_obj_align(grab, LV_ALIGN_TOP_MID, 0, 10);
-    lv_obj_set_style_radius(grab, 2, 0);
-    lv_obj_set_style_bg_color(grab, TC(BORDER_STRONG), 0);
-    lv_obj_set_style_bg_opa(grab, 255, 0);
-    kit_keep(grab);
-    lv_obj_t *cap = label(p, "VOLUME", 0, 24, 360, TF(UI_12), TC(TEXT_SECONDARY));
-    (void)cap;
-    sv_value = label(p, "", 0, 40, 360, TF(UI_32), TC(TEXT_PRIMARY));
+    lv_obj_t *p = sv_sheet;
+    lv_obj_set_x(p, 180 - SV_DW / 2);
+    lv_obj_set_size(p, SV_DW, SV_DH);
+    lv_obj_set_style_radius(p, SV_DH / 2, 0);
+    lv_obj_set_style_bg_color(p, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(p, 230, 0);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                      /* a tap on the pill keeps it */
+    sv_glyph = label(p, LV_SYMBOL_VOLUME_MAX, 18, 0, 36, TF(QS_ICON_28), TC(TEXT_PRIMARY));
+    lv_obj_align(sv_glyph, LV_ALIGN_LEFT_MID, 18, 0);
+    sv_value = label(p, "", 0, 0, 52, TF(UI_22), TC(TEXT_PRIMARY));
+    lv_obj_align(sv_value, LV_ALIGN_RIGHT_MID, -12, 0);
     sv_arc = lv_slider_create(p);
     lv_obj_remove_style_all(sv_arc);
-    lv_obj_set_size(sv_arc, 200, 4);
-    lv_obj_set_pos(sv_arc, 80, 102);
+    lv_obj_set_size(sv_arc, 120, 6);
+    lv_obj_align(sv_arc, LV_ALIGN_LEFT_MID, 66, 0);
     lv_slider_set_range(sv_arc, 0, VOL_MAX);
-    lv_obj_set_ext_click_area(sv_arc, 22);                         /* a 48 px band to grab */
+    lv_obj_set_ext_click_area(sv_arc, 28);                         /* the pill's height to grab */
     lv_obj_clear_flag(sv_arc, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
-    lv_obj_set_style_radius(sv_arc, 2, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sv_arc, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_MAIN);
-    lv_obj_set_style_radius(sv_arc, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(sv_arc, 3, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sv_arc, TC(TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sv_arc, 60, LV_PART_MAIN);
+    lv_obj_set_style_radius(sv_arc, 3, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sv_arc, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_INDICATOR);
     lv_obj_set_style_radius(sv_arc, LV_RADIUS_CIRCLE, LV_PART_KNOB);
     lv_obj_set_style_bg_color(sv_arc, TC(TEXT_PRIMARY), LV_PART_KNOB);
     lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(sv_arc, 6, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(sv_arc, 5, LV_PART_KNOB);
     lv_obj_set_user_data(sv_arc, &simple_control_tag);
     kit_keep(sv_arc);
     lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
-    label(p, LV_SYMBOL_VOLUME_MID, 40, 94, 32, TF(UI_16), TC(TEXT_SECONDARY));
-    label(p, LV_SYMBOL_VOLUME_MAX, 288, 94, 32, TF(UI_16), TC(TEXT_SECONDARY));
 }
 /* Shared Squash connection header: generous controls inside the round top safe area.
  * Fonts keep the theme's user-text fallbacks; live radio state still comes from wifi.c / bt.c. */

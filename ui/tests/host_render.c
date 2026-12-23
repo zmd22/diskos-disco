@@ -6717,6 +6717,10 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (getenv("ZVOL_CONCEPT")) volume_proposal(atoi(getenv("ZVOL_CONCEPT")));
+    if (getenv("PREVIEW_VOLUME")) {   /* the volume popup over any screen */
+        ui_show_volume(atoi(getenv("PREVIEW_VOLUME")));
+        nav_wait(200);
+    }
     if (getenv("AUDIT_VERTICAL")) {
         for (int i = 0; i < 12; i++) {
             nav_wait(137);
