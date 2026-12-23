@@ -5037,22 +5037,31 @@ int main(int argc, char **argv) {
                     ui_shortcuts_hint(0, 0);
                     dunkel_next_up_open();
                 }
+                /* Squash: the Shortcuts panel the same way */
+                if (th_squash() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && s_press_scr == SCR_HOME
+                   && SIDE_DX(p.x - sx) < 0 && abs(p.x - sx) >= g_swipe_thresh && abs(p.x - sx) > 2 * abs(p.y - sy) && lv_tick_elaps(sms) < 700) {
+                    dk_fired = 1;
+                    if (g_touch) lv_indev_wait_release(g_touch);
+                    apps_reload();
+                    onboarding_discovered(HINT_SHORTCUTS);
+                    screen_show(SCR_APPS);
+                }
                 /* the other vertical swipes too: the menu, closing a sheet, Quick settings down and up */
-                if (th_dunkel() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
+                if (th_simple() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
                    && rim_state == RIM_IDLE && lv_tick_elaps(sms) < 700 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
                     int down = p.y > sy, cur = screen_current();
                     dk_fired = 1;
                     if (dunkel_sheet_active()) {
                         if (down && sy < dunkel_sheet_top_y() + 46) dunkel_sheet_pop();
                         else dk_fired = 0;
-                    } else if (down && sy < 40 && cur == SCR_HOME) {
+                    } else if (down && sy < 40 && (cur == SCR_HOME || (th_squash() && cur != SCR_QUICK && cur != SCR_SAVER && cur != SCR_NOWPLAYING && !npshade_style()))) {
                         onboarding_discovered(HINT_QUICK);
                         screen_show(SCR_QUICK);
                         quicksettings_refresh(playing);
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
                         screen_back();
-                    } else if (!down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
+                    } else if (th_dunkel() && !down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
                     else dk_fired = 0;
                     if (dk_fired && g_touch) lv_indev_wait_release(g_touch);   /* the button the swipe began on isn't tapped too */
                 }
