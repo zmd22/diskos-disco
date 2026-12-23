@@ -38,6 +38,9 @@ static void go_music(void) {
 static void go_search(void) {
     screen_show(SCR_SEARCH);
 }
+static void go_shuffle(void) {
+    disco_nav_action_run(DISCO_NAV_SHUFFLE);
+}
 static void go_queue(void) {
     queue_open();
 }
@@ -69,21 +72,22 @@ static void go_settings(void) {
 
 static const zitem_t ITEMS[] = {
     { "now playing", "home.zune.nowplaying", go_np },
-    { "music",       "home.zune.music",      go_music },
+    { "library",     "home.zune.music",      go_music },
     { "queue",       "home.zune.queue",      go_queue },
     { "search",      "home.zune.search",     go_search },
+    { "shuffle songs", "home.zune.shuffle",  go_shuffle },
     { "equalizer",   "home.zune.eq",         go_eq },
     { "modes",       "home.zune.modes",      go_modes },
     { "sendspin",    "home.zune.sendspin",   go_ma },
     { "bluetooth",   "home.zune.bt",         go_bt },
     { "wi-fi",       "home.zune.wifi",       go_wifi },
     { "weather",     "home.zune.weather",    go_weather },
-    { "apps",        "home.zune.apps",       go_apps },
+    { "shortcuts",   "home.zune.apps",       go_apps },
     { "settings",    "home.zune.settings",   go_settings },
 };
 #define ZN ((int)(sizeof ITEMS / sizeof ITEMS[0]))
 #define NP_IDX 0
-#define WX_IDX 9
+#define WX_IDX 10
 
 /* the dial loops: three copies of the list, and when a scroll settles outside the middle copy it jumps by one copy
  * (an identical picture), so it never runs out either way */

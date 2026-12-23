@@ -268,6 +268,7 @@ const lv_font_t *ui_text_font(int px);     /* fallback-chained user-text font (1
 /* apps launcher (apps.c) + launch hook (main.c) */
 void apps_create(lv_obj_t *root);
 void apps_reload(void);
+int  apps_menu_entry(void);     /* 1: a theme without its own main menu; Shortcuts offers "Menu" */
 void app_launch(const char *exec);
 void app_launch_direct(const char *exec); /* landing-page confirmation only */
 /* App landing page (roulette.c): Boomshine's, or one made from an installed app's app.conf */

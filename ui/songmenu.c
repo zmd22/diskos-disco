@@ -31,7 +31,7 @@ void songmenu_offer_select(void (*fn)(void)) {
 }
 static lv_obj_t *g_ov;
 static orbit_t g_orb;
-static int g_act[8], g_nact, g_is_dir, g_fav;
+static int g_act[12], g_nact, g_is_dir, g_fav;
 static char g_path[600], g_dir[600], g_name[256];
 static mdb_song_t g_song;
 static int g_have_song;
@@ -183,15 +183,15 @@ static void zune_menu(const char *title, const int *acts, int n) {
     lv_obj_add_flag(g_ov, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(g_ov, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(g_ov, hub_cb, LV_EVENT_CLICKED, NULL);
-    static const char *const ZCAP[A_N] = { "add to queue", "add to playlist", "favourite", "go to album", "go to artist", "info", "edit tags",
-                                           "rename", "copy / move", "delete", "play", "shuffle", "mood", "select" };
-    static char lab[10][24];
-    const char *lb[10];
-    g_nact = n > 9 ? 9 : n;
+    static const char *const ZCAP[A_N] = { "add to queue", "add to playlist", "favourite", "go to album", "go to artist", "song info", "tags",
+                                           "rename", "copy / move", "delete", "play", "shuffle", "mood", "select", "lyrics", "view queue" };
+    static char lab[12][24];
+    const char *lb[12];
+    g_nact = n > 11 ? 11 : n;
     for (int i = 0; i < g_nact; i++) g_act[i] = acts[i];
     g_sel = g_sel_next;
     g_sel_next = NULL;
-    if (g_sel && g_nact < 9) g_act[g_nact++] = A_SELECT;
+    if (g_sel && g_nact < 12) g_act[g_nact++] = A_SELECT;
     int focus = 0;
     for (int i = 0; i < g_nact; i++) {
         snprintf(lab[i], sizeof lab[i], "%s", g_act[i] == A_FAV && g_fav ? "unfavourite" : ZCAP[g_act[i]]);
@@ -367,6 +367,7 @@ static void open_menu(const char *title, const int *acts, int n) {
     orbit_popup_polish(&g_orb);
     if (g_song_ring) {
         for (int i = 0; i < g_nact; i++) {
+            if (th_classic()) kit_keep(g_orb.btn[i]);        /* Graphite: a drawn icon is no text, it would get a frame */
             if (g_act[i] == A_ALBUM) disco_vec_icon(g_orb.icon[i], "@vinyl", 24);
             if (g_act[i] == A_ARTIST) disco_vec_icon(g_orb.icon[i], "@mic", 24);
         }
@@ -393,10 +394,10 @@ void songmenu_open_song(const char *path) {                   /* Library */
     load_song(path);
     const char *sl = strrchr(path, '/');
     snprintf(g_name, sizeof g_name, "%s", sl ? sl + 1 : path);
-    static const int A[7] = { A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS };
+    static const int A[9] = { A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_QUEUE, A_VQUEUE, A_LYRICS, A_INFO, A_TAGS };   /* the lists have room for Tags; in the rings it is in Song info */
     static const int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_VQUEUE, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12 */
-    g_song_ring = library_lift() > 0 || th_braun2();   /* Braun 2.0: the full song set (Lyrics, View queue) as Squash / Disco / Null, in its own keys */
-    open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : 7);
+    g_song_ring = !th_zune() && !th_dunkel();
+    open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : 9);
     g_song_ring = 0;
 }
 void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {   /* folder browser: a song */

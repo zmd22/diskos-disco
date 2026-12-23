@@ -23,6 +23,7 @@
 #include "disco.h"
 #include "main.h"
 #include "npmenus.h"
+#include "discfw.h"
 #include <stdio.h>
 #include "power.h"
 #include <math.h>
@@ -372,18 +373,20 @@ static void zune_playmode(lv_obj_t *box) {
     zdial_set_icon(4, "\xEF\x85\xB8", "1");
     zdial_set_color(focus, TC(ACCENT_PRIMARY));         /* the mode that's on */
     zdial_set_bottom(268);
-    /* play through folders (the player's FOLDER_JUMP), as on Settings > Playback */
-    lv_obj_t *fl = lv_label_create(box);
-    kit_keep(fl);
-    lv_label_set_text(fl, "play through folders");
-    lv_obj_set_style_text_font(fl, TF(UI_14), 0);
-    lv_obj_set_style_text_color(fl, TC(TEXT_PRIMARY), 0);
-    lv_obj_align(fl, LV_ALIGN_TOP_MID, -26, 298);
-    lv_obj_t *sw = lv_switch_create(box);
-    lv_obj_set_size(sw, 40, 22);
-    lv_obj_align(sw, LV_ALIGN_TOP_MID, 88, 295);
-    if (simple_cfg_get_int("folder_jump", 0)) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    ui_on(sw, zune_fj_cb, LV_EVENT_VALUE_CHANGED, NULL, "npmenu.zune.folders", UI_REACHABLE);
+    /* play through folders (the player's FOLDER_JUMP), as on Settings > Playback; discfw's player has nothing like it */
+    if (!ON_DISCFW) {
+        lv_obj_t *fl = lv_label_create(box);
+        kit_keep(fl);
+        lv_label_set_text(fl, "play through folders");
+        lv_obj_set_style_text_font(fl, TF(UI_14), 0);
+        lv_obj_set_style_text_color(fl, TC(TEXT_PRIMARY), 0);
+        lv_obj_align(fl, LV_ALIGN_TOP_MID, -26, 298);
+        lv_obj_t *sw = lv_switch_create(box);
+        lv_obj_set_size(sw, 40, 22);
+        lv_obj_align(sw, LV_ALIGN_TOP_MID, 88, 295);
+        if (simple_cfg_get_int("folder_jump", 0)) lv_obj_add_state(sw, LV_STATE_CHECKED);
+        ui_on(sw, zune_fj_cb, LV_EVENT_VALUE_CHANGED, NULL, "npmenu.zune.folders", UI_REACHABLE);
+    }
     lv_obj_t *h = lv_label_create(box);
     kit_keep(h);
     lv_label_set_text(h, "play mode");
@@ -616,15 +619,25 @@ static void zune_sleep(lv_obj_t *box) {
     g_zs_tm = lv_timer_create(zs_tick, 1000, NULL);
     zs_paint();
 }
-enum { ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS, ZA_N };
-static const char *const ZA_LABEL[ZA_N] = { "favourite", "go to album", "go to artist", "add to playlist", "queue",
-                                            "play mode", "lyrics", "song info", "sleep timer", "equalizer", "tags" };
+enum { ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS, ZA_ADDQ, ZA_IMM, ZA_N };
+/* The track actions in the one order every list theme uses (Zune's dial, Graphite's rows). */
+static const int SHEET_ORDER[] = {ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_ADDQ, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_IMM, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS};
+#define SHEET_N ((int)(sizeof SHEET_ORDER/sizeof SHEET_ORDER[0]))
+_Static_assert(SHEET_N == ZA_N, "every action has a place");
+static const char *const ZA_LABEL[ZA_N] = { "favourite", "go to album", "go to artist", "add to playlist", "add to queue", "view queue",
+                                            "play mode", "lyrics", "immersive", "song info", "sleep timer", "equalizer", "tags" };   /* in SHEET_ORDER */
 static void zune_fav_paint(void) {
     zdial_set_text(ZA_FAV, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
     zdial_set_color(ZA_FAV, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
 }
 static void zune_act_pick(int i) {
     switch (i) {
+        case ZA_ADDQ:
+            zune_run(ctx_queue_add_cb);
+            break;
+        case ZA_IMM:
+            shortcut_run("immersive");
+            break;
         case ZA_FAV:
             zune_run(ctx_fav_cb);
             zune_fav_paint();
@@ -661,31 +674,25 @@ static void zune_act_pick(int i) {
             break;
     }
 }
+static void zune_dial_pick(int k) {
+    if (k >= 0 && k < SHEET_N) zune_act_pick(SHEET_ORDER[k]);
+}
 static void zune_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
     npmenu_set(st, 1, NULL);                                    /* the track this menu acts on */
     lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-    zdial_build(box, ZA_LABEL, ZA_N, ZA_ALBUM, zune_act_pick, 56, "npmenu.zune");
+    zdial_build(box, ZA_LABEL, SHEET_N, 1, zune_dial_pick, 56, "npmenu.zune");
     zune_fav_paint();
     char t[200];
     if (st && st->have_track) snprintf(t, sizeof t, "%.90s%s%.90s", st->title, st->artist[0] ? " \xC2\xB7 " : "", st->artist);
     else snprintf(t, sizeof t, "nothing playing");
     zune_header(box, t, 1);
 }
-/* The sheet's own order: Immersive sits after Lyrics. Entries map to the shared ZA_ actions; SHEET_IMM is the sheet's
- * one extra (the Zune dial keeps its own list). */
-#define SHEET_IMM ZA_N
-static const int SHEET_ORDER[] = {ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, SHEET_IMM, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS};
-#define SHEET_N ((int)(sizeof SHEET_ORDER/sizeof SHEET_ORDER[0]))
 static void sheet_pick(lv_event_t *e) {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
     if (k < 0 || k >= SHEET_N) return;
     int i = SHEET_ORDER[k];
-    if (i == SHEET_IMM) {
-        disco_open_np_immersive();
-        return;
-    }
     if (i == ZA_MODE) {
         setlist_open("Playback");
         settings_open_key("work_mode");
@@ -705,8 +712,8 @@ static void sheet_pick(lv_event_t *e) {
 __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
     npmenu_set(st, 1, NULL);
-    static const char *const names[] = {"Favourite", "Go to album", "Go to artist", "Add to playlist", "Queue", "Play mode", "Lyrics", "Immersive", "Song info", "Sleep timer", "Equalizer", "Tags"};
-    static const char *const icons[] = {TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_PLUS, LV_SYMBOL_LIST, LV_SYMBOL_SHUFFLE, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_POWER, LV_SYMBOL_SETTINGS, LV_SYMBOL_EDIT};
+    static const char *const names[] = {"Favourite", "Go to album", "Go to artist", "Add to playlist", "Add to queue", "View queue", "Play mode", "Lyrics", "Immersive", "Song info", "Sleep timer", "Equalizer", "Tags"};
+    static const char *const icons[] = {TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, LV_SYMBOL_LIST, LV_SYMBOL_SHUFFLE, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_POWER, LV_SYMBOL_SETTINGS, LV_SYMBOL_EDIT};
     _Static_assert(sizeof names/sizeof names[0] == SHEET_N && sizeof icons/sizeof icons[0] == SHEET_N, "sheet tables");
     track_sheet_build(box, st->title, st->artist, ui_current_cover_dsc(), names, icons, SHEET_N, sheet_pick, close_cb);
 }
@@ -742,10 +749,10 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
         }
         return;
     }
-    static const char *const names[] = {"Favourite", "Go to Album", "Go to Artist", "Add to Playlist", "Queue", "Play Mode", "Lyrics", "Immersive", "Song Info", "Sleep Timer", "Equalizer", "Tags"};
+    static const char *const names[] = {"Favourite", "Go to Album", "Go to Artist", "Add to Playlist", "Add to Queue", "View Queue", "Play Mode", "Lyrics", "Immersive", "Song Info", "Sleep Timer", "Equalizer", "Tags"};
     _Static_assert(sizeof names / sizeof names[0] == SHEET_N, "classic action names");
     for (int k = 0; k < SHEET_N; k++) {
-        lv_obj_t *r = classic_row(list, names[k], SHEET_ORDER[k] != ZA_FAV);
+        lv_obj_t *r = classic_row(list, names[k], SHEET_ORDER[k] != ZA_FAV && SHEET_ORDER[k] != ZA_ADDQ);
         if (SHEET_ORDER[k] == ZA_FAV) {
             lv_obj_t *v = lv_label_create(r);
             lv_label_set_text(v, st->is_favorite ? "On" : "Off");
@@ -759,6 +766,11 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
 }
 static int g_zsleep_direct;
 void npmenu_open_sleep(void) {
+    if (!th_zune()) {                                          /* the other themes: the timer in Settings */
+        setlist_open("Battery & power");
+        settings_open_group("Sleep timer");
+        return;
+    }
     g_zsleep_direct = 1;
     screen_show(SCR_NPMENU);
 }   /* Zune Quick Settings: straight to the timer */
@@ -818,7 +830,7 @@ static void build_menu(lv_obj_t *box) {
         static lv_event_cb_t const CB[4] = { hub_chapters_cb, ctx_info_cb, hub_eq_open_cb, hub_fsart_cb };
         orbit_create(&g_orb, box, it, 4, -45, NULL);
         for (int i = 0; i < 4; i++) lv_obj_add_event_cb(g_orb.btn[i], CB[i], LV_EVENT_CLICKED, NULL);
-    } else if (ring) {   /* clockwise from 12 */
+    } else {   /* the same eight in every theme, clockwise from 12 (Disco, Squash and Null spread them to the rim) */
         /* "View ..." opens somewhere, "+..." adds: the views together on the right, the adds together lower left */
         static const orbit_item_t it[8] = {
             { TH_IC_HEART, "Favourite" }, { LV_SYMBOL_AUDIO, "Lyrics" }, { LV_SYMBOL_IMAGE, "Album" }, { LV_SYMBOL_HOME, "Artist" },
@@ -827,26 +839,18 @@ static void build_menu(lv_obj_t *box) {
         static const orbit_item_t nit[8] = {   /* Null: its wide face takes short words; the open-queue button an arrow */
             { TH_IC_HEART, "Fav" }, { LV_SYMBOL_AUDIO, "Lyrics" }, { LV_SYMBOL_IMAGE, "Album" }, { LV_SYMBOL_HOME, "Artist" },
             { LV_SYMBOL_RIGHT, "Queue" }, { LV_SYMBOL_FILE, "Info" }, { LV_SYMBOL_LIST, "+Queue" }, { LV_SYMBOL_PLUS, "+List" } };
-        orbit_full_ring();
+        if (ring) orbit_full_ring();
         orbit_create(&g_orb, box, th_null() ? nit : it, 8, -90, NULL);
-        lv_obj_set_style_text_font(g_orb.icon[0], &font_theme_20, 0);
-        for (int i = 0; i < 8; i++) lv_obj_add_event_cb(g_orb.btn[i], CB[i], LV_EVENT_CLICKED, NULL);
-    } else {
-        static const orbit_item_t it[8] = {
-            { TH_IC_HEART, "Favourite" }, { LV_SYMBOL_PLUS, "Playlist" }, { LV_SYMBOL_AUDIO, "Lyrics" }, { LV_SYMBOL_SETTINGS, "Equalizer" },
-            { LV_SYMBOL_FILE, "Info" }, { LV_SYMBOL_IMAGE, "Album" }, { LV_SYMBOL_HOME, "Artist" }, { LV_SYMBOL_DOWNLOAD, "Tags" } };
-        static lv_event_cb_t const CB[8] = { ctx_fav_cb, ctx_addpl_cb, ctx_lyrics_cb, hub_eq_open_cb, ctx_info_cb, ctx_album_cb, ctx_artist_cb, tags_cb };
-        orbit_create(&g_orb, box, it, 8, -90, NULL);           /* each button runs its own action */
         lv_obj_set_style_text_font(g_orb.icon[0], &font_theme_20, 0);
         for (int i = 0; i < 8; i++) lv_obj_add_event_cb(g_orb.btn[i], CB[i], LV_EVENT_CLICKED, NULL);
     }
     if (ring) orbit_spread();
     orbit_popup_polish(&g_orb);
-    if (ring) {
+    if (g_orb.n == 8) {                                         /* the track's menu: a record and a microphone, as in the song menus */
         disco_vec_icon(g_orb.icon[2], "@vinyl", 24);
         disco_vec_icon(g_orb.icon[3], "@mic", 24);
-        if (g_menu_title) lv_obj_add_flag(g_menu_title, LV_OBJ_FLAG_HIDDEN);
-    }   /* the wider ring reaches the top: the cover says which song */
+    }
+    if (ring && g_menu_title) lv_obj_add_flag(g_menu_title, LV_OBJ_FLAG_HIDDEN);   /* the wider ring reaches the top: the cover says which song */
     orbit_hub_create(&g_orb, box, close_cb, "", "");            /* the hub: the cover inside its progress ring */
     lv_obj_set_style_clip_corner(g_orb.hub, true, 0);
     g_cover_img = lv_image_create(g_orb.hub);

@@ -327,21 +327,24 @@ static void roulette_icon(lv_obj_t *label, const char *icon, int size) {
 static void open_boomshine(void) {
     boomshine_landing();
 }
+static void shuffle_songs(void) {
+    disco_nav_action_run(DISCO_NAV_SHUFFLE);
+}
 static void open_albums(void) {
     library_open_pivot(1);
 }
 static const dsec_t SEC[] = {
-    { "music",     "Music",     LV_SYMBOL_AUDIO,     SCR_HOME,      NULL,              1 },
+    { "music",     "Now Playing",    LV_SYMBOL_AUDIO,     SCR_HOME,      NULL,              1 },
     { "library",   "Library",   LV_SYMBOL_LIST,      SCR_LIBRARY,   NULL,              0 },
     { "settings",  "Settings",  LV_SYMBOL_SETTINGS,  SCR_SETTINGS,  NULL,              1 },
     { "modes",     "Modes",     LV_SYMBOL_USB,       SCR_WORKMODE,  NULL,              0 },
     { "shortcuts", "Shortcuts", LV_SYMBOL_BARS,      SCR_APPS,      NULL,              0 },
-    { "eq",        "EQ",        "EQ",                SCR_EQ,        NULL,              0 },
+    { "eq",        "Equalizer", "EQ",                SCR_EQ,        NULL,              0 },
     { "search",    "Search",    TH_IC_SEARCH,        SCR_SEARCH,    NULL,              0 },
     { "albums",    "Albums",    LV_SYMBOL_IMAGE,     SCR_ALBUMWALL, open_albums,       0 },
     { "queue",     "Up Next",   LV_SYMBOL_NEXT,      SCR_UPNEXT,    NULL,              0 },
     { "folders",   "Folders",   LV_SYMBOL_DIRECTORY, SCR_FOLDER,    open_folders,      0 },
-    { "books",     "Books",     LV_SYMBOL_FILE,      SCR_BOOKS,     open_books,        0 },
+    { "books",     "Audiobooks",    LV_SYMBOL_FILE,      SCR_BOOKS,     open_books,        0 },
     { "artists",   "Artists",   IC_MIC,              SCR_LIBRARY,   open_artists,      0 },
     { "songs",     "Songs",     LV_SYMBOL_PLAY,      SCR_LIBRARY,   open_songs,        0 },
     { "myqueue",   "Queue",     LV_SYMBOL_PASTE,     SCR_QUEUE,     open_queue,        0 },
@@ -352,6 +355,9 @@ static const dsec_t SEC[] = {
     { "stats",     "Stats",     IC_STATS,           SCR_APPLAND,   stats_landing,     0 },
     { "apps",      "Apps",      IC_APPS,            SCR_APPSHELF,  appshelf_open,     0 },
     { "songsphere", "SongSphere", IC_SPHERE,         SCR_APPLAND,   sphere_ui_landing,    0 },
+    { "wifi",      "Wi-Fi",     LV_SYMBOL_WIFI,      SCR_WIFI,      wifi_open,         0 },
+    { "bt",        "Bluetooth", LV_SYMBOL_BLUETOOTH, SCR_BT,        bt_open,           0 },
+    { "shuffle",   "Shuffle Songs", LV_SYMBOL_SHUFFLE, SCR_HOME,    shuffle_songs,     0 },
 };
 #define NSEC ((int)(sizeof SEC / sizeof SEC[0]))
 #define MAXM 10                                    /* the picker holds at most ten (the dots must fit) */
@@ -380,11 +386,11 @@ static int menu_has_screen(int scr) {
     return 0;
 }
 /* parse cfg "disco_menu": unknown and duplicate ids are skipped, missing protected ones come back (never locked out) */
-static const char CODE[] = "mlsoceFaudbwrgqMRBSAP";                /* one letter per SEC[] entry, same order (digits: apps) */
+static const char CODE[] = "mlsoceFaudbwrgqMRBSAPWTH";                /* one letter per SEC[] entry, same order (digits: apps) */
 static void menu_load(void) {
     menu_apps_scan();
     char buf[256];
-    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,settings,modes,shortcuts,eq"));
+    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,myqueue,search,eq,modes,ma,weather,shortcuts,settings"));
     g_nmenu = 0;
     const char *codes = simple_cfg_get_str(th_null() ? "null_mnu" : "disco_mnu", "");
     if (codes && codes[0]) {                                        /* the compact form (since 1.2.5) */
@@ -1433,7 +1439,7 @@ static void ed_build(void) {
     lv_label_set_text(h, g_edit_qs ? "Available items" : "Add to the menu");
     lv_obj_set_style_text_font(h, TF(UI_14), 0);
     lv_obj_set_style_text_color(h, TC(TEXT_MUTED), 0);
-    for (int id = 0; id < ed_catalog_count(); id++) if (ed_in(id) < 0) ed_row(id, -1);
+    for (int id = 0; id < ed_catalog_count(); id++) if (ed_in(id) < 0 && (!g_edit_qs || quicksettings_item_available(id))) ed_row(id, -1);
     lv_obj_t *pad = lv_obj_create(g_ed_list);
     lv_obj_remove_style_all(pad);
     lv_obj_set_size(pad, 10, 40);
@@ -1464,7 +1470,7 @@ static void editor_open(int qs) {
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
     ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : th_null() ? "Null Menu" : "Disco Menu", ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
-    lv_label_set_text(hint, qs ? ((th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Music and Settings always stay");
+    lv_label_set_text(hint, qs ? ((th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing and Settings always stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
     lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 64);
