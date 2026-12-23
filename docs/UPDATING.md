@@ -2,7 +2,9 @@
 
 [README](../README.md) · [Windows](WINDOWS.md) · [Linux](LINUX.md)
 
-This page is about Disco 4 on FiiO's firmware. The discfw preview works differently: see [Disco on discfw](DISCFW.md).
+> [!IMPORTANT]
+> **This page is only about Disco 4,** which keeps working but is no longer supported. Please move to Disco 5: one flash over USB with
+> discfw's flasher, then updates over Wi-Fi. **[Install Disco 5](INSTALL.md)**
 
 After the first install, new versions of Disco go on through the SD card: no reflashing, no cables. Each update is
 signed with your own keys, and the Disc checks the signature before it installs anything. The new version then
@@ -60,7 +62,7 @@ update is refused, restore the folder from your backup rather than making new ke
 
 ## 2. Get and check `mq_ui`
 
-Download `mq_ui` and `SHA256SUMS` from the [latest release](https://github.com/zmd22/diskos-disco/releases/latest),
+Download `mq_ui` and `SHA256SUMS` from the [4.0.0 release](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0),
 then check it:
 
 ```sh
@@ -157,4 +159,4 @@ manifest's timestamp with the device's before installing, and never lower the Di
 
 **Settings › System › Controls › Default UI › Stock** makes FiiO's interface the default; holding Volume Up at
 power-on starts the other one, once. Boot scripts and keys only change when you reflash. See
-[Going back](../README.md#going-back) and [Switching](SWITCHING.md).
+[Going back](https://github.com/zmd22/diskos-disco/blob/v4.0.0/README.md#going-back) and [Switching](SWITCHING.md).

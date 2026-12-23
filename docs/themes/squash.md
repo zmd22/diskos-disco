@@ -19,8 +19,5 @@ In **Settings › Display › Squash settings** you'll find:
 The gesture controls and Quick Settings layout are part of Squash's design, so Disco's options for those are hidden.
 Wheel lists, letter navigation, the track menu and Immersive work as in the other themes.
 
-**In the [discfw preview](../DISCFW.md)** the look is the same. The launcher, screens, Quick Settings and Shortcuts open faster, and
-pulling down on the clock no longer opens Weather.
-
 All settings: [Settings](../DISPLAY_SETTINGS.md). (In the settings files, Squash options start with `simple_`, its
 old name. There's no separate "Simple" theme.)

@@ -2,7 +2,9 @@
 
 [README](../README.md) · [How-to](HOWTO.md) · [SD updates](UPDATING.md)
 
-This page is about Disco 4 on FiiO's firmware. The discfw preview works differently: see [Disco on discfw](DISCFW.md).
+> [!IMPORTANT]
+> **This page is only about Disco 4,** which keeps working but is no longer supported. Please move to Disco 5: one flash over USB with
+> discfw's flasher, then updates over Wi-Fi. **[Install Disco 5](INSTALL.md)**
 
 What stays and what goes when you install, update, switch interfaces or go back to stock.
 

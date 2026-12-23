@@ -2,10 +2,16 @@
 
 [README](../README.md) · [Tour](DISCO_TOUR.md) · [SD updates](UPDATING.md)
 
+> [!IMPORTANT]
+> **This page is only about Disco 4,** which keeps working but is no longer supported. Please move to Disco 5: one flash over USB with
+> discfw's flasher, then updates over Wi-Fi. **[Install Disco 5](INSTALL.md)**
+> This app can't install Disco 5. In the Windows app, Install and Update now end in a download error, because it looks for its files in the newest
+> release. Its "own file" choice still works with `mq_ui` from [release 4.0.0](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0).
+
 Good news: you don't need to touch a command line. The Windows app checks your PC, sets everything up, installs
 Disco on your Disc and makes updates for the SD card. Give it about half an hour the first time.
 
-**[Download diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/latest/download/diskOS-Disco-for-Windows.zip)**
+**[Download diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/download/v4.0.0/diskOS-Disco-for-Windows.zip)**
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=BAjo35i0ULM">
@@ -85,7 +91,7 @@ the app needs it. Your other WSL setups, if you have any, are left alone.
 <p align="center"><img src="windows/install.png" width="480" alt="Install: firmware, version, keys, Disc connected"></p>
 
 1. **Firmware:** pick FiiO's V2.57 ZIP.
-2. **Version:** **The latest release** (downloaded and checked for you), or an `mq_ui` file you already have.
+2. **Version:** an `mq_ui` file you downloaded from [release 4.0.0](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0). "The latest release" no longer works here.
    Offline, the app offers the version it came with.
 3. **Update keys:** these let you install updates from the SD card later. First time? Choose **Create new update
    keys**; they're saved to `Documents\diskOS Keys`. Installed Disco before? Choose **Use my existing keys folder**,
@@ -106,7 +112,7 @@ the app needs it. Your other WSL setups, if you have any, are left alone.
 
 When a new version comes out, you don't need to reinstall. This works on any PC, as long as you have your keys.
 
-1. **Version:** the latest release (checked for you) or a local `mq_ui`.
+1. **Version:** a local `mq_ui` from release 4.0.0.
 2. **Keys:** your install keys. The app finds them in `Documents\diskOS Keys`.
 3. **SD card:** the Disc's card in a card reader, or the Disc itself in USB storage mode. Or choose **Save to a folder
    instead** and copy the files over yourself.
@@ -140,7 +146,7 @@ Just want FiiO's interface for a while? No need to restore:
 | The Disc starts in FiiO's interface | Hold Volume Up while switching on, then set **Settings › System › Controls › Default UI** to **diskOS**. |
 | Odd behaviour after another diskOS build | **Settings › System › Maintenance › Reset diskOS Settings**. |
 
-More ways back: [Going back](../README.md#going-back) and [Flashing and switching](SWITCHING.md).
+More ways back: [Going back](https://github.com/zmd22/diskos-disco/blob/v4.0.0/README.md#going-back) and [Flashing and switching](SWITCHING.md).
 
 ## What the app puts on your PC
 
@@ -168,6 +174,6 @@ installer, with the same safety checks, as on Linux.
 ### Doing it by hand
 
 Prefer to do it yourself? Install WSL (Ubuntu) and usbipd-win, attach the Disc with `usbipd bind` and
-`usbipd attach --wsl --busid <BUSID> --auto-attach`, then follow the [Linux instructions](../README.md#install) inside
+`usbipd attach --wsl --busid <BUSID> --auto-attach`, then follow the [Linux instructions](https://github.com/zmd22/diskos-disco/blob/v4.0.0/README.md#install) inside
 Ubuntu. Add a udev rule with `GROUP="plugdev"`, because WSL has no login seat. The app's environment is built by
 [`windows/wsl/build-env.sh`](../windows/wsl/build-env.sh) and the app's source is in [`windows/`](../windows/).
