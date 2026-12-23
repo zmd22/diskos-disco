@@ -159,7 +159,7 @@ This is what changes from [Privacy and network use](PRIVACY.md):
 Bluetooth headphones, and Music Assistant with its address typed in.
 
 **Not confirmed there yet:** battery life, the Power button, which codec headphones get and how it sounds, finding Music Assistant
-by itself, Disco on a V2.73 kernel, and the newest test version, `774c3c2`, with the new queue and the shorter startup. Most of the testing so far was on a simulated Disc.
+by itself, Disco on a V2.73 kernel, the new queue, and the newest test version, `ddf6317`, with its lower memory use. Most of the testing so far was on a simulated Disc.
 
 [Progress](DISCFW_PROGRESS.md) lists every test version, what was done, and what is still open.
 

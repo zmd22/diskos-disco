@@ -3,14 +3,14 @@
 [Why Disco is moving to discfw](SWITCH_TO_DISCFW.md) · [Install, update and build](DISCFW.md)
 
 What has been done on the discfw version of Disco so far, what has been checked and how, and what is still open. It is a
-**development preview**, planned as Disco! 5, with no date. Last updated 23 December 2026, for build `774c3c2`.
+**development preview**, planned as Disco! 5, with no date. Last updated 23 December 2026, for build `ddf6317`.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
 
 ## Where it stands
 
-Disco runs on discfw 1.0.2 with all ten themes. The newest test version is `774c3c2`; no result from a real Disc is
+Disco runs on discfw 1.0.2 with all ten themes. The newest test version is `ddf6317`; no result from a real Disc is
 recorded for it yet.
 
 "Real Disc" below means one Disc, used by the maintainer. "Simulator" means the real interface with a real MPD and discfw's
@@ -27,11 +27,16 @@ recorded for it yet.
 | Dunkel's faster menus and screen changes feel good | `ee7d941` |
 | Better again with the faster Squash (overall impression, no details) | `1ed34e5` |
 | No black gap before the startup animation any more | `1ed34e5` or later |
+| Zune's scrolling feels smooth; about 24 % processor use while scrolling, 1.4 % at rest | `774c3c2` |
+| Sendspin plays, with a good connection and about 9 % processor use | `774c3c2` |
+| **Fault:** with 28,000 songs the memory runs out. The interface froze during Sendspin, and it was restarted twice in Zune | `774c3c2` |
 
 ### Only seen in the simulator, or not tried at all
 
 | What | State |
 |---|---|
+| Lower memory use, the fix for the fault above (`ddf6317`) | In the simulator, with 21,700 songs, the interface takes 19 MB instead of 36 MB. |
+| Sendspin in Working mode, smooth scrolling in all themes, faster covers (`ddf6317`) | Simulator only. |
 | Queue and Play next (`774c3c2`) | Tested against a real MPD. Play next hasn't been looked at in Zune's menu or the folder menus. |
 | Glittering name while Disco loads (`774c3c2`) | Seen in the simulator, with an artificial delay. |
 | Building most screens after startup (`774c3c2`) | Little tested: the finished version started in 9 themes and 12 screens were opened in Dunkel. How much time it saves isn't known. |
@@ -57,6 +62,7 @@ All built on 23 December 2026 (times in UTC). "Online" means it was published in
 | `1ed34e5` | 04:08 | yes | Faster Squash, no black gap at startup, MPD Remote Control. |
 | `0674e0b` | 04:53 | yes | Faster Zune and a crash fix, new letter picker, Dunkel's floating volume popup. |
 | `774c3c2` | 05:34 | yes | Queue rework and Play next, livelier and shorter startup. |
+| `ddf6317` | 12:41 | being published | Much less memory for large libraries, Sendspin in Working mode, smooth scrolling in all themes, faster covers. |
 
 If `774c3c2` crashes or shows an empty screen in the first seconds after a start, suspect the later building of screens
 (`1c65d14`) first. `0674e0b` is the one to go back to.
@@ -102,8 +108,21 @@ work for the same pixels. Measured in the simulator, in full-screen redraws; **n
 - **Zune** (`aa97d47`): scrolling is drawn up to twice as often. Clock and battery are right from a screen's first frame (`10c4fa5`).
   Fixed a crash on repeated quick flicks, which every earlier version with Zune has too.
 
+- **All themes** (`ddf6317`): Zune's scrolling rhythm and the sliding screen changes.
+- **Covers** (`ddf6317`): every size comes from one decode, in about half the time. The cover cache on the card has small folders, because the
+  Disc needed over a minute to list the single large one.
+
+### Memory
+
+The Disc has 120 MB. Its kernel can set 16 MB aside until the next restart, and `774c3c2` kept a large record for every song. With
+28,000 songs too little was left: program code was read from flash again and again, or the system stopped the interface (`ddf6317`).
+
+- **Song list:** small rows that share their texts, instead of 864 bytes per song.
+- **Covers** need less memory at the peak, and the check before decoding counts what the kernel holds back.
+
 ### Interface
 
+- **Working mode** (`ddf6317`) has Sendspin, in every theme.
 - **Menus** (`3095abb`): every theme has the same options, names and order, each in its own look. What only FiiO's firmware
   used is gone. [The shared lists](SETTINGS_TEMPLATE.md#menus-shared-by-every-theme)
 - **Apps** (`8c85b63`): one icon and one landing screen per app, in the colours of every theme. [Guide](APPS.md)
@@ -145,12 +164,13 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 
 **To check on a real Disc**
 
-1. Start `774c3c2`, then open Quick Settings, Settings, Search and the library within the first seconds.
-2. Queue two songs and let them run out, once with Shuffle on. Try Next and Previous in between.
-3. In Zune, flick quickly through Home and Settings.
-4. Turn MPD Remote Control on and off while a song plays, and try an MPD app each time.
-5. Clear the server address of Music Assistant and see if the Disc finds it.
-6. The Power button, the Bluetooth codec and sound, and a battery run.
+1. With `ddf6317` and a large library: scroll through Zune for a while, and leave Sendspin playing for an hour.
+2. Start it, then open Quick Settings, Settings, Search and the library within the first seconds.
+3. Queue two songs and let them run out, once with Shuffle on. Try Next and Previous in between.
+4. In Zune, flick quickly through Home and Settings.
+5. Turn MPD Remote Control on and off while a song plays, and try an MPD app each time.
+6. Clear the server address of Music Assistant and see if the Disc finds it.
+7. The Power button, the Bluetooth codec and sound, and a battery run.
 
 `/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`. They decide what
 to shorten next.

@@ -7,7 +7,7 @@ BlueALSA do Bluetooth. It replaces FiiO's root filesystem and keeps FiiO's boot 
 puts Disco on it, in place of discfw's own interface. It lives on the branch `dev-discfw`.
 
 **State: in use on a real Disc** (23 December 2026). Confirmed there: installing, playback, Wi-Fi, updates over Wi-Fi from GitHub, Music
-Assistant (Sendspin), and pairing Bluetooth headphones. The newest test version, `774c3c2`, has no result from a real Disc yet. Not
+Assistant (Sendspin), and pairing Bluetooth headphones. The newest test version, `ddf6317`, has no result from a real Disc yet. Not
 confirmed either: which codec real headphones get and how it sounds, finding Music Assistant without typing its address, the Power
 button, battery life. [What was tested in which build](DISCFW_PROGRESS.md#where-it-stands)
 
