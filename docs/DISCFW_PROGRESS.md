@@ -10,8 +10,8 @@ What has been done on the discfw version of Disco so far, what has been checked 
 
 ## Where it stands
 
-Disco runs on discfw 1.0.2 with all ten themes. The newest test version is `ddf6317`; no result from a real Disc is
-recorded for it yet.
+Disco runs on discfw 1.0.2 with all ten themes. The newest test version is `ddf6317`. It is in use on a real Disc, where the
+memory fault of `774c3c2` hasn't come back so far (20 minutes of heavy use).
 
 "Real Disc" below means one Disc, used by the maintainer. "Simulator" means the real interface with a real MPD and discfw's
 `discsys` on a computer, without the Disc's processor, screen, radios or sound chip.
@@ -30,13 +30,14 @@ recorded for it yet.
 | Zune's scrolling feels smooth; about 24 % processor use while scrolling, 1.4 % at rest | `774c3c2` |
 | Sendspin plays, with a good connection and about 9 % processor use | `774c3c2` |
 | **Fault:** with 28,000 songs the memory runs out. The interface froze during Sendspin, and it was restarted twice in Zune | `774c3c2` |
+| Fix for that fault: the interface takes 13 to 17 MB instead of 35 to 39 MB. 1 to 4 % processor use at rest, 18 % on average while in use | `ddf6317` |
+| **Fault:** the flash read back wrong once, and the interface crashed five times in 8 seconds before discfw read it again. The installed files are fine. The next version needs one restart | `ddf6317` |
 
 ### Only seen in the simulator, or not tried at all
 
 | What | State |
 |---|---|
-| Lower memory use, the fix for the fault above (`ddf6317`) | In the simulator, with 21,700 songs, the interface takes 19 MB instead of 36 MB. |
-| Sendspin in Working mode, smooth scrolling in all themes, faster covers (`ddf6317`) | Simulator only. |
+| Sendspin in Working mode and a long Sendspin session (`ddf6317`) | Simulator only. |
 | Queue and Play next (`774c3c2`) | Tested against a real MPD. Play next hasn't been looked at in Zune's menu or the folder menus. |
 | Glittering name while Disco loads (`774c3c2`) | Seen in the simulator, with an artificial delay. |
 | Building most screens after startup (`774c3c2`) | Little tested: the finished version started in 9 themes and 12 screens were opened in Dunkel. How much time it saves isn't known. |

@@ -3,6 +3,8 @@
 #include "sdio.h"
 #include "artcache.h"
 #include "art.h"
+#include <dirent.h>
+#include <stdlib.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
@@ -75,11 +77,44 @@ static void fsync_parent_dir(const char *path) {
 #define BG_OK(p) art_bmp_valid(p, 360)
 /* One folder per song, <root>/<first two digits>/<fingerprint>. Up to 774c3c2 they all lay side by side in the root:
  * exFAT and FAT look a name up by reading the folder from the start, so with thousands of songs every lookup read
- * megabytes from the card. A folder still there is moved to its new place the first time its song is asked for. */
-#define FLAT_MISS_N 64                                      /* songs known not to be there: put comes right after get */
-static char g_flat_miss[FLAT_MISS_N][20];
-static unsigned g_flat_next;
+ * megabytes from the card. A folder still there is moved to its new place the first time its song is asked for. Which
+ * ones are there is read once: asking the card for each song would cost that same search again. */
+static uint64_t *g_flat;                                    /* sorted fingerprints of the old folders */
+static int g_flat_n = -1;                                   /* -1: not read yet */
 static pthread_mutex_t g_flat_mu = PTHREAD_MUTEX_INITIALIZER;
+static int u64_cmp(const void *a, const void *b) {
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
+}
+static void flat_read(void) {
+    DIR *d = opendir(CACHE_ROOT);
+    struct dirent *e;
+    int cap = 0;
+    if (!d) return;                                         /* no cache yet, or no card: look again next time */
+    g_flat_n = 0;
+    while ((e = readdir(d))) {
+        char *end;
+        if (strlen(e->d_name) != 16) continue;              /* the new folders have two digits */
+        uint64_t v = strtoull(e->d_name, &end, 16);
+        if (*end) continue;
+        if (g_flat_n == cap) {
+            uint64_t *p = realloc(g_flat, (size_t)(cap = cap ? cap * 2 : 256) * sizeof *p);
+            if (!p) break;                                  /* the rest is decoded again when needed */
+            g_flat = p;
+        }
+        g_flat[g_flat_n++] = v;
+    }
+    closedir(d);
+    if (g_flat_n) qsort(g_flat, (size_t)g_flat_n, sizeof *g_flat, u64_cmp);
+}
+static int flat_has(const char *fp) {
+    uint64_t v = strtoull(fp, NULL, 16);
+    pthread_mutex_lock(&g_flat_mu);
+    if (g_flat_n < 0) flat_read();
+    int has = g_flat_n > 0 && bsearch(&v, g_flat, (size_t)g_flat_n, sizeof v, u64_cmp);
+    pthread_mutex_unlock(&g_flat_mu);
+    return has;
+}
 static void shard_make(const char *fp) {
     char d[600];
     mkdir(ART_SD_ROOT "/.diskos", 0755);                    /* ignore EEXIST */
@@ -91,26 +126,17 @@ static void cache_dir(const char *fp, char *out, int cap) {
     struct stat st;
     snprintf(out, cap, "%s/%.2s/%s", CACHE_ROOT, fp, fp);
     if (stat(out, &st) == 0) return;
-    pthread_mutex_lock(&g_flat_mu);
-    int known = 0;
-    for (int i = 0; i < FLAT_MISS_N && !known; i++) known = !strcmp(g_flat_miss[i], fp);
-    pthread_mutex_unlock(&g_flat_mu);
-    if (known) return;
+    if (!flat_has(fp)) return;
     char flat[600];
     snprintf(flat, sizeof flat, "%s/%s", CACHE_ROOT, fp);
-    if (stat(flat, &st) == 0) {
-        int moved = 0;
-        if (sd_write_begin()) {
-            shard_make(fp);
-            moved = rename(flat, out) == 0 || stat(out, &st) == 0;   /* another thread may have been first */
-            sd_write_end();
-        }
-        if (!moved) snprintf(out, cap, "%s", flat);         /* the card can't be written now: use it where it is */
-        return;
+    if (stat(flat, &st) != 0) return;                       /* moved earlier */
+    int moved = 0;
+    if (sd_write_begin()) {
+        shard_make(fp);
+        moved = rename(flat, out) == 0 || stat(out, &st) == 0;       /* another thread may have been first */
+        sd_write_end();
     }
-    pthread_mutex_lock(&g_flat_mu);
-    snprintf(g_flat_miss[g_flat_next++ % FLAT_MISS_N], sizeof g_flat_miss[0], "%s", fp);
-    pthread_mutex_unlock(&g_flat_mu);
+    if (!moved) snprintf(out, cap, "%s", flat);             /* the card can't be written now: use it where it is */
 }
 static void cache_paths(const char *fp, char *cv, char *th, char *bg, int cap) {
     char d[600];

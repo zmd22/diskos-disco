@@ -2621,6 +2621,7 @@ static void app_run(const char *exec) {
          * to force-close it. Measured as elapsed MONOTONIC time, not a count of loop iterations. */
         struct timespec t0 = {0, 0};
         int holding = 0;
+        crashlog_idle();
         for (;;) {
             pid_t w = waitpid(pid, &status, WNOHANG);
             if (w == pid) break;
@@ -2649,6 +2650,7 @@ static void app_run(const char *exec) {
             } else holding = 0;
             usleep(200000);
         }
+        crashlog_idle();
         if (!failed && !killed && WIFEXITED(status) && WEXITSTATUS(status) == 127) failed = 1;  /* exec failed */
     } else {
         failed = 1;  /* fork failed */
@@ -2746,6 +2748,13 @@ static void crash_log(int sig, siginfo_t *si, void *ucv) {
         }
         b[i++] = '\n';
         (void)write(fd, b, (size_t)i);
+        close(fd);
+    }
+    /* The flash sometimes reads back wrong (discfw's docs/STOCK_KERNEL.md) and the bad copy stays in the page cache, so
+     * every restart crashes again until discfw's guard notices, up to 10 s later. Have the next start read it afresh. */
+    fd = ON_DISCFW ? open("/proc/sys/vm/drop_caches", O_WRONLY) : -1;
+    if (fd >= 0) {
+        (void)write(fd, "3", 1);
         close(fd);
     }
     signal(sig, SIG_DFL);

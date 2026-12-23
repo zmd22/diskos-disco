@@ -8,6 +8,7 @@
 void crashlog_install(void);                      /* once, early in main(): crash handlers + a start line */
 void crashlog_note(const char *fmt, ...);         /* an ordinary line (not for use inside a signal handler) */
 void crashlog_tick(void);                         /* main loop, every iteration: freeze detector + memory watch */
+void crashlog_idle(void);                         /* main thread, before and after a wait that is meant to be long (an app runs) */
 /* Stall reporter: what the UI was last asked to do (a tap's action name, a menu section), so a hang that never ends
  * - which the main loop can't record itself - is written by a watchdog thread while it is still stuck. */
 void crashlog_where(const char *what);            /* main thread: the thing about to run (copied) */
