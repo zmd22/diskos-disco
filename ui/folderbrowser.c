@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "zune_dial.h"
 #include "azjump.h"
@@ -680,6 +681,7 @@ void folderbrowser_create(lv_obj_t *root) {
 }
 
 void folderbrowser_open(void) {
+    screen_need(SCR_FOLDER);
     snprintf(g_dir, sizeof g_dir, "%s", FB_ROOT);   /* always (re)enter at the SD root */
     fb_scan();
     fb_rebuild();

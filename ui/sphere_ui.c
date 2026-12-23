@@ -9,6 +9,7 @@
  * (a song: its own spot, else its album's, else its artist's). Back goes up one page, then leaves.
  * Placements live in /usr/data/songsphere.db; the add-on's file is taken over the first time. Settings > Playback >
  * SongSphere turns the whole thing off (the menu actions, the mood pill, the app in Apps). */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -644,6 +645,7 @@ static int ready(void) {
     return 1;
 }
 void sphere_ui_open(void) {
+    screen_need(SCR_SPHERE);
     if (!sphere_ui_enabled()) {
         ui_toast("SongSphere is off: Settings > Playback");
         return;
@@ -655,6 +657,7 @@ void sphere_ui_open(void) {
 }
 /* the tag page for one album / artist (the Library's hold menu) or song (the track popup) */
 void sphere_ui_tag(int kind, const char *key, const char *name) {
+    screen_need(SCR_SPHERE);
     if (!key || !key[0] || !ready()) return;
     memset(&g_one, 0, sizeof g_one);
     g_one_kind = kind;

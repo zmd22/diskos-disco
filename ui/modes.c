@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "screens.h"
 #include "braun.h"
@@ -694,6 +695,7 @@ static void row_cb(int slot) {                 /* a tap inside a slice (the whee
 }
 
 void modes_open(void) {
+    screen_need(SCR_WORKMODE);
     if (g_settle && g_pending_mode >= 0) mark_pending(g_pending_mode);  /* a switch is still settling - keep showing it */
     else {
         mark_selected();

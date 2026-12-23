@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "sdio.h"
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "screens.h"
@@ -3661,6 +3662,13 @@ static void lib_ensure_fav_cap(int need) {
     lib_ensure_group_cap(need);   /* g_first is indexed per favourite row too; retried every visit (no-op when big enough) */
 }
 
+/* The song list has arrived and the boot animation is over: album covers can be prepared ahead. */
+static void songs_ready_tick(lv_timer_t *t) {
+    if (splash_active() || mdb_load_busy()) return;
+    library_ensure_capacity();
+    if (sd_io_allowed()) albumwall_prewarm_seed();
+    lv_timer_delete(t);
+}
 void library_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -3727,13 +3735,13 @@ void library_create(lv_obj_t *root) {
     lv_obj_add_flag(g_position, LV_OBJ_FLAG_HIDDEN);
     lv_timer_create(lhint_timer_cb, 150, NULL);
 
-    mdb_load();
     int total = mdb_total_song_count();          /* size for the FULL catalog: Favourites/Most-Played/Recent
                                                   * query unfiltered rows (incl. audiobooks), so music-only
                                                   * count would undersize them */
     if (total < 0) total = mdb_song_count() > 256 ? mdb_song_count() : 256;   /* COUNT failed -> generous floor, don't undersize */
     lib_alloc_buffers(total);
-    library_reload();
+    /* the song list is still being read (mdb_load_start); the rows are built on every entry to the screen */
+    lv_timer_create(songs_ready_tick, 100, NULL);
     if (th_braun_family() && g_list) {                                        /* Braun: the grille, the list on the lower segment */
         br_face(root);
         lv_obj_update_layout(g_list);

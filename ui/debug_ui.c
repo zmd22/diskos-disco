@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme_kit.h"
 #include "theme.h"
@@ -270,6 +271,7 @@ static void btn_cb(lv_event_t *e) {
 /* On open, reflect the real state (dropbear running?) + reload the persisted password, so a restart
  * or a re-open never offers "Enable" while SSH is live (which would rotate the password needlessly). */
 void debug_open(void) {
+    screen_need(SCR_DEBUG);
     /* ON if dropbear is up OR the overlay is still mounted (a partial/stuck state must not read as OFF,
      * so the user can Disable again to fully tear it down). */
     if (!g_busy) {

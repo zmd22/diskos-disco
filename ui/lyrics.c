@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "sdio.h"
@@ -849,6 +850,7 @@ static void request_current(int force)
     }
 }
 void lyrics_open(void) {
+    screen_need(SCR_LYRICS);
     request_current(1);
     show_text(g_path[0] || g_q_title[0] ? "Checking SD card..." : "No track playing.");
     screen_show(SCR_LYRICS);
@@ -868,6 +870,7 @@ int lyrics_immersive_load(lyr_line_t *out, int cap, unsigned *revision) {
 
 void lyrics_poll(lv_timer_t *t)
 {
+    if (!screen_built(SCR_LYRICS)) return;
     (void)t;
     /* If the track changed while the lyrics screen is open, reload for the new track
      * (g_path is the track we last fetched for). lyrics_open() re-resolves the live

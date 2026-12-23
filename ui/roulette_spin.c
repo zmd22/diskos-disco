@@ -8,6 +8,7 @@
  *   Hold the cover: another spin (the prepared albums are reused, the last three winners left out).
  *   Back (or Exit) returns to the landing page; leaving stops any preparation still running.
  * Colours and fonts come from the theme; Play! stays the white roulette ball in every theme. */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "config.h"
@@ -671,6 +672,8 @@ static void build(void) {
 }
 /* The landing page's I feel lucky!: a fresh sample of albums, the wheel while they're prepared, then the spin */
 void roulette_spin_open(void) {
+    screen_need(SCR_ROULETTE_SPIN);
+    mdb_load_wait();                 /* its thread reads the song list */
     if (loader_joinable) {
         atomic_store(&cancelled, 1);
         if (!atomic_load(&loader_done)) {

@@ -4001,6 +4001,27 @@ void ui_publish_art_surfaces(const track_state_t *st, int playing) {
     saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, ui_current_backdrop_src(), st->have_track ? st->path : NULL);
     npmenu_set(st->have_track ? st : NULL, playing, ui_current_thumb_src());
 }
+/* A screen built after startup (screenmgr.c) starts with the state it missed. */
+void ui_screen_built(int which) {
+    track_state_t st;
+    ipc_get_state(&st);
+    const char *title = st.have_track ? st.title : NULL, *artist = st.have_track ? st.artist : NULL;
+    if (which == SCR_QUICK) {
+        quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
+        quicksettings_set_now_playing(title, artist, g_playing);
+        quicksettings_set_battery(g_batt_pct, g_batt_chg);
+        quicksettings_refresh(g_playing);
+    }
+    else if (which == SCR_SAVER) {
+        ui_clock_refresh();
+        saver_set_track(title, artist, ui_current_backdrop_src(), st.have_track ? st.path : NULL);
+        saver_set_accent(ui_current_accent());
+        weather_republish();
+    }
+    else if (which == SCR_NPMENU) npmenu_set(st.have_track ? &st : NULL, g_playing, ui_current_thumb_src());
+    else if (which == SCR_SONGINFO && st.have_track) songinfo_set(&st);
+    if (th_null() && (which == SCR_QUICK || which == SCR_SAVER)) null_art_changed();
+}
 /* Art poll cadence: 30 ms while a decode runs, 120 ms while a song's cover is settling, once a second otherwise
  * (only an online-art download, which takes seconds anyway, can land then). ui_art_wake() is called the moment a
  * cover starts settling, so a track change is picked up as quickly as before. */

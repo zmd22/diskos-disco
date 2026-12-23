@@ -480,6 +480,9 @@ void splash_early(void) {
     lv_refr_now(NULL);
     glitter_start();
 }
+int splash_active(void) {
+    return g_sp.root || g_cover;
+}
 void splash_start(void) {
     if (g_sp.root && !g_sp.early) {
         cover_off();

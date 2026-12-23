@@ -2,6 +2,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "screenmgr.h"
 #include "app_theme.h"
 #include "theme_kit.h"
 #include "azjump.h"
@@ -977,6 +978,7 @@ void discshelf_create(lv_obj_t *r) {
     host_root = r;
 }
 void discshelf_open(void) {
+    screen_need(SCR_SHELF);
     preview_mode = 0;
     if (rows || ds_context) {
         ui_toast("Disc Shelf is still closing");

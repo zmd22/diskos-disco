@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
@@ -2631,6 +2632,7 @@ void setting_detail_create(lv_obj_t *root) {
 
 /* open a specific setting's detail page directly (verification / deep-link) */
 void settings_open_detail(int idx) {
+    screen_need(SCR_SETTINGS);
     if (idx < 0 || idx >= N_SETTINGS) return;
     if (display_blocked(&TABLE[idx])) return;
     g_active = &TABLE[idx];
@@ -2753,6 +2755,7 @@ static void cat_pick(int gi) {
     screen_show(SCR_SETLIST);
 }
 void setlist_open(const char *group) {
+    screen_need(SCR_SETTINGS);
     if (!group) return;
     group = display_group_alias(group);
     for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
@@ -3161,6 +3164,7 @@ void settings_open_disco(void) {
     apply_disco_options(0);
 }   /* host renders */
 void settings_open_group(const char *g) {
+    screen_need(SCR_SETTINGS);
     if (!g) return;
     g = display_group_alias(g);
     for (int i = 0; i < N_GROUPS; i++) if (!strcmp(g, GROUPS[i])) {

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "null_theme.h"
@@ -821,6 +822,7 @@ void quicksettings_create(lv_obj_t *root)
 /* the cover (RAM decode, scaled into the hub) and the blurred backdrop; called on track / art changes */
 void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
 {
+    if (!screen_built(SCR_QUICK)) return;
     if (th_simple()) {
         simple_qs_art(cover_dsc);
         return;
@@ -849,6 +851,7 @@ void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
 }
 void quicksettings_set_battery(int pct, int charging)
 {
+    if (!screen_built(SCR_QUICK)) return;
     if (th_braun2()) {
         if (pct >= 0) g_br2qs_pct = pct > 100 ? 100 : pct;
         g_br2qs_chg = charging;
@@ -877,6 +880,7 @@ void quicksettings_set_battery(int pct, int charging)
 }
 void quicksettings_set_now_playing(const char *title, const char *artist, int playing)
 {
+    if (!screen_built(SCR_QUICK)) return;
     if (th_simple()) {
         simple_qs_track(title, artist, playing);
         return;
@@ -895,6 +899,7 @@ void quicksettings_set_volume(int vol) {
 }       /* the volume arc gave way to the battery */
 void quicksettings_refresh(int playing)
 {
+    if (!screen_built(SCR_QUICK)) return;
     if (th_braun2()) {
         br2qs_paint();
         return;
@@ -929,6 +934,7 @@ void quicksettings_refresh(int playing)
  * Upstream's Quick Settings is user-configurable: a tile palette plus a config screen (SCR_QSCONFIG),
  * and the manager rebuilds the panel when that changes. Disco rebuilds only its configurable controls; other themes retain the fixed panel. */
 void quicksettings_build(void) {
+    if (!screen_built(SCR_QUICK)) return;
     if (th_braun2()) {
         br2qs_build();
         return;
@@ -1062,6 +1068,7 @@ static void zq_scroll_update(void) {
     lv_anim_start(&a);
 }
 void quicksettings_zune_visible(int on) {
+    if (!screen_built(SCR_QUICK)) return;
     g_zq_visible = on;
     zq_scroll_update();
 }

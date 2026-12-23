@@ -47,6 +47,9 @@ typedef struct {
 /* Load the whole library once (one sqlite3 call). Safe to call repeatedly;
  * reloads. Returns song count. */
 int mdb_load(void);
+void mdb_load_start(void);     /* startup: read the song list in the background */
+int  mdb_load_busy(void);      /* 1 = still being read; 0 = the list is there */
+void mdb_load_wait(void);      /* finish that read now (the functions below that use the list do it themselves) */
 int mdb_load_failed(void);   /* 1 if the last mdb_load hit a DB error (BUSY/IOERR/OOM), not just empty */
 
 int               mdb_song_count(void);

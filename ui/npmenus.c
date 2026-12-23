@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "screens.h"
 #include "i18n.h"
@@ -905,6 +906,7 @@ static int *g_pick_ids, g_pick_nids;   /* or exactly these SONG.IDs (set by plpi
 static lv_obj_t *g_pick_list;
 static lv_obj_t *g_pick_toast;
 void plpick_set_song(const char *path, int pos_id, const char *title) {
+    screen_need(SCR_PLPICK);
     {
         void zpick_visit(void);
         zpick_visit();
@@ -921,6 +923,7 @@ void plpick_set_song(const char *path, int pos_id, const char *title) {
     if (th_zune()) plpick_reload();                                   /* Zune: the ticks and the title follow the song */
 }
 void plpick_set_group(const char *col, const char *val) {
+    screen_need(SCR_PLPICK);
     {
         void zpick_visit(void);
         zpick_visit();
@@ -937,6 +940,7 @@ void plpick_set_group(const char *col, const char *val) {
     plpick_reload();                  /* refresh list + clear any old toast (the caller then shows SCR_PLPICK) */
 }
 void plpick_set_ids(const int *ids, int n) {
+    screen_need(SCR_PLPICK);
     {
         void zpick_visit(void);
         zpick_visit();

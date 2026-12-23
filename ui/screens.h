@@ -113,6 +113,7 @@ int  screen_current(void);
 int  screen_back_leads_nowhere(void);   /* Home with nothing to go back to: no back-swipe arrow */
 void ui_toast(const char *msg);
 void ui_request_wake(void);      /* light the screen and leave the saver on the next main-loop pass */
+int  splash_active(void);        /* 1 from the first "Disco!" until the animation is over */
 void splash_start(void);
 int  splash_loading(void);       /* 1: its glitter is drawing on the panel by itself - nothing else may until splash_start */
 void boot_step(const char *name);   /* main.c: logs what startup spent its time on, for steps of 30 ms and more */
@@ -136,6 +137,8 @@ void saver_set_weather(const char *text);
 void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path);
 const char *ui_current_backdrop_src(void);
 /* quick settings (quicksettings.c) */
+void ui_screen_built(int which);     /* main.c: hand a screen built after startup the current state */
+void weather_republish(void);
 void ui_publish_art_surfaces(const track_state_t *st, int playing); /* shared decoder-completion publication */
 void quicksettings_create(lv_obj_t *root);
 void quicksettings_build(void);            /* rebuild the drawer from config (called on every open) */
