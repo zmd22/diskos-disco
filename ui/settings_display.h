@@ -24,6 +24,8 @@ static const display_entry_t DISPLAY_ENTRIES[] = {
     {"braun2_controls", NULL, "Music screen", "Controls"},
     {"tide_buttons", NULL, "Music screen", "Playback buttons"},
     {"tide_waves", NULL, "Music screen", "Waves"},
+    {"blink_blinks", NULL, "Music screen", "Blinking"},
+    {"blink_cover", NULL, "Music screen", "Cover in the eyes"},
     {"braun2_layout", NULL, "Music screen", "Layout"},
     {"null_controls", NULL, "Music screen", "Controls"},
     {"np_style", NULL, "Music screen", "Now Playing style"},
@@ -108,9 +110,9 @@ static const display_entry_t *display_entry(const setting_t *s) {
     }
     return NULL;
 }
-/* Tide: water is the progress, the volume and the battery, and the cover gives the colours. What only shapes the bars, arcs
+/* Tide and Blink: water or a tongue is the progress, the volume fills the screen, and the cover gives the colours. What only shapes the bars, arcs
  * and backgrounds of the other Disco themes has nothing to act on there. */
-static int tide_hidden(const setting_t *s) {
+static int own_hidden(const setting_t *s) {
     static const char *const keys[] = {"disco_controls", "simple_background", "simple_play_state", "simple_play_mode", "np_font", "np_style",
         "disco_title_al", "disco_progress", "disco_prog_shape", "disco_sheen", "disco_eq", "disco_vol", "disco_side_pick", "disco_qs_style",
         "disco_scroll", "theme_variant", "saver_style"};
@@ -120,7 +122,9 @@ static int tide_hidden(const setting_t *s) {
     return 0;
 }
 static int display_variant_hidden(const setting_t *s) {
-    if (th_tide() ? tide_hidden(s) : s->cfg_key && !strncmp(s->cfg_key, "tide_", 5)) return 1;
+    if (own_theme() && own_hidden(s)) return 1;
+    if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
+    if (s->cfg_key && ((!strncmp(s->cfg_key, "blink_", 6) && !th_blink()) || (th_blink() && (!strcmp(s->cfg_key, "disco_times") || !strcmp(s->cfg_key, "disco_title_hold"))))) return 1;
     if (th_braun2() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun2() && s->apply == apply_open_colorpick) return 1;   /* Braun 2.0: a fixed orange accent, so no picker */
     if (s->cfg_key && !strncmp(s->cfg_key, "braun2_", 7) && !th_braun2()) return 1;   /* Braun 2.0 Music options, only there */
@@ -208,6 +212,7 @@ static const char *settings_page_title(const char *page) {
     if (strcmp(page, "Theme settings")) return page;
     if (th_disco()) return "Disco settings";
     if (th_tide()) return "Tide settings";
+    if (th_blink()) return "Blink settings";
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";

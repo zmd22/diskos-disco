@@ -9,7 +9,7 @@
  * mix the other way, anti-aliasing included. That costs no second set of labels and redraws only the strip that moved.
  *
  * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
-#include "tide.h"
+#include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
 #include "disco.h"
@@ -51,16 +51,6 @@ typedef struct {
 static int wave_y(const water_t *w, int x, int back) {
     int s = lv_trigo_sin((int16_t)((x * 3 / 2 + (back ? 109 - w->phase / 2 : w->phase)) % 360 + 360));   /* one and a half waves across */
     return w->level - (back ? BACK * 256 : 0) + (int)((long)w->amp * s / 32767);
-}
-/* the draw tasks so far, finished now: the overlay reads their pixels */
-static void settle(lv_obj_t *o, lv_layer_t *layer) {
-    while (layer->draw_task_head) {
-        lv_draw_dispatch_wait_for_request();
-        if (!lv_draw_dispatch_layer(lv_obj_get_display(o), layer)) {
-            lv_draw_wait_for_finish();
-            lv_draw_dispatch_request();
-        }
-    }
 }
 typedef struct {
     uint8_t ink[3], bg[3], mid[3];                  /* B, G, R */
@@ -113,9 +103,6 @@ static void edge(uint8_t *p, int front, int back, const duo_t *d) {
         p[c] = (uint8_t)(a + (p[c] - a) * front / 256);
     }
 }
-static int clamp256(int v) {
-    return v < 0 ? 0 : v > 256 ? 256 : v;
-}
 /* pictures on screen above the surface: their boxes, so the overlay leaves them alone */
 static int pictures_in(lv_obj_t *o, const lv_area_t *clip, lv_area_t *out, int n) {
     if (n >= MAX_RECTS || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return n;
@@ -142,7 +129,7 @@ static void water_draw(lv_event_t *e) {
     if (!lv_area_intersect(&a, &box, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area) || !layer->draw_buf) return;
     int top = box.y1 + ((w->level - w->amp - (w->amp ? BACK * 256 : 0)) >> 8), foot = box.y1 + ((w->level + w->amp) >> 8) + 1;
     if (a.y1 > foot) return;                        /* all under water: as drawn */
-    settle(o, layer);
+    ot_settle(o, layer);
     int bpp = lv_color_format_get_size(layer->color_format), stride = (int)layer->draw_buf->header.stride;
     if (bpp < 3) return;
     duo_t d;
@@ -182,7 +169,7 @@ static void water_draw(lv_event_t *e) {
                 int f = bottom - front[k], b = bottom - back[k];
                 if (f >= 256) continue;             /* most of the strip is one or the other */
                 if (f <= 0 && b <= 0) turn_run(p, 1, bpp, &d);
-                else edge(p, f < 0 ? 0 : f, clamp256(b), &d);
+                else edge(p, f < 0 ? 0 : f, ot_clamp256(b), &d);
             }
             x = end;
         }
@@ -212,41 +199,6 @@ static void water_move(lv_obj_t *o, water_t *w, int level, int amp, int phase) {
     w->phase = phase;
     lv_obj_invalidate_area(o, &a);
 }
-static lv_obj_t *text(lv_obj_t *p, const char *s, const lv_font_t *f) {
-    lv_obj_t *l = lv_label_create(p);
-    lv_label_set_text(l, s);
-    lv_obj_set_style_text_font(l, f, 0);
-    lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-    lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
-    kit_keep(l);
-    return l;
-}
-static void put(lv_obj_t *l, const char *s) {       /* a label's text, only when it is another */
-    if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s);
-}
-static lv_obj_t *plain(lv_obj_t *p, int x, int y, int w, int h) {
-    lv_obj_t *o = lv_obj_create(p);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_pos(o, x, y);
-    lv_obj_set_size(o, w, h);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    kit_keep(o);
-    return o;
-}
-static void show(lv_obj_t *o, int on) {
-    if (!on == !!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
-    if (on) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-}
-static const char *batt_glyph(int pct, int charging) {
-    return charging ? LV_SYMBOL_CHARGE : pct >= 90 ? LV_SYMBOL_BATTERY_FULL : pct >= 65 ? LV_SYMBOL_BATTERY_3 : pct >= 40 ? LV_SYMBOL_BATTERY_2 : pct >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-}
-static void clock_text(char *b, size_t n, long ms) {
-    long s = ms < 0 ? 0 : ms / 1000;
-    if (s >= 3600) snprintf(b, n, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
-    else snprintf(b, n, "%ld:%02ld", s / 60, s % 60);
-}
-
 /* ---- Music -------------------------------------------------------------------------------------------------------- */
 #define SEA_LOW 236                                 /* the surface at the start of a song, and at its end */
 #define SEA_HIGH 84
@@ -266,17 +218,12 @@ static uint32_t h_sum;
 static int level_for(int f) {                       /* f: 0..1000 of the song */
     return (SEA_LOW * 1000 - (SEA_LOW - SEA_HIGH) * f) * 256 / 1000;
 }
-static int isqrt(int v) {
-    int r = 0;
-    while ((r + 1) * (r + 1) <= v) r++;
-    return r;
-}
 /* the cover floats on the surface; near the top it stays clear of the clock and the water climbs over it */
 static void art_float(void) {
     if (!h_art) return;
     int cx = 284, y = ((wave_y(&h_w, cx, 0) + h_w.level) / 2 >> 8) - 61;   /* rides the wave, half as far */
     if (y < ART_TOP) y = ART_TOP;
-    int right = 180 + isqrt(177 * 177 - (180 - y) * (180 - y)), x = right - ART - 4;
+    int right = 180 + ot_isqrt(177 * 177 - (180 - y) * (180 - y)), x = right - ART - 4;
     if (x > 244) x = 244;
     int dy = abs(lv_obj_get_y(h_art) - y);
     if (dy < (h_w.level == h_target && h_w.amp == AMP ? 2 : 1) && abs(lv_obj_get_x(h_art) - x) < 2) return;   /* a picture costs more than a wave: two pixels at a time */
@@ -312,8 +259,8 @@ static void wave_wake(void) {
 }
 static void home_time(long pos) {
     char b[40];
-    clock_text(b, sizeof b, pos);
-    put(h_time, b);
+    ot_time_text(b, sizeof b, pos);
+    ot_put(h_time, b);
 }
 static void home_tick(lv_timer_t *t) {              /* once a second: where the song is */
     (void)t;
@@ -325,53 +272,12 @@ static void home_tick(lv_timer_t *t) {              /* once a second: where the 
     home_time(st.have_track ? st.position_ms : 0);
     wave_wake();
 }
-void tide_screen(int scr) {
+static void tide_screen(int scr) {
     if (!h_tick) return;
     if (scr == SCR_HOME) {
         lv_timer_resume(h_tick);
         lv_timer_ready(h_tick);
     } else lv_timer_pause(h_tick);
-}
-static int cut_word(const char *s) {                /* bytes up to the next space or the end */
-    int n = 0;
-    while (s[n] && s[n] != ' ') n++;
-    return n;
-}
-static int width_of(const char *s, int n, const lv_font_t *f) {
-    char b[256];
-    if (n > (int)sizeof b - 1) n = (int)sizeof b - 1;
-    memcpy(b, s, (size_t)n);
-    b[n] = 0;
-    lv_point_t p;
-    lv_text_get_size(&p, b, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    return p.x;
-}
-/* the title in as few, as large lines as fit; 0 if it does not at this size */
-static int break_lines(const char *s, const lv_font_t *f, int width, int lines, char *out, size_t cap, int *widest) {
-    size_t o = 0;
-    int line = 1;
-    *widest = 0;
-    const char *start = s, *p = s;
-    while (*p) {
-        const char *q = p + cut_word(p);
-        if (width_of(start, (int)(q - start), f) > width) {
-            if (p == start || ++line > lines) return 0;
-            if (o) out[o - 1] = '\n';               /* the space before this word */
-            start = p;
-            continue;
-        }
-        if (o + (size_t)(q - p) + 2 > cap) return 0;
-        memcpy(out + o, p, (size_t)(q - p));
-        o += (size_t)(q - p);
-        int w = width_of(start, (int)(q - start), f);
-        if (w > *widest) *widest = w;
-        while (*q == ' ') q++;
-        out[o++] = ' ';
-        p = q;
-    }
-    if (o) o--;
-    out[o] = 0;
-    return 1;
 }
 #define TITLE_W 196
 static void title_fit(void) {
@@ -385,7 +291,7 @@ static void title_fit(void) {
     for (k = 0; k < 3; k++) {
         face[k] = *S[k].f;
         face[k].fallback = ui_font_cjk(20);
-        if (break_lines(h_ttl, &face[k], TITLE_W, S[k].lines, b, sizeof b, &widest)) break;
+        if (ot_break_lines(h_ttl, &face[k], TITLE_W, S[k].lines, b, sizeof b, &widest)) break;
     }
     int cut = k == 3;                               /* still too long: three lines of the smallest, cut with "..." */
     if (cut) k = 2;
@@ -403,33 +309,28 @@ static void title_fit(void) {
     lv_obj_set_x(h_artist, x + 1);
 }
 static void clock_paint(void) {
-    char b[80], pct[8] = "";
-    const char *wx = simple_cfg_get_int("clock_weather", 1) ? h_wx : "";
-    int num = simple_cfg_get_int("clock_batt_pct", 0), batt = num || h_chg || h_batt < 15;   /* the battery when it matters, or always as a number */
-    if (num) snprintf(pct, sizeof pct, " %d%%", h_batt);
-    snprintf(b, sizeof b, "%s%s%s%s%s%s", h_t, wx[0] ? "   " : "", wx, batt ? "   " : "", batt ? batt_glyph(h_batt, h_chg) : "", pct);
-    put(h_clock, b);
+    ot_music_clock(h_clock, h_t, h_wx, h_batt, h_chg);
 }
-void tide_home_clock(const char *t) {
+static void tide_home_clock(const char *t) {
     if (!t) return;
     snprintf(h_t, sizeof h_t, "%s", t);
     if (h_clock) clock_paint();
 }
-void tide_home_weather(const char *s) {             /* "<icon> 14°", already short */
+static void tide_home_weather(const char *s) {             /* "<icon> 14°", already short */
     snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
     if (h_clock) clock_paint();
 }
-void tide_home_status(int batt, int charging) {
+static void tide_home_status(int batt, int charging) {
     h_batt = batt < 0 ? 100 : batt;
     h_chg = charging;
     if (h_clock) clock_paint();
 }
 static void home_parts(void) {
     int buttons = cfg_get_int("tide_buttons", 1);
-    for (int k = 0; k < 3; k++) show(h_btn[k], !h_isidle && buttons);
-    show(h_art, !h_isidle);
-    show(h_time, !h_isidle && simple_cfg_get_int("disco_times", 1));
-    show(h_clock, simple_cfg_get_int("disco_clock", 1));
+    for (int k = 0; k < 3; k++) ot_show(h_btn[k], !h_isidle && buttons);
+    ot_show(h_art, !h_isidle);
+    ot_show(h_time, !h_isidle && simple_cfg_get_int("disco_times", 1));
+    ot_show(h_clock, simple_cfg_get_int("disco_clock", 1));
     if (h_isidle && !h_idle) h_idle = ui_idle_actions(h_root);
     if (h_idle) {
         ui_idle_actions_show(h_idle, h_isidle);
@@ -437,13 +338,13 @@ static void home_parts(void) {
         lv_obj_move_foreground(h_idle);
     }
 }
-void tide_home_apply(void) {
+static void tide_home_apply(void) {
     if (!h_root) return;
     home_parts();
     clock_paint();
     wave_wake();
 }
-void tide_home_track(const char *title, const char *artist, int have, int idle, int playing) {
+static void tide_home_track(const char *title, const char *artist, int have, int idle, int playing) {
     if (!h_root) return;
     int parts = idle != h_isidle || have != h_have;
     h_have = have;
@@ -458,23 +359,23 @@ void tide_home_track(const char *title, const char *artist, int have, int idle, 
         if (!have) h_target = SEA_LOW * 256;
     }
     if (parts) lv_obj_set_width(h_artist, idle ? 296 : 212);   /* no cover beside it: the whole width */
-    put(h_artist, artist);
+    ot_put(h_artist, artist);
     if (parts) home_parts();
     wave_wake();
 }
-void tide_home_art(void) {
+static void tide_home_art(void) {
     if (!h_root) return;
     const lv_image_dsc_t *d = ui_current_sharp_img() ? ui_current_sharp_img() : ui_current_cover_dsc();
     if (d && !h_px) h_px = lv_malloc(ART * ART * 4);
     uint32_t sum = d ? dhome_art_sum(d) : 0;
     int ok = d && h_px && (sum == h_sum || dhome_art_shrink(d, h_px, ART));
-    show(h_img, ok);
-    show(h_note, !ok);
+    ot_show(h_img, ok);
+    ot_show(h_note, !ok);
     if (!ok || sum == h_sum) return;
     h_sum = sum;
     for (int y = 0; y < ART; y++) for (int x = 0; x < ART; x++) {       /* round the corners, 10 px */
         int dx = x < 10 ? 19 - 2 * x : x >= ART - 10 ? 2 * (x - ART + 10) + 1 : 0, dy = y < 10 ? 19 - 2 * y : y >= ART - 10 ? 2 * (y - ART + 10) + 1 : 0;
-        int r = dx && dy ? isqrt((dx * dx + dy * dy) * 64) : 0, a = 160 + 8 - r;   /* in 1/16 px */
+        int r = dx && dy ? ot_isqrt((dx * dx + dy * dy) * 64) : 0, a = 160 + 8 - r;   /* in 1/16 px */
         h_px[(y * ART + x) * 4 + 3] = (uint8_t)(a >= 16 ? 255 : a <= 0 ? 0 : a * 16);
     }
     lv_image_set_src(h_img, NULL);                  /* same buffer, new pixels */
@@ -546,7 +447,7 @@ static void art_cb(lv_event_t *e) {
         } else tap = now;
     }
 }
-int tide_home_owns(int x, int y) {
+static int tide_home_owns(int x, int y) {
     if (!h_art || lv_obj_has_flag(h_art, LV_OBJ_FLAG_HIDDEN)) return 0;
     lv_area_t a;
     lv_obj_get_coords(h_art, &a);
@@ -570,14 +471,14 @@ static void clock_cb(lv_event_t *e) {
     (void)e;
     if (ui_press_travel() < 20 && simple_cfg_get_int("clock_weather", 1)) weather_app_open();
 }
-void tide_home_create(lv_obj_t *root) {
+static void tide_home_create(lv_obj_t *root) {
     static const char *const CMD[3] = { "0201000C0002", "0201000C0000", "0201000C0001" };
     static const char *const GL[3] = { LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT };
     static lv_font_t clock_face;
-    h_root = plain(root, 0, 0, W, W);
+    h_root = ot_plain(root, 0, 0, W, W);
     lv_obj_set_style_bg_color(h_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(h_root, LV_OPA_COVER, 0);
-    lv_obj_t *hit = plain(h_root, 100, 14, 160, 44);
+    lv_obj_t *hit = ot_plain(h_root, 100, 14, 160, 44);
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     ui_on(hit, clock_cb, LV_EVENT_SHORT_CLICKED, NULL, "np.clock", UI_DECORATIVE);
     clock_face = *TF(UI_18);
@@ -587,39 +488,39 @@ void tide_home_create(lv_obj_t *root) {
     weather_face.fallback = ui_font_cjk(18);        /* the battery symbol */
     clock_face = font_tide_20;
     clock_face.fallback = &weather_face;
-    h_clock = text(h_root, "", &clock_face);
+    h_clock = ot_text(h_root, "", &clock_face);
     lv_obj_align(h_clock, LV_ALIGN_TOP_MID, 0, 25);
-    hit = plain(h_root, 20, 92, 224, 148);          /* title and artist: the track menu */
+    hit = ot_plain(h_root, 20, 92, 224, 148);          /* title and artist: the track menu */
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     ui_on(hit, title_cb, LV_EVENT_ALL, NULL, "np.title", UI_CORE);
-    h_title = text(h_root, "", &font_tide_52);
-    h_artist = text(h_root, "", TF(MUSIC_ARTIST));
+    h_title = ot_text(h_root, "", &font_tide_52);
+    h_artist = ot_text(h_root, "", TF(MUSIC_ARTIST));
     lv_label_set_long_mode(h_artist, LV_LABEL_LONG_DOT);
     lv_obj_set_size(h_artist, 212, lv_font_get_line_height(TF(MUSIC_ARTIST)));
     lv_obj_set_pos(h_artist, 35, 208);
     for (int k = 0; k < 3; k++) {
         const lv_font_t *f = k == 1 ? &font_dunkel_icons_52 : &font_dunkel_icons_26;
-        lv_obj_t *b = h_btn[k] = plain(h_root, 180 + (k - 1) * 66 - 33, 264, 66, 68);
+        lv_obj_t *b = h_btn[k] = ot_plain(h_root, 180 + (k - 1) * 66 - 33, 264, 66, 68);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
-        h_lbl[k] = text(b, GL[k], f);
+        h_lbl[k] = ot_text(b, GL[k], f);
         lv_obj_center(h_lbl[k]);
         ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
     }
     h_water = water_new(h_root, &h_w);
-    h_time = text(h_root, "0:00", &font_tide_20);
+    h_time = ot_text(h_root, "0:00", &font_tide_20);
     lv_obj_set_width(h_time, 80);
     lv_obj_set_style_text_align(h_time, LV_TEXT_ALIGN_CENTER, 0);
-    h_art = plain(h_root, 244, 175, ART, ART);
+    h_art = ot_plain(h_root, 244, 175, ART, ART);
     lv_obj_add_flag(h_art, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(h_art, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_set_ext_click_area(h_art, 6);
     ui_on(h_art, art_cb, LV_EVENT_ALL, NULL, "np.cover", UI_CORE);
-    h_note = plain(h_art, 0, 0, ART, ART);          /* a song without a cover */
+    h_note = ot_plain(h_art, 0, 0, ART, ART);          /* a song without a cover */
     lv_obj_set_style_radius(h_note, 10, 0);
     lv_obj_set_style_bg_color(h_note, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(h_note, LV_OPA_COVER, 0);
-    lv_obj_center(text(h_note, LV_SYMBOL_AUDIO, TF(QS_ICON_28)));
+    lv_obj_center(ot_text(h_note, LV_SYMBOL_AUDIO, TF(QS_ICON_28)));
     h_img = lv_image_create(h_art);
     kit_keep(h_img);
     lv_obj_add_flag(h_img, LV_OBJ_FLAG_HIDDEN);
@@ -631,7 +532,7 @@ void tide_home_create(lv_obj_t *root) {
     h_dsc.data_size = ART * ART * 4;
     h_px = lv_malloc(ART * ART * 4);
     h_dsc.data = h_px;
-    h_fx = text(h_art, LV_SYMBOL_NEXT, &font_dunkel_icons_52);
+    h_fx = ot_text(h_art, LV_SYMBOL_NEXT, &font_dunkel_icons_52);
     lv_obj_set_style_text_color(h_fx, TC(FIXED_MEDIA_WHITE), 0);
     lv_obj_set_style_opa(h_fx, 0, 0);
     snprintf(h_ttl, sizeof h_ttl, "%s", "Not Playing");
@@ -662,7 +563,7 @@ static int list_full(lv_obj_t *root) {
     for (unsigned i = 0; i < sizeof deep / sizeof deep[0]; i++) if (screen_get_root(deep[i].scr) == root) return deep[i].y;
     return LIST_FULL;
 }
-void tide_list(lv_obj_t *root, int position, int total) {
+static void tide_list(lv_obj_t *root, int position, int total) {
     sea_t *s = NULL, *spare = NULL;
     for (unsigned i = 0; i < sizeof g_sea / sizeof g_sea[0]; i++) {
         if (g_sea[i].water && g_sea[i].root == root) s = &g_sea[i];
@@ -683,6 +584,7 @@ void tide_list(lv_obj_t *root, int position, int total) {
     if (lv_obj_get_index(s->water) != (int32_t)lv_obj_get_child_count(root) - 1) lv_obj_move_foreground(s->water);
     water_move(s->water, &s->w, level * 256, s->w.amp, (level * 2) % 720);
 }
+#define TIDE_CREST 14                               /* the waves on top of a sheet */
 /* a sheet is water that rose: its upper edge is the surface, over whatever is on the screen */
 static void crest_draw(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
@@ -690,7 +592,7 @@ static void crest_draw(lv_event_t *e) {
     lv_area_t box, a;
     lv_obj_get_coords(o, &box);
     if (!layer->draw_buf || !lv_area_intersect(&a, &box, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
-    settle(o, layer);
+    ot_settle(o, layer);
     int bpp = lv_color_format_get_size(layer->color_format), stride = (int)layer->draw_buf->header.stride;
     if (bpp < 3) return;
     duo_t d;
@@ -700,7 +602,7 @@ static void crest_draw(lv_event_t *e) {
         int front = wave_y(&w, x - box.x1, 0), back = wave_y(&w, x - box.x1, 1);
         for (int y = a.y1; y <= a.y2; y++) {
             uint8_t *p = layer->draw_buf->data + (size_t)(y - layer->buf_area.y1) * (size_t)stride + (size_t)(x - layer->buf_area.x1) * (size_t)bpp;
-            int bottom = (y - box.y1 + 1) * 256, f = clamp256(bottom - front), b = clamp256(bottom - back);
+            int bottom = (y - box.y1 + 1) * 256, f = ot_clamp256(bottom - front), b = ot_clamp256(bottom - back);
             for (int c = 0; c < 3; c++) {
                 int v = p[c] + (d.mid[c] - p[c]) * b / 256;
                 p[c] = (uint8_t)(v + (d.bg[c] - v) * f / 256);
@@ -708,11 +610,11 @@ static void crest_draw(lv_event_t *e) {
         }
     }
 }
-void tide_crest(lv_obj_t *sheet, int top) {
-    lv_obj_t *o = plain(sheet, 0, top - TIDE_CREST, W, TIDE_CREST);
+static void tide_crest(lv_obj_t *sheet, int top) {
+    lv_obj_t *o = ot_plain(sheet, 0, top - TIDE_CREST, W, TIDE_CREST);
     lv_obj_add_event_cb(o, crest_draw, LV_EVENT_DRAW_MAIN, NULL);
 }
-void tide_pair_changed(void) {
+static void tide_pair_changed(void) {
     lv_obj_invalidate(lv_screen_active());
     lv_obj_invalidate(lv_layer_top());
 }
@@ -736,7 +638,7 @@ static void bubble_draw(lv_event_t *e) {
     lv_area_t box, a;
     lv_obj_get_coords(o, &box);
     if (!lv_area_intersect(&a, &box, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
-    settle(o, layer);
+    ot_settle(o, layer);
     int bpp = lv_color_format_get_size(layer->color_format), stride = (int)layer->draw_buf->header.stride;
     if (bpp < 3) return;
     duo_t d;
@@ -750,9 +652,9 @@ static void bubble_draw(lv_event_t *e) {
             int dx = 2 * (x - box.x1) + 1 - BUB, r2 = dx * dx + dy * dy, in = 256;
             if (r2 > (BUB - 3) * (BUB - 3)) {
                 if (r2 >= (BUB + 1) * (BUB + 1)) continue;
-                in = clamp256((BUB + 1) * 128 - isqrt(r2 * 256) * 8);   /* this much of the pixel is inside */
+                in = ot_clamp256((BUB + 1) * 128 - ot_isqrt(r2 * 256) * 8);   /* this much of the pixel is inside */
             }
-            int wet = full ? 256 : clamp256((y - box.y1 + 1) * 256 - wave_y(&w, x - box.x1, 0));
+            int wet = full ? 256 : ot_clamp256((y - box.y1 + 1) * 256 - wave_y(&w, x - box.x1, 0));
             if (!wet || !in) continue;
             if (in < 256) {
                 for (int c = 0; c < 3; c++) {
@@ -772,7 +674,7 @@ static int is_sleep(int id) {
     return it && it->code[0] == 't';
 }
 static void bubble_level(bubble_t *b, int level) {
-    level = clamp256(level);
+    level = ot_clamp256(level);
     if (level == b->level) return;
     b->level = level;
     lv_obj_invalidate(b->fill);
@@ -793,6 +695,7 @@ static void sleep_paint(bubble_t *b, int minutes) {
     bubble_text(b, t);
     bubble_level(b, minutes * 256 / 60);
 }
+static void tide_qs_refresh(void);
 /* a bubble's amount follows the finger: its own height is the whole range */
 static void bubble_cb(lv_event_t *e) {
     static int y0, x0, v0, v;
@@ -847,23 +750,23 @@ static void bubble_glyph(bubble_t *b, const char *g) {
 static void bubble_new(int i, int cx, int cy, const char *name, const char *action) {
     bubble_t *b = &q_b[i];
     b->level = 0;
-    b->tile = plain(q_root, cx - BUB / 2, cy - BUB / 2, BUB, BUB);
+    b->tile = ot_plain(q_root, cx - BUB / 2, cy - BUB / 2, BUB, BUB);
     lv_obj_add_flag(b->tile, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(b->tile, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_set_style_radius(b->tile, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(b->tile, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(b->tile, LV_OPA_COVER, 0);
-    b->glyph = text(b->tile, "", TF(QS_ICON_28));
-    b->name = text(b->tile, name, TF(UI_18));
+    b->glyph = ot_text(b->tile, "", TF(QS_ICON_28));
+    b->name = ot_text(b->tile, name, TF(UI_18));
     lv_label_set_long_mode(b->name, LV_LABEL_LONG_DOT);
     lv_obj_set_size(b->name, 86, lv_font_get_line_height(TF(UI_18)));
     lv_obj_set_style_text_align(b->name, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(b->name, LV_ALIGN_CENTER, 0, 24);
-    b->fill = plain(b->tile, 0, 0, BUB, BUB);
+    b->fill = ot_plain(b->tile, 0, 0, BUB, BUB);
     lv_obj_add_event_cb(b->fill, bubble_draw, LV_EVENT_DRAW_MAIN, b);
     ui_on(b->tile, bubble_cb, LV_EVENT_ALL, b, action, UI_CORE);
 }
-void tide_qs_refresh(void) {
+static void tide_qs_refresh(void) {
     if (!q_root || !q_n || screen_current() != SCR_QUICK || (q_drag && lv_obj_has_state(q_b[0].tile, LV_STATE_PRESSED))) return;
     bright_paint(ui_get_brightness());
     int wifi = wifi_radio_live() > 0, bt = bt_state(), mode = ui_get_source_mode(), left = 0;
@@ -880,7 +783,7 @@ void tide_qs_refresh(void) {
         bubble_glyph(b, b->id == 4 && mode == 0 ? "\xEF\x83\xAC" : quicksettings_item_glyph(b->id));
     }
 }
-void tide_qs_build(void) {
+static void tide_qs_build(void) {
     /* honeycomb: the brightness in the middle, then top, left, bottom left, right, bottom right */
     static const int X[BUBBLES] = { 180, 126, 234, 72, 126, 288, 234 }, Y[BUBBLES] = { 180, 87, 87, 180, 273, 180, 273 };
     if (!q_root) return;
@@ -899,25 +802,25 @@ void tide_qs_build(void) {
     }
     tide_qs_refresh();
 }
-void tide_qs_battery(int pct, int charging) {
+static void tide_qs_battery(int pct, int charging) {
     q_pct = pct;
     q_chg = charging;
     if (!q_batt) return;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", batt_glyph(pct, charging), pct > 100 ? 100 : pct);
-    put(q_batt, b);
+    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, charging), pct > 100 ? 100 : pct);
+    ot_put(q_batt, b);
 }
-void tide_qs_create(lv_obj_t *root) {
+static void tide_qs_create(lv_obj_t *root) {
     q_root = root;
     q_n = 0;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    q_batt = text(root, "", TF(UI_16));
+    q_batt = ot_text(root, "", TF(UI_16));
     lv_obj_align(q_batt, LV_ALIGN_TOP_MID, 0, 14);
     tide_qs_battery(q_pct, q_chg);
     tide_qs_build();
 }
-int tide_qs_owns(int x, int y) {
+static int tide_qs_owns(int x, int y) {
     if (screen_current() != SCR_QUICK) return 0;
     for (int i = 0; i < q_n; i++) if (q_b[i].tile && (i == 0 || is_sleep(q_b[i].id))) {
         lv_area_t a;
@@ -935,15 +838,15 @@ static lv_obj_t *v_hit, *v_num, *v_water;
 static water_t v_w = { VOL_FOOT * 256, 5 * 256, 0, NULL };
 static int v_val;
 static void (*v_close)(void);
-int tide_volume_get(void) {
+static int tide_volume_get(void) {
     return v_val;
 }
-void tide_volume_set(int v) {
+static void tide_volume_set(int v) {
     char b[8];
     v_val = v < 0 ? 0 : v > VOL_MAX ? VOL_MAX : v;
     if (!v_num) return;
     snprintf(b, sizeof b, "%d", v_val);
-    put(v_num, b);
+    ot_put(v_num, b);
     water_move(v_water, &v_w, (VOL_FOOT - (VOL_FOOT - VOL_TOP) * v_val / VOL_MAX) * 256, v_w.amp, v_val * 11 % 720);
 }
 static void vol_cb(lv_event_t *e) {                 /* runs before the owner's handler, which reads the value */
@@ -965,16 +868,16 @@ static void vol_cb(lv_event_t *e) {                 /* runs before the owner's h
         if (v_val != was) lv_obj_send_event(v_hit, LV_EVENT_VALUE_CHANGED, NULL);
     } else if (c == LV_EVENT_SHORT_CLICKED && !moved && abs(p.x - x0) < 20) v_close();
 }
-lv_obj_t *tide_volume_build(lv_obj_t *sheet, void (*close)(void)) {
+static lv_obj_t *tide_volume_build(lv_obj_t *sheet, void (*close)(void)) {
     v_close = close;
     lv_obj_set_size(sheet, W, W);
     lv_obj_set_style_bg_color(sheet, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(sheet, LV_OPA_COVER, 0);
-    v_num = text(sheet, "0", &font_tide_170);
+    v_num = ot_text(sheet, "0", &font_tide_170);
     lv_obj_align(v_num, LV_ALIGN_TOP_MID, 0, 109);
-    lv_obj_align(text(sheet, "Volume", TF(UI_24)), LV_ALIGN_TOP_MID, 0, 254);
+    lv_obj_align(ot_text(sheet, "Volume", TF(UI_24)), LV_ALIGN_TOP_MID, 0, 254);
     v_water = water_new(sheet, &v_w);
-    v_hit = plain(sheet, 0, 0, W, W);
+    v_hit = ot_plain(sheet, 0, 0, W, W);
     lv_obj_add_flag(v_hit, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(v_hit, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_event_cb(v_hit, vol_cb, LV_EVENT_ALL, NULL);
@@ -985,38 +888,38 @@ lv_obj_t *tide_volume_build(lv_obj_t *sheet, void (*close)(void)) {
 static lv_obj_t *s_clock, *s_date, *s_batt, *s_track, *s_water;
 static water_t s_w = { 180 * 256, 6 * 256, 0, NULL };
 static int s_pct = -1, s_chg;
-void tide_saver_battery(int pct, int charging) {
+static void tide_saver_battery(int pct, int charging) {
     s_pct = pct;
     s_chg = charging;
     if (!s_water) return;
     char b[32];
     int p = pct < 0 ? 50 : pct > 100 ? 100 : pct;
     snprintf(b, sizeof b, pct < 0 ? " " : charging ? "Charging %d%%" : "Battery %d%%", p);
-    put(s_batt, b);
+    ot_put(s_batt, b);
     water_move(s_water, &s_w, (340 - 320 * p / 100) * 256, s_w.amp, p * 7 % 720);
 }
-void tide_saver_clock(const char *t, const char *date) {
+static void tide_saver_clock(const char *t, const char *date) {
     if (!s_clock) return;
-    put(s_clock, t && t[0] ? t : "--:--");
-    put(s_date, date ? date : "");
+    ot_put(s_clock, t && t[0] ? t : "--:--");
+    ot_put(s_date, date ? date : "");
 }
-void tide_saver_track(const char *title, const char *artist) {
+static void tide_saver_track(const char *title, const char *artist) {
     if (!s_track) return;
     char b[256];
     snprintf(b, sizeof b, "%s%s%s", title ? title : "", title && title[0] && artist && artist[0] ? " \xE2\x80\xA2 " : "", artist ? artist : "");
-    put(s_track, b);
+    ot_put(s_track, b);
 }
-void tide_saver_create(lv_obj_t *root) {
+static void tide_saver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_image_src(root, NULL, 0);
-    s_date = text(root, "", TF(UI_22));
+    s_date = ot_text(root, "", TF(UI_22));
     lv_obj_align(s_date, LV_ALIGN_TOP_MID, 0, 64);
-    s_clock = text(root, "--:--", &font_tide_112);
+    s_clock = ot_text(root, "--:--", &font_tide_112);
     lv_obj_align(s_clock, LV_ALIGN_TOP_MID, 0, 118);
-    s_batt = text(root, " ", TF(UI_22));
+    s_batt = ot_text(root, " ", TF(UI_22));
     lv_obj_align(s_batt, LV_ALIGN_TOP_MID, 0, 270);
-    s_track = text(root, "", TF(UI_18));
+    s_track = ot_text(root, "", TF(UI_18));
     lv_label_set_long_mode(s_track, LV_LABEL_LONG_DOT);
     lv_obj_set_size(s_track, 270, lv_font_get_line_height(TF(UI_18)));
     lv_obj_set_style_text_align(s_track, LV_TEXT_ALIGN_CENTER, 0);
@@ -1026,3 +929,14 @@ void tide_saver_create(lv_obj_t *root) {
     s_pct = -2;
     tide_saver_battery(pct, s_chg);
 }
+
+static int sheet_edge(int top) {
+    return top - TIDE_CREST;
+}
+const own_theme_t theme_own_tide = {
+    tide_home_create, tide_home_clock, tide_home_weather, tide_home_status, tide_home_track, tide_home_art, tide_home_apply, tide_home_owns, tide_screen,
+    tide_pair_changed, tide_list, tide_crest, sheet_edge,
+    tide_qs_create, tide_qs_build, tide_qs_refresh, tide_qs_battery, tide_qs_owns,
+    tide_volume_build, tide_volume_get, tide_volume_set,
+    tide_saver_create, tide_saver_clock, tide_saver_battery, tide_saver_track
+};

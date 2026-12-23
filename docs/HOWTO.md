@@ -31,6 +31,7 @@ A few gestures:
 - **In Dunkel:** swipe up on Now Playing for the menu, in from the right edge for Next up. Swipe the cover to skip,
   double-tap it to play or pause, hold it to show the clock. [More](themes/dunkel.md)
 - **In Tide:** drag the cover up or down to move in the song; the rest works as in Dunkel. [More](themes/tide.md)
+- **In Blink:** tap the mouth to play or pause, an eye to skip, and drag the tongue to move in the song. [More](themes/blink.md)
 - **More options for a song, album or artist:** hold it in the library.
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 

@@ -343,7 +343,7 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_BRAUN2[2][THEME_CLR_COUNT], FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_TIDE[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
+static uint32_t FORK_BRAUN2[2][THEME_CLR_COUNT], FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_TIDE[2][THEME_CLR_COUNT], FORK_BLINK[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
     THEME_PRESETS_GENERATED
@@ -355,12 +355,13 @@ static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
     [THEME_PRESET_SIMPLE] = { "Squash", FORK_SIMPLE[0], FORK_SIMPLE[1] },
     [THEME_PRESET_DUNKEL] = { "Dunkel", FORK_DUNKEL[0], FORK_DUNKEL[1] },
     [THEME_PRESET_TIDE] = { "Tide", FORK_TIDE[0], FORK_TIDE[1] },
+    [THEME_PRESET_BLINK] = { "Blink", FORK_BLINK[0], FORK_BLINK[1] },
     [THEME_PRESET_ZUNE] = { "Zune", FORK_ZUNE[0], FORK_ZUNE[1] },
     [THEME_PRESET_CLASSIC] = { "Graphite", FORK_CLASSIC[0], FORK_CLASSIC[1] },
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *const theme_preset_names[THEME_PRESET_COUNT] = { THEME_PRESET_NAMES_GENERATED,
- [THEME_PRESET_RING] = "Ring", [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_BRAUN2] = "Braun 2.0", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_TIDE] = "Tide", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
+ [THEME_PRESET_RING] = "Ring", [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_BRAUN2] = "Braun 2.0", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_TIDE] = "Tide", [THEME_PRESET_BLINK] = "Blink", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && PRESETS[preset].name != NULL;
 }
@@ -390,7 +391,7 @@ static void theme_fonts_install(void) {
         if (!g_def || !g_def->font[r]) continue;
         int px = role_px(r);
         const lv_font_t *face = g_def->font[r];
-        if (th_simple() && !th_tide() && r >= THEME_FONT_MUSIC_TITLE && r <= THEME_FONT_MUSIC_ALBUM) {
+        if (th_simple() && !th_tide() && !th_blink() && r >= THEME_FONT_MUSIC_TITLE && r <= THEME_FONT_MUSIC_ALBUM) {
             extern const lv_font_t font_squash_inter_36, font_squash_inter_32, font_squash_inter_28;
             const lv_font_t *original[] = {&lv_font_montserrat_36, &lv_font_montserrat_32, &lv_font_montserrat_28};
             const lv_font_t *inter[] = {&font_squash_inter_36, &font_squash_inter_32, &font_squash_inter_28};
@@ -814,9 +815,11 @@ int theme_squash_follows_accent(void) {
 }
 static void lvgl_colours(void);
 static int tide_live_accent(uint32_t rgb);
+static int blink_live_accent(uint32_t rgb);
 int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel) {
     if (!th_simple() || !theme_squash_follows_accent()) return 0;
     if (th_tide()) return tide_live_accent(lv_color_to_u32(c)&0xFFFFFFu);
+    if (th_blink()) return blink_live_accent(lv_color_to_u32(c)&0xFFFFFFu);
     uint32_t *p = th_dunkel() ? FORK_DUNKEL[0] : FORK_SIMPLE[g_variant ? 1 : 0];
     if (g_pal != p) return 0;
     uint32_t rgb = lv_color_to_u32(theme_accent_from_rgb(lv_color_to_u32(c)&0xFFFFFFu))&0xFFFFFFu;
@@ -928,13 +931,16 @@ void theme_tide_pair(int i, uint32_t *air, uint32_t *water) {
     *air = TIDE_PAIRS[i].air;
     *water = TIDE_PAIRS[i].water;
 }
-static int tide_pair_for(uint32_t rgb) {
+static int rgb_hue(uint32_t rgb) {                  /* degrees, or -1 for a colour that is nearly grey */
     int r = (int)(rgb >> 16 & 255), g = (int)(rgb >> 8 & 255), b = (int)(rgb & 255);
     int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), d = mx - mn;
-    if (mx == 0 || d * 100 < mx * 14) return THEME_TIDE_PAIRS - 1;
+    if (mx == 0 || d * 100 < mx * 14) return -1;
     int h = mx == r ? 60 * (g - b) / d : mx == g ? 120 + 60 * (b - r) / d : 240 + 60 * (r - g) / d;
-    if (h < 0) h += 360;
-    int best = 0, dist = 999;
+    return h < 0 ? h + 360 : h;
+}
+static int tide_pair_for(uint32_t rgb) {
+    int h = rgb_hue(rgb), best = 0, dist = 999;
+    if (h < 0) return THEME_TIDE_PAIRS - 1;
     for (int i = 0; i < THEME_TIDE_PAIRS; i++) {
         if (TIDE_PAIRS[i].hue < 0) continue;
         int k = abs(h - TIDE_PAIRS[i].hue);
@@ -1039,12 +1045,83 @@ uint32_t theme_tide_map(uint32_t c) {
     t = on_line(c, g_tide_old_water, 0);
     return t >= 0 ? mix_rgb(0, water, t * 4) : c;
 }
+/* Blink: a dark green-black mouth with white type, a coral tongue as the accent, and one skin out of these. The skin is
+ * light enough for ink-coloured text (4.5:1 or better) and only appears where blink.c paints it. */
+static const struct {
+    int hue;                                        /* the cover hue it stands for, degrees; -1 = a cover without colour */
+    uint32_t skin, lid;
+} BLINK_SKINS[] = {
+    { 110, 0x6CCB5F, 0x4FAF45 },                    /* first: also what shows with no song */
+    { 2,   0xF7857A, 0xD9655B },
+    { 28,  0xFF9A3D, 0xE07F22 },
+    { 50,  0xFFD43B, 0xE3B41C },
+    { 172, 0x4CC9BE, 0x34A99F },
+    { 208, 0x74BDF5, 0x529CD8 },
+    { 262, 0xB79CF5, 0x977ADB },
+    { 325, 0xF58FB0, 0xD96F93 },
+    { -1,  0xC5CDC6, 0xA5AFA7 },
+};
+static int g_blink_skin;
+void theme_blink_skin(uint32_t *skin, uint32_t *lid) {
+    *skin = BLINK_SKINS[g_blink_skin].skin;
+    *lid = BLINK_SKINS[g_blink_skin].lid;
+}
+static void blink_palettes_init(void) {
+    for (int v = 0; v < 2; v++) {
+        uint32_t *p = FORK_BLINK[v];
+        memcpy(p, DEFAULT_DARK, sizeof FORK_BLINK[v]);
+        p[THEME_CLR_SCRIM] = p[THEME_CLR_IMAGE_TINT] = 0x000000;
+        p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = 0x12251A;
+        p[THEME_CLR_DECOR_1] = BLINK_SKINS[0].skin;             /* Settings > Theme shows it */
+        p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_ART_PLACEHOLDER] = p[THEME_CLR_KEY_SURFACE] = 0x203A2B;
+        p[THEME_CLR_SURFACE_STRONG] = p[THEME_CLR_RAISED_PRESSED] = 0x2E4F3C;
+        p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = p[THEME_CLR_SURFACE_PRESSED] = 0x2E4F3C;
+        p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = 0x2A4635;
+        p[THEME_CLR_BORDER_STRONG] = 0x4C6B58;
+        p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
+        p[THEME_CLR_TEXT_SECONDARY] = 0xB4CDB9;
+        p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_FOOTNOTE] = 0xA3BDA9;
+        p[THEME_CLR_TEXT_HINT] = p[THEME_CLR_INPUT_PLACEHOLDER] = 0x8FAA96;
+        p[THEME_CLR_TEXT_DISABLED] = 0x66806D;
+        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = 0xFF6A4D;
+        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_INPUT_CURSOR] = p[THEME_CLR_ACTION_SURFACE] = 0xFF6A4D;
+        p[THEME_CLR_CONTROL_KNOB] = p[THEME_CLR_SWITCH_KNOB] = 0xFFFFFF;
+        p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_SWITCH_OFF] = p[THEME_CLR_WIDGET_TRACK] = 0x3B5443;
+        p[THEME_CLR_CONTROL_TRACK_STRONG] = 0x4C6B58;
+        p[THEME_CLR_CONTROL_FILL_MUTED] = 0xB4CDB9;
+        p[THEME_CLR_GRABBER] = p[THEME_CLR_PAGE_DOT_INACTIVE] = 0x4C6B58;
+        p[THEME_CLR_SWITCH_ON] = p[THEME_CLR_SIGNAL_ACTIVE] = 0xFF6A4D;
+        p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x4C6B58;
+        p[THEME_CLR_ON_ACTION] = p[THEME_CLR_ON_ACCENT] = 0x12251A;
+        p[THEME_CLR_TOAST_SURFACE] = p[THEME_CLR_TOAST_BORDER] = 0x2E4F3C;
+        p[THEME_CLR_STATUS_INFO] = 0x9FD0FF;
+        p[THEME_CLR_STATUS_SUCCESS] = 0x8FE38A;
+        p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xFFA08C;
+        p[THEME_CLR_STATUS_WARNING] = 0xFFD43B;
+    }
+}
+/* the skin the cover asks for; 1 if it is another one than now. The tongue's own colour stands for "no song" */
+static int blink_live_accent(uint32_t rgb) {
+    int h = rgb == FORK_BLINK[0][THEME_CLR_ACCENT_PRIMARY] ? BLINK_SKINS[0].hue : rgb_hue(rgb), best = 0, dist = 999;
+    for (int i = 0; i < (int)(sizeof BLINK_SKINS / sizeof BLINK_SKINS[0]); i++) {
+        int k = h < 0 || BLINK_SKINS[i].hue < 0 ? h == BLINK_SKINS[i].hue ? 0 : 999 : abs(h - BLINK_SKINS[i].hue);
+        if (k > 180 && k < 360) k = 360 - k;
+        if (k < dist) {
+            dist = k;
+            best = i;
+        }
+    }
+    if (best == g_blink_skin) return 0;
+    g_blink_skin = best;
+    return 1;
+}
 uint32_t theme_squash_orange(void) {
     return (uint32_t)cfg_get_int("simple_accent_color", g_variant ? 0xB84C0C : 0xF28A32) & 0xFFFFFFu;
 }
 int theme_squash_reset_palette(uint32_t *old_acc, uint32_t *old_sel) {
     if (!th_simple()) return 0;
     if (th_tide()) return tide_live_accent(TIDE_PAIRS[0].air);
+    if (th_blink()) return blink_live_accent(FORK_BLINK[0][THEME_CLR_ACCENT_PRIMARY]);
     const uint32_t *p = th_dunkel() ? FORK_DUNKEL[0] : FORK_SIMPLE[g_variant ? 1 : 0];
     if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
     if (old_sel) *old_sel = p[THEME_CLR_SURFACE_SELECTED];
@@ -1084,6 +1161,7 @@ void theme_init(void) {
     simple_palettes_init();
     dunkel_palettes_init();
     tide_palettes_init();
+    blink_palettes_init();
     zune_palettes_init();
     classic_palettes_init();
     fork_config_migrate();
@@ -1618,7 +1696,7 @@ lv_color_t theme_accent_from_rgb(uint32_t rgb) {
     rgb &= 0xFFFFFFu;
     if ((g_custom_on && g_custom_fixed_accent) || (g_def && g_def->fixed_accent))
         return lv_color_hex(g_pal[THEME_CLR_ACCENT_PRIMARY]);                  /* the theme's one accent */
-    if (th_tide()) return lv_color_hex(g_pal[THEME_CLR_ACCENT_PRIMARY]);      /* the pair's air */
+    if (th_tide() || th_blink()) return lv_color_hex(g_pal[THEME_CLR_ACCENT_PRIMARY]);   /* the pair's air; the tongue */
     if (!g_variant && g_preset == 0) return lv_color_hex(rgb);
     uint32_t bg1 = g_pal[THEME_CLR_CANVAS], bg2 = g_pal[THEME_CLR_SURFACE], on = g_pal[THEME_CLR_ON_ACCENT];
     int lighten = !g_variant;
@@ -1752,10 +1830,13 @@ int th_squash(void) {
     return g_preset == THEME_PRESET_SIMPLE;
 }
 int th_dunkel(void) {
-    return g_preset == THEME_PRESET_DUNKEL || g_preset == THEME_PRESET_TIDE;
+    return g_preset == THEME_PRESET_DUNKEL || g_preset == THEME_PRESET_TIDE || g_preset == THEME_PRESET_BLINK;
 }
 int th_tide(void) {
     return g_preset == THEME_PRESET_TIDE;
+}
+int th_blink(void) {
+    return g_preset == THEME_PRESET_BLINK;
 }
 int th_disco_family(void) {
     return th_disco() || th_simple();

@@ -19,11 +19,11 @@ control the player, without a password. Maintenance has **Update Disco**, over W
 
 ## Display
 
-- **Theme:** Dunkel (the default), Tide (on discfw), Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- **Theme:** Dunkel (the default), Tide and Blink (both on discfw), Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
 - ***Your theme* settings:** the theme's own options: Appearance, Music screen, Navigation, Quick Settings layout
   and Screensaver design, where the theme has them.
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
-  Dunkel and Null are always dark. Tide has its own two colours.
+  Dunkel and Null are always dark. Tide has its own two colours, Blink its own skin.
 - **Immersive:** style (Vinyl, CD or Cover), lyrics, and the circular control (Duration or Volume). See
   [Immersive](IMMERSIVE_CONTROLS.md).
 - **Library appearance:** albums as List, Wall or Coverflow; track numbers in albums.
@@ -45,6 +45,7 @@ Shuffle stay put. Main library lists show how many items they hold.
 |---|---|
 | **Dunkel** | Progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
 | **Tide** | Playback buttons and Waves, each on or off; track times and clock. The cover picks its two colours. [More](themes/tide.md) |
+| **Blink** | Blinking and Cover in the eyes, each on or off; clock. The cover picks its skin. [More](themes/blink.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
 | **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |

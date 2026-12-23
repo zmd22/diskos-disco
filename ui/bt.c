@@ -8,6 +8,7 @@
 #include "zune_dial.h"
 #include "braun.h"
 #include "classic.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "null_theme.h"
 #include "simple_theme.h"
@@ -3208,10 +3209,10 @@ void bt_create(lv_obj_t *root) {
         lv_obj_set_size(g_sw, 42, 22);
         lv_obj_align(g_sw, LV_ALIGN_TOP_MID, 88, cy - 11);
         lv_obj_set_ext_click_area(g_sw, 14);
-        lv_obj_set_style_bg_color(g_sw, TC(SURFACE_RAISED), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(BORDER_STRONG) : TC(SURFACE_RAISED), LV_PART_MAIN);
         lv_obj_set_style_bg_color(g_sw, b2_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-        lv_obj_set_style_bg_color(g_sw, TC(TEXT_DISABLED), LV_PART_KNOB);
-        lv_obj_set_style_bg_color(g_sw, th_tide() ? TC(SWITCH_KNOB) : TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), LV_PART_KNOB);
+        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(ON_ACCENT) : own_theme() ? TC(SWITCH_KNOB) : TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
         kit_keep(g_sw);
         lv_obj_set_style_text_font(g_hsub, TF(UI_16), 0);
         lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 102);

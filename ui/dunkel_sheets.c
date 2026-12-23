@@ -8,7 +8,7 @@
  *   browse       swipe up on Now Playing: the Disco menu's sections (Library, Search, Settings, ...)
  *   play mode    from Next up: In order / Shuffle / Repeat, then where to browse from */
 #include "dunkel.h"
-#include "tide.h"
+#include "own_theme.h"
 #include "disco.h"
 #include "fb_pan.h"
 #include "folderbrowser.h"
@@ -27,7 +27,7 @@
 #include <string.h>
 
 LV_FONT_DECLARE(font_dunkel_semibold_18)
-#define NAME_FACE (th_tide() ? TF(QS_BOLD_18) : &font_dunkel_semibold_18)
+#define NAME_FACE (own_theme() ? TF(QS_BOLD_18) : &font_dunkel_semibold_18)
 LV_FONT_DECLARE(font_dunkel_icons_22)   /* every sheet glyph: FontAwesome, Montserrat for the rest */
 
 #define DK_MAX   3          /* sheets open at once */
@@ -71,12 +71,12 @@ static void slide_cb(void *o, int32_t v) {
 static lv_obj_t *sheet_new(int top) {
     if (g_n >= DK_MAX) dunkel_sheet_pop();
     /* the dimming matches the scrims below: 200 and 150 of 255 */
-    int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, th_tide() ? top - TIDE_CREST : top, th_tide() ? 256 : g_n ? 106 : 56, 140);
+    int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, own_theme() ? own_theme()->sheet_edge(top) : top, own_theme() ? 256 : g_n ? 106 : 56, 140);
     lv_obj_t *s = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s);
     lv_obj_set_size(s, 360, 360);
     lv_obj_set_style_bg_color(s, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(s, th_tide() ? 0 : g_n ? 150 : 200, 0);   /* Tide: the water rises, what is above stays clear. the first dims Music; a stacked one, the sheet below */
+    lv_obj_set_style_bg_opa(s, own_theme() ? 0 : g_n ? 150 : 200, 0);   /* Tide, Blink: what is above the sheet stays clear. the first dims Music; a stacked one, the sheet below */
     lv_obj_add_flag(s, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s, scrim_cb, LV_EVENT_CLICKED, NULL);
@@ -85,7 +85,7 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_remove_style_all(p);
     lv_obj_set_pos(p, 0, top);
     lv_obj_set_size(p, 360, 360 - top + 40);                    /* past the bottom: only the top corners round */
-    lv_obj_set_style_radius(p, th_tide() ? 0 : 28, 0);
+    lv_obj_set_style_radius(p, own_theme() ? 0 : 28, 0);
     lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                  /* a tap on the sheet itself stays on it */
@@ -100,7 +100,8 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_set_style_bg_opa(grab, LV_OPA_COVER, 0);
     lv_obj_clear_flag(grab, LV_OBJ_FLAG_CLICKABLE);
     kit_keep(grab);
-    if (th_tide()) tide_crest(s, top);
+    if (own_theme()) own_theme()->sheet(s, top);
+    if (th_blink()) lv_obj_add_flag(grab, LV_OBJ_FLAG_HIDDEN);  /* the lip says it can be pulled */
     g_scrim[g_n] = s;
     g_panel[g_n] = p;
     g_n++;
@@ -475,12 +476,13 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     return b;
 }
 static void menu_list(void) {
-    lv_obj_t *p = sheet_new(26);
-    menu_status(p, 20);
+    int blink = th_blink(), top = blink ? 104 : 26, head = blink ? 4 : 46;    /* Blink: the eyes are above, looking at the rows */
+    lv_obj_t *p = sheet_new(top);
+    if (!blink) menu_status(p, 20);
     lv_obj_t *l = g_menu_list = lv_obj_create(p);
     lv_obj_remove_style_all(l);
-    lv_obj_set_pos(l, 0, 46);
-    lv_obj_set_size(l, 360, 360 - 26 - 46);
+    lv_obj_set_pos(l, 0, head);
+    lv_obj_set_size(l, 360, 360 - top - head);
     lv_obj_set_scrollbar_mode(l, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_scroll_dir(l, LV_DIR_VER);
     lv_obj_add_flag(l, LV_OBJ_FLAG_SCROLLABLE);
@@ -497,7 +499,14 @@ static void menu_list(void) {
         else if ((unsigned char)*w >= 0xC0) w += 2; else w++;
     }
     int y = 0;
-    menu_np_hit(list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song));
+    lv_obj_t *np = list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song);
+    if (blink) {                                                      /* the song sits on the tongue */
+        lv_obj_set_style_radius(np, 27, 0);
+        lv_obj_set_style_bg_color(np, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_bg_opa(np, LV_OPA_COVER, 0);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(np); i++) lv_obj_set_style_text_color(lv_obj_get_child(np, (int32_t)i), TC(ON_ACCENT), 0);
+    }
+    menu_np_hit(np);
     y += 58;
     for (int i = 0; i < NMENU; i++, y += 58) {
         lv_obj_t *b = list_row(l, y, MENU[i].glyph, TC(TEXT_PRIMARY), MENU[i].name, MENU[i].open == weather_app_open ? w : NULL);
@@ -508,11 +517,11 @@ static void menu_list(void) {
     lv_obj_set_pos(pad, 0, y);
     lv_obj_set_size(pad, 1, 60);
     kit_keep(pad);
-    for (int k = 0; k < 2; k++) {                                     /* soft edges: rows fade in and out, so it reads as scrolling */
+    for (int k = blink; k < 2; k++) {                                 /* soft edges: rows fade in and out, so it reads as scrolling */
         lv_obj_t *f = lv_obj_create(p);
         lv_obj_remove_style_all(f);
         lv_obj_set_size(f, 360, k ? 44 : 14);
-        lv_obj_set_pos(f, 0, k ? 360 - 26 - 44 : 46);
+        lv_obj_set_pos(f, 0, k ? 360 - top - 44 : 46);
         lv_obj_set_style_bg_color(f, TC(SURFACE), 0);
         lv_obj_set_style_bg_grad_color(f, TC(SURFACE), 0);
         lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
@@ -701,7 +710,7 @@ void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     if (count < 1 || !parts[0]) return;
     if (th_tide()) {                                                    /* the water level says where the list is */
         for (int i = 0; i < count; i++) if (parts[i] && !lv_obj_has_flag(parts[i], LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
-        tide_list(lv_obj_get_parent(parts[0]), position, total);
+        own_theme()->list(lv_obj_get_parent(parts[0]), position, total);
         return;
     }
     for (int i = 1; i < count; i++) if (parts[i] && !lv_obj_has_flag(parts[i], LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
@@ -720,7 +729,7 @@ void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     kit_keep(t);
     lv_obj_set_style_radius(t, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(t, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_bg_color(t, th_blink() ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
     lv_obj_set_size(t, W, H);
     lv_obj_set_pos(t, X, y);
     lv_obj_remove_flag(t, LV_OBJ_FLAG_HIDDEN);

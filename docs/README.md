@@ -22,7 +22,7 @@ These docs describe Disco 4.0. The discfw preview has its own pages, and where i
 | [Disc Shelf](DISC_SHELF_INSTALL.md) | Download music from Navidrome or an SMB3 share. |
 | [Privacy](PRIVACY.md) | Everything Disco and the installer send over the network. |
 
-Themes: [Dunkel](themes/dunkel.md) (the default) · [Tide](themes/tide.md) (Disco on discfw) · [Null](themes/null.md) · [Squash](themes/squash.md) ·
+Themes: [Dunkel](themes/dunkel.md) (the default) · [Tide](themes/tide.md) and [Blink](themes/blink.md) (Disco on discfw) · [Null](themes/null.md) · [Squash](themes/squash.md) ·
 [Zune](themes/zune.md) · [Braun 2.0](themes/BRAUN2.md).
 Disco and Graphite are covered in the [tour](DISCO_TOUR.md#themes); Ring, Braun and Stone are older themes without
 their own page.
