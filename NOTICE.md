@@ -236,7 +236,7 @@ Qualcomm; this is an independent open-source implementation, unaffiliated with Q
 
 ## discfw
 
-The development images of Disco on discfw (`discfw-disco-*.squashfs`, pre-release `discfw-dev`) are made from the released root
+The Disco 5 images (`.squashfs`) are made from the released root
 filesystem of **discfw 1.0.2** by Oleg Antonyan and contributors, licensed under **GPL-3.0-or-later**
 (`licenses/GPL-3.0.txt`): https://github.com/olegantonyan/discfw, tag `1.0.2`. The packages in it (MPD, BlueZ, BlueALSA, BusyBox
 and others) keep their own licences; `make br-legal-info` in discfw's source lists them.

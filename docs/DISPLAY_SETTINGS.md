@@ -1,25 +1,21 @@
 # Settings
 
-Every theme has the same seven settings categories. What's inside depends on your theme and firmware: options that
+Every theme has the same seven settings categories. What's inside depends on your theme: options that
 don't apply are hidden, and options that need something else turned on first stay visible with a note saying why.
 
 | Category | What's in it |
 |---|---|
-| **Playback** | Play mode, Equalizer, Library seek, Resume playback, Artists grouping, Auto-tag, Play through folders, Up Next, SongSphere. |
-| **Audio** | Working mode, Gain, DAC filter, ReplayGain, DRE, Gapless, Max volume, Balance, SPDIF output (where supported), DSD output (information only). |
+| **Playback** | Play mode, Equalizer, Library seek, Resume playback, Artists grouping, Auto-tag, Up Next, SongSphere. |
+| **Audio** | Working mode, DAC filter, ReplayGain, DRE, Max volume, Balance. |
 | **Display** | Brightness, Theme, *your theme* settings, Light / dark, Immersive, Library appearance, Navigation, QS style, Text & layout. |
-| **Connectivity** | Wi-Fi, Bluetooth and its codec, aptX, Quiet Wi-Fi for Bluetooth, MA Sendspin, Online services. See [Bluetooth](BLUETOOTH.md). |
+| **Connectivity** | Wi-Fi, Bluetooth and its codec, MA Sendspin, MPD Remote Control, Online services. See [Bluetooth](BLUETOOTH.md). |
 | **System** | Language, Controls, Date & Time, Library management, Maintenance. |
 | **Battery & power** | Details, Idle power-off, Lock on timeout, Restart, Screen-off delay, Screensaver delay, Shut down, Sleep timer, Battery percentage, Charging limit. |
 | **Help** | How to, About, Interaction hints, Show hints again. |
 
-**On the [discfw preview](DISCFW.md)** Gain, Gapless, DSD output, Play through folders and Default UI are gone, and so are aptX and Quiet
-Wi-Fi for Bluetooth, which are built in there. Connectivity has **MPD Remote Control** (off by default): it lets MPD apps on your network
-control the player, without a password. Maintenance has **Update Disco**, over Wi-Fi, instead of Update from SD Card.
-
 ## Display
 
-- **Theme:** Dunkel (the default), Tide and Blink (both on discfw), Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
 - ***Your theme* settings:** the theme's own options: Appearance, Music screen, Navigation, Quick Settings layout
   and Screensaver design, where the theme has them.
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
@@ -65,7 +61,6 @@ Shuffle stay put. Main library lists show how many items they hold.
 - **Battery & power › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle
   power-off.
 - **Help › About:** version and build ID.
-- **System › Maintenance:** Update from SD Card, Reset diskOS Settings and Debug Mode.
-
-**DSD output** only shows what the player is doing; it isn't a Native / DoP / PCM switch. Gain, codec, power,
-rotation and button settings appear only where the V2.57 firmware supports them.
+- **System › Maintenance:** [Update Disco](INSTALL.md#update) over Wi-Fi, Restart, Reset diskOS Settings and Debug Mode.
+- **Audio › Working mode:** Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC.
+- **Connectivity › MPD Remote Control** (off by default): lets MPD apps on your network control the player, without a password.
