@@ -2621,6 +2621,7 @@ static void app_run(const char *exec) {
          * to force-close it. Measured as elapsed MONOTONIC time, not a count of loop iterations. */
         struct timespec t0 = {0, 0};
         int holding = 0;
+        crashlog_idle();
         for (;;) {
             pid_t w = waitpid(pid, &status, WNOHANG);
             if (w == pid) break;
@@ -2649,6 +2650,7 @@ static void app_run(const char *exec) {
             } else holding = 0;
             usleep(200000);
         }
+        crashlog_idle();
         if (!failed && !killed && WIFEXITED(status) && WEXITSTATUS(status) == 127) failed = 1;  /* exec failed */
     } else {
         failed = 1;  /* fork failed */
