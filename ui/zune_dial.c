@@ -490,7 +490,10 @@ static void zst_paint(int k) {
 }
 void zune_status_refresh(void) {
     for (int k = 0; k < ZSTAT_MAX; k++) if (g_zst[k].row && !(g_zst[k].scr == SCR_NOWPLAYING && ui_np_fsart_active()) && lv_obj_is_visible(g_zst[k].row)) zst_paint(k);
-}   /* all of them: a screen shown next is current already */
+}
+void zune_status_entering(int scr) {   /* hidden rows aren't kept current: catch up before `scr` is drawn */
+    for (int k = 0; k < ZSTAT_MAX; k++) if (g_zst[k].row && g_zst[k].scr == scr) zst_paint(k);
+}
 void zune_ui_tick(void) {
     static uint32_t at;
     if (ui_display_is_off() || !th_zune() || lv_tick_elaps(at) < 1000) return;
