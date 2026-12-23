@@ -1,16 +1,10 @@
-# Why Disco is moving to discfw
+# Why Disco runs on discfw
 
-[README](../README.md) · [Install, update and build](DISCFW.md) · [Progress](DISCFW_PROGRESS.md) · [discfw](https://github.com/olegantonyan/discfw)
+[README](../README.md) · [Install and update](INSTALL.md) · [How it's built](DISCFW.md) · [What was tested](DISCFW_PROGRESS.md) · [discfw](https://github.com/olegantonyan/discfw)
 
-Up to version 4, Disco has been a new interface on top of FiiO's SnowSky firmware, installed with the tools from
-[diskOS](https://github.com/b0hemia/diskOS). The next Disco runs on [discfw](https://github.com/olegantonyan/discfw),
-an open-source system for the Snowsky Disc by Oleg Antonyan. The themes, the library and the apps stay. The player,
-Bluetooth, Wi-Fi and updates underneath them are new.
-
-> [!IMPORTANT]
-> **This is a development preview.** The plan is to release it as **Disco! 5**; there is no date yet. Until then it lives on the
-> `dev-discfw` branch and in the `discfw-dev` pre-release, and [Disco 4.0](https://github.com/zmd22/diskos-disco/releases/latest)
-> on FiiO's firmware V2.57 is the version to use.
+Up to version 4, Disco was a new interface on top of FiiO's SnowSky firmware, installed with the tools from
+[diskOS](https://github.com/b0hemia/diskOS). Disco 5 runs on [discfw](https://github.com/olegantonyan/discfw), an open-source system for the
+Snowsky Disc by Oleg Antonyan. The themes, the library and the apps stay. The player, Bluetooth, Wi-Fi and updates underneath them are new.
 
 **On this page:** [What changes underneath](#what-changes-underneath) · [Why](#why) · [What you lose](#what-you-lose) ·
 [What you gain](#what-you-gain) · [Moving from Disco 4](#moving-from-disco-4) · [Where it stands](#where-it-stands) ·
@@ -18,7 +12,7 @@ Bluetooth, Wi-Fi and updates underneath them are new.
 
 ## What changes underneath
 
-| | Disco 4 on FiiO's firmware | Disco on discfw |
+| | Disco 4 on FiiO's firmware | Disco 5 on discfw |
 |---|---|---|
 | Interface | Disco | Disco |
 | Player | FiiO's `mq_player`, closed source | [MPD](https://www.musicpd.org/) |
@@ -51,7 +45,7 @@ MPD sometimes notices a skip, seek or pause late, by up to 1.5 seconds.
 
 ### Leaner
 
-- **A much smaller system.** The Disco image is 29.6 MB (build `774c3c2`). FiiO's V2.57 system image is 80.6 MB, before Disco is
+- **A much smaller system.** The Disco image is about 30 MB. FiiO's V2.57 system image is 80.6 MB, before Disco is
   even added. discfw 1.0.2 by itself is 26.7 MB.
 - **One of everything.** FiiO's services no longer run next to Disco's. For example, Disco 4 carries its own copy of BlueALSA to
   add aptX and swaps it with FiiO's; discfw has every codec in one.
@@ -74,10 +68,10 @@ below the interface can now be fixed instead of worked around. The full list is 
 
 ### Easier to install and update
 
-| | Disco 4 | Disco on discfw |
+| | Disco 4 | Disco 5 |
 |---|---|---|
 | **To install, you need** | FiiO's V2.57 firmware ZIP, the installer and, for later updates, your own signing keys | [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest) and one image file |
-| **Firmware it goes on** | V2.57 only | V2.57 or V2.73 |
+| **Firmware it goes on** | V2.57 only | V2.57; the flasher also accepts V2.73, not tried with Disco yet |
 | **Installing takes** | 20 to 30 minutes, including building the image on your computer | 1 to 2 minutes of writing |
 | **To update** | Sign the new version with your keys, copy six files to the SD card, install, restart, play music for about three minutes | **Update Disco** on the Disc, over Wi-Fi |
 | **An update replaces** | Only the interface; a change to the system needs a new flash | The whole system, interface included |
@@ -92,7 +86,8 @@ protected by HTTPS and a SHA-256 checksum from the same release.
 
 ## What you lose
 
-These came with FiiO's player, or have no counterpart in Disco on discfw. If you depend on one, stay on Disco 4.
+These came with FiiO's player, or have no counterpart in Disco on discfw. If you depend on one, Disco 4.0.0
+keeps working, but it's no longer supported and gets no new versions.
 
 | Gone | Notes |
 |---|---|
@@ -120,13 +115,14 @@ from FiiO's firmware or Disco 4 keeps its presets.
 - **Gapless playback**, always on.
 - **A better queue.** Queued songs start right after the current one, then your album, playlist or shuffle goes on. **Play next** puts a
   song at the front.
-- **Music Assistant (Sendspin)** plays through the Disc's normal output, no longer through FiiO's AirPlay.
+- **Music Assistant (Sendspin)** plays through the Disc's normal output, no longer through FiiO's AirPlay, and has its own Working mode.
 - **A system that can be changed.** Player, Bluetooth and services come from source code, so a bug there can be fixed here or
   reported to discfw or MPD.
 
 ## Moving from Disco 4
 
-The [install steps](DISCFW.md#install) are the same from FiiO's firmware and from Disco 4. The flasher checks FiiO's kernel and
+**Disco 4.0.0 keeps working, but it's no longer supported:** new versions and fixes are for Disco 5 only, so please move over. You flash once over USB. The
+SD card update and the Disco 4 apps can't do it. The [install steps](INSTALL.md) are the same from FiiO's firmware and from Disco 4. The flasher checks FiiO's kernel and
 recovery system, which Disco 4 doesn't touch, so you don't have to restore FiiO's firmware first.
 
 | | After the switch |
@@ -139,12 +135,12 @@ recovery system, which Disco 4 doesn't touch, so you don't have to restore FiiO'
 | Music Assistant | Set up Wi-Fi first; you may have to pair the Disc again |
 | Your `diskos-keys` folder | Not used on discfw. Keep it in case you go back to Disco 4. |
 
-**Going back to Disco 4:** restore FiiO's firmware with the flasher, then [install Disco 4](../README.md#install) as if new. That
-needs V2.57: a Disc that has been updated to V2.73 can't run Disco 4.
+**Going back to Disco 4:** restore FiiO's firmware with the flasher, then [install Disco 4](https://github.com/zmd22/diskos-disco/blob/v4.0.0/README.md#install)
+as if new. That needs V2.57: a Disc that has been updated to V2.73 can't run Disco 4.
 
 ### On your network
 
-This is what changes from [Privacy and network use](PRIVACY.md):
+What Disco itself sends is in [Privacy and network use](PRIVACY.md). This is what the move changes:
 
 - FiiO's player no longer runs, and neither do its update check, time zone lookup, DLNA, AirPlay, Roon and QPlay.
 - **Update Disco** asks GitHub for the newest build when you open it.
@@ -155,13 +151,13 @@ This is what changes from [Privacy and network use](PRIVACY.md):
 
 ## Where it stands
 
-**Confirmed on a real Disc** (one Disc, 23 December 2026): installing, playback, Wi-Fi, updating over Wi-Fi from GitHub, pairing
-Bluetooth headphones, and Music Assistant with its address typed in.
+**Confirmed on a real Disc** (one Disc, FiiO's V2.57 kernel): installing, playback, Wi-Fi, updating over Wi-Fi, pairing Bluetooth headphones, Music
+Assistant with its address typed in, and a library of 28,000 songs.
 
-**Not confirmed there yet:** battery life, the Power button, which codec headphones get and how it sounds, finding Music Assistant
-by itself, Disco on a V2.73 kernel, the new queue, and the newest test version, `ddf6317`, with its lower memory use. Most of the testing so far was on a simulated Disc.
+**Not confirmed yet:** battery life, which codec headphones get and how it sounds, finding Music Assistant by itself, sound through a USB DAC, the
+Working modes for a computer or phone, and the V2.73 kernel.
 
-[Progress](DISCFW_PROGRESS.md) lists every test version, what was done, and what is still open.
+[What was tested](DISCFW_PROGRESS.md) lists every version, the results and what is still open.
 
 ## Thanks
 
@@ -172,7 +168,7 @@ updater that goes back by itself are their work. So are the measurements on this
 possible. They published all of it under the GPL, documented in unusual detail.
 
 If you like what runs underneath Disco, [give discfw a star](https://github.com/olegantonyan/discfw), and try it with its own
-interface too: it is a complete firmware in its own right. Disco on discfw is a separate project, so report problems with it
+interface too: it is a complete firmware in its own right. Disco is a separate project, so report problems with it
 [here](https://github.com/zmd22/diskos-disco/issues), not to discfw.
 
 **And thank you, still, to [b0hemia and diskOS](https://github.com/b0hemia/diskOS).** Disco began as a version of diskOS, and its

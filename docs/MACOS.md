@@ -2,6 +2,10 @@
 
 [README](../README.md) · [SD updates](UPDATING.md) · [Switching](SWITCHING.md)
 
+> [!IMPORTANT]
+> **This page is only about Disco 4,** which keeps working but is no longer supported. Please move to Disco 5: one flash over USB with
+> discfw's flasher, then updates over Wi-Fi. **[Install Disco 5](INSTALL.md)**
+
 There's no Mac app yet, so this is a command-line install. It's based on
 [b0hemia's diskOS 1.2.0 install notes](https://github.com/b0hemia/diskos/tree/v1.2.0#install) and hasn't been tested
 on a real Mac yet.
@@ -12,7 +16,7 @@ hobby project, provided as-is: back up your music first.
 
 ## 1. Source and Python
 
-Unpack the source from the [latest release](https://github.com/zmd22/diskos-disco/releases/latest):
+Unpack the source from the [4.0.0 release](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0):
 
 ```sh
 cd ~/Downloads/diskos-disco-*

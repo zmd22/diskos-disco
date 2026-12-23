@@ -1,8 +1,8 @@
 # Development and release rules
 
-- **dev:** experimental work and reviewed checkpoints.
-- **dev-discfw:** the discfw version, planned as Disco! 5. Test versions go to the `discfw-dev` pre-release only
-  ([progress](DISCFW_PROGRESS.md)).
+- **dev:** Disco 4 on FiiO's firmware.
+- **dev-discfw:** Disco 5 and later. Test versions go to the `discfw-dev` pre-release
+  ([record](DISCFW_PROGRESS.md)).
 - **main:** releases only, when the maintainer authorises.
 - Use local branches/worktrees for larger work; preserve existing work before switching.
 - No force pushes without explicit instruction; check the remote head first.

@@ -2,7 +2,9 @@
 
 The Disc is a face. It looks at you through the cover, sings the song title and sticks its tongue out as far as the song has played.
 
-Blink is part of [Disco on discfw](../DISCFW.md). Pick it in **Settings › Display › Theme**.
+![Blink](../img/blink.webp)
+
+Blink is new in Disco 5.0. Pick it in **Settings › Display › Theme**.
 
 ## The look
 
