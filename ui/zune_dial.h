@@ -35,6 +35,7 @@ lv_obj_t *zune_pivot(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);
 /* time + battery, centred at the top (as on Home), kept current while screen `scr` is showing */
 lv_obj_t *zune_status(lv_obj_t *root, int scr);
 void zune_status_refresh(void);
+void zune_status_entering(int scr);   /* before a screen is shown: its clock and battery */
 /* a yes / no question on the whole glass (Figma 07): cancel | <yes>, the yes half in the accent; on_yes runs after it closes */
 void zune_confirm(const char *title, const char *body, const char *no, const char *yes, void (*on_yes)(void));
 int  zune_confirm_open(void);

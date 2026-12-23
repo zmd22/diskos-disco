@@ -167,6 +167,15 @@ void lv_indev_set_scroll_limit(lv_indev_t * indev, uint8_t scroll_limit);
 void lv_indev_set_scroll_throw(lv_indev_t * indev, uint8_t scroll_throw);
 
 /**
+ * diskOS: the read timer and the animation timer run at half of LV_DEF_REFR_PERIOD (twice as often). The speed of a
+ * flick is still measured over a full LV_DEF_REFR_PERIOD, and each step of a throw is made in two halves, so a flick
+ * goes as far and lasts as long as at the normal rate.
+ * @param indev pointer to an input device
+ * @param on    true: the timers run at half the period
+ */
+void lv_indev_set_fine_steps(lv_indev_t * indev, bool on);
+
+/**
  * Get the type of an input device
  * @param indev pointer to an input device
  * @return the type of the input device from `lv_hal_indev_type_t` (`LV_INDEV_TYPE_...`)
