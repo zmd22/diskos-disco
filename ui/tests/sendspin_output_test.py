@@ -4,7 +4,7 @@
 small stand-in for MPD, and a stand-in for aplay that keeps time like a sound card. Checks that MPD is paused, that the
 sound is heard when the server wants it, that output and volume changes are followed, and that the DAC is given back.
 
-Needs aiosendspin 10.x (pip install "aiosendspin[server]"). Usage:
+Needs aiosendspin 10 or newer (pip install "aiosendspin[server]"). Usage:
   python3 ui/tests/sendspin_output_test.py path/to/sendspin_host_binary [ppm the sound card is off]
 (the binary: make -C ui CROSS= DISCFW=1 sendspin-host)"""
 import array, asyncio, os, subprocess, sys, tempfile, time
@@ -137,7 +137,7 @@ async def run(ppm):
     dac = os.path.join(d, "dac")
     try:
         cl = await wait_for(lambda: server.connected_clients[0] if server.connected_clients else None)
-        await server.trust_unpaired(cl.client_id)
+        await (getattr(server, 'trust_unpaired', None) or server.approve_unpaired)(cl.client_id)   # its name until / since aiosendspin 11
         await wait_for(lambda: "clock synced" in text())
         check("nothing touched while nothing plays", not mpd.said and not os.path.exists(dac))
         pl = Player(cl.group.start_stream())

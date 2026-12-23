@@ -787,7 +787,7 @@ static int g_debug;
 /* ---------------------------------------------------------------- the UI link */
 static void status_write(cl_t *c) {
     const char *st = c->phase != PH_LIVE ? (c->fails >= 2 ? "error" : "connecting")
-                   : !(c->r_player && c->act_playback) ? "waiting"
+                   : !c->r_player ? "waiting"             /* not approved. "playback" also ends with every pause: that is ready */
                    : (c->streaming && c->speed != 0) ? "playing" : "ready";
     char tmp[128], fin[128];
     dpath(tmp, sizeof tmp, "status.tmp");
