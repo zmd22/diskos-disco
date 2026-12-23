@@ -2,6 +2,18 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 4.0.0
+
+**Dunkel, the new default theme.** [Release notes](docs/releases/v4.0.0.md)
+
+- **Dunkel:** modern, efficient design. Near-black with clean white type, one accent colour taken from the cover and
+  a background that fades from it. Now Playing is home: swipe up for the menu, in from the right edge for Next up, tap
+  the title for the track menu. Swipe the cover to skip, double-tap it to play or pause, hold it to show the clock.
+  Menus slide up as sheets; lists, Search, Working mode and Settings use large rows and black keys. New installs start
+  in Dunkel; updates keep your theme. [More](docs/themes/dunkel.md)
+- **Working mode:** USB-C out is in the list in every theme, not only Zune.
+- Cleaner code underneath: one copy of shared helpers, zero warnings in the device build. Nothing else changes.
+
 ## 3.7.2
 
 **Screensaver modes, a black-screen fix, more Opus covers.** [Release notes](docs/releases/v3.7.2.md)

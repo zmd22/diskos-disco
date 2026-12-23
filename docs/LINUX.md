@@ -1,19 +1,18 @@
-# diskOS Disco! for Linux (experimental)
+# Disco! for Linux
 
-[Back to the README](../README.md) · [Windows](WINDOWS.md) · [SD updates](UPDATING.md)
+[README](../README.md) · [Windows](WINDOWS.md) · [SD updates](UPDATING.md)
 
-> Hobby project, as-is, no warranty. Not affiliated with FiiO or Snowsky. Back up your music and keep the stock image.
-
-Same tabs as the Windows app, each independent:
+The Linux app (experimental) has the same tabs as the Windows app:
 
 | Tab | What it does |
 |---|---|
-| **Check** | Host prerequisites (USB access, tools, installer files) with one-click fixes. |
-| **Install** | Flashes the Disc from the V2.57 ZIP, an `mq_ui` and your update keys (new or existing). |
-| **Update** | Signs an `mq_ui` into a `diskos-update` folder on the SD card or a local folder. |
-| **Restore** | Restores stock firmware from the install-time backup. |
+| **Check** | Checks this computer (USB access, tools, installer files) and fixes what it can in one click. |
+| **Install** | Installs Disco on the Disc from FiiO's V2.57 ZIP, an `mq_ui` and your update keys (new or existing). |
+| **Update** | Signs an `mq_ui` and writes the `diskos-update` folder to the SD card or a local folder. |
+| **Restore** | Puts back the stock firmware from the backup made during install. |
 
-Install over stock **V2.57**, not another diskOS build.
+Install over FiiO's stock **V2.57**, not over another diskOS build. Disco is a hobby project, provided as-is: back up
+your music first.
 
 ## Packages (Fedora, Arch)
 
@@ -24,22 +23,23 @@ sudo dnf install ./diskos-disco-*.fc*.x86_64.rpm           # Fedora
 sudo pacman -U diskos-disco-*-x86_64.pkg.tar.zst           # Arch
 ```
 
-Launch **diskOS Disco!** or `diskos-disco`. The package ships `mq_ui`, static flash tools and the udev rule for
-flash-mode access; replug the Disc once after installing.
+Start **diskOS Disco!** from your applications menu, or run `diskos-disco`. The package includes `mq_ui`, the flash
+tools and the udev rule that gives you USB access to the Disc; unplug and replug the Disc once after installing.
 
-## From the source
+## From source
 
 From the release source or a clone:
 
 ```sh
-./install.sh                     # first time only: host setup (tools, USB access)
+./install.sh                     # once: set up this computer (tools, USB access)
 ./diskos-installer               # opens the app
 ./diskos-installer desktop-entry # optional: add it to your applications menu
 ```
 
-CLI subcommands (`install`, `restore-stock`, `doctor`): see the [README](../README.md#install).
+The command line has `install`, `restore-stock` and `doctor`: see [Install](../README.md#install).
 
-## Flashing
+## Installing
 
-Disc off, hold **Volume Down**, plug in USB (screen stays black). The app flashes the `public` variant (USB storage
-stays available). Takes ~20 minutes; keep the Disc connected and the PC awake until **Done**.
+Switch the Disc off, hold **Volume Down** and plug in USB. The screen stays black; that's normal. The app installs the
+`public` variant, which keeps USB storage working. It takes about 20 minutes: keep the Disc connected and the computer
+awake until it says **Done**.

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* theme_validate.c - the ONE check a custom theme must pass before it is saved or used (both builders call it via
+/* theme_validate.c - the one check a custom theme must pass before it is saved or used (both builders call it via
  * theme_validate_and_save). No LVGL. The contrast table is the same one the release test and the preset generator
  * use (test_ai compares them). */
 #include "theme_model.h"
@@ -11,8 +11,8 @@
 /* JSON key per editable role: the role name in lower case. Fixed identity roles (brand, QR, splash, debug) have no
  * key: a custom theme cannot change them. */
 static const char *const KEYS[THEME_CLR_COUNT] = {
-    [THEME_CLR_USAGE_CHARGE_BAND]="usage_charge_band",
-    [THEME_CLR_USAGE_BAND]="usage_band",
+    [THEME_CLR_USAGE_CHARGE_BAND] = "usage_charge_band",
+    [THEME_CLR_USAGE_BAND] = "usage_band",
 
     [THEME_CLR_VOLUME_TRACK] = "volume_track",
     [THEME_CLR_VOLUME_BADGE] = "volume_badge",
@@ -127,63 +127,112 @@ static const char *const KEYS[THEME_CLR_COUNT] = {
     [THEME_CLR_DANGER_BUTTON_SURFACE]       = "danger_button_surface",
     [THEME_CLR_DANGER_PANEL_SURFACE]        = "danger_panel_surface",
 };
-const char *theme_role_key(int role){ return (role >= 0 && role < THEME_CLR_COUNT) ? KEYS[role] : NULL; }
+const char *theme_role_key(int role) {
+    return (role >= 0 && role < THEME_CLR_COUNT) ? KEYS[role] : NULL;
+}
 
 /* Optional additions use a pre-existing role when reading an upstream schema-1 theme. */
-int theme_role_fallback(int role){
-    switch(role){
-    case THEME_CLR_USAGE_CHARGE_BAND: return THEME_CLR_STATUS_SUCCESS;
-    case THEME_CLR_USAGE_BAND: return THEME_CLR_SURFACE_STRONG;
+int theme_role_fallback(int role) {
+    switch (role) {
+        case THEME_CLR_USAGE_CHARGE_BAND:
+            return THEME_CLR_STATUS_SUCCESS;
+        case THEME_CLR_USAGE_BAND:
+            return THEME_CLR_SURFACE_STRONG;
 
-    case THEME_CLR_VOLUME_TRACK: return THEME_CLR_CONTROL_TRACK_STRONG;
-    case THEME_CLR_VOLUME_BADGE: return THEME_CLR_SURFACE;
-    case THEME_CLR_VOLUME_TICK_MAJOR: return THEME_CLR_TEXT_PRIMARY;
-    case THEME_CLR_VOLUME_TICK_MINOR: return THEME_CLR_TEXT_DISABLED;
-    case THEME_CLR_VOLUME_DIGITS: return THEME_CLR_TEXT_PRIMARY;
-    case THEME_CLR_VOLUME_CAPTION: return THEME_CLR_TEXT_SECONDARY;
-    case THEME_CLR_PAGE_DOT_QUIET: return THEME_CLR_PAGE_DOT_INACTIVE;
-    case THEME_CLR_SAVER_TITLE: return THEME_CLR_TEXT_PRIMARY;
-    case THEME_CLR_SAVER_SUBTITLE: return THEME_CLR_TEXT_SECONDARY;
-    case THEME_CLR_SAVER_ARTIST: return THEME_CLR_TEXT_MUTED;
-    case THEME_CLR_SAVER_RING: return THEME_CLR_CONTROL_TRACK;
-    case THEME_CLR_SAVER_DISC: return THEME_CLR_ART_PLACEHOLDER;
-    case THEME_CLR_EQ_ZERO: return THEME_CLR_BORDER;
-    case THEME_CLR_EQ_SLOT: return THEME_CLR_CONTROL_TRACK;
-    case THEME_CLR_EQ_CAP_DISABLED: return THEME_CLR_TEXT_DISABLED;
-    case THEME_CLR_EQ_FADER: return THEME_CLR_CONTROL_FILL;
-    case THEME_CLR_EQ_FADER_DISABLED: return THEME_CLR_CONTROL_FILL_MUTED;
-    case THEME_CLR_EQ_READONLY: return THEME_CLR_TEXT_DISABLED;
-    case THEME_CLR_EQ_CHIP: return THEME_CLR_SURFACE_RAISED;
-    case THEME_CLR_BOOK_HEARD: return THEME_CLR_CONTROL_FILL_MUTED;
-    case THEME_CLR_WEATHER_SUN: return THEME_CLR_STATUS_WARNING;
-    case THEME_CLR_WEATHER_MOON: return THEME_CLR_TEXT_SECONDARY;
-    case THEME_CLR_WEATHER_RAIN: return THEME_CLR_STATUS_INFO;
-    case THEME_CLR_WEATHER_BORDER: return THEME_CLR_BORDER;
-    case THEME_CLR_TOAST_SURFACE: return THEME_CLR_SURFACE_RAISED;
-    case THEME_CLR_TOAST_BORDER: return THEME_CLR_BORDER;
-    case THEME_CLR_TOAST_ORB: return THEME_CLR_TEXT_DISABLED;
-    case THEME_CLR_ORBIT_PRESSED: return THEME_CLR_SURFACE_PRESSED;
-    case THEME_CLR_ORBIT_SHADOW: return THEME_CLR_ACTION_SHADOW;
-    case THEME_CLR_ORBIT_POINTER: return THEME_CLR_GRABBER;
-    case THEME_CLR_ORBIT_HUB: return THEME_CLR_SURFACE_STRONG;
-    case THEME_CLR_USAGE_GRID: return THEME_CLR_BORDER;
-    case THEME_CLR_USAGE_TEXT: return THEME_CLR_TEXT_PRIMARY;
-    case THEME_CLR_USAGE_AMBER: return THEME_CLR_STATUS_WARNING;
-    case THEME_CLR_USAGE_FAINT: return THEME_CLR_BORDER;
-    case THEME_CLR_QUEUE_DRAG: return THEME_CLR_SURFACE_SELECTED;
-    case THEME_CLR_QUEUE_HANDLE: return THEME_CLR_TEXT_DISABLED;
-    case THEME_CLR_PRIMARY_PRESSED: return THEME_CLR_ACCENT_EMPHASIS;
-    case THEME_CLR_SWITCH_SELECTED: return THEME_CLR_SWITCH_ON;
-    case THEME_CLR_DANGER_DIALOG: return THEME_CLR_DANGER_BUTTON_SURFACE;
-    case THEME_CLR_POSTER_SUBTITLE: return THEME_CLR_TEXT_SECONDARY;
-    case THEME_CLR_POSTER_SIDE: return THEME_CLR_TEXT_PRIMARY;
-    default: return -1;
+        case THEME_CLR_VOLUME_TRACK:
+            return THEME_CLR_CONTROL_TRACK_STRONG;
+        case THEME_CLR_VOLUME_BADGE:
+            return THEME_CLR_SURFACE;
+        case THEME_CLR_VOLUME_TICK_MAJOR:
+            return THEME_CLR_TEXT_PRIMARY;
+        case THEME_CLR_VOLUME_TICK_MINOR:
+            return THEME_CLR_TEXT_DISABLED;
+        case THEME_CLR_VOLUME_DIGITS:
+            return THEME_CLR_TEXT_PRIMARY;
+        case THEME_CLR_VOLUME_CAPTION:
+            return THEME_CLR_TEXT_SECONDARY;
+        case THEME_CLR_PAGE_DOT_QUIET:
+            return THEME_CLR_PAGE_DOT_INACTIVE;
+        case THEME_CLR_SAVER_TITLE:
+            return THEME_CLR_TEXT_PRIMARY;
+        case THEME_CLR_SAVER_SUBTITLE:
+            return THEME_CLR_TEXT_SECONDARY;
+        case THEME_CLR_SAVER_ARTIST:
+            return THEME_CLR_TEXT_MUTED;
+        case THEME_CLR_SAVER_RING:
+            return THEME_CLR_CONTROL_TRACK;
+        case THEME_CLR_SAVER_DISC:
+            return THEME_CLR_ART_PLACEHOLDER;
+        case THEME_CLR_EQ_ZERO:
+            return THEME_CLR_BORDER;
+        case THEME_CLR_EQ_SLOT:
+            return THEME_CLR_CONTROL_TRACK;
+        case THEME_CLR_EQ_CAP_DISABLED:
+            return THEME_CLR_TEXT_DISABLED;
+        case THEME_CLR_EQ_FADER:
+            return THEME_CLR_CONTROL_FILL;
+        case THEME_CLR_EQ_FADER_DISABLED:
+            return THEME_CLR_CONTROL_FILL_MUTED;
+        case THEME_CLR_EQ_READONLY:
+            return THEME_CLR_TEXT_DISABLED;
+        case THEME_CLR_EQ_CHIP:
+            return THEME_CLR_SURFACE_RAISED;
+        case THEME_CLR_BOOK_HEARD:
+            return THEME_CLR_CONTROL_FILL_MUTED;
+        case THEME_CLR_WEATHER_SUN:
+            return THEME_CLR_STATUS_WARNING;
+        case THEME_CLR_WEATHER_MOON:
+            return THEME_CLR_TEXT_SECONDARY;
+        case THEME_CLR_WEATHER_RAIN:
+            return THEME_CLR_STATUS_INFO;
+        case THEME_CLR_WEATHER_BORDER:
+            return THEME_CLR_BORDER;
+        case THEME_CLR_TOAST_SURFACE:
+            return THEME_CLR_SURFACE_RAISED;
+        case THEME_CLR_TOAST_BORDER:
+            return THEME_CLR_BORDER;
+        case THEME_CLR_TOAST_ORB:
+            return THEME_CLR_TEXT_DISABLED;
+        case THEME_CLR_ORBIT_PRESSED:
+            return THEME_CLR_SURFACE_PRESSED;
+        case THEME_CLR_ORBIT_SHADOW:
+            return THEME_CLR_ACTION_SHADOW;
+        case THEME_CLR_ORBIT_POINTER:
+            return THEME_CLR_GRABBER;
+        case THEME_CLR_ORBIT_HUB:
+            return THEME_CLR_SURFACE_STRONG;
+        case THEME_CLR_USAGE_GRID:
+            return THEME_CLR_BORDER;
+        case THEME_CLR_USAGE_TEXT:
+            return THEME_CLR_TEXT_PRIMARY;
+        case THEME_CLR_USAGE_AMBER:
+            return THEME_CLR_STATUS_WARNING;
+        case THEME_CLR_USAGE_FAINT:
+            return THEME_CLR_BORDER;
+        case THEME_CLR_QUEUE_DRAG:
+            return THEME_CLR_SURFACE_SELECTED;
+        case THEME_CLR_QUEUE_HANDLE:
+            return THEME_CLR_TEXT_DISABLED;
+        case THEME_CLR_PRIMARY_PRESSED:
+            return THEME_CLR_ACCENT_EMPHASIS;
+        case THEME_CLR_SWITCH_SELECTED:
+            return THEME_CLR_SWITCH_ON;
+        case THEME_CLR_DANGER_DIALOG:
+            return THEME_CLR_DANGER_BUTTON_SURFACE;
+        case THEME_CLR_POSTER_SUBTITLE:
+            return THEME_CLR_TEXT_SECONDARY;
+        case THEME_CLR_POSTER_SIDE:
+            return THEME_CLR_TEXT_PRIMARY;
+        default:
+            return -1;
     }
 }
 
 /* foreground, background, the colour UNDER the background (-1 = opaque background), background alpha %, minimum
  * contrast x10 */
-static const struct { int fg, bg, under, alpha, min10; } RULES[] = {
+static const struct {
+    int fg, bg, under, alpha, min10;
+} RULES[] = {
     { THEME_CLR_TEXT_PRIMARY, THEME_CLR_CANVAS, -1, 100, 45 },
     { THEME_CLR_TEXT_PRIMARY, THEME_CLR_SURFACE, -1, 100, 45 },
     { THEME_CLR_TEXT_PRIMARY, THEME_CLR_SURFACE_RAISED, -1, 100, 45 },
@@ -251,37 +300,57 @@ static const struct { int fg, bg, under, alpha, min10; } RULES[] = {
     { THEME_CLR_TEXT_PRIMARY, THEME_CLR_SURFACE, THEME_CLR_CANVAS, 50, 45 },
 };
 
-static double ch(unsigned v){ double c = v / 255.0; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
-static double lum(uint32_t x){ return 0.2126 * ch(x >> 16 & 255) + 0.7152 * ch(x >> 8 & 255) + 0.0722 * ch(x & 255); }
-static double ratio(uint32_t a, uint32_t b){ double x = lum(a), y = lum(b); return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05); }
-static uint32_t over(uint32_t top, uint32_t under, int alpha){
+static double ch(unsigned v) {
+    double c = v / 255.0;
+    return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+static double lum(uint32_t x) {
+    return 0.2126 * ch(x >> 16 & 255) + 0.7152 * ch(x >> 8 & 255) + 0.0722 * ch(x & 255);
+}
+static double ratio(uint32_t a, uint32_t b) {
+    double x = lum(a), y = lum(b);
+    return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+}
+static uint32_t over(uint32_t top, uint32_t under, int alpha) {
     uint32_t out = 0;
-    for(int sh = 16; sh >= 0; sh -= 8){
+    for (int sh = 16; sh >= 0; sh -= 8) {
         double c = (top >> sh & 255) * alpha / 100.0 + (under >> sh & 255) * (100 - alpha) / 100.0;
         out |= (uint32_t)lround(c) << sh;
     }
     return out;
 }
 
-static int name_ok(const char *n){
+static int name_ok(const char *n) {
     size_t len = strlen(n);
-    if(len < 1 || len > THEME_NAME_MAX) return 0;
-    for(size_t i = 0; i < len; i++) if(n[i] < 0x20 || n[i] > 0x7e || n[i] == '"' || n[i] == '\\') return 0;
+    if (len < 1 || len > THEME_NAME_MAX) return 0;
+    for (size_t i = 0; i < len; i++) if (n[i] < 0x20 || n[i] > 0x7e || n[i] == '"' || n[i] == '\\') return 0;
     return 1;
 }
 
-int theme_model_validate(const theme_model_t *m, char *err, int errcap){
-    if(!m){ snprintf(err, errcap, "no theme"); return THEME_E_INVALID; }
-    if(m->revision < 0){ snprintf(err, errcap, "bad revision"); return THEME_E_INVALID; }
-    if(!name_ok(m->name)){ snprintf(err, errcap, "name must be 1-24 plain characters"); return THEME_E_INVALID; }
-    for(int v = 0; v < 2; v++){
-        for(int r = 0; r < THEME_CLR_COUNT; r++)
-            if(m->pal[v][r] > 0xFFFFFFu){ snprintf(err, errcap, "%s colour out of range", v ? "light" : "dark"); return THEME_E_INVALID; }
-        for(unsigned i = 0; i < sizeof RULES / sizeof RULES[0]; i++){
+int theme_model_validate(const theme_model_t *m, char *err, int errcap) {
+    if (!m) {
+        snprintf(err, errcap, "no theme");
+        return THEME_E_INVALID;
+    }
+    if (m->revision < 0) {
+        snprintf(err, errcap, "bad revision");
+        return THEME_E_INVALID;
+    }
+    if (!name_ok(m->name)) {
+        snprintf(err, errcap, "name must be 1-24 plain characters");
+        return THEME_E_INVALID;
+    }
+    for (int v = 0; v < 2; v++) {
+        for (int r = 0; r < THEME_CLR_COUNT; r++)
+            if (m->pal[v][r] > 0xFFFFFFu) {
+                snprintf(err, errcap, "%s colour out of range", v ? "light" : "dark");
+                return THEME_E_INVALID;
+            }
+        for (unsigned i = 0; i < sizeof RULES / sizeof RULES[0]; i++) {
             uint32_t bg = m->pal[v][RULES[i].bg];
-            if(RULES[i].under >= 0) bg = over(bg, m->pal[v][RULES[i].under], RULES[i].alpha);
+            if (RULES[i].under >= 0) bg = over(bg, m->pal[v][RULES[i].under], RULES[i].alpha);
             double r = ratio(m->pal[v][RULES[i].fg], bg);
-            if(r * 10.0 + 1e-6 < RULES[i].min10){
+            if (r * 10.0 + 1e-6 < RULES[i].min10) {
                 snprintf(err, errcap, "%s: %s on %s is %.2f:1, needs %.1f:1", v ? "light" : "dark",
                          KEYS[RULES[i].fg], KEYS[RULES[i].bg], r, RULES[i].min10 / 10.0);
                 return THEME_E_INVALID;

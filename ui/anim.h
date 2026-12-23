@@ -35,5 +35,8 @@ void anim_scrim_fade(lv_obj_t *scrim, int in, uint32_t ms);
 void anim_zoom(lv_obj_t *o, int in, uint32_t ms, lv_anim_completed_cb_t done);
 /* Sweep an lv_arc's value from->to (expo-out) - the boot splash's ring drawing itself in. */
 void anim_arc_value(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done);
+/* lv_anim exec callbacks shared by the spinners */
+void anim_arc_rotation_exec(void *arc, int32_t v);   /* an arc's rotation, v in degrees (wraps at 360) */
+void anim_obj_rotation_exec(void *obj, int32_t v);   /* an object's transform rotation, v in 0.1 degrees */
 
 #endif

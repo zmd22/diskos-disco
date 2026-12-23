@@ -1,22 +1,11 @@
-# diskOS Disco! for Windows
+# Disco! for Windows
 
 [README](../README.md) · [Tour](DISCO_TOUR.md) · [SD updates](UPDATING.md)
 
-> Hobby project, as-is, no warranty. Not affiliated with FiiO or Snowsky. Back up your music and keep the stock image.
+Good news: you don't need to touch a command line. The Windows app checks your PC, sets everything up, installs
+Disco on your Disc and makes updates for the SD card. Give it about half an hour the first time.
 
-> - **Upgrading from an older app:** click **Set up again** once on the Setup tab, or it keeps installing the version it was first set up with.
-> - **Support:** unsupported but user-confirmed (installs and SD updates). No help for Windows-specific issues.
-> - **Base:** install over stock V2.57, not another diskOS build.
-> - **Auto-update:** on start the app fetches newer installer files from GitHub (checksum-verified). Install and Update download the latest `mq_ui` unless you pick a file. Offline, it uses what it has.
-> - **After another diskOS build:** **Settings › System › Maintenance › Reset diskOS Settings** if anything misbehaves. If it boots stock, see [Switching](SWITCHING.md).
-
-A GUI for installing Disco! and making signed SD updates, with five independent tabs: Check, Setup, Install, Update,
-Restore. The tabbed layout (3.4.0) is experimental; screenshots show the earlier layout with the same controls.
-
-<p align="center">
-  <img src="windows/check.png" width="400" alt="Check: the PC check, all green">
-  <img src="windows/install.png" width="400" alt="Install: installing on the Disc">
-</p>
+**[Download diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/latest/download/diskOS-Disco-for-Windows.zip)**
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=BAjo35i0ULM">
@@ -26,125 +15,159 @@ Restore. The tabbed layout (3.4.0) is experimental; screenshots show the earlier
   <em>▶ Watch the Disco demo on YouTube</em>
 </p>
 
-**[Download diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/latest/download/diskOS-Disco-for-Windows.zip)**
+> [!NOTE]
+> A few honest words first: Disco is a hobby project, provided as-is. The Windows app has worked well for people,
+> but it's unofficial and there's no support for Windows-specific problems. Back up your music before you start, and
+> keep the stock backup the app makes. Not affiliated with FiiO or Snowsky.
 
-## How it works
+## Before you start
 
-The installer is a Linux program that needs low-level USB access. The app runs it in a private ~150 MB WSL distro and
-passes the Disc through with usbipd-win. It runs the same installer and safety checks as Linux, and leaves any other
-WSL distros alone.
-
-## Requirements
-
-| | |
+| You'll need | |
 |---|---|
-| PC | Windows 11 x64 (not ARM); Windows 10 22H2 untested. ~10 GB free. |
-| Virtualization | Enabled (the app checks). |
-| Internet | Once, for WSL and usbipd-win. Flashing works offline. |
-| Disc | Firmware V2.57, charged, USB data cable direct to the PC (no hub). |
-| Firmware | `SNOWSKY_DISC_update_20260909_v257.zip` from FiiO. |
-| Time | ~30 minutes. |
+| A PC | Windows 11, 64-bit (not ARM), with about 10 GB free. Windows 10 22H2 might work but isn't tested. |
+| Virtualization | Turned on. The app checks and shows you how. |
+| Internet | Once, to set up. Installing on the Disc itself works offline. |
+| Your Disc | On FiiO firmware **V2.57**, charged, and connected with a USB **data** cable straight to the PC (no hub). |
+| FiiO's firmware | `SNOWSKY_DISC_update_20260909_v257.zip` from FiiO. |
 
-## Start
+Install over FiiO's stock V2.57, not over another diskOS build.
 
-1. Extract the ZIP. Keep `diskOS-Disco.exe` and `diskos-wsl.tar.gz` together.
-2. Run `diskOS-Disco.exe`. It's not code-signed: on SmartScreen click **More info › Run anyway**.
+**Updating from an older version of the app?** Click **Set up again** once on the Setup tab. Otherwise it keeps
+installing the version it was first set up with.
+
+## Getting started
+
+1. Extract the whole ZIP. Keep `diskOS-Disco.exe` and `diskos-wsl.tar.gz` in the same folder.
+2. Run `diskOS-Disco.exe`. Windows may say *"Windows protected your PC"*, because the app isn't code-signed. Click
+   **More info › Run anyway**.
 3. Read **Good to know** and click **I understand, continue**.
 
 <p align="center"><img src="windows/disclaimer.png" width="420" alt="Good to know"></p>
 
-The app runs unelevated; Windows prompts only to install WSL and to share the Disc's USB the first time.
+The app has five tabs, and you'll go through them roughly left to right: **Check**, **Setup**, **Install**, then
+**Update** and **Restore** whenever you need them. The screenshots below are from an earlier layout, but the buttons
+are the same.
+
+The app doesn't need admin rights. Windows only asks for permission twice: to install WSL, and the first time it
+shares the Disc's USB connection.
 
 ## Check
 
-| Check | If missing |
+<p align="center"><img src="windows/check.png" width="420" alt="Check: the PC check, all green"></p>
+
+The app looks at your PC and tells you what's missing. Work from the top down, then click **Check again** until
+everything is green.
+
+| If this is red | Do this |
 |---|---|
-| Windows 11 x64 | Shows what's supported. |
-| Virtualization | **How to turn it on** links Microsoft's BIOS/UEFI guide. |
+| Windows 11 x64 | The app shows what's supported. |
+| Virtualization | **How to turn it on** opens Microsoft's guide for your BIOS/UEFI. |
 | WSL | **Install WSL**, then restart Windows. |
-| usbipd-win | **Install USB bridge** runs its installer. |
-| Disk space | Free up to ~10 GB. |
+| usbipd-win | **Install USB bridge**. |
+| Disk space | Free up about 10 GB. |
 | Pending restart | **Restart now**. |
 
-Fix from the top down, then **Check again**. **Copy report** copies results for bug reports.
+**Copy report** copies the results, handy if you need to ask for help.
 
 ## Setup
 
 <p align="center"><img src="windows/prepare.png" width="480" alt="Setup: diskOS's own Linux environment, ready"></p>
 
-**Set up** imports the **diskOS-Disco** distro (minimal Ubuntu with the installer and latest `mq_ui`) from
-`diskos-wsl.tar.gz` and runs a self-test (1–2 minutes). It runs only while the app needs it.
+Click **Set up**. The app prepares its own small Linux environment, which takes a minute or two and runs only while
+the app needs it. Your other WSL setups, if you have any, are left alone.
 
-- **Test it**: rerun the self-test. **Remove it**: delete the distro.
-- **Needs updating** after an app update: **Set up again**.
-
-The stock backup is always stored in a Windows folder, so removing the distro never loses it.
+- **Test it** runs the self-test again. **Remove it** deletes the environment. Your stock backup is kept in a
+  normal Windows folder, so removing the environment never loses it.
+- If it says **Needs updating** after you got a new version of the app, click **Set up again**.
 
 ## Install
 
 <p align="center"><img src="windows/install.png" width="480" alt="Install: firmware, version, keys, Disc connected"></p>
 
-1. **Firmware:** choose the V2.57 ZIP.
-2. **Version:** **The latest release** (downloaded and checksum-verified) or a local `mq_ui`. Offline, the bundled version is offered.
-3. **Update keys:** first install, **Create new update keys** (saved to `Documents\diskOS Keys`). Installed before: **Use my existing keys folder**; a Disc only accepts updates signed with its install keys.
-4. **Connect:** Disc off, hold **Volume Down**, plug in (screen stays black), **Find my Disc**. Approve USB sharing the first time.
-5. **Install** and confirm. It backs up the original system and flashes (~20 min). Don't unplug; the app keeps the PC awake.
-6. At **Done**, unplug and power on. Disco! finishes installing on first boot.
+1. **Firmware:** pick FiiO's V2.57 ZIP.
+2. **Version:** **The latest release** (downloaded and checked for you), or an `mq_ui` file you already have.
+   Offline, the app offers the version it came with.
+3. **Update keys:** these let you install updates from the SD card later. First time? Choose **Create new update
+   keys**; they're saved to `Documents\diskOS Keys`. Installed Disco before? Choose **Use my existing keys folder**,
+   because a Disc only accepts updates signed with the keys it was installed with.
+4. **Connect:** switch the Disc off, hold **Volume Down** and plug it in. The screen stays black; that's normal. Click
+   **Find my Disc** and allow USB sharing if Windows asks.
+5. Click **Install** and confirm. The app backs up the Disc's original system first, then installs Disco. This takes
+   about 20 minutes. Don't unplug; the app keeps your PC awake.
+6. When it says **Done**, unplug the Disc and switch it on. Disco finishes setting itself up on the first start.
 
 > [!IMPORTANT]
-> Back up `Documents\diskOS Keys` somewhere private. Without it you must reflash to update; anyone with `leaf.key` can update your Disc.
+> Copy `Documents\diskOS Keys` somewhere safe and private. Without it you'll have to reinstall to update, and anyone
+> who has `leaf.key` could install updates on your Disc.
 
 ## Update from the SD card
 
 <p align="center"><img src="windows/update.png" width="480" alt="Update: a signed update for the SD card"></p>
 
-Works even on a PC that didn't do the install, as long as you have the Disc's keys.
+When a new version comes out, you don't need to reinstall. This works on any PC, as long as you have your keys.
 
-1. **Version:** latest release (checksum-verified) or a local `mq_ui`.
-2. **Keys:** the install keys (auto-detected in `Documents\diskOS Keys`).
-3. **SD card:** the card in a reader, or the Disc in USB storage mode. Or **Save to a folder instead**.
-4. **Make the update** signs it and writes the six `diskos-update` files individually.
-5. On the Disc: **Settings › System › Maintenance › Update from SD Card › Update**, restart, play music for a few minutes to accept. Failures roll back automatically.
+1. **Version:** the latest release (checked for you) or a local `mq_ui`.
+2. **Keys:** your install keys. The app finds them in `Documents\diskOS Keys`.
+3. **SD card:** the Disc's card in a card reader, or the Disc itself in USB storage mode. Or choose **Save to a folder
+   instead** and copy the files over yourself.
+4. Click **Make the update**. The app writes six files into a `diskos-update` folder on the card.
+5. On the Disc: **Settings › System › Maintenance › Update from SD Card › Update**, then restart.
+6. Play some music for a few minutes and the update stays. If anything goes wrong, the Disc goes back to the previous
+   version on its own.
 
-Details: [UPDATING.md](UPDATING.md).
+More detail in [Updating](UPDATING.md).
 
 ## Restore
 
-Flashes the install-time stock backup back (Disc in flash mode). Music stays. To just boot FiiO's UI:
-**Settings › System › Controls › Default UI › Stock**.
+Puts the Disc back exactly as it was before you installed Disco, using the backup made during install. Your music
+stays. Connect the Disc the same way as for installing (off, hold Volume Down, plug in).
 
-## Footprint
+Just want FiiO's interface for a while? No need to restore:
+**Settings › System › Controls › Default UI › Stock** does it, and you can switch back the same way.
 
-- **WSL** and **usbipd-win**: installed by you; uninstall via Settings › Apps.
-- **Distro:** `%LOCALAPPDATA%\diskOS-Disco\wsl`; remove in Setup.
-- **App data:** `%LOCALAPPDATA%\diskOS-Disco` (`backup`, last `update`, a helper script). Keep `backup` if you may restore stock.
-- **Keys:** `Documents\diskOS Keys`, if the app made them.
+## Fixing problems
 
-Nothing else is installed system-wide, and nothing runs at startup.
+| What you see | Try this |
+|---|---|
+| "Windows protected your PC" | **More info › Run anyway**. |
+| Install WSL does nothing | Accept the Windows permission prompt, restart Windows and open the app again. |
+| Virtualization stays red | Turn on VT-x (Intel) or AMD-V / SVM (AMD) in your BIOS/UEFI settings. |
+| Setup says **Package missing** | Extract the whole ZIP and keep `diskos-wsl.tar.gz` next to the app. |
+| **No Disc found** | Switch the Disc off, hold Volume Down, plug in. Use a data cable and no hub. |
+| **Didn't reach diskOS** | Unplug, switch the Disc off, hold Volume Down, plug in again and click **Find my Disc**. The log shows what went wrong. |
+| Install stops | Nothing is written to the Disc until the very last step, so just start again from Volume Down. Still stuck? Click **Copy report** and open an [issue](https://github.com/zmd22/diskos-disco/issues). |
+| The SD update is refused | Use the keys you installed with, and copy all six files. See [Updating](UPDATING.md#troubleshooting). |
+| The Disc starts in FiiO's interface | Hold Volume Up while switching on, then set **Settings › System › Controls › Default UI** to **diskOS**. |
+| Odd behaviour after another diskOS build | **Settings › System › Maintenance › Reset diskOS Settings**. |
+
+More ways back: [Going back](../README.md#going-back) and [Flashing and switching](SWITCHING.md).
+
+## What the app puts on your PC
+
+- **WSL** and **usbipd-win**, which you installed through the app. Remove them in Windows **Settings › Apps** if
+  you like.
+- **The app's Linux environment** in `%LOCALAPPDATA%\diskOS-Disco\wsl`. Remove it on the Setup tab.
+- **App data** in `%LOCALAPPDATA%\diskOS-Disco`: the stock `backup`, the last `update` and a helper script. Keep
+  `backup` if you might want to restore stock one day.
+- **Your keys** in `Documents\diskOS Keys`, if the app made them.
+
+Nothing else is installed, and nothing runs when Windows starts.
 
 ## Privacy
 
-Network access only for WSL/usbipd-win installs and GitHub release downloads. Firmware, keys and music stay local.
-See [Privacy](PRIVACY.md).
+The app only goes online to install WSL and usbipd-win and to download from GitHub: newer installer files when it
+starts, and the latest release when you install or update (both checksum-checked). Offline, it uses what it already
+has. Your firmware, keys and music stay on your PC. More in [Privacy](PRIVACY.md).
 
-## Troubleshooting
+## How it works
 
-| Symptom | Fix |
-|---|---|
-| "Windows protected your PC" | **More info › Run anyway**. |
-| Install WSL does nothing | Accept the UAC prompt, restart Windows, reopen. |
-| Virtualization stays red | Enable VT-x / AMD-V (SVM) in BIOS/UEFI. |
-| Setup: **Package missing** | Extract the whole ZIP; keep `diskos-wsl.tar.gz` next to the exe. |
-| **No Disc found** | Off, Volume Down, plug in. Data cable, no hub. |
-| **Didn't reach diskOS** | Unplug, power off, Volume Down, replug, **Find my Disc**. The log shows usbipd's message. |
-| Install stops | Nothing is written until the final step; retry from Volume Down. Otherwise **Copy report** and open an [issue](https://github.com/zmd22/diskos-disco/issues). |
-| SD update refused | Use the install keys and all six files. See [UPDATING.md](UPDATING.md#troubleshooting). |
+The installer is a Linux program that needs direct access to the Disc over USB. The app runs it inside a small
+private Linux (WSL) environment of about 150 MB, and hands the Disc over to it with usbipd-win. It's the same
+installer, with the same safety checks, as on Linux.
 
-Back to stock: [Going back](../README.md#going-back).
+### Doing it by hand
 
-## Manual setup
-
-Install WSL (Ubuntu) and usbipd-win, attach with `usbipd bind` and
+Prefer to do it yourself? Install WSL (Ubuntu) and usbipd-win, attach the Disc with `usbipd bind` and
 `usbipd attach --wsl --busid <BUSID> --auto-attach`, then follow the [Linux instructions](../README.md#install) inside
-Ubuntu. Add a udev rule with `GROUP="plugdev"` (WSL has no login seat). The app's distro is built by
-[`windows/wsl/build-env.sh`](../windows/wsl/build-env.sh); app source is in [`windows/`](../windows/).
+Ubuntu. Add a udev rule with `GROUP="plugdev"`, because WSL has no login seat. The app's environment is built by
+[`windows/wsl/build-env.sh`](../windows/wsl/build-env.sh) and the app's source is in [`windows/`](../windows/).

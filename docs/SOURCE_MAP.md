@@ -2,7 +2,7 @@
 
 ## Baselines
 
-- **Disco 3.7.2**, tag `v3.7.2`. Shipped `mq_ui` SHA-256: `9fc56e3c524b20128c0014888192c2253453c6d16ffbf484b5afe55c432714d0` ([record](RELEASE_3.7.2.md)).
+- **Disco 4.0.0**, tag `v4.0.0`. Shipped `mq_ui` SHA-256: `f6b550ec1f4b7879dd801f2b37463b8307237bacb9d7cc709f16141f233197b2` ([record](RELEASE_4.0.0.md)).
 - Upstream reference: [b0hemia/diskOS @ `53a9cc5`](https://github.com/b0hemia/diskOS/tree/53a9cc512d7aec766fd7c5e304e78cac6ca9b7d3). Its docs shaped this documentation's structure, not Disco's feature set.
 
 ## Implementation owners

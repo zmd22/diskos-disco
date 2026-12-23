@@ -102,7 +102,14 @@ with tempfile.TemporaryDirectory(prefix='disco-site-') as temp:
         ('library-list',13,'preview-albums',{'ZUNE_LIBRARY_FIXTURE':'1','ALBUM_VIEW':'0','PREVIEW_SETTLE':'3200'},0),
         ('stats-overview',13,'statsapp',{},0),('stats-albums',13,'statsapp',{'STATS_WRAP':'1'},0),('stats-artists',13,'statsapp',{'STATS_WRAP':'0','STATS_PAGE':'1'},0),
         ('braun2-home',14,'preview-home',{},0),('braun2-music',14,'preview-np',{},1),('braun2-quick',14,'preview-quick',{},1),
-        ('help-howto',10,'preview-howto',{},0)]:
+        ('help-howto',10,'preview-howto',{},0),
+        # Dunkel (16): the art-led default; its sheets open over Music (DK_SHEET 1 track menu, 3 main menu)
+        ('dunkel-music',16,'preview-np',{},0),('dunkel-ring',16,'preview-np',{'CFG_INT':'disco_hints=2,disco_prog_shape=1'},0),
+        ('dunkel-clock',16,'preview-np',{'CFG_INT':'disco_hints=2,disco_prog_shape=1,disco_clock=1'},0),
+        ('dunkel-track',16,'preview-np',{'DK_SHEET':'1'},0),('dunkel-menu',16,'preview-np',{'DK_SHEET':'3'},0),
+        ('dunkel-library',16,'preview-library',{'ZUNE_LIBRARY_FIXTURE':'1','PREVIEW_SETTLE':'3200'},0),
+        ('dunkel-quick',16,'preview-quick',{},0),('dunkel-search',16,'search-a',{},0),
+        ('dunkel-settings',16,'preview-settings',{},0)]:
         capture(f'screens/{name}',theme,mode,extra,light)
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     if a.only:

@@ -6,7 +6,7 @@
  *   0806  Sleep timer, seconds, runtime only. The player's 1 s thread shuts the device down (its power-off routine at
  *         0x4e6f0c, ending in `poweroff -f`) once the timer has counted past the value.
  *   0664  Idle poweroff, seconds (SYSCONFIG.POWER_SAVE). Stock menu: Off, 5, 10, 30, 60, 90, 120 minutes.
- *         diskOS NEVER lets the player run this: the player's idle path kills mq_ui and powers off with no sync, which
+ *         diskOS never lets the player run this: the player's idle path kills mq_ui and powers off with no sync, which
  *         can corrupt the SD card (data lost 2026-09-21). diskOS runs the same idle timer itself (below) and powers off
  *         through the SD-safe sequence; at startup it records the user's stock value (cfg stock_power_save) and sends 0664 = 0.
  *   0808  Charging optimization on/off (SYSCONFIG.CHARGE_PROTECT); the player's battery task stops charging at 80%.
@@ -42,11 +42,13 @@ int  power_idle_tick(uint32_t now_ms, uint32_t limit_secs, int playing, uint32_t
 void power_idle_reset(void);
 /* Takeover: the player's own idle power-off (unsynced kill) must be off before diskOS's idle timer may run. One step of the
  * retry loop, called every few seconds and reset (power_takeover_reset) on a new ipc generation:
- *   first: read POWER_SAVE; if it is on, record its seconds in *stock_secs (never touches diskOS's own setting); ALWAYS send 0664 = 0 (even when it reads 0 or
+ *   first: read POWER_SAVE; if it is on, record its seconds in *stock_secs (never touches diskOS's own setting); always send 0664 = 0 (even when it reads 0 or
  *          is unreadable: the running player may not match the database); a failed send restores *stock_secs, returns -1.
- *   next:  re-read POWER_SAVE (0664 calls the player's config setter, so it must now read 0): 0 = CONFIRMED (returns 1);
+ *   next:  re-read POWER_SAVE (0664 calls the player's config setter, so it must now read 0): 0 = confirmed (returns 1);
  *          on = send again next step; unreadable = keep waiting. Returns 0 while unconfirmed. */
-typedef struct { int sent; } pw_take_t;
+typedef struct {
+    int sent;
+} pw_take_t;
 void power_takeover_reset(pw_take_t *t);
 int  power_takeover_step(pw_take_t *t, int (*read_secs)(void), int (*send)(const char *), int *stock_secs);
 

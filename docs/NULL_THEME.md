@@ -1,3 +1,3 @@
 # Null
 
-See [Null](themes/null.md).
+This page has moved: see [Null](themes/null.md).

@@ -5,7 +5,10 @@
 #ifndef CURVELIST_H
 #define CURVELIST_H
 #include "lvgl/lvgl.h"
-typedef struct { lv_obj_t *list, *dot[11]; int cur, full_w, disco_style; } curvelist_t;
+typedef struct {
+    lv_obj_t *list, *dot[11];
+    int cur, full_w, disco_style;
+} curvelist_t;
 void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w);
 void curvelist_update(curvelist_t *c);
 void curvelist_braun_row(lv_obj_t *row);
@@ -20,4 +23,6 @@ void curvelist_wheel_exclude(lv_obj_t *list);   /* this list keeps its own motio
 void curvelist_wheel_list(lv_obj_t *list, int row_h);       /* Wheel: centring pads + snap */
 void curvelist_wheel_row(lv_obj_t *row, lv_obj_t *list);    /* Wheel: one row's size, place and colour */   /* Disco > Scroll: 0 Classic, 1 Straight, 2 Disco (0 outside Disco/Null) */
 int curvelist_disco_geom(int mode, int y1, int y2, int full_w, int *w, int *shift);   /* 1 = handled */
+
+
 #endif

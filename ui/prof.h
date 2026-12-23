@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Idle-CPU profiling hooks. Compiled in ONLY with -DDISKOS_PROFILE (a measurement build, never shipped). */
+/* Idle-CPU profiling hooks. Compiled in only with -DDISKOS_PROFILE (a measurement build, never shipped). */
 #ifndef DISKOS_PROF_H
 #define DISKOS_PROF_H
 #ifdef DISKOS_PROFILE

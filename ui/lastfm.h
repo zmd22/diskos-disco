@@ -5,7 +5,7 @@
 #include "ipc.h"   /* track_state_t */
 
 /* Auth flow states (returned by lastfm_auth_state) */
-enum { LFM_AUTH_IDLE=0, LFM_AUTH_TOKEN, LFM_AUTH_WAIT, LFM_AUTH_OK, LFM_AUTH_ERR };
+enum { LFM_AUTH_IDLE = 0, LFM_AUTH_TOKEN, LFM_AUTH_WAIT, LFM_AUTH_OK, LFM_AUTH_ERR };
 
 /* Lifecycle - all of these run on the LVGL/main thread only. */
 void        lastfm_init(void);                     /* load config + queue; once at startup */

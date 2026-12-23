@@ -5,7 +5,7 @@
 /* Firmware-capability layer.
  *
  * The diskOS installer is version-AGNOSTIC (it gates on the boot-hook structure, not the version
- * number), so ONE diskOS binary may run on top of different stock firmware versions. A few stock
+ * number), so one diskOS binary may run on top of different stock firmware versions. A few stock
  * IPC command tags moved between firmware generations, so where behaviour differs we detect the
  * stock MAIN_OS_VER at runtime and adapt. Each firmware is still tested on-device before we
  * publish a base built on it.

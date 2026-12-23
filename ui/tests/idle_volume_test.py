@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,tempfile
-repo=Path(__file__).resolve().parents[2];s=(repo/'ui/main.c').read_text();a=s.index('        if(st.volume_seq != last_vol_seq){');b=s.index('        /* the metadata',a);block=s[a:b]
+repo=Path(__file__).resolve().parents[2];s=(repo/'ui/main.c').read_text();a=s.index('        if (st.volume_seq != last_vol_seq) {');b=s.index('        /* the metadata',a);block=s[a:b]
 head='''#include "power.h"
 #include <stdio.h>
 #include <assert.h>

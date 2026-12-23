@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
 /* Standalone LVGL 9 continuous menu prototype. No player or screen-stack dependencies. */
 #include "null_menu.h"
 #include <math.h>
@@ -24,8 +26,12 @@ struct null_menu {
     int painted, painted_pressed, painted_down;
     float painted_pos;
 };
-static float maxpos(null_menu_t *m) { return ((m->count - 1) / 2) * 2 * CELL; }
-static float clamp(float p, float max) { return p < 0 ? 0 : p > max ? max : p; }
+static float maxpos(null_menu_t *m) {
+    return ((m->count - 1) / 2) * 2 * CELL;
+}
+static float clamp(float p, float max) {
+    return p < 0 ? 0 : p > max ? max : p;
+}
 static lv_obj_t *plain(lv_obj_t *p, int x, int y, int w, int h)
 {
     lv_obj_t *o = lv_obj_create(p);
@@ -38,20 +44,23 @@ static lv_obj_t *plain(lv_obj_t *p, int x, int y, int w, int h)
 }
 static void paint(null_menu_t *m)
 {
-    int pressed=m->down && !m->drag && !m->handle ? m->pressed : -1;
-    if(m->painted && m->pos==m->painted_pos && pressed==m->painted_pressed && m->down==m->painted_down)return;
-    m->painted=1;m->painted_pos=m->pos;m->painted_pressed=pressed;m->painted_down=m->down;
+    int pressed = m->down && !m->drag && !m->handle ? m->pressed : -1;
+    if (m->painted && m->pos == m->painted_pos && pressed == m->painted_pressed && m->down == m->painted_down) return;
+    m->painted = 1;
+    m->painted_pos = m->pos;
+    m->painted_pressed = pressed;
+    m->painted_down = m->down;
     for (int i = 0; i < m->count; i++) {
-        int x=(int)roundf(i*CELL-m->pos);
-        lv_obj_set_x(m->labels[i],x);
-        lv_color_t color=pressed==i?m->on:m->idle;
-        if(!lv_color_eq(lv_obj_get_style_text_color(m->labels[i],0),color))lv_obj_set_style_text_color(m->labels[i],color,0);
+        int x = (int)roundf(i*CELL-m->pos);
+        lv_obj_set_x(m->labels[i], x);
+        lv_color_t color = pressed == i ? m->on : m->idle;
+        if (!lv_color_eq(lv_obj_get_style_text_color(m->labels[i], 0), color)) lv_obj_set_style_text_color(m->labels[i], color, 0);
     }
     float max = maxpos(m);
-    int x=(int)roundf(max>0?(RAIL_W-THUMB_W)*m->pos/max:0);
-    lv_obj_set_x(m->thumb,x);
-    lv_color_t color=m->down?m->on:m->idle;
-    if(!lv_color_eq(lv_obj_get_style_bg_color(m->thumb,0),color))lv_obj_set_style_bg_color(m->thumb,color,0);
+    int x = (int)roundf(max > 0 ? (RAIL_W-THUMB_W)*m->pos/max : 0);
+    lv_obj_set_x(m->thumb, x);
+    lv_color_t color = m->down ? m->on : m->idle;
+    if (!lv_color_eq(lv_obj_get_style_bg_color(m->thumb, 0), color)) lv_obj_set_style_bg_color(m->thumb, color, 0);
 }
 static void snap(null_menu_t *m)
 {
@@ -82,9 +91,13 @@ static void tick(lv_timer_t *t)
             m->pos = clamp(m->pos + dir * CELL * 3.f * dt, maxpos(m));
         }
     }
-    if(m->down && m->handle && !m->drag && !m->hold_fired && m->shortcut &&
-       m->last.x>RAIL_X+26 && m->last.x<RAIL_X+RAIL_W-26 && now-m->began>=600){
-        m->hold_fired=1;m->down=0;m->handle_tap=0;m->shortcut(1);return;
+    if (m->down && m->handle && !m->drag && !m->hold_fired && m->shortcut &&
+       m->last.x > RAIL_X+26 && m->last.x < RAIL_X+RAIL_W-26 && now-m->began >= 600) {
+        m->hold_fired = 1;
+        m->down = 0;
+        m->handle_tap = 0;
+        m->shortcut(1);
+        return;
     }
     if (m->coasting) {
         m->pos = clamp(m->pos + m->velocity * dt, maxpos(m));
@@ -116,7 +129,8 @@ static void pointer(lv_event_t *e)
     lv_event_code_t c = lv_event_get_code(e);
     uint32_t now = lv_tick_get();
     if (c == LV_EVENT_PRESSED) {
-        m->down = 1;m->hold_fired=0;
+        m->down = 1;
+        m->hold_fired = 0;
         m->drag = 0;
         m->autoscroll = 0;
         m->coasting = m->settling = 0;
@@ -150,9 +164,13 @@ static void pointer(lv_event_t *e)
         if (c == LV_EVENT_PRESS_LOST) {
             m->velocity = 0;
             snap(m);
-        } else if(!m->drag && m->handle && !m->hold_fired && m->shortcut){
-            if(m->handle_tap && now-m->handle_tap<=300){m->handle_tap=0;m->shortcut(0);return;}
-            m->handle_tap=now;
+        } else if (!m->drag && m->handle && !m->hold_fired && m->shortcut) {
+            if (m->handle_tap && now-m->handle_tap <= 300) {
+                m->handle_tap = 0;
+                m->shortcut(0);
+                return;
+            }
+            m->handle_tap = now;
         } else if (!m->drag && !m->handle && m->pressed >= 0 && m->pressed < m->count) {
             int selected = m->pressed;
             m->pressed = -1;
@@ -174,11 +192,15 @@ static void pointer(lv_event_t *e)
 }
 /* Parent teardown must retire the timer before its next callback touches widgets.
  * The owner may still call destroy on the handle afterwards. */
-static void root_deleted(lv_event_t *e){
-    null_menu_t *m=lv_event_get_user_data(e);
-    if(lv_event_get_target(e)!=m->root)return;
-    m->root=NULL;m->down=m->drag=m->coasting=m->settling=0;
-    if(m->timer){lv_timer_delete(m->timer);m->timer=NULL;}
+static void root_deleted(lv_event_t *e) {
+    null_menu_t *m = lv_event_get_user_data(e);
+    if (lv_event_get_target(e) != m->root) return;
+    m->root = NULL;
+    m->down = m->drag = m->coasting = m->settling = 0;
+    if (m->timer) {
+        lv_timer_delete(m->timer);
+        m->timer = NULL;
+    }
 }
 null_menu_t *null_menu_create(lv_obj_t *p, const char *const *labels, int n, lv_color_t idle, lv_color_t on,
                               null_menu_action_t action, void *user)
@@ -201,7 +223,7 @@ null_menu_t *null_menu_create(lv_obj_t *p, const char *const *labels, int n, lv_
     m->pressed = -1;
     m->last_tick = lv_tick_get();
     m->root = plain(p, 0, 0, 360, 90);
-    lv_obj_add_event_cb(m->root,root_deleted,LV_EVENT_DELETE,m);
+    lv_obj_add_event_cb(m->root, root_deleted, LV_EVENT_DELETE, m);
     m->viewport = plain(m->root, 42, 19, VIEW, 30);
     for (int i = 0; i < n; i++) {
         lv_obj_t *l = lv_label_create(m->viewport);
@@ -224,7 +246,12 @@ null_menu_t *null_menu_create(lv_obj_t *p, const char *const *labels, int n, lv_
     lv_obj_add_flag(m->input, LV_OBJ_FLAG_PRESS_LOCK);
     lv_obj_add_event_cb(m->input, pointer, LV_EVENT_ALL, m);
     m->timer = lv_timer_create(tick, 16, m);
-    if(!m->timer){lv_obj_delete(m->root);free(m->labels);free(m);return NULL;}
+    if (!m->timer) {
+        lv_obj_delete(m->root);
+        free(m->labels);
+        free(m);
+        return NULL;
+    }
     paint(m);
     return m;
 }
@@ -232,15 +259,24 @@ void null_menu_destroy(null_menu_t *m)
 {
     if (!m)
         return;
-    if(m->timer){lv_timer_delete(m->timer);m->timer=NULL;}
-    if(m->root)lv_obj_delete(m->root);
+    if (m->timer) {
+        lv_timer_delete(m->timer);
+        m->timer = NULL;
+    }
+    if (m->root) lv_obj_delete(m->root);
     free(m->labels);
     free(m);
 }
-float null_menu_position(const null_menu_t *m) { return m ? m->pos : 0; }
-int null_menu_dragging(const null_menu_t *m) { return m && m->drag; }
+float null_menu_position(const null_menu_t *m) {
+    return m ? m->pos : 0;
+}
+int null_menu_dragging(const null_menu_t *m) {
+    return m && m->drag;
+}
 
-void null_menu_set_shortcut(null_menu_t *m,void (*callback)(int)){if(m)m->shortcut=callback;}
+void null_menu_set_shortcut(null_menu_t *m, void (*callback)(int)) {
+    if (m) m->shortcut = callback;
+}
 void null_menu_set_active(null_menu_t *m, int on)
 {
     if (!m || !m->root || !m->timer)
@@ -250,7 +286,7 @@ void null_menu_set_active(null_menu_t *m, int on)
         lv_timer_resume(m->timer);
     } else {
         m->down = m->drag = m->coasting = m->settling = 0;
-        m->handle_tap=0;
+        m->handle_tap = 0;
         m->pressed = -1;
         lv_timer_pause(m->timer);
         paint(m);

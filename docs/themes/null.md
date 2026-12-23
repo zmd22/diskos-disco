@@ -1,13 +1,19 @@
 # Null
 
-Pixel typography, right-side menu, fixed-dark palettes (Cyan/Yellow, Red/Lime, Matrix). Music: Black / Dark cover /
-Pixel cover backgrounds, own fonts and alignment, album/track info and controls. Quick Settings: Text or Icons. Own
-volume overlay.
+For ’00s nostalgia: pixel type, electric colour and that old-player feeling. Null is always dark, with three palettes
+to choose from: Cyan/Yellow, Red/Lime and Matrix.
 
-Theme options: **Display › Null settings**, including Navigation for menu and list behaviour. Shared settings:
-[Settings](../DISPLAY_SETTINGS.md). Light/dark, navigation side and custom accent don't apply.
+![Null Now Playing](../site/screens/null-music.webp)
 
-Shares round track actions, letter navigation, Wheel lists and Immersive. Some secondary screens use shared layouts;
-Stats keeps default typography intentionally.
+- **Menu:** slides in from the right side.
+- **Now Playing:** Black, Dark cover or Pixel cover background, with its own fonts, alignment, album and track info
+  and controls. Hold and drag to seek, with a time preview.
+- **Quick Settings:** Text or Icons.
+- **Volume:** Null's own overlay.
 
-Implementation: `ui/null_theme.c`, `ui/theme.c`, `ui/theme_kit.c`, `ui/settings_display.h`.
+Null's options are in **Settings › Display › Null settings**, including Navigation for the menu and lists.
+Light / dark, the navigation side and custom accent colours don't apply to Null. Everything else, such as the track
+menu, letter navigation, Wheel lists and Immersive, works as in the other themes. A few secondary screens, Listening
+Stats among them, keep the standard look on purpose.
+
+All settings: [Settings](../DISPLAY_SETTINGS.md).

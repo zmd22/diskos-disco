@@ -63,7 +63,7 @@ static void links(int n){ char p[256]; snprintf(p, sizeof p, "rm -rf %%s/*; mkdi
         fn("static int bt_caps_full(") + "\n" + fn("static void bt_caps_write(") + "\n" + fn("static void bt_caps_set(") + "\n" + fn("static void bt_caps_add(") + "\n" + fn("static int bt_good_get(") + "\n" + fn("static void bt_good_add(") + "\n" + \
         fn("static unsigned bt_skip_get(") + "\n" + fn("static void bt_skip_add(") + "\n" + fn("void bt_codec_setting_changed(") + "\n" + \
         fn("static int bt_codec_choice(") + "\n" + fn("static unsigned bt_usable(") + "\n" + fn("static unsigned bt_kind_can(") + "\n" + \
-        fn("static int bt_kind_for_v(") + "\n" + fn("static int bt_kind_for(") + "\n" + fn("static int bt_born_for(") + "\n" + block("static const char *bt_ldac_q(void){", "static void bt_ensure_services(void){") + \
+        fn("static int bt_kind_for_v(") + "\n" + fn("static int bt_kind_for(") + "\n" + fn("static int bt_born_for(") + "\n" + block("static const char *bt_ldac_q(void) {", "static void bt_ensure_services(void) {") + \
         fn("static void bt_alsa_rearm_born(") + "\n" + fn("static int bt_codec_prepare_steps(") + r'''
 static int has(const char *a, const char *s){ return strstr(a, s) != NULL; }
 int main(void){

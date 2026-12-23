@@ -5,7 +5,7 @@ interrupts music it merely didn't "see" playing. Production ui_alsa_running() on
 import subprocess, tempfile
 from pathlib import Path
 ui = Path(__file__).resolve().parents[1]; src = (ui / "main.c").read_text()
-start = src.index("int ui_alsa_running(void){"); end = src.index("\n}\n", start) + 3
+start = src.index("int ui_alsa_running(void) {"); end = src.index("\n}\n", start) + 3
 cases = [
     ("playing on the DAC", {"card0/pcm0p/sub0/status": "state: RUNNING\n"}, 1),
     ("stopped",            {"card0/pcm0p/sub0/status": "closed\n"}, 0),

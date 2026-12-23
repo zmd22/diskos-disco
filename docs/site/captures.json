@@ -603,6 +603,98 @@
       "variant": 1,
       "scene": "preview-quick",
       "options": {}
+    },
+    {
+      "file": "screens/dunkel-music.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {},
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-ring.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "CFG_INT": "disco_hints=2,disco_prog_shape=1"
+      },
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-clock.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "CFG_INT": "disco_hints=2,disco_prog_shape=1,disco_clock=1"
+      },
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-track.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "DK_SHEET": "1"
+      },
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-menu.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "DK_SHEET": "3"
+      },
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-library.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-library",
+      "options": {
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      },
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-quick.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {},
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-search.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "search-a",
+      "options": {},
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel-settings.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-settings",
+      "options": {},
+      "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
+      "release": "v4.0.0 (dev)"
     }
   ]
 }

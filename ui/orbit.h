@@ -11,7 +11,9 @@
 #define ORBIT_BTN    48           /* button diameter */
 #define ORBIT_HUB    88           /* hub disc diameter */
 #define ORBIT_RING   104          /* hub ring diameter */
-typedef struct { const char *glyph, *cap; } orbit_item_t;
+typedef struct {
+    const char *glyph, *cap;
+} orbit_item_t;
 typedef void (*orbit_pick_cb)(int index);
 enum { ORBIT_RING_GREY, ORBIT_RING_FULL, ORBIT_RING_SPIN, ORBIT_RING_PROGRESS };
 typedef struct {

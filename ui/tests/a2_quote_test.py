@@ -7,7 +7,7 @@ import os, subprocess, tempfile
 from pathlib import Path
 ui = Path(__file__).resolve().parents[1]; src = (ui / "ipc.c").read_text()
 start = src.index("static int tok_eq(")
-end = src.index("\n}\n", src.index("static void parse_a2_frame(const char*payload,int len){")) + 3
+end = src.index("\n}\n", src.index("static void parse_a2_frame(const char *payload, int len) {")) + 3
 TEMPLATE = (r'{"song":"{\"id\":%d,\"pos_id\":%d,\"song_name\":\"%s\",\"song_duration_time\":%d,\"song_file_path\":\"%s\",'
             r'\"song_sample_rate\":%d,\"song_encoding_rate\":%d,\"song_bit_rate\":%d,\"song_artist_name\":\"%s\",'
             r'\"song_album_name\":\"%s\",\"song_style_name\":\"%s\",\"song_track\":%d,\"song_channel\":%d,\"is_sacd\":%s,'

@@ -1,73 +1,75 @@
-# Flashing and switching: what stays, what goes
+# Flashing and switching
 
 [README](../README.md) · [How-to](HOWTO.md) · [SD updates](UPDATING.md)
 
-> Hobby project, as-is, no warranty. Not affiliated with FiiO or Snowsky. Back up your music and keep the stock image.
+What stays and what goes when you install, update, switch interfaces or go back to stock.
 
-## FAQ
+## Quick answers
 
 | Question | Answer |
 |---|---|
-| Installed, but FiiO's screen still shows | Power on holding **Volume Up**, then **Settings › System › Controls › Default UI › diskOS**. No reinstall needed. |
-| Switch between Disco and stock | Once: Volume Up at power-on. Permanently: **Default UI**. |
-| Will I lose music? | No. Installing, updating and restoring never touch it. |
-| Old settings returned after reinstall | Expected; they live in the data area. |
-| FiiO update removed Disco | Expected. Get back to V2.57 and reinstall; settings return. |
-| Odd after trying upstream diskOS | **Settings › System › Maintenance › Reset diskOS Settings** (keeps music, Wi-Fi, Bluetooth, audio). |
-| Computer can't find the Disc | Off, hold **Volume Down**, plug in (screen stays black). Use a data cable directly on the computer. |
-| Can I delete `.diskos/` or `diskos-update/` on the SD? | Yes. |
-| Anything to keep on the PC? | The installer's stock backup. It's required to restore stock. |
+| I installed Disco, but FiiO's screen still shows. | Hold **Volume Up** while switching on, then set **Settings › System › Controls › Default UI** to **diskOS**. No need to reinstall. |
+| How do I switch between Disco and FiiO's interface? | Once: hold Volume Up at power-on. For good: **Default UI**. |
+| Will I lose my music? | No. Installing, updating and restoring never touch it. |
+| My old settings came back after reinstalling. | That's expected: settings live in a separate data area that flashing doesn't touch. |
+| A FiiO update removed Disco. | Expected. Go back to V2.57 and install again; your settings return. |
+| Things look odd after trying upstream diskOS. | **Settings › System › Maintenance › Reset diskOS Settings** (keeps music, Wi-Fi, Bluetooth and audio settings). |
+| The computer can't find the Disc. | Switch it off, hold **Volume Down**, plug in (the screen stays black). Use a data cable, straight into the computer. |
+| Can I delete `.diskos/` or `diskos-update/` on the SD card? | Yes. |
+| Should I keep anything on my computer? | Yes: the stock backup the installer made. You need it to restore stock. |
 
-## Storage areas
+## Where things live
 
 Flashing never touches the data area, which explains most surprises.
 
-| Area | Contents | Changed by |
+| Area | What's there | What changes it |
 |---|---|---|
-| **System** | FiiO firmware; Disco boot scripts, interface and update key once installed | Flashing (any installer, restore stock) and FiiO updates replace it. SD updates replace only the interface. |
-| **Data** (`/usr/data`) | Settings, Default UI choice, queue, battery history, SongSphere, apps, update state, Last.fm queue, FiiO's library DB with play history | Nothing above. |
-| **SD card** | Music; `.diskos/` (cover cache, Album Roulette data, auto-rebuilt); `diskos-update/` | Only you. |
+| **System** | FiiO's firmware, plus Disco's boot scripts, interface and update key once installed | Flashing (installing Disco, restoring stock) and FiiO updates replace it. SD updates replace only the interface. |
+| **Data** (`/usr/data`) | Settings, the Default UI choice, queue, battery history, SongSphere, apps, update state, the Last.fm queue, FiiO's library with play history | None of the above. |
+| **SD card** | Your music; `.diskos/` (cover cache and Album Roulette data, rebuilt automatically); `diskos-update/` | Only you. |
 
-So a reinstalled Disco keeps old settings, including "Default UI: Stock".
+That's why a fresh install of Disco keeps your old settings, including a "Default UI: Stock" choice.
 
-## Effect of each action
+## What each action does
 
-| Action | Disco | Settings / Default UI | Update key | History, music |
+| Action | Disco | Settings and Default UI | Update key | History and music |
 |---|---|---|---|---|
-| Flash Disco | Fresh install | Kept | Replaced by the flashed key (none: SD updates off) | Kept |
+| Install Disco | Freshly installed | Kept | Replaced by the key you flash with (no key: no SD updates) | Kept |
 | SD update | Interface replaced | Kept | Unchanged | Kept |
 | Default UI › Stock | Installed, not started | Kept | Unchanged | Kept |
-| Volume Up at power-on | Other UI, this boot only | Kept | Unchanged | Kept |
-| Restore stock | Deactivated; data files remain unused | Kept, unused | Removed | Kept |
+| Volume Up at power-on | Other interface, this time only | Kept | Unchanged | Kept |
+| Restore stock | Switched off; its data stays, unused | Kept, unused | Removed | Kept |
 | FiiO firmware update | Removed | Kept, unused | Removed | Kept |
-| Reset diskOS Settings | Unchanged | UI settings reset; music, Wi-Fi, Bluetooth, Last.fm, EQ, audio kept | Unchanged | Kept |
+| Reset diskOS Settings | Unchanged | Interface settings reset; music, Wi-Fi, Bluetooth, Last.fm, EQ and audio kept | Unchanged | Kept |
 
 ## Common situations
 
-**Keeps booting stock.** Usually a leftover **Default UI: Stock** (from Disco or upstream). Volume Up at power-on,
-then set Default UI to **diskOS**. If Volume Up doesn't help either, Disco failed to start and the Disc fell back
-to stock; reflash from stock V2.57 and check the installer log or `/usr/data/diskos_install.log`.
+**It keeps starting in FiiO's interface.** Usually a leftover **Default UI: Stock**, from Disco or upstream diskOS.
+Hold Volume Up at power-on, then set Default UI to **diskOS**. If Volume Up doesn't help either, Disco failed to start
+and the Disc fell back to stock: install again from stock V2.57 and check the installer log or
+`/usr/data/diskos_install.log`.
 
 **Is Disco installed?** **Settings › Help › About** in Disco shows its version.
 
-**Trying upstream diskOS, or coming back.** Restore stock first, then install the other. Both leave data behind; use
-**Reset diskOS Settings** if things look off. Each brings its own update key, so reflash Disco with **your** key to
-get SD updates back.
+**Trying upstream diskOS, or coming back from it.** Restore stock first, then install the other one. Both leave data
+behind, so use **Reset diskOS Settings** if things look off. Each brings its own update key, so install Disco again
+with **your** keys to get SD updates back.
 
-**FiiO update removed Disco.** Return to V2.57 (the only supported version) and reinstall.
+**A FiiO update removed Disco.** Go back to V2.57 (the only supported version) and install again.
 
-**Lost key or new computer.** SD updates must be signed with the flashed key. Copy `diskos-keys` over, or make new
-keys and reflash once. Settings and music stay.
+**Lost your keys, or using a new computer.** SD updates must be signed with the keys you flashed with. Copy your
+`diskos-keys` folder over, or make new keys and install once more. Settings and music stay.
 
-**Remove Disco completely.** Run **Reset diskOS Settings** first if you want a clean slate, then restore stock.
-Leftover files are small and inert.
+**Removing Disco completely.** Run **Reset diskOS Settings** first if you want a clean slate, then restore stock. The
+files left behind are small and harmless.
 
 ## Keep the stock backup
 
-The installer stores the original system on the flashing computer:
+The installer saves the Disc's original system on the computer you installed from:
 
 - Linux: `~/.local/share/diskos-installer`
 - macOS: `~/Library/Application Support/diskos-installer`
 - Windows app: `%LOCALAPPDATA%\diskOS-Disco\backup`
 
-Keep a second copy. The installer's `remove` command deletes these files, so restore stock or copy the backup first.
+Keep a second copy somewhere else. The installer's `remove` command deletes these files, so restore stock or copy
+the backup first.

@@ -21,13 +21,19 @@ typedef struct mp_host {
                                                                 -1 when it couldn't be built completely */
     void (*az)(int show);                    /* the list's A-Z pill: hidden while picking, back after */
     /* state (owned by multipick.c) */
-    int on, cnt, cap; uint8_t *sel;
-    lv_obj_t *bar, *more, *pop; char saved_title[64];
+    int on, cnt, cap;
+    uint8_t *sel;
+    lv_obj_t *bar, *more, *pop;
+    char saved_title[64];
 } mp_host_t;
 
-typedef struct {lv_point_t start;uint32_t since;int done;} mp_gesture_t;
+typedef struct {
+    lv_point_t start;
+    uint32_t since;
+    int done;
+} mp_gesture_t;
 /* Shared swipe recognizer; callers retain their own item IDs and actions. */
-int mp_swipe_event(mp_gesture_t *g,lv_event_t *e);
+int mp_swipe_event(mp_gesture_t *g, lv_event_t *e);
 void mp_attach(mp_host_t *h);                /* once, after root/list/title exist: builds the hidden action bar */
 void mp_row(mp_host_t *h, lv_obj_t *row, int index);   /* a row was built: picking gestures, and its tick if picking */
 int  mp_active(const mp_host_t *h);

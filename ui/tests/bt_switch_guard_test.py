@@ -80,7 +80,7 @@ static int bt_info_prop(const char *buf, const char *key, char *out, int cap){
     fn("static unsigned bt_codec_need(") + "\n" + fn("static const char *bt_codec_word(") + "\n" + fn("int bt_codec_pick(") + "\n" + \
     fn("static unsigned bt_codec_below(") + "\n" + fn("unsigned bt_codec_parse_avail(") + "\n" + fn("static unsigned bt_usable(") + "\n" + \
     fn("static unsigned bt_kind_can(") + "\n" + fn("static int bt_kind_for_v(") + "\n" + fn("static int bt_codec_frame_value(") + "\n" + \
-    block("static struct { char mac[18]; int state;", "#define BT_VERIFY_TRIES") + r'''
+    block("static struct {\n    char mac[18];\n    int state;", "#define BT_VERIFY_TRIES") + r'''
 #define BT_VERIFY_TRIES 8
 #define BT_PCM_TRIES 20
 static pthread_mutex_t g_cq_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -94,7 +94,7 @@ static void *bt_codec_probe_thread(void *arg){   /* fake probe: BlueALSA's answe
     free(pa); return NULL;
 }
 ''' + fn("static int bt_codec_select_direct(") + "\n" + block("#ifndef BT_SWITCH_MARK", "static int bt_daemon_switch_allowed(") + fn("static int bt_daemon_switch_allowed(") + "\n" + fn("static void bt_daemon_switch(") + "\n" + \
-    block("#define BT_GUARD_SECS", "void ui_resume_guard_arm(int reason, const char *mac);\nint bt_codec_upgrade_step") + \
+    block("#define BT_GUARD_SECS", "int bt_codec_upgrade_step(void) {") + \
     fn("int bt_codec_upgrade_step(") + r'''
 static void arm(const char *mac, int choice){
     pthread_mutex_lock(&g_cq_mu);

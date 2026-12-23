@@ -29,7 +29,7 @@ void br_face(lv_obj_t *root);                               /* off-white face + 
 lv_obj_t *br_segment(lv_obj_t *root, int y);                /* the lower panel: straight top at y, down to the rim */
 lv_obj_t *br_disc(lv_obj_t *parent, int cx, int cy, int r, uint32_t col);   /* a solid disc (panels behind content) */
 lv_obj_t *br_knob(lv_obj_t *parent, int cx, int cy, int r, const char *icon, const lv_font_t *font);  /* a dark knob */
-void br_pointer_set(lv_obj_t *p, int d, int on);   /* fork: ON/OFF knob pointer (0 deg icon colour / 45 deg orange) */
+void br_pointer_set(lv_obj_t *p, int d, int on);   /* ON/OFF knob pointer (0 deg icon colour / 45 deg orange) */
 void br_knob_set_on(lv_obj_t *knob, int on);                /* pointer orange + lamp lit */
 lv_obj_t *br_button(lv_obj_t *parent, int cx, int cy, int r, const char *icon, const lv_font_t *font, int primary);  /* flat disc button */
 void br_style_switch(lv_obj_t *sw);                         /* an lv_switch as a Braun sliding switch */

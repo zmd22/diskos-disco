@@ -53,11 +53,16 @@ void zune_confirm_close(void);           /* the clock, battery or sleep timer ch
 
 /* full-glass takeovers (Figma 45 / 63 / 74) */
 typedef struct {
-    const char *icon; int icon_ring; int icon_accent;   /* icon_ring: 0 = bare glyph, else ring diameter (64 failed, 80 pairing) */
-    int spin; int ring_pct;                              /* spin: turning accent arc on the rim; else ring_pct (-1 = track only) */
+    const char *icon;
+    int icon_ring;
+    int icon_accent;   /* icon_ring: 0 = bare glyph, else ring diameter (64 failed, 80 pairing) */
+    int spin;
+    int ring_pct;                              /* spin: turning accent arc on the rim; else ring_pct (-1 = track only) */
     const char *title, *big, *sub, *note;
-    const char *l1; void (*cb1)(void);                   /* with two links the first is the accent one */
-    const char *l2; void (*cb2)(void);
+    const char *l1;
+    void (*cb1)(void);                   /* with two links the first is the accent one */
+    const char *l2;
+    void (*cb2)(void);
 } ztake_t;
 void zune_takeover(const ztake_t *s);
 void zune_takeover_close(void);
@@ -69,4 +74,6 @@ void zune_toast_action(const char *icon, const char *title, const char *sub, con
 
 /* Standby metadata scrolls only while its screen is visible. */
 void zsaver_set_visible(int on);
+void zune_ui_tick(void);
+
 #endif

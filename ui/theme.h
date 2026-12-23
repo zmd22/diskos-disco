@@ -11,9 +11,9 @@
 
 #include "theme_roles.h"   /* theme_color_role_t (LVGL-free) */
 
-/* Font roles: what a piece of text IS, so a theme can change typography without touching screens. Stage 1b: every
- * role returns exactly the font the UI used before (UI_n = Montserrat n with LVGL's symbol glyphs; USER_n = the
- * Montserrat -> international -> CJK chain for track/artist/album text). */
+/* Font roles: what a piece of text IS, so a theme can change typography without touching screens. By default
+ * UI_n is Montserrat n with LVGL's symbol glyphs and USER_n the Montserrat -> international -> CJK chain for
+ * track/artist/album text. */
 typedef enum {
     THEME_FONT_UI_10, THEME_FONT_UI_12, THEME_FONT_UI_14, THEME_FONT_UI_16, THEME_FONT_UI_18, THEME_FONT_UI_20,
     THEME_FONT_UI_22, THEME_FONT_UI_24, THEME_FONT_UI_28, THEME_FONT_UI_32, THEME_FONT_UI_36, THEME_FONT_UI_40,
@@ -43,19 +43,23 @@ int         theme_variant(void);                    /* 0 dark, 1 light (the acti
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
-#define THEME_PRESET_COUNT 16 /* saved-ID capacity, including retired holes */
-#define THEME_PRESET_CLASSIC 15   /* fork: monochrome-LCD list theme in ChicagoFLF */
+#define THEME_PRESET_COUNT 17 /* saved-ID capacity, including retired holes */
+#define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
+int th_dunkel(void);
+#define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */
 #define THEME_PRESET_BRAUN2 14
-int th_braun2(void); int th_braun_family(void);
-#define THEME_PRESET_ZUNE 13   /* fork: Zune HD / Metro-inspired round theme */
+int th_braun2(void);
+int th_braun_family(void);
+#define THEME_PRESET_ZUNE 13   /* Zune HD / Metro-inspired round theme */
 int th_zune(void);
 #define THEME_PRESET_STONE 6
 int theme_preset_available(int preset);
 #define THEME_PRESET_SQUASH 12
 #define THEME_PRESET_SIMPLE THEME_PRESET_SQUASH /* saved ID / internal compatibility */
-int th_simple(void);
+int th_simple(void);        /* the Squash family: Squash or Dunkel */
+int th_squash(void);        /* Squash itself */
 /* Squash's accent (cfg squash_accent, set in the Accent colour picker): 0 = Squash orange, 1 = the shared Accent
  * Colour (picked, or from the album art) */
 int theme_squash_follows_accent(void);
@@ -70,7 +74,7 @@ int th_null(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_BRAUN 9
-#define THEME_PRESET_DISCO 10   /* fork: Ring-family theme on the album cover (disco.c) */
+#define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */
 int th_disco(void);        /* the Disco theme is active */
 int th_ringlike(void);     /* Ring or Disco: the Ring interface (buttons, Now Playing ring, accent rules) */
 extern const char *const theme_preset_names[THEME_PRESET_COUNT];
@@ -129,7 +133,7 @@ const lv_font_t *theme_font_original(int px); /* stable symbol-bearing faces for
 const lv_font_t *theme_font_base(int px);          /* Montserrat 14/16/18/20: the symbol-carrying base of the
                                                     * international/CJK fallback chains (never themed) */
 lv_color_t  theme_color(theme_color_role_t role);
-lv_color_t theme_color_mix(lv_color_t foreground,lv_color_t background,uint8_t opacity);
+lv_color_t theme_color_mix(lv_color_t foreground, lv_color_t background, uint8_t opacity);
 lv_color_t  theme_color_from_rgb(uint32_t rgb);     /* runtime colours: album accent, user-picked RGB */
 lv_color_t  theme_on_color(lv_color_t bg);          /* readable text on a fill of bg (ON_ACCENT, else black/white) */
 lv_color_t  theme_accent_from_rgb(uint32_t rgb);    /* an album/user ACCENT made readable on this variant's surfaces */

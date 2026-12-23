@@ -17,7 +17,7 @@ void artcache_put_sharp_if(const char *track, const char *fingerprint, const cha
 /* Store freshly-decoded BMPs into the cache for this track (atomic, best-effort).
  * No-op if the SD is nearly full. */
 void artcache_put(const char *track, const char *cover, const char *thumb, const char *bg);
-/* The cache key for the track as it is NOW (track + sidecar covers). Capture it before decoding and insert with
+/* The cache key for the track as it is now (track + sidecar covers). Capture it before decoding and insert with
  * artcache_put_if, which stores nothing if the key changed meanwhile. 0 on success. */
 int  artcache_key(const char *track, char *out, int cap);
 void artcache_put_if(const char *track, const char *fp_before, const char *cover, const char *thumb, const char *bg);
@@ -31,7 +31,7 @@ int  artcache_get_thumb(const char *track, const char *thumb_out);
 int  artcache_get_cover(const char *track, const char *cover_out);   /* just the 148px cover (Album Wall) */
 int  artcache_cover_path(const char *track, char *out, int cap);     /* native path of the cached cover (no copy) */
 
-/* Monotonic counter bumped each time a NEW cover is written to the cache (any decoder). The cover
+/* Monotonic counter bumped each time a new cover is written to the cache (any decoder). The cover
  * flow polls this to re-bake placeholder albums the moment their art becomes available. */
 unsigned artcache_gen(void);
 
@@ -40,5 +40,6 @@ unsigned artcache_gen(void);
  * returns 0 (skip) when the card is host-owned or an export is in progress. */
 int  sd_write_begin(void);
 void sd_write_end(void);
+
 
 #endif

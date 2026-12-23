@@ -5,7 +5,7 @@ Production uac_rate() on a fake /proc/asound tree."""
 import subprocess, tempfile
 from pathlib import Path
 ui = Path(__file__).resolve().parents[1]; src = (ui / "modes.c").read_text()
-start = src.index("static int uac_rate(void){"); end = src.index("\n}\n", start) + 3
+start = src.index("static int uac_rate(void) {"); end = src.index("\n}\n", start) + 3
 HWP = "access: MMAP_INTERLEAVED\nformat: S32_LE\nsubformat: STD\nchannels: 2\nrate: %d (%d/1)\nperiod_size: 1024\n"
 cases = [
     ("host at 96k",         {"card1/pcm0c/sub0/hw_params": HWP % (96000, 96000)}, 96000),

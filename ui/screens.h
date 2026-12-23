@@ -13,11 +13,14 @@
 /* synced lyrics for the immersive view: one line per timestamp, sorted by time */
 #define LYR_WORDS_MAX 24
 typedef struct {
-    long ms; char text[120]; int word_count; lrc_word_t words[LYR_WORDS_MAX];
+    long ms;
+    char text[120];
+    int word_count;
+    lrc_word_t words[LYR_WORDS_MAX];
     int estimate_blocked; /* source has exact word tags, or this display text was truncated */
 } lyr_line_t;
 int lyrics_timed_load(const char *path, lyr_line_t *out, int cap);
-int lyrics_immersive_load(lyr_line_t *out,int cap,unsigned *revision); /* main thread, asynchronous sources */
+int lyrics_immersive_load(lyr_line_t *out, int cap, unsigned *revision); /* main thread, asynchronous sources */
 void lyrics_invalidate_current(void);
 void npmenu_refresh_art(void);       /* NP menu shown: cover + wash */
 void usage_create(lv_obj_t *root);   /* Settings > Battery: the 24-hour usage dial */
@@ -43,8 +46,12 @@ void queue_tick(const track_state_t *st, int playing);
 void queue_note_external_play(void);
 int  queue_next(void);
 void queue_note_prev(void);                  /* the Previous button was pressed */                       /* Next with songs queued: play the first of them (1 = handled) */        /* the user started something: the queue re-anchors after it */
-int  queue_remove_at(int i); int queue_move(int from, int to); void queue_shuffle(void); void queue_jump(int i);
-void queue_path_moved(const char *oldp, const char *newp); void queue_path_removed(const char *p);
+int  queue_remove_at(int i);
+int queue_move(int from, int to);
+void queue_shuffle(void);
+void queue_jump(int i);
+void queue_path_moved(const char *oldp, const char *newp);
+void queue_path_removed(const char *p);
 void queue_create(lv_obj_t *root);
 /* stored in cfg disco_nav_double / disco_nav_hold; 1.4.1 added four before Nothing (older saves of 6 = Nothing are
  * moved to the new value once, see disco_nav_migrate) */
@@ -56,7 +63,10 @@ void disco_nav_migrate(void);
 void disco_nav_action_run(int action);
 int disco_track_overlay_visible(void);
 void dhome_overlay_close(void);
-void shortcuts_config_create(lv_obj_t *root); void shortcuts_config_refresh(void); void shortcut_run(const char *key); void queue_refresh(void);
+void shortcuts_config_create(lv_obj_t *root);
+void shortcuts_config_refresh(void);
+void shortcut_run(const char *key);
+void queue_refresh(void);
 int ui_play_slot(int pos);
 int ui_play_restore(int type, const char *name, long pid, int pos);
 int  ui_play_context(int *type, char *name, int cap, long *pid);
@@ -71,6 +81,8 @@ void fileops_action(const char *dir, const char *name, int is_dir, void (*done)(
 void songinfo_show_song(const track_state_t *st);
 void songinfo_unpin(void);
 void plpick_set_folder(const char *dir);
+void plpick_song_to(const char *path, long pid);   /* add one song to a playlist now, toasted (Dunkel) */
+void plpick_song_new(const char *path);            /* ask a name, create, add the song (Dunkel) */
 void tagfix_song(const char *path, const char *title, const char *artist, const char *album, long dur_ms);
 void tagfix_folder(const char *dir);
 void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg);   /* toast with its own icon */
@@ -121,7 +133,7 @@ void saver_set_weather(const char *text);
 void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path);
 const char *ui_current_backdrop_src(void);
 /* quick settings (quicksettings.c) */
-void ui_publish_art_surfaces(const track_state_t *st,int playing); /* shared decoder-completion publication */
+void ui_publish_art_surfaces(const track_state_t *st, int playing); /* shared decoder-completion publication */
 void quicksettings_create(lv_obj_t *root);
 void quicksettings_build(void);            /* rebuild the drawer from config (called on every open) */
 void qsconfig_create(lv_obj_t *root);      /* SCR_QSCONFIG: pick which drawer tiles appear */
@@ -159,7 +171,11 @@ void modeinfo_create(lv_obj_t *root);     /* SCR_MODEINFO: the active working mo
 void modeinfo_refresh(void);
 int  bt_peer_name(char *out, int cap);    /* connected BT device (cached, non-blocking): 1 + its name, or 0 */
 void bt_peer_codec(char *out, int cap);   /* BT DAC: the phone's codec, e.g. "AAC"; empty if unknown */
-typedef struct { int have, playing; long pos_ms, dur_ms; char title[96], artist[96]; } bt_track_t;
+typedef struct {
+    int have, playing;
+    long pos_ms, dur_ms;
+    char title[96], artist[96];
+} bt_track_t;
 int  bt_peer_song(bt_track_t *t);         /* BT DAC: the phone's song; returns 1 if there is one */
 int  saver_song(long *pos_ms, long *dur_ms, int *playing);   /* song progress for the screensaver; returns 0 if none */
 void modes_saver_lines(int m, char *l1, int c1, char *l2, int c2);   /* screensaver text for a mode: name (+ rate/codec), song */
@@ -171,7 +187,7 @@ int  ui_get_source_mode(void);
 int  ui_source_switch_pending(void);
 int  ui_source_switch_failed(void);
 int ui_local_playback_allowed(void);
-int  ui_detect_source_mode(void);          /* M17: the ACTUAL mode from the USB gadget state (0/1/3; BT reads as 0) */
+int  ui_detect_source_mode(void);          /* the actual mode from the USB gadget state (0/1/3; BT reads as 0) */
 void npmenu_set(const track_state_t *st, int playing, const void *thumb_src);
 void npmenu_close_transients(void);   /* dismiss lv_layer_top popups on navigation */
 void songmenu_close(void);            /* hold menu (songmenu.c) */
@@ -283,7 +299,8 @@ const char *sphere_ui_mood_name(float x, float y);
 lv_color_t sphere_ui_mood_colour(float x, float y);
 void sphere_ui_test(int page, float x, float y);   /* host renders */
 void ui_app_play_ids(int *ids, int n, int shuffle, const char *name, int play, int save);   /* main.c: play / keep SONG ids (takes ids) */                      /* Back closes its Wrapped / top-15 view first */
-void stats_test_sub(int k); void stats_test_wrap(int k, int page);   /* host renders */
+void stats_test_sub(int k);
+void stats_test_wrap(int k, int page);   /* host renders */
 /* settings (master list + drill-in detail) */
 void settings_create(lv_obj_t *root);      /* SCR_SETTINGS: the category list (Playback/Audio/...) */
 void settings_refresh_list(void);
@@ -340,7 +357,7 @@ int  ui_get_brightness(void);
 int  ui_effective_brightness(void);   /* what the backlight runs at (Outdoor mode = full) */
 void ui_backlight(int v);        /* transient backlight write, no persist */
 void ui_set_sleep_timer(int minutes);   /* 0 = off; pauses playback when it elapses */
-void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end);  /* pause when THAT book's position reaches target_ms (end of chapter); at_book_end=1 if the target is the file end (last/chapterless chapter) so a rollover can fulfil it */
+void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end);  /* pause when that book's position reaches target_ms (end of chapter); at_book_end=1 if the target is the file end (last/chapterless chapter) so a rollover can fulfil it */
 void ui_disarm_book_eoc(void);  /* disarm any end-of-chapter sleep; call on explicit track navigation */
 int  ui_book_active(void);      /* 1 if an audiobook is the active playback context (suppress play-mode changes) */
 int  ui_sleep_state(int *secs_left);    /* 0 off, 1 duration (fills secs_left), 2 end-of-chapter */
@@ -350,6 +367,8 @@ long ui_smart_rewind_ms(long idle_seconds);  /* how far to back up on resume, by
 void ui_defer_sleep(void);                    /* hold the sleep pause off briefly after a transport tap */
 void setting_detail_create(lv_obj_t *root);
 void setting_detail_refresh(void);
+int  dhome_edge_yields(void);          /* Dunkel + ring: a swipe in from the right edge wins over the ring */
+void dhome_scrub_cancel(void);         /* drop a scrub in progress, back to the real position */
 int  dhome_owns_point(int x, int y);     /* Disco Music: the progress line / arc (no swipe to Apps from there) */
 int  eqcustom_owns_point(int x, int y);   /* the round EQ's dial: no back-swipe starts there */
 void eqpreset_create(lv_obj_t *root);
@@ -451,7 +470,7 @@ void ui_vinyl_spin(int want);      /* drive the vinyl spin from the main loop */
 void ui_imm_control_apply(void);
 void ui_imm_control_cancel(void);
 int ui_imm_volume_mode(void);
-void ui_seek_preview(long position,long duration,int on);
+void ui_seek_preview(long position, long duration, int on);
 int ui_seek_preview_active(void);
 void ui_show_volume(int vol);      /* show the on-screen volume bar (auto-hides) */
 /* home */
@@ -463,6 +482,7 @@ void home_set_art_enabled(int on);   /* 0 = the theme's Home pill shows no album
 void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
 void home_set_status(int batt, int charging, int wifi, int bt);
 void home_set_weather(const char *text);
+void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t wn);   /* the last clock / battery / weather given */
 /* weather.c */
 void weather_fetch_async(void);
 void weather_poll(lv_timer_t *t);
@@ -513,19 +533,22 @@ void disco_open_np_immersive(void);
 int  disco_mirror(void);
 const void *disco_idle_art(void);         /* disco_home.c: the generated CD shown while nothing plays */
 int  dhome_idle(void);                    /* Music is idle (nothing playing): "Go to Library" + the CD */                   /* Disco > Side = Left: the hub and everything around it on the left (read once; OK restarts the UI) */
-static inline int disco_mx(int x, int w){ return disco_mirror() ? 360 - x - w : x; }   /* an x laid out for the right-hand side, mirrored when Left */
+static inline int disco_mx(int x, int w) {
+    return disco_mirror() ? 360 - x - w : x;
+}   /* an x laid out for the right-hand side, mirrored when Left */
 int  disco_clear_left(int y1, int y2);
 int  disco_clear_right(int y1, int y2);     /* lists: the x a row must end at to clear the closed sliver (0 = none) */
 void disco_nav_set_open(int open);
 void ui_back_hint(int y, int dx);
-void ui_back_hint_left(int y,int dx);
+void ui_back_hint_left(int y, int dx);
 void ui_shortcuts_hint(int y, int dx);
 void ui_home_hint(int x, int dy);   /* swipe-up-to-Home feedback (main.c) */
 const lv_font_t *ui_font_user(int size);   /* ui.c: list user text, sized by Font Size */           /* main.c: back-swipe feedback (dx <= 6 hides it) */         /* the navigation circle: 1 popped in, 0 back to the tab */      /* lists: the x a row must start at to clear the picker (0 = no limit) */         /* the title overlay: Now Playing + immersive */
 const void *ui_current_sharp_img(void);           /* ui.c: the 364 px sharp cover (RGB888) or NULL */
 int  ui_np_fav_state(void);                       /* -1 no track, else 0/1 */
 void ui_np_fav_toggle(void);
-int  ui_np_mode_next(void);       /* fork: 1 = Back closed the search results page */
+int  ui_np_mode_next(void);       /* the next play mode, toasted; returns it */
+int  ui_np_mode_set(int wm);      /* 0 in order, 1 shuffle, 2 repeat one, 3 repeat all, 4 single; returns it */
 lv_obj_t *apps_scroller(void);
 void search_set_song_click_cb(library_song_click_cb_t cb);  /* tap a search result -> play it */
 /* current album/artist/genre drill context (player list_type 3/2/10); 0 if flat */
@@ -535,12 +558,15 @@ int  library_back(void);
 /* Disco: hand-built list rows (disco.c) - children [0] icon, [1] name, [2] value */
 lv_obj_t *disco_row(lv_obj_t *root, int y, int h, const char *glyph, const lv_font_t *gfont, const char *name, lv_event_cb_t cb, void *ud);
 lv_obj_t *disco_title(lv_obj_t *root, const char *t);
-lv_obj_t *squash_menu_row(lv_obj_t *root,int slot,const char *glyph,const lv_font_t *font,const char *name,lv_event_cb_t cb,void *ud);
+lv_obj_t *squash_menu_row(lv_obj_t *root, int slot, const char *glyph, const lv_font_t *font, const char *name, lv_event_cb_t cb, void *ud);
+lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, const lv_font_t *font, const char *name, lv_event_cb_t cb, void *ud);
 void ui_np_open_album(void);    /* the playing song's album in the Library, the song focused */
 void ui_np_open_artist(void);   /* the playing song's artist, its album focused */
 void library_open_artist_focus(const char *artist, const char *album);
-void library_open_artists(void); void library_open_songs(void);   /* Library at Artists / Songs (Disco menu) */
+void library_open_artists(void);
+void library_open_songs(void);   /* Library at Artists / Songs (Disco menu) */
 void albumwall_visible(int visible);
+
 
 #endif
 

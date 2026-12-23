@@ -1,51 +1,30 @@
 # Braun 2.0
 
-Added in 3.3.0 (preset 14). **Settings › Display › Theme › Braun 2.0**. Classic Braun remains available.
-
-## Interface
-
-- **Home:** analog wall clock with track, date, weather, battery and radio status; navigation and transport keys below.
-- **Music:** **Art left** (straight tuning scale) or **Art on top** (rim scale), under **Braun 2.0 settings › Music
-  screen**. Both scrub with a time preview. **Controls:** Buttons or Gestures (double-tap play/pause, swipe to skip).
-- **Quick Settings:** up to eight keys in two rows (`braun2_qs_items`, shared editor); hold opens the item's detail.
-  Battery ticks on the top rim; brightness on the bottom rim, counterclockwise from lower-left 0% to lower-right 100%
-  (hardware levels 4–40).
-- **Volume:** classic Braun right-rim dial and number box, LO/HI gain switch and LED strip where gain is supported.
-- **Menus and lists:** shaded squircle keys, orange icons and state lamps. Shortcuts has six slots (separate from QS).
-- **EQ:** Braun faders with ribbed caps and orange highlights.
-- **Appearance:** Light/Dark/Auto, fixed orange accent, Inter with icon fallbacks. Body text follows Font Size; large
-  clocks and figures keep fixed sizes. Background dots on every screen; panels and artwork have solid backing.
-- **Standby:** shared saver choices; the analog saver omits seconds and updates once a minute.
-
-The [design brief](BRAUN2_GUIDE.md) lists explored alternatives (four/six-key QS, artwork-free Music, accent picker)
-that didn't ship.
-
-## Previews
-
-Host renders with sample music (capture revision not recorded):
+Less, but better: a theme inspired by Dieter Rams and the Braun SK4. Warm panels, honest keys and one orange accent.
+Choose it in **Settings › Display › Theme › Braun 2.0** (added in 3.3.0). The classic Braun theme is still there too.
 
 ![Dark Home](../site/screens/braun2-home.webp)
-![Light Music, Art left](../site/screens/braun2-music.webp)
-![Light eight-key Quick Settings](../site/screens/braun2-quick.webp)
+![Light Now Playing, Art left](../site/screens/braun2-music.webp)
+![Light Quick Settings with eight keys](../site/screens/braun2-quick.webp)
 
-## Coverage
+## What's different
 
-| Screens | Treatment |
-|---|---|
-| Home, Music, QS, volume | Dedicated layouts and dial scales |
-| Library views, playlists, queue, Up Next, favourites, folders, books | Shared logic; warm pills, larger type, focus lamps, grille |
-| Settings | Larger rows, inset back knob/header, neutral cards and controls |
-| EQ | Ten faders, shared editability guards |
-| Wi-Fi, Bluetooth, outputs, MA, Last.fm | Shared actions; Braun surfaces and knobs |
-| Song Info, lyrics, menus, confirmations, toasts | Shared actions; warm panels, destructive-state colour |
-| Weather, battery, date/time, debug, help, maintenance | Existing instruments with Braun roles |
-| Apps, Stats, Roulette, SongSphere, Disc Shelf | Shared content with Braun kit; dashboards keep their layout |
-| Standby, Immersive, shutdown | Braun roles and grille behind content |
+- **Home** is an analog wall clock, with the playing track, date, weather, battery and radio status. Navigation and
+  playback keys sit below it.
+- **Now Playing** comes in two layouts, **Art left** (a straight tuning scale) and **Art on top** (a scale around the
+  rim), under **Braun 2.0 settings › Music screen**. Both let you drag along the scale to seek, with a time preview.
+  **Controls** can be Buttons, or Gestures: double-tap to play or pause, swipe to skip.
+- **Quick Settings** has up to eight keys in two rows; hold one for its details. Battery ticks run along the top of
+  the rim, brightness along the bottom.
+- **Volume** uses the classic Braun dial on the right edge, with a LO/HI gain switch where the firmware supports it.
+- **Menus and lists** use shaded rounded keys with orange icons and little status lamps. Shortcuts has six slots of
+  its own.
+- **EQ** has Braun-style faders with ribbed caps.
+- **Appearance:** Light, Dark or Auto, with a fixed orange accent. Text follows your Font size; big clocks and numbers
+  stay the same size.
+- **Screensaver:** the usual choices. The analog clock saver leaves out the second hand and updates once a minute.
 
-## Validation
+Every other screen (library, settings, apps) uses the same Braun panels and keys.
 
-- Build record: [RELEASE_3.3.0.md](../RELEASE_3.3.0.md). `tools/check-release.py --tag v3.3.0` checks version, UI
-  source hash, static MIPS ELF and payload checksum; it doesn't reproduce the build or test the device.
-- Host tests: `ui/tests/braun2_test.py`, `ui/tests/theme_compat_test.py`. `ui/tests/braun2_renders.py` generates the
-  full render set locally (not committed).
-- On-device touch, standby power, wake and audio/EQ results aren't itemised here.
+For the record, the [design brief](BRAUN2_GUIDE.md) shows ideas that were explored but didn't ship, such as four- or
+six-key Quick Settings, an artwork-free Now Playing and an accent picker.

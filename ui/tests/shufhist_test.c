@@ -5,12 +5,20 @@
 #include <string.h>
 static int fails;
 #define CHECK(c, m) do { if(c) printf("ok   %s\n", m); else { printf("FAIL %s\n", m); fails++; } } while(0)
-static void play(int id){ char p[32]; snprintf(p, sizeof p, "/s/%d.flac", id); sh_observe(id, p); sh_observe(id, p); }
-int main(void){
-    int id; char p[64];
+static void play(int id) {
+    char p[32];
+    snprintf(p, sizeof p, "/s/%d.flac", id);
+    sh_observe(id, p);
+    sh_observe(id, p);
+}
+int main(void) {
+    int id;
+    char p[64];
     sh_reset();
     CHECK(!sh_back(&id, p, sizeof p), "nothing to go back to at first");
-    play(10); play(20); play(30);                                   /* 10 -> 20 -> 30 (shuffle next) */
+    play(10);
+    play(20);
+    play(30);                                   /* 10 -> 20 -> 30 (shuffle next) */
     CHECK(sh_back(&id, p, sizeof p) && id == 20, "previous: the song that played before (20)");
     play(30);                                                       /* the old song reports once more: ignored */
     play(20);                                                       /* arrived */
@@ -28,10 +36,20 @@ int main(void){
     play(30);
     CHECK(sh_forward(&id, p, sizeof p) && id == 50, "forward from 30 is 50, not 40");
     play(50);
-    sh_reset(); for(int i = 1; i <= 70; i++) play(i);
-    int k = 0; while(sh_back(&id, p, sizeof p)){ play(id); k++; }
+    sh_reset();
+    for (int i = 1; i <= 70; i++) play(i);
+    int k = 0;
+    while (sh_back(&id, p, sizeof p)) {
+        play(id);
+        k++;
+    }
     CHECK(k == SH_MAX - 1 && id == 70 - (SH_MAX - 1), "keeps the last 50");
-    sh_reset(); play(1); play(2); sh_back(&id, p, sizeof p); sh_cancel(); play(2);
+    sh_reset();
+    play(1);
+    play(2);
+    sh_back(&id, p, sizeof p);
+    sh_cancel();
+    play(2);
     CHECK(sh_back(&id, p, sizeof p) && id == 1, "a failed jump (cancel) leaves things as they were");
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;

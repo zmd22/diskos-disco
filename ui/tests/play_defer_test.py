@@ -6,7 +6,7 @@ main.c; the list-play itself is a stand-in that defers the same way the real one
 import subprocess, tempfile
 from pathlib import Path
 ui = Path(__file__).resolve().parents[1]; src = (ui / "main.c").read_text()
-start = src.index("static struct { int active, running, kind, list_type"); end = src.index("\n}\n", src.index("int ui_play_defer_transport(")) + 3
+start = src.index("static struct {\n    int active, running, kind, list_type"); end = src.index("\n}\n", src.index("int ui_play_defer_transport(")) + 3
 block = src[start:end].replace("static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_idx);\n", "")
 C = r'''
 #include <assert.h>

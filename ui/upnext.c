@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "screens.h"
+#include "dunkel.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "config.h"
@@ -28,12 +29,16 @@ static unsigned    g_un_seq;           /* its path_seq then: a track change sinc
 
 static void un_rebuild(void);
 
-static void un_fmt_dur(int ms, char *out, size_t n){
-    if(ms <= 0){ out[0] = 0; return; }
-    long long t = ((long long)ms + 500) / 1000; snprintf(out, n, "%lld:%02lld", t / 60, t % 60);   /* no int overflow near INT32_MAX */
+static void un_fmt_dur(int ms, char *out, size_t n) {
+    if (ms <= 0) {
+        out[0] = 0;
+        return;
+    }
+    long long t = ((long long)ms + 500) / 1000;
+    snprintf(out, n, "%lld:%02lld", t / 60, t % 60);   /* no int overflow near INT32_MAX */
 }
 
-static void un_note(const char *msg){
+static void un_note(const char *msg) {
     lv_obj_t *l = lv_label_create(g_un_list);
     lv_label_set_text(l, msg);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
@@ -41,32 +46,47 @@ static void un_note(const char *msg){
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_20) : TF(UI_14), 0);
-    if(th_simple()) lv_obj_set_style_margin_top(l, 70, 0);
+    if (th_simple()) lv_obj_set_style_margin_top(l, 70, 0);
 }
 
 /* The list must still describe what is playing: same track (identity epoch), same queue row (an unknown pos_id on
  * either side counts only if it is unknown on both - a zero-to-known change means the list was read blind), same
  * play mode. */
-static int un_still_current(void){
-    track_state_t st; ipc_get_state(&st);
-    if(!st.have_track || st.path_seq != g_un_seq || strcmp(st.path, g_un_path) != 0) return 0;
+static int un_still_current(void) {
+    track_state_t st;
+    ipc_get_state(&st);
+    if (!st.have_track || st.path_seq != g_un_seq || strcmp(st.path, g_un_path) != 0) return 0;
     return st.pos_id == g_un_pos && ui_play_mode_now() == g_un_mode;
 }
 
-static void un_row_cb(lv_event_t *e){
-    if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+static void un_row_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if(i < 0 || i >= g_un_n) return;
-    if(i == 0){ screen_show(SCR_NOWPLAYING); return; }             /* the current song */
-    if(!un_still_current()){ un_rebuild(); ui_toast("Queue changed"); return; }   /* never jump from a stale list */
+    if (i < 0 || i >= g_un_n) return;
+    if (i == 0) {
+        screen_show(SCR_NOWPLAYING);
+        return;
+    }             /* the current song */
+    if (!un_still_current()) {
+        un_rebuild();
+        ui_toast("Queue changed");
+        return;
+    }   /* never jump from a stale list */
     /* and the target row itself must still be that song at that position (a rebuild can keep the current song) */
     int ord = mdb_queue_ord(g_un_rows[i].base_id, g_un_rows[i].path);       /* shuffle rows get theirs only now */
-    if(ord < 0){ ui_toast("Queue is busy - try again"); return; }
-    if(ord == 0 || (g_un_rows[i].ord && ord != g_un_rows[i].ord)){ un_rebuild(); ui_toast("Queue changed"); return; }
-    if(ui_queue_jump(ord) == 0) screen_show(SCR_NOWPLAYING);
+    if (ord < 0) {
+        ui_toast("Queue is busy - try again");
+        return;
+    }
+    if (ord == 0 || (g_un_rows[i].ord && ord != g_un_rows[i].ord)) {
+        un_rebuild();
+        ui_toast("Queue changed");
+        return;
+    }
+    if (ui_queue_jump(ord) == 0) screen_show(SCR_NOWPLAYING);
 }
 
-static void un_add_row(int i){
+static void un_add_row(int i) {
     const mdb_qrow_t *q = &g_un_rows[i];
     int cur = (i == 0);
     lv_obj_t *r = lv_button_create(g_un_list);
@@ -82,108 +102,156 @@ static void un_add_row(int i){
     lv_obj_t *t = lv_label_create(r);                           /* title (may be non-Latin) */
     lv_label_set_text(t, q->title[0] ? q->title : "Untitled");
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_pos(t, 20, 8); lv_obj_set_size(t, 196, 26);
+    lv_obj_set_pos(t, 20, 8);
+    lv_obj_set_size(t, 196, 26);
     lv_obj_set_style_text_font(t, ui_font_user(20), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
 
     lv_obj_t *s = lv_label_create(r);                           /* artist; "Now Playing" on the current row */
     lv_label_set_text(s, cur ? "Now Playing" : q->artist);
     lv_label_set_long_mode(s, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_pos(s, 20, 35); lv_obj_set_size(s, 196, 21);
+    lv_obj_set_pos(s, 20, 35);
+    lv_obj_set_size(s, 196, 21);
     lv_obj_set_style_text_font(s, cur ? TF(UI_16) : ui_font_user(16), 0);
     lv_obj_set_style_text_color(s, (cur ? TC(STATUS_INFO) : TC(TEXT_MUTED)), 0);
 
-    char dur[12]; un_fmt_dur(q->dur_ms, dur, sizeof dur);
-    if(dur[0]){
+    char dur[12];
+    un_fmt_dur(q->dur_ms, dur, sizeof dur);
+    if (dur[0]) {
         lv_obj_t *d = lv_label_create(r);                       /* length, right-aligned */
         lv_label_set_text(d, dur);
-        lv_obj_set_pos(d, 214, 20); lv_obj_set_size(d, 56, 20);
+        lv_obj_set_pos(d, 214, 20);
+        lv_obj_set_size(d, 56, 20);
         lv_obj_set_style_text_align(d, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(d, TF(UI_14), 0);
         lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
     }
 }
 
-static void un_footer(void){
-    if(g_un_mode == 2) return;                                  /* Repeat One: the caption already says it */
-    if(g_un_n == 1 && !g_un_more){
+static void un_footer(void) {
+    if (g_un_mode == 2) return;                                  /* Repeat One: the caption already says it */
+    if (g_un_n == 1 && !g_un_more) {
         un_note(g_un_mode == 3 ? "End of the queue - then it starts again" : "Nothing after this song");
         return;
     }
-    if(g_un_more > 0){
-        char b[48]; snprintf(b, sizeof b, "+ %d more song%s", g_un_more, g_un_more == 1 ? "" : "s");
+    if (g_un_more > 0) {
+        char b[48];
+        snprintf(b, sizeof b, "+ %d more song%s", g_un_more, g_un_more == 1 ? "" : "s");
         un_note(b);
     }
 }
 
-static void un_fill_stop(void){ if(g_un_fill){ lv_timer_delete(g_un_fill); g_un_fill = NULL; } }
-static void un_fill_cb(lv_timer_t *t){
+static void un_fill_stop(void) {
+    if (g_un_fill) {
+        lv_timer_delete(g_un_fill);
+        g_un_fill = NULL;
+    }
+}
+static void un_fill_cb(lv_timer_t *t) {
     (void)t;
-    int end = g_un_fill_i + 20; if(end > g_un_n) end = g_un_n;
-    for(; g_un_fill_i < end; g_un_fill_i++) un_add_row(g_un_fill_i);
-    if(g_un_fill_i >= g_un_n){ un_fill_stop(); un_footer(); }
+    int end = g_un_fill_i + 20;
+    if (end > g_un_n) end = g_un_n;
+    for (; g_un_fill_i < end; g_un_fill_i++) un_add_row(g_un_fill_i);
+    if (g_un_fill_i >= g_un_n) {
+        un_fill_stop();
+        un_footer();
+    }
 }
 
 /* A caption for the play modes where "what plays next" is not simply the next row. */
-static void un_mode_caption(int mode){
+static void un_mode_caption(int mode) {
     const char *c = mode == 1 ? "Shuffle is on - this is the shuffled order"
                   : mode == 2 ? "Repeat One - this song repeats"
                   : mode == 3 ? "Repeat All - the queue starts again after the last song"
                   : mode == 4 ? "Single - playback stops after this song"
                   : NULL;
-    if(c) un_note(c);
+    if (c) un_note(c);
 }
 
-static void un_rebuild(void){
-    if(!g_un_list) return;
+static void un_rebuild(void) {
+    if (!g_un_list) return;
     un_fill_stop();
     lv_obj_clean(g_un_list);
     lv_obj_scroll_to_y(g_un_list, 0, LV_ANIM_OFF);
-    g_un_n = 0; g_un_more = 0; g_un_path[0] = 0; g_un_pos = 0; g_un_retry = 0; g_un_mode = -1;
-    track_state_t st; ipc_get_state(&st);
+    g_un_n = 0;
+    g_un_more = 0;
+    g_un_path[0] = 0;
+    g_un_pos = 0;
+    g_un_retry = 0;
+    g_un_mode = -1;
+    track_state_t st;
+    ipc_get_state(&st);
     g_un_seq = st.path_seq;
     g_un_pos = st.pos_id;                                        /* what the list was read against, even when empty, */
     int mode = ui_play_mode_now();                               /* so the watcher only rebuilds on a real change   */
     g_un_mode = mode;
-    if(!st.have_track || !st.path[0]){ un_note("Nothing playing"); return; }
-    if(mdb_is_book_path(st.path)){ un_note("Audiobooks play one book at a time - use Chapters"); return; }
+    if (!st.have_track || !st.path[0]) {
+        un_note("Nothing playing");
+        return;
+    }
+    if (mdb_is_book_path(st.path)) {
+        un_note("Audiobooks play one book at a time - use Chapters");
+        return;
+    }
     snprintf(g_un_path, sizeof g_un_path, "%s", st.path);
     int n = mode < 0 ? MDB_UPNEXT_NOTFOUND : mdb_upnext(mode == 1, st.pos_id, st.path, g_un_rows, UN_SHOW + 1, &g_un_more);
-    if(n == MDB_UPNEXT_NOTFOUND || n == MDB_UPNEXT_BUSY){           /* transient: the watch timer retries */
+    if (n == MDB_UPNEXT_NOTFOUND || n == MDB_UPNEXT_BUSY) {           /* transient: the watch timer retries */
         g_un_retry = 1;
         un_note(g_un_retries < UN_RETRY ? "Queue updating..." : "The queue isn't available right now");
         return;
     }
-    if(n == MDB_UPNEXT_ERROR){ un_note("Couldn't read the queue"); return; }
-    if(n == MDB_UPNEXT_EMPTY){ un_note("The queue is empty"); return; }
+    if (n == MDB_UPNEXT_ERROR) {
+        un_note("Couldn't read the queue");
+        return;
+    }
+    if (n == MDB_UPNEXT_EMPTY) {
+        un_note("The queue is empty");
+        return;
+    }
     g_un_retries = 0;
     g_un_n = n;
     un_mode_caption(mode);
     g_un_fill_i = 0;
     int first = n < UN_FIRST ? n : UN_FIRST;
-    for(; g_un_fill_i < first; g_un_fill_i++) un_add_row(g_un_fill_i);
-    if(g_un_fill_i < g_un_n) g_un_fill = lv_timer_create(un_fill_cb, 16, NULL);
+    for (; g_un_fill_i < first; g_un_fill_i++) un_add_row(g_un_fill_i);
+    if (g_un_fill_i < g_un_n) g_un_fill = lv_timer_create(un_fill_cb, 16, NULL);
     else un_footer();
 }
 
 /* While open: follow track changes, and retry a queue that was being rebuilt. */
-static void un_watch_cb(lv_timer_t *t){
+static void un_watch_cb(lv_timer_t *t) {
     (void)t;
-    if(screen_current() != SCR_UPNEXT){ lv_timer_delete(g_un_watch); g_un_watch = NULL; return; }
-    if(g_un_retry && g_un_retries < UN_RETRY){ g_un_retries++; un_rebuild(); return; }
+    if (screen_current() != SCR_UPNEXT) {
+        lv_timer_delete(g_un_watch);
+        g_un_watch = NULL;
+        return;
+    }
+    if (g_un_retry && g_un_retries < UN_RETRY) {
+        g_un_retries++;
+        un_rebuild();
+        return;
+    }
     /* a new track, a new queue row for the same file (CUE), a pos_id that became known, or a new play mode */
-    track_state_t st; ipc_get_state(&st);
-    if(st.path_seq != g_un_seq || st.pos_id != g_un_pos || ui_play_mode_now() != g_un_mode){ g_un_retries = 0; un_rebuild(); }
+    track_state_t st;
+    ipc_get_state(&st);
+    if (st.path_seq != g_un_seq || st.pos_id != g_un_pos || ui_play_mode_now() != g_un_mode) {
+        g_un_retries = 0;
+        un_rebuild();
+    }
 }
 
-void upnext_create(lv_obj_t *root){
+static void un_modes_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) dunkel_mode_sheet();
+}
+void upnext_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    ui_header(root, th_zune()?"up next":"Up Next");
+    ui_header(root, th_zune() ? "up next" : "Up Next");
 
     g_un_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_un_list);
-    lv_obj_set_pos(g_un_list, 30, th_zune()?108:72); lv_obj_set_size(g_un_list, 300, th_zune()?236:272);
+    lv_obj_set_pos(g_un_list, 30, th_zune() ? 108 : 72);
+    lv_obj_set_size(g_un_list, 300, th_zune() ? 236 : 272);
     lv_obj_set_style_pad_bottom(g_un_list, 44, 0);                 /* last row scrolls clear of the round bezel */
     lv_obj_set_style_bg_opa(g_un_list, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_un_list, LV_FLEX_FLOW_COLUMN);
@@ -192,13 +260,49 @@ void upnext_create(lv_obj_t *root){
     lv_obj_set_scroll_dir(g_un_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_un_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_un_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    if (th_dunkel()) {                                              /* Dunkel: play mode and browsing, on the bottom rim */
+        lv_obj_set_height(g_un_list, 228);
+        lv_obj_t *b = lv_obj_create(root);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_size(b, 200, 48);
+        lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -14);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
+        kit_keep(b);
+        lv_obj_t *l = lv_label_create(b);
+        lv_label_set_text(l, "Library \xC2\xB7 Play mode");
+        lv_obj_set_style_text_font(l, TF(UI_16), 0);
+        lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
+        lv_obj_align(l, LV_ALIGN_CENTER, 0, -6);
+        kit_keep(l);
+        lv_obj_t *c = lv_label_create(b);
+        lv_label_set_text(c, LV_SYMBOL_DOWN);
+        lv_obj_set_style_text_font(c, TF(UI_12), 0);
+        lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
+        lv_obj_align(c, LV_ALIGN_CENTER, 0, 13);
+        kit_keep(c);
+        ui_on(b, un_modes_cb, LV_EVENT_CLICKED, NULL, "upnext.modes", UI_DECORATIVE);
+    }
 }
 
 /* Called on every SCR_UPNEXT show (screenmgr), so a deep link or a back-navigation also reads the queue fresh. */
-void upnext_refresh(void){
+static void un_deferred_cb(lv_timer_t *t) {
+    lv_timer_delete(t);
+    if (screen_current() == SCR_UPNEXT) un_rebuild();
+}
+void upnext_refresh(void) {
     g_un_retries = 0;
+    if (th_dunkel() && g_un_list) {                 /* Dunkel: slide in at once; read the queue once it has arrived */
+        un_fill_stop();
+        lv_obj_clean(g_un_list);
+        lv_timer_create(un_deferred_cb, 260, NULL);   /* one shot: the callback deletes it */
+        if (!g_un_watch) g_un_watch = lv_timer_create(un_watch_cb, 1000, NULL);
+        return;
+    }
     un_rebuild();
-    if(!g_un_watch) g_un_watch = lv_timer_create(un_watch_cb, 1000, NULL);
+    if (!g_un_watch) g_un_watch = lv_timer_create(un_watch_cb, 1000, NULL);
 }
 
-void upnext_open(void){ screen_show(SCR_UPNEXT); }
+void upnext_open(void) {
+    screen_show(SCR_UPNEXT);
+}

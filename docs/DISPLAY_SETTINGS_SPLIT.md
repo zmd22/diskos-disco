@@ -1,3 +1,3 @@
 # Settings ownership
 
-Superseded. See [Settings](DISPLAY_SETTINGS.md) and the [developer template](SETTINGS_TEMPLATE.md).
+This page has moved: see [Settings](DISPLAY_SETTINGS.md), or the [developer template](SETTINGS_TEMPLATE.md).

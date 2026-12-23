@@ -8,7 +8,7 @@ ui = Path(__file__).resolve().parents[1]
 src = (ui / 'ui.c').read_text()
 hook = src[src.index('void ui_history_tick('):src.index('void ui_update(')]
 main = (ui / 'main.c').read_text()
-assert main.index('ui_history_tick(&st);') < main.index('if(bl_state != 2 && (st.seq')
+assert main.index('ui_history_tick(&st);') < main.index('if (bl_state != 2 && (st.seq')
 program = r'''
 #include <assert.h>
 #include <stdint.h>
