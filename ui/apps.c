@@ -107,7 +107,6 @@ static void mm_shuffle(void) { disco_nav_action_run(DISCO_NAV_SHUFFLE); }
 static void mm_eq(void) { screen_show(SCR_EQ); }
 static void mm_ma(void) { screen_show(SCR_MA); }
 static void mm_settings(void) { screen_show(SCR_SETTINGS); }
-static void mm_shortcuts(void);
 static const struct {
     const char *name, *glyph;
     int font;
@@ -118,7 +117,7 @@ static const struct {
     { "Equalizer", "EQ", 0, mm_eq }, { "Modes", LV_SYMBOL_USB, 0, modes_open },
     { "Sendspin", "MA", 0, mm_ma }, { "Bluetooth", LV_SYMBOL_BLUETOOTH, 0, bt_open },
     { "Wi-Fi", LV_SYMBOL_WIFI, 0, wifi_open }, { "Weather", "\xEF\x86\x85", 1, weather_app_open },
-    { "Shortcuts", LV_SYMBOL_BARS, 0, mm_shortcuts }, { "Settings", LV_SYMBOL_SETTINGS, 0, mm_settings },
+    { "Apps", "@apps", 0, appshelf_open }, { "Settings", LV_SYMBOL_SETTINGS, 0, mm_settings },
 };
 #define NMAIN ((int)(sizeof MAIN / sizeof *MAIN))
 static const char *const SC_DEFAULT[NSC] = { "weather", "eq", "folders", "immersive", "allapps", "search" };
@@ -128,7 +127,7 @@ typedef struct {
     int kind;
     int idx;
     int font;
-} aitem_t;  /* kind: 0 Last.fm, 1 app, 2 Settings, 3 shortcut, 4 main menu */
+} aitem_t;  /* kind: 0 Last.fm, 1 app, 2 Settings, 3 shortcut, 4 main menu, 5 the menu itself */
 static aitem_t g_items[MAX_APPS + 2 + NSC];   /* Graphite lists the shortcuts and every app together */
 static int g_nitems, g_page, g_all;          /* what is shown: 0 the shortcuts, 1 All apps, 2 the main menu */
 static lv_obj_t *g_box;
@@ -243,6 +242,9 @@ static void apps_pick(int i) {
             break;
         case 3:
             shortcut_run(g_sckey[g_items[k].idx]);
+            break;
+        case 5:
+            shortcut_run("menu");
             break;
     }
 }
@@ -378,7 +380,7 @@ static void b2_more_cb(lv_event_t *e) {
     build_page();
 }
 static void b2_build(void) {
-    int per = g_all ? PER_PAGE : sc_count(), pages = g_all ? (g_nitems + PER_PAGE - 1) / PER_PAGE : 1;
+    int per = PER_PAGE, pages = g_all ? (g_nitems + PER_PAGE - 1) / PER_PAGE : 1;
     if (pages < 1) pages = 1;
     if (g_page >= pages) g_page = 0;
     int first = g_page * per, cnt = g_nitems - first;
@@ -505,7 +507,7 @@ static void build_page(void) {
         disco_build();
         return;
     }
-    int per = g_all ? PER_PAGE : sc_count();
+    int per = PER_PAGE;
     int pages = g_all ? (g_nitems + PER_PAGE - 1) / PER_PAGE : 1;
     if (pages < 1) pages = 1;
     if (g_page >= pages) g_page = 0;
@@ -571,6 +573,16 @@ void apps_reload(void) {
             g_items[g_nitems].idx = s2;
             g_nitems++;
         }
+        /* The menu (with Apps and Settings) always stays: without a slot of its own it follows the others, and with all six taken
+         * (Braun 2.0) it takes the last place */
+        int has_menu = !apps_menu_entry();
+        for (int i = 0; i < g_nitems; i++) has_menu |= !strcmp(g_sckey[g_items[i].idx], "menu");
+        if (!has_menu) {
+            if (g_nitems >= PER_PAGE) g_nitems = PER_PAGE - 1;
+            aitem_t *a = &g_items[g_nitems++];
+            sc_describe("menu", &a->icon, a->name, sizeof a->name, &a->font);
+            a->kind = 5;
+        }
         if (!th_classic()) {
             build_page();
             return;
@@ -601,11 +613,6 @@ void apps_reload(void) {
     build_page();
 }
 
-static void mm_shortcuts(void) {
-    g_all = 0;
-    g_page = 0;
-    apps_reload();
-}
 void apps_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);

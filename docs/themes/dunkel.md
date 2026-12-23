@@ -73,7 +73,7 @@ The album icon is a record and the artist icon a microphone, the same in every m
 [Disco on discfw](../DISCFW.md) keeps this look, with a few differences:
 
 - **Volume** is a small see-through pill floating over the cover. Drag it; tap beside it to close.
-- **The main menu** has Library, Queue, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts and
+- **The main menu** has Library, Queue, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts, Apps and
   Settings, as in every theme.
 - **The hold menu** also has **Play next**.
 - Menus open while your finger is still moving.

@@ -102,14 +102,15 @@ static const dsec_t SEC[] = {
     { "roulette",  "Album Roulette", IC_ROULETTE,    SCR_ROULETTE, NULL,              0 },
     { "boomshine", "Boomshine", IC_BOOM,            SCR_APPLAND,   open_boomshine,    0 },
     { "stats",     "Stats",     IC_STATS,           SCR_APPLAND,   stats_landing,     0 },
-    { "apps",      "Apps",      IC_APPS,            SCR_APPSHELF,  appshelf_open,     0 },
+    { "apps",      "Apps",      IC_APPS,            SCR_APPSHELF,  appshelf_open,     1 },
     { "songsphere", "SongSphere", IC_SPHERE,         SCR_APPLAND,   sphere_ui_landing,    0 },
     { "wifi",      "Wi-Fi",     LV_SYMBOL_WIFI,      SCR_WIFI,      wifi_open,         0 },
     { "bt",        "Bluetooth", LV_SYMBOL_BLUETOOTH, SCR_BT,        bt_open,           0 },
     { "shuffle",   "Shuffle Songs", LV_SYMBOL_SHUFFLE, SCR_HOME,    shuffle_songs,     0 },
 };
 #define NSEC ((int)(sizeof SEC / sizeof SEC[0]))
-#define MAXM 10                                    /* the picker holds at most ten (the dots must fit) */
+#define MAXM MENU_ITEMS_MAX                        /* ten of your choice and Apps, which always stays (the dots must fit) */
+#define SEC_SETTINGS 2
 static int g_menu[MAXM], g_nmenu, g_cur;           /* active items (indices into SEC), the current one */
 
 static dsec_t menu_section(int id) {
@@ -139,7 +140,7 @@ static const char CODE[] = "mlsoceFaudbwrgqMRBSAPWTH";                /* one let
 static void menu_load(void) {
     menu_apps_scan();
     char buf[256];
-    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,myqueue,search,eq,modes,ma,weather,shortcuts,settings"));
+    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,myqueue,search,eq,modes,ma,weather,shortcuts,apps,settings"));
     g_nmenu = 0;
     const char *codes = simple_cfg_get_str(th_null() ? "null_mnu" : "disco_mnu", "");
     if (codes && codes[0]) {                                        /* the compact form (since 1.2.5) */
@@ -164,6 +165,12 @@ static void menu_load(void) {
             g_menu[0] = s;
             g_nmenu++;
         }   /* Music first */
+        else if (menu_section(s).screen == SCR_APPSHELF && in_menu(SEC_SETTINGS) >= 0) {   /* Apps: just before Settings */
+            int at = in_menu(SEC_SETTINGS);
+            memmove(g_menu + at + 1, g_menu + at, sizeof(int) * (size_t)(g_nmenu - at));
+            g_menu[at] = s;
+            g_nmenu++;
+        }
         else g_menu[g_nmenu++] = s;
     }
     int mi = in_menu(0);                                           /* Music always first: the top of the dots */
@@ -1030,7 +1037,7 @@ void disco_art_changed(void) {
 
 /* ---- Settings > Display > Disco Menu: choose, order, add and remove the picker's sections ----------- */
 static lv_obj_t *g_ed, *g_ed_list;
-static int g_edit[10], g_edit_n, g_edit_qs;
+static int g_edit[MAXM], g_edit_n, g_edit_qs;
 static void ed_build(void);
 static int ed_in(int id) {
     for (int i = 0; i < g_edit_n; i++) if (g_edit[i] == id) return i;
@@ -1084,7 +1091,7 @@ static void ed_act_cb(lv_event_t *e) {
     intptr_t v = (intptr_t)lv_event_get_user_data(e);
     int id = (int)(v&0xffff), act = (int)(v>>16), i = ed_in(id);
     if (id < 0 || id >= ed_catalog_count()) return;
-    int old[10], old_n = g_edit_n;
+    int old[MAXM], old_n = g_edit_n;
     memcpy(old, g_edit, sizeof old);
     if (act == 1 && i > 0) {
         int t = g_edit[i-1];
@@ -1102,7 +1109,7 @@ static void ed_act_cb(lv_event_t *e) {
     }
     else if (act == 4 && i < 0) {
         if (g_edit_n >= (g_edit_qs ? quicksettings_item_limit() : MAXM)) {
-            ui_toast(g_edit_qs ? ((th_null() || th_simple()) ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to ten");
+            ui_toast(g_edit_qs ? ((th_null() || th_simple()) ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
             return;
         }
         g_edit[g_edit_n++] = id;
@@ -1213,7 +1220,7 @@ static void editor_open(int qs) {
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
     ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : th_null() ? "Null Menu" : "Disco Menu", ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
-    lv_label_set_text(hint, qs ? ((th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing and Settings always stay");
+    lv_label_set_text(hint, qs ? ((th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
     lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 64);

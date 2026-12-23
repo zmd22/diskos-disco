@@ -140,9 +140,9 @@ int menu_apps_decode_named(char code, const char *builtins, const char *prefix) 
     return -1;
 }
 int menu_apps_save_named(const int *items, int n, const char *builtins, const char *config_key, const char *prefix) {
-    if (n < 0 || n > MAPS) return -1;
+    if (n < 0 || n > MENU_ITEMS_MAX) return -1;
     int nb = (int)strlen(builtins);
-    char codes[MAPS+1] = {0}, old[48];
+    char codes[MENU_ITEMS_MAX+1] = {0}, old[48];
     char maps[MAPS][48], prior[MAPS][48];
     snprintf(old, sizeof old, "%s", simple_cfg_get_str(config_key, ""));
     for (int i = 0; i < MAPS; i++) {
