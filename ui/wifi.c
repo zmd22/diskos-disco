@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "zune_dial.h"
 #include "braun.h"
@@ -1604,6 +1605,7 @@ void wifi_create(lv_obj_t *root) {
 
 /* called from settings when the Wi-Fi row is tapped */
 void wifi_open(void) {
+    screen_need(SCR_WIFI);
     if (g_sw) lv_obj_set_style_bg_color(g_sw, g_b2 ? b2_accent() : ui_current_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);   /* follow an accent change */
     if (g_sw) {
         if (wifi_radio_on()) lv_obj_add_state(g_sw, LV_STATE_CHECKED);

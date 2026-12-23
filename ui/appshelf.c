@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "screenmgr.h"
 #include "simple_theme.h"
 /* Apps (a Disco menu section): up to five apps you pick, each with its icon, opening its landing page.
  *
@@ -224,11 +225,13 @@ static void shelf_build(void) {
     curvelist_update(&g_scl);
 }
 void appshelf_reload(void) {
+    screen_need(SCR_APPSHELF);
     scan();
     pins_load();
     shelf_build();
 }
 void appshelf_open(void) {
+    screen_need(SCR_APPSHELF);
     appshelf_reload();
     screen_section(SCR_APPSHELF, +1);
 }
@@ -308,6 +311,7 @@ static void pick_build(void) {
     curvelist_update(&g_pcl);
 }
 void appshelf_pick_open(void) {
+    screen_need(SCR_APPPICK);
     scan();
     pins_load();
     pick_build();

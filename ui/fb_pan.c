@@ -56,6 +56,9 @@ static void raw_blit(fbpan_t *f, const uint32_t *px, int x1, int y1, int x2, int
     else
         ctl_blit(base, f->finfo.line_length, (int)f->vinfo.xres, (int)f->vinfo.yres, ctl_rot_get(), px, x1, y1, x2, y2);
 }
+void fbpan_put(const uint32_t *px, int stride, int x1, int y1, int x2, int y2) {
+    if (G.f) for (int y = y1; y <= y2; y++) raw_blit(G.f, px + (size_t)y * stride + x1, x1, y, x2, y);
+}
 /* n pixels at brightness k (256 = as they are) */
 static void row_dim(uint32_t *d, const uint32_t *s, int n, int k) {
     if (n <= 0) return;

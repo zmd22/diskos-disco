@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
@@ -541,6 +542,7 @@ static void build_page(void) {
 }
 
 void apps_reload(void) {
+    screen_need(SCR_APPS);
     if (!g_box) return;
     scan_apps();
     g_nitems = 0;

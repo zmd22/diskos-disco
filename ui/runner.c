@@ -3,6 +3,7 @@
  * Tap: jump. Swipe up: long jump. Swipe down (and hold): duck, or drop fast in the air. Every 100 points the score
  * blinks; now and then day turns to night (the colours swap). Drawn from plain LVGL objects in the theme's ink and
  * canvas, so it follows every theme and its light / dark variant. */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -424,6 +425,7 @@ void runner_create(lv_obj_t *root) {
 }
 /* the landing page's Play: a fresh run, waiting for the first touch */
 void runner_open(void) {
+    screen_need(SCR_RUNNER);
     g_state = RN_READY;
     run_timer(0);
     reset();

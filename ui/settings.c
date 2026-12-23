@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
@@ -988,7 +989,7 @@ void settings_apply_startup(void) {
     power_startup_mirror();        /* the player's own Idle poweroff / Charging optimization values */
     controls_startup_mirror();     /* the player's Screen rotation and volume-key actions */
     simple_cfg_set_int("sleep_idx", 0);   /* never auto-arm a sleep timer across reboots */
-    apply_boot_default(simple_cfg_get_int("boot_default", 0));  /* keep the boot-hook flag in sync */
+    if (!ON_DISCFW) apply_boot_default(simple_cfg_get_int("boot_default", 0));  /* keep the boot-hook flag in sync */
     /* Supply fork defaults only for absent preferences; upstream and user choices survive. */
     cfg_begin();
     if (!simple_cfg_get_int("np_poster_v1", 0)) {          /* this fork's Now Playing is the Poster style, once */
@@ -2631,6 +2632,7 @@ void setting_detail_create(lv_obj_t *root) {
 
 /* open a specific setting's detail page directly (verification / deep-link) */
 void settings_open_detail(int idx) {
+    screen_need(SCR_SETTINGS);
     if (idx < 0 || idx >= N_SETTINGS) return;
     if (display_blocked(&TABLE[idx])) return;
     g_active = &TABLE[idx];
@@ -2753,6 +2755,7 @@ static void cat_pick(int gi) {
     screen_show(SCR_SETLIST);
 }
 void setlist_open(const char *group) {
+    screen_need(SCR_SETTINGS);
     if (!group) return;
     group = display_group_alias(group);
     for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
@@ -3161,6 +3164,7 @@ void settings_open_disco(void) {
     apply_disco_options(0);
 }   /* host renders */
 void settings_open_group(const char *g) {
+    screen_need(SCR_SETTINGS);
     if (!g) return;
     g = display_group_alias(g);
     for (int i = 0; i < N_GROUPS; i++) if (!strcmp(g, GROUPS[i])) {

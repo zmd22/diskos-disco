@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "screens.h"
@@ -428,6 +429,7 @@ static void vinyl_deleted(lv_event_t *e) {
 }
 void saver_vinyl_spin(int want)
 {
+    if (!screen_built(SCR_SAVER)) return;
     if (th_braun() || th_disco_family() || th_null() || th_zune() || th_classic()) return;
     want = want && g_style == 4 && g_vinyl &&
            !lv_obj_has_flag(g_vinyl, LV_OBJ_FLAG_HIDDEN);   /* never spin a hidden/no-cover image */
@@ -694,6 +696,7 @@ void saver_create(lv_obj_t *root)
  * pointers are always valid. */
 void saver_set_accent(lv_color_t c)
 {
+    if (!screen_built(SCR_SAVER)) return;
     if (th_braun() || th_disco_family() || th_null() || th_zune() || th_classic()) return;
     if (g_rring) lv_obj_set_style_arc_color(g_rring, theme_color_mix(ui_media_accent(), TC(SCRIM), 120), LV_PART_INDICATOR);
     if (g_track && g_style == 5) lv_obj_set_style_text_color(g_track, th_braun2() ? TC(TEXT_SECONDARY) : theme_color_mix(ui_media_accent(), TC(SCRIM), 150), 0);
@@ -753,6 +756,7 @@ static void saver_mode_sync(void)
 }
 void saver_show_sync(void)
 {
+    if (!screen_built(SCR_SAVER)) return;
     saver_mode_sync();
     if (th_braun() || th_disco_family() || th_null() || th_zune() || th_classic()) return;
     int s = simple_cfg_get_int("saver_style", 0);
@@ -835,6 +839,7 @@ static void saver_clock_style_cb(lv_event_t *e)
 
 void saver_set_clock(const char *t, const char *date)
 {
+    if (!screen_built(SCR_SAVER)) return;
     if (screen_current() == SCR_SAVER) saver_mode_sync();   /* keep rate, codec and song up to date */
     if (th_null()) {
         null_saver_clock(t, date);
@@ -904,6 +909,7 @@ static void weather_apply(void) {
 }
 void saver_set_weather(const char *text)
 {
+    if (!screen_built(SCR_SAVER)) return;
     if (th_null()) {
         null_saver_weather(text);
         return;
@@ -924,6 +930,7 @@ void saver_set_weather(const char *text)
 /* Outside Playback, a song update redraws the mode lines instead of showing the local song. */
 void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path)
 {
+    if (!screen_built(SCR_SAVER)) return;
     if (!saver_mode_active()) saver_put(title, artist, backdrop_src, path);
     else if (screen_current() == SCR_SAVER) saver_mode_sync();
 }

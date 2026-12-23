@@ -2,6 +2,7 @@
 /* The landing screen every app opens with: its icon in a tile, name, tagline, one or two lines about it, one button.
  * Nothing runs until the button is pressed. Texts come from applist.c (built-in apps) or app.conf (installed ones).
  * Colours and fonts are theme roles; the tile and the button take the theme's own shape from its kit. */
+#include "screenmgr.h"
 #include "screens.h"
 #include "applist.h"
 #include "disco.h"
@@ -129,6 +130,7 @@ void applanding_create(lv_obj_t *root) {
     build(root, &g_app);
 }
 void applanding_show(const char *name, const char *tagline, const char *about, const char *button, const char *exec, const char *icon) {
+    screen_need(SCR_APPLAND);
     if (!g_app.tile) return;
     fill(&g_app, name && name[0] ? name : "App", tagline, about, button, exec, icon);
     screen_show(SCR_APPLAND);

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "braun.h"
@@ -729,6 +730,7 @@ void songinfo_unpin(void) {
     g_pinned = 0;
 }
 void songinfo_show_song(const track_state_t *st) {
+    screen_need(SCR_SONGINFO);
     if (!st) return;
     g_pinned = 0;
     songinfo_set(st);
