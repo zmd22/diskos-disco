@@ -8,6 +8,7 @@
 #include "null_menu.h"
 #include "azjump.h"
 #include "discshelf.h"
+#include "applist.h"
 #include "discshelf/shelf.h"
 #include "roulette_backend.h"
 #include "lvgl/src/widgets/label/lv_label_private.h"
@@ -2738,14 +2739,14 @@ int main(int argc, char **argv) {
         sphere_ui_landing();
         nav_wait(100);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens && !ds_context);
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         boomshine_landing();
         nav_wait(20);
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         discshelf_landing();
         nav_wait(20);
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         int disco_catalog_load(void);
         const char *disco_catalog_name(int);
         void disco_catalog_open(int);
@@ -2755,20 +2756,20 @@ int main(int argc, char **argv) {
         disco_catalog_open(index);
         nav_wait(100);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens && !ds_context);
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         app_launch(APP_BUILTIN_SPHERE);
         nav_wait(20);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens);
         {
-            lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere");
+            lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
             lv_point_t sz;
             lv_text_get_size(&sz, lv_label_get_text(l), lv_obj_get_style_text_font(l, 0), lv_obj_get_style_text_letter_space(l, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             assert(sz.x <= lv_obj_get_width(l));
             assert(lv_obj_get_height(l) <= lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
         }
         if (getenv("REVIEW_GUARD")) {
-            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere");
+            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
             lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
             assert(guard_db_opens == 1);
             puts("PASS: SongSphere static guard on catalog/app launch; only Open initializes DB; other previews restored");
@@ -2984,6 +2985,52 @@ int main(int argc, char **argv) {
         }
         goto render;
     }
+    if (!strcmp(argv[3], "apps-check")) {              /* every built-in app: an icon, a landing screen that starts nothing, texts that fit */
+        screen_set_anim(0);
+        cfg_set_int("songsphere", 1);
+        screens_init();
+        for (int i = 0; i < app_builtin_count(); i++) {
+            const app_def_t *a = app_builtin_get(i);
+            assert(a->icon && a->icon[0] == '@' && a->key[0] && app_builtin_find(a->exec) == a && app_builtin_find(a->key) == a);
+            app_launch(a->exec);
+            nav_wait(400);
+            lv_refr_now(NULL);
+            int scr = screen_current();
+            assert(scr == SCR_APPLAND || scr == SCR_ROULETTE);
+            assert(!guard_db_opens && !ds_context);
+            char upper[96];
+            const char *t[4] = { th_null() ? theme_upper(upper, sizeof upper, a->name) : a->name, a->tagline, a->about, a->button };
+            for (int k = 0; k < 4; k++) {
+                lv_obj_t *l = find_visible_text(screen_get_root(scr), t[k]);   /* a shortened text ("...") isn't found */
+                if (!l) {
+                    printf("FAIL: %s: \"%s\" is missing or shortened\n", a->name, t[k]);
+                    return 1;
+                }
+                lv_point_t sz;
+                lv_text_get_size(&sz, t[k], lv_obj_get_style_text_font(l, 0), lv_obj_get_style_text_letter_space(l, 0), lv_obj_get_style_text_line_space(l, 0), k == 2 ? lv_obj_get_width(l) : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                if (sz.x > lv_obj_get_width(l) || sz.y > lv_obj_get_height(l)) {
+                    printf("FAIL: %s: \"%s\" needs %dx%d, has %dx%d\n", a->name, t[k], (int)sz.x, (int)sz.y, (int)lv_obj_get_width(l), (int)lv_obj_get_height(l));
+                    return 1;
+                }
+            }
+            lv_obj_t *tile = lv_obj_get_child(screen_get_root(scr), 0), *icon = lv_obj_get_child(tile, 0);
+            assert(icon && lv_obj_get_child_count(icon) > 0);                  /* a name appicon.c doesn't know draws nothing */
+        }
+        printf("PASS: %d built-in apps\n", app_builtin_count());
+        return 0;
+    }
+    if (!strncmp(argv[3], "app-", 4)) {                /* apps as the launcher opens them: app-builtin:<key> or app-/usr/data/apps/<dir>/app = the landing page; app-all[2-9] = All apps, page N; app-shortcuts */
+        const char *what = argv[3] + 4;
+        screen_set_anim(0);
+        screens_init();
+        if (!strncmp(what, "all", 3) || !strcmp(what, "shortcuts")) {
+            screen_show(SCR_APPS);
+            if (what[0] == 'a') shortcut_run("allapps");
+            apps_test_page(what[0] == 'a' && what[3] ? what[3] - '1' : 0);
+        } else app_launch(what);
+        nav_wait(400);
+        goto render;
+    }
     if (!strcmp(argv[3], "appland-boom")) {           /* the Boomshine landing page, for comparison */
         screen_set_anim(0);
         screens_init();
@@ -3001,7 +3048,7 @@ int main(int argc, char **argv) {
             if (getenv("REVIEW_NULL_LANDING")) {
                 const char *labels[] = {"Show me", "Open"};
                 for (int j = 0; j < 2; j++) {
-                    applanding_show(j ? "Installed App" : "Listening Stats", "Tagline", "App description", labels[j], j ? "/not-launched" : APP_BUILTIN_STATS);
+                    applanding_show(j ? "Installed App" : "Listening Stats", "Tagline", "App description", labels[j], j ? "/not-launched" : APP_BUILTIN_STATS, j ? "@letter:I" : "@stats");
                     nav_wait(40);
                     l = find_visible_text(screen_get_root(SCR_APPLAND), labels[j]);
                     assert(l);
@@ -3116,12 +3163,12 @@ int main(int argc, char **argv) {
             disco_catalog_open(index);
             nav_wait(100);
             assert(screen_current() == SCR_APPLAND && !ds_context);
-            assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
+            assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
             /* Visiting other preview pages and returning must not start Shelf. */
             boomshine_landing();
             nav_wait(20);
             assert(!ds_context);
-            assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
+            assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
             discshelf_landing();
             nav_wait(100);
             assert(!ds_context);

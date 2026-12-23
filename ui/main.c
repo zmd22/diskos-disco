@@ -53,6 +53,7 @@
 #include "playstate.h"
 #include "stats.h"
 #include "menu_apps.h"
+#include "applist.h"
 #include "sdio.h"
 #include "art.h"
 #include "command_spawn.h"
@@ -2468,35 +2469,13 @@ void app_launch_direct(const char *exec) {
     g_app_pending = 1;
 }
 void app_launch(const char *exec) {
-    if (!strcmp(exec, APP_BUILTIN_ROULETTE) || !strcmp(exec, "/usr/data/apps/album-roulette/app")) {   /* built in since 2.2.0 */
-        screen_show(SCR_ROULETTE);
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_BOOMSHINE)) {
-        boomshine_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_SHELF)) {
-        discshelf_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_RUNNER)) {
-        runner_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_SPHERE)) {
-        sphere_ui_landing();
-        return;
-    }   /* built in: a screen of mq_ui */
-    if (!strcmp(exec, APP_BUILTIN_STATS)) {
-        stats_landing();
-        return;
-    }
+    if (!strcmp(exec, "/usr/data/apps/album-roulette/app")) exec = APP_BUILTIN_ROULETTE;   /* built in since 2.2.0 */
+    if (app_builtin_land(exec)) return;
     if (!menu_apps_count()) menu_apps_scan();        /* an installed app: its landing page, wherever it's opened from */
     for (int i = 0; i < menu_apps_count(); i++) {
         const menu_app_t *a = menu_apps_get(i);
         if (a && !strcmp(a->exec, exec)) {
-            applanding_show(a->name, a->tagline, a->about, a->button, a->exec);
+            applanding_show(a->name, a->tagline, a->about, a->button, a->exec, a->glyph);
             return;
         }
     }

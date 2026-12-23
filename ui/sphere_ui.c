@@ -11,6 +11,7 @@
  * SongSphere turns the whole thing off (the menu actions, the mood pill, the app in Apps). */
 #include "screens.h"
 #include "theme.h"
+#include "theme_kit.h"
 #include "config.h"
 #include "musicdb.h"
 #include "songsphere/sphere.h"
@@ -159,6 +160,7 @@ static lv_obj_t *button(lv_obj_t *p, const char *label, int cx, int y, int w, in
     lv_obj_set_style_text_font(l, h >= 44 ? &B18 : (h >= 34 ? &B16 : &F14), 0);
     lv_obj_set_style_text_color(l, primary ? theme_on_color(ACC()) : TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
+    if (primary) kit_bare(b);   /* filled in every theme: a flat or tinted button is unreadable over the sphere */
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
     return b;
 }
@@ -640,15 +642,6 @@ static int ready(void) {
         return 0;
     }
     return 1;
-}
-void sphere_ui_landing(void) {
-    if (!sphere_ui_enabled()) {
-        ui_toast("SongSphere is off: Settings > Playback");
-        return;
-    }
-    /* Browsing this page does not initialize fonts, open a DB or build a sphere. */
-    applanding_icon(NULL);
-    applanding_show("SongSphere", "Find your mood.", "Place songs. Play a feeling.", "Open SongSphere", APP_BUILTIN_SPHERE);
 }
 void sphere_ui_open(void) {
     if (!sphere_ui_enabled()) {
