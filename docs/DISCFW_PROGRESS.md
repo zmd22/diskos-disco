@@ -70,6 +70,7 @@ All built on 23 December 2026 (times in UTC). "Online" means it was published in
 | `f5fb452` | 13:46 | yes | The Tide theme, Apps in every main menu, one restart instead of several after a crash. |
 | `b994aed` | 14:13 | yes | The Blink theme. |
 | `60eb2d7` | 14:32 | yes | Room for 2048 settings, which fixes "Couldn't save settings". |
+| **5.0.0** | 14:40 | release | `60eb2d7` with the release number. **Update Disco** offers releases; a Disc that ran a test version keeps getting those too. The update check was tested with a stand-in release server and the simulator, not on a Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset diskOS Settings shortens it.

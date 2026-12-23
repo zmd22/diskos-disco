@@ -24,9 +24,8 @@ diff -ru a/usr/libexec/discfw/ota b/usr/libexec/discfw/ota
  channel_path() {
  	case $1 in
 -	nightly) echo download/nightly ;;
--	*) echo latest/download ;;
 +	nightly) echo download/discfw-dev ;;
-+	*) echo download/discfw ;;
+ 	*) echo latest/download ;;
  	esac
  }
  

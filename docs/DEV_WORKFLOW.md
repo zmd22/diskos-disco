@@ -47,5 +47,5 @@ Test UI candidates via [signed SD updates](UPDATING.md). First installs, boot-ch
 installer. Never overwrite the live `/usr/data/mq_ui` hard link or kill the player/UI as a deployment method.
 
 Before a release, record source revision, compiler/ABI, binary hash and size, validation done and device-test status.
-Get maintainer approval before touching main or tags. The release workflow runs on `v*` tags and on main pushes
-changing `ui/version.h` or `payload/mq_ui.build.json`, so have a verified matching payload before merging those.
+Get maintainer approval before touching main or tags. Nothing publishes by itself: a
+release is built and uploaded by hand ([how](DISCFW.md#build)).
