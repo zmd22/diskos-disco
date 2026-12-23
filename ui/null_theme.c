@@ -1,3 +1,4 @@
+#include "menu_apps.h"
 #include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Null: shared pixel system, persistent horizontal menu, Music and vertical QS.
@@ -53,8 +54,8 @@ static lv_obj_t *nav, *band, *edge, *edge_line[5];
 static lv_obj_t *clock_box, *music_clock, *music_status;
 static lv_point_precise_t edge_points[3];
 static null_menu_t *menu;
-static char names[10][24];
-static const char *name_ptrs[10];
+static char names[MENU_ITEMS_MAX][24];
+static const char *name_ptrs[MENU_ITEMS_MAX];
 static lv_obj_t *qroot, *qpanel, *qcover, *qart, *qpp, *qprev, *qnext, *qclose, *qbright, *qicons[3],
     *qfields[8], *qcaptions[8];
 static int qids[8], qcount;
@@ -492,8 +493,8 @@ void null_menu_refresh(void)
         menu = NULL;
     }
     int n = disco_catalog_load();
-    if (n > 10)
-        n = 10;
+    if (n > MENU_ITEMS_MAX)
+        n = MENU_ITEMS_MAX;
     static const char *ids[] = {"music",  "library", "settings",  "modes",   "shortcuts", "eq",
                                 "search", "albums",  "queue",     "folders", "books",     "artists",
                                 "songs",  "myqueue", "weather",   "ma",      "roulette",  "boomshine",

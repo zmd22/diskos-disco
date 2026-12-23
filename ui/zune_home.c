@@ -83,6 +83,7 @@ static const zitem_t ITEMS[] = {
     { "wi-fi",       "home.zune.wifi",       go_wifi },
     { "weather",     "home.zune.weather",    go_weather },
     { "shortcuts",   "home.zune.apps",       go_apps },
+    { "apps",        "home.zune.appshelf",   appshelf_open },
     { "settings",    "home.zune.settings",   go_settings },
 };
 #define ZN ((int)(sizeof ITEMS / sizeof ITEMS[0]))

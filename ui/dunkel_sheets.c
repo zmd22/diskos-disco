@@ -392,6 +392,7 @@ static const dk_item_t MENU[] = {
     { "Wi-Fi",     LV_SYMBOL_WIFI,      "dunkel.menu.wifi",     wifi_open },
     { "Weather",   "\xEF\x86\x85",   "dunkel.menu.weather",  weather_app_open },
     { "Shortcuts", "\xEF\x80\x89",   "dunkel.menu.apps",     go_apps },
+    { "Apps",      "@apps",             "dunkel.menu.appshelf", appshelf_open },
     { "Settings",  LV_SYMBOL_SETTINGS,  "dunkel.menu.settings", go_settings },
 };
 #define NMENU ((int)(sizeof MENU / sizeof MENU[0]))
@@ -461,6 +462,10 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     lv_obj_set_width(g, 28);
     lv_obj_set_style_text_align(g, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(g, LV_ALIGN_LEFT_MID, 12, 0);
+    if (glyph[0] == '@') {
+        disco_vec_icon(g, glyph, 22);
+        lv_obj_align(g, LV_ALIGN_LEFT_MID, 15, 0);                 /* centred in the same 28 px slot */
+    }
     lv_obj_t *n = text(b, name, TF(UI_20), TC(TEXT_PRIMARY), 0, 0, 0);
     if (sub && sub[0]) {
         lv_obj_align(n, LV_ALIGN_TOP_LEFT, 56, 6);

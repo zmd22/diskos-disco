@@ -84,7 +84,7 @@ In USB DAC, BT DAC, AirPlay or USB storage mode, the screensaver shows the mode 
 | **Boomshine** | A chain-reaction game. |
 | **Cat Dash** | An endless runner: tap to jump, swipe down to duck. |
 
-All apps are built in. Add them to your theme's menu or Shortcuts in **Settings › Display**.
+All apps are built in. On the discfw preview every theme's main menu has **Apps**, next to Settings. You can also add single apps to your theme's menu or Shortcuts in **Settings › Display**.
 
 ## Help and updates
 

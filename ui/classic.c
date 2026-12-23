@@ -283,6 +283,7 @@ static const citem_t ITEMS[] = {
     { "Wi-Fi",         "home.classic.wifi",       go_wifi,     1 },
     { "Weather",       "home.classic.weather",    go_weather,  1 },
     { "Shortcuts",     "home.classic.apps",       go_apps,     1 },
+    { "Apps",          "home.classic.appshelf",   appshelf_open, 1 },
     { "Settings",      "home.classic.settings",   go_settings, 1 },
 };
 #define CN ((int)(sizeof ITEMS / sizeof ITEMS[0]))

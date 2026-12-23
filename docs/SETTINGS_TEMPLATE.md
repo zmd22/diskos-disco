@@ -54,9 +54,11 @@ work. Don't invent a command, write a sysconfig DSD column or present this row a
 Themes keep their own look and way of moving about; the options, names and order are shared. Change all of them together.
 
 - **Main menu:** Now Playing, Library, Queue, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts,
-  Settings. Tables: `SEC[]` in `disco.c` (Disco, Squash, Null: the first ten by default, the rest in the editor), `MENU[]` in
+  Apps, Settings. Now Playing, Apps and Settings are fixed: the editor can move them but not take them out, and a saved menu without Apps
+  gets it just before Settings. Tables: `SEC[]` in `disco.c` (Disco, Squash, Null: eleven by default and at most, the rest in the editor), `MENU[]` in
   `dunkel_sheets.c`, `zune_home.c`, `ITEMS[]` in `classic.c`, and `MAIN[]` in `apps.c` for the themes without a main menu (Ring, Braun,
-  Braun 2.0, Stone), which reach it through Shortcuts > Menu. `SEC[]` is append-only: saved menus store its letters.
+  Braun 2.0, Stone), which reach it through Shortcuts > Menu. There Apps
+  stands in place of Shortcuts, and Menu is always on the Shortcuts page, also when none of the slots has it. `SEC[]` is append-only: saved menus store its letters.
 - **Quick Settings, default:** Wi-Fi, Bluetooth, Equalizer, Modes, Shuffle, Sleep, Search, Settings. With seven places Search is left
   out, with six Sleep too. A saved arrangement is never changed.
 - **Track and song menus:** the rings have Favourite, Lyrics, Album, Artist, View queue, Info, +Queue, +Playlist (Tags is Auto-tag in
