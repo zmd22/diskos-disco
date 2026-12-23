@@ -34,7 +34,6 @@ static const char *const OWNED[] = {
     "set keys.play.long.on none", "set keys.play.long.off none",
     "set play.through_folders 0",
     "set play.crossfade 0",
-    "set ota.channel nightly",                                /* updates go by build time: what is newest in the channel is offered */
     "set power.saver.dim_s 0", "set power.saver.off_s 0", "set power.saver.idle_off_min 0", "set power.saver.wifi_idle_min 0", "set power.saver.bt_idle_min 0",
     "set power.balanced.dim_s 0", "set power.balanced.off_s 0", "set power.balanced.idle_off_min 0", "set power.balanced.wifi_idle_min 0", "set power.balanced.bt_idle_min 0",
     "set power.performance.dim_s 0", "set power.performance.off_s 0",

@@ -22,8 +22,12 @@ import threading
 
 REMOTE = r"""
 field() { discfw ota status | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
-cleanup() { rm -f /run/ota.url; }
+was=nightly
+cleanup() { rm -f /run/ota.url; [ "$was" = nightly ] || discfw set ota.channel "$was" > /dev/null; }
 trap cleanup EXIT INT TERM HUP
+# an image from this computer is taken by its build time, whatever its number
+was=$(discfw get ota.channel | sed 's/.*[= ]//')
+[ "$was" = nightly ] || discfw set ota.channel nightly > /dev/null
 echo http://127.0.0.1:18080 > /run/ota.url
 discfw ota check > /dev/null
 i=0

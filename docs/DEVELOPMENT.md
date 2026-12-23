@@ -2,7 +2,7 @@
 
 - **dev:** Disco 4 on FiiO's firmware.
 - **dev-discfw:** Disco 5 and later. Test versions go to the `discfw-dev` pre-release
-  ([record](DISCFW_PROGRESS.md)).
+  ([record](DISCFW_PROGRESS.md)). How to build and publish a release: [Disco on discfw](DISCFW.md#build).
 - **main:** releases only, when the maintainer authorises.
 - Use local branches/worktrees for larger work; preserve existing work before switching.
 - No force pushes without explicit instruction; check the remote head first.
