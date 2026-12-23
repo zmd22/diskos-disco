@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* splash.c - the Disco! boot splash: a CD spins up and says its name.
+/* splash.c - the Disco! boot splash: the name glitters, then spins up towards you and opens onto the music screen.
  *
- * A CD fills the round screen, its rainbow rim turning; it spins up (the marks on its hub blur away at speed),
- * slows, and its hub becomes a "D" in Monoton with an accent ring drawn round it. The D rolls out to the left and
- * "isco!" unrolls behind it - "Disco!", the "!" in the accent colour. Then everything fades and Home is there.
- * 2.6 s, once per boot, on lv_layer_top; it swallows taps and deletes itself.
+ * "Disco!" (Monoton, the "!" in the accent colour) stands on black for a moment with a few sparkles on it. It then
+ * spins and flies at the viewer; at speed its strokes smear into the grooves of a disc, and the disc's hole grows until
+ * only Home (Disco's Music screen) is left. 1.9 s, once per boot, on lv_layer_top; it swallows taps and deletes itself.
+ * Zune and Graphite have their own splashes, at the end of this file.
  *
- * Cost on the GPU-less renderer: the disc itself (grooves, its rainbow sheen, the hub) is one 360 px picture made once
- * and never redrawn - a real CD's reflections stay with the light, not the disc, so only what is printed on it turns:
- * two marks on the hub and the 36 coloured arcs of its rim. Those are small areas; nothing is scaled, masked or
- * blurred. The word unrolls inside a plain rectangular clip. */
+ * Cost on the GPU-less renderer: one opaque 360 px picture per frame, filled here. The word is kept unrolled (1024
+ * angles x 180 radii), so spinning is an offset, coming closer is a radius table and the blur is a running sum along
+ * the angle: whole numbers only per pixel, no LVGL transforms or blending. Home is drawn once into a picture just
+ * before the spin and stays hidden until the end, or LVGL would redraw it under every frame. About 2.5 MB, freed after. */
 #include "screens.h"
 #include "theme.h"
 #include "theme_fonts.h"
@@ -23,17 +23,30 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SP_MS   2600            /* the whole splash */
-#define CDR     178             /* the disc's radius */
-#define HUBR    54              /* its clear centre */
-#define NRIM    36              /* coloured arcs round the rim */
+#define SP_MS   1900            /* the whole splash */
+#define SP_LIST_MS 2600         /* Zune and Graphite */
+#define T_SNAP  880             /* Home is drawn into its picture (the name is standing still) */
+#define T_SPIN  960             /* the name starts to turn */
+#define T_OPEN  1330            /* the hole starts to open */
+#define NANG    1024            /* the unrolled word: angles, radii */
+#define NRAD    180
+#define NR4     1024            /* screen radii in quarter pixels */
+
+typedef struct {
+    uint32_t px[360 * 360];             /* the frame, XRGB8888 */
+    uint8_t word[360 * 360], bang[360 * 360];   /* coverage of "Disco" and of its "!" */
+    uint16_t src[NRAD][NANG], pol[NRAD][NANG];  /* both unrolled (word low byte, "!" high): sharp, and this frame's blur */
+    uint16_t qa[180 * 180], qr[180 * 180];      /* one quarter of the screen: each pixel's angle and quarter-pixel radius */
+} spin_t;
 
 static struct {
-    lv_obj_t *root, *cd, *rim[NRIM], *mark, *hubring, *banner, *dl, *clip, *rest;
-    int frames, dw, ww;         /* the D's width; the whole word's */
+    lv_obj_t *root, *img;
+    lv_obj_t *under;            /* the screen hidden meanwhile */
+    lv_draw_buf_t *home;        /* its picture */
+    int frames;
     uint32_t t0;
 } g_sp;
-static uint8_t *g_px;           /* the disc, XRGB8888, made once */
+static spin_t *g_w;
 static lv_image_dsc_t g_dsc;
 static lv_obj_t *g_cover;
 
@@ -52,86 +65,182 @@ static float ease(float t) {
     float r = 1 - t;
     return 1 - r * r * r;
 }
-static void rainbow(float h, float *r, float *g, float *b) {   /* h 0..1 round the colour wheel */
-    h -= floorf(h);
-    *r = clampf(fabsf(h * 6 - 3) - 1);
-    *g = clampf(2 - fabsf(h * 6 - 2));
-    *b = clampf(2 - fabsf(h * 6 - 4));
-}
-static uint32_t rainbow_rgb(float h) {
-    float r, g, b;
-    rainbow(h, &r, &g, &b);
-    return ((uint32_t)(255 * (0.4f + 0.6f * r)) << 16) | ((uint32_t)(255 * (0.4f + 0.6f * g)) << 8) | (uint32_t)(255 * (0.4f + 0.6f * b));
-}
 
-/* ---- the disc, once ---- */
-static int disc_make(uint32_t bg) {
-    g_px = malloc(360 * 360 * 4);
-    if (!g_px) return 0;
-    float bb = (float)(bg & 255), bgc = (float)((bg >> 8) & 255), br = (float)((bg >> 16) & 255);
-    for (int j = 0; j < 360; j++) for (int i = 0; i < 360; i++) {
-        uint8_t *o = g_px + ((size_t)j * 360 + i) * 4;
-        float dx = i + 0.5f - 180, dy = j + 0.5f - 180, d = sqrtf(dx * dx + dy * dy);
-        float c[3] = { bb, bgc, br };                                          /* B, G, R: the room */
-        if (d < CDR + 0.5f) {
-            float a = atan2f(dy, dx), base;
-            if (d < 15) { /* the hole */
-            }
-            else if (d < HUBR) {                                                 /* clear plastic, two moulded rings */
-                base = 26 + (fabsf(d - 30) < 1 || fabsf(d - 44) < 1 ? 22 : 0);
-                c[0] = base + 4;
-                c[1] = base + 2;
-                c[2] = base;
-            } else if (d < HUBR + 8) {                                           /* the mirror band */
-                base = 70 + 40 * (0.5f + 0.5f * cosf(a * 2 + 0.8f));
-                c[0] = base + 6;
-                c[1] = base + 3;
-                c[2] = base;
-            } else {                                                           /* the data side */
-                float k = (d - HUBR - 8) / (CDR - HUBR - 8);
-                base = 46 - 26 * k + 2 * sinf(d * 1.7f);                       /* darker outwards, fine grooves */
-                c[0] = base + 4;
-                c[1] = base + 2;
-                c[2] = base;
-                /* two rainbow reflections, fixed to the light (up-left and down-right), colour changing with radius */
-                for (int w = 0; w < 2; w++) {
-                    float da = a - (-2.2f + w * 3.14159f);
-                    while (da > 3.14159f) da -= 6.28318f;
-                    while (da < -3.14159f) da += 6.28318f;
-                    float s = expf(-da * da / 0.09f) * (0.35f + 0.65f * k);
-                    if (s < 0.01f) continue;
-                    float r, g, b;
-                    rainbow(k * 0.85f + w * 0.1f, &r, &g, &b);
-                    c[2] += (r * 255 - c[2]) * s * 0.55f;
-                    c[1] += (g * 255 - c[1]) * s * 0.55f;
-                    c[0] += (b * 255 - c[0]) * s * 0.55f;
-                }
-                float sh = expf(-(a + 0.9f) * (a + 0.9f) / 0.02f) * 0.25f * k;   /* a thin white glint */
-                for (int q = 0; q < 3; q++) c[q] += (255 - c[q]) * sh;
-            }
-            float cov = clampf(CDR + 0.5f - d);                                /* antialiased edge */
-            c[0] = bb + (c[0] - bb) * cov;
-            c[1] = bgc + (c[1] - bgc) * cov;
-            c[2] = br + (c[2] - br) * cov;
+/* ---- the name, once ---- */
+static lv_obj_t *plain(lv_obj_t *parent);
+static lv_obj_t *word_label(lv_obj_t *parent, const char *s) {
+    lv_obj_t *l = lv_label_create(parent);
+    kit_keep(l);
+    lv_label_set_text(l, s);
+    lv_obj_set_style_text_font(l, &diskos_splash_disco_72, 0);
+    lv_obj_set_style_text_color(l, TC(FIXED_SPLASH_3), 0);
+    lv_obj_update_layout(l);
+    return l;
+}
+static int word_cover(lv_obj_t *l, uint8_t *to, int x) {     /* a label's coverage, at x and centred in height */
+    lv_draw_buf_t *b = lv_snapshot_take(l, LV_COLOR_FORMAT_ARGB8888);
+    if (!b) return 0;
+    int w = b->header.w, h = b->header.h, y = 180 - h / 2;
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++)
+        if (x + i >= 0 && x + i < 360 && y + j >= 0 && y + j < 360)
+            to[(y + j) * 360 + x + i] = b->data[(size_t)j * b->header.stride + (size_t)i * 4 + 3];
+    lv_draw_buf_destroy(b);
+    return 1;
+}
+static uint32_t sample(const uint8_t *m, float x, float y) {   /* between four pixels, 0..255 */
+    int i = (int)x, j = (int)y;
+    if (i < 0 || j < 0 || i > 358 || j > 358) return 0;
+    int fx = (int)((x - i) * 256), fy = (int)((y - j) * 256);
+    const uint8_t *p = m + j * 360 + i;
+    return (uint32_t)((p[0] * (256 - fx) + p[1] * fx) * (256 - fy) + (p[360] * (256 - fx) + p[361] * fx) * fy) >> 16;
+}
+static int word_make(void) {
+    g_w = calloc(1, sizeof *g_w);
+    if (!g_w) return 0;
+    lv_obj_t *a = word_label(g_sp.root, "Disco"), *b = word_label(g_sp.root, "!");
+    int wa = lv_obj_get_width(a), x = 180 - (wa + lv_obj_get_width(b)) / 2;
+    int ok = word_cover(a, g_w->word, x) && word_cover(b, g_w->bang, x + wa);
+    lv_obj_delete(a);
+    lv_obj_delete(b);
+    if (!ok) return 0;
+    for (int k = 0; k < NANG; k++) {
+        float c = cosf(k * 6.2831853f / NANG), s = sinf(k * 6.2831853f / NANG);
+        for (int r = 0; r < NRAD; r++) {
+            float px = 179.5f + r * c, py = 179.5f + r * s;
+            g_w->src[r][k] = (uint16_t)(sample(g_w->word, px, py) | sample(g_w->bang, px, py) << 8);
         }
-        for (int q = 0; q < 3; q++) o[q] = (uint8_t)(c[q] < 0 ? 0 : c[q] > 255 ? 255 : c[q]);
-        o[3] = 255;
+    }
+    for (int j = 0; j < 180; j++) for (int i = 0; i < 180; i++) {
+        float dx = i + 0.5f, dy = j + 0.5f;
+        g_w->qa[j * 180 + i] = (uint16_t)(atan2f(dy, dx) * (NANG / 6.2831853f) + 0.5f);
+        g_w->qr[j * 180 + i] = (uint16_t)(sqrtf(dx * dx + dy * dy) * 4);
     }
     memset(&g_dsc, 0, sizeof g_dsc);
     g_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
     g_dsc.header.cf = LV_COLOR_FORMAT_XRGB8888;
     g_dsc.header.w = g_dsc.header.h = 360;
     g_dsc.header.stride = 360 * 4;
-    g_dsc.data = g_px;
-    g_dsc.data_size = 360 * 360 * 4;
+    g_dsc.data = (const uint8_t *)g_w->px;
+    g_dsc.data_size = sizeof g_w->px;
     return 1;
+}
+
+/* ---- drawing into the frame ---- */
+static uint32_t rgb_of(lv_color_t c) {
+    return (uint32_t)lv_color_to_u32(c) & 0xFFFFFF;
+}
+static uint32_t scale_rgb(uint32_t c, uint32_t k) {     /* k 0..256 */
+    return ((((c & 0xFF00FF) * k) >> 8) & 0xFF00FF) | ((((c & 0xFF00) * k) >> 8) & 0xFF00);
+}
+static uint32_t add_rgb(uint32_t a, uint32_t b) {       /* light on light, each channel stopping at full */
+    uint32_t rb = (a & 0xFF00FF) + (b & 0xFF00FF), g = (a & 0xFF00) + (b & 0xFF00);
+    rb |= 0x1000100 - ((rb >> 8) & 0x10001);
+    g |= 0x10000 - ((g >> 8) & 0x100);
+    return (rb & 0xFF00FF) | (g & 0xFF00);
+}
+/* a four-pointed sparkle: long thin arms and a bright heart */
+static void star(float cx, float cy, float len, float k, uint32_t c) {
+    if (k <= 0.02f || len < 1) return;
+    int x0 = (int)(cx - len), x1 = (int)(cx + len) + 1, y0 = (int)(cy - len), y1 = (int)(cy + len) + 1;
+    for (int y = y0 < 0 ? 0 : y0; y <= y1 && y < 360; y++) for (int x = x0 < 0 ? 0 : x0; x <= x1 && x < 360; x++) {
+        float dx = fabsf(x - cx) / len, dy = fabsf(y - cy) / len;
+        float v = 1 - sqrtf(dx) - sqrtf(dy) + 0.25f * (1 - dx - dy);
+        if (v <= 0) continue;
+        v = clampf(v * 1.8f) * k;
+        uint32_t *p = &g_w->px[y * 360 + x];
+        *p = add_rgb(*p, scale_rgb(c, (uint32_t)(256 * v)));
+    }
+}
+/* the unrolled word smeared over `n` angles */
+static void smear(int n) {
+    if (n < 2) {
+        memcpy(g_w->pol, g_w->src, sizeof g_w->pol);
+        return;
+    }
+    uint32_t inv = 65536u / (uint32_t)n;
+    for (int r = 0; r < NRAD; r++) {
+        const uint16_t *s = g_w->src[r];
+        uint32_t w = 0, b = 0;
+        for (int k = -(n / 2); k < n - n / 2; k++) {
+            w += s[k & (NANG - 1)] & 255;
+            b += s[k & (NANG - 1)] >> 8;
+        }
+        for (int k = 0; k < NANG; k++) {
+            g_w->pol[r][k] = (uint16_t)(((w * inv) >> 16) | (((b * inv) >> 16) << 8));
+            uint32_t in = s[(k + n - n / 2) & (NANG - 1)], out = s[(k - n / 2) & (NANG - 1)];
+            w += (in & 255) - (out & 255);
+            b += (in >> 8) - (out >> 8);
+        }
+    }
+}
+/* the word turned by `ang` (in 1/1024 turns) at `scale`, `gain` bright, a hole of radius `hole` in it showing Home */
+static void spin_draw(int ang, float scale, float gain, float hole, float sheen) {
+    static uint32_t tint[NANG];
+    static struct {
+        const uint16_t *a, *b;
+        uint16_t f, g, m;
+    } rad[NR4];
+    static const int band[6] = { THEME_CLR_FIXED_SPLASH_BAND_1, THEME_CLR_FIXED_SPLASH_BAND_2, THEME_CLR_FIXED_SPLASH_BAND_3,
+                                 THEME_CLR_FIXED_SPLASH_BAND_4, THEME_CLR_FIXED_SPLASH_BAND_5, THEME_CLR_FIXED_SPLASH_BAND_1 };
+    uint32_t ink = rgb_of(TC(FIXED_SPLASH_3)), acc = rgb_of(ui_current_accent()), bg = rgb_of(TC(FIXED_SPLASH_BG));
+    /* a CD's colours: they stay with the light while the disc turns, twice round the circle */
+    for (int k = 0; k < NANG; k++) {
+        float h = (float)(k & (NANG / 2 - 1)) / (NANG / 2) * 5;
+        int i = (int)h;
+        uint32_t c = add_rgb(scale_rgb(rgb_of(theme_color(band[i])), (uint32_t)(256 * (1 - (h - i)))),
+                             scale_rgb(rgb_of(theme_color(band[i + 1])), (uint32_t)(256 * (h - i))));
+        tint[k] = add_rgb(scale_rgb(ink, (uint32_t)(256 * (1 - sheen))), scale_rgb(c, (uint32_t)(256 * sheen)));
+    }
+    for (int q = 0; q < NR4; q++) {
+        float r = q / 4.0f, s = r / scale;
+        int k = (int)s;
+        rad[q].a = g_w->pol[k < NRAD ? k : NRAD - 1];
+        rad[q].b = g_w->pol[k + 1 < NRAD ? k + 1 : NRAD - 1];
+        rad[q].f = (uint16_t)((s - k) * 256);
+        float soft = 14 + hole * 0.25f, in = hole > 0 ? smooth((hole - r) / soft + 0.5f) : 0;
+        rad[q].m = g_sp.home ? (uint16_t)(256 * in) : 0;
+        rad[q].g = k < NRAD - 1 ? (uint16_t)(256 * gain * (1 - in)) : 0;
+    }
+    for (int j = 0; j < 360; j++) {
+        int y = j < 180 ? 179 - j : j - 180;
+        const uint16_t *qa = g_w->qa + y * 180, *qr = g_w->qr + y * 180;
+        const uint32_t *un = g_sp.home ? (const uint32_t *)(const void *)(g_sp.home->data + (size_t)j * g_sp.home->header.stride) : NULL;
+        uint32_t *o = g_w->px + j * 360;
+        for (int i = 0; i < 360; i++) {
+            int x = i < 180 ? 179 - i : i - 180, q = qr[x], a = qa[x];
+            if (i < 180) a = NANG / 2 - a;                         /* the quarter, mirrored into place */
+            if (j < 180) a = -a;
+            uint32_t m = rad[q].m, c = m ? add_rgb(scale_rgb(un[i], m), scale_rgb(bg, 256 - m)) : bg, g = rad[q].g;
+            if (g) {
+                int t = (a - ang) & (NANG - 1);
+                uint32_t v0 = rad[q].a[t], v1 = rad[q].b[t], f = rad[q].f;
+                if (v0 | v1) {
+                    uint32_t w = ((v0 & 255) * (256 - f) + (v1 & 255) * f) >> 8, b = ((v0 >> 8) * (256 - f) + (v1 >> 8) * f) >> 8;
+                    w = (w * g) >> 8;
+                    b = (b * g) >> 8;
+                    c = add_rgb(c, scale_rgb(tint[a & (NANG - 1)], w > 256 ? 256 : w));
+                    if (b) c = add_rgb(c, scale_rgb(acc, b > 256 ? 256 : b));
+                }
+            }
+            o[i] = c;
+        }
+    }
+}
+static void still_draw(float k) {                                  /* the word standing, k of the way faded in */
+    uint32_t ink = rgb_of(TC(FIXED_SPLASH_3)), acc = rgb_of(ui_current_accent()), bg = rgb_of(TC(FIXED_SPLASH_BG)), in = (uint32_t)(256 * k);
+    for (int p = 0; p < 360 * 360; p++) {
+        uint32_t w = (g_w->word[p] * in) >> 8, b = (g_w->bang[p] * in) >> 8, c = bg;
+        if (w) c = add_rgb(scale_rgb(c, 255 - w), scale_rgb(ink, w + 1));
+        if (b) c = add_rgb(scale_rgb(c, 255 - b), scale_rgb(acc, b + 1));
+        g_w->px[p] = c;
+    }
 }
 
 /* ---- the timeline ---- */
 static void zframe(float t);
 static void cframe(float t);
 static void splash_frame(int ms) {
-    float t = ms / (float)SP_MS;
+    float t = ms / (float)(th_zune() || th_classic() ? SP_LIST_MS : SP_MS);
     if (th_zune()) {
         zframe(t);
         return;
@@ -140,68 +249,81 @@ static void splash_frame(int ms) {
         cframe(t);
         return;
     }
-    /* spin: up to speed by 0.42, then slowing to a stop at 0.64 (the angle is the integral of the speed) */
-    float ang;
-    if (t < 0.42f) {
-        float u = t / 0.42f;
-        ang = 2900 * u * u * u;
-    }                  /* degrees, accelerating */
+    /* the glitter: where, when (ms), how long its arms are, and its colour (0 white) */
+    static const struct {
+        int16_t x, y, at;
+        uint8_t len, col;
+    } spark[] = { { 78, 154, 210, 17, 0 }, { 262, 146, 330, 12, 4 }, { 172, 210, 430, 14, 0 }, { 118, 205, 540, 10, 1 },
+                  { 228, 160, 600, 20, 0 }, { 150, 150, 690, 11, 5 }, { 286, 204, 740, 15, 0 }, { 60, 196, 800, 12, 2 }, { 200, 143, 850, 13, 0 } };
+    if (ms < T_SPIN) still_draw(smooth(seg(ms, 0, 320)));
     else {
-        float u = seg(t, 0.42f, 0.64f);
-        ang = 2900 + 1100 * (1 - (1 - u) * (1 - u) * (1 - u));
+        float u = seg(ms, T_SPIN, SP_MS), turn = 2.6f * u * u;       /* turns so far; speeding up all the way */
+        float speed = 5.2f * u / (SP_MS - T_SPIN);                  /* turns per ms */
+        float scale = (1 - 0.07f * sinf(3.14159f * clampf(u / 0.3f))) * expf(2 * u * u);   /* a small step back, then at you */
+        smear((int)(NANG * speed * (50 + 60 * u)));                 /* the exposure: 50 ms, longer as it nears */
+        float open = seg(ms, T_OPEN, SP_MS);
+        spin_draw((int)(turn * NANG), scale, 1 + 1.3f * smooth(u * 1.6f), 300 * open * open, 0.5f * smooth(u * 2));
+        /* a few flecks thrown off it, each a short trail */
+        for (int i = 0; i < 12; i++) {
+            float v = seg(ms, T_SPIN + 130 + i * 37 % 260, T_SPIN + 560 + i * 37 % 260);
+            if (v <= 0 || v >= 1) continue;
+            for (int k = 0; k < 4; k++) {
+                float w = v - k * 0.035f, a = i * 2.4f + 3.2f * w, r = 50 + 190 * w * w + i % 3 * 22;
+                star(180 + r * cosf(a), 180 + r * sinf(a), (3 + 6 * w) * (1 - 0.15f * k), (1 - v) * (1 - 0.24f * k), i % 3 ? rgb_of(TC(FIXED_SPLASH_3)) : rgb_of(TC(FIXED_SPLASH_BAND_4)));
+            }
+        }
     }
-    float speed = t < 0.42f ? t / 0.42f : 1 - seg(t, 0.42f, 0.64f);
-
-    lv_obj_set_style_opa(g_sp.cd, (lv_opa_t)(255 * smooth(seg(t, 0, 0.12f))), 0);
-    int a0 = ((int)ang % 360 + 360) % 360;
-    for (int i = 0; i < NRIM; i++) {
-        int s = (a0 + i * 360 / NRIM) % 360;
-        lv_arc_set_bg_angles(g_sp.rim[i], s, s + 360 / NRIM);
+    for (size_t i = 0; i < sizeof spark / sizeof *spark; i++) {
+        float v = seg(ms, spark[i].at, spark[i].at + 340);
+        if (v <= 0 || v >= 1) continue;
+        float k = sinf(3.14159f * v);
+        star(spark[i].x, spark[i].y, spark[i].len * (0.4f + 0.6f * k), k * (1 - seg(ms, T_SPIN, T_SPIN + 90)),
+             spark[i].col ? rgb_of(theme_color(THEME_CLR_FIXED_SPLASH_BAND_1 + spark[i].col - 1)) : rgb_of(TC(FIXED_SPLASH_3)));
     }
-    lv_arc_set_rotation(g_sp.mark, a0);
-    lv_obj_set_style_opa(g_sp.mark, (lv_opa_t)(220 * (1 - speed * 0.85f) * (1 - seg(t, 0.56f, 0.62f))), 0);   /* blurs away at speed */
+    lv_image_cache_drop(&g_dsc);
+    lv_obj_invalidate(g_sp.img);
+}
 
-    /* the hub becomes the D, an accent ring drawn round it */
-    float d = smooth(seg(t, 0.58f, 0.66f)), ring = ease(seg(t, 0.6f, 0.7f));
-    lv_arc_set_bg_angles(g_sp.hubring, 270, 270 + (int)(360 * ring));
-    lv_obj_set_style_opa(g_sp.hubring, (lv_opa_t)(255 * (1 - seg(t, 0.71f, 0.75f))), 0);
-    /* then it rolls out: the D moves to where the word starts, "isco!" unrolls behind it on a growing dark pill */
-    float roll = smooth(seg(t, 0.71f, 0.83f));
-    int x0 = 180 - g_sp.dw / 2, x1 = 180 - g_sp.ww / 2;
-    int dx = x0 + (int)((x1 - x0) * roll);
-    lv_obj_set_x(g_sp.dl, dx);
-    lv_obj_set_style_opa(g_sp.dl, (lv_opa_t)(255 * d), 0);
-    lv_obj_set_style_transform_rotation(g_sp.dl, roll > 0 && roll < 1 ? (int)(-3600 * (1 - roll)) : 0, 0);   /* it rolls as it goes */
-    int open = (int)((g_sp.ww - g_sp.dw) * roll);
-    lv_obj_set_x(g_sp.clip, dx + g_sp.dw);
-    lv_obj_set_width(g_sp.clip, open > 0 ? open : 1);
-    if (open > 0) lv_obj_remove_flag(g_sp.clip, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(g_sp.clip, LV_OBJ_FLAG_HIDDEN);
-    int bw = 2 * HUBR + 8 + (int)((g_sp.ww + 40 - 2 * HUBR - 8) * roll);
-    lv_obj_set_x(g_sp.banner, 180 - bw / 2);
-    lv_obj_set_width(g_sp.banner, bw);
-    lv_obj_set_style_bg_opa(g_sp.banner, (lv_opa_t)(230 * smooth(seg(t, 0.58f, 0.66f))), 0);
-
-    /* hand-over to Home */
-    lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - seg(t, 0.9f, 1))), 0);   /* after a moment on the name */
+/* Home, drawn once into a picture and then hidden, so LVGL does not redraw it under every frame */
+static void under_hide(int hide) {
+    if (g_sp.under && lv_obj_is_valid(g_sp.under)) lv_obj_remove_flag(g_sp.under, LV_OBJ_FLAG_HIDDEN);
+    g_sp.under = hide ? lv_screen_active() : NULL;
+    if (g_sp.under) lv_obj_add_flag(g_sp.under, LV_OBJ_FLAG_HIDDEN);
+}
+static void under_snap(void) {
+    under_hide(0);
+    lv_obj_update_layout(lv_screen_active());
+    g_sp.home = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_XRGB8888);
+    under_hide(1);
 }
 
 static void splash_anim_cb(void *var, int32_t v) {
     (void)var;
-    if (g_sp.root) splash_frame((int)v);
+    if (!g_sp.root) return;
+    if (g_w) {
+        if (g_sp.under != lv_screen_active()) under_hide(1);        /* another screen came up meanwhile */
+        if (v >= T_SNAP && !g_sp.home) under_snap();
+        lv_obj_move_foreground(g_sp.root);                          /* a hint or toast waits underneath */
+    }
+    splash_frame((int)v);
 }
 static void splash_drawn_cb(lv_event_t *e) {
     (void)e;
     g_sp.frames++;
 }   /* a frame actually drawn to the screen */
+static void splash_free(void) {
+    if (g_sp.under) under_hide(0);
+    if (g_sp.root) lv_obj_delete(g_sp.root);
+    if (g_sp.home) lv_draw_buf_destroy(g_sp.home);
+    memset(&g_sp, 0, sizeof g_sp);
+    free(g_w);
+    g_w = NULL;
+}
 static void splash_done(lv_anim_t *a) {
     (void)a;
     lv_display_remove_event_cb_with_user_data(lv_display_get_default(), splash_drawn_cb, NULL);
     fprintf(stderr, "splash: %d frames drawn in %u ms\n", g_sp.frames, (unsigned)lv_tick_elaps(g_sp.t0));   /* how smoothly this Disc drew it */
-    if (g_sp.root) lv_obj_delete(g_sp.root);
-    memset(&g_sp, 0, sizeof g_sp);
-    free(g_px);
-    g_px = NULL;
+    splash_free();
 }
 static lv_obj_t *plain(lv_obj_t *parent) {
     lv_obj_t *o = lv_obj_create(parent);
@@ -224,69 +346,21 @@ static lv_obj_t *bare_arc(lv_obj_t *parent, int r, int w, lv_color_t c, lv_opa_t
     lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_INDICATOR);
     return a;
 }
-static lv_obj_t *word_label(lv_obj_t *parent, const char *s, lv_color_t c) {
-    lv_obj_t *l = lv_label_create(parent);
-    kit_keep(l);
-    lv_label_set_text(l, s);
-    lv_obj_set_style_text_font(l, &diskos_splash_disco_72, 0);
-    lv_obj_set_style_text_color(l, c, 0);
-    return l;
-}
 static int zbuild(void);
 static int cbuild(void);
 static int build(void) {
     if (th_zune()) return zbuild();
     if (th_classic()) return cbuild();
-    if (!disc_make((uint32_t)lv_color_to_u32(TC(FIXED_SPLASH_BG)) & 0xFFFFFF)) return 0;
     g_sp.root = plain(lv_layer_top());
     lv_obj_set_size(g_sp.root, 360, 360);
     lv_obj_set_style_bg_color(g_sp.root, TC(FIXED_SPLASH_BG), 0);
     lv_obj_set_style_bg_opa(g_sp.root, LV_OPA_COVER, 0);
     lv_obj_add_flag(g_sp.root, LV_OBJ_FLAG_CLICKABLE);             /* swallow taps during the splash */
-
-    g_sp.cd = lv_image_create(g_sp.root);
-    kit_keep(g_sp.cd);
-    lv_image_set_src(g_sp.cd, &g_dsc);
-    lv_obj_set_pos(g_sp.cd, 0, 0);
-    for (int i = 0; i < NRIM; i++)                                   /* the turning rainbow rim */
-        g_sp.rim[i] = bare_arc(g_sp.cd, CDR - 1, 4, theme_color_from_rgb(rainbow_rgb((float)i / NRIM)), 130);
-    g_sp.mark = bare_arc(g_sp.cd, 42, 4, TC(FIXED_SPLASH_3), LV_OPA_COVER);   /* two marks on the hub, opposite */
-    lv_arc_set_bg_angles(g_sp.mark, 0, 14);
-    lv_obj_set_style_arc_opa(g_sp.mark, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(g_sp.mark, TC(FIXED_SPLASH_3), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_width(g_sp.mark, 4, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(g_sp.mark, 0, LV_PART_INDICATOR);
-    lv_arc_set_range(g_sp.mark, 0, 360);
-    lv_arc_set_bg_angles(g_sp.mark, 0, 14);
-    lv_arc_set_angles(g_sp.mark, 180, 194);
-
-    g_sp.banner = plain(g_sp.root);                                 /* the dark pill the word sits on */
-    lv_obj_set_style_radius(g_sp.banner, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(g_sp.banner, TC(FIXED_SPLASH_BG), 0);
-    lv_obj_set_y(g_sp.banner, 180 - HUBR - 4);
-    lv_obj_set_height(g_sp.banner, 2 * HUBR + 8);
-    g_sp.hubring = bare_arc(g_sp.root, HUBR + 4, 3, ui_current_accent(), LV_OPA_COVER);
-    lv_arc_set_bg_angles(g_sp.hubring, 270, 270);
-
-    /* the word: the D on its own, and "isco!" inside a clip that widens as it unrolls */
-    g_sp.dl = word_label(g_sp.root, "D", TC(FIXED_SPLASH_3));
-    lv_obj_update_layout(g_sp.dl);
-    g_sp.dw = lv_obj_get_width(g_sp.dl);
-    int lh = lv_obj_get_height(g_sp.dl);
-    lv_obj_set_y(g_sp.dl, 180 - lh / 2);
-    lv_obj_set_style_transform_pivot_x(g_sp.dl, g_sp.dw / 2, 0);
-    lv_obj_set_style_transform_pivot_y(g_sp.dl, lh / 2, 0);
-    g_sp.clip = plain(g_sp.root);
-    lv_obj_set_y(g_sp.clip, 180 - lh / 2);
-    lv_obj_set_height(g_sp.clip, lh);
-    g_sp.rest = plain(g_sp.clip);
-    lv_obj_set_size(g_sp.rest, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(g_sp.rest, LV_FLEX_FLOW_ROW);
-    word_label(g_sp.rest, "isco", TC(FIXED_SPLASH_3));
-    word_label(g_sp.rest, "!", ui_current_accent());
-    lv_obj_update_layout(g_sp.rest);
-    g_sp.ww = g_sp.dw + lv_obj_get_width(g_sp.rest);
-    lv_obj_add_flag(g_sp.clip, LV_OBJ_FLAG_HIDDEN);
+    kit_bare(g_sp.root);
+    if (!word_make()) return 0;
+    g_sp.img = lv_image_create(g_sp.root);
+    kit_keep(g_sp.img);
+    lv_image_set_src(g_sp.img, &g_dsc);
     return 1;
 }
 
@@ -295,6 +369,7 @@ static int build(void) {
 void splash_cover(void) {
     if (g_cover || g_sp.root) return;
     g_cover = plain(lv_layer_top());
+    kit_bare(g_cover);          /* or a theme makes it a dialog's see-through scrim, and Home shows through */
     lv_obj_set_size(g_cover, 360, 360);
     lv_obj_set_style_bg_color(g_cover, th_classic() ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
     lv_obj_set_style_bg_opa(g_cover, LV_OPA_COVER, 0);
@@ -312,11 +387,10 @@ void splash_start(void) {
         return;
     }                           /* one splash at a time */
     if (!build()) {
-        free(g_px);
-        g_px = NULL;
+        splash_free();
         cover_off();
         return;
-    }   /* no memory for the disc: straight to Home */
+    }   /* no memory for it: straight to Home */
     cover_off();                                                    /* the splash's own black takes over from here */
     g_sp.t0 = lv_tick_get();
     lv_display_add_event_cb(lv_display_get_default(), splash_drawn_cb, LV_EVENT_RENDER_READY, NULL);
@@ -324,8 +398,9 @@ void splash_start(void) {
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, g_sp.root);
-    lv_anim_set_values(&a, 0, SP_MS);
-    lv_anim_set_duration(&a, SP_MS);
+    int len = g_w ? SP_MS : SP_LIST_MS;
+    lv_anim_set_values(&a, 0, len);
+    lv_anim_set_duration(&a, len);
     lv_anim_set_exec_cb(&a, splash_anim_cb);
     lv_anim_set_completed_cb(&a, splash_done);
     lv_anim_start(&a);
@@ -333,6 +408,7 @@ void splash_start(void) {
 /* host renders: the splash standing at `ms` (no animation, nothing deleted) */
 void splash_test_frame(int ms) {
     if (!g_sp.root && !build()) return;
+    if (g_w && ms >= T_SNAP && !g_sp.home) under_snap();
     splash_frame(ms);
 }
 
