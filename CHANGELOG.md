@@ -2,6 +2,19 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Unreleased: Disco on discfw
+
+**A development preview, planned as Disco! 5.** It runs on [discfw](https://github.com/olegantonyan/discfw) instead of FiiO's firmware and
+isn't an update for Disco 4. [Why](docs/SWITCH_TO_DISCFW.md) · [Progress and test versions](docs/DISCFW_PROGRESS.md)
+
+- **Underneath:** MPD plays the music, aptX and aptX HD are built in, and updates come over Wi-Fi. DSD, SACD, DTS, AirPlay and other parts of FiiO's
+  player are gone. [The full list](docs/SWITCH_TO_DISCFW.md#what-you-lose)
+- **Queue:** queued songs play right after the current one, then your list goes on. Play next is new.
+- **Faster** menus and screen changes, most of all in Dunkel, Squash and Zune, with the same looks.
+- **Menus** offer the same options in every theme. **Apps** have icons and one landing screen.
+- New letter picker along the edge, new startup animation, and a floating volume popup in Dunkel.
+- Fixed a crash in Zune on repeated quick flicks (also in 4.0.0).
+
 ## 4.0.0
 
 **Dunkel, the new default theme.** [Release notes](docs/releases/v4.0.0.md)

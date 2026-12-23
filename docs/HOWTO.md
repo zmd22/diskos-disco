@@ -35,4 +35,14 @@ A few gestures:
 
 **Queue** holds songs you added yourself; **Up Next** is what the player plays after the current song anyway.
 
+**On the [discfw preview](DISCFW.md):**
+
+| To… | Go to |
+|---|---|
+| Install an update over Wi-Fi | System › Maintenance › Update Disco |
+| Let MPD apps control the player | Connectivity › MPD Remote Control |
+| Play a song next | Hold it in the library, then Play next |
+
+There is no USB-C out mode and no update from the SD card there. A USB DAC gets the sound as soon as you connect it.
+
 More in the [tour](DISCO_TOUR.md) and [settings](DISPLAY_SETTINGS.md).

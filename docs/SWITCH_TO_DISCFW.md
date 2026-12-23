@@ -1,6 +1,6 @@
 # Why Disco is moving to discfw
 
-[README](../README.md) · [Install, update and build](DISCFW.md) · [discfw](https://github.com/olegantonyan/discfw)
+[README](../README.md) · [Install, update and build](DISCFW.md) · [Progress](DISCFW_PROGRESS.md) · [discfw](https://github.com/olegantonyan/discfw)
 
 Up to version 4, Disco has been a new interface on top of FiiO's SnowSky firmware, installed with the tools from
 [diskOS](https://github.com/b0hemia/diskOS). The next Disco runs on [discfw](https://github.com/olegantonyan/discfw),
@@ -51,7 +51,7 @@ MPD sometimes notices a skip, seek or pause late, by up to 1.5 seconds.
 
 ### Leaner
 
-- **A much smaller system.** The Disco image is 29.6 MB (build `e08e6e2`). FiiO's V2.57 system image is 80.6 MB, before Disco is
+- **A much smaller system.** The Disco image is 29.6 MB (build `774c3c2`). FiiO's V2.57 system image is 80.6 MB, before Disco is
   even added. discfw 1.0.2 by itself is 26.7 MB.
 - **One of everything.** FiiO's services no longer run next to Disco's. For example, Disco 4 carries its own copy of BlueALSA to
   add aptX and swaps it with FiiO's; discfw has every codec in one.
@@ -118,6 +118,8 @@ from FiiO's firmware or Disco 4 keeps its presets.
   SBC), or you choose one. LDAC is used only when you choose it.
 - **USB DACs:** the sound moves to the DAC as soon as you connect it. There is no mode to switch.
 - **Gapless playback**, always on.
+- **A better queue.** Queued songs start right after the current one, then your album, playlist or shuffle goes on. **Play next** puts a
+  song at the front.
 - **Music Assistant (Sendspin)** plays through the Disc's normal output, no longer through FiiO's AirPlay.
 - **A system that can be changed.** Player, Bluetooth and services come from source code, so a bug there can be fixed here or
   reported to discfw or MPD.
@@ -153,13 +155,13 @@ This is what changes from [Privacy and network use](PRIVACY.md):
 
 ## Where it stands
 
-**Confirmed on a real Disc** (one Disc, build `e08e6e2`, 23 December 2026): installing, playback, Wi-Fi, updating over Wi-Fi from
-GitHub, pairing Bluetooth headphones, and Music Assistant with its address typed in.
+**Confirmed on a real Disc** (one Disc, 23 December 2026): installing, playback, Wi-Fi, updating over Wi-Fi from GitHub, pairing
+Bluetooth headphones, and Music Assistant with its address typed in.
 
 **Not confirmed there yet:** battery life, the Power button, which codec headphones get and how it sounds, finding Music Assistant
-by itself, and Disco on a V2.73 kernel. Most of the testing so far was on a simulated Disc.
+by itself, Disco on a V2.73 kernel, and the newest test version, `774c3c2`, with the new queue and the shorter startup. Most of the testing so far was on a simulated Disc.
 
-The current state and the known limits are kept in [Disco on discfw](DISCFW.md).
+[Progress](DISCFW_PROGRESS.md) lists every test version, what was done, and what is still open.
 
 ## Thanks
 

@@ -3,6 +3,8 @@
 A quick look around Disco 4.0. FiiO's player still handles the audio underneath; Disco is everything you see and
 touch. Every setting is listed in [Settings](DISPLAY_SETTINGS.md).
 
+On the discfw preview MPD plays the music, and a few things below differ: see [Disco on discfw](DISCFW.md#what-is-different-from-disco-on-fiios-firmware).
+
 ## Getting around
 
 Two gestures work in every theme:
@@ -49,7 +51,8 @@ covers or Coverflow, and let lists scroll as a **Wheel** that curves around the 
 with the A–Z keys or the letter wheel. Search remembers what you looked for.
 
 **Queue** and **Up Next** are different: the Queue holds songs you added yourself; Up Next is what the player would
-play anyway after the current song, such as the rest of the album.
+play anyway after the current song, such as the rest of the album. On the discfw preview, Up Next shows your queued songs
+first, and **Play next** puts a song at the front of the Queue.
 
 ## Sound and connections
 

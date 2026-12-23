@@ -68,5 +68,15 @@ The album icon is a record and the artist icon a microphone, the same in every m
 - **Light / dark** isn't available: Dunkel always uses its own dark colours.
 - **Quick Settings** keeps the eight items you choose around the cover, with brightness and battery along the rim.
 
+## In the discfw preview
+
+[Disco on discfw](../DISCFW.md) keeps this look, with a few differences:
+
+- **Volume** is a small see-through pill floating over the cover. Drag it; tap beside it to close.
+- **The main menu** has Library, Queue, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts and
+  Settings, as in every theme.
+- **The hold menu** also has **Play next**.
+- Menus open while your finger is still moving.
+
 All settings: [Settings](../DISPLAY_SETTINGS.md). In the settings files Dunkel is preset 16, and it shares many of
 Squash's options (their keys start with `simple_` or `disco_`).

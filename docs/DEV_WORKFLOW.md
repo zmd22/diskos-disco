@@ -3,6 +3,9 @@
 Work on `dev`. Before starting, check the branch, local changes and payload manifest. Keep host-render and MIPS
 objects in separate build trees.
 
+This page is about Disco 4 on FiiO's firmware. Work on the discfw version goes to `dev-discfw`; its build, image and updates are in
+[Disco on discfw](DISCFW.md#build). The host checks below apply to both.
+
 ## Device build
 
 Pinned toolchain: GCC 11.2.0 / musl 1.2.6, static little-endian MIPS32r2, o32, FP64, NaN2008 ([UI build](UI.md)).
