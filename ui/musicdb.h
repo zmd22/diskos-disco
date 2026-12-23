@@ -120,6 +120,7 @@ typedef struct {
 /* Fill out[0] = the current song, out[1..] = what plays after it, at most cap rows; *more = rows not shown.
  * cur_pos_id 0 (unknown, e.g. after a UI restart) falls back to cur_path, only if exactly one queue row has it.
  * Returns the number of rows (>0) or one of the MDB_UPNEXT_* codes above. */
+int queue_rows(mdb_qrow_t *out, int cap);                  /* queue.c: the user's queue as such rows, base_id < 0 */
 int mdb_upnext(int shuffle, int cur_pos_id, const char *cur_path, mdb_qrow_t *out, int cap, int *more);
 int mdb_queue_row_valid(int base_id, int ord, const char *path);   /* re-check a jump target right before sending: 1/0/-1 */
 int mdb_queue_ord(int base_id, const char *path);   /* 1-based position of a still-matching queue row, 0 gone, -1 unknown */

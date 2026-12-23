@@ -616,7 +616,7 @@ void ui_shufhist_tick(const track_state_t *st) {
         sh_cancel();
         g_sh_jump_at = 0;
     }   /* it never arrived */
-    if (st && st->have_track && ui_get_source_mode() == 0) sh_observe(st->pos_id, st->path);
+    if (st && st->have_track && ui_get_source_mode() == 0 && !st->queued) sh_observe(st->pos_id, st->path);
 }
 static uint32_t g_skip_last;
 static int g_skip_pending;
@@ -728,7 +728,9 @@ static int transport_now(const char *cmd)
             return 0;
         }
     }
-    if ((is_prev || is_next) && ui_play_mode_now() == 1) {   /* shuffle: Previous goes back to what played (FiiO's player
+    track_state_t now;
+    ipc_get_state(&now);
+    if ((is_prev || (is_next && queue_count() == 0)) && !now.queued && ui_play_mode_now() == 1) {   /* shuffle: Previous goes back to what played (FiiO's player
                                                             * picks another song), Next retraces that before shuffling on */
         int id = 0;
         char p[256];

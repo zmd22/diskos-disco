@@ -59,12 +59,14 @@ with tempfile.TemporaryDirectory() as t:
     mpd = subprocess.Popen(['mpd', '--no-daemon', t + '/mpd.conf'], stderr=open(t + '/mpd.log', 'w'))
     try:
         time.sleep(1)
-        r = subprocess.run([exe], env=env, stdout=subprocess.PIPE, text=True, timeout=150)
+        r = subprocess.run([exe], env=env, stdout=subprocess.PIPE, text=True, timeout=300)
         print(r.stdout, end='')
         bad = r.returncode
         title = r.stdout.rsplit('RESTART ', 1)[-1].strip()
         r = subprocess.run([exe, 'restarted', title], env=env, timeout=60)
         bad |= r.returncode
+        for step in ('queued', 'requeued'):
+            bad |= subprocess.run([exe, step], env=env, timeout=60).returncode
         if bad:
             print(open(t + '/mpd.log').read()[-1500:])
     finally:

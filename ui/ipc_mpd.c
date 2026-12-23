@@ -8,6 +8,9 @@
  * The queue stays Disco's: a play builds LIST_SONG_0 (and LIST_SONG_3, the shuffle order) in song.db with the order
  * the screens expect, and MPD only holds a small window of it: the current song, a few before and some after, topped
  * up as playback moves on. So a list of any size starts at once and MPD's own library isn't needed.
+ *
+ * Songs the user queued (queue.c) are lined up in that window between the current song and the rest of the list. The
+ * list, its shuffle order and the place in it (g_cur) stay as they are meanwhile, so it simply goes on afterwards.
  */
 #include "ipc.h"
 #ifdef DISKOS_DISCFW
@@ -226,7 +229,19 @@ static int *g_base;            /* LIST_SONG_0.ID in list order */
 static int *g_order;           /* indexes into g_base in play order */
 static int g_n, g_cur = -1;    /* songs, and the current place in g_order */
 static int g_mode;
-typedef struct { int id, at; } win_t;                      /* MPD song id, place in g_order */
+typedef struct {
+    int id;                                                /* MPD song id */
+    int at, want;                                          /* place in g_order, and the one meant before missing files were passed over */
+    ipc_qsong_t q;                                         /* a queued song (q.uid != 0); it has no place, at = -1 */
+} win_t;
+typedef struct { ipc_qsong_t s; int bad; } qwait_t;        /* bad: MPD can't open it */
+static qwait_t *g_q;                                       /* queued songs still to come */
+static int g_qn;
+static ipc_qsong_t g_playq;                                /* the queued song playing now (uid 0 = none) */
+static int g_book;                                         /* an audiobook plays: the queue waits */
+static ipc_qsong_t *g_q_new;                               /* handed over by the UI thread, under g_mu */
+static int g_q_new_n = -1;                                 /* -1 = nothing new */
+static _Atomic int g_took;
 static win_t g_win[AHEAD + BEHIND + 8];
 static int g_wn;
 #define WIN_MAX (int)(sizeof g_win / sizeof *g_win)
@@ -418,6 +433,39 @@ static int song_read(int base_id, song_t *s) {
     return ok ? 0 : -1;
 }
 
+/* the same for a queued song, which is looked up in the library; a file that isn't there can still play */
+static void song_read_queued(const ipc_qsong_t *q, song_t *s) {
+    sqlite3_stmt *st = NULL;
+    memset(s, 0, sizeof *s);
+    snprintf(s->path, sizeof s->path, "%s", q->path);
+    if (db_open() == 0 &&
+        sqlite3_prepare_v2(g_db, "SELECT IFNULL(NULLIF(TITLE,''),IFNULL(NAME,'')),IFNULL(ARTIST,''),IFNULL(ALBUM,''),IFNULL(IS_CUE,0),"
+                                 "IFNULL(IS_DSD,0),IFNULL(OFFSET,0),IFNULL(DURATION,0),"
+                                 "EXISTS(SELECT 1 FROM MY_LOVE M WHERE M.PATH=S.PATH AND IFNULL(M.TRACK,0)=IFNULL(S.TRACK,0)) "
+                                 "FROM SONG S WHERE PATH=?1 AND (?2<0 OR (IFNULL(TRACK,0)=?2 AND IFNULL(IS_CUE,0)=?3 AND IFNULL(IS_ISO,0)=?4)) "
+                                 "ORDER BY ID LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(st, 1, q->path, -1, SQLITE_STATIC);
+        sqlite3_bind_int(st, 2, q->track);
+        sqlite3_bind_int(st, 3, q->cue);
+        sqlite3_bind_int(st, 4, q->iso);
+        if (sqlite3_step(st) == SQLITE_ROW) {
+            snprintf(s->title, sizeof s->title, "%s", (const char *)sqlite3_column_text(st, 0));
+            snprintf(s->artist, sizeof s->artist, "%s", (const char *)sqlite3_column_text(st, 1));
+            snprintf(s->album, sizeof s->album, "%s", (const char *)sqlite3_column_text(st, 2));
+            s->cue = sqlite3_column_int(st, 3);
+            s->dsd = sqlite3_column_int(st, 4);
+            s->offset = (long)sqlite3_column_int64(st, 5);
+            s->dur = (long)sqlite3_column_int64(st, 6);
+            s->loved = sqlite3_column_int(st, 7);
+        }
+    }
+    sqlite3_finalize(st);
+    if (!s->title[0]) {
+        const char *sl = strrchr(s->path, '/');
+        snprintf(s->title, sizeof s->title, "%s", sl ? sl + 1 : s->path);
+    }
+}
+
 /* Build LIST_SONG_0 for a play command. Returns the start as an index into the new list, or -1 (the old list stays). */
 static int queue_build(int type, int start, const char *name) {
     char a[512] = "", b[512] = "", sql[2600];
@@ -488,20 +536,28 @@ static int song_uri(const song_t *s, char *out, size_t cap) {
     out[n] = 0;
     return 0;
 }
-/* add the song at place `at` of the play order to MPD at `where` (-1 = end); returns its id, -1 if it can't be added */
-static int window_add(int at, int where) {
-    song_t s;
+/* add a song to MPD at `where` (-1 = end); returns its id, -1 if it can't be added */
+static int song_add(const song_t *s, int where) {
     char uri[1300];
     int id = -1;
-    if (song_read(g_base[g_order[at]], &s) != 0 || song_uri(&s, uri, sizeof uri) != 0) return -1;
+    if (song_uri(s, uri, sizeof uri) != 0) return -1;
     if (where < 0) mpd_cmd(addid_kv, &id, "addid \"%s\"", uri);
     else mpd_cmd(addid_kv, &id, "addid \"%s\" %d", uri, where);
-    if (id >= 0 && s.cue) {                                /* one track of a CUE sheet: a part of the file */
-        if (s.dur > 0) mpd_cmd(NULL, NULL, "rangeid %d %ld.%03ld:%ld.%03ld", id, s.offset / 1000, s.offset % 1000,
-                               (s.offset + s.dur) / 1000, (s.offset + s.dur) % 1000);
-        else mpd_cmd(NULL, NULL, "rangeid %d %ld.%03ld:", id, s.offset / 1000, s.offset % 1000);
+    if (id >= 0 && s->cue) {                               /* one track of a CUE sheet: a part of the file */
+        if (s->dur > 0) mpd_cmd(NULL, NULL, "rangeid %d %ld.%03ld:%ld.%03ld", id, s->offset / 1000, s->offset % 1000,
+                                (s->offset + s->dur) / 1000, (s->offset + s->dur) % 1000);
+        else mpd_cmd(NULL, NULL, "rangeid %d %ld.%03ld:", id, s->offset / 1000, s->offset % 1000);
     }
     return id;
+}
+static int window_add(int at, int where) {                 /* the song at place `at` of the play order */
+    song_t s;
+    return song_read(g_base[g_order[at]], &s) == 0 ? song_add(&s, where) : -1;
+}
+static int window_add_queued(const ipc_qsong_t *q, int where) {
+    song_t s;
+    song_read_queued(q, &s);
+    return song_add(&s, where);
 }
 static int loops(void) {
     return g_mode == MODE_REPEAT_ALL || g_mode == MODE_SHUFFLE;
@@ -511,6 +567,48 @@ static int step_from(int at, int dir) {                    /* the next / previou
     if (n >= 0 && n < g_n) return n;
     return loops() && g_n > 1 ? (n < 0 ? g_n - 1 : 0) : -1;
 }
+/* ---- the user's queue */
+static int q_waiting(void) {                               /* songs that play before the list goes on */
+    return g_book ? 0 : g_qn;
+}
+static int q_find(int uid) {
+    for (int i = 0; i < g_qn; i++) if (g_q[i].s.uid == uid) return i;
+    return -1;
+}
+static void q_take(int i) {                                /* song i starts (or is passed over): it and those before it are done */
+    if (i < 0 || i >= g_qn) return;
+    int uid = g_q[i].s.uid;
+    g_qn -= i + 1;
+    memmove(g_q, g_q + i + 1, (size_t)g_qn * sizeof *g_q);
+    atomic_store(&g_took, uid);
+}
+static void q_sync(void) {                                 /* take over what the UI handed in */
+    pthread_mutex_lock(&g_mu);
+    ipc_qsong_t *in = g_q_new;
+    int n = g_q_new_n;
+    g_q_new = NULL;
+    g_q_new_n = -1;
+    pthread_mutex_unlock(&g_mu);
+    if (n < 0) return;
+    int from = 0, took = atomic_load(&g_took);
+    for (int i = 0; took && i < n; i++) if (in[i].uid == took) from = i + 1;   /* started before the UI knew */
+    qwait_t *q = n > from ? calloc((size_t)(n - from), sizeof *q) : NULL;
+    if (n > from && !q) {
+        free(in);
+        return;
+    }
+    for (int i = from; i < n; i++) q[i - from].s = in[i];
+    free(in);
+    free(g_q);
+    g_q = q;
+    g_qn = n - from;
+}
+static int list_next(void) {                               /* where the list goes on once the queue is done, -1 = nowhere */
+    if (g_n <= 0 || g_cur < 0 || g_cur >= g_n || g_mode == MODE_SINGLE) return -1;
+    if (g_mode == MODE_REPEAT_ONE) return g_cur;
+    int at = step_from(g_cur, 1);
+    return at < 0 && loops() ? g_cur : at;
+}
 static int window_find(int mpd_id) {
     for (int i = 0; i < g_wn; i++) if (g_win[i].id == mpd_id) return i;
     return -1;
@@ -519,44 +617,70 @@ static void window_drop(int i) {
     mpd_cmd(NULL, NULL, "deleteid %d", g_win[i].id);
     memmove(&g_win[i], &g_win[i + 1], (size_t)(--g_wn - i) * sizeof *g_win);
 }
-/* keep AHEAD songs after and up to BEHIND before entry `i`, the current one */
+static void window_put(int p, win_t w) {
+    memmove(&g_win[p + 1], &g_win[p], (size_t)(g_wn++ - p) * sizeof *g_win);
+    g_win[p] = w;
+}
+/* keep up to BEHIND songs before entry `i`, the current one, and AHEAD after it: the queue, then the list */
 static void window_fill(int i) {
+    int bad = 0, k = 0;
+    for (int j = i - 1; j >= 0; j--) if (g_win[j].q.uid) { /* played: Previous goes back to the list's song */
+        window_drop(j);
+        i--;
+    }
     while (i > BEHIND && g_fd >= 0) {
         window_drop(0);
         i--;
     }
-    int bad = 0;
-    for (int at = g_win[g_wn - 1].at; g_wn - i <= AHEAD && g_wn < WIN_MAX && g_fd >= 0 && bad < 50;) {
-        at = step_from(at, 1);
-        if (at < 0 || at == g_win[i].at) break;            /* the end, or once around a short list */
-        int id = window_add(at, -1);
-        if (id < 0) {
-            bad++;                                         /* a missing file: skip it, but don't walk a whole lost card */
+    int p = i + 1;                                         /* the entry being looked at */
+    for (; k < q_waiting() && p - i <= AHEAD && g_fd >= 0; k++) {
+        if (g_q[k].bad) continue;
+        while (p < g_wn && g_win[p].q.uid && g_win[p].q.uid != g_q[k].s.uid) window_drop(p);
+        if (p < g_wn && g_win[p].q.uid) {
+            p++;
             continue;
         }
-        g_win[g_wn++] = (win_t){ id, at };
+        if (g_wn == WIN_MAX) window_drop(g_wn - 1);
+        int id = window_add_queued(&g_q[k].s, p);
+        if (id < 0) g_q[k].bad = 1;
+        else window_put(p++, (win_t){ id, -1, -1, g_q[k].s });
     }
-    if (i == 0 && g_wn < WIN_MAX) {                        /* something for the Previous button to go back to */
-        int at = step_from(g_win[0].at, -1), id = at >= 0 && at != g_win[0].at ? window_add(at, 0) : -1;
-        if (id >= 0) {
-            memmove(&g_win[1], &g_win[0], (size_t)g_wn++ * sizeof *g_win);
-            g_win[0] = (win_t){ id, at };
-        }
+    while (p < g_wn && g_win[p].q.uid) window_drop(p);
+    int queue = p > i + 1 || g_win[i].q.uid;               /* the list goes on after queued songs */
+    int first = k < q_waiting() ? -1 : queue ? list_next() : step_from(g_win[i].at, 1);
+    if (!queue && first == g_win[i].at) first = -1;
+    if (p < g_wn && g_win[p].want != first) while (g_wn > p && g_fd >= 0) window_drop(g_wn - 1);
+    for (int at = p < g_wn ? step_from(g_win[g_wn - 1].at, 1) : first, want = at; at >= 0 && g_wn - i <= AHEAD && g_wn < WIN_MAX && g_fd >= 0 && bad < 50;) {
+        if ((g_wn > p && at == first) || (!queue && at == g_win[i].at)) break;   /* once around a short list */
+        int id = window_add(at, -1);
+        if (id >= 0) g_win[g_wn++] = (win_t){ id, at, want, { 0 } };
+        else bad++;                                        /* a missing file: skip it, but don't walk a whole lost card */
+        at = step_from(at, 1);
+        if (id >= 0) want = at;
+    }
+    if (i == 0 && g_wn < WIN_MAX && g_n > 0) {             /* something for the Previous button to go back to */
+        int at = g_win[0].q.uid ? g_cur : step_from(g_win[0].at, -1);
+        int id = at >= 0 && at < g_n && at != g_win[0].at ? window_add(at, 0) : -1;
+        if (id >= 0) window_put(0, (win_t){ id, at, at, { 0 } });
     }
 }
 static int mode_single(void) {
-    return g_mode == MODE_REPEAT_ONE || g_mode == MODE_SINGLE;
+    return (g_mode == MODE_REPEAT_ONE || g_mode == MODE_SINGLE) && !g_playq.uid && !q_waiting();
+}
+static int mode_repeat(void) {                             /* MPD's repeat and single wait while queued songs play */
+    return g_mode == MODE_REPEAT_ONE && mode_single();
 }
 static void mode_to_mpd(void) {
     mpd_cmd(NULL, NULL, "random 0");
     mpd_cmd(NULL, NULL, "consume 0");
-    mpd_cmd(NULL, NULL, "repeat %d", g_mode == MODE_REPEAT_ONE);
+    mpd_cmd(NULL, NULL, "repeat %d", mode_repeat());
     mpd_cmd(NULL, NULL, "single %d", mode_single());
 }
 /* start the song at place `at` of the play order; songs that MPD can't open are passed over */
 static int play_at(int at) {
     for (int tries = 0; at >= 0 && tries < 50 && g_fd >= 0; tries++, at = step_from(at, 1)) {
         for (int i = 0; i < g_wn; i++) if (g_win[i].at == at && mpd_cmd(NULL, NULL, "playid %d", g_win[i].id) == 0) {
+            g_playq.uid = 0;
             g_cur = at;
             return 0;
         }
@@ -564,7 +688,8 @@ static int play_at(int at) {
         g_wn = 0;
         int id = window_add(at, -1);
         if (id < 0) continue;
-        g_win[g_wn++] = (win_t){ id, at };
+        g_win[g_wn++] = (win_t){ id, at, at, { 0 } };
+        g_playq.uid = 0;
         mode_to_mpd();
         g_cur = at;
         return mpd_cmd(NULL, NULL, "playid %d", id);
@@ -573,26 +698,62 @@ static int play_at(int at) {
     return -1;
 }
 
+/* start this queued song now */
+static int play_queued_song(const ipc_qsong_t *q) {
+    int i = 0;
+    while (i < g_wn && g_win[i].q.uid != q->uid) i++;
+    if (i == g_wn) {
+        mpd_cmd(NULL, NULL, "clear");
+        g_wn = 0;
+        int id = window_add_queued(q, -1);
+        if (id < 0) return -1;
+        g_win[g_wn++] = (win_t){ id, -1, -1, *q };
+        i = 0;
+    }
+    g_playq = *q;
+    g_book = 0;
+    mode_to_mpd();
+    return mpd_cmd(NULL, NULL, "playid %d", g_win[i].id);
+}
+/* start waiting song i, or the first one after it that MPD can open; -1 = none */
+static int play_queued(int i) {
+    while (i >= 0 && i < g_qn && g_fd >= 0) {
+        ipc_qsong_t q = g_q[i].s;
+        q_take(i);
+        if (play_queued_song(&q) == 0) return 0;
+        i = 0;
+    }
+    return -1;
+}
+
 /* ---------------------------------------------------------------- what Disco sees */
 static void saved_write(void) {
     FILE *f = fopen(SAVED_AT ".new", "w");
     if (!f) return;
     int ok = fprintf(f, "%d %d\n", g_mode, g_cur) > 0;
+    if (ok && g_playq.uid) ok = fprintf(f, "%d %d %d %s\n", g_playq.track, g_playq.cue, g_playq.iso, g_playq.path) > 0;
     if (fclose(f) == 0 && ok) rename(SAVED_AT ".new", SAVED_AT);
 }
 static void publish_song(long mpd_dur, int rate) {
     song_t s;
-    if (g_cur < 0 || g_cur >= g_n || song_read(g_base[g_order[g_cur]], &s) != 0) return;
+    int row = g_cur >= 0 && g_cur < g_n ? g_base[g_order[g_cur]] : 0, base = g_playq.uid ? 0 : row;
+    if (g_playq.uid) song_read_queued(&g_playq, &s);
+    else if (!row || song_read(row, &s) != 0) return;
+    size_t len = strlen(s.path);
+    g_book = len > 4 && !strcasecmp(s.path + len - 4, ".m4b");
     pthread_mutex_lock(&g_mu);
-    int base = g_base[g_order[g_cur]], new_path = strcmp(g_state.path, s.path) != 0;
+    int new_path = strcmp(g_state.path, s.path) != 0 || g_state.queued != g_playq.uid;   /* the same song again is a new play */
     int changed = new_path || g_state.pos_id != base || strcmp(g_state.title, s.title) != 0;
     g_state.seq++;
     snprintf(g_state.title, sizeof g_state.title, "%s", s.title);
     snprintf(g_state.artist, sizeof g_state.artist, "%s", s.artist);
     snprintf(g_state.album, sizeof g_state.album, "%s", s.album);
     snprintf(g_state.path, sizeof g_state.path, "%.255s", s.path);
-    snprintf(g_state.playing_num, sizeof g_state.playing_num, "%d/%d", g_order[g_cur] + 1, g_n);
+    if (base) snprintf(g_state.playing_num, sizeof g_state.playing_num, "%d/%d", g_order[g_cur] + 1, g_n);
+    else g_state.playing_num[0] = 0;
     g_state.pos_id = base;
+    g_state.queued = g_playq.uid;
+    g_state.list_id = row;
     g_state.is_dsd = s.dsd;
     g_state.is_favorite = s.loved;
     g_state.duration_ms = mpd_dur > 0 ? mpd_dur : s.dur;
@@ -617,21 +778,21 @@ static void publish_pos(void) {
 }
 static void refresh(void) {
     mpd_status_t s;
+    static int last_id = -1;
+    q_sync();
     if (mpd_status(&s) != 0) return;
     int was = g_play_state, i = window_find(s.songid);
     static long long remote_at;
     if (was != ST_PLAY && (s.state == ST_PLAY || s.error) && g_ext.on && mono_ms() - remote_at > 1500) {
         /* Not from Disco, which makes Sendspin give way first: a button on headphones, meant for what's shown. discsys
          * only knows MPD, and that can't have the output now. */
-        int at = i >= 0 ? g_win[i].at : g_cur;
+        int at = i < 0 ? g_cur : !g_win[i].q.uid ? g_win[i].at : g_win[i].q.uid == g_playq.uid ? g_cur : g_cur + 1;
         remote_at = mono_ms();
         mpd_cmd(NULL, NULL, "pause 1");
         ma_send(at == g_cur ? "toggle" : at == g_cur + 1 || (at == 0 && g_cur > 1) ? "next" : "previous");
         s.state = ST_PAUSE;
     }
-    /* discsys sets its own order when it (re)connects to MPD; Disco's queue is the one that counts */
-    if (s.random || s.repeat != (g_mode == MODE_REPEAT_ONE) || s.single != mode_single()) mode_to_mpd();
-    if (g_mode == MODE_SINGLE && was == ST_PLAY && s.state == ST_PAUSE && i >= 0 && g_win[i].at != g_cur && s.elapsed < 100) {
+    if (g_mode == MODE_SINGLE && was == ST_PLAY && s.state == ST_PAUSE && i >= 0 && !g_win[i].q.uid && g_win[i].at != g_cur && s.elapsed < 100) {
         mpd_cmd(NULL, NULL, "stop");                       /* the song ended: MPD then waits, paused, at the next one */
         s.state = ST_STOP;
     }
@@ -640,12 +801,23 @@ static void refresh(void) {
     g_pos_at = mono_ms();
     if (s.state == ST_STOP) {                              /* the queue ended: Disco stays on its last song */
         g_pos = 0;
+        if (g_n > 0 && g_cur >= 0) g_playq.uid = 0;        /* after a queue at the very end: on the list's last song */
         if (was != ST_STOP) publish_song(0, 0);
     } else if (i >= 0) {
-        g_cur = g_win[i].at;
+        if (g_win[i].q.uid) {
+            g_playq = g_win[i].q;
+            q_take(q_find(g_playq.uid));
+        } else {
+            g_playq.uid = 0;
+            g_cur = g_win[i].at;
+        }
+        if (g_win[i].id != last_id) while (g_qn > 0 && g_q[0].bad) q_take(0);   /* passed over: MPD can't open them */
+        last_id = g_win[i].id;
         publish_song(s.duration, s.rate);
         window_fill(i);
     }
+    /* discsys sets its own order when it (re)connects to MPD; Disco's queue is the one that counts */
+    if (s.random || s.repeat != mode_repeat() || s.single != mode_single()) mode_to_mpd();
     publish_pos();
 }
 
@@ -663,20 +835,31 @@ static int same_file(int at, const char *file) {
 /* After a restart of the interface (or of the Disc) MPD still holds its window: line it up with the saved queue. */
 static void adopt(void) {
     int mode = 0, cur = -1;
+    ipc_qsong_t q = { 0 };
     FILE *f = fopen(SAVED_AT, "r");
     if (f) {
         if (fscanf(f, "%d %d", &mode, &cur) != 2) cur = -1;
+        else if (fscanf(f, "%d %d %d %255[^\n]", &q.track, &q.cue, &q.iso, q.path) == 4) q.uid = -1;   /* a queued song played */
         fclose(f);
     }
     if (mode >= MODE_SEQ && mode <= MODE_SINGLE) g_mode = mode;
     g_wn = 0;
     if (g_n <= 0 && (queue_read() != 0 || order_read() != 0)) cur = -1;
-    if (cur < 0 || cur >= g_n) return;
+    if (cur < 0 || cur >= g_n) cur = -1;
+    if (cur < 0 && !q.uid) return;
     mpd_status_t s;
     static struct { int n, id[WIN_MAX]; char file[WIN_MAX][1024]; } l;
     l.n = 0;
     if (mpd_status(&s) != 0 || mpd_cmd(list_kv, &l, "playlistinfo") != 0) return;
     int song = s.pos >= 0 && s.pos < l.n ? s.pos : -1;
+    if (song >= 0 && l.id[song] >= 0 && q.uid && !strcmp(q.path, l.file[song])) {   /* on a queued song: the rest is lined up again */
+        g_cur = cur;
+        g_playq = q;
+        for (int i = 0; i < l.n; i++) if (i != song) mpd_cmd(NULL, NULL, "deleteid %d", l.id[i]);
+        g_win[g_wn++] = (win_t){ l.id[song], -1, -1, q };
+        return;
+    }
+    if (cur < 0) return;
     /* the saved place may be a few songs old: look around it for the song MPD is on */
     for (int d = 0; song >= 0 && d <= AHEAD; d++) {
         if (cur + d < g_n && same_file(cur + d, l.file[song])) {
@@ -695,9 +878,10 @@ static void adopt(void) {
         publish_song(0, 0);
         return;
     }
-    for (int i = 0, at; i < l.n; i++) {
+    for (int i = 0, at, off = 0; i < l.n; i++) {           /* what isn't the list as it stands goes: queued songs come back in window_fill */
         at = cur + i - song;
-        if (at >= 0 && at < g_n && l.id[i] >= 0 && same_file(at, l.file[i])) g_win[g_wn++] = (win_t){ l.id[i], at };
+        if (i > song && !off) off = at >= g_n || !same_file(at, l.file[i]);
+        if (!off && at >= 0 && at < g_n && l.id[i] >= 0 && same_file(at, l.file[i])) g_win[g_wn++] = (win_t){ l.id[i], at, at, { 0 } };
         else mpd_cmd(NULL, NULL, "deleteid %d", l.id[i]);
     }
 }
@@ -728,7 +912,7 @@ static void set_mode(int mode) {
                 window_drop(0);
                 i--;
             }
-            if (g_wn == 1) g_win[0].at = g_cur;
+            if (g_wn == 1 && !g_win[0].q.uid) g_win[0].at = g_win[0].want = g_cur;
         } else {
             mpd_cmd(NULL, NULL, "clear");
             g_wn = 0;
@@ -765,29 +949,40 @@ static int skip_follows(void) {
     return yes;
 }
 static void do_transport(int what) {
+    static int skipped = -1;                               /* where the presses so far lead, while more are waiting */
     if (what || g_play_state != ST_PLAY) ma_yield();       /* Sendspin gives the output back first */
     if (what == 0) {
         if (g_play_state == ST_PLAY) mpd_cmd(NULL, NULL, "pause 1");
         else if (g_play_state == ST_PAUSE) mpd_cmd(NULL, NULL, "pause 0");
         else if (g_cur >= 0 && g_cur < g_n) play_at(g_cur);
+        else if (g_playq.uid) {
+            ipc_qsong_t q = g_playq;
+            play_queued_song(&q);
+        } else play_queued(0);
+    } else if (what == 1 && skipped < 0 && q_waiting() > 0) {   /* the queue comes first */
+        if (skip_follows()) q_take(0);
+        else if (play_queued(0) != 0 && list_next() >= 0) play_at(list_next());
     } else if (g_n > 0 && g_cur >= 0) {
-        static int skipped = -1;                           /* where the presses so far lead, while more are waiting */
         int from = skipped >= 0 && skipped < g_n ? skipped : g_cur, at = step_from(from, what == 1 ? 1 : -1);
+        if (g_playq.uid && skipped < 0 && (what != 1 || g_mode == MODE_REPEAT_ONE)) at = g_cur;   /* back to the song before the queue */
         if (at < 0) at = what == 1 ? 0 : from;
         skipped = skip_follows() ? at : -1;                /* only the last of several quick presses starts a song */
         if (skipped < 0) play_at(at);
     }
 }
 static void do_favourite(int on) {
-    if (g_cur < 0 || g_cur >= g_n || db_open() != 0) return;
-    char sql[1024];
-    int base = g_base[g_order[g_cur]];
-    if (on) snprintf(sql, sizeof sql, "INSERT OR IGNORE INTO MY_LOVE (" LIST_COLS ",NAME_CODE,TITLE_CODE,ALBUM_CODE,ARTIST_CODE,GENRE_CODE,ADD_TIME) "
-                     "SELECT " LIST_COLS ",NAME_CODE,TITLE_CODE,ALBUM_CODE,ARTIST_CODE,GENRE_CODE,strftime('%%s','now') FROM SONG "
-                     "WHERE (PATH,IFNULL(TRACK,0))=(SELECT PATH,IFNULL(TRACK,0) FROM LIST_SONG_0 WHERE ID=%d) LIMIT 1;", base);
-    else snprintf(sql, sizeof sql, "DELETE FROM MY_LOVE WHERE (PATH,IFNULL(TRACK,0))="
-                  "(SELECT PATH,IFNULL(TRACK,0) FROM LIST_SONG_0 WHERE ID=%d);", base);
-    db_exec(sql);
+    char *sql, *which;
+    if (db_open() != 0) return;
+    if (g_playq.uid) which = sqlite3_mprintf("SELECT %Q,%d", g_playq.path, g_playq.track);
+    else if (g_cur >= 0 && g_cur < g_n) which = sqlite3_mprintf("SELECT PATH,IFNULL(TRACK,0) FROM LIST_SONG_0 WHERE ID=%d", g_base[g_order[g_cur]]);
+    else return;
+    if (on) sql = sqlite3_mprintf("INSERT OR IGNORE INTO MY_LOVE (" LIST_COLS ",NAME_CODE,TITLE_CODE,ALBUM_CODE,ARTIST_CODE,GENRE_CODE,ADD_TIME) "
+                                  "SELECT " LIST_COLS ",NAME_CODE,TITLE_CODE,ALBUM_CODE,ARTIST_CODE,GENRE_CODE,strftime('%%s','now') FROM SONG "
+                                  "WHERE (PATH,IFNULL(TRACK,0))=(%s) LIMIT 1;", which);
+    else sql = sqlite3_mprintf("DELETE FROM MY_LOVE WHERE (PATH,IFNULL(TRACK,0))=(%s);", which);
+    if (sql) db_exec(sql);
+    sqlite3_free(sql);
+    sqlite3_free(which);
 }
 static void do_volume(int v) {
     int cap = atomic_load(&g_vol_cap);
@@ -821,6 +1016,7 @@ static void run_frame(const char *f) {
     char tag[5] = "";
     snprintf(tag, sizeof tag, "%.4s", f);
     int v = strlen(f) >= 12 ? (int)hex(f + 8, 4) : 0;
+    q_sync();
     if (!strcmp(tag, "0100") && strlen(f) >= 16) do_play(f);
     else if (!strcmp(tag, "0201")) do_transport(v);
     else if (!strcmp(tag, "0102")) set_mode(v);
@@ -829,6 +1025,12 @@ static void run_frame(const char *f) {
         if (g_play_state != ST_STOP) mpd_cmd(NULL, NULL, "seekcur %u.%03u", ms / 1000, ms % 1000);
     }
     else if (!strcmp(tag, "0104")) do_favourite(v);
+    else if (!strcmp(tag, "0Q00")) return;                 /* the queue changed: q_sync has it, the refresh lines it up */
+    else if (!strcmp(tag, "0Q01")) {
+        int i = q_find((int)hex(f + 8, 8));
+        ma_yield();
+        if (i >= 0) play_queued(i);
+    }
     else if (!strcmp(tag, "0202")) return;                 /* "what's playing?": the refresh after every command answers */
     else if (!strcmp(tag, "0715")) do_volume(v);
     else if (!strcmp(tag, "0711")) {
@@ -969,6 +1171,25 @@ int ipc_send_cmd(const char *frame) {
     if (rc < 0 && g_quiet_n > 0) g_quiet_fails++;
     else if (rc < 0) atomic_store(&g_send_err, 1);
     return rc;
+}
+void ipc_queue_set(const ipc_qsong_t *q, int n) {
+    ipc_qsong_t *copy = n > 0 ? malloc((size_t)n * sizeof *copy) : NULL;
+    if (n > 0 && !copy) return;
+    if (n > 0) memcpy(copy, q, (size_t)n * sizeof *copy);
+    pthread_mutex_lock(&g_mu);
+    free(g_q_new);
+    g_q_new = copy;
+    g_q_new_n = n;
+    pthread_mutex_unlock(&g_mu);
+    send_frame("0Q00000C0000");                            /* only a wake-up: the next command brings it along as well */
+}
+int ipc_queue_play(int uid) {
+    char f[20];
+    snprintf(f, sizeof f, "0Q010010%08X", (unsigned)uid);
+    return ipc_send_cmd(f);
+}
+int ipc_queue_took(void) {
+    return atomic_load(&g_took);
 }
 int ipc_send_quiet(const char *frame) {
     return send_frame(frame);
