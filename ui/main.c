@@ -3998,7 +3998,7 @@ int ui_theme_reload(const char *screen) {
     handoff_signal_reset();
     setenv("DISKOS_THEME_RELOAD", "1", 1);
     char *ua[3];
-    ua[0] = "mq_ui";
+    ua[0] = ON_DISCFW ? "discui" : "mq_ui";              /* the name discfw's updater looks for */
     ua[1] = (char *)(screen ? screen : "home");
     ua[2] = NULL;
     /* Re-exec the image that is RUNNING (the launcher's verified private copy, or whichever build fell back), never the
@@ -4339,10 +4339,10 @@ static int framebuffer_open(void) {
  * /usr/data/touch_off is the recovery override (e.g. a wedged panel). */
 static void touch_init(void) {
     if (access("/usr/data/touch_off", 0) != 0) {
-        g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, "/dev/input/event1");
+        g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, discfw_touch_dev());
         /* 2nd RAW fd on the same evdev (evdev fans events out to every open fd) - drained each loop
          * purely to detect any touch for the screen-off wake, immune to LVGL's tap-coalescing. */
-        g_touch_raw = open("/dev/input/event1", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        g_touch_raw = open(discfw_touch_dev(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (g_touch) {
             /* panel mounted 180deg, fb does reverse-copy -> invert both axes (or the stored Screen rotation's inverse) */
             fbpan_bind_touch(g_touch);
@@ -4574,6 +4574,7 @@ int main(int argc, char **argv) {
      * misses us, and its watchdog relaunches the bare name - which resolves to the STOCK UI. So a wedge
      * here now ends up in stock rather than nowhere. Re-armed again below for the init phase proper. */
     boot_watchdog_arm(45);
+    discfw_log_open();
 #ifdef DISKOS_DIAG_FBMARK
     /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
      * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta

@@ -191,6 +191,26 @@ void discfw_keys_send(void) {
     }
 }
 
+const char *discfw_touch_dev(void) {
+    static char dev[32] = "";
+    for (int i = 0; !dev[0] && i < 8; i++) {
+        char p[64], name[64] = "";
+        snprintf(p, sizeof p, "/sys/class/input/event%d/device/name", i);
+        FILE *f = fopen(p, "r");
+        if (!f) continue;
+        if (fgets(name, sizeof name, f) && !strncmp(name, "cst816t", 7)) snprintf(dev, sizeof dev, "/dev/input/event%d", i);
+        fclose(f);
+    }
+    if (!dev[0]) snprintf(dev, sizeof dev, "/dev/input/event1");   /* where it is on FiiO's kernel */
+    return dev;
+}
+void discfw_log_open(void) {
+    struct stat st;
+    if (fstat(2, &st) != 0 || !S_ISCHR(st.st_mode)) return;   /* somebody already collects them */
+    rename("/run/disco.log", "/run/disco.log.1");             /* the one before a crash */
+    if (freopen("/run/disco.log", "a", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
+}
+
 static int link_open(void) {
     const char *dir = getenv("DISC_RUN_DIR");
     struct sockaddr_un a = { .sun_family = AF_UNIX };

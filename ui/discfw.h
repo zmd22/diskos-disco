@@ -45,6 +45,8 @@ void discfw_on_volume(void (*cb)(int pct));            /* called on the link's t
 int  discfw_ota(const char *verb);                     /* "check", "install" or "cancel"; a refusal comes back as a toast */
 int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
 void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
+const char *discfw_touch_dev(void);                    /* the touchscreen's /dev/input node, found by name */
+void discfw_log_open(void);                            /* messages go to /run/disco.log instead of the serial console */
 int  discfw_field(const char *line, const char *key, char *out, int cap);       /* key=value with %XX decoding; 1 = found */
 #else
 /* Stock firmware: nothing to talk to. `if (ON_DISCFW)` keeps the callers readable and the compiler drops the branch. */
@@ -67,6 +69,11 @@ static inline void discfw_get_state(discfw_state_t *out) {
 static inline int discfw_ota(const char *verb) {
     (void)verb;
     return -1;
+}
+static inline const char *discfw_touch_dev(void) {
+    return "/dev/input/event1";
+}
+static inline void discfw_log_open(void) {
 }
 static inline int discfw_take_key(void) {
     return 0;
