@@ -5,7 +5,14 @@ static int settings_hidden(const setting_t *s) {
     const char *k = s->cfg_key ? s->cfg_key : "";
     const char *reason = display_disabled_reason(s);
     if (reason && strcmp(k, "imm_scrub_action") && strcmp(k, CTL_CFG_ROT)) return 1;
-    if (ON_DISCFW && !strcmp(k, "boot_default")) return 1;    /* there is no other interface to start */
+    if (ON_DISCFW) {                                           /* FiiO's own: there is nothing here for them to switch */
+        static const char *const FIIO[] = { "boot_default",   /* no other interface to start */
+            "audio_gain",                                      /* no player command for it */
+            "gapless",                                         /* always on */
+            "folder_jump" };                                   /* FiiO's player did it */
+        for (unsigned i = 0; i < sizeof FIIO / sizeof *FIIO; i++) if (!strcmp(k, FIIO[i])) return 1;
+        if (!strcmp(s->label, "DSD Output")) return 1;         /* no DSD */
+    }
     if (!ON_DISCFW && !strcmp(k, DISCFW_CFG_MPD_NET)) return 1;   /* FiiO's player is not MPD */
     /* discfw has aptX built in, always quietens Wi-Fi, and picks the codec for each headphone */
     if (ON_DISCFW ? !strcmp(k, "bt_codec") || !strcmp(k, "bt_aptx") || !strcmp(k, "bt_wifi_quiet") : !strcmp(k, "bt_codec_dfw")) return 1;

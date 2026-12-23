@@ -4,8 +4,8 @@
 /* Stable identity is the app's installation directory, matching Shortcuts. */
 /* app.conf may also set tagline=, about= and button= for its landing page. */
 typedef struct {
-    char id[33], name[64], exec[256], tagline[64], about[160], button[32], icon[256];
-} menu_app_t;   /* icon: a BMP (app.conf icon=, else icon.bmp), "" = none */
+    char id[33], name[64], exec[256], tagline[64], about[160], button[32], icon[256], glyph[264];
+} menu_app_t;   /* icon: a BMP (app.conf icon=, else icon.bmp), "" = none; glyph: what to draw (appicon.c) */
 void menu_apps_scan(void);
 int menu_apps_count(void);
 const menu_app_t *menu_apps_get(int index);

@@ -39,6 +39,7 @@ their own page.
 
 - [Build and test](DEV_WORKFLOW.md) · [Branch and release rules](DEVELOPMENT.md) · [Targets](../todo.md)
 - [Source map](SOURCE_MAP.md) · [UI source and build](UI.md) · [Theme contract](../themes.md)
+- [Apps](APPS.md): icon, landing screen and theming, and how to add one
 - [Settings implementation](SETTINGS_TEMPLATE.md) · [Design rules](DESIGN_SYSTEM.md)
 - [Hardware](HARDWARE.md) · [IPC commands](COMMAND_MAP.md) · [Reverse engineering](RE_CATALOGUE.md)
 - [Audiobook speed](AUDIOBOOK_SPEED.md): investigated, not planned

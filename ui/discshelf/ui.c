@@ -27,6 +27,7 @@
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <unistd.h>
+static lv_obj_t *header_more[8];   /* what else the theme's header drew (a rule, a plate, the battery): not on the home page */
 static lv_obj_t *landing, *row_pool[PAGE], *list_extent, *progress_bar, *progress_amount, *progress_percent;
 static int total_rows, window_pending, window_delivery;
 static unsigned next_generation;
@@ -737,6 +738,7 @@ static void render(void) {
     if (view == HOME) {
         lv_obj_add_flag(brand_icon, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(landing, LV_OBJ_FLAG_HIDDEN);
+        for (int i = 0; i < 8 && header_more[i]; i++) lv_obj_add_flag(header_more[i], LV_OBJ_FLAG_HIDDEN);
         for (int k = 0; k < 11; k++) if (list_curve.dot[k]) lv_obj_add_flag(list_curve.dot[k], LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(content, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(heading, LV_OBJ_FLAG_HIDDEN);
@@ -752,6 +754,7 @@ static void render(void) {
     }
     lv_obj_remove_flag(brand_icon, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(landing, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < 8 && header_more[i]; i++) lv_obj_remove_flag(header_more[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(content, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(heading, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(backbtn, LV_OBJ_FLAG_HIDDEN);
@@ -901,7 +904,8 @@ static void build(void) {
     uint32_t before = lv_obj_get_child_count(root);
     heading = ui_header_cb(root, "Disc Shelf", back_cb);
     title_width = lv_obj_get_style_width(heading, 0);
-    int hx = 140, hw = 136;
+    int hx = 140, hw = 136, more = 0;
+    memset(header_more, 0, sizeof header_more);
     if (lv_obj_get_index(heading) > (int32_t)before) {
         /* The header made its back button just before the title: one top navigation line in every
      * theme, with matched visual centres. */
@@ -910,6 +914,10 @@ static void build(void) {
         lv_obj_set_size(backbtn, 40, 40);
         lv_obj_t *back_icon = lv_obj_get_child(backbtn, 0);
         lv_obj_center(back_icon);
+        for (uint32_t i = before; i < lv_obj_get_child_count(root) && more < 8; i++) {
+            lv_obj_t *c = lv_obj_get_child(root, i);
+            if (c != heading && c != backbtn) header_more[more++] = c;
+        }
     } else {
         /* The header made its back control after the title (Zune pivot: ring + hit target). Group those in a
      * transparent box so they hide and show as one back button. The child before the title is the landing
@@ -967,10 +975,6 @@ static void build(void) {
 
 void discshelf_create(lv_obj_t *r) {
     host_root = r;
-}
-void discshelf_landing(void) {
-    applanding_icon(NULL);
-    applanding_show("Disc Shelf", "Your music, to go.", "Navidrome or SMB3.", "Open Disc Shelf", APP_BUILTIN_SHELF);
 }
 void discshelf_open(void) {
     preview_mode = 0;

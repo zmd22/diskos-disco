@@ -18,6 +18,7 @@
 #include "anim.h"
 #include "config.h"
 #include "disco.h"
+#include "fb_pan.h"
 #include "main.h"
 #include "screenmgr.h"
 #include "search.h"
@@ -261,6 +262,10 @@ static void transition_core(int from, int to, int dir)
         return;
     }
 
+    if (th_dunkel() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, 0, dir > 0 ? 130 : 100)) {
+        show_raw(to);                               /* the same slide, moved as finished pictures (fb_pan.c) */
+        return;
+    }
     /* ---- UNIFIED push/pop - one motion language for the whole UI ----------------------------
      * The top screen SLIDES horizontally over a STATIC screen beneath (a blit - the only smooth
      * motion on this GPU-less renderer; scale/zoom resamples and stutters). Leading-edge hairline
@@ -562,6 +567,7 @@ void screens_init(void)
     bt_create(s_roots[SCR_BT]);
     bt_info_create(s_roots[SCR_BT_INFO]);
     lastfm_create(s_roots[SCR_LASTFM]);
+    fbpan_glide_enable(th_dunkel());
     if (th_null()) null_init(parent);
     if (th_disco_family()) disco_init(parent);   /* the cover backdrops, the sheen and the menu picker */
 

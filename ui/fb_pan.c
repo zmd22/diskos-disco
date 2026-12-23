@@ -35,6 +35,143 @@ static uint32_t tick_cb(void) {
     return (uint32_t)(t.tv_sec*1000u + t.tv_nsec/1000000u);
 }
 
+/* ---- glides (see fb_pan.h) ---- */
+enum { G_IDLE, G_WAIT, G_RUN };                            /* WAIT: LVGL is still drawing the new screen off screen */
+static struct {
+    fbpan_t *f;
+    uint32_t *cur, *old;                                   /* upright XRGB8888: the frame LVGL has drawn / the one that was showing */
+    lv_timer_t *timer;
+    int state, kind, edge, dim, ms, w, h, waits;
+    uint32_t t0;
+    int16_t half[1080];                                    /* half the width of the round glass in each row */
+} G;
+
+static void raw_blit(fbpan_t *f, const uint32_t *px, int x1, int y1, int x2, int y2) {
+    uint8_t *base = f->map + f->visible_off;               /* the page actually on screen */
+    /* Turn the logical (upright) area into the raw frame: 180 by default (the panel's mounting), or the rotation
+     * the player has stored (controls.c, stock's Screen rotation). */
+    if (ctl_rot_get() == 0)      /* the default: the original flush loop, untouched */
+        ctl_flush_default(base, f->finfo.line_length, (int)f->vinfo.xres, (int)f->vinfo.yres, px, x1, y1, x2, y2);
+    else
+        ctl_blit(base, f->finfo.line_length, (int)f->vinfo.xres, (int)f->vinfo.yres, ctl_rot_get(), px, x1, y1, x2, y2);
+}
+/* n pixels at brightness k (256 = as they are) */
+static void row_dim(uint32_t *d, const uint32_t *s, int n, int k) {
+    if (n <= 0) return;
+    if (k >= 256) {
+        memcpy(d, s, (size_t)n * 4);
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        uint32_t p = s[i];
+        d[i] = (((p & 0xFF00FFu) * (uint32_t)k >> 8) & 0xFF00FFu) | (((p & 0xFF00u) * (uint32_t)k >> 8) & 0xFF00u);
+    }
+}
+static int glide_pos(void) {                               /* 0..256, cubic ease-out: most of the way in the first frames */
+    uint32_t t = tick_cb() - G.t0;
+    if (t >= (uint32_t)G.ms) return 256;
+    int r = 256 - (int)(t * 256u / (uint32_t)G.ms);
+    return 256 - (r * r / 256 * r) / 256;
+}
+static void glide_row(uint32_t *d, int y, int p) {
+    const int w = G.w, h = G.h;
+    const uint32_t *o = G.old + (size_t)y * w, *n = G.cur + (size_t)y * w;
+    int q = 256 - p;
+    switch (G.kind) {
+        case FBPAN_PUSH: {
+            int x = w * q >> 8;                            /* over the old screen, which stays put and darkens a little */
+            row_dim(d, o, x, 256 - (p * 36 >> 8));
+            memcpy(d + x, n, (size_t)(w - x) * 4);
+            break;
+        }
+        case FBPAN_POP: {
+            int x = w * p >> 8;
+            row_dim(d, n, x, 256 - (q * 36 >> 8));
+            memcpy(d + x, o, (size_t)(w - x) * 4);
+            break;
+        }
+        case FBPAN_SHEET_UP: {
+            int off = (h - G.edge) * q >> 8;
+            if (y >= G.edge + off) memcpy(d, n - (size_t)off * w, (size_t)w * 4);
+            else row_dim(d, o, w, 256 - ((256 - G.dim) * p >> 8));
+            break;
+        }
+    }
+}
+static void glide_end(void) {
+    G.state = G_IDLE;
+    raw_blit(G.f, G.cur, 0, 0, G.w - 1, G.h - 1);          /* the corners outside the glass too */
+    if (G.timer) lv_timer_pause(G.timer);
+}
+static void glide_tick(lv_timer_t *t) {
+    (void)t;
+    if (G.state == G_IDLE) return;
+    if (G.state == G_WAIT) {
+        if (++G.waits < 8 || tick_cb() - G.t0 < 250) return;
+        G.state = G_RUN;                                   /* nothing was redrawn after all: don't hold the picture */
+        G.t0 = tick_cb();
+    }
+    int p = glide_pos();
+    if (p >= 256) {
+        glide_end();
+        return;
+    }
+    uint32_t line[1080];
+    for (int y = 0; y < G.h; y++) {
+        int x1 = G.w / 2 - G.half[y], x2 = G.w / 2 + G.half[y] - 1;
+        glide_row(line, y, p);
+        raw_blit(G.f, line + x1, x1, y, x2, y);
+    }
+}
+void fbpan_glide_enable(int on) {
+    if (!G.f) return;
+    if (!on) {
+        if (G.state != G_IDLE) glide_end();
+        if (G.timer) lv_timer_delete(G.timer);
+        free(G.cur);
+        free(G.old);
+        G.timer = NULL;
+        G.cur = G.old = NULL;
+        return;
+    }
+    if (G.cur) return;
+    G.w = (int)G.f->vinfo.xres;
+    G.h = (int)G.f->vinfo.yres;
+    if (G.w != G.h || G.w > 1080) return;
+    G.cur = calloc((size_t)G.w * G.h, 4);
+    G.old = malloc((size_t)G.w * G.h * 4);
+    G.timer = lv_timer_create(glide_tick, 8, NULL);
+    if (!G.cur || !G.old || !G.timer) {                    /* no memory: the ordinary transitions */
+        fbpan_glide_enable(0);
+        return;
+    }
+    lv_timer_pause(G.timer);
+    int r = G.w / 2, x = r;
+    for (int y = 0; y < r; y++) {                          /* from the top row to the middle one */
+        int dy = r - y - 1;
+        for (x = r; x > 1 && x * x + dy * dy > (r + 1) * (r + 1); x--) { }
+        G.half[y] = G.half[G.h - 1 - y] = (int16_t)x;
+    }
+    lv_obj_invalidate(lv_screen_active());                 /* fills the copy */
+}
+int fbpan_glide(int kind, int edge, int dim, int ms) {
+    if (!G.cur || ms <= 0) return 0;
+    /* still waiting for the first picture: the same change goes on. Moving: that move is over, start from its end. */
+    if (G.state != G_WAIT) memcpy(G.old, G.cur, (size_t)G.w * G.h * 4);
+    if (edge < 0) edge = 0;
+    if (edge > G.h) edge = G.h;
+    G.kind = kind;
+    G.edge = edge;
+    G.dim = dim;
+    G.ms = ms;
+    G.state = G_WAIT;
+    G.waits = 0;
+    G.t0 = tick_cb();
+    lv_timer_resume(G.timer);
+    lv_timer_ready(lv_display_get_refr_timer(lv_display_get_default()));         /* draw it now, not at the next period */
+    return 1;
+}
+
 /* PARTIAL mode: LVGL hands us only the dirty rectangle(s); we rotate-copy each
  * one into the single persistent visible page (page 0, panned once at init). Cost is
  * proportional to the dirty area, not the whole 360x360 frame - a 1Hz time/arc update
@@ -42,15 +179,17 @@ static uint32_t tick_cb(void) {
  * (full-screen) updates, but those are rare (screen changes) and already flash. */
 static void fbpan_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
     fbpan_t *f = lv_display_get_driver_data(disp);
-    uint8_t *base = f->map + f->visible_off;         /* the page actually on screen */
-    /* Turn the logical (upright) area into the raw frame: 180 by default (the panel's mounting), or the rotation
-     * the player has stored (controls.c, stock's Screen rotation). */
-    if (ctl_rot_get() == 0)      /* the default: the original flush loop, untouched */
-        ctl_flush_default(base, f->finfo.line_length, (int)f->vinfo.xres, (int)f->vinfo.yres,
-                          (const uint32_t *)px_map, area->x1, area->y1, area->x2, area->y2);
-    else
-        ctl_blit(base, f->finfo.line_length, (int)f->vinfo.xres, (int)f->vinfo.yres, ctl_rot_get(),
-                 (const uint32_t *)px_map, area->x1, area->y1, area->x2, area->y2);
+    if (G.cur) {
+        const uint32_t *src = (const uint32_t *)px_map;
+        int n = area->x2 - area->x1 + 1;
+        for (int y = area->y1; y <= area->y2; y++, src += n) memcpy(G.cur + (size_t)y * G.w + area->x1, src, (size_t)n * 4);
+    }
+    if (G.state == G_IDLE) raw_blit(f, (const uint32_t *)px_map, area->x1, area->y1, area->x2, area->y2);
+    else if (G.state == G_WAIT && lv_display_flush_is_last(disp)) {              /* the new screen is complete: move */
+        G.state = G_RUN;
+        G.t0 = tick_cb();
+        lv_timer_ready(G.timer);
+    }
 #ifdef DISKOS_PROFILE
     prof_flush((area->x2 - area->x1 + 1) * (area->y2 - area->y1 + 1));
 #endif
@@ -154,6 +293,7 @@ lv_display_t *fbpan_create(const char *dev) {
     }
 
     lv_tick_set_cb(tick_cb);
+    G.f = f;
     lv_display_t *disp = lv_display_create(f->vinfo.xres, f->vinfo.yres);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
     lv_display_set_driver_data(disp, f);

@@ -152,8 +152,6 @@ static const char *display_disabled_reason(const setting_t *s) {
     if (!strcmp(k, "saver_style") && (th_braun() || th_disco_family() || th_null())) return "This theme has its own screensaver design.";
     if ((!strcmp(k, "np_style") || !strcmp(k, "disc_colour")) && (th_disco_family() || th_null())) return "This theme uses its own Music and startup design.";
     if (th_dunkel()) {
-        if (s->apply == apply_shortcuts)
-            return "Dunkel has no Shortcuts panel: swipe up on Music for the menu, or in from the right edge for Next up.";
         if (!strcmp(k, "disco_sheen")) return "Dunkel draws no borders.";
         if (!strcmp(k, "disco_side_pick")) return "Dunkel keeps its menu at the bottom and Next up at the right edge.";
         if (!strcmp(k, "disco_qs_style")) return "Dunkel uses its own Quick settings layout.";

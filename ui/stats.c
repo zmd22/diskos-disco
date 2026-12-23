@@ -1306,8 +1306,4 @@ void stats_open(void) {
     rebuild();
     screen_show(SCR_STATS);
 }
-void stats_landing(void) {
-    applanding_show("Listening Stats", "Your music, in numbers.",
-                    "See what moves you.", "Show me", APP_BUILTIN_STATS);
-}
 #endif /* STATS_RECORDER_ONLY */
