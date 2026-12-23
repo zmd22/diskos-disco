@@ -301,6 +301,9 @@ static void apply_bt_codec_dfw(int v) {
     (void)v;
     bt_dfw_codec_changed();
 }
+static void apply_mpd_net(int v) {
+    if (ON_DISCFW) discfw_mpd_net(v);
+}
 static void apply_grp_zune(int v);
 static void apply_zune_main(int v) {
     (void)v;
@@ -1396,6 +1399,8 @@ static const setting_t TABLE[] = {
       "A QR code that pairs Music Assistant without a code. Anyone with it can pair, so keep it private.", NULL },
     { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
       "Remove every pairing. Each Music Assistant has to pair again.", NULL },
+    { "Connectivity",  "MPD Remote Control", ST_TOGGLE, DISCFW_CFG_MPD_NET, 0, 1, 1, NULL, 0, NULL, apply_mpd_net, 0,
+      "Let MPD apps control playback, port 6600. No password: anyone on your network can. Changing this pauses the music.", NULL },
     { "Connectivity",  "Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_settings, 0,
       ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
       "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL },

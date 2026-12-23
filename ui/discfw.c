@@ -46,6 +46,7 @@ static int g_fd = -1;
 static discfw_state_t g_st = { .volume_pct = -1, .mode = "player" };
 static discfw_bt_t g_bt = { .enabled = -1, .battery = -1 }, g_btl;   /* what is known; the list being received */
 static int g_bt_result;
+static _Atomic int g_mpd_net;                              /* MPD Remote Control, for the link thread */
 static char g_toast[160];
 static int g_keys[8], g_key_n;
 static time_t g_ota_asked;
@@ -325,6 +326,7 @@ static void *link_thread(void *arg) {
         pthread_mutex_unlock(&g_mu);
         for (unsigned i = 0; i < sizeof OWNED / sizeof *OWNED; i++) discfw_send("%s", OWNED[i]);
         discfw_keys_send();
+        discfw_set("net.mpd", g_mpd_net);                  /* discfw has it on; only a change restarts MPD */
         discfw_send("hello ui");
         discfw_send("bt list");
         size_t n = 0;
@@ -351,6 +353,10 @@ static void *link_thread(void *arg) {
         sleep(1);
     }
     return NULL;
+}
+void discfw_mpd_net(int on) {
+    g_mpd_net = on != 0;
+    discfw_set("net.mpd", g_mpd_net);
 }
 void discfw_start(void) {
     pthread_t t;

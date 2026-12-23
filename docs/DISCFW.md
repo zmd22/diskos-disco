@@ -18,6 +18,7 @@ get and how it sounds, finding Music Assistant without typing its address, the P
   Bluetooth Codec), and Disco shows it. Headphones paired under FiiO's firmware have to be paired once more.
 - Music Assistant (Sendspin) works as a receiver, as before. discfw does not take over the Wi-Fi password: set up Wi-Fi first.
 - Updates come over Wi-Fi (below).
+- MPD's network port is closed. Settings > Connectivity > MPD Remote Control opens it for MPD apps, without a password.
 
 ## Install
 

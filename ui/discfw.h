@@ -53,6 +53,8 @@ enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
     "ADD_TIME INT8, SAMPLE_RATE INT, BIT_PER_SAMPLE INT, CHANNELS INT, BIT_RATE INT, SONG_MIMETYPE TEXT, SONG_PRODUCTION_YEAR TEXT," \
     "IS_SELECT INT, ALBUM_ARTIST TEXT, ALBUM_ARTIST_CODE INT, IS_M3U INT DEFAULT 0, M3U_PATH TEXT DEFAULT ''"
 
+#define DISCFW_CFG_MPD_NET "mpd_net"                   /* Settings > Connectivity > MPD Remote Control */
+
 #ifdef DISKOS_DISCFW
 void discfw_databases(void);                           /* creates Disco's library and settings databases on a new system */
 void discfw_start(void);                               /* connects in the background and stays connected */
@@ -66,6 +68,7 @@ int  discfw_take_key(void);                            /* a transport button: DI
 void discfw_bt_get(discfw_bt_t *out);
 int  discfw_bt_take_result(void);                      /* how the last request ended: DISCFW_BT_*, 0 = nothing new */
 void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
+void discfw_mpd_net(int on);                           /* open or close MPD's network port (it has no password) */
 const char *discfw_touch_dev(void);                    /* the touchscreen's /dev/input node, found by name */
 void discfw_log_open(void);                            /* messages go to /run/disco.log instead of the serial console */
 int  discfw_field(const char *line, const char *key, char *out, int cap);       /* key=value with %XX decoding; 1 = found */
@@ -74,6 +77,9 @@ int  discfw_field(const char *line, const char *key, char *out, int cap);       
 static inline void discfw_databases(void) {
 }
 static inline void discfw_start(void) {
+}
+static inline void discfw_mpd_net(int on) {
+    (void)on;
 }
 static inline int discfw_send(const char *fmt, ...) {
     (void)fmt;
