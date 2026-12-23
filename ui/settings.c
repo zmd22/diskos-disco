@@ -15,6 +15,7 @@
 #include "orbit.h"
 #include "theme_kit.h"
 #include "config.h"
+#include "discfw.h"
 #include "anim.h"
 #include "musicdb.h"
 #include "fwcaps.h"
@@ -433,6 +434,7 @@ static size_t tz_read(const char *path, unsigned char *buf, size_t cap) {   /* 0
  * zone goes back - a relaunch would otherwise read the old local time as the new zone's and shift the clock by the
  * zones' difference (device-verified 2026-09-26: +10 h going Sydney -> UTC without it). */
 static int tz_install(const char *zone) {
+    if (ON_DISCFW) return discfw_send("set time.zone %s", zone);   /* discfw keeps the clock in UTC and saves it itself */
     static unsigned char nbuf[65536], obuf[65536];
     char src[160];
     snprintf(src, sizeof src, "/usr/share/zoneinfo/%s", zone);
@@ -821,6 +823,11 @@ static void restart_tick(lv_timer_t *t) {
             return;
         }
         stop_child(&g_rst_clock);   /* the RTC save had the whole wait; a still-running one is stuck */
+        if (ON_DISCFW && discfw_send("reboot") == 0) {      /* discfw saves the player state and unmounts first */
+            lv_timer_delete(g_rst_timer);
+            g_rst_timer = NULL;
+            return;
+        }
         reboot(RB_AUTOBOOT);        /* direct syscall: no shell, no PATH, no binary on disk */
         char d[48];
         snprintf(d, sizeof d, "reboot() refused, errno %d", errno);   /* read right after the call */
@@ -847,7 +854,7 @@ static void boot_confirm_go(void) {
     art_kill_all();
     /* Save the (NTP-corrected) clock to the RTC alongside - the periodic save runs only every 5 min and the stock
      * player saves the RTC only on ITS power-off path. Best effort, its own process group, never waited on. */
-    g_rst_clock = spawn_detached("hwclock -w 2>/dev/null");
+    g_rst_clock = ON_DISCFW ? 0 : spawn_detached("hwclock -w 2>/dev/null");
     if (g_rst_clock < 0) g_rst_clock = 0;
     g_rst_phase = 0;
     g_rst_t0 = lv_tick_get();
@@ -946,6 +953,7 @@ void ui_backlight(int v) {
 static void apply_brightness(int v) {
     if (v < 1) v = 1;
     ui_backlight(v);
+    discfw_set("ui.brightness", v);                        /* the level discfw lights the screen with after the power button */
 }
 void settings_apply_startup(void) {
     apply_brightness(ui_effective_brightness());
@@ -1358,9 +1366,9 @@ static const setting_t TABLE[] = {
     { "Connectivity",  "Wi-Fi",       ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_wifi, 0,
       "Scan for and connect to Wi-Fi networks.", NULL },
     { "Connectivity",  "MA Sendspin", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
-      "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
+      ON_DISCFW ? "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi." : "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
     { "MA Sendspin", "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
-      "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
+      ON_DISCFW ? "On: connect to Music Assistant and wait for audio. Playing a song on the Disc pauses it." : "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
     { "MA Sendspin", "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
       "Auto finds Music Assistant locally. Or type its address; default port 8927. Clear to restore Auto.", NULL },
     { "MA Sendspin", "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,

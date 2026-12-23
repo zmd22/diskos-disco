@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Music Assistant (Sendspin) - the Disc as a Music Assistant player.
  * The sendspin-disc helper talks to Music Assistant and hands the audio to the Disc's own AirPlay receiver (mq_player
- * owns the audio hardware). This file is the UI side: the on/off switch, the screen that shows the connection while
+ * owns the audio hardware), or on discfw plays it itself while MPD is paused. This file is the UI side: the on/off switch, the screen that shows the connection while
  * nothing plays (SCR_MA), and Settings > Network > Music Assistant. While music plays, Music shows it like any song.
  * Status from the helper: /tmp/ma/status, "key=value" lines (state=off|connecting|waiting|ready|playing|error, server=, msg=,
  * paired=, pair=digits:<code>|qr:<token> while a pairing code is shown, pair_note=). Sendspin 1.0 pairing: the code is
@@ -17,12 +17,14 @@
 #include "theme_kit.h"
 #include "ipc.h"
 #include "sendspin_crypto.h"
+#include "discfw.h"
 #include "textutil.h"
 #include "anim.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <spawn.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -34,6 +36,7 @@ static char g_server_seen[64];                             /* the server the hel
 static char g_msg[96];
 static int g_test = -1;                                    /* host renders force a state */
 static char g_pair_show[160], g_pair_note[96];             /* the pairing code / token on screen; a short note */
+static _Atomic int g_local = ON_DISCFW;                    /* discfw: Music shows the Disc's own song, not Music Assistant's */
 static int g_paired;                                       /* the connection runs on a pairing */
 static void pair_overlay_sync(void);
 
@@ -113,7 +116,7 @@ static void helper_start(void) {
     snprintf(delay, sizeof delay, "%d", cfg_get_int("ma_delay_ms", 0));
     snprintf(unp, sizeof unp, "%d", cfg_get_int("ma_unpaired", 1) ? 1 : 0);
     /* id: unused since Sendspin 1.0 (the client_id is the Disc's key, made by the helper); 2000 / 5000: AirPlay latency, port */
-    char *argv[] = { "ma-sendspin", "--sendspin", srv, name, id, delay, "2000", "5000", unp, NULL };
+    char *argv[] = { "ma-sendspin", "--sendspin", srv, name, id, delay, ON_DISCFW ? "500" : "2000", "5000", unp, NULL };
     pid_t pid = 0;
     /* the running binary itself: the OTA launcher runs mq_ui from a private in-RAM copy, so its path ("/memfd:...
      * (deleted)") can't be opened by name - /proc/self/exe can (in the spawned child it is still this binary) */
@@ -195,6 +198,7 @@ static void helper_watch(void) {                            /* reap / restart; c
         g_restart_at = 0;
         helper_start();
     }
+    if (ON_DISCFW) return;                                   /* no AirPlay there: the helper plays by itself */
     static int tries;                                        /* AirPlay must be on for the audio (boot, after a player restart): */
     if (ui_get_source_mode() == 5) tries = 0;                 /* three quiet tries 10 s apart, not a toast every 10 s forever */
     else if (!g_leaving && tries < 3) {
@@ -269,7 +273,8 @@ static void status_read(void) {
         if (note[0]) ui_toast(note);
     }
     /* the track goes to Music while the helper is connected and knows one */
-    if (have && g_mt[0] && (g_state == MA_READY || g_state == MA_PLAYING))
+    if (g_state == MA_PLAYING) atomic_store(&g_local, 0);
+    if (have && g_mt[0] && (g_state == MA_READY || g_state == MA_PLAYING) && !atomic_load(&g_local))
         ipc_set_external(g_mt, g_martist, g_malbum, g_track, g_dur, g_prog, g_prog_at, g_state == MA_PLAYING ? g_speed : 0);
     else ipc_clear_external();
 }
@@ -278,13 +283,13 @@ void ma_set_on(int on) {
     if (on && !wifi_radio_live()) ui_toast("Wi-Fi is off - turn it on for Sendspin");   /* it waits, and connects once Wi-Fi is up */
     if (on) {
         helper_kill_stale();
-        if (ui_get_source_mode() != 5) ui_set_source_mode(5);
+        if (!ON_DISCFW && ui_get_source_mode() != 5) ui_set_source_mode(5);
         if (g_dying > 0) g_restart_at = lv_tick_get() + 300;
         else helper_start();
     }   /* AirPlay carries the audio into mq_player */
     else {
         helper_stop();
-        if (ui_get_source_mode() == 5) {
+        if (!ON_DISCFW && ui_get_source_mode() == 5) {
             g_leaving = 1;
             ui_set_source_mode(0);
             g_leaving = 0;
@@ -301,7 +306,17 @@ void ma_mode_leaving(void) {
 }
 /* Music's buttons drive Music Assistant while it's connected */
 int ma_controls(void) {
-    return ma_is_on() && g_pid > 0 && (g_state == MA_READY || g_state == MA_PLAYING);
+    return ma_is_on() && g_pid > 0 && (g_state == MA_READY || g_state == MA_PLAYING) && !atomic_load(&g_local);
+}
+/* Called by the player's thread. Music then shows the local song until Music Assistant plays again. */
+void ma_yield(void) {
+    if (!ON_DISCFW) return;
+    if (access("/tmp/ma/dac", F_OK) == 0) {
+        ma_send("release");
+        for (int i = 0; i < 50 && access("/tmp/ma/dac", F_OK) == 0; i++) usleep(20000);
+    }
+    atomic_store(&g_local, 1);
+    ipc_clear_external();
 }
 void ma_send(const char *cmd) {
     int fd = open("/tmp/ma/cmd", O_WRONLY | O_NONBLOCK);

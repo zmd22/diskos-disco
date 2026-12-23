@@ -1,0 +1,295 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
+#include "discfw.h"
+#ifdef DISKOS_DISCFW
+#include "screens.h"
+#include "sqlite3.h"
+#include <errno.h>
+#include <poll.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#ifndef DISCFW_DATA                /* the tests use their own folder */
+#define DISCFW_DATA  "/usr/data"
+#endif
+#define SONG_DB      DISCFW_DATA "/fiio/db/song.db"
+#define SYSCONFIG_DB DISCFW_DATA "/fiio/db/sysconfig.db"
+
+/* Disco times the screen, locks it and powers off by itself, and orders the queue, so the matching discfw functions
+ * are turned off. The rest of discfw's settings stay as the user has them. */
+static const char *const OWNED[] = {
+    "set lock.enabled 0",
+    "set lib.scan manual",                                    /* MPD's own library isn't used, so don't read every file for it */
+    "set play.order noloop",
+    /* the Play button comes to Disco as an event, which knows about its queue, audiobooks and Sendspin */
+    "set keys.play.short.on none", "set keys.play.short.off none", "set keys.play.double.on none", "set keys.play.double.off none",
+    "set keys.play.long.on none", "set keys.play.long.off none",
+    "set play.through_folders 0",
+    "set play.crossfade 0",
+    "set power.saver.dim_s 0", "set power.saver.off_s 0", "set power.saver.idle_off_min 0", "set power.saver.wifi_idle_min 0",
+    "set power.balanced.dim_s 0", "set power.balanced.off_s 0", "set power.balanced.idle_off_min 0", "set power.balanced.wifi_idle_min 0",
+    "set power.performance.dim_s 0", "set power.performance.off_s 0",
+    "set power.custom.dim_s 0", "set power.custom.off_s 0", "set power.custom.idle_off_min 0", "set power.custom.wifi_idle_min 0",
+};
+
+static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
+static int g_fd = -1;
+static discfw_state_t g_st = { .volume_pct = -1, .mode = "player" };
+static char g_toast[160];
+static int g_keys[8], g_key_n;
+static void (*g_vol_cb)(int);
+
+int discfw_field(const char *line, const char *key, char *out, int cap) {
+    size_t kl = strlen(key);
+    out[0] = 0;
+    for (const char *p = strchr(line, ' '); p; p = strchr(p, ' ')) {
+        while (*p == ' ') p++;
+        if (strncmp(p, key, kl) || p[kl] != '=') continue;
+        int n = 0;
+        for (p += kl + 1; *p && *p != ' ' && n < cap - 1; p++) {
+            unsigned v;
+            if (*p == '%' && sscanf(p + 1, "%2x", &v) == 1) {
+                out[n++] = (char)v;
+                p += 2;
+            } else out[n++] = *p;
+        }
+        out[n] = 0;
+        return 1;
+    }
+    return 0;
+}
+
+static int write_line(const char *line) {                  /* caller holds g_mu */
+    size_t len = strlen(line);
+    if (g_fd < 0) return -1;
+    if (send(g_fd, line, len, MSG_NOSIGNAL) == (ssize_t)len) return 0;
+    shutdown(g_fd, SHUT_RDWR);                             /* the reader sees the end and reconnects */
+    return -1;
+}
+int discfw_send(const char *fmt, ...) {
+    char line[2048];                                       /* the longest: an equalizer curve */
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(line, sizeof line - 1, fmt, ap);
+    va_end(ap);
+    if (n < 0 || n >= (int)sizeof line - 1) return -1;
+    strcpy(line + n, "\n");
+    pthread_mutex_lock(&g_mu);
+    int rc = write_line(line);
+    pthread_mutex_unlock(&g_mu);
+    return rc;
+}
+int discfw_set(const char *key, int value) {
+    return discfw_send("set %s %d", key, value);
+}
+void discfw_get_state(discfw_state_t *out) {
+    pthread_mutex_lock(&g_mu);
+    *out = g_st;
+    pthread_mutex_unlock(&g_mu);
+}
+int discfw_take_toast(char *out, int cap) {
+    pthread_mutex_lock(&g_mu);
+    int have = g_toast[0] != 0;
+    snprintf(out, (size_t)cap, "%s", g_toast);
+    g_toast[0] = 0;
+    pthread_mutex_unlock(&g_mu);
+    return have;
+}
+int discfw_take_key(void) {
+    pthread_mutex_lock(&g_mu);
+    int k = g_key_n ? g_keys[0] : 0;
+    if (k) memmove(g_keys, g_keys + 1, (size_t)--g_key_n * sizeof *g_keys);
+    pthread_mutex_unlock(&g_mu);
+    return k;
+}
+void discfw_on_volume(void (*cb)(int pct)) {
+    g_vol_cb = cb;
+}
+
+static void on_line(const char *line) {
+    char tag[16] = "", v[160];
+    sscanf(line, "%15s", tag);
+    if (!strcmp(tag, "!ping")) {
+        discfw_field(line, "n", v, sizeof v);
+        discfw_send("pong %s", v);
+        return;
+    }
+    int is_state = !strcmp(tag, "!state"), is_vol = !strcmp(tag, "!vol");
+    if ((is_state && discfw_field(line, "screen", v, sizeof v) && strcmp(v, "off")) ||
+        (!strcmp(tag, "!screen") && discfw_field(line, "state", v, sizeof v) && strcmp(v, "off")))
+        discfw_send("drawn");                              /* discsys holds the backlight back until the picture is ready */
+    int vol = -1, key = 0;
+    if (!strcmp(tag, "!key") && discfw_field(line, "action", v, sizeof v) && !strcmp(v, "none")) {   /* one that discsys leaves to us */
+        char press[8];
+        discfw_field(line, "press", press, sizeof press);
+        discfw_field(line, "key", v, sizeof v);
+        if (!strcmp(v, "play")) key = !strcmp(press, "short") ? DISCFW_KEY_PLAY : !strcmp(press, "double") ? DISCFW_KEY_NEXT : DISCFW_KEY_PREV;
+        else key = !strcmp(v, "volup") ? DISCFW_KEY_NEXT : !strcmp(v, "voldown") ? DISCFW_KEY_PREV : 0;
+    }
+    pthread_mutex_lock(&g_mu);
+    if (key && g_key_n < (int)(sizeof g_keys / sizeof *g_keys)) g_keys[g_key_n++] = key;
+    if (is_state || is_vol) {
+        if (discfw_field(line, is_vol ? "pct" : "vol", v, sizeof v)) vol = g_st.volume_pct = atoi(v);
+        if (discfw_field(line, "out", v, sizeof v)) snprintf(g_st.out, sizeof g_st.out, "%.7s", v);
+    }
+    if (is_state && discfw_field(line, "mode", v, sizeof v)) snprintf(g_st.mode, sizeof g_st.mode, "%.15s", v);
+    if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
+    if (!strcmp(tag, "!toast")) discfw_field(line, "text", g_toast, sizeof g_toast);
+    if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) fprintf(stderr, "discsys: %s\n", v);
+    pthread_mutex_unlock(&g_mu);
+    if (vol >= 0 && g_vol_cb) g_vol_cb(vol);
+    ui_loop_wake();
+}
+
+void discfw_keys_send(void) {
+    static const char *const PRESS[3] = { "short", "double", "long" };
+    int act[3] = { 1, 1, 1 };                              /* 1 volume, 0 track, as FiiO stores it */
+    sqlite3 *c = NULL;
+    sqlite3_stmt *st = NULL;
+    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && sqlite3_busy_timeout(c, 1000) == SQLITE_OK &&
+        sqlite3_prepare_v2(c, "SELECT KEY_SINGLE_CLICK_SLE,KEY_DOUBLE_CLICK_SLE,KEY_LONG_PRESS_SLE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK &&
+        sqlite3_step(st) == SQLITE_ROW)
+        for (int i = 0; i < 3; i++) act[i] = sqlite3_column_int(st, i);
+    sqlite3_finalize(st);
+    sqlite3_close(c);
+    for (int i = 0; i < 3; i++) for (int off = 0; off < 2; off++) {
+        discfw_send("set keys.volup.%s.%s %s", PRESS[i], off ? "off" : "on", act[i] == 1 ? "vol_up" : "none");
+        discfw_send("set keys.voldown.%s.%s %s", PRESS[i], off ? "off" : "on", act[i] == 1 ? "vol_down" : "none");
+    }
+}
+
+static int link_open(void) {
+    const char *dir = getenv("DISC_RUN_DIR");
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s/discsys.sock", dir ? dir : "/run");
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0 && connect(fd, (struct sockaddr *)&a, sizeof a) != 0) {
+        close(fd);
+        fd = -1;
+    }
+    return fd;
+}
+static void *link_thread(void *arg) {
+    (void)arg;
+    char buf[8192];
+    for (;;) {
+        int fd = link_open();
+        if (fd < 0) {
+            sleep(1);
+            continue;
+        }
+        pthread_mutex_lock(&g_mu);
+        g_fd = fd;
+        pthread_mutex_unlock(&g_mu);
+        for (unsigned i = 0; i < sizeof OWNED / sizeof *OWNED; i++) discfw_send("%s", OWNED[i]);
+        discfw_keys_send();
+        discfw_send("hello ui");
+        size_t n = 0;
+        ssize_t r;
+        while ((r = read(fd, buf + n, sizeof buf - 1 - n)) > 0 || (r < 0 && errno == EINTR)) {
+            if (r < 0) continue;
+            n += (size_t)r;
+            buf[n] = 0;
+            char *s = buf, *e;
+            while ((e = strchr(s, '\n'))) {
+                *e = 0;
+                on_line(s);
+                s = e + 1;
+            }
+            n = strlen(s);
+            memmove(buf, s, n + 1);
+            if (n == sizeof buf - 1) n = 0;                /* a line longer than the buffer: not one of ours */
+        }
+        pthread_mutex_lock(&g_mu);
+        g_fd = -1;
+        pthread_mutex_unlock(&g_mu);
+        close(fd);
+        fprintf(stderr, "discsys: connection lost, reconnecting\n");
+        sleep(1);
+    }
+    return NULL;
+}
+void discfw_start(void) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, link_thread, NULL) == 0) pthread_detach(t);
+    else fprintf(stderr, "discsys: couldn't start the link\n");
+}
+
+static void db_run(sqlite3 *c, const char *sql) {
+    char *e = NULL;
+    if (sqlite3_exec(c, sql, NULL, NULL, &e) != SQLITE_OK) fprintf(stderr, "databases: %s\n", e ? e : "failed");
+    sqlite3_free(e);
+}
+/* The ten built-in equalizer presets. On stock FiiO's player puts its own in this table, and a library that came from
+ * stock keeps those; these are Disco's, in the same format, for a system that never had it. */
+static void presets_seed(sqlite3 *c) {
+    static const struct {
+        const char *name;
+        signed char db[10];                                /* 32 Hz to 16 kHz */
+    } P[] = {
+        { "Jazz", { 3, 2, 1, 2, -1, -1, 0, 1, 2, 3 } },          { "Rock", { 4, 3, 2, 0, -1, -1, 1, 2, 3, 4 } },
+        { "R&B", { 3, 5, 4, 1, -2, -1, 1, 2, 2, 2 } },           { "Hip-Hop", { 5, 4, 2, 2, -1, -1, 1, 0, 1, 2 } },
+        { "Pop", { -1, 0, 1, 2, 3, 3, 2, 1, 0, -1 } },           { "Dance", { 5, 4, 2, 0, 0, -1, 0, 2, 3, 3 } },
+        { "Classical", { 3, 2, 1, 0, 0, 0, -1, 0, 2, 3 } },      { "Retro", { -3, -1, 1, 2, 3, 3, 2, 0, -2, -4 } },
+        { "Sibilance 1", { 0, 0, 0, 0, 0, 0, 0, -1, -3, -1 } },  { "Sibilance 2", { 0, 0, 0, 0, 0, 0, 0, -2, -6, -2 } },
+    };
+    static const int HZ[10] = { 32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
+    for (int p = 0; p < 10; p++) {
+        char js[1200], *sql;
+        int n = 0;
+        for (int b = 0; b < 10; b++)
+            n += snprintf(js + n, sizeof js - (size_t)n, "%s{\"filterType\":0,\"frequency\":%d,\"gain\":\"%d.0\",\"position\":%d,\"qValue\":\"0.7\"}",
+                          b ? "," : "[", HZ[b], P[p].db[b], b);
+        sql = sqlite3_mprintf("INSERT INTO PEQ (STYLE_NAME,MASTER_GAIN,PARAMS_JSON,STYLE_PRESET) SELECT %Q,0,'%q]',%d "
+                              "WHERE NOT EXISTS(SELECT 1 FROM PEQ WHERE STYLE_PRESET=%d);", P[p].name, js, p + 1, p + 1);
+        if (sql) db_run(c, sql);
+        sqlite3_free(sql);
+    }
+}
+/* On stock, FiiO's player creates these on first boot; here nobody else does. */
+void discfw_databases(void) {
+    mkdir(DISCFW_DATA "/fiio", 0755);
+    mkdir(DISCFW_DATA "/fiio/db", 0755);
+    sqlite3 *c = NULL;
+    if (sqlite3_open(SONG_DB, &c) == SQLITE_OK) {
+        sqlite3_busy_timeout(c, 8000);
+        db_run(c, "CREATE TABLE IF NOT EXISTS SONG (ID INTEGER PRIMARY KEY AUTOINCREMENT, " DISCFW_SONG_COLS ", ACCENT INTEGER DEFAULT 0);"
+                "CREATE TABLE IF NOT EXISTS MY_LOVE (ID INTEGER PRIMARY KEY AUTOINCREMENT, " DISCFW_SONG_COLS ", UNIQUE(PATH,TRACK));"
+                "CREATE TABLE IF NOT EXISTS CUSTOM_PLAYLIST_INDEX (LIST_ID INTEGER PRIMARY KEY, LIST_NAME TEXT, M3U_PATH TEXT);"
+                /* the unique key starts with PATH so that a playlist read by PLAYLIST_ID comes back in the order added */
+                "CREATE TABLE IF NOT EXISTS CUSTOM_PLAYLIST (ID INTEGER PRIMARY KEY AUTOINCREMENT, PLAYLIST_ID INTEGER, " DISCFW_SONG_COLS
+                ", UNIQUE(PATH,TRACK,PLAYLIST_ID));"
+                "CREATE INDEX IF NOT EXISTS DISCO_PLAYLIST_ID ON CUSTOM_PLAYLIST(PLAYLIST_ID);"
+                "CREATE TABLE IF NOT EXISTS PLAYLIST_INFO (ID INTEGER PRIMARY KEY AUTOINCREMENT, NAME TEXT, ADD_TIME INT8);"
+                "CREATE TABLE IF NOT EXISTS PEQ (ID INTEGER PRIMARY KEY AUTOINCREMENT, STYLE_NAME TEXT, MASTER_GAIN REAL, PARAMS_JSON TEXT, STYLE_PRESET INT);"
+                "CREATE TABLE IF NOT EXISTS LIST_SONG_0 (ID INTEGER PRIMARY KEY, " DISCFW_SONG_COLS ");"
+                "CREATE TABLE IF NOT EXISTS LIST_SONG_3 (ID INTEGER PRIMARY KEY, POS_ID INT);");
+        presets_seed(c);
+    }
+    sqlite3_close(c);
+    c = NULL;
+    if (sqlite3_open(SYSCONFIG_DB, &c) == SQLITE_OK) {
+        sqlite3_busy_timeout(c, 3000);
+        db_run(c, "CREATE TABLE IF NOT EXISTS SYSCONFIG (ID INTEGER PRIMARY KEY, WORK_MODE INT DEFAULT 0, PLAY_MODE INT DEFAULT 0,"
+                        "ARTIST_CLASS_TYPE INT DEFAULT 0, FOLDER_JUMP INT DEFAULT 0, LANGUAGE INT DEFAULT 0, AUTO_TIME INT DEFAULT 1,"
+                        "POWER_SAVE INT DEFAULT 0, CHARGE_PROTECT INT DEFAULT 0,"
+                        "SCREEN_ROT INT DEFAULT 0, KEY_SINGLE_CLICK_SLE INT DEFAULT 1, KEY_DOUBLE_CLICK_SLE INT DEFAULT 1, KEY_LONG_PRESS_SLE INT DEFAULT 1);"
+                        "INSERT OR IGNORE INTO SYSCONFIG (ID) VALUES (1);");
+        static const char *const NEWER[] = { "SCREEN_ROT INT DEFAULT 0", "KEY_SINGLE_CLICK_SLE INT DEFAULT 1", "KEY_DOUBLE_CLICK_SLE INT DEFAULT 1",
+                                             "KEY_LONG_PRESS_SLE INT DEFAULT 1" };
+        for (int i = 0; i < 4; i++) {                      /* a table from FiiO's older firmware; fails where they exist */
+            char sql[96];
+            snprintf(sql, sizeof sql, "ALTER TABLE SYSCONFIG ADD COLUMN %s;", NEWER[i]);
+            sqlite3_exec(c, sql, NULL, NULL, NULL);
+        }
+    }
+    sqlite3_close(c);
+}
+#endif

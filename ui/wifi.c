@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include "theme_kit.h"
+#include "discfw.h"
 #include "config.h"
 #include "fwcaps.h"
 #include "ipc.h"
@@ -309,11 +310,24 @@ static int wifi_sanitize_savenets(void) {
     return 1;
 }
 
+static void radio_up(void) {
+    if (ON_DISCFW) discfw_set("wifi.enabled", 1);          /* discfw starts wpa_supplicant and the DHCP client itself */
+    else system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+}
+static void radio_down(void) {
+    if (ON_DISCFW) discfw_set("wifi.enabled", 0);
+    else system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+}
+
 /* Seed diskOS's own Wi-Fi on/off intent from stock SYSCONFIG.WIFI_STATUS the first time
  * only; thereafter diskOS owns "wifi_on" (the toggle persists every change), so the
  * keepalive can distinguish "supplicant died" from "user turned Wi-Fi off". */
 void wifi_init_intent(void) {
     if (cfg_get_int("wifi_on", -1) >= 0) return;           /* already owned */
+    if (ON_DISCFW) {                                       /* first start on discfw: as discfw has it */
+        cfg_set_int("wifi_on", access("/usr/data/discfw/wifi/enabled", F_OK) == 0);
+        return;
+    }
     char buf[32];
     run_cap("sqlite3 /usr/data/fiio/db/sysconfig.db \"SELECT WIFI_STATUS FROM SYSCONFIG WHERE ID=1\" 2>/dev/null",
             buf, sizeof buf);
@@ -485,10 +499,10 @@ void wifi_supervise(void) {
         if (!g_wifi_last_start || lv_tick_elaps(g_wifi_last_start) > 30000) {  /* 30s backoff */
             g_wifi_last_start = lv_tick_get();
             g_sanitize_pending = 1;         /* sanitize once this new instance is up */
-            system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+            radio_up();
         }
     } else if (up && !want) {                 /* should be off but a late wifi_up won -> enforce off */
-        system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+        radio_down();
     }
 }
 
@@ -851,7 +865,7 @@ static void wifi_connect(const char *ssid, const char *key) {
         g_conn_timer = NULL;
     }
     if (system(WCLI "save_config >/dev/null 2>&1")) fprintf(stderr, "wifi connect: save_config failed\n");   /* non-fatal: connection still works unsaved */
-    system("/sbin/udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");   /* backgrounded; outcome via conn_poll_cb */
+    if (!ON_DISCFW) system("/sbin/udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");   /* backgrounded; outcome via conn_poll_cb */
     /* don't claim success yet - poll for the real outcome (assoc + DHCP). */
     snprintf(g_conn_ssid, sizeof g_conn_ssid, "%s", ssid);
     g_conn_id = id;
@@ -1354,7 +1368,7 @@ static void sw_cb(lv_event_t *e) {
     g_intent_epoch++;                            /* an explicit choice: ends any radio reconciliation hold */
     if (on) {
         cfg_set_int("wifi_on", 1);               /* persist intent -> keepalive keeps it up */
-        system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+        radio_up();
         g_wifi_last_start = lv_tick_get();       /* let the keepalive back off (no duplicate launch) */
         g_sanitize_pending = 1;                  /* sanitize this instance once it's up */
         list_msg("Please wait...");
@@ -1376,7 +1390,7 @@ static void sw_cb(lv_event_t *e) {
             lv_timer_del(g_conn_timer);
             g_conn_timer = NULL;
         }
-        system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+        radio_down();
         list_msg("Switch it on to see networks");
         hdr_set(WS_OFF, "Wi-Fi is off", "", 0);
     }
@@ -1390,7 +1404,7 @@ int wifi_toggle(void) {
     g_live_cached = -1;                      /* the tile reads the radio afresh after a flip */
     cfg_set_int("wifi_on", on);
     if (on) {
-        system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+        radio_up();
         g_wifi_last_start = lv_tick_get();   /* let the keepalive back off (no duplicate launch) */
         g_sanitize_pending = 1;              /* sanitize this instance once it's up */
     } else {
@@ -1406,7 +1420,7 @@ int wifi_toggle(void) {
             lv_timer_del(g_conn_timer);
             g_conn_timer = NULL;
         }
-        system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+        radio_down();
     }
     if (g_hring) {
         if (on) hdr_set(WS_TURNING, "Turning on...", "", 0);

@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 diskOS contributors */
+/* discfw.c: the link to discfw's system service (discsys), used only by the discfw build (make DISCFW=1).
+ * discsys owns the buttons, the screen's power, the volume, the radios and power-off. */
+#ifndef DISCFW_H
+#define DISCFW_H
+
+#ifdef DISKOS_DISCFW
+#define ON_DISCFW 1
+#else
+#define ON_DISCFW 0
+#endif
+
+typedef struct {
+    int volume_pct;            /* 0..100, -1 until discsys reports it */
+    char mode[16];             /* "player", "storage", "usbdac", "btrx", "airplay", "rtp" */
+    char out[8];               /* "dac", "bt", "usb" */
+    int shutting_down;
+} discfw_state_t;
+enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
+
+/* The columns every list table shares with FiiO's own schema, so a library made by stock Disco keeps working. */
+#define DISCFW_SONG_COLS "PATH TEXT, NAME TEXT, TITLE TEXT, ALBUM TEXT, ARTIST TEXT, GENRE TEXT, DISC INT, TRACK INT, IS_CUE INT, IS_ISO INT," \
+    "IS_DSD INT, OFFSET BIGINT, DURATION BIGINT, NAME_CODE INT, TITLE_CODE INT, ALBUM_CODE INT, ARTIST_CODE INT, GENRE_CODE INT," \
+    "ADD_TIME INT8, SAMPLE_RATE INT, BIT_PER_SAMPLE INT, CHANNELS INT, BIT_RATE INT, SONG_MIMETYPE TEXT, SONG_PRODUCTION_YEAR TEXT," \
+    "IS_SELECT INT, ALBUM_ARTIST TEXT, ALBUM_ARTIST_CODE INT, IS_M3U INT DEFAULT 0, M3U_PATH TEXT DEFAULT ''"
+
+#ifdef DISKOS_DISCFW
+void discfw_databases(void);                           /* creates Disco's library and settings databases on a new system */
+void discfw_start(void);                               /* connects in the background and stays connected */
+int  discfw_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* one command line; 0 = sent, -1 = no service */
+int  discfw_set(const char *key, int value);           /* change a discfw setting */
+void discfw_get_state(discfw_state_t *out);
+int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a message for the user */
+void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
+int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
+void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
+int  discfw_field(const char *line, const char *key, char *out, int cap);       /* key=value with %XX decoding; 1 = found */
+#else
+/* Stock firmware: nothing to talk to. `if (ON_DISCFW)` keeps the callers readable and the compiler drops the branch. */
+static inline void discfw_databases(void) {
+}
+static inline void discfw_start(void) {
+}
+static inline int discfw_send(const char *fmt, ...) {
+    (void)fmt;
+    return -1;
+}
+static inline int discfw_set(const char *key, int value) {
+    (void)key;
+    (void)value;
+    return -1;
+}
+static inline void discfw_get_state(discfw_state_t *out) {
+    *out = (discfw_state_t){ .volume_pct = -1, .mode = "player" };
+}
+static inline int discfw_take_key(void) {
+    return 0;
+}
+static inline int discfw_take_toast(char *out, int cap) {
+    (void)out;
+    (void)cap;
+    return 0;
+}
+#endif
+
+#endif

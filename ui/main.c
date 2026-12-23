@@ -47,6 +47,7 @@
 #include "prof.h"
 #include "lvgl/src/drivers/evdev/lv_evdev.h"
 #include "config.h"
+#include "discfw.h"
 #include "lastfm.h"
 #include "scanner.h"
 #include "playstate.h"
@@ -205,6 +206,7 @@ static int read_int_file(const char *path) {
  * down would start the player's shutdown hold). */
 #define PLAYER_POWER_KEY 265
 static int player_power_press(void) {
+    if (ON_DISCFW) return discfw_send("screen toggle");    /* discsys has the button, and its toggle does the same */
     int fd = open("/dev/input/event0", O_WRONLY | O_CLOEXEC);
     if (fd < 0) {
         fprintf(stderr, "lock: open event0: %s\n", strerror(errno));
@@ -640,13 +642,17 @@ int ui_route_bt(const char *mac) {
         else if (!((norm[i] >= '0' && norm[i] <= '9') || (norm[i] >= 'A' && norm[i] <= 'F'))) return -1;
     }
     if (!strcmp(norm, g_route_mac)) {
-        ui_bt_codec_upgrade_arm(norm, 0);
+        if (!ON_DISCFW) ui_bt_codec_upgrade_arm(norm, 0);
         return 0;
     }   /* already routed to this device */
     /* a song still starting (a play request in flight, position not moving yet) looks "not playing", so routing
      * now would arm the AAC/LDAC switch with no hold and switch codec once the song runs. Wait instead: -2 means
      * "deferred, not refused"; the auto-route poll routes it a few seconds later, through the held path. Checked
      * after the address is validated, so it never reads a missing or malformed one. */
+    if (ON_DISCFW) {                                       /* discfw has already moved the sound and picked the codec: note it */
+        snprintf(g_route_mac, sizeof g_route_mac, "%s", norm);
+        return 0;
+    }
     if (g_play_pending && lv_tick_elaps(g_play_pending) < 12000) {
         fprintf(stderr, "route BT deferred: a song is still starting\n");
         fflush(stderr);
@@ -717,6 +723,10 @@ int ui_route_analog(void) {
     if (modes_output_busy()) return -1;
     if (!ui_local_playback_allowed()) return -1;
     if (!g_route_mac[0]) return 0;                       /* already on local/analog */
+    if (ON_DISCFW) {
+        g_route_mac[0] = 0;
+        return 0;
+    }
     track_state_t st;
     ipc_get_state(&st);
     int was_playing = g_playing;   /* real play state (raw st.state reports 0 while playing) */
@@ -938,7 +948,25 @@ static void storage_unknown(const char *why) {
     fflush(stderr);
     ui_toast("Storage state uncertain - reboot device");
 }
+/* On discfw a working mode is a boot mode: discsys restarts the Disc into it, and back. */
+static int discfw_source_mode(int mode) {
+    static const char *const NAME[] = { "player", "usbdac", "btrx", "storage" };
+    if (mode < 0 || mode > 3) {
+        ui_toast("Not available on this firmware");
+        return -1;
+    }
+    if (mode == g_source_mode) return 0;
+    stats_flush();
+    usage_save();
+    if (discfw_send("mode %s", NAME[mode]) != 0) {
+        ui_toast("Couldn't switch mode");
+        return -1;
+    }
+    ui_toast("Restarting...");
+    return 0;
+}
 int ui_set_source_mode(int mode) {
+    if (ON_DISCFW) return discfw_source_mode(mode);
     if (modes_output_busy()) {
         ui_toast("Switching output - try again");
         return -1;
@@ -2945,6 +2973,7 @@ static void rtc_save_poll(lv_timer_t *t) {
 }
 static void hwclock_save_tick(lv_timer_t *t) {
     (void)t;
+    if (ON_DISCFW) return;                    /* discfw keeps the RTC in UTC and saves it itself */
     if (g_rtc_pid) return;                    /* the previous save is still in flight: its poll times it out */
     defer_reap_sweep();
     if (!defer_reap_has_slot()) return;       /* same leak bound as run_bounded: never a child we couldn't reap */
@@ -3300,6 +3329,7 @@ static int storage_media_local(void) {
      * the play path) - not just the three startup calls. Until the current player's launch is confirmed
      * we must not read the card at all, because we cannot yet know the delete guard is in effect. */
     if (atomic_load(&g_launch_verdict) != 1) return 0;
+    /* discfw: in its USB storage mode the card is never mounted here, so the mount alone says it */
     return !g_sd_hold && !sd_exported_to_host() && coldplug_mounted();
 }
 /* A conservative "possibly exported" result cannot acknowledge our request.
@@ -3642,6 +3672,7 @@ static int rmguard_write_fallback(void) {
  * guard could be established (caller decides the fail policy). Idempotent; safe to call from the UI and
  * from the launcher. Only mutates PATH of this process (and, for the launcher, the exec'd player). */
 static int rmguard_ensure(void) {
+    if (ON_DISCFW) return 1;                              /* FiiO's player isn't there to delete anything */
     const char *cur = getenv("PATH");
     if (!cur || !*cur) cur = "/bin:/sbin:/usr/bin:/usr/sbin";
     const char *gdir = NULL;
@@ -3714,6 +3745,7 @@ static void launch_status_publish(int guard, int local) {
  * player inherits no verdict. So the recorded pid is verified to still be the live mq_player. Parsing is
  * strict - a substring match would accept "guard=10". */
 static int launch_status_get(void) {
+    if (ON_DISCFW) return 1;
     int fd = open(LAUNCH_STATUS_PATH, O_RDONLY|O_CLOEXEC);
     if (fd < 0) return -1;
     char buf[96];
@@ -3882,7 +3914,7 @@ static void sd_features_gate_cb(lv_timer_t *t) {
             started = 1;
             atomic_store(&g_launch_verdict, 1);      /* this OPENS admission: storage_tick resumes leases
                                                       * and runs the first-run scan through its own gate */
-            coldplug_start();                        /* auto-mount the already-inserted card */
+            if (!ON_DISCFW) coldplug_start();        /* auto-mount the already-inserted card */
             ui_art_retry();                          /* a cover asked for before this point failed: ask again */
             ui_start_art_prewarm();
             albumwall_prewarm_seed();
@@ -4366,6 +4398,7 @@ static void boot_watchdog_disarm(void) {
 }
 /* Boot: the stock player starts in Local mode (no USB gadget); if that cannot be confirmed, hold our SD activity. */
 static void boot_workmode_reset(void) {
+    if (ON_DISCFW) return;
     /* Default the persisted work-mode to 0 (Local) at boot. The stock player's startup jump
      * table (RE 2026-09-05) maps SYSCONFIG.WORK_MODE -> USB gadget: 4=mass-storage EXPORT of the
      * SD, 1=USB-DAC, 0/3/5=Local/no gadget. diskOS previously forced 4 believing it was
@@ -4448,6 +4481,41 @@ static void player_link_start(void) {
     lv_timer_set_repeat_count(sync_t, 5);   /* 2,4,6,8,10s then auto-deletes */
     lv_timer_create(ipc_health_cb, 30000, NULL);   /* keep IPC warm + self-heal a player restart */
 }
+/* discfw writes the zone as a POSIX rule to /etc/TZ, which this static binary doesn't read by itself */
+static void discfw_tz_load(void) {
+    char tz[96] = "";
+    FILE *f = fopen("/etc/TZ", "r");
+    if (!f) return;
+    if (fgets(tz, sizeof tz, f)) {
+        tz[strcspn(tz, "\r\n")] = 0;
+        if (tz[0]) setenv("TZ", tz, 1);
+        tzset();
+    }
+    fclose(f);
+}
+/* What discsys has to say: its messages, its working mode, and that the Disc is going down. */
+static void discfw_tick(void) {
+    static char shown[16] = "player";
+    static int down;
+    char toast[160];
+    discfw_state_t d;
+    discfw_get_state(&d);
+    if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
+    for (int k; (k = discfw_take_key());)
+        ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
+    if (strcmp(shown, d.mode)) {
+        snprintf(shown, sizeof shown, "%s", d.mode);
+        g_source_mode = !strcmp(d.mode, "usbdac") ? 1 : !strcmp(d.mode, "btrx") ? 2 : !strcmp(d.mode, "storage") ? 3 :
+                        !strcmp(d.mode, "airplay") ? 5 : !strcmp(d.mode, "rtp") ? 4 : 0;
+        if (g_source_mode) screen_show(SCR_WORKMODE);        /* nothing else works in it: show where to go back */
+    }
+    if (d.shutting_down && !down) {
+        down = 1;
+        stats_flush();
+        usage_save();
+        ui_shutdown_screen();
+    }
+}
 int main(int argc, char **argv) {
     {
         int f = ds_fetch_entry(argc, argv);
@@ -4480,8 +4548,14 @@ int main(int argc, char **argv) {
      * but no real UI => we reached main() and died during init. Never ship. */
     system("/bin/sh /etc/diag_fb.sh magenta");
 #endif
-    argv0_normalize(argc, argv);
-    boot_select_consume();
+    if (!ON_DISCFW) {                         /* there inittab starts us, by any name, and there is no stock interface */
+        argv0_normalize(argc, argv);
+        boot_select_consume();
+    }
+    else {
+        discfw_tz_load();
+        discfw_databases();
+    }
     if (!ui_instance_acquire()) {
         static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
         (void)write(2, msg, sizeof msg-1);
@@ -4525,7 +4599,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     cfg_load();
-    {
+    if (!ON_DISCFW) {
         char *a[] = { "hwclock", "-s", NULL };
         run_bounded(a, 6000);
     }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
@@ -4639,6 +4713,7 @@ int main(int argc, char **argv) {
             ui_reapply_audio();           /* re-send managed audio config (DRE/filter/etc.); the v2.40 local-init
                                            * is not here - it's sent from the play path when the player is ready. */
         }
+        if (ON_DISCFW) discfw_tick();
         if (g_settle_armed) (void)ui_player_settling();   /* service the settle expiry every loop so a dormant armed flag can never wrap (~24.9d) into a false "settling" */
         ipc_get_state(&st);
         wifi_supervise();   /* keep wpa_supplicant alive when Wi-Fi should be on (auto-reconnect) */
@@ -5206,7 +5281,7 @@ int main(int argc, char **argv) {
             static uint32_t pk_since, pk_rel;   /* pk_seen_up: ignore a key still held from power-on */
             if (lv_tick_elaps(last_pkpoll) >= 50) {
                 last_pkpoll = lv_tick_get();
-                if (!gpe && !gpe_tried) {
+                if (!gpe && !gpe_tried && !ON_DISCFW) {   /* discsys says when it shuts down (discfw_tick) */
                     gpe_tried = 1;
                     int m = open("/dev/mem", O_RDONLY | O_SYNC | O_CLOEXEC);
                     if (m >= 0) {

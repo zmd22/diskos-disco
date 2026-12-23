@@ -13,6 +13,7 @@
 #include "curvelist.h"
 #include "theme_kit.h"
 #include "config.h"       /* cfg_get_int/cfg_set_int: persist the BT on/off intent */
+#include "discfw.h"
 #include "aptx_blob.h"    /* the aptX BlueALSA files carried inside mq_ui */
 #include "textutil.h"
 #include "bt.h"
@@ -782,6 +783,7 @@ static void bt_alsa_restart_async(int born, int kind, const char *why) {
     fflush(stderr);
 }
 static void bt_ensure_services(void) {
+    if (ON_DISCFW) return;                                 /* discfw runs BlueALSA, with every codec in one */
     const char *last = cfg_get_str("bt_last", "");
     int kind = bt_kind_for(last);
     if (bt_alsa_actual(NULL, 0) >= 0) {                    /* running: leave it, its real arguments are read when needed */
@@ -799,6 +801,7 @@ static void bt_ensure_services(void) {
  * started the way the usual headphones (and the chosen LDAC quality) want, restart it in the background so their next
  * connection is born on the right codec. "Can't tell" never restarts anything (review findings 3 and 4). */
 static void bt_alsa_rearm_born(void) {
+    if (ON_DISCFW) return;
     if (bt_acl_links() != 0) return;
     const char *last = cfg_get_str("bt_last", "");
     int want = bt_born_for(last), kind = bt_kind_for(last), kr = bt_alsa_kind_running();
@@ -809,6 +812,7 @@ static void bt_alsa_rearm_born(void) {
  * isn't theirs, the connect script first restarts the right one and waits until it answers (fills `steps`, returns 1). */
 static int bt_codec_prepare_steps(const char *mac, char *steps, int cap) {
     if (cap > 0) steps[0] = 0;
+    if (ON_DISCFW) return 0;
     int born = bt_alsa_actual(NULL, 0), kind = bt_kind_for(mac), kr = bt_alsa_kind_running(), want = bt_born_for(mac);
     if (born < 0 || ((born == 0 || want == born) && (kr < 0 || kr == kind))) return 0;
     bt_alsa_restart_steps(steps, cap, want, kind);
@@ -1462,6 +1466,10 @@ int ui_bt_live_codec(char *out, int cap) {
 /* Full stock bring-up: download the chip firmware patch over /dev/ttyS0 (creates a
  * working hci0 - the step our old bluez-only path lacked), then bluetoothd + agent. */
 static void bt_enable(void) {
+    if (ON_DISCFW) {
+        discfw_set("bt.enabled", 1);
+        return;
+    }
     /* Guard against a SECOND concurrent bring-up: if the marker is already present a bring-up is
      * in flight, and starting another detached subshell would have the two kill each other's
      * patchram/daemons (e.g. boot-restore + a user toggle firing close together) -> BT left broken.
@@ -1528,6 +1536,10 @@ static void bt_disable(void) {
                             * OFF path, which reaches here without a caller-side scan_abort). LVGL-touching,
                             * so it must stay on the main thread. */
     bt_autoroute_stop();
+    if (ON_DISCFW) {
+        discfw_set("bt.enabled", 0);
+        return;
+    }
     /* Tear the stack down in a BACKGROUNDED subshell so the UI never blocks: `bluetoothctl power off`
      * stalls for the D-Bus timeout if bluetoothd is wedged, and running that synchronously on the main
      * thread froze the whole UI on a BT-off tap (Reddit report 2026-09-21). The device has no `timeout`
@@ -2887,6 +2899,7 @@ static void bt_aptx_poll_cb(lv_timer_t *t) {
 }
 /* Put the files in place if aptX is on (tell = the user just switched it on: say when it's ready). */
 void bt_aptx_sync(int tell) {
+    if (ON_DISCFW) return;                                 /* discfw's own BlueALSA has aptX */
     if (!cfg_get_int("bt_aptx", 0) || fw_os_ver() != 257) return;
     pthread_mutex_lock(&g_ax_mu);
     if (g_ax_state == 1) {

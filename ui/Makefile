@@ -45,6 +45,11 @@ $(APP)/aptx_blob.o: CFLAGS += -DAPTX_DIR='"$(APP)/vendor/aptx"'
 $(APP)/aptx_blob.o: $(APP)/vendor/aptx/bluealsa $(APP)/vendor/aptx/libfreeaptx.so.0 $(APP)/vendor/aptx/LICENSE-bluez-alsa.txt $(APP)/vendor/aptx/LICENSE-libfreeaptx.txt
 APP_SRCS += $(APP)/classic.c $(APP)/img_classic_logo.c $(APP)/font_classic_12.c $(APP)/font_classic_14.c $(APP)/font_classic_16.c $(APP)/font_classic_18.c $(APP)/font_classic_20.c $(APP)/font_classic_22.c $(APP)/font_classic_24.c $(APP)/font_classic_28.c $(APP)/font_classic_32.c $(APP)/font_classic_64.c
 APP_SRCS += $(APP)/braun2.c $(APP)/zune_home.c $(APP)/zune_dial.c $(APP)/zune_thumbs.c $(APP)/zune_saver.c $(APP)/font_zune_light_150.c $(APP)/font_zune_light_18.c $(APP)/font_zune_light_21.c $(APP)/font_zune_light_24.c $(APP)/font_zune_light_28.c $(APP)/font_zune_light_32.c $(APP)/font_zune_light_40.c $(APP)/font_zune_light_46.c $(APP)/font_zune_light_50.c $(APP)/font_zune_light_64.c $(APP)/font_zune_light_72.c $(APP)/font_zune_light_88.c $(APP)/font_zune_light_96.c $(APP)/font_zune_regular_12.c $(APP)/font_zune_regular_13.c $(APP)/font_zune_regular_14.c $(APP)/font_zune_regular_15.c $(APP)/font_zune_regular_16.c $(APP)/font_zune_regular_17.c $(APP)/font_zune_regular_19.c $(APP)/font_zune_semibold_10.c $(APP)/font_zune_semibold_11.c $(APP)/font_zune_semibold_12.c $(APP)/font_zune_semibold_22.c $(APP)/font_zune_semibold_24.c $(APP)/font_zune_bold_14.c
+# Disco on discfw (docs/DISCFW.md): MPD and discfw's system service instead of FiiO's player. Run make clean when switching.
+ifdef DISCFW
+CFLAGS += -DDISKOS_DISCFW
+APP_SRCS := $(filter-out $(APP)/ipc.c $(APP)/aptx_blob.c,$(APP_SRCS)) $(APP)/ipc_mpd.c $(APP)/discfw.c
+endif
 # bundled SQLite amalgamation (compiled in-process; replaces popen sqlite3 CLI)
 SQLITE_FLAGS := -Os -pipe -static -ffunction-sections -fdata-sections -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION \
   -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DQS=0 -DSQLITE_OMIT_DEPRECATED $(REPRO_FLAGS) $(FP_FLAGS)
@@ -125,7 +130,7 @@ sendspin-crypto-test: $(APP)/tests/sendspin_crypto_test.c $(SS_HOST_SRCS) $(APP)
 	$(APP)/tests/host_build/sendspin_crypto_test
 sendspin-host: $(APP)/sendspin.c $(SS_HOST_SRCS) $(APP)/sendspin_crypto.h
 	@mkdir -p $(APP)/tests/host_build
-	$(CC) -O2 -Wall -std=gnu11 -D_GNU_SOURCE -DSS_STANDALONE -I$(APP) -o $(APP)/tests/host_build/sendspin $(APP)/sendspin.c $(SS_HOST_SRCS) -lm
+	$(CC) -O2 -Wall -std=gnu11 -D_GNU_SOURCE -DSS_STANDALONE $(if $(DISCFW),-DDISKOS_DISCFW) -I$(APP) -o $(APP)/tests/host_build/sendspin $(APP)/sendspin.c $(SS_HOST_SRCS) -lm
 .PHONY: checkpunct
 checkpunct:   # app text only; generated font sources intentionally describe Unicode glyphs
 	@if grep -rnP '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}]' $(filter-out $(APP)/font_%,$(APP_SRCS)) $(APP)/*.h; then \

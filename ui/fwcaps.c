@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "fwcaps.h"
+#include "discfw.h"
 #include "eqrate.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +62,7 @@ static int parse_os_ver(void) {
 }
 
 int fw_os_ver(void) {
+    if (ON_DISCFW) return FW_DISCFW;
     static int cached = -1;                                 /* -1 = not read yet */
     if (cached < 0) cached = parse_os_ver();
     return cached;
@@ -81,7 +83,7 @@ int fw_needs_direct_sd_mount(void) {
  * Cached eligibility is UI-safe; fresh write checks are worker-only. */
 int fw_custom_peq_writable(void) {
     int v = fw_os_ver();
-    return v == 209 || v == 228 || v == 240 || (v == 257 && eq_rate_cached() > 0);
+    return ON_DISCFW || v == 209 || v == 228 || v == 240 || (v == 257 && eq_rate_cached() > 0);
 }
 static int curve_at_rate(const int *hz, int count, int rate) {
     if (!hz || count != 10 || rate <= 0) return 0;
@@ -91,7 +93,7 @@ static int curve_at_rate(const int *hz, int count, int rate) {
 int fw_custom_peq_curve_writable(const int *hz, int count) {
     int v = fw_os_ver();
     if (v == 257) return curve_at_rate(hz, count, eq_rate_cached());
-    return (v == 209 || v == 228 || v == 240) && curve_at_rate(hz, count, 768000);
+    return (ON_DISCFW || v == 209 || v == 228 || v == 240) && curve_at_rate(hz, count, 768000);
 }
 int fw_custom_peq_curve_writecheck(const int *hz, int count) {
     if (fw_os_ver() == 257) return curve_at_rate(hz, count, eq_player_rate());
@@ -105,14 +107,14 @@ int fw_has_radio_boot_arbitration(void) {
     return fw_os_ver() == 257;
 }
 int fw_fav_play_by_love_id(void) {
-    return fw_os_ver() == 257;
+    return ON_DISCFW || fw_os_ver() == 257;
 }
 /* 0648 = set ARTIST_CLASS_TYPE (Artist / Album Artist grouping) on every supported player: resolved tag -> dispatch
  * entry -> handler with tools/fw_tag_handler.py (V2.57 0x4f1ed0, V2.40 0x4e8c68, V2.28 0x4da3bc: all
  * player_handle_set_artist_class_type; V2.09 the same table slot, thunk 0x4127b0, RE_CATALOGUE). Unknown: never. */
 int fw_artist_class_settable(void) {
     int v = fw_os_ver();
-    return v == 209 || v == 228 || v == 240 || v == 257;
+    return ON_DISCFW || v == 209 || v == 228 || v == 240 || v == 257;
 }
 /* 0687 = player_handle_set_folder_jump_song on V2.28 0x4da28c, V2.40 0x4e8a84, V2.57 0x4f1c58 (tools/fw_tag_handler.py).
  * V2.09's 0687 reaches an unnamed handler that COMMAND_MAP lists as a media getter: never send it there. */

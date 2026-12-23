@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Sendspin player for Music Assistant ("MA Sendspin"), run by mq_ui as a child: mq_ui --sendspin ...
  * mq_player owns the audio hardware, so the audio goes to the Disc's own AirPlay receiver (loopback, ss_airplay.h).
+ * On discfw it goes to ALSA instead (ss_alsa.h).
  * Sendspin 1.0 (github.com/Sendspin/spec): every connection is end-to-end encrypted (Noise KKpsk2, sendspin_crypto.c);
  * roles player@v1 (FLAC or raw PCM, 44.1/16/2; time filter, volume/mute in software), metadata@v1, artwork@v1 (one 360 x 360
  * JPEG channel), controller@v1. Pairing: the Pairing PSK (the token in Settings) and the dynamic pairing code (shown on
@@ -11,11 +12,16 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#ifdef DISKOS_DISCFW
+#include "ss_alsa.h"                                       /* discfw: MPD has the DAC, and hands it over */
+#else
 #include "ss_airplay.h"
+#endif
 #include "sendspin_crypto.h"
 #include "version.h"
 #include "textutil.h"
 #include "sendspin.h"
+#include "discfw.h"
 #include <math.h>
 #include <netdb.h>
 #include <signal.h>
@@ -922,7 +928,14 @@ static void cmd_poll(cl_t *c) {
     char *nl;
     while ((nl = strchr(buf, '\n'))) {
         *nl = 0;
-        if (can_send(c)) {
+        if (!strcmp(buf, "release")) {                     /* discfw: a local song is about to play, and needs the DAC */
+            if (can_send(c) && (c->ctl_playing || (c->streaming && c->speed))) send_command(c, "pause");
+            c->streaming = 0;                              /* until the next stream/start */
+            status_write(c);
+            ap_close(&c->ap);
+            logf_("output: released");
+        }
+        else if (can_send(c)) {
             if (!strcmp(buf, "toggle")) send_command(c, (c->ctl_playing || (c->streaming && c->speed)) ? "pause" : "play");
             else if (!strcmp(buf, "play") || !strcmp(buf, "pause") || !strcmp(buf, "next") || !strcmp(buf, "previous")) send_command(c, buf);
             else if (!strncmp(buf, "seek ", 5) && c->r_ctl && ctl_allows(c, "seek")) {
@@ -1244,7 +1257,9 @@ static void stream_stop(cl_t *c, int teardown) {
         ap_close(&c->ap);
         c->streaming = 0;
     }
+#ifndef DISKOS_DISCFW                                      /* there at most 0.3 s are on their way, and just play out */
     else ap_flush(&c->ap);
+#endif
 }
 /* returns -1 to close */
 static int on_activate(cl_t *c, const char *pl) {
@@ -1552,11 +1567,11 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
                 if (ap_open(&c->ap) == 0) {
                     c->streaming = 1;
                     c->msg[0] = 0;
-                    logf_("airplay: session open");
+                    logf_("%s: session open", ON_DISCFW ? "output" : "airplay");
                 }
                 else {
-                    logf_("airplay: could not open a session");
-                    snprintf(c->msg, sizeof c->msg, "AirPlay is off on the Disc");
+                    logf_("%s: could not open a session", ON_DISCFW ? "output" : "airplay");
+                    snprintf(c->msg, sizeof c->msg, ON_DISCFW ? "Return the Disc to Playback" : "AirPlay is off on the Disc");
                 }
             } else if (ok) c->streaming = 1;
             c->status_dirty = 1;
@@ -1784,6 +1799,54 @@ static int on_binary(cl_t *c, const uint8_t *b, size_t n, long long rx_at) {   /
             return 0;                                      /* ids we don't implement: ignored */
     }
 }
+#ifdef DISKOS_DISCFW
+/* Keep the output fed, with silence while nothing is due, so that its delay stays constant; then what is written now is
+ * heard `delay` later, and the audio is moved until that is when the server wants it: silence or a cut for a big
+ * difference, one frame at a time (0.3 %) for the drift between the two clocks. */
+static void pump_audio(cl_t *c) {
+    static int16_t pkt[(AP_FRAMES + 1) * 2];
+    airplay_t *a = &c->ap;
+    while (a->open && ap_ready(a)) {
+        long long delay = ap_delay_us(a);
+        if (delay < 0 || !c->synced || g_fn < AP_FRAMES + 1) {
+            a->err_n = 0;
+            a->err_us = 0;
+            ap_send(a, NULL, AP_FRAMES);
+            continue;
+        }
+        double err = (double)(tf_to_local(&c->tf, g_fifo_ts) + (long long)c->delay_ms * 1000 - now_us() - delay);   /* > 0: too early */
+        a->err_n++;
+        a->err_us += (err - a->err_us) / (a->err_n < 16 ? a->err_n : 16);
+        /* at first by the one value there is, then by the average of 16, which evens out ALSA's 20 ms steps */
+        if ((a->err_n == 1 && fabs(err) > 25000) || (a->err_n == 16 && fabs(a->err_us) > 4000) || (a->err_n > 16 && fabs(a->err_us) > 25000)) {
+            double move = a->err_n == 1 ? err : a->err_us;
+            if (a->err_n > 16) logf_("sync: %.0f ms off, moving", move / 1000);
+            a->err_n = 0;
+            long long f = (long long)(move * AP_RATE / 1000000);
+            if (f > 0) ap_send(a, NULL, f > AP_FRAMES ? AP_FRAMES : (int)f);
+            while (f < 0 && g_fn > 0) {
+                int k = -f > AP_FRAMES ? AP_FRAMES : (int)-f;
+                if (k > g_fn) k = g_fn;
+                fifo_pop(pkt, k);
+                f += k;
+                c->late_drops++;
+            }
+            continue;
+        }
+        int n = a->err_n < 16 || fabs(a->err_us) < 3000 ? AP_FRAMES : a->err_us > 0 ? AP_FRAMES - 1 : AP_FRAMES + 1;
+        fifo_pop(pkt, n);
+        if (n > AP_FRAMES) n = AP_FRAMES;                                  /* late: one frame is left out */
+        else if (n < AP_FRAMES) {                                          /* early: one is played twice */
+            pkt[2 * n] = pkt[2 * n - 2];
+            pkt[2 * n + 1] = pkt[2 * n - 1];
+            n = AP_FRAMES;
+        }
+        if (c->gain < 32768) for (int i = 0; i < n * 2; i++) pkt[i] = (int16_t)((pkt[i] * c->gain) >> 15);
+        ap_send(a, pkt, n);
+        c->sent_pkts++;
+    }
+}
+#else
 /* hand packets to AirPlay so each plays when the server wants it: send at (local play time - receiver latency) */
 static void pump_audio(cl_t *c) {
     if (!c->ap.open || !c->synced) return;
@@ -1803,6 +1866,7 @@ static void pump_audio(cl_t *c) {
         c->sent_pkts++;
     }
 }
+#endif
 static void session_reset(cl_t *c) {
     stream_stop(c, 1);
     c->fmt_ok = 0;
@@ -2094,13 +2158,20 @@ int sendspin_main(int argc, char **argv) {
     /* argv[3], the old MAC-based client_id, is no longer used: Sendspin 1.0's client_id is the Disc's public key */
     c.delay_ms = argc > 4 ? atoi(argv[4]) : 0;
     c.latency_ms = argc > 5 ? atoi(argv[5]) : 2000;
-    c.ap.port = argc > 6 ? atoi(argv[6]) : 5000;
+    int ap_port = argc > 6 ? atoi(argv[6]) : 5000;
     c.unpaired_ok = argc > 7 ? atoi(argv[7]) != 0 : 1;
+#ifdef DISKOS_DISCFW
+    ap_init(&c.ap);
+    dpath(c.ap.flag, sizeof c.ap.flag, "dac");
+    unlink(c.ap.flag);
+#else
+    c.ap.port = ap_port;
     c.ap.rtsp = c.ap.aud = c.ap.ctl = c.ap.tim = -1;
+    c.ap.vol_db = 0.0;   /* receiver at full scale; MA volume in software */
+#endif
     c.art_fly = -1;
     c.volume = 100;
     c.gain = vol_gain(c.volume, 0);
-    c.ap.vol_db = 0.0;   /* receiver at full scale; MA volume in software */
     g_fifo = malloc(sizeof(int16_t) * 2 * FIFO_FRAMES);
     if (!g_fifo) return 1;
     mkdir(g_dir, 0755);
@@ -2118,7 +2189,7 @@ int sendspin_main(int argc, char **argv) {
         return 1;
     }
     logf_(DISCO_NAME " " DISCO_VERSION " sendspin: server %s, name \"%s\", id %s, delay %d ms, AirPlay port %d, latency %d ms, unpaired %s, %d pairing(s)",
-          autodisc ? "auto" : host, c.name, c.keys.client_id, c.delay_ms, c.ap.port, c.latency_ms, c.unpaired_ok ? "allowed" : "refused", c.keys.nrec);
+          autodisc ? "auto" : host, c.name, c.keys.client_id, c.delay_ms, ap_port, c.latency_ms, c.unpaired_ok ? "allowed" : "refused", c.keys.nrec);
     while (!g_stop) {
         if (autodisc) {
             snprintf(c.server_lbl, sizeof c.server_lbl, "On your network");

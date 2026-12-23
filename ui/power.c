@@ -12,6 +12,7 @@
 #include "screens.h"
 #include "config.h"
 #include "fwcaps.h"
+#include "discfw.h"
 #include "ipc.h"
 #include "art.h"
 #include "scanner.h"
@@ -259,7 +260,7 @@ pw_phase_t power_shutdown_tick(void) {
 #define POWER_SYSCONFIG "/usr/data/fiio/db/sysconfig.db"
 
 int power_supported(void) {
-    return fw_os_ver() == 257;
+    return ON_DISCFW || fw_os_ver() == 257;
 }
 int power_apply_charge(int on) {
     return power_supported() ? power_apply_charge_via(ipc_send_cmd, on) : -1;

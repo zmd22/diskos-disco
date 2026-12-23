@@ -16,6 +16,7 @@
 #include "theme_kit.h"
 #include "modes.h"
 #include "config.h"
+#include "discfw.h"
 #include "anim.h"
 #include <unistd.h>
 #include <glob.h>
@@ -110,12 +111,13 @@ static void out_set_state(int r) {
     if (simple_cfg_get_int("spdif", 0) != (r == OUT_SPDIF)) simple_cfg_set_int("spdif", r == OUT_SPDIF);   /* the Settings toggle mirrors the real route, never a wish */
 }
 int modes_output_route(void) {
-    if (g_out_route != OUT_INTERNAL && g_out_gen != ipc_generation()) {
+    if (!ON_DISCFW && g_out_route != OUT_INTERNAL && g_out_gen != ipc_generation()) {
         out_set_state(OUT_INTERNAL);
     }   /* a restarted player is back on the internal DAC */
     return g_out_route;
 }
 void modes_output_reset(void) {
+    if (ON_DISCFW) return;                                 /* the setting is discfw's and outlives the player */
     out_set_state(OUT_INTERNAL);
 }
 int modes_output_busy(void) {
@@ -384,6 +386,14 @@ static void osw_tick(lv_timer_t *t) {
 }
 static int out_switch(int target, int via_mode) {
     if (target < OUT_INTERNAL || target > OUT_USB) return -1;
+    if (ON_DISCFW) {                                       /* discfw moves the sound by itself; only S/PDIF is a choice */
+        if (target == OUT_USB) ui_toast("Plug in a USB-C DAC - the sound moves to it");
+        else {
+            discfw_set("audio.spdif", target == OUT_SPDIF);
+            out_set_state(target);
+        }
+        return target == OUT_USB ? -1 : 0;
+    }
     if (modes_output_busy()) {
         ui_toast("Switching...");
         return -1;
@@ -440,7 +450,7 @@ static int slot_of_mode(int m) {
 
 /* Disco: the modes as rows (the Settings look); BT streaming left out (it's ordinary Bluetooth playback) */
 static const int DISCO_ORD[] = { 0, 5, 2, 1, 6, 4 };         /* MODES[] slots: Local, USB storage, BT DAC, USB DAC, USB-C out, AirPlay */
-#define N_DISCO ((int)(sizeof DISCO_ORD / sizeof DISCO_ORD[0]))
+#define N_DISCO (ON_DISCFW ? 4 : (int)(sizeof DISCO_ORD / sizeof DISCO_ORD[0]))   /* discfw: USB-C sound switches by itself, no AirPlay */
 static lv_obj_t *g_drow[N_MODES];
 /* while a mode changes: the turning-arrows icon spins (instead of a "Switching..." text) */
 static void icon_spin(lv_obj_t *l, int on) {
