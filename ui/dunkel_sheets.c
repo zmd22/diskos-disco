@@ -9,6 +9,7 @@
  *   play mode    from Next up: In order / Shuffle / Repeat, then where to browse from */
 #include "dunkel.h"
 #include "disco.h"
+#include "fb_pan.h"
 #include "folderbrowser.h"
 #include "ipc.h"
 #include "library.h"
@@ -48,7 +49,10 @@ int dunkel_sheet_top_y(void) {
 void dunkel_sheet_pop(void) {
     if (g_n <= 0) return;
     g_n--;
-    if (g_scrim[g_n]) lv_obj_delete_async(g_scrim[g_n]);   /* async: a row's own click may be closing it */
+    if (g_scrim[g_n]) {
+        lv_obj_add_flag(g_scrim[g_n], LV_OBJ_FLAG_HIDDEN);  /* off the picture now, even if a glide draws it first */
+        lv_obj_delete_async(g_scrim[g_n]);                  /* async: a row's own click may be closing it */
+    }
     if (g_n == 0) g_hdr_fav = g_tm_mode[0] = g_tm_mode[1] = NULL;
     g_scrim[g_n] = g_panel[g_n] = NULL;
 }
@@ -64,6 +68,8 @@ static void slide_cb(void *o, int32_t v) {
 /* a new sheet whose panel starts at y = top; returns the panel */
 static lv_obj_t *sheet_new(int top) {
     if (g_n >= DK_MAX) dunkel_sheet_pop();
+    /* the dimming matches the scrims below: 200 and 150 of 255 */
+    int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, top, g_n ? 106 : 56, 140);
     lv_obj_t *s = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s);
     lv_obj_set_size(s, 360, 360);
@@ -92,6 +98,10 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_set_style_bg_opa(grab, LV_OPA_COVER, 0);
     lv_obj_clear_flag(grab, LV_OBJ_FLAG_CLICKABLE);
     kit_keep(grab);
+    g_scrim[g_n] = s;
+    g_panel[g_n] = p;
+    g_n++;
+    if (moved) return p;                                        /* fb_pan.c slides the finished picture */
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, p);
@@ -100,9 +110,6 @@ static lv_obj_t *sheet_new(int top) {
     lv_anim_set_duration(&a, 220);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_start(&a);
-    g_scrim[g_n] = s;
-    g_panel[g_n] = p;
-    g_n++;
     return p;
 }
 static lv_obj_t *text(lv_obj_t *p, const char *s, const lv_font_t *f, lv_color_t c, int x, int y, int w) {

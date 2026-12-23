@@ -141,6 +141,10 @@ $(APP)/sqlite3.o: $(APP)/sqlite3.c
 $(APP)/boomshine/%.o: $(APP)/boomshine/%.c $(APP)/boomshine/game.h $(APP)/boomshine/fonts.h
 	$(CC) $(BOOM_FLAGS) -c $< -o $@
 
+# the loops that touch every pixel: speed before size
+$(LVGL)/src/draw/sw/%.o: CFLAGS += -O2
+$(APP)/fb_pan.o: CFLAGS += -O2
+
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
