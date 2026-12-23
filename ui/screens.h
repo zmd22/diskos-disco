@@ -268,12 +268,13 @@ const lv_font_t *ui_text_font(int px);     /* fallback-chained user-text font (1
 /* apps launcher (apps.c) + launch hook (main.c) */
 void apps_create(lv_obj_t *root);
 void apps_reload(void);
+void apps_test_page(int page);              /* host tests only */
 int  apps_menu_entry(void);     /* 1: a theme without its own main menu; Shortcuts offers "Menu" */
 void app_launch(const char *exec);
 void app_launch_direct(const char *exec); /* landing-page confirmation only */
-/* App landing page (roulette.c): Boomshine's, or one made from an installed app's app.conf */
+/* App landing page (applanding.c): a built-in app's, or one made from an installed app's app.conf */
 void applanding_create(lv_obj_t *root);
-void applanding_show(const char *name, const char *tagline, const char *about, const char *button, const char *exec);
+void applanding_show(const char *name, const char *tagline, const char *about, const char *button, const char *exec, const char *icon);
 void boomshine_landing(void);
 #define APP_BUILTIN_BOOMSHINE "builtin:boomshine"   /* app_launch() target for the game built into mq_ui */
 #define APP_BUILTIN_SPHERE "builtin:songsphere"     /* SongSphere: built in since 2.2.0 (sphere_ui.c) */
@@ -288,8 +289,6 @@ void appshelf_open(void);                   /* refresh, then show Apps (the Disc
 void appshelf_reload(void);
 void appshelf_pick_open(void);
 lv_obj_t *appshelf_scroller(void);
-lv_image_dsc_t *app_icon_load(const char *bmp_path, int size);   /* appshelf.c: a BMP icon in RAM at size x size (free() it) */
-void applanding_icon(const char *bmp_path);  /* the next applanding_show() draws this picture ("" / NULL: none) */
 int  stats_back_consumed(void);
 /* SongSphere, built in (sphere_ui.c). kind: 0 song (key = path), 1 album (album name), 2 artist */
 void sphere_ui_create(lv_obj_t *root);
@@ -585,4 +584,3 @@ void roulette_spin_open(void);              /* a fresh sample, the wheel while c
 #define APP_BUILTIN_RUNNER "builtin:cat-dash"   /* Cat Dash: an endless runner, a screen of mq_ui (runner.c) */
 void runner_create(lv_obj_t *root);
 void runner_open(void);
-void runner_landing(void);

@@ -14,19 +14,17 @@
 #include "folderbrowser.h"
 #include "books.h"
 #include "md5.h"
+#include "applist.h"
+#include "menu_apps.h"
 #include "disco.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <dirent.h>
 #include <unistd.h>
 #include "zune_dial.h"
 
-/* Homebrew app launcher. Lists /usr/data/apps/<name>/ entries; each may carry an
- * app.conf ("name=...", "exec=..."), else defaults to dir name + .../app. Tapping
- * a row asks main.c to fork/exec it (app owns fb0 + touch while running). */
+/* Shortcuts and All apps. An app's row opens its landing screen (applanding.c); docs/APPS.md describes apps. */
 
-#define APPS_DIR "/usr/data/apps"
 #define MAX_APPS 40
 
 LV_FONT_DECLARE(font_icons_28)          /* FontAwesome 28px: play-mode + app-tile glyphs */
@@ -37,76 +35,34 @@ typedef struct {
     char name[64];
     char exec[256];
     char id[33];
+    char icon[264];   /* appicon.c */
 } app_t;
 static app_t g_apps[MAX_APPS];
 static int g_napps;
 
+static void add_app(const char *id, const char *name, const char *exec, const char *icon) {
+    if (g_napps >= MAX_APPS) return;
+    app_t *a = &g_apps[g_napps++];
+    snprintf(a->id, sizeof a->id, "%s", id);
+    snprintf(a->name, sizeof a->name, "%s", name);
+    snprintf(a->exec, sizeof a->exec, "%s", exec);
+    snprintf(a->icon, sizeof a->icon, "%s", icon);
+}
+/* the built-in apps (applist.c), then the installed ones (menu_apps.c) */
 static void scan_apps(void) {
     g_napps = 0;
-    {   /* Boomshine is built in: always listed, under the id an installed copy used, so old shortcuts keep working */
-        app_t *a = &g_apps[g_napps++];
-        md5_hex("boomshine", 9, a->id);
-        snprintf(a->name, sizeof a->name, "Boomshine");
-        snprintf(a->exec, sizeof a->exec, "%s", APP_BUILTIN_BOOMSHINE);
+    for (int i = 0; i < app_builtin_count(); i++) {
+        const app_def_t *b = app_builtin_get(i);
+        char id[33];
+        if (b->enabled && !b->enabled()) continue;
+        md5_hex(b->key, strlen(b->key), id);
+        add_app(id, b->name, b->exec, b->icon);
     }
-    if (sphere_ui_enabled()) {   /* SongSphere too (since 2.2.0): the add-on's id, so its shortcuts keep working */
-        app_t *a = &g_apps[g_napps++];
-        md5_hex("songsphere", 10, a->id);
-        snprintf(a->name, sizeof a->name, "SongSphere");
-        snprintf(a->exec, sizeof a->exec, "%s", APP_BUILTIN_SPHERE);
+    menu_apps_scan();
+    for (int i = 0; i < menu_apps_count(); i++) {
+        const menu_app_t *m = menu_apps_get(i);
+        if (strncmp(m->exec, "builtin:", 8)) add_app(m->id, m->name, m->exec, m->glyph);
     }
-    {   /* Album Roulette too (since 2.2.0), under its old folder's id, so shortcuts and pins keep working */
-        app_t *a = &g_apps[g_napps++];
-        md5_hex("album-roulette", 14, a->id);
-        snprintf(a->name, sizeof a->name, "Album Roulette");
-        snprintf(a->exec, sizeof a->exec, "%s", APP_BUILTIN_ROULETTE);
-    }
-    {   /* Listening Stats is built in too */
-        app_t *a = &g_apps[g_napps++];
-        md5_hex("builtin:stats", 13, a->id);
-        snprintf(a->name, sizeof a->name, "Listening Stats");
-        snprintf(a->exec, sizeof a->exec, "%s", APP_BUILTIN_STATS);
-    }
-    {
-        app_t *a = &g_apps[g_napps++];
-        md5_hex("cat-dash", 8, a->id);
-        snprintf(a->name, sizeof a->name, "Cat Dash");
-        snprintf(a->exec, sizeof a->exec, "%s", APP_BUILTIN_RUNNER);
-    }   /* built-in game */
-    {
-        app_t *a = &g_apps[g_napps++];
-        md5_hex("disc-shelf", 10, a->id);
-        snprintf(a->name, sizeof a->name, "Disc Shelf");
-        snprintf(a->exec, sizeof a->exec, "%s", APP_BUILTIN_SHELF);
-    }
-    DIR *d = opendir(APPS_DIR);
-    if (!d) return;
-    struct dirent *de;
-    while ((de = readdir(d)) && g_napps < MAX_APPS) {
-        if (de->d_name[0] == '.' || !strcmp(de->d_name, "boomshine") || !strcmp(de->d_name, "songsphere") || !strcmp(de->d_name, "album-roulette") || !strcmp(de->d_name, "disc-shelf")) continue;   /* built in now */   /* an old separate install: the built-in one wins */
-        app_t *a = &g_apps[g_napps];
-        /* Stable identity is the installation directory, never the display name.
-         * A compact digest also fits the 47-byte configuration value limit. */
-        md5_hex(de->d_name, strlen(de->d_name), a->id);
-        snprintf(a->name, sizeof a->name, "%.60s", de->d_name);
-        snprintf(a->exec, sizeof a->exec, APPS_DIR "/%.200s/app", de->d_name);
-        char conf[320];
-        snprintf(conf, sizeof conf, APPS_DIR "/%.200s/app.conf", de->d_name);
-        FILE *f = fopen(conf, "r");
-        if (f) {
-            char line[320];
-            while (fgets(line, sizeof line, f)) {
-                char *nl = strpbrk(line, "\r\n");
-                if (nl) *nl = 0;   /* strip CRLF too (Windows-edited app.conf) */
-                if (!strncmp(line, "name=", 5)) snprintf(a->name, sizeof a->name, "%.63s", line+5);
-                else if (!strncmp(line, "exec=", 5)) snprintf(a->exec, sizeof a->exec, "%.255s", line+5);
-            }
-            fclose(f);
-        }
-        if (access(a->exec, X_OK)) continue;          /* nothing to start (a half-copied install): not listed, as in the Disco menu */
-        g_napps++;
-    }
-    closedir(d);
 }
 
 /* ---- Shortcuts (the swipe-left panel from Home) ---------------------------------------------------------
@@ -248,13 +204,8 @@ void shortcut_run(const char *key) {
         apps_reload();
     }
 }
-/* an app's glyph: Braun 2.0 draws Stats and Boomshine with the vector icons Squash uses; Disc Shelf has its own everywhere */
 static const char *app_glyph(int i) {
-    if (i < 0) return LV_SYMBOL_FILE;
-    if (!strcmp(g_apps[i].exec, APP_BUILTIN_SHELF)) return "@shelf";
-    if (th_braun2() && !strcmp(g_apps[i].exec, APP_BUILTIN_STATS)) return "@stats";
-    if (th_braun2() && !strcmp(g_apps[i].exec, APP_BUILTIN_BOOMSHINE)) return "@boom";
-    return LV_SYMBOL_FILE;
+    return i < 0 ? LV_SYMBOL_FILE : g_apps[i].icon;
 }
 /* label + glyph for a key (built-in or app) */
 static int sc_describe(const char *key, const char **glyph, char *name, size_t n, int *font) {
@@ -347,12 +298,12 @@ static void disco_build(void) {
         int f = g_items[first + i].font;
         if (th_simple() || th_null()) {
             lv_obj_t *r = squash_menu_row(g_box, i, g_items[first+i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_24), g_items[first+i].name, disco_pick_cb, (void *)(intptr_t)i);
-            if (!strcmp(g_items[first+i].icon, "@shelf")) disco_vec_icon(lv_obj_get_child(r, 0), "@shelf", 26);
+            if (g_items[first+i].icon[0] == '@') disco_vec_icon(lv_obj_get_child(r, 0), g_items[first+i].icon, 26);
             continue;
         }
         lv_obj_t *r = disco_row(g_box, 60 + i * 54, 50, g_items[first + i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_24),
                                 g_items[first + i].name, disco_pick_cb, (void *)(intptr_t)(g_all ? i : i));
-        if (!strcmp(g_items[first+i].icon, "@shelf")) disco_vec_icon(lv_obj_get_child(r, 0), "@shelf", 26);
+        if (g_items[first+i].icon[0] == '@') disco_vec_icon(lv_obj_get_child(r, 0), g_items[first+i].icon, 26);
         lv_obj_update_layout(r);
         lv_obj_t *label = lv_obj_get_child(r, 1);
         lv_obj_set_style_text_font(label, ui_font_cjk(20), 0);
@@ -484,11 +435,14 @@ static void b2_build(void) {
         lv_obj_align(ic, LV_ALIGN_CENTER, 0, -10);
         lv_obj_set_style_text_color(ic, TC(ACCENT_PRIMARY), 0);
         br2_depth(b, 0);
-        if (g_items[first + i].icon[0] == '@') disco_vec_icon(ic, g_items[first + i].icon, 26);   /* Shelf, Stats, Boomshine */
+        if (g_items[first + i].icon[0] == '@') disco_vec_icon(ic, g_items[first + i].icon, 26);
         lv_obj_t *lamp = br_disc(b, 74, 12, 4, BR_SURF);
         lv_obj_set_style_bg_color(lamp, TC(CONTROL_TRACK), 0);
         lv_obj_t *cap = br_label(b, g_items[first + i].name, br_font(14, 0), BR_TXT2);
-        lv_obj_set_width(cap, 80);
+        lv_point_t sz;
+        lv_text_get_size(&sz, g_items[first + i].name, br_font(14, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x > 86) lv_obj_set_style_text_font(cap, br_font(12, 0), 0);   /* one line, clear of the icon */
+        lv_obj_set_size(cap, 86, lv_font_get_line_height(lv_obj_get_style_text_font(cap, 0)));
         lv_label_set_long_mode(cap, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -8);
@@ -576,10 +530,10 @@ static void build_page(void) {
         int f = g_items[first + i].font;
         lv_obj_set_style_text_font(g_orb.icon[i], f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_22), 0);
         lv_obj_set_style_text_color(g_orb.icon[i], ui_current_accent(), 0);
-        if (!strcmp(g_items[first+i].icon, "@shelf")) disco_vec_icon(g_orb.icon[i], "@shelf", 28);
     }
     orbit_cap_width(&g_orb, 96, ui_font_cjk(14));
     orbit_braun_icons(&g_orb);
+    for (int i = 0; i < cnt; i++) if (g_items[first + i].icon[0] == '@') disco_vec_icon(g_orb.icon[i], g_items[first + i].icon, 28);   /* in the colour set above */
     char pg[24];
     snprintf(pg, sizeof pg, "%d/%d", g_page + 1, pages);
     if (g_all) orbit_hub_create(&g_orb, g_box, hub_cb, g_page + 1 < pages ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT, g_page + 1 < pages ? pg : "Back");
@@ -663,6 +617,11 @@ void apps_create(lv_obj_t *root) {
     apps_reload();
 }
 
+/* host tests only: turn to a page of All apps */
+void apps_test_page(int page) {
+    g_page = page;
+    build_page();
+}
 lv_obj_t *apps_scroller(void) {
     return NULL;
 }      /* an orbit has no long list */
