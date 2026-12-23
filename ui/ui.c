@@ -452,6 +452,9 @@ int ui_np_seek_press(int x, int y) {
     g_seek_cand = 1;
     return 1;
 }
+int ui_np_seek_pending(void) {
+    return g_seek_cand;
+}
 /* move: returns 1 while a seek owns the gesture (so main.c skips navigation) */
 int ui_np_seek_move(int x, int y) {
     if (!g_seek_cand) return 0;

@@ -42,6 +42,7 @@ static struct {
     uint32_t *cur, *old;                                   /* upright XRGB8888: the frame LVGL has drawn / the one that was showing */
     lv_timer_t *timer;
     int state, kind, edge, dim, ms, w, h, waits;
+    int kx, ky, kr;                                        /* the button a disc leaves in place */
     uint32_t t0;
     int16_t half[1080];                                    /* half the width of the round glass in each row */
 } G;
@@ -73,6 +74,41 @@ static int glide_pos(void) {                               /* 0..256, cubic ease
     int r = 256 - (int)(t * 256u / (uint32_t)G.ms);
     return 256 - (r * r / 256 * r) / 256;
 }
+static int half_chord(int r, int dy) {                     /* half the width of a circle of radius r, dy rows from its centre */
+    if (dy < 0) dy = -dy;
+    if (dy >= r) return 0;
+    uint32_t v = (uint32_t)(r * r - dy * dy), s = 0;
+    for (uint32_t b = 1u << 20; b; b >>= 2) {              /* integer square root (r < 1448) */
+        if (v >= s + b) {
+            v -= s + b;
+            s = (s >> 1) + b;
+        } else s >>= 1;
+    }
+    return (int)s;
+}
+/* `disc` holds the disc at rest, `under` the screen without it; off: how far down the disc is now. */
+static void disc_row(uint32_t *d, int y, int off, const uint32_t *disc, const uint32_t *under, int k) {
+    const int w = G.w, top = G.edge + off;
+    int half = y < top ? 0 : half_chord(w, top + w - y);
+    if (half > w / 2) half = w / 2;
+    int x1 = w / 2 - half, x2 = w / 2 + half;
+    const uint32_t *u = under + (size_t)y * w;
+    row_dim(d, u, x1, k);
+    row_dim(d + x2, u + x2, w - x2, k);
+    if (half) {
+        int sy = y - off;
+        const uint32_t *s = disc + (size_t)sy * w;
+        memcpy(d + x1, s + x1, (size_t)(x2 - x1) * 4);
+        if (G.kr && sy >= G.ky - G.kr - 3) {               /* the button is in that picture too: the plain disc beside it instead */
+            int a = G.kx - G.kr - 4, b = G.kx + G.kr + 4;
+            if (a < x1 + 1) a = x1 + 1;
+            if (b > x2) b = x2;
+            for (int x = a; x < b; x++) d[x] = s[a - 1];
+        }
+    }
+    int kh = G.kr ? half_chord(G.kr + 1, y - G.ky) : 0;
+    if (kh) memcpy(d + G.kx - kh, G.cur + (size_t)y * w + G.kx - kh, (size_t)(2 * kh) * 4);
+}
 static void glide_row(uint32_t *d, int y, int p) {
     const int w = G.w, h = G.h;
     const uint32_t *o = G.old + (size_t)y * w, *n = G.cur + (size_t)y * w;
@@ -80,16 +116,22 @@ static void glide_row(uint32_t *d, int y, int p) {
     switch (G.kind) {
         case FBPAN_PUSH: {
             int x = w * q >> 8;                            /* over the old screen, which stays put and darkens a little */
-            row_dim(d, o, x, 256 - (p * 36 >> 8));
+            row_dim(d, o, x, G.dim < 0 ? 256 : 256 - (p * 36 >> 8));
             memcpy(d + x, n, (size_t)(w - x) * 4);
             break;
         }
         case FBPAN_POP: {
             int x = w * p >> 8;
-            row_dim(d, n, x, 256 - (q * 36 >> 8));
+            row_dim(d, n, x, G.dim < 0 ? 256 : 256 - (q * 36 >> 8));
             memcpy(d + x, o, (size_t)(w - x) * 4);
             break;
         }
+        case FBPAN_DISC_UP:
+            disc_row(d, y, (h - G.edge) * q >> 8, G.cur, G.old, 256 - ((256 - G.dim) * p >> 8));
+            break;
+        case FBPAN_DISC_DOWN:
+            disc_row(d, y, (h - G.edge) * p >> 8, G.old, G.cur, 256 - ((256 - G.dim) * q >> 8));
+            break;
         case FBPAN_SHEET_UP: {
             int off = (h - G.edge) * q >> 8;
             if (y >= G.edge + off) memcpy(d, n - (size_t)off * w, (size_t)w * 4);
@@ -154,6 +196,11 @@ void fbpan_glide_enable(int on) {
     }
     lv_obj_invalidate(lv_screen_active());                 /* fills the copy */
 }
+void fbpan_glide_keep(int x, int y, int r) {
+    G.kx = x;
+    G.ky = y;
+    G.kr = r;
+}
 int fbpan_glide(int kind, int edge, int dim, int ms) {
     if (!G.cur || ms <= 0) return 0;
     /* still waiting for the first picture: the same change goes on. Moving: that move is over, start from its end. */
@@ -170,6 +217,17 @@ int fbpan_glide(int kind, int edge, int dim, int ms) {
     lv_timer_resume(G.timer);
     lv_timer_ready(lv_display_get_refr_timer(lv_display_get_default()));         /* draw it now, not at the next period */
     return 1;
+}
+
+void fbpan_fast(int on, lv_indev_t *touch) {
+    static int cur;
+    if (!on == !cur || !touch) return;
+    cur = on;
+    int ms = on ? 16 : LV_DEF_REFR_PERIOD;
+    lv_timer_set_period(lv_display_get_refr_timer(lv_display_get_default()), ms);
+    lv_timer_set_period(lv_anim_get_timer(), ms);
+    lv_timer_set_period(lv_indev_get_read_timer(touch), ms);
+    lv_indev_set_fine_steps(touch, on);
 }
 
 /* PARTIAL mode: LVGL hands us only the dirty rectangle(s); we rotate-copy each

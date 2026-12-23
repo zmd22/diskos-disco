@@ -457,6 +457,7 @@ void ui_np_seek_line(lv_obj_t *bar);     /* theme: seek on this straight bar/sli
 void ui_np_pp_filled(int on);            /* theme: the play key is filled with the accent (recolour its fill) */
 void ui_np_backdrop_enabled(int on);     /* theme: 0 = no blurred cover behind Now Playing */
 int  ui_np_seek_move(int x, int y);
+int  ui_np_seek_pending(void);              /* the press is, or may still become, a seek */
 int  ui_np_seek_release(int x, int y);
 /* full-screen album-art view (stock cover.png reuse): tap the NP cover to open */
 void ui_np_fsart_open(void);
