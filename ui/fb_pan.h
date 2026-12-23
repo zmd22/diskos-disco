@@ -13,7 +13,7 @@ void fbpan_keep_picture(void);
 void fbpan_set_rotation(int v);
 void fbpan_bind_touch(lv_indev_t *indev);
 
-/* Glides (Dunkel, Squash): a screen change is drawn once, off screen, and then only moved. LVGL's output goes into a copy of the
+/* Glides (Dunkel, Squash, Zune): a screen change is drawn once, off screen, and then only moved. LVGL's output goes into a copy of the
  * frame; the picture that was showing and the finished new one are slid against each other straight into the panel. A
  * frame costs one copy, however full the screens are, and the new screen takes touches from the first one. */
 enum {
@@ -26,7 +26,11 @@ enum {
 void fbpan_glide_enable(int on);                           /* allocates / frees the two frames (1 MB) */
 /* Call it just before changing the screen. 1: the change will be animated here, so show the end state at once.
  * 0: not available, animate as before. */
-int  fbpan_glide(int kind, int edge, int dim, int ms);
+int  fbpan_glide(int kind, int edge, int dim, int ms);     /* PUSH and POP darken the screen beneath a little; dim -1: not */
 /* A round button (centre x, y; radius r) that stays where it is while a disc moves behind it. */
 void fbpan_glide_keep(int x, int y, int r);
+
+/* 1 while a finger is down or something scrolls: touch, animations and drawing run every 16 ms instead of every 33.
+ * Flicks go as far as before (lv_indev_set_fine_steps). */
+void fbpan_fast(int on, lv_indev_t *touch);
 #endif

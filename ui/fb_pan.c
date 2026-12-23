@@ -116,13 +116,13 @@ static void glide_row(uint32_t *d, int y, int p) {
     switch (G.kind) {
         case FBPAN_PUSH: {
             int x = w * q >> 8;                            /* over the old screen, which stays put and darkens a little */
-            row_dim(d, o, x, 256 - (p * 36 >> 8));
+            row_dim(d, o, x, G.dim < 0 ? 256 : 256 - (p * 36 >> 8));
             memcpy(d + x, n, (size_t)(w - x) * 4);
             break;
         }
         case FBPAN_POP: {
             int x = w * p >> 8;
-            row_dim(d, n, x, 256 - (q * 36 >> 8));
+            row_dim(d, n, x, G.dim < 0 ? 256 : 256 - (q * 36 >> 8));
             memcpy(d + x, o, (size_t)(w - x) * 4);
             break;
         }
@@ -217,6 +217,17 @@ int fbpan_glide(int kind, int edge, int dim, int ms) {
     lv_timer_resume(G.timer);
     lv_timer_ready(lv_display_get_refr_timer(lv_display_get_default()));         /* draw it now, not at the next period */
     return 1;
+}
+
+void fbpan_fast(int on, lv_indev_t *touch) {
+    static int cur;
+    if (!on == !cur || !touch) return;
+    cur = on;
+    int ms = on ? 16 : LV_DEF_REFR_PERIOD;
+    lv_timer_set_period(lv_display_get_refr_timer(lv_display_get_default()), ms);
+    lv_timer_set_period(lv_anim_get_timer(), ms);
+    lv_timer_set_period(lv_indev_get_read_timer(touch), ms);
+    lv_indev_set_fine_steps(touch, on);
 }
 
 /* PARTIAL mode: LVGL hands us only the dirty rectangle(s); we rotate-copy each

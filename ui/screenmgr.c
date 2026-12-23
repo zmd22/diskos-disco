@@ -32,8 +32,8 @@ static int s_current = SCR_HOME;
 static int s_popping;
 static int s_stack[16];
 static int s_sp = 0;
-#define PUSH_MS (th_simple()?180:th_null()?200:th_zune()?230:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
-#define POP_MS (th_simple()?140:th_null()?180:th_zune()?190:240) //   /* exit faster than entrance - a premium-motion reflex */
+#define PUSH_MS (th_simple()?180:th_null()?200:th_zune()?200:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
+#define POP_MS (th_simple()?140:th_null()?180:th_zune()?160:240) //   /* exit faster than entrance - a premium-motion reflex */
 static int s_anim = 1;   /* slide transitions; disabled by /usr/data/anim_off */
 static int s_skip;       /* the next change shows at once: the caller animates it itself (Disco immersive) */
 
@@ -264,6 +264,10 @@ static void transition_core(int from, int to, int dir)
 
     if (th_simple() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, 0, dir > 0 ? 130 : 100)) {
         show_raw(to);                               /* the same slide, moved as finished pictures (fb_pan.c) */
+        return;
+    }
+    if (th_zune() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, -1, dir > 0 ? PUSH_MS : POP_MS)) {
+        show_raw(to);                               /* likewise; Zune never dims the covered screen */
         return;
     }
     /* ---- UNIFIED push/pop - one motion language for the whole UI ----------------------------
@@ -567,7 +571,7 @@ void screens_init(void)
     bt_create(s_roots[SCR_BT]);
     bt_info_create(s_roots[SCR_BT_INFO]);
     lastfm_create(s_roots[SCR_LASTFM]);
-    fbpan_glide_enable(th_simple());
+    fbpan_glide_enable(th_simple() || th_zune());
     if (th_null()) null_init(parent);
     if (th_disco_family()) disco_init(parent);   /* the cover backdrops, the sheen and the menu picker */
 

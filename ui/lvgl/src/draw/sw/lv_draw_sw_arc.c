@@ -78,6 +78,15 @@ void lv_draw_sw_arc(lv_draw_unit_t * draw_unit, const lv_draw_arc_dsc_t * dsc, c
         return;
     }
 
+    /*diskOS: only the rows and columns this arc can touch, not the square of its whole circle*/
+    if(dsc->img_src == NULL) {
+        lv_area_t arc_area;
+        lv_draw_arc_get_area(dsc->center.x, dsc->center.y, dsc->radius, (int32_t)dsc->start_angle % 360,
+                             (int32_t)dsc->end_angle % 360, width, dsc->rounded, &arc_area);
+        lv_area_increase(&arc_area, 2, 2);
+        if(!lv_area_intersect(&clipped_area, &clipped_area, &arc_area)) return;
+    }
+
     lv_area_t area_in;
     lv_area_copy(&area_in, &area_out);
     area_in.x1 += dsc->width;

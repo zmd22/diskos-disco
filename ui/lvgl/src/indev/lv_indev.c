@@ -381,6 +381,17 @@ void lv_indev_set_scroll_throw(lv_indev_t * indev, uint8_t scroll_throw)
     indev->scroll_throw = scroll_throw;
 }
 
+void lv_indev_set_fine_steps(lv_indev_t * indev, bool on)
+{
+    if(indev == NULL || indev->pointer.fine_steps == on) return;
+
+    indev->pointer.fine_steps = on;
+    indev->pointer.fine_half = 0;
+    indev->pointer.fine_vect.x = 0;
+    indev->pointer.fine_vect.y = 0;
+    indev->pointer.fine_time = lv_tick_get();
+}
+
 void * lv_indev_get_user_data(const lv_indev_t * indev)
 {
     if(indev == NULL) return NULL;
@@ -1224,6 +1235,9 @@ static void indev_proc_press(lv_indev_t * indev)
             indev->pointer.press_moved    = 0;
             indev->pointer.vect.x         = 0;
             indev->pointer.vect.y         = 0;
+            indev->pointer.fine_vect.x    = 0;
+            indev->pointer.fine_vect.y    = 0;
+            indev->pointer.fine_time      = lv_tick_get();
 
             const bool is_enabled = !lv_obj_has_state(indev_obj_act, LV_STATE_DISABLED);
             if(is_enabled) {
@@ -1246,12 +1260,27 @@ static void indev_proc_press(lv_indev_t * indev)
     indev->pointer.vect.x = indev->pointer.act_point.x - indev->pointer.last_point.x;
     indev->pointer.vect.y = indev->pointer.act_point.y - indev->pointer.last_point.y;
 
-    indev->pointer.scroll_throw_vect.x = (indev->pointer.scroll_throw_vect.x + indev->pointer.vect.x) / 2;
-    indev->pointer.scroll_throw_vect.y = (indev->pointer.scroll_throw_vect.y + indev->pointer.vect.y) / 2;
+    /*diskOS: with fine steps the same, over the movement of a whole period*/
+    lv_point_t vect = indev->pointer.vect;
+    bool whole = true;
+    if(indev->pointer.fine_steps) {
+        indev->pointer.fine_vect.x += vect.x;
+        indev->pointer.fine_vect.y += vect.y;
+        vect = indev->pointer.fine_vect;
+        indev->pointer.fine_span = lv_tick_elaps(indev->pointer.fine_time);
+        whole = indev->pointer.fine_span >= LV_DEF_REFR_PERIOD - 4;
+    }
+    if(whole) {
+        indev->pointer.scroll_throw_vect.x = (indev->pointer.scroll_throw_vect.x + vect.x) / 2;
+        indev->pointer.scroll_throw_vect.y = (indev->pointer.scroll_throw_vect.y + vect.y) / 2;
+        indev->pointer.fine_vect.x = 0;
+        indev->pointer.fine_vect.y = 0;
+        indev->pointer.fine_time = lv_tick_get();
+    }
 
     indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
 
-    if(LV_ABS(indev->pointer.vect.x) > indev->scroll_limit || LV_ABS(indev->pointer.vect.y) > indev->scroll_limit) {
+    if(LV_ABS(vect.x) > indev->scroll_limit || LV_ABS(vect.y) > indev->scroll_limit) {
         indev->pointer.press_moved = 1;
     }
 
@@ -1339,6 +1368,19 @@ static void indev_proc_release(lv_indev_t * indev)
 
     if(indev->mode == LV_INDEV_MODE_EVENT && indev->read_timer && !lv_timer_get_paused(indev->read_timer)) {
         lv_timer_pause(indev->read_timer);
+    }
+
+    /*diskOS: the last bit of the movement counts too, at the speed it had*/
+    if(indev->pointer.fine_steps && indev_obj_act && scroll_obj) {
+        lv_point_t v = indev->pointer.fine_vect;
+        int32_t span = (int32_t)LV_MAX(indev->pointer.fine_span, LV_DEF_REFR_PERIOD / 2);
+        if(v.x || v.y) {
+            indev->pointer.scroll_throw_vect.x = (indev->pointer.scroll_throw_vect.x + v.x * LV_DEF_REFR_PERIOD / span) / 2;
+            indev->pointer.scroll_throw_vect.y = (indev->pointer.scroll_throw_vect.y + v.y * LV_DEF_REFR_PERIOD / span) / 2;
+            indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
+        }
+        indev->pointer.fine_vect.x = 0;
+        indev->pointer.fine_vect.y = 0;
     }
 
     if(indev_obj_act) {
@@ -1726,6 +1768,8 @@ static void indev_scroll_throw_anim_completed_cb(lv_anim_t * anim)
 static void indev_scroll_throw_anim_start(lv_indev_t * indev)
 {
     LV_ASSERT_NULL(indev);
+
+    indev->pointer.fine_half = 0;
 
     lv_anim_t a;
     lv_anim_init(&a);

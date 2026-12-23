@@ -129,8 +129,8 @@ static void scroll_cb(lv_event_t *e) {
     (void)e;
     layout();
 }
-static void scroll_end_cb(lv_event_t *e) {                 /* a looping dial settled in an outer copy: hop to the middle one */
-    (void)e;
+/* back to the same row in the middle copy (an identical picture), so the list never runs out either way */
+static void recentre(void) {
     if (!Z.dial || Z.copies < 3 || Z.recentring) return;
     int y = lv_obj_get_scroll_y(Z.dial), f = (y + ZD_PITCH / 2) / ZD_PITCH;
     if (f >= Z.ln && f < 2 * Z.ln) return;
@@ -138,6 +138,15 @@ static void scroll_end_cb(lv_event_t *e) {                 /* a looping dial set
     lv_obj_scroll_to_y(Z.dial, y + (f < Z.ln ? Z.ln : -Z.ln) * ZD_PITCH, LV_ANIM_OFF);
     Z.recentring = 0;
     layout();
+}
+static void scroll_end_cb(lv_event_t *e) {                 /* settled */
+    (void)e;
+    /* LVGL also says "end" when a new flick replaces a dial that was still settling, from inside lv_anim_start(). Jumping
+     * then would free the animation being started (a crash) or stop the one just started. Its own end comes later. */
+    if (Z.dial && !lv_anim_get(Z.dial, NULL)) recentre();
+}
+static void scroll_begin_cb(lv_event_t *e) {               /* a finger takes over, perhaps before the last flick settled */
+    if (!lv_event_get_param(e)) recentre();
 }
 static int g_wrap_next;
 void zdial_wrap_next(void) {
@@ -179,6 +188,7 @@ void zdial_build(lv_obj_t *parent, const char *const *labels, int n, int focus, 
     lv_obj_remove_flag(Z.dial, LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_add_event_cb(Z.dial, scroll_cb, LV_EVENT_SCROLL, NULL);
     lv_obj_add_event_cb(Z.dial, scroll_end_cb, LV_EVENT_SCROLL_END, NULL);
+    lv_obj_add_event_cb(Z.dial, scroll_begin_cb, LV_EVENT_SCROLL_BEGIN, NULL);
     lv_obj_add_event_cb(Z.dial, del_cb, LV_EVENT_DELETE, NULL);
     int mid = Z.copies == 3 ? 1 : 0;                                   /* the copy that carries the action names */
     for (int i = 0; i < Z.n; i++) {
