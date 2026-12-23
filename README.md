@@ -146,7 +146,8 @@ Early commits by "disco" are the maintainer ([zmd22](https://github.com/zmd22)) 
 
 ## License
 
-Installer, scripts and docs: **MIT** ([LICENSE](LICENSE)). [ui/](ui/): **GPL-3.0-or-later** ([COPYING](ui/COPYING)).
+Scripts, docs and Disco's own installer files: **MIT** ([LICENSE](LICENSE)). The installer as a whole: **GPL-3.0-or-later**, because it
+includes code from upstream diskOS ([NOTICE](NOTICE.md)). [ui/](ui/): **GPL-3.0-or-later** ([COPYING](ui/COPYING)).
 Third-party: [NOTICE.md](NOTICE.md), [SPL_SOURCE.md](SPL_SOURCE.md), [licenses/](licenses/).
 
 > [!WARNING]
