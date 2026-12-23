@@ -8,6 +8,9 @@ lv_display_t *fbpan_create(const char *dev);
 /* Call before fbpan_create: what is on the panel (discfw's boot picture) stays until the first frame, instead of black.
  * That frame must cover the whole screen. */
 void fbpan_keep_picture(void);
+/* Part of a picture `stride` pixels wide straight to the panel, past LVGL. Only while LVGL draws nothing (the splash's
+ * glitter during startup); any thread. */
+void fbpan_put(const uint32_t *px, int stride, int x1, int y1, int x2, int y2);
 /* Screen rotation (stock values 0..3, controls.c): fbpan_set_rotation turns the picture now and re-aims the touch bound
  * with fbpan_bind_touch (the evdev pointer; call it right after lv_evdev_create). */
 void fbpan_set_rotation(int v);

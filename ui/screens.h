@@ -114,6 +114,8 @@ int  screen_back_leads_nowhere(void);   /* Home with nothing to go back to: no b
 void ui_toast(const char *msg);
 void ui_request_wake(void);      /* light the screen and leave the saver on the next main-loop pass */
 void splash_start(void);
+int  splash_loading(void);       /* 1: its glitter is drawing on the panel by itself - nothing else may until splash_start */
+void boot_step(const char *name);   /* main.c: logs what startup spent its time on, for steps of 30 ms and more */
 void splash_early(void);         /* the name, standing, as soon as the theme is known: on screen while the rest loads (main.c) */
 void splash_cover(void);         /* a plain cover in the splash colour until splash_start (main.c, before the first frame) */
 void splash_test_frame(int ms);   /* host renders: the splash at ms */

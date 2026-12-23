@@ -526,8 +526,11 @@ void screens_init(void)
     home_create(s_roots[SCR_HOME]);
     weather_app_create(s_roots[SCR_WEATHER]);
     lyrics_create(s_roots[SCR_LYRICS]);
+    boot_step("home, weather, lyrics");
     library_create(s_roots[SCR_LIBRARY]);
+    boot_step("library");
     ui_create(s_roots[SCR_NOWPLAYING]);
+    boot_step("now playing");
     settings_create(s_roots[SCR_SETTINGS]);
     setting_detail_create(s_roots[SCR_SETTING_DETAIL]);
     setlist_create(s_roots[SCR_SETLIST]);
@@ -547,6 +550,7 @@ void screens_init(void)
     sphere_ui_create(s_roots[SCR_SPHERE]);
     discshelf_create(s_roots[SCR_SHELF]);
     runner_create(s_roots[SCR_RUNNER]);
+    boot_step("settings, apps");
     search_create(s_roots[SCR_SEARCH]);
     saver_create(s_roots[SCR_SAVER]);
     quicksettings_create(s_roots[SCR_QUICK]);

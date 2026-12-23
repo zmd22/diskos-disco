@@ -4362,6 +4362,39 @@ static int start_screen(int argc, char **argv) {
     return start;
 }
 
+/* What startup spends its time on: each step of 30 ms and more, with the processor time it took itself. Much more time
+ * than processor time means it waited for the storage or for other programs that were starting. */
+void boot_step(const char *name) {
+    static long wall, cpu;
+    struct timespec t, c, up;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c);
+    clock_gettime(CLOCK_BOOTTIME, &up);
+    long w = t.tv_sec * 1000 + t.tv_nsec / 1000000, k = c.tv_sec * 1000 + c.tv_nsec / 1000000;
+    if (name && w - wall >= 30)
+        fprintf(stderr, "boot: %s %ld ms (own processor time %ld), up %ld.%02ld s\n", name, w - wall, k - cpu, (long)up.tv_sec, up.tv_nsec / 10000000);
+    wall = w;
+    cpu = k;
+}
+/* Reads our own program and the music database into memory on the other core, so that startup doesn't wait for the
+ * flash page by page. */
+static void *boot_warm(void *arg) {
+    (void)arg;
+    static const char *const f[] = { "/proc/self/exe", "/usr/data/fiio/db/song.db" };
+    static char buf[128 * 1024];
+    for (int i = 0; i < 2; i++) {
+        int fd = open(f[i], O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        for (size_t left = 32u << 20; left > sizeof buf && read(fd, buf, sizeof buf) > 0; left -= sizeof buf) { }
+        close(fd);
+    }
+    return NULL;
+}
+static void boot_warm_start(void) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, boot_warm, NULL) == 0) pthread_detach(t);
+}
+
 /* The first frame is painted: log it, then disarm the boot watchdog with SIGALRM masked, so a timer already
  * pending cannot fire after the disarm. */
 static void boot_watchdog_disarm(void) {
@@ -4554,6 +4587,7 @@ int main(int argc, char **argv) {
      * here now ends up in stock rather than nowhere. Re-armed again below for the init phase proper. */
     boot_watchdog_arm(45);
     discfw_log_open();
+    if (ON_DISCFW) boot_warm_start();
 #ifdef DISKOS_DIAG_FBMARK
     /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
      * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
@@ -4606,6 +4640,7 @@ int main(int argc, char **argv) {
     storage_init();
     /* coldplug_start() runs from sd_features_gate_cb, after the launcher publishes its verdict */
     rng_seed();
+    boot_step(NULL);
     lv_init();
     if (ON_DISCFW && !getenv("DISKOS_THEME_RELOAD")) fbpan_keep_picture();   /* its boot picture, until splash_early / splash_cover */
     if (!framebuffer_open()) {
@@ -4621,12 +4656,16 @@ int main(int argc, char **argv) {
     theme_init();   /* the palette for this run: before any screen is built */
     swipe_thresh_load();
     settings_apply_startup();   /* restore saved brightness */
+    boot_step("settings");
     if (!getenv("DISKOS_THEME_RELOAD")) splash_early();   /* the slow part comes now: the name is up meanwhile */
+    boot_step("the name");
     wifi_init_intent();         /* seed wifi_on intent from stock WIFI_STATUS (first run only) */
     fprintf(stderr, "step:screens_init\n");
     fflush(stderr);
     screens_init();
+    boot_step("other screens");
     services_start();
+    boot_step("services");
     /* Auto-scan and the cover/accent prewarm start from sd_features_gate_cb, once the launcher verdict is known
      * (the prewarm worker then gates itself on the "Album art caching" setting and the battery temperature). */
     player_link_start();
@@ -4636,6 +4675,7 @@ int main(int argc, char **argv) {
     int start = start_screen(argc, argv);
     screen_show(start);
     onboarding_start();
+    boot_step("player, touch, first screen");
     if (!getenv("DISKOS_THEME_RELOAD")) splash_cover();   /* the boot splash comes later: until then Home stays hidden */
     /* Force one full-screen repaint at startup. The framebuffer may still hold the stock
      * boot splash (switching stock->diskOS, or our own relaunch); the partial-render engine
@@ -4643,7 +4683,7 @@ int main(int argc, char **argv) {
      * until the next full transition. Invalidating the whole active screen marks the entire
      * 360x360 dirty -> fb_pan copies the full frame -> clean screen from the first frame. */
     lv_obj_invalidate(lv_screen_active());
-    lv_refr_now(NULL);
+    if (!splash_loading()) lv_refr_now(NULL);
     if (argc > 1 && !strcmp(argv[1], "wifi")) wifi_open();   /* deep-link: open Wi-Fi + scan */
     if (argc > 1 && !strcmp(argv[1], "bt"))   bt_open();     /* deep-link: open Bluetooth + scan */
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
@@ -4689,6 +4729,7 @@ int main(int argc, char **argv) {
     }   /* system.c: proves a trial OTA build healthy after 15 s */
     if (getenv("DISKOS_THEME_RELOAD")) unsetenv("DISKOS_THEME_RELOAD");   /* a theme re-launch: no boot splash */
     else splash_start();
+    boot_step("start of the animation");
     /* Init is complete. Force the FIRST FRAME to actually paint (lv_refr_now flushes
      * synchronously on this fb), then disarm the boot watchdog - a painted frame, not
      * merely "lv_timer_handler returned", is what proves we're alive. Log before
