@@ -7005,6 +7005,56 @@ int main(int argc, char **argv) {
         puts("PASS: legacy picker, clockwise/reverse, Z/#/A wrap, tap/timeout confirmation, held touch, repeated cancel and option restore");
         return 0;
     }
+    if (getenv("REVIEW_RIM_PICKER")) {   /* the letters along the edge (Disco, Squash, Dunkel, Null, Zune) */
+        static azjump_t picker;
+        lv_obj_t *parent = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(parent);
+        lv_obj_set_size(parent, 360, 360);
+        cfg_set_int_deferred("library_seeking", 1);
+        azjump_create(&picker, parent, wheel_test_jump, "library");
+        azjump_show(&picker, 1);
+        azjump_index(&picker, "ACDEFGMZ", 8, 'C');
+        azjump_position(&picker, 'C', 30, 180);
+        lv_indev_t *in = lv_indev_create();
+        lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(in, nav_read);
+        lv_timer_set_period(lv_indev_get_read_timer(in), 10);
+        lv_obj_send_event(picker.btn, LV_EVENT_SHORT_CLICKED, NULL);
+        nav_wait(200);
+        assert(azjump_active() && picker.current == 3 && !wheel_test_commits);
+        /* a quick turn over ten letters: the list jumps now and then, not at each one, and is at the last one on release */
+        nav_pointer = (lv_indev_data_t){.point = {180+150, 180}, .state = LV_INDEV_STATE_PRESSED};
+        nav_wait(30);
+        for (int k = 1; k <= 40; k++) {
+            float a = k*3*3.14159265f/180*(disco_mirror() ? -1 : 1);
+            nav_pointer.point = (lv_point_t){180+(int)lround(150*cos(a)), 180+(int)lround(150*sin(a))};
+            nav_wait(12);
+        }
+        assert(picker.current == 13 && wheel_test_commits <= 5);
+        nav_wait(1500);
+        assert(azjump_active() && wheel_test_letter == 'M');   /* resting: the list is there; held: stays open */
+        int commits = wheel_test_commits;
+        nav_pointer.state = LV_INDEV_STATE_RELEASED;
+        nav_wait(300);
+        assert(azjump_active() && wheel_test_commits == commits);
+        nav_wait(1100);
+        assert(!azjump_active() && !picker.wheel && !picker.timeout);
+        for (int i = 0; i < 12; i++) {                         /* closed at once, also while it still eases in or out */
+            lv_obj_send_event(picker.btn, LV_EVENT_SHORT_CLICKED, NULL);
+            assert(azjump_active());
+            nav_wait(i*20);
+            screen_back();
+            assert(!azjump_active() && !picker.wheel && !picker.timeout);
+            if (i & 1) nav_wait(200);
+        }
+        assert(wheel_test_commits == commits);
+        azjump_destroy(&picker);
+        nav_wait(300);
+        lv_obj_delete(parent);
+        lv_indev_delete(in);
+        puts("PASS: rim picker follows the finger, few list jumps, right letter on release, timeout, repeated cancel");
+        return 0;
+    }
     if (getenv("LETTER_WHEEL_PREVIEW")) {
         lv_obj_t *ov = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(ov);

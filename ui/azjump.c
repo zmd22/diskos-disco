@@ -18,13 +18,13 @@
 #include "null_theme.h"
 #include "braun.h"
 #include "braun2.h"
-#include "curvelist.h"
 #include <stdlib.h>
 
 /* Letter wheel is allocated only while open. No per-song data or artwork. */
 static azjump_t *active_wheel, *pickers[4];
 static const char wheel_letters[] = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";   /* # first: the wheel starts at the very beginning */
 static int rim_mode(void);
+static void rim_leave(lv_obj_t *obj);
 static int wheel_mode(azjump_t *a) {
     return a->library && cfg_get_int("library_seeking", 0) == 1;
 }
@@ -44,10 +44,9 @@ static void wheel_close(azjump_t *a, int commit) {
     a->focus = NULL;
     active_wheel = NULL;
     a->tracking = a->held = 0;
-    if (rim_mode()) {
+    if (lv_obj_get_user_data(ov)) {
         lv_obj_remove_flag(ov, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_fade_out(ov, 140, 0);
-        lv_obj_delete_delayed(ov, 160);   /* eases out */
+        rim_leave(ov);   /* eases out */
         if (a->btn && wheel_mode(a)) lv_obj_remove_flag(a->btn, LV_OBJ_FLAG_HIDDEN);
     }
     else lv_obj_delete(ov);
@@ -106,9 +105,8 @@ static void wheel_paint(azjump_t *a) {
         lv_obj_set_style_text_opa(a->letter[i], i == a->current ? 255 : distance < 4 ? 245 : distance < 8 ? 170 : 110, 0);
     }
 }
-/* the letter wheel as a rim index. The letters near the current one stand along the right
- * edge - the current one large on an accent disc at three o'clock, its neighbours smaller and greyer - and slide as
- * the finger moves up or down. The list behind stays in view and jumps live with every letter. */
+/* The letter wheel as a rim index: a few letters stand along the right edge, the current one on an accent disc at three
+ * o'clock. They follow the finger continuously, and the list behind stays in view and jumps along. */
 static int rim_mode(void) {
     return th_disco_family() || th_null() || th_zune();
 }   /* every theme but Ring and Braun */
@@ -134,39 +132,180 @@ static void present_letters(azjump_t *a, unsigned char out[27]) {
         out[p && *p ? (int)(p-wheel_letters) : 0] = 1;
     }
 }
-#define RIM_R 146
-#define RIM_STEP 22   /* px of finger travel per letter */
-static void rim_paint(azjump_t *a) {
-    for (int i = 0; i < 27; i++) {
-        lv_obj_t *l = a->letter[i];
-        int k = i-a->current, ad = abs(k);
-        if (ad > 6) {
-            lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
-            continue;
+/* All of it is one object that draws itself: a faint crescent of the theme's background, the letters, the disc. A step
+ * of the finger redraws only the narrow band the letters stand in (about an eighth of the screen). */
+#define RIM_R 159          /* the letters' circle */
+#define RIM_DOT_R 157      /* the disc's centre */
+#define RIM_DOT 19         /* its radius */
+#define RIM_FIRST 13.5f    /* degrees from the disc to the next letter, and from there on */
+#define RIM_NEXT 9.0f
+#define RIM_SPAN 5.6f      /* letters are gone this far from the current one */
+#define RIM_TURN (12.0f*3.14159265f/180)   /* finger turn per letter */
+#define RIM_SLIDE 12       /* px it comes in from the edge */
+#define RIM_X 234          /* the crescent's box: x from here to the edge, y from RIM_Y on */
+#define RIM_Y 22
+#define RIM_W (360-RIM_X)
+#define RIM_H (360-2*RIM_Y)
+#define RIM_SHADE 214      /* the crescent at its strongest, of 255 */
+typedef struct {
+    lv_obj_t *obj;             /* its user data is this struct; the full wheel of the other themes has none */
+    uint8_t *mask;             /* the crescent's opacity, RIM_W x RIM_H */
+    lv_image_dsc_t img;
+    unsigned char have[27];
+    float pos;                 /* the place on the alphabet at the disc, in letters */
+    int current, left, show;   /* show: 0 .. 255 while it comes and goes */
+    char jumped;               /* the letter the list is at */
+    uint32_t turned, jump_at;  /* when the letter changed last / the list jumped last */
+} rim_t;
+static void rim_crescent(rim_t *r) {   /* clear on the list's side, strongest under the letters, soft at both tips */
+    r->mask = lv_malloc(RIM_W*RIM_H);
+    if (!r->mask) return;              /* no shade then; the letters still draw */
+    for (int y = 0; y < RIM_H; y++) {
+        int dy = abs(y+RIM_Y-180);
+        int tip = dy <= 124 ? 256 : (180-RIM_Y-dy)*256/(180-RIM_Y-124);
+        if (tip < 0) tip = 0;
+        for (int x = 0; x < RIM_W; x++) {
+            int dx = x+RIM_X-180;
+            float t = (sqrtf((float)(dx*dx+dy*dy))-112)/36;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            float in = (float)(dx-(RIM_X-180))/46;      /* and nothing cut off where the box begins */
+            if (in < t) t = in;
+            t = t*t*(3-2*t);
+            r->mask[y*RIM_W+(r->left ? RIM_W-1-x : x)] = (uint8_t)((int)(t*RIM_SHADE)*tip >> 8);
         }
-        lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
-        float deg = k == 0 ? 0 : (k > 0 ? 1 : -1)*(15.5f+(ad-1)*9.5f);
-        float ang = deg*3.14159265f/180;   /* more room either side of the big letter */
-        int dxr = (int)lroundf(RIM_R*cosf(ang)), x = rim_left() ? 180-dxr : 180+dxr, y = 180+(int)lroundf(RIM_R*sinf(ang));
-        const lv_font_t *f = ad == 0 ? TF(UI_28) : ad == 1 ? TF(UI_20) : ad <= 3 ? TF(UI_18) : TF(UI_16);
-        lv_obj_set_style_text_font(l, f, 0);
-        unsigned char have[27];
-        present_letters(a, have);
-        uint8_t fade = (uint8_t)(ad == 1 ? 40 : ad <= 3 ? 110 : 170);
-        if (!have[i] && ad) fade = (uint8_t)(fade < 200 ? 215 : 230);   /* nothing under it: very dim */
-        lv_obj_set_style_text_color(l, ad == 0 ? TC(ON_ACCENT) : theme_color_mix(TC(CANVAS), TC(TEXT_PRIMARY), fade), 0);
-        lv_obj_set_style_pad_top(l, (40-lv_font_get_line_height(f))/2, 0);
-        lv_obj_set_pos(l, x-20, y-20);
     }
-    lv_obj_set_pos(a->focus, (rim_left() ? 180-RIM_R : 180+RIM_R)-23, 180-23);
+    r->img.header.magic = LV_IMAGE_HEADER_MAGIC;
+    r->img.header.cf = LV_COLOR_FORMAT_A8;
+    r->img.header.w = RIM_W;
+    r->img.header.h = RIM_H;
+    r->img.header.stride = RIM_W;
+    r->img.data = r->mask;
+    r->img.data_size = RIM_W*RIM_H;
+}
+static void rim_letter(lv_layer_t *layer, const char *text, const lv_font_t *font, lv_color_t color, int opa, int x, int y) {
+    lv_draw_label_dsc_t d;
+    lv_draw_label_dsc_init(&d);
+    d.text = text;
+    d.font = font;
+    d.color = color;
+    d.opa = (lv_opa_t)opa;
+    d.align = LV_TEXT_ALIGN_CENTER;
+    int h = lv_font_get_line_height(font);
+    lv_area_t box = {x-20, y-h/2, x+19, y-h/2+h-1};
+    lv_draw_label(layer, &d, &box);
+}
+static void rim_draw(lv_event_t *e) {
+    static char text[27][2];           /* LVGL may read it after this returns */
+    rim_t *r = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    int out = (255-r->show)*RIM_SLIDE/255, side = r->left ? -1 : 1;
+    if (r->mask) {
+        lv_draw_image_dsc_t d;
+        lv_draw_image_dsc_init(&d);
+        d.src = &r->img;
+        d.recolor = TC(CANVAS);
+        d.recolor_opa = LV_OPA_COVER;
+        d.opa = (lv_opa_t)r->show;
+        lv_area_t box = {r->left ? 0 : RIM_X, RIM_Y, (r->left ? 0 : RIM_X)+RIM_W-1, RIM_Y+RIM_H-1};
+        lv_draw_image(layer, &d, &box);
+    }
+    for (int i = 0; i < 27; i++) {
+        text[i][0] = wheel_glyph(wheel_letters[i]);
+        float d = (float)i-r->pos, ad = fabsf(d);
+        if (i == r->current || ad >= RIM_SPAN) continue;
+        float deg = ad < 1 ? ad*RIM_FIRST : RIM_FIRST+(ad-1)*RIM_NEXT, ang = (d < 0 ? -deg : deg)*3.14159265f/180;
+        float opa = ad < 1.5f ? 235 : 235-(ad-1.5f)*38;             /* fainter towards the tips */
+        if (ad > RIM_SPAN-1) opa *= RIM_SPAN-ad;
+        if (!r->have[i]) opa *= 0.35f;                                /* nothing under it in the list */
+        rim_letter(layer, text[i], TF(UI_18), TC(TEXT_PRIMARY), (int)opa*r->show/255,
+                   180+side*((int)lroundf(RIM_R*cosf(ang))+out), 180+(int)lroundf(RIM_R*sinf(ang)));
+    }
+    int cx = 180+side*(RIM_DOT_R+out);
+    lv_draw_rect_dsc_t dot;
+    lv_draw_rect_dsc_init(&dot);
+    dot.radius = th_null() ? 4 : LV_RADIUS_CIRCLE;
+    dot.bg_color = TC(ACCENT_PRIMARY);
+    dot.bg_opa = (lv_opa_t)r->show;
+    lv_area_t box = {cx-RIM_DOT, 180-RIM_DOT, cx+RIM_DOT, 180+RIM_DOT};
+    lv_draw_rect(layer, &dot, &box);
+    rim_letter(layer, text[r->current], th_null() ? TF(UI_28) : TF(UI_24), TC(ON_ACCENT), r->show, cx, 180+(int)lroundf(((float)r->current-r->pos)*8));
+}
+static void rim_refresh(rim_t *r, int all) {
+    if (all) {
+        lv_area_t box = {r->left ? 0 : RIM_X, RIM_Y, (r->left ? 0 : RIM_X)+RIM_W-1, RIM_Y+RIM_H-1};
+        lv_obj_invalidate_area(r->obj, &box);
+        return;
+    }
+    static const uint8_t ends[] = {34, 78, 116, 152};              /* the band the letters stand in, in steps away from the middle */
+    const int in = RIM_R-14;
+    for (int k = 0; k < 4; k++) for (int up = 0; up < (k ? 2 : 1); up++) {
+        int y0 = k ? ends[k-1]+1 : 0, y1 = ends[k];
+        int x = 180+(y1 < in ? (int)sqrtf((float)(in*in-y1*y1)) : 0);
+        if (x < RIM_X) x = RIM_X;
+        lv_area_t box = {r->left ? 0 : x, up ? 180-y1 : k ? 180+y0 : 180-y1, r->left ? 359-x : 359, up ? 180-y0 : 180+y1};
+        lv_obj_invalidate_area(r->obj, &box);
+    }
+}
+static void rim_show(void *obj, int32_t v) {
+    rim_t *r = lv_obj_get_user_data(obj);
+    r->show = v;
+    rim_refresh(r, 1);
+}
+static void rim_glide(void *obj, int32_t v) {   /* thousandths of a letter */
+    rim_t *r = lv_obj_get_user_data(obj);
+    r->pos = (float)v/1000;
+    rim_refresh(r, 0);
+}
+static void rim_anim(rim_t *r, lv_anim_exec_xcb_t cb, int from, int to, int ms) {
+    lv_anim_t an;
+    lv_anim_init(&an);
+    lv_anim_set_var(&an, r->obj);
+    lv_anim_set_exec_cb(&an, cb);
+    lv_anim_set_values(&an, from, to);
+    lv_anim_set_duration(&an, (uint32_t)ms);
+    lv_anim_set_path_cb(&an, lv_anim_path_ease_out);
+    lv_anim_start(&an);
+}
+static void rim_leave(lv_obj_t *obj) {
+    rim_t *r = lv_obj_get_user_data(obj);
+    lv_anim_delete(obj, rim_show);
+    rim_anim(r, rim_show, r->show, 0, 120);
+    lv_obj_delete_delayed(obj, 140);
+}
+static void rim_freed(lv_event_t *e) {
+    rim_t *r = lv_event_get_user_data(e);
+    lv_image_cache_drop(&r->img);
+    lv_free(r->mask);
+    lv_free(r);
+}
+/* The list redraws half the screen for a jump, so it jumps when the finger rests on a letter, and now and then while
+ * the finger keeps turning. now: at once. */
+static void rim_jump(azjump_t *a, int now) {
+    rim_t *r = lv_obj_get_user_data(a->wheel);
+    char letter = wheel_letters[a->current];
+    if (r->jumped == letter) return;
+    if (!now && lv_tick_elaps(r->turned) < 100 && lv_tick_elaps(r->jump_at) < 220) return;
+    r->jumped = letter;
+    if (a->jump) a->jump(letter);
+    if (a->wheel) r->jump_at = lv_tick_get();
+}
+static void rim_release(azjump_t *a) {   /* the finger is off: the letter settles on the disc, the list is there */
+    rim_t *r = lv_obj_get_user_data(a->wheel);
+    if (r->pos != (float)a->current) rim_anim(r, rim_glide, (int)lroundf(r->pos*1000), a->current*1000, 120);
+    rim_jump(a, 1);
 }
 static void rim_pointer(azjump_t *a, int begin) {   /* turn: clockwise = on through the alphabet, counter-clockwise = back */
     lv_indev_t *in = lv_indev_active();
     if (!in || !a->wheel) return;
+    rim_t *r = lv_obj_get_user_data(a->wheel);
     lv_point_t p;
     lv_indev_get_point(in, &p);
     int dx = p.x-180, dy = p.y-180;
     a->activity = lv_tick_get();
+    if (begin) {
+        a->moved = 0;
+        lv_anim_delete(r->obj, rim_glide);
+    }
     if (dx*dx+dy*dy < 60*60) {
         a->tracking = 0;
         return;
@@ -175,40 +314,27 @@ static void rim_pointer(azjump_t *a, int begin) {   /* turn: clockwise = on thro
     if (begin || !a->tracking) {
         a->tracking = 1;
         a->angle = ang;
-        if (begin) {
-            a->travel = 0;
-            a->moved = 0;
-        }
         return;
     }
     float d = ang-a->angle;
     a->angle = ang;
-    if (rim_left()) d = -d;   /* left edge: sliding down is counter-clockwise there - it still moves on, as on the right */
     if (d > 3.14159265f) d -= 6.2831853f;
     if (d < -3.14159265f) d += 6.2831853f;
-    if (fabsf(d) > 1.2f) return;                                      /* a jump of the finger, not a turn */
-    a->travel += d;
-    const float step = 12.0f*3.14159265f/180;          /* 12 degrees of turn per letter */
-    int cur = a->current;
-    while (a->travel >= step && cur < 26) {
-        cur++;
-        a->travel -= step;
-    }
-    while (a->travel <= -step && cur > 0) {
-        cur--;
-        a->travel += step;
-    }
-    if (cur == 0 && a->travel < 0) a->travel = 0;
-    if (cur == 26 && a->travel > 0) a->travel = 0;
-    if (cur != a->current) {
-        a->current = cur;
+    if (r->left) d = -d;   /* left edge: sliding down is counter-clockwise there - it still moves on, as on the right */
+    if (d == 0 || fabsf(d) > 1.2f) return;                            /* a jump of the finger, not a turn */
+    float pos = r->pos+d/RIM_TURN;
+    pos = pos < 0 ? 0 : pos > 26 ? 26 : pos;
+    if (pos == r->pos) return;
+    r->pos = pos;
+    if (fabsf(pos-(float)a->current) > 0.6f) {   /* a little past half way: no flutter between two letters */
+        a->current = r->current = (int)lroundf(pos);
         a->moved = 1;
-        rim_paint(a);
-        if (a->jump) a->jump(wheel_letters[cur]);
-    }   /* the list follows live */
+        r->turned = lv_tick_get();
+    }
+    rim_refresh(r, 0);
 }
 static void wheel_pointer(azjump_t *a, int begin) {
-    if (rim_mode()) {
+    if (a->wheel && lv_obj_get_user_data(a->wheel)) {
         rim_pointer(a, begin);
         return;
     }
@@ -263,6 +389,7 @@ static void wheel_event(lv_event_t *e) {
         a->held = 0;
         a->tracking = 0;
         a->activity = lv_tick_get();
+        if (a->wheel && lv_obj_get_user_data(a->wheel)) rim_release(a);
     }
 }
 static void wheel_commit(lv_event_t *e) {
@@ -270,7 +397,9 @@ static void wheel_commit(lv_event_t *e) {
 }
 static void wheel_timeout(lv_timer_t *t) {
     azjump_t *a = lv_timer_get_user_data(t);
-    if (!a->held && lv_tick_elaps(a->activity) >= 1000) wheel_close(a, !rim_mode());   /* the rim index has jumped already */
+    int rim = lv_obj_get_user_data(a->wheel) != NULL;
+    if (rim) rim_jump(a, 0);
+    if (!a->held && lv_tick_elaps(a->activity) >= 1000) wheel_close(a, !rim);   /* the rim index has jumped already */
 }
 static lv_obj_t *wheel_text(lv_obj_t *p, const char *t, const lv_font_t *f, lv_color_t color) {
     lv_obj_t *l = lv_label_create(p);
@@ -304,6 +433,8 @@ static void rim_tap(lv_event_t *e) {   /* a tap (no slide) anywhere closes the i
 }
 static void rim_open(azjump_t *a) {
     azjump_close_active();
+    rim_t *r = lv_malloc_zeroed(sizeof *r);
+    if (!r) return;
     lv_obj_add_flag(a->grid, LV_OBJ_FLAG_HIDDEN);
     a->wheel = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(a->wheel);
@@ -313,56 +444,28 @@ static void rim_open(azjump_t *a) {
     kit_keep(a->wheel);
     lv_obj_add_event_cb(a->wheel, wheel_event, LV_EVENT_ALL, a);
     lv_obj_add_event_cb(a->wheel, rim_tap, LV_EVENT_SHORT_CLICKED, a);
-    /* a soft shade under the letters only: the list stays readable on the left */
-    /* a long, gentle ramp (a third of the screen) into the theme's own background, mirrored for left-handed Disco */
-    {   /* a pre-rendered, dithered ramp (no colour steps), then solid under the letters */
-        const lv_image_dsc_t *ramp = curvelist_fade_strip(0, 140, rim_left() ? 0 : 1, TC(CANVAS));
-        lv_obj_t *sh = lv_image_create(a->wheel);
-        kit_keep(sh);
-        if (ramp) {
-            lv_image_set_src(sh, ramp);
-            lv_image_set_inner_align(sh, LV_IMAGE_ALIGN_TILE);
-        }
-        lv_obj_set_size(sh, 140, 360);
-        lv_obj_set_pos(sh, rim_left() ? 100 : 120, 0);
-        lv_obj_remove_flag(sh, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *so = lv_obj_create(a->wheel);
-        lv_obj_remove_style_all(so);
-        kit_keep(so);
-        lv_obj_set_size(so, 100, 360);
-        lv_obj_set_pos(so, rim_left() ? 0 : 260, 0);
-        lv_obj_set_style_bg_color(so, TC(CANVAS), 0);
-        lv_obj_set_style_bg_opa(so, LV_OPA_COVER, 0);
-        lv_obj_remove_flag(so, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    }
-    a->focus = lv_obj_create(a->wheel);
-    lv_obj_remove_style_all(a->focus);
-    kit_keep(a->focus);
-    lv_obj_set_size(a->focus, 46, 46);
-    lv_obj_set_style_radius(a->focus, th_null() ? 4 : LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(a->focus, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_bg_opa(a->focus, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(a->focus, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    for (int i = 0; i < 27; i++) {
-        char text[2] = {wheel_glyph(wheel_letters[i]), 0};
-        lv_obj_t *l = wheel_text(a->wheel, text, TF(UI_18), TC(TEXT_SECONDARY));
-        a->letter[i] = l;
-        lv_obj_set_size(l, 40, 40);
-        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    }
+    lv_obj_add_event_cb(a->wheel, rim_draw, LV_EVENT_DRAW_MAIN, r);
+    lv_obj_add_event_cb(a->wheel, rim_freed, LV_EVENT_DELETE, r);
+    lv_obj_set_user_data(a->wheel, r);
+    r->obj = a->wheel;
+    r->left = rim_left();
+    rim_crescent(r);
+    present_letters(a, r->have);
     if (a->at) {
         const char *p = strchr(wheel_letters, a->at);
         if (p && *p) a->current = (int)(p-wheel_letters);
     }
+    r->current = a->current;
+    r->pos = (float)a->current;
+    r->jumped = wheel_letters[a->current];
     a->selected = NULL;
     a->activity = lv_tick_get();
     a->tracking = 0;
     a->moved = 0;
     active_wheel = a;
-    rim_paint(a);
-    lv_obj_fade_in(a->wheel, 160, 0);   /* eases in over the list */
+    rim_anim(r, rim_show, 0, 255, 140);   /* eases in over the list */
     if (a->btn) lv_obj_add_flag(a->btn, LV_OBJ_FLAG_HIDDEN);   /* the index takes the dot's place while open */
-    a->timeout = lv_timer_create(wheel_timeout, 100, a);
+    a->timeout = lv_timer_create(wheel_timeout, 30, a);
 }
 static void wheel_open(azjump_t *a) {
     if (a->wheel) return;
@@ -512,6 +615,7 @@ static void wheel_button(lv_event_t *e) {
         a->held = 0;
         a->activity = lv_tick_get();
         a->tracking = 0;
+        if (lv_obj_get_user_data(a->wheel)) rim_release(a);
     }
 }
 
