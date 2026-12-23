@@ -151,6 +151,7 @@ rebuild and relink `usbboot` against a modified libusb using the included source
   | **Noto Sans CJK KR** (Korean fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
   | **IBM Plex Mono** (converted as `diskos_mono`; Reserved Font Name "Plex") | SIL OFL 1.1 | `licenses/OFL-1.1-IBMPlexMono.txt` |
   | **Doto** (converted as `diskos_dot`) | SIL OFL 1.1 | `licenses/OFL-1.1-Doto.txt` |
+  | **Gabarito** (converted as `font_tide`) | SIL OFL 1.1 | `licenses/OFL-1.1-Gabarito.txt` |
   | **Inter** (converted as `diskos_hifi_ui`) | SIL OFL 1.1 | `licenses/OFL-1.1-Inter.txt` |
   | **DSEG7 Classic** (converted as `diskos_hifi_seg`; Reserved Font Name "DSEG") | SIL OFL 1.1 | `licenses/OFL-1.1-DSEG.txt` |
   | **JetBrains Mono** (converted as `diskos_term`) | SIL OFL 1.1 | `licenses/OFL-1.1-JetBrainsMono.txt` |

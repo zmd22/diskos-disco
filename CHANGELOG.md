@@ -9,6 +9,8 @@ isn't an update for Disco 4. [Why](docs/SWITCH_TO_DISCFW.md) · [Progress and te
 
 - **Underneath:** MPD plays the music, aptX and aptX HD are built in, and updates come over Wi-Fi. DSD, SACD, DTS, AirPlay and other parts of FiiO's
   player are gone. [The full list](docs/SWITCH_TO_DISCFW.md#what-you-lose)
+- **Tide, a new theme:** the song, the volume, the brightness and the battery are water that rises and falls, in two colours picked by the
+  cover. [More](docs/themes/tide.md)
 - **Queue:** queued songs play right after the current one, then your list goes on. Play next is new.
 - **Faster** menus and screen changes, most of all in Dunkel, Squash and Zune, with the same looks.
 - **Large libraries** need much less memory. **Working mode** has Sendspin.

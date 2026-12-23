@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "screenmgr.h"
 #include "simple_theme.h"
+#include "tide.h"
 #include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
@@ -578,6 +579,10 @@ static void apply_bluetooth_connection(int v);
 static void apply_grp_musictext(int v);
 static void apply_grp_musicinfo(int v);
 static void apply_grp_clockinfo(int v);
+static void apply_tide(int v) {
+    (void)v;
+    tide_home_apply();
+}
 static void apply_clockinfo(int v) {
     (void)v;
     void null_clockinfo_apply(void);
@@ -1292,6 +1297,10 @@ static const setting_t TABLE[] = {
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
     { "Music Screen", "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
+    { "Music Screen", "Playback buttons", ST_TOGGLE, "tide_buttons", 0, 1, 1, NULL, 0, NULL, apply_tide, 1,
+      "Previous, play and next on Music. Off: swipe the cover for next and previous, double-tap it to play or pause.", NULL },
+    { "Music Screen", "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_tide, 1,
+      "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
     { "Music Screen", "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Music Screen", "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,

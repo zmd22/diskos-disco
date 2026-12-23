@@ -962,8 +962,8 @@ static void tide_palettes_init(void) {
         p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = deep;
         p[THEME_CLR_BORDER_STRONG] = mix_rgb(air, water, 90);
         p[THEME_CLR_TEXT_PRIMARY] = air;
-        p[THEME_CLR_TEXT_SECONDARY] = mix_rgb(air, water, 214);
-        p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_FOOTNOTE] = mix_rgb(air, water, 190);
+        p[THEME_CLR_TEXT_SECONDARY] = mix_rgb(air, water, 224);
+        p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_FOOTNOTE] = mix_rgb(air, water, 198);
         p[THEME_CLR_TEXT_HINT] = mix_rgb(air, water, 165);
         p[THEME_CLR_TEXT_DISABLED] = mix_rgb(air, water, 115);
         p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = air;
@@ -973,7 +973,7 @@ static void tide_palettes_init(void) {
         p[THEME_CLR_CONTROL_FILL_MUTED] = mix_rgb(air, water, 165);
         p[THEME_CLR_GRABBER] = p[THEME_CLR_PAGE_DOT_INACTIVE] = mix_rgb(air, water, 115);
         p[THEME_CLR_SWITCH_ON] = p[THEME_CLR_SIGNAL_ACTIVE] = p[THEME_CLR_WIDGET_PRIMARY] = air;
-        p[THEME_CLR_SWITCH_KNOB] = mix_rgb(0xFFFFFF, air, 128);
+        p[THEME_CLR_SWITCH_KNOB] = p[THEME_CLR_CANVAS];        /* on: water on air */
         p[THEME_CLR_KEY_SURFACE] = deep;
         p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = mix_rgb(air, water, 90);
         p[THEME_CLR_INPUT_CURSOR] = air;
@@ -981,7 +981,22 @@ static void tide_palettes_init(void) {
         p[THEME_CLR_ACTION_SURFACE] = air;
         p[THEME_CLR_ON_ACTION] = p[THEME_CLR_ON_ACCENT] = water;
         p[THEME_CLR_TOAST_SURFACE] = p[THEME_CLR_TOAST_BORDER] = low;
-        p[THEME_CLR_STATUS_INFO] = 0xBCDDFF;                            /* light enough for every water */
+        /* the greys other themes keep for single screens are shades of the pair here */
+        static const uint8_t bright[] = {THEME_CLR_OUTLINE_BRIGHT, THEME_CLR_PAGE_DOT_ACTIVE, THEME_CLR_KEY_TEXT,
+            THEME_CLR_VOLUME_TICK_MAJOR, THEME_CLR_VOLUME_DIGITS, THEME_CLR_EQ_FADER, THEME_CLR_EQ_FADER_DISABLED,
+            THEME_CLR_USAGE_TEXT, THEME_CLR_POSTER_SUBTITLE, THEME_CLR_POSTER_SIDE, THEME_CLR_SAVER_TITLE, THEME_CLR_FOLDER_ICON};
+        static const uint8_t soft[] = {THEME_CLR_VOLUME_TICK_MINOR, THEME_CLR_VOLUME_CAPTION, THEME_CLR_EQ_ZERO,
+            THEME_CLR_EQ_CAP_DISABLED, THEME_CLR_EQ_READONLY, THEME_CLR_BOOK_HEARD, THEME_CLR_SAVER_SUBTITLE,
+            THEME_CLR_SAVER_ARTIST, THEME_CLR_TOAST_ORB, THEME_CLR_ORBIT_POINTER, THEME_CLR_QUEUE_HANDLE, THEME_CLR_PAGE_DOT_QUIET};
+        static const uint8_t dark[] = {THEME_CLR_CONNECTED_SURFACE, THEME_CLR_CONTROL_OFF, THEME_CLR_PAGE_DOT_DIM,
+            THEME_CLR_SIGNAL_INACTIVE, THEME_CLR_ART_WALL_FRONT, THEME_CLR_ART_WALL_SIDE, THEME_CLR_VOLUME_TRACK,
+            THEME_CLR_VOLUME_BADGE, THEME_CLR_SAVER_RING, THEME_CLR_SAVER_DISC, THEME_CLR_EQ_SLOT, THEME_CLR_EQ_CHIP,
+            THEME_CLR_WEATHER_BORDER, THEME_CLR_ORBIT_PRESSED, THEME_CLR_ORBIT_HUB, THEME_CLR_USAGE_GRID, THEME_CLR_USAGE_FAINT,
+            THEME_CLR_USAGE_BAND, THEME_CLR_USAGE_CHARGE_BAND, THEME_CLR_QUEUE_DRAG};
+        for (size_t i = 0; i < sizeof bright; i++) p[bright[i]] = air;
+        for (size_t i = 0; i < sizeof soft; i++) p[soft[i]] = mix_rgb(air, water, 198);
+        for (size_t i = 0; i < sizeof dark; i++) p[dark[i]] = deep;
+        p[THEME_CLR_STATUS_INFO] = p[THEME_CLR_TEXT_LYRICS] = air;       /* the others below: light enough for every water */
         p[THEME_CLR_STATUS_SUCCESS] = 0xA6F0B8;
         p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xFFB3A6;
         p[THEME_CLR_STATUS_WARNING] = 0xFFD98A;

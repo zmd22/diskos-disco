@@ -6096,6 +6096,22 @@ static void ui_fonts_init(void)
     s_font16.fallback = &p16;
     s_font14 = *theme_font_original(14);
     s_font14.fallback = &p14;
+    if (th_tide()) {   /* names in Tide's own face; symbols and the other alphabets come from the chains above */
+        LV_FONT_DECLARE(font_tide_27)
+        LV_FONT_DECLARE(font_tide_22)
+        LV_FONT_DECLARE(font_tide_20)
+        LV_FONT_DECLARE(font_tide_18)
+        LV_FONT_DECLARE(font_tide_16)
+        LV_FONT_DECLARE(font_tide_14)
+        static lv_font_t chain[7];
+        lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
+        const lv_font_t *const face[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
+        for (int i = 0; i < 7; i++) {
+            chain[i] = *head[i];
+            *head[i] = *face[i];
+            head[i]->fallback = &chain[i];
+        }
+    }
 }
 
 /* Public accessor for the fallback-chained text font (Montserrat -> intl -> CJK) so other screens

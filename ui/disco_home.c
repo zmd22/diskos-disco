@@ -1511,6 +1511,7 @@ void dhome_set_status(int batt, int charging, int wifi, int bt) {
 }
 /* Clock and info changed: the percentage and the weather line; with the weather off, a tap on the clock does nothing */
 void dhome_clockinfo_apply(void) {
+    if (th_tide()) tide_home_apply();
     if (!g_pill) return;
     if (g_st_batt >= 0 || g_st_wifi || g_st_bt) dhome_set_status(g_st_batt, g_st_chg, g_st_wifi, g_st_bt);
     int wx = simple_cfg_get_int("clock_weather", 1);

@@ -145,6 +145,7 @@ $(APP)/boomshine/%.o: $(APP)/boomshine/%.c $(APP)/boomshine/game.h $(APP)/boomsh
 # the loops that touch every pixel: speed before size
 $(LVGL)/src/draw/sw/%.o: CFLAGS += -O2
 $(APP)/fb_pan.o: CFLAGS += -O2
+$(APP)/tide.o: CFLAGS += -O2
 $(APP)/artdec_inproc.o: CFLAGS += -O2
 
 %.o: %.c

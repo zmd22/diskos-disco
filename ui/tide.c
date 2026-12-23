@@ -98,6 +98,12 @@ static void turn_run(uint8_t *p, int n, int bpp, const duo_t *d) {
 /* a pixel at the surface: `front` of 256 is under it, and of the rest `back` of 256 is in the wave behind */
 static void edge(uint8_t *p, int front, int back, const duo_t *d) {
     if (front >= 256) return;
+    if (!front && back >= 256 && p[0] == d->bg[0] && p[1] == d->bg[1] && p[2] == d->bg[2]) {   /* the wave behind, nothing on it */
+        p[0] = d->mid[0];
+        p[1] = d->mid[1];
+        p[2] = d->mid[2];
+        return;
+    }
     int t = (p[d->ch] - d->bg[d->ch]) * 256 / d->span;                  /* how much of it is text */
     if (t < 0) t = 0;
     if (t > 256) t = 256;
@@ -172,7 +178,11 @@ static void water_draw(lv_event_t *e) {
             if (y < top) turn_run(p, end - x, bpp, &d);
             else for (int i = x, bottom = (y - box.y1 + 1) * 256; i < end; i++, p += bpp) {
                 int k = i - box.x1;
-                if (k >= 0 && k < W) edge(p, clamp256(bottom - front[k]), clamp256(bottom - back[k]), &d);
+                if (k < 0 || k >= W) continue;
+                int f = bottom - front[k], b = bottom - back[k];
+                if (f >= 256) continue;             /* most of the strip is one or the other */
+                if (f <= 0 && b <= 0) turn_run(p, 1, bpp, &d);
+                else edge(p, f < 0 ? 0 : f, clamp256(b), &d);
             }
             x = end;
         }
@@ -268,7 +278,8 @@ static void art_float(void) {
     if (y < ART_TOP) y = ART_TOP;
     int right = 180 + isqrt(177 * 177 - (180 - y) * (180 - y)), x = right - ART - 4;
     if (x > 244) x = 244;
-    if (lv_obj_get_y(h_art) == y && lv_obj_get_x(h_art) == x) return;
+    int dy = abs(lv_obj_get_y(h_art) - y);
+    if (dy < (h_w.level == h_target && h_w.amp == AMP ? 2 : 1) && abs(lv_obj_get_x(h_art) - x) < 2) return;   /* a picture costs more than a wave: two pixels at a time */
     lv_obj_set_pos(h_art, x, y);
     lv_obj_set_pos(h_time, x + ART / 2 - 40, y + ART + 12);
 }
@@ -276,7 +287,7 @@ static int sea_visible(void) {
     return h_root && screen_current() == SCR_HOME && !ui_display_is_off() && !dunkel_sheet_active() && !simple_volume_visible();
 }
 static int waves_on(void) {
-    return h_playing && !h_isidle && screen_get_anim() && simple_cfg_get_int("tide_waves", 1);
+    return h_playing && !h_isidle && screen_get_anim() && cfg_get_int("tide_waves", 1);
 }
 static void wave_tick(lv_timer_t *t) {
     int amp = waves_on() ? AMP : 0, a = h_w.amp, level = h_w.level, d = h_target - level;
@@ -392,8 +403,11 @@ static void title_fit(void) {
     lv_obj_set_x(h_artist, x + 1);
 }
 static void clock_paint(void) {
-    char b[64];
-    snprintf(b, sizeof b, "%s%s%s%s%s", h_t, h_wx[0] ? "   " : "", h_wx, h_chg || h_batt < 15 ? "   " : "", h_chg || h_batt < 15 ? batt_glyph(h_batt, h_chg) : "");
+    char b[80], pct[8] = "";
+    const char *wx = simple_cfg_get_int("clock_weather", 1) ? h_wx : "";
+    int num = simple_cfg_get_int("clock_batt_pct", 0), batt = num || h_chg || h_batt < 15;   /* the battery when it matters, or always as a number */
+    if (num) snprintf(pct, sizeof pct, " %d%%", h_batt);
+    snprintf(b, sizeof b, "%s%s%s%s%s%s", h_t, wx[0] ? "   " : "", wx, batt ? "   " : "", batt ? batt_glyph(h_batt, h_chg) : "", pct);
     put(h_clock, b);
 }
 void tide_home_clock(const char *t) {
@@ -402,7 +416,7 @@ void tide_home_clock(const char *t) {
     if (h_clock) clock_paint();
 }
 void tide_home_weather(const char *s) {             /* "<icon> 14°", already short */
-    snprintf(h_wx, sizeof h_wx, "%s", s && simple_cfg_get_int("clock_weather", 1) ? s : "");
+    snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
     if (h_clock) clock_paint();
 }
 void tide_home_status(int batt, int charging) {
@@ -411,7 +425,7 @@ void tide_home_status(int batt, int charging) {
     if (h_clock) clock_paint();
 }
 static void home_parts(void) {
-    int buttons = simple_cfg_get_int("disco_controls", 0) != 2;
+    int buttons = cfg_get_int("tide_buttons", 1);
     for (int k = 0; k < 3; k++) show(h_btn[k], !h_isidle && buttons);
     show(h_art, !h_isidle);
     show(h_time, !h_isidle && simple_cfg_get_int("disco_times", 1));
@@ -426,6 +440,7 @@ static void home_parts(void) {
 void tide_home_apply(void) {
     if (!h_root) return;
     home_parts();
+    clock_paint();
     wave_wake();
 }
 void tide_home_track(const char *title, const char *artist, int have, int idle, int playing) {
@@ -442,6 +457,7 @@ void tide_home_track(const char *title, const char *artist, int have, int idle, 
         title_fit();
         if (!have) h_target = SEA_LOW * 256;
     }
+    if (parts) lv_obj_set_width(h_artist, idle ? 296 : 212);   /* no cover beside it: the whole width */
     put(h_artist, artist);
     if (parts) home_parts();
     wave_wake();
@@ -640,6 +656,12 @@ static void sea_gone(lv_event_t *e) {
     sea_t *s = lv_event_get_user_data(e);
     s->water = s->root = NULL;
 }
+/* where the water of an unscrolled list stands: under the title, or under what else a screen keeps above its list */
+static int list_full(lv_obj_t *root) {
+    static const struct { uint8_t scr, y; } deep[] = {{SCR_QUEUE, 78}, {SCR_APPPICK, 78}, {SCR_STATS, 84}, {SCR_BT, 91}, {SCR_WIFI, 91}};
+    for (unsigned i = 0; i < sizeof deep / sizeof deep[0]; i++) if (screen_get_root(deep[i].scr) == root) return deep[i].y;
+    return LIST_FULL;
+}
 void tide_list(lv_obj_t *root, int position, int total) {
     sea_t *s = NULL, *spare = NULL;
     for (unsigned i = 0; i < sizeof g_sea / sizeof g_sea[0]; i++) {
@@ -648,7 +670,7 @@ void tide_list(lv_obj_t *root, int position, int total) {
     }
     if (position < 0) position = 0;
     if (position > total) position = total;
-    int level = total <= 24 ? LIST_FULL : LIST_FULL + (int)((long long)position * (LIST_LOW - LIST_FULL) / total);
+    int full = list_full(root), level = total <= 24 ? full : full + (int)((long long)position * (LIST_LOW - full) / total);
     if (!s) {
         if (!spare) return;
         s = spare;

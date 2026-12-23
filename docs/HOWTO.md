@@ -30,6 +30,7 @@ A few gestures:
 - **Track actions:** tap the song title on Now Playing (Dunkel, Disco, Null, Squash).
 - **In Dunkel:** swipe up on Now Playing for the menu, in from the right edge for Next up. Swipe the cover to skip,
   double-tap it to play or pause, hold it to show the clock. [More](themes/dunkel.md)
+- **In Tide:** drag the cover up or down to move in the song; the rest works as in Dunkel. [More](themes/tide.md)
 - **More options for a song, album or artist:** hold it in the library.
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 

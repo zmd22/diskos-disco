@@ -47,7 +47,7 @@ int simple_cfg_get_int(const char *k, int d) {
     char b[64];
     if (th_tide()) {     /* Tide: the water is the progress; the clock is always there unless it is switched off */
         if (!strcmp(k, "disco_prog_shape")) return 0;
-        if (!strcmp(k, "disco_progress")) return 1;
+        if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol") || !strcmp(k, "disco_scroll")) return 1;
         if (!strcmp(k, "disco_clock")) return cfg_get_int("tide_clock", 1);
     }
     if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
