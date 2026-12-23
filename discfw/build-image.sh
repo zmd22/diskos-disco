@@ -2,20 +2,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Makes the Disco image: discfw's released root filesystem with Disco as its interface.
 #
-#     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR
+#     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR            a test version, known by its commit
+#     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR release    a release, known by DISCO_VERSION
 #
 # Needs squashfs-tools with LZO, patch, and both programs built for the Disc from a committed tree:
 #     make -C ui clean && make -C ui CROSS=... DISCFW=1 mq_ui && make -C ui CROSS=... diskos-artdec
 # Must run as root, so that the files in the image keep their owners. It contains none of FiiO's files: discfw takes those from the
 # player's own recovery partition at startup.
 set -eu
-# the release this was made and tested with: https://github.com/olegantonyan/discfw/releases/tag/v1.0.2
+# the release this was made and tested with: https://github.com/olegantonyan/discfw/releases/tag/1.0.2
 BASE_SHA256=e5235bae15ed52299705e5a828b3971912dbb3db91b92020ddccaba8d125664d
 BASE_VERSION=1.0.2
 MAX=100663296                                              # the root filesystem partition
 
 die() { echo "build-image: $*" >&2; exit 1; }
-[ $# = 2 ] || die "usage: build-image.sh DISCFW.squashfs OUTDIR"
+[ $# = 2 ] || { [ $# = 3 ] && [ "$3" = release ]; } || die "usage: build-image.sh DISCFW.squashfs OUTDIR [release]"
 [ "$(id -u)" = 0 ] || die "run this as root"
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(dirname "$here")
@@ -31,6 +32,15 @@ commit=$(git -C "$top" rev-parse --short=7 HEAD)
 git -C "$top" diff --quiet HEAD -- || commit=$commit-dirty
 version=$(sed -n 's/^#define DISCO_VERSION *"\(.*\)".*/\1/p' "$top"/ui/*.h | head -n 1)
 name=discfw-disco-$(echo "$built" | tr -d ':-' | cut -c1-13)-$commit.squashfs
+number=                                                    # only releases have one: the updater compares it on the release channel
+if [ "${3:-}" = release ]; then
+	echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || die "DISCO_VERSION is not a release number: $version"
+	[ "$commit" = "${commit%-dirty}" ] || die "commit your changes before building a release"
+	grep -q '^#define DISCO_TEST_LABEL ""' "$top/ui/version.h" || die "empty DISCO_TEST_LABEL for a release"
+	grep -aqF "$version" "$top/ui/mq_ui" || die "ui/mq_ui isn't version $version; build it again"
+	number=$version
+	name=discfw-disco-$version.squashfs
+fi
 
 mkdir -p "$out"
 tmp=$(mktemp -d "$out/image.XXXXXX")
@@ -42,11 +52,13 @@ find "$r" -name '*.orig' -exec rm {} +
 cp -R --no-preserve=ownership "$here/overlay/." "$r/"
 install -D -m 0755 "$top/ui/mq_ui" "$r/usr/bin/discui"     # discfw starts, watches and updates its interface by this name
 install -D -m 0755 "$top/ui/diskos-artdec" "$r/opt/diskos/bin/diskos-artdec"
-install -D -m 0644 "$top/LICENSE" "$r/usr/share/disco/LICENSE"
+install -D -m 0644 "$top/licenses/GPL-3.0.txt" "$r/usr/share/disco/LICENSE"   # the interface; the MIT parts are in NOTICE.md
+install -D -m 0644 "$top/LICENSE" "$r/usr/share/disco/LICENSE.MIT"
+install -D -m 0644 "$top/NOTICE.md" "$r/usr/share/disco/NOTICE.md"
 
 date +%s > "$r/etc/discfw-build"
 {
-	echo "discfw $built $commit"
+	echo "discfw $built $commit${number:+ $number}"
 	echo "disco ${version:-unknown}"
 	echo "version $BASE_VERSION"
 } > "$r/etc/discfw-release"
@@ -65,6 +77,6 @@ done
 mksquashfs "$r" "$tmp/$name" -comp lzo -b 131072 -noappend -no-progress > /dev/null
 size=$(stat -c %s "$tmp/$name")
 [ "$size" -le $MAX ] || die "the image is $size bytes, more than fits ($MAX)"
-echo "name=$name sha256=$(sha256sum "$tmp/$name" | cut -d' ' -f1) size=$size built=$built commit=$commit" > "$tmp/$name.txt"
+echo "name=$name sha256=$(sha256sum "$tmp/$name" | cut -d' ' -f1) size=$size built=$built commit=$commit${number:+ version=$number}" > "$tmp/$name.txt"
 mv "$tmp/$name" "$tmp/$name.txt" "$out/"
 echo "$out/$name ($size bytes)"

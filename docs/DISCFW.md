@@ -54,11 +54,18 @@ The same steps work, because this mode is in the chip and doesn't need anything 
 
 ## Updates
 
-**From GitHub:** Settings > System > Maintenance > Update Disco. It offers the newest build of the `discfw-dev` release.
+**From GitHub:** Settings > System > Maintenance > Update Disco. It offers the newest release, by its version number.
+
+A Disc that has run a test version from before 5.0.0 keeps getting test versions, from the `discfw-dev` pre-release, and each release
+too. To change that, turn on Debug Mode and run this on the Disc over SSH; `stable` is releases only, `nightly` adds test versions:
+
+    discfw set ota.channel stable
 
 **From your computer:** turn on Settings > System > Maintenance > Debug Mode, which shows the Disc's address and a password. Then:
 
     python3 discfw/send-update.py discfw-disco-....squashfs 192.168.1.50
+
+The Disc takes any build that is newer than its own this way, whatever its version number.
 
 Either way the Disc keeps the old version until the new one has proved itself. It downloads the image, checks its SHA-256, and
 starts it once from the data partition. Only if Disco draws its screen and runs for 30 seconds without a crash is it written to
@@ -74,8 +81,13 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
 
 `make clean` is needed when switching between this and the normal build. `build-image.sh` starts from discfw's released image (its
 checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the two programs, and writes the image and a
-`.txt` file beside it. For a GitHub release, upload the image under its own name and the `.txt` file as `ota.txt` to the release
-with the tag `discfw-dev`. Don't let that release become the repository's "latest": the normal Disco looks there.
+`.txt` file beside it.
+
+- **Test version:** the image is named after its build time and commit. Upload it under its own name, and the `.txt` file as `ota.txt`,
+  to the pre-release `discfw-dev`. Never mark that one as "latest".
+- **Release:** set `DISCO_VERSION` in `ui/version.h`, commit, build, and add `release` to the `build-image.sh` command. The image is then
+  `discfw-disco-5.0.0.squashfs` and carries its number. Upload it to the release `v5.0.0` with the `.txt` file as `ota.txt`, and mark
+  the release as "latest": that is where Discs look, so every latest release needs both files. Put both in `discfw-dev` as well.
 
 ## How it fits together
 

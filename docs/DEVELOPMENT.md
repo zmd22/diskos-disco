@@ -1,8 +1,8 @@
 # Development and release rules
 
 - **dev:** experimental work and reviewed checkpoints.
-- **dev-discfw:** the discfw version, planned as Disco! 5. Test versions go to the `discfw-dev` pre-release only
-  ([progress](DISCFW_PROGRESS.md)).
+- **dev-discfw:** the discfw version, Disco 5. Test versions go to the `discfw-dev` pre-release
+  ([progress](DISCFW_PROGRESS.md)). How to build and publish a release: [Disco on discfw](DISCFW.md#build).
 - **main:** releases only, when the maintainer authorises.
 - Use local branches/worktrees for larger work; preserve existing work before switching.
 - No force pushes without explicit instruction; check the remote head first.
