@@ -2748,6 +2748,13 @@ static void crash_log(int sig, siginfo_t *si, void *ucv) {
         (void)write(fd, b, (size_t)i);
         close(fd);
     }
+    /* The flash sometimes reads back wrong (discfw's docs/STOCK_KERNEL.md) and the bad copy stays in the page cache, so
+     * every restart crashes again until discfw's guard notices, up to 10 s later. Have the next start read it afresh. */
+    fd = ON_DISCFW ? open("/proc/sys/vm/drop_caches", O_WRONLY) : -1;
+    if (fd >= 0) {
+        (void)write(fd, "3", 1);
+        close(fd);
+    }
     signal(sig, SIG_DFL);
     raise(sig);
 }

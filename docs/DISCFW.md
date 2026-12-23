@@ -111,5 +111,7 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 - Covers are kept on the card in `.diskos/artcache/`. Folders made by older versions are moved to the new layout as their songs come up.
 - Linux on the Disc can set 16 MB of its 120 MB aside until the next restart (`HighAtomic` in `/proc/pagetypeinfo`). Disco notes it in
   its log and counts that memory as used (`ui/memlocked.h`). Keep the interface small.
+- The Disc's flash rarely reads back wrong, which crashes the interface although the installed files are fine. discfw then reads the
+  data again within 10 seconds, and Disco does so after its first crash.
 - Time Zone "Automatic" does nothing. Choose the zone yourself.
 - The equalizer presets are Disco's own approximations of FiiO's.
