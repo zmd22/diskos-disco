@@ -2,7 +2,9 @@
 
 Every amount is water. The song, the volume, the brightness, the sleep timer and the battery all fill the screen from below.
 
-Tide is part of [Disco on discfw](../DISCFW.md). Pick it in **Settings › Display › Theme**.
+![Tide](../img/tide.webp)
+
+Tide is new in Disco 5.0. Pick it in **Settings › Display › Theme**.
 
 ## The look
 

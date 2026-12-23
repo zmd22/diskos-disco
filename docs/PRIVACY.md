@@ -1,19 +1,14 @@
 # Privacy and network use
 
-This page is about Disco 4 on FiiO's firmware. What differs on the discfw preview:
-[On your network](SWITCH_TO_DISCFW.md#on-your-network).
+Everything Disco 5 sends over the network. Based on the source in [`ui/`](../ui/) and [discfw](https://github.com/olegantonyan/discfw); a good-faith
+summary, not a guarantee. For Disco 4, see [its privacy page](https://github.com/zmd22/diskos-disco/blob/v4.0.0/docs/PRIVACY.md).
 
-Everything the installer and the on-device UI (`mq_ui`) send over the network. Based on the GPL source in
-[`ui/`](../ui/) and observed behaviour; a good-faith summary, not a guarantee.
+## Installing
 
-## Installer
+discfw-flasher is a separate program. With **Use an image file** it writes your downloaded file. It contacts GitHub when you choose its download option, and
+FiiO's server when you restore FiiO's firmware.
 
-- `./install.sh` runs `pip` to upgrade itself and install `pyusb` and `pycryptodome` from **PyPI** into `.venv`.
-  That's the only network traffic in setup; use a mirror or preinstall offline if you prefer.
-- The installer itself makes no network requests: image build, firmware extraction, backup and flashing are local.
-  No telemetry.
-
-## On-device UI
+## On the Disc
 
 Every request exposes the Disc's public IP to the contacted service.
 
@@ -36,12 +31,14 @@ except the Disc, your phone and Last.fm.
 
 > Last.fm is **beta**: transport and signing are tested, a full live scrobble round-trip is not.
 
-### Stock FiiO player
+### The system underneath
 
-The stock player still runs underneath and is responsible for Bluetooth, firmware-update checks and any LAN
-discovery (DLNA, AirPlay, Roon, QPlay) the Disc advertises. On V2.57, with Automatic Time on, it also does an
-`ipinfo.io` time-zone lookup and NTP sync after Wi-Fi connects (changes apply on next player start). None of this is
-diskOS code.
+- **Update Disco** asks GitHub for the newest version when you open it, and downloads it when you agree.
+- **Clock:** set from `pool.ntp.org` after Wi-Fi connects, unless Automatic Time is off.
+- **On your home network** the Disc announces its name with mDNS, so that other devices can find it.
+- **MPD Remote Control** (default off): when on, anyone on the same network can control playback on port 6600, without a password.
+- **SSH** runs, but accepts a password only while Debug Mode is on. Otherwise it needs a key you put on the Disc.
+- FiiO's player doesn't run, and neither do its update check, time zone lookup, DLNA, AirPlay, Roon and QPlay.
 
 ## Not done
 

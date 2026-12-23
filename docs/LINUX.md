@@ -2,6 +2,11 @@
 
 [README](../README.md) · [Windows](WINDOWS.md) · [SD updates](UPDATING.md)
 
+> [!IMPORTANT]
+> **This page is only about Disco 4,** which keeps working but is no longer supported. Please move to Disco 5: one flash over USB with
+> discfw's flasher, then updates over Wi-Fi. **[Install Disco 5](INSTALL.md)**
+> The Linux app can't install Disco 5.
+
 The Linux app (experimental) has the same tabs as the Windows app:
 
 | Tab | What it does |
@@ -16,7 +21,7 @@ your music first.
 
 ## Packages (Fedora, Arch)
 
-From the [latest release](https://github.com/zmd22/diskos-disco/releases/latest):
+From the [4.0.0 release](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0):
 
 ```sh
 sudo dnf install ./diskos-disco-*.fc*.x86_64.rpm           # Fedora
@@ -36,7 +41,7 @@ From the release source or a clone:
 ./diskos-installer desktop-entry # optional: add it to your applications menu
 ```
 
-The command line has `install`, `restore-stock` and `doctor`: see [Install](../README.md#install).
+The command line has `install`, `restore-stock` and `doctor`: see [Install](https://github.com/zmd22/diskos-disco/blob/v4.0.0/README.md#install).
 
 ## Installing
 

@@ -12,7 +12,7 @@ Paths are relative to the repo root. Read code together with its config and rout
 | Area | Sources |
 |---|---|
 | Startup, power, input and screen lifetime | `ui/main.c`, `ui/screenmgr.c`, `ui/screens.h`, `ui/controls.c`, `ui/battery.c` |
-| discfw version ([guide](DISCFW.md)) | `ui/ipc_mpd.c`, `ui/discfw.c`, `ui/bt_discfw.h`, `ui/ss_alsa.h`, `ui/ss_net.h`, `discfw/` |
+| Disco 5 on discfw ([guide](DISCFW.md)) | `ui/ipc_mpd.c`, `ui/discfw.c`, `ui/bt_discfw.h`, `ui/ss_alsa.h`, `ui/ss_net.h`, `discfw/` |
 | Startup animation, screen glides, letter picker | `ui/splash.c`, `ui/fb_pan.c`, `ui/azjump.c` |
 | Queue and song menus | `ui/queue.c`, `ui/upnext.c`, `ui/songmenu.c`, `ui/npmenus.c` |
 | Playback IPC and persistence | `ui/ipc.c`, `ui/config.c`, `ui/musicdb.c` |
@@ -35,7 +35,7 @@ Paths are relative to the repo root. Read code together with its config and rout
 
 Shared with upstream: the stock-player boundary, hardware evidence, installer architecture, fail-closed update verification, licensing and the real-device testing requirement. Keep host renders, static/ABI checks and device results separate.
 
-Disco-specific: theme selection, settings hierarchy, Wheel lists, Shade, track menus, integrated apps. Don't document upstream themes, Beam/casting, online updates or hot reload without checking the implementation. UI deployment on FiiO's firmware is via signed SD update only; the discfw version updates over Wi-Fi ([how](DISCFW.md#updates)).
+Disco-specific: theme selection, settings hierarchy, Wheel lists, Shade, track menus, integrated apps. Don't document upstream themes, Beam/casting, online updates or hot reload without checking the implementation. UI deployment on FiiO's firmware is via signed SD update only; Disco 5 updates over Wi-Fi ([how](DISCFW.md#updates)).
 
 ## Scope
 

@@ -2,23 +2,27 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased: Disco on discfw
+## 5.0.0
 
-**A development preview, planned as Disco! 5.** It runs on [discfw](https://github.com/olegantonyan/discfw) instead of FiiO's firmware and
-isn't an update for Disco 4. [Why](docs/SWITCH_TO_DISCFW.md) · [Progress and test versions](docs/DISCFW_PROGRESS.md)
+**Disco runs on discfw, and has two new themes.** [Release notes](docs/releases/v5.0.0.md)
 
-- **Underneath:** MPD plays the music, aptX and aptX HD are built in, and updates come over Wi-Fi. DSD, SACD, DTS, AirPlay and other parts of FiiO's
-  player are gone. [The full list](docs/SWITCH_TO_DISCFW.md#what-you-lose)
+**Coming from Disco 4:** flash it once over USB. It can't be installed from the SD card or with the Disco 4 apps. [Install](docs/INSTALL.md).
+Disco 4.0.0 keeps working, but it's no longer supported.
+
+- **Underneath:** [discfw](https://github.com/olegantonyan/discfw) by Oleg Antonyan replaces FiiO's system. MPD plays the music, aptX and aptX HD are built in,
+  and updates come over Wi-Fi. [Why](docs/SWITCH_TO_DISCFW.md)
+- **Gone with FiiO's player:** DSD, SACD, DTS, the gain switch, AirPlay, DLNA, Roon and the phone app. [The full list](docs/SWITCH_TO_DISCFW.md#what-you-lose)
 - **Tide, a new theme:** the song, the volume, the brightness and the battery are water that rises and falls, in two colours picked by the
   cover. [More](docs/themes/tide.md)
 - **Blink, a new theme:** the Disc is a face. The cover is in its eyes and colours its skin, the title is in its mouth, and the tongue shows
   how far the song has played. Quick Settings are its teeth. [More](docs/themes/blink.md)
 - **Queue:** queued songs play right after the current one, then your list goes on. Play next is new.
-- **Faster** menus and screen changes, most of all in Dunkel, Squash and Zune, with the same looks.
+- **Smoother** scrolling and screen changes in every theme, with the same looks.
 - **Large libraries** need much less memory. **Working mode** has Sendspin.
 - **Menus** offer the same options in every theme, always with Apps next to Settings. **Apps** have icons and one landing screen.
 - New letter picker along the edge, new startup animation, and a floating volume popup in Dunkel.
-- Fixed a crash in Zune on repeated quick flicks (also in 4.0.0).
+- **MPD Remote Control** in Connectivity lets MPD apps control the player. Off by default.
+- Fixed: a crash in Zune on repeated quick flicks, and "Couldn't save settings" on a Disc that has tried many themes.
 
 ## 4.0.0
 

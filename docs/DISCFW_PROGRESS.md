@@ -1,17 +1,16 @@
-# Disco on discfw: progress
+# Disco 5: what was done and tested
 
-[Why Disco is moving to discfw](SWITCH_TO_DISCFW.md) · [Install, update and build](DISCFW.md)
+[Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
-What has been done on the discfw version of Disco so far, what has been checked and how, and what is still open. It is a
-**development preview**, planned as Disco! 5, with no date. Last updated 23 December 2026, for build `ddf6317`.
+The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
+Last updated 23 December 2026, for the code of 5.0.0.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
 
 ## Where it stands
 
-Disco runs on discfw 1.0.2 with all ten themes. The newest test version is `ddf6317`. It is in use on a real Disc, where the
-memory fault of `774c3c2` hasn't come back so far (20 minutes of heavy use).
+Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed` have been in use on a real Disc.
 
 "Real Disc" below means one Disc, used by the maintainer. "Simulator" means the real interface with a real MPD and discfw's
 `discsys` on a computer, without the Disc's processor, screen, radios or sound chip.
@@ -31,7 +30,10 @@ memory fault of `774c3c2` hasn't come back so far (20 minutes of heavy use).
 | Sendspin plays, with a good connection and about 9 % processor use | `774c3c2` |
 | **Fault:** with 28,000 songs the memory runs out. The interface froze during Sendspin, and it was restarted twice in Zune | `774c3c2` |
 | Fix for that fault: the interface takes 13 to 17 MB instead of 35 to 39 MB. 1 to 4 % processor use at rest, 18 % on average while in use | `ddf6317` |
-| **Fault:** the flash read back wrong once, and the interface crashed five times in 8 seconds before discfw read it again. The installed files are fine. The next version needs one restart | `ddf6317` |
+| **Fault:** the flash read back wrong once, and the interface crashed five times in 8 seconds before discfw read it again. The installed files are fine. From `f5fb452` on, one restart is enough | `ddf6317` |
+| Tide looks right and works | `f5fb452` |
+| Blink works | `b994aed` |
+| **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
 
 ### Only seen in the simulator, or not tried at all
 
@@ -45,6 +47,7 @@ memory fault of `774c3c2` hasn't come back so far (20 minutes of heavy use).
 | MPD Remote Control (`1ed34e5`) | Simulator only. Whether the port really opens and closes on a Disc hasn't been checked. |
 | Which codec headphones get, and how it sounds | Not confirmed. |
 | Finding Music Assistant without typing its address | Works on a virtual network, not confirmed on a real one. |
+| Sound through a USB DAC; Working mode as USB DAC, Bluetooth DAC or USB storage | No results from a real Disc recorded. |
 | Power button, battery life | No results. Battery life with Disco hasn't been measured. |
 | FiiO's V2.73 kernel | Its files were compared with V2.57's and no problem was found. Disco hasn't run on it. |
 
@@ -64,9 +67,13 @@ All built on 23 December 2026 (times in UTC). "Online" means it was published in
 | `0674e0b` | 04:53 | yes | Faster Zune and a crash fix, new letter picker, Dunkel's floating volume popup. |
 | `774c3c2` | 05:34 | yes | Queue rework and Play next, livelier and shorter startup. |
 | `ddf6317` | 12:41 | yes | Much less memory for large libraries, Sendspin in Working mode, smooth scrolling in all themes, faster covers. |
+| `f5fb452` | 13:46 | yes | The Tide theme, Apps in every main menu, one restart instead of several after a crash. |
+| `b994aed` | 14:13 | yes | The Blink theme. |
+| `60eb2d7` | 14:32 | yes | Room for 2048 settings, which fixes "Couldn't save settings". |
+| **5.0.0** | 14:40 | release | `60eb2d7` with the release number. **Update Disco** offers releases; a Disc that ran a test version keeps getting those too. The update check was tested with a stand-in release server and the simulator, not on a Disc. |
 
-If `774c3c2` crashes or shows an empty screen in the first seconds after a start, suspect the later building of screens
-(`1c65d14`) first. `0674e0b` is the one to go back to.
+**Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
+Reset diskOS Settings shortens it.
 
 ## What was done
 
@@ -123,6 +130,8 @@ The Disc has 120 MB. Its kernel can set 16 MB aside until the next restart, and 
 
 ### Interface
 
+- **Tide** (`7bce180`) and **Blink** (`fd4686c`) are new themes. [Tide](themes/tide.md) · [Blink](themes/blink.md)
+- **Apps** is a fixed entry of every main menu (`b18d35f`).
 - **Working mode** (`ddf6317`) has Sendspin, in every theme.
 - **Menus** (`3095abb`): every theme has the same options, names and order, each in its own look. What only FiiO's firmware
   used is gone. [The shared lists](SETTINGS_TEMPLATE.md#menus-shared-by-every-theme)
@@ -159,19 +168,20 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 - **The maintainer's Disc stays on FiiO's V2.57 kernel.** V2.73 brings almost nothing here: what it adds for users is in the part that discfw
   replaces.
 - **Themes keep their look.** The speed work isn't a redesign.
-- **Changes are collected into test versions**, published only in `discfw-dev`. Releases and "latest" stay with Disco 4.
+- **Changes are collected into test versions**, published in the pre-release `discfw-dev`.
 
 ## Still open
 
 **To check on a real Disc**
 
-1. With `ddf6317` and a large library: scroll through Zune for a while, and leave Sendspin playing for an hour.
-2. Start it, then open Quick Settings, Settings, Search and the library within the first seconds.
-3. Queue two songs and let them run out, once with Shuffle on. Try Next and Previous in between.
-4. In Zune, flick quickly through Home and Settings.
+1. A battery run, with and without Wi-Fi.
+2. The Bluetooth codec real headphones get, and how it sounds.
+3. Sendspin for an hour or more with a large library.
+4. Queue two songs and let them run out, once with Shuffle on. Try Next and Previous in between.
 5. Turn MPD Remote Control on and off while a song plays, and try an MPD app each time.
 6. Clear the server address of Music Assistant and see if the Disc finds it.
-7. The Power button, the Bluetooth codec and sound, and a battery run.
+7. The Power button, a USB DAC, and each Working mode.
+8. Installing on a Disc with FiiO's V2.73.
 
 `/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`. They decide what
 to shorten next.
@@ -185,5 +195,4 @@ to shorten next.
 - 13 of the 61 test scripts already failed on the unmodified 4.0.0 code. None has been confirmed as a bug in Disco, and not all have been
   looked into. Compare against unmodified code before blaming a change.
 
-**Before it can become Disco! 5:** the checks above, measured battery life, and a decision on signing the images, which only carry a checksum
-today.
+**Not decided:** signing the images. They only carry a checksum today.

@@ -16,7 +16,7 @@ Choose it in **Settings › Display › Theme › Braun 2.0** (added in 3.3.0). 
   **Controls** can be Buttons, or Gestures: double-tap to play or pause, swipe to skip.
 - **Quick Settings** has up to eight keys in two rows; hold one for its details. Battery ticks run along the top of
   the rim, brightness along the bottom.
-- **Volume** uses the classic Braun dial on the right edge, with a LO/HI gain switch where the firmware supports it.
+- **Volume** uses the classic Braun dial on the right edge.
 - **Menus and lists** use shaded rounded keys with orange icons and little status lamps. Shortcuts has six slots of
   its own.
 - **EQ** has Braun-style faders with ribbed caps.

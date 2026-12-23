@@ -44,4 +44,4 @@ release notes.
 
 ## Supported versions
 
-Latest release only; no backports.
+Latest release only; no backports. Disco 4 is no longer supported: [move to Disco 5](docs/INSTALL.md).

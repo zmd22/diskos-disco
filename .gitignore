@@ -45,7 +45,7 @@ flash/usbboot
 
 # --- deprecated/unsafe legacy shell installer (superseded by the Python installer; never publish) ---
 # Kept on disk for reference but excluded from the public repo AND the release tarball.
-INSTALL.md
+/INSTALL.md
 mkdiskos.sh
 flash/flash_diskos.sh
 flash/extract_stock_rootfs.sh
