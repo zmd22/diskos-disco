@@ -227,7 +227,7 @@ static void zvol_build(void) {
 }
 static void zvol_paint(void) {
     if (!g_zvol_cap) return;
-    lv_label_set_text(g_zvol_out, simple_cfg_get_int("audio_gain", 0) ? "high gain" : "low gain");
+    lv_label_set_text(g_zvol_out, !fw_gain_tag() ? "" : simple_cfg_get_int("audio_gain", 0) ? "high gain" : "low gain");
     int mx = simple_cfg_get_int("max_vol", VOL_MAX);
     if (mx < 1) mx = 1;
     if (mx > VOL_MAX) mx = VOL_MAX;

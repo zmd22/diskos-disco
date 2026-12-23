@@ -53,6 +53,7 @@
 #include "playstate.h"
 #include "stats.h"
 #include "menu_apps.h"
+#include "applist.h"
 #include "sdio.h"
 #include "art.h"
 #include "command_spawn.h"
@@ -2468,35 +2469,13 @@ void app_launch_direct(const char *exec) {
     g_app_pending = 1;
 }
 void app_launch(const char *exec) {
-    if (!strcmp(exec, APP_BUILTIN_ROULETTE) || !strcmp(exec, "/usr/data/apps/album-roulette/app")) {   /* built in since 2.2.0 */
-        screen_show(SCR_ROULETTE);
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_BOOMSHINE)) {
-        boomshine_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_SHELF)) {
-        discshelf_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_RUNNER)) {
-        runner_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_SPHERE)) {
-        sphere_ui_landing();
-        return;
-    }   /* built in: a screen of mq_ui */
-    if (!strcmp(exec, APP_BUILTIN_STATS)) {
-        stats_landing();
-        return;
-    }
+    if (!strcmp(exec, "/usr/data/apps/album-roulette/app")) exec = APP_BUILTIN_ROULETTE;   /* built in since 2.2.0 */
+    if (app_builtin_land(exec)) return;
     if (!menu_apps_count()) menu_apps_scan();        /* an installed app: its landing page, wherever it's opened from */
     for (int i = 0; i < menu_apps_count(); i++) {
         const menu_app_t *a = menu_apps_get(i);
         if (a && !strcmp(a->exec, exec)) {
-            applanding_show(a->name, a->tagline, a->about, a->button, a->exec);
+            applanding_show(a->name, a->tagline, a->about, a->button, a->exec, a->glyph);
             return;
         }
     }
@@ -4677,7 +4656,7 @@ int main(int argc, char **argv) {
     int cover_tap = 0;   /* press landed on the NP cover -> LVGL's cover click opens full-screen art (not a seek) */
     int shade_touch = 0; /* press began while the Shade was down: it owns the gesture, nothing beneath arms or hints */
     int fsart_touch = 0; /* press began while full-screen art was up -> LVGL's overlay click closes it; we only swallow */
-    int dk_fired = 0;    /* Dunkel: Next up already opened mid-swipe; the release does nothing more */
+    int dk_fired = 0;    /* Dunkel: this swipe already acted before the finger lifted; the release does nothing more */
     int seek_touch = 0;  /* press began on Disco Music's progress line / ring -> no swipe-left to Apps */
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
     playstate_t g_ps = { -1, 0 };
@@ -5055,6 +5034,25 @@ int main(int argc, char **argv) {
                     ui_shortcuts_hint(0, 0);
                     dunkel_next_up_open();
                 }
+                /* the other vertical swipes too: the menu, closing a sheet, Quick settings down and up */
+                if (th_dunkel() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
+                   && rim_state == RIM_IDLE && lv_tick_elaps(sms) < 700 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
+                    int down = p.y > sy, cur = screen_current();
+                    dk_fired = 1;
+                    if (dunkel_sheet_active()) {
+                        if (down && sy < dunkel_sheet_top_y() + 46) dunkel_sheet_pop();
+                        else dk_fired = 0;
+                    } else if (down && sy < 40 && cur == SCR_HOME) {
+                        onboarding_discovered(HINT_QUICK);
+                        screen_show(SCR_QUICK);
+                        quicksettings_refresh(playing);
+                    } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
+                        onboarding_discovered(HINT_QUICK);
+                        screen_back();
+                    } else if (!down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
+                    else dk_fired = 0;
+                    if (dk_fired && g_touch) lv_indev_wait_release(g_touch);   /* the button the swipe began on isn't tapped too */
+                }
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
                    && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);
@@ -5084,7 +5082,7 @@ int main(int argc, char **argv) {
                 if (woke) {
                     woke = 0;   /* swallow the release that woke the saver */
                 } else if (dk_fired) {
-                    dk_fired = 0;   /* Dunkel's Next up opened mid-swipe */
+                    dk_fired = 0;   /* Dunkel: acted on mid-swipe */
                 } else if (!fsart_touch && !sleep_touch && ui_zune_home_swipe(s_press_scr, sx, sy, lastx, lasty, lv_tick_elaps(sms))) {
                     /* Bottom-edge Home takes priority over a list's rim recognizer. */
                     rim_release();

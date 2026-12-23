@@ -9,4 +9,17 @@ lv_display_t *fbpan_create(const char *dev);
  * with fbpan_bind_touch (the evdev pointer; call it right after lv_evdev_create). */
 void fbpan_set_rotation(int v);
 void fbpan_bind_touch(lv_indev_t *indev);
+
+/* Glides (Dunkel): a screen change is drawn once, off screen, and then only moved. LVGL's output goes into a copy of the
+ * frame; the picture that was showing and the finished new one are slid against each other straight into the panel. A
+ * frame costs one copy, however full the screens are, and the new screen takes touches from the first one. */
+enum {
+    FBPAN_PUSH,        /* the new screen comes in from the right */
+    FBPAN_POP,         /* the old one leaves to the right */
+    FBPAN_SHEET_UP     /* a sheet rises from the bottom to `edge`; what is above it ends at brightness `dim` (of 256) */
+};
+void fbpan_glide_enable(int on);                           /* allocates / frees the two frames (1 MB) */
+/* Call it just before changing the screen. 1: the change will be animated here, so show the end state at once.
+ * 0: not available, animate as before. */
+int  fbpan_glide(int kind, int edge, int dim, int ms);
 #endif

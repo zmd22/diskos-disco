@@ -113,6 +113,8 @@ These are the existing extension points, not a new API:
 - Font size means the rendered face and line height, not merely the argument to
   an accessor: some accessors choose the nearest supported size.
 
+Apps (icon, landing screen, colours) have their own guide: [docs/APPS.md](docs/APPS.md).
+
 ### Builder and styling rules
 
 `theme_kit_t` supports headers, a widget styler, Home builders/layouts, Now

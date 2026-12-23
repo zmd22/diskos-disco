@@ -431,7 +431,3 @@ void runner_open(void) {
     g_seed ^= lv_tick_get() | 1u;
     screen_show(SCR_RUNNER);
 }
-void runner_landing(void) {
-    applanding_show("Cat Dash", "Jump the boxes, duck the birds.",
-                    "Tap to jump, swipe up for a long jump, swipe down to duck. It gets faster the longer you run.", "Play", APP_BUILTIN_RUNNER);
-}

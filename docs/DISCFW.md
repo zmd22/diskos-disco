@@ -13,6 +13,8 @@ get and how it sounds, finding Music Assistant without typing its address, the P
 ## What is different from Disco on FiiO's firmware
 
 - Gone with FiiO's player: DSD, SACD and DTS, the gain switch, Roon, DLNA, the FiiO phone app, AirPlay.
+- Settings and menus leave out what does nothing here: Gain, Gapless, DSD Output, Play Through Folders and Default UI; Working mode has
+  Playback, USB storage, Bluetooth DAC and USB DAC. `settings_hidden()` in `ui/settings_order.h` holds the list of hidden settings.
 - New: aptX and aptX HD without extra files, output to a USB DAC as soon as it is connected, gapless playback always on.
 - Bluetooth is discfw's: it pairs, reconnects and picks the codec (aptX HD, aptX, AAC, SBC; LDAC when chosen under
   Bluetooth Codec), and Disco shows it. Headphones paired under FiiO's firmware have to be paired once more.
