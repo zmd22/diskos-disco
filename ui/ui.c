@@ -6096,16 +6096,24 @@ static void ui_fonts_init(void)
     s_font16.fallback = &p16;
     s_font14 = *theme_font_original(14);
     s_font14.fallback = &p14;
-    if (th_tide()) {   /* names in Tide's own face; symbols and the other alphabets come from the chains above */
+    if (th_tide() || th_blink()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         LV_FONT_DECLARE(font_tide_27)
         LV_FONT_DECLARE(font_tide_22)
         LV_FONT_DECLARE(font_tide_20)
         LV_FONT_DECLARE(font_tide_18)
         LV_FONT_DECLARE(font_tide_16)
         LV_FONT_DECLARE(font_tide_14)
+        LV_FONT_DECLARE(font_blink_28)
+        LV_FONT_DECLARE(font_blink_23)
+        LV_FONT_DECLARE(font_blink_21)
+        LV_FONT_DECLARE(font_blink_19)
+        LV_FONT_DECLARE(font_blink_17)
+        LV_FONT_DECLARE(font_blink_16)
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
-        const lv_font_t *const face[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
+        const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
+        const lv_font_t *const blink[7] = {&font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16};
+        const lv_font_t *const *face = th_blink() ? blink : tide;
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
             *head[i] = *face[i];

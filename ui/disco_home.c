@@ -21,7 +21,7 @@
 #include "lvgl/src/core/lv_obj_event_private.h"   /* lv_hit_test_info_t: the gesture zone leaves the Arc ring alone */
 #include "disco_home.h"
 #include "dunkel.h"
-#include "tide.h"
+#include "own_theme.h"
 #include "ui.h"
 
 /* Squash's own Music behaviour (gestures, the D! logo, its layout). Dunkel is in the Squash family but takes Disco's
@@ -373,7 +373,7 @@ static void gz_create(lv_obj_t *root) {
     lv_obj_add_flag(g_gz_fx, LV_OBJ_FLAG_HIDDEN);
 }
 void dhome_controls_apply(void) {
-    if (th_tide()) tide_home_apply();
+    if (own_theme()) own_theme()->home_apply();
     if (!g_btn[0]) return;
     int m = ctl_mode();
     for (int k = 0; k < 3; k++) {
@@ -504,7 +504,7 @@ static void times_paint(long pos, long dur) {
     if (sq()) simple_music_indicators();
 }
 void dhome_times_apply(void) {
-    if (th_tide()) tide_home_apply();
+    if (own_theme()) own_theme()->home_apply();
     if (!L_EL.fg) return;
     int on = !g_idle && simple_cfg_get_int("disco_times", 1) && simple_cfg_get_int("disco_progress", 0) != 2;   /* no line, no times (idle: neither) */
     lv_obj_t *o[4] = { L_EL.sh, L_EL.fg, L_RM.sh, L_RM.fg };
@@ -846,7 +846,7 @@ static void pa_paint(int m) {                                          /* m: 1 A
 }
 /* main.c asks at the press: is this finger on Music's seek line or ring? (so a backwards drag isn't a swipe to Apps) */
 int dhome_owns_point(int x, int y) {
-    if (th_tide()) return screen_current() == SCR_HOME && !dunkel_sheet_active() && tide_home_owns(x, y);
+    if (own_theme()) return screen_current() == SCR_HOME && !dunkel_sheet_active() && own_theme()->home_owns(x, y);
     if (screen_current() == SCR_HOME && dhome_dunkel_cover_point(x, y)) return 1;   /* Dunkel's cover: its own swipes */
     if (g_ul_fill && th_disco_family() && screen_current() == SCR_HOME && gz_owns(x, y)) return 1;
     if (!g_ul_fill || !th_disco_family() || screen_current() != SCR_HOME || simple_cfg_get_int("disco_progress", 0) == 2) return 0;
@@ -1254,7 +1254,7 @@ static void idle_row_apply(void) {
     lv_obj_move_foreground(g_idle_row);                                 /* above the gesture field: the pills take their own taps */
 }
 static void idle_eval(void) {                                            /* switch idle on / off as the track state says */
-    if (th_tide()) {
+    if (own_theme()) {
         if (!g_have) dhome_set_now_playing(NULL, NULL, TC(ACCENT_PRIMARY), false);
         return;
     }
@@ -1294,7 +1294,7 @@ static void simple_music_layout(void);
 static void simple_music_art(void);
 static void simple_music_content(int);
 void dhome_title_apply(void) {
-    if (th_tide()) return;
+    if (own_theme()) return;
     if (th_dunkel()) {
         dunkel_music_layout();
         return;
@@ -1353,10 +1353,10 @@ static void mode_cb(lv_event_t *e) {
 }   /* toasts the new mode */
 /* ---- build ---------------------------------------------------------------------------------------- */
 void dhome_create(lv_obj_t *root) {
-    if (th_tide()) {                                                   /* its own Music screen (tide.c) */
+    if (own_theme()) {                                                   /* its own Music screen (tide.c) */
         lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-        tide_home_create(root);
+        own_theme()->home_create(root);
         lv_timer_t *it = lv_timer_create(idle_timer_cb, 10200, NULL);
         if (it) lv_timer_set_repeat_count(it, 1);
         dhome_art_changed();
@@ -1472,12 +1472,12 @@ void dhome_create(lv_obj_t *root) {
 /* ---- setters (home.c forwards) ------------------------------------------------------------------- */
 void dhome_set_clock(const char *t, const char *sub) {
     (void)sub;
-    if (th_tide()) tide_home_clock(t);
+    if (own_theme()) own_theme()->home_clock(t);
     dl_text(&L_TIME, t);
 }
 /* "<icon>  14°C  Partly cloudy" -> "<icon> 14°" */
 void dhome_set_weather(const char *s) {
-    if (!g_wx && !th_tide()) return;
+    if (!g_wx && !own_theme()) return;
     char o[48] = "";
     int n = 0;
     while (s && *s == ' ') s++;
@@ -1488,7 +1488,7 @@ void dhome_set_weather(const char *s) {
         o[n++] = s[i];
         o[n] = 0;
     }
-    if (th_tide()) tide_home_weather(o);
+    if (own_theme()) own_theme()->home_weather(o);
     dl_text(&L_WX, o);
 }
 static int g_st_batt = -1, g_st_chg, g_st_wifi, g_st_bt;            /* the last status, for redrawing on a setting change */
@@ -1497,7 +1497,7 @@ void dhome_set_status(int batt, int charging, int wifi, int bt) {
     g_st_chg = charging;
     g_st_wifi = wifi;
     g_st_bt = bt;
-    if (th_tide()) tide_home_status(batt, charging);
+    if (own_theme()) own_theme()->home_status(batt, charging);
     char b[64] = "";
     size_t n = 0;                                       /* the Disc's usual status row: Wi-Fi, BT, battery */
     if (wifi) n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_WIFI "  ");
@@ -1511,7 +1511,7 @@ void dhome_set_status(int batt, int charging, int wifi, int bt) {
 }
 /* Clock and info changed: the percentage and the weather line; with the weather off, a tap on the clock does nothing */
 void dhome_clockinfo_apply(void) {
-    if (th_tide()) tide_home_apply();
+    if (own_theme()) own_theme()->home_apply();
     if (!g_pill) return;
     if (g_st_batt >= 0 || g_st_wifi || g_st_bt) dhome_set_status(g_st_batt, g_st_chg, g_st_wifi, g_st_bt);
     int wx = simple_cfg_get_int("clock_weather", 1);
@@ -1523,9 +1523,9 @@ void dhome_clockinfo_apply(void) {
 }
 void dhome_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing) {
     g_have = title != NULL;
-    if (th_tide()) {
+    if (own_theme()) {
         g_idle = !g_have && (lv_tick_get() >= 10000 || simple_cfg_get_int("memory_play", 0) == 0);
-        tide_home_track(title ? title : g_idle ? "Nothing playing" : "Not Playing", title ? artist ? artist : "" : g_idle ? ui_idle_count_text() : "", g_have, g_idle, playing);
+        own_theme()->home_track(title ? title : g_idle ? "Nothing playing" : "Not Playing", title ? artist ? artist : "" : g_idle ? ui_idle_count_text() : "", g_have, g_idle, playing);
         return;
     }
     g_acc = ui_disco_fit_accent(accent);
@@ -1563,7 +1563,7 @@ void dhome_set_accent(lv_color_t accent) {
 }
 /* Settings > Display > Progress Bar: 0 Disco (rainbow), 1 Accent, 2 Off */
 void disco_progress_apply(void) {
-    if (th_tide()) tide_home_apply();
+    if (own_theme()) own_theme()->home_apply();
     if (!g_ul_fill) return;
     dhome_times_apply();
     int m = simple_cfg_get_int("disco_progress", 0);
@@ -1618,7 +1618,7 @@ void dhome_test_top_hold(void) {
     if (t) lv_obj_send_event(t, LV_EVENT_LONG_PRESSED, NULL);
 }   /* host tests */
 void dhome_show_clock(int on) {
-    if (th_tide()) tide_home_apply();
+    if (own_theme()) own_theme()->home_apply();
     if (g_pill) {
         if (on) lv_obj_remove_flag(g_pill, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_pill, LV_OBJ_FLAG_HIDDEN);
@@ -1673,8 +1673,8 @@ static void ink_all(const lv_image_dsc_t *d) {
     acc_paint();                                                          /* the mode icon keeps the accent, with the shadow */
 }
 void dhome_art_changed(void) {
-    if (th_tide()) {
-        tide_home_art();
+    if (own_theme()) {
+        own_theme()->home_art();
         return;
     }
     if (sq()) {

@@ -11,6 +11,8 @@ isn't an update for Disco 4. [Why](docs/SWITCH_TO_DISCFW.md) · [Progress and te
   player are gone. [The full list](docs/SWITCH_TO_DISCFW.md#what-you-lose)
 - **Tide, a new theme:** the song, the volume, the brightness and the battery are water that rises and falls, in two colours picked by the
   cover. [More](docs/themes/tide.md)
+- **Blink, a new theme:** the Disc is a face. The cover is in its eyes and colours its skin, the title is in its mouth, and the tongue shows
+  how far the song has played. Quick Settings are its teeth. [More](docs/themes/blink.md)
 - **Queue:** queued songs play right after the current one, then your list goes on. Play next is new.
 - **Faster** menus and screen changes, most of all in Dunkel, Squash and Zune, with the same looks.
 - **Large libraries** need much less memory. **Working mode** has Sendspin.

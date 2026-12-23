@@ -5,6 +5,7 @@
 #include "onboarding.h"
 #include "screens.h"
 #include "classic.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "braun.h"
 #include "braun2.h"
@@ -1453,7 +1454,7 @@ static void add_row(int i) {
         case VIEW_ALBUMS: {
             ui_on(r, group_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)i, "library.group", UI_CORE);
             ui_on(r, group_play_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)i, "library.group_play.long", UI_CORE);
-            if (th_tide()) {
+            if (own_theme()) {
                 row_cover(r, i);
                 break;
             }
@@ -3279,7 +3280,7 @@ static void library_reload_inner(void) {
             az_show(1);
         } else {
             free(g_zrep);
-            g_zrep = th_tide() ? calloc((size_t)n, sizeof *g_zrep) : NULL;   /* its rows have covers */
+            g_zrep = own_theme() ? calloc((size_t)n, sizeof *g_zrep) : NULL;   /* its rows have covers */
             if (g_zrep) mdb_album_rep_ids(g_zrep, n);
             g_count = n;
             fill_start(n);
@@ -3448,7 +3449,7 @@ static void library_reload(void) {
     g_restoring = 1;
     library_reload_inner();
     position_key(g_position_key);
-    if (th_tide()) pdots_update();                                      /* a short list has its water too */
+    if (own_theme()) pdots_update();                                      /* a short list has its water too */
     if (g_restore_y > 0 && !g_np_jump) {
         lv_obj_update_layout(g_list);
         lv_obj_scroll_to_y(g_list, g_restore_y, LV_ANIM_OFF);

@@ -5,7 +5,7 @@
 #include "null_theme.h"
 #include "screens.h"
 #include "braun.h"
-#include "tide.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "classic.h"
 #include "ipc.h"
@@ -585,7 +585,7 @@ void saver_create(lv_obj_t *root)
         return;
     }
     if (th_disco_family()) {
-        if (th_tide()) tide_saver_create(root);
+        if (own_theme()) own_theme()->saver_create(root);
         else dsaver_create(root);
         return;
     }            /* Disco: the Music screen at rest */
@@ -848,7 +848,7 @@ void saver_set_clock(const char *t, const char *date)
         return;
     }
     if (th_disco_family()) {
-        if (th_tide()) tide_saver_clock(t, date);
+        if (own_theme()) own_theme()->saver_clock(t, date);
         else dsaver_set_clock(t);
         return;
     }
@@ -918,7 +918,7 @@ void saver_set_weather(const char *text)
         return;
     }
     if (th_disco_family()) {
-        if (!th_tide()) dsaver_set_weather(text);
+        if (!own_theme()) dsaver_set_weather(text);
         return;
     }
     if (th_braun()) {
@@ -944,7 +944,7 @@ static void saver_put(const char *title, const char *artist, const void *backdro
         return;
     }
     if (th_disco_family()) {
-        if (th_tide()) tide_saver_track(title, artist);
+        if (own_theme()) own_theme()->saver_track(title, artist);
         else dsaver_set_track(title, artist);
         return;
     }
