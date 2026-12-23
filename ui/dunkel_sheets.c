@@ -361,6 +361,7 @@ void dunkel_track_menu(void) {
 /* ---- the menu: everything Zune's main menu has, as a grid that fits without scrolling ------------------------- */
 static void go_music(void) { screen_show(SCR_LIBRARY); }
 static void go_search(void) { screen_show(SCR_SEARCH); }
+static void go_shuffle(void) { disco_nav_action_run(DISCO_NAV_SHUFFLE); }
 static void go_eq(void) { screen_show(SCR_EQ); }
 static void go_ma(void) { screen_show(SCR_MA); }
 static void go_apps(void) { apps_reload(); screen_show(SCR_APPS); }
@@ -370,16 +371,17 @@ typedef struct {
     void (*open)(void);
 } dk_item_t;
 static const dk_item_t MENU[] = {
-    { "Music",     LV_SYMBOL_AUDIO,     "dunkel.menu.music",    go_music },
+    { "Library",   LV_SYMBOL_AUDIO,     "dunkel.menu.music",    go_music },
     { "Queue",     LV_SYMBOL_LIST,      "dunkel.menu.queue",    queue_open },
     { "Search",    "\xEF\x80\x82",   "dunkel.menu.search",   go_search },
+    { "Shuffle Songs", LV_SYMBOL_SHUFFLE, "dunkel.menu.shuffle", go_shuffle },
     { "Equalizer", "\xEF\x87\x9E",   "dunkel.menu.eq",       go_eq },
     { "Modes",     LV_SYMBOL_USB,       "dunkel.menu.modes",    modes_open },
     { "Sendspin",  "\xEF\x83\x82",   "dunkel.menu.sendspin", go_ma },
     { "Bluetooth", LV_SYMBOL_BLUETOOTH, "dunkel.menu.bt",       bt_open },
     { "Wi-Fi",     LV_SYMBOL_WIFI,      "dunkel.menu.wifi",     wifi_open },
     { "Weather",   "\xEF\x86\x85",   "dunkel.menu.weather",  weather_app_open },
-    { "Apps",      "\xEF\x80\x89",   "dunkel.menu.apps",     go_apps },
+    { "Shortcuts", "\xEF\x80\x89",   "dunkel.menu.apps",     go_apps },
     { "Settings",  LV_SYMBOL_SETTINGS,  "dunkel.menu.settings", go_settings },
 };
 #define NMENU ((int)(sizeof MENU / sizeof MENU[0]))
@@ -480,7 +482,7 @@ static void menu_list(void) {
         else if ((unsigned char)*w >= 0xC0) w += 2; else w++;
     }
     int y = 0;
-    menu_np_hit(list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now playing", song));
+    menu_np_hit(list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song));
     y += 58;
     for (int i = 0; i < NMENU; i++, y += 58) {
         lv_obj_t *b = list_row(l, y, MENU[i].glyph, TC(TEXT_PRIMARY), MENU[i].name, MENU[i].open == weather_app_open ? w : NULL);

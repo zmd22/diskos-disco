@@ -2,7 +2,7 @@
 /* Album Roulette, built in: the spin, from the Album Roulette 1.3.1 app (its timings, easing, winner choice,
  * covers and gestures kept as they were), now a screen of mq_ui (SCR_ROULETTE_SPIN) behind the vinyl landing page.
  *
- *   I feel lucky! (roulette.c) -> this screen: the roulette wheel while up to 37 albums are prepared (a background
+ *   I feel lucky! (applanding.c) -> this screen: the roulette wheel while up to 37 albums are prepared (a background
  *   thread, roulette_backend.c), then the spin starts by itself: covers race past and settle on a winner.
  *   Tap Play! or the cover: the album plays in track order and the cover zooms into Music.
  *   Hold the cover: another spin (the prepared albums are reused, the last three winners left out).

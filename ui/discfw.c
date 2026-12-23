@@ -263,6 +263,17 @@ static void on_line(const char *line) {
     ui_loop_wake();
 }
 
+static void ntp_send(void) {                               /* Automatic Time: Disco's own setting wins */
+    sqlite3 *c = NULL;
+    sqlite3_stmt *st = NULL;
+    int on = -1;
+    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && sqlite3_busy_timeout(c, 1000) == SQLITE_OK &&
+        sqlite3_prepare_v2(c, "SELECT AUTO_TIME FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW)
+        on = sqlite3_column_int(st, 0) != 0;
+    sqlite3_finalize(st);
+    sqlite3_close(c);
+    if (on >= 0) discfw_set("time.ntp", on);
+}
 void discfw_keys_send(void) {
     static const char *const PRESS[3] = { "short", "double", "long" };
     int act[3] = { 1, 1, 1 };                              /* 1 volume, 0 track, as FiiO stores it */
@@ -325,6 +336,7 @@ static void *link_thread(void *arg) {
         pthread_mutex_unlock(&g_mu);
         for (unsigned i = 0; i < sizeof OWNED / sizeof *OWNED; i++) discfw_send("%s", OWNED[i]);
         discfw_keys_send();
+        ntp_send();
         discfw_send("hello ui");
         discfw_send("bt list");
         size_t n = 0;

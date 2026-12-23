@@ -7,6 +7,7 @@ typedef struct {
 } qs_item_t;
 const char *quicksettings_item_glyph(int id);
 int quicksettings_item_count(void);
+int quicksettings_item_available(int id);   /* 0 = does nothing on this firmware */
 int quicksettings_item_limit(void);
 int quicksettings_playback_item(void);
 int quicksettings_equalizer_item(void);

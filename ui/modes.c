@@ -451,6 +451,13 @@ static int slot_of_mode(int m) {
 /* Disco: the modes as rows (the Settings look); BT streaming left out (it's ordinary Bluetooth playback) */
 static const int DISCO_ORD[] = { 0, 5, 2, 1, 6, 4 };         /* MODES[] slots: Local, USB storage, BT DAC, USB DAC, USB-C out, AirPlay */
 #define N_DISCO (ON_DISCFW ? 4 : (int)(sizeof DISCO_ORD / sizeof DISCO_ORD[0]))   /* discfw: USB-C sound switches by itself, no AirPlay */
+/* The grid and orbit themes show every mode in MODES[] order; on discfw all themes show the same four, in one order. */
+static int mode_count(void) {
+    return ON_DISCFW ? N_DISCO : N_MODES;
+}
+static int mode_slot(int k) {
+    return ON_DISCFW ? DISCO_ORD[k] : k;
+}
 static lv_obj_t *g_drow[N_MODES];
 /* while a mode changes: the turning-arrows icon spins (instead of a "Switching..." text) */
 static void icon_spin(lv_obj_t *l, int on) {
@@ -518,13 +525,18 @@ static void b2modes_create(lv_obj_t *root) {
     static const char *NM[N_MODES] = { "Playback", "USB DAC", "BT DAC", "BT stream", "AirPlay", "USB storage", "USB-C out" };
     br_face(root);
     ui_header(root, "Working mode");
-    for (int i = 0; i < N_MODES; i++) {
-        int col = i % 3, x = 180 + (col - 1) * 96 - 44, y = i < 3 ? 78 : i < 6 ? 162 : 246;   /* the seventh: centred below */
-        if (i == 6) x = 180 - 44;
+    for (int k = 0; k < mode_count(); k++) {
+        int i = mode_slot(k);
+        int col = k % 3, x = 180 + (col - 1) * 96 - 44, y = k < 3 ? 78 : k < 6 ? 162 : 246;   /* the seventh: centred below */
+        if (k == 6) x = 180 - 44;
+        if (mode_count() == 4) {                                       /* two by two, as wide as the names */
+            x = 180 + (k % 2 ? 4 : -124);
+            y = 100 + k / 2 * 88;
+        }
         lv_obj_t *b = g_b2key[i] = lv_button_create(root);
         lv_obj_remove_style_all(b);
         lv_obj_set_pos(b, x, y);
-        lv_obj_set_size(b, 88, 80);
+        lv_obj_set_size(b, mode_count() == 4 ? 120 : 88, 80);
         lv_obj_set_style_radius(b, 22, 0);
         lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
@@ -534,13 +546,17 @@ static void b2modes_create(lv_obj_t *root) {
         lv_obj_align(g_b2ic[i], LV_ALIGN_CENTER, 0, -10);
         lv_obj_set_style_text_color(g_b2ic[i], TC(ACCENT_PRIMARY), 0);
         br2_depth(b, 0);
-        g_b2lamp[i] = br_disc(b, 74, 12, 4, BR_SURF);
-        lv_obj_t *cap = br_label(b, NM[i], br_font(14, 0), BR_TXT2);
+        g_b2lamp[i] = br_disc(b, mode_count() == 4 ? 106 : 74, 12, 4, BR_SURF);
+        lv_obj_t *cap = br_label(b, ON_DISCFW && i == 2 ? "Bluetooth DAC" : NM[i], br_font(14, 0), BR_TXT2);
         lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -8);
         ui_on(b, b2modes_tap, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
         br2_keep_tree(b);
     }
     mark_selected();
+}
+static int orbit_index(int slot) {
+    for (int k = 0; k < mode_count(); k++) if (mode_slot(k) == slot) return k;
+    return -1;
 }
 static void paint(int slot, const char *glyph) {
     if (th_braun2()) {
@@ -558,7 +574,7 @@ static void paint(int slot, const char *glyph) {
     int pending = (glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
     lv_color_t acc = TC(ACCENT_PRIMARY);
     if (pending) {                                  /* the tapped mode gets a ring; the hub's ring spins */
-        orbit_set_pending(&g_orb, slot, acc);
+        orbit_set_pending(&g_orb, orbit_index(slot), acc);
         orbit_hub_set(&g_orb, LV_SYMBOL_REFRESH, acc, "");                /* turning arrows, no text */
         icon_spin(g_orb.hub_icon, 1);
         orbit_hub_ring(&g_orb, ORBIT_RING_SPIN, acc, 0);
@@ -566,7 +582,7 @@ static void paint(int slot, const char *glyph) {
     }
     orbit_set_pending(&g_orb, -1, acc);
     icon_spin(g_orb.hub_icon, 0);
-    for (int i = 0; i < N_MODES; i++) orbit_set_on(&g_orb, i, i == slot, acc);   /* the active mode: filled */
+    for (int k = 0; k < mode_count(); k++) orbit_set_on(&g_orb, k, mode_slot(k) == slot, acc);   /* the active mode: filled */
     if (slot >= 0) {
         orbit_hub_set(&g_orb, MODES[slot].glyph, acc, "Back");
         orbit_hub_ring(&g_orb, ORBIT_RING_FULL, acc, 0);
@@ -689,6 +705,9 @@ void modes_open(void) {
     screen_show(SCR_WORKMODE);
 }
 
+static void orbit_row_cb(int k) {
+    if (k >= 0 && k < mode_count()) row_cb(mode_slot(k));
+}
 static void disco_row_cb(lv_event_t *e) {
     row_cb((int)(intptr_t)lv_event_get_user_data(e));
 }
@@ -718,10 +737,17 @@ static void squash_modes_create(lv_obj_t *root) {
     mark_selected();
 }
 LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_14)
+#ifdef DISKOS_DISCFW   /* the same four as the other themes: the USB-C output switches by itself, and there is no AirPlay */
+#define ZM_N 4
+static const int ZM_SLOT[ZM_N] = {0, 5, 2, 1};
+static const char *const ZM_NAME[ZM_N] = {"playback", "storage", "bt dac", "usb dac"};
+static const char *const ZM_SUB[ZM_N] = {"local files", "SD card access", "phone audio", "computer audio"};
+#else
 #define ZM_N 6
 static const int ZM_SLOT[ZM_N] = {0, 1, 5, 4, 2, -1};
 static const char *const ZM_NAME[ZM_N] = {"playback", "usb dac", "storage", "airplay", "bt receiver", "usb-c out"};
 static const char *const ZM_SUB[ZM_N] = {"local files", "computer audio", "SD card access", "wireless audio", "phone audio", "external DAC"};
+#endif
 static lv_obj_t *g_zm_mark[ZM_N], *g_zm_label[ZM_N], *g_zm_sub[ZM_N];
 static void zmodes_paint(int slot, int pending) {
     for (int k = 0; k < ZM_N; k++) {
@@ -771,7 +797,7 @@ static void zmodes_create(lv_obj_t *root) {
     lv_obj_remove_style_all(line);
     kit_keep(line);
     lv_obj_set_pos(line, 179, 116);
-    lv_obj_set_size(line, 1, 166);
+    lv_obj_set_size(line, 1, ZM_N > 4 ? 166 : 106);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(line, TC(CONTROL_TRACK), 0);
     lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
@@ -901,12 +927,14 @@ void modes_create(lv_obj_t *root) {
     orbit_title(root, "Working mode");
     static char caps[N_MODES][32];
     orbit_item_t it[N_MODES];
-    for (int i = 0; i < N_MODES; i++) {
-        snprintf(caps[i], sizeof caps[i], "%s%s%s", MODES[i].l1, MODES[i].l2[0] ? " " : "", MODES[i].l2);
-        it[i].glyph = MODES[i].glyph;
-        it[i].cap = caps[i];
+    for (int k = 0; k < mode_count(); k++) {
+        int i = mode_slot(k);
+        if (ON_DISCFW && i == 2) snprintf(caps[k], sizeof caps[k], "Bluetooth DAC");
+        else snprintf(caps[k], sizeof caps[k], "%s%s%s", MODES[i].l1, MODES[i].l2[0] ? " " : "", MODES[i].l2);
+        it[k].glyph = MODES[i].glyph;
+        it[k].cap = caps[k];
     }
-    orbit_create(&g_orb, root, it, N_MODES, -60, row_cb);
+    orbit_create(&g_orb, root, it, mode_count(), mode_count() == 4 ? -45 : -60, orbit_row_cb);
     orbit_hub_create(&g_orb, root, hub_back_cb, LV_SYMBOL_SD_CARD, "Back");
     mark_selected();
     if (th_braun_family()) br_face(root);                          /* Braun: the grille face (knobs come from orbit.c) */

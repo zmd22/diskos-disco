@@ -92,8 +92,34 @@ static const scdef_t SC[] = {
     { "info",     "Song Info",  LV_SYMBOL_EYE_OPEN, 0 },
     { "lastfm",   "Last.fm",    LFM_ICON, 1 },
     { "allapps",  "All apps",   LV_SYMBOL_DRIVE, 0 },
+    { "menu",     "Menu",       LV_SYMBOL_LIST, 0 },                                  /* the main menu, for themes without one */
 };
 #define NSCDEF ((int)(sizeof SC / sizeof SC[0]))
+/* Ring, Braun, Braun 2.0 and Stone have no main menu of their own: Shortcuts offers it as two pages, with the entries,
+ * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
+int apps_menu_entry(void) {
+    return !(th_disco_family() || th_null() || th_zune() || th_classic());
+}
+static void mm_library(void) { screen_show(SCR_LIBRARY); }
+static void mm_search(void) { screen_show(SCR_SEARCH); }
+static void mm_shuffle(void) { disco_nav_action_run(DISCO_NAV_SHUFFLE); }
+static void mm_eq(void) { screen_show(SCR_EQ); }
+static void mm_ma(void) { screen_show(SCR_MA); }
+static void mm_settings(void) { screen_show(SCR_SETTINGS); }
+static void mm_shortcuts(void);
+static const struct {
+    const char *name, *glyph;
+    int font;
+    void (*open)(void);
+} MAIN[] = {
+    { "Library", LV_SYMBOL_DIRECTORY, 0, mm_library }, { "Queue", LV_SYMBOL_LIST, 0, queue_open },
+    { "Search", TH_IC_SEARCH, 2, mm_search }, { "Shuffle", LV_SYMBOL_SHUFFLE, 0, mm_shuffle },
+    { "Equalizer", "EQ", 0, mm_eq }, { "Modes", LV_SYMBOL_USB, 0, modes_open },
+    { "Sendspin", "MA", 0, mm_ma }, { "Bluetooth", LV_SYMBOL_BLUETOOTH, 0, bt_open },
+    { "Wi-Fi", LV_SYMBOL_WIFI, 0, wifi_open }, { "Weather", "\xEF\x86\x85", 1, weather_app_open },
+    { "Shortcuts", LV_SYMBOL_BARS, 0, mm_shortcuts }, { "Settings", LV_SYMBOL_SETTINGS, 0, mm_settings },
+};
+#define NMAIN ((int)(sizeof MAIN / sizeof *MAIN))
 static const char *const SC_DEFAULT[NSC] = { "weather", "eq", "folders", "immersive", "allapps", "search" };
 typedef struct {
     const char *icon;
@@ -101,9 +127,9 @@ typedef struct {
     int kind;
     int idx;
     int font;
-} aitem_t;  /* kind: 0 Last.fm, 1 app, 2 Settings, 3 shortcut */
+} aitem_t;  /* kind: 0 Last.fm, 1 app, 2 Settings, 3 shortcut, 4 main menu */
 static aitem_t g_items[MAX_APPS + 2 + NSC];   /* Graphite lists the shortcuts and every app together */
-static int g_nitems, g_page, g_all;          /* g_all: showing All apps instead of the shortcuts */
+static int g_nitems, g_page, g_all;          /* what is shown: 0 the shortcuts, 1 All apps, 2 the main menu */
 static lv_obj_t *g_box;
 static orbit_t g_orb;
 static char g_sckey[NSC][80];
@@ -121,6 +147,7 @@ static const char *sc_key(int slot) {                                         /*
         snprintf(zk[slot], sizeof zk[slot], "appid:%s", id);
         return zk[slot];
     }
+    if (slot == 0 && apps_menu_entry()) return "menu";                              /* Weather, their first until now, is on Home and in the menu */
     return SC_DEFAULT[slot];
 }
 static int app_index(const char *name) {
@@ -166,6 +193,11 @@ void shortcut_run(const char *key) {
         screen_show(SCR_SONGINFO);
     }
     else if (!strcmp(key, "lastfm")) lastfm_open();
+    else if (!strcmp(key, "menu") && apps_menu_entry()) {
+        g_all = 2;
+        g_page = 0;
+        apps_reload();
+    }
     else if (!strcmp(key, "allapps")) {
         g_all = 1;
         g_page = 0;
@@ -204,6 +236,9 @@ static void apps_pick(int i) {
             break;
         case 2:
             screen_show(SCR_SETTINGS);
+            break;
+        case 4:
+            MAIN[g_items[k].idx].open();
             break;
         case 3:
             shortcut_run(g_sckey[g_items[k].idx]);
@@ -307,7 +342,7 @@ static void zune_build(void) {
         for (char *c = lab[i]; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         lb[i] = lab[i];
     }
-    zune_pivot(g_box, g_all ? "all apps" : "apps", zapps_back);
+    zune_pivot(g_box, g_all ? "all apps" : "shortcuts", zapps_back);
     zune_status(g_box, SCR_APPS);
     if (n < 1) {
         zune_empty(g_box, "no shortcuts", "choose them in settings > display > shortcuts");
@@ -349,7 +384,7 @@ static void b2_build(void) {
     if (cnt > per) cnt = per;
     if (cnt < 0) cnt = 0;
     char t[32];
-    if (g_all && pages > 1) snprintf(t, sizeof t, "All apps %d/%d", g_page + 1, pages);
+    if (g_all && pages > 1) snprintf(t, sizeof t, "%s %d/%d", g_all == 2 ? "Menu" : "All apps", g_page + 1, pages);
     else snprintf(t, sizeof t, "%s", g_all ? "All apps" : "Shortcuts");
     lv_obj_t *tl = ui_header_cb(g_box, t, b2_back_cb);
     if (g_all && pages > 1) {
@@ -368,6 +403,21 @@ static void b2_build(void) {
         return;
     }
     int top = cnt > 3 ? 3 : cnt, bottom = cnt - top;
+    if (g_all && pages > 1) {                              /* the next page, as a key under the grid (the title does it too) */
+        lv_obj_t *b = lv_button_create(g_box);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_size(b, 88, 40);
+        lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 274);
+        lv_obj_set_style_radius(b, 20, 0);
+        lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+        br2_emboss(b, 1);
+        lv_obj_set_ext_click_area(b, 6);
+        lv_obj_t *l = br_label(b, g_page + 1 < pages ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT, TF(UI_18), BR_TXT2);
+        lv_obj_center(l);
+        lv_obj_add_event_cb(b, b2_more_cb, LV_EVENT_CLICKED, NULL);
+    }
     for (int i = 0; i < cnt; i++) {
         int row = i < top ? 0 : 1, n = row ? bottom : top, col = row ? i - top : i;
         int x = 180 + (2 * col - (n - 1)) * 48 - 44, y = cnt > 3 ? (row ? 184 : 96) : 140;
@@ -419,7 +469,7 @@ static void classic_promote(void) {
 }
 static void classic_build(void) {
     g_page = 0;
-    classic_header(g_box, "Apps", NULL);
+    classic_header(g_box, "Shortcuts", NULL);
     if (g_nitems < 1) {
         lv_obj_t *l = lv_label_create(g_box);
         lv_label_set_text(l, "Choose shortcuts in\nSettings > Display > Shortcuts");
@@ -460,7 +510,7 @@ static void build_page(void) {
     if (g_page >= pages) g_page = 0;
     int first = g_page * per, cnt = g_nitems - first;
     if (cnt > per) cnt = per;
-    orbit_title(g_box, g_all ? "All apps" : "Shortcuts");
+    orbit_title(g_box, g_all == 2 ? "Menu" : g_all ? "All apps" : "Shortcuts");
     orbit_item_t it[PER_PAGE];
     for (int i = 0; i < cnt; i++) {
         it[i].glyph = g_items[first + i].icon;
@@ -494,13 +544,25 @@ void apps_reload(void) {
     if (!g_box) return;
     scan_apps();
     g_nitems = 0;
+    if (g_all == 2) {
+        for (int i = 0; i < NMAIN; i++) {
+            aitem_t *a = &g_items[g_nitems++];
+            a->icon = MAIN[i].glyph;
+            a->font = MAIN[i].font;
+            snprintf(a->name, sizeof a->name, "%s", MAIN[i].name);
+            a->kind = 4;
+            a->idx = i;
+        }
+        build_page();
+        return;
+    }
     if (!g_all) {                                                            /* the shortcuts */
         for (int s2 = 0; s2 < sc_count(); s2++) {
             const char *k = sc_key(s2);
             const char *gl;
             int f;
             snprintf(g_sckey[s2], sizeof g_sckey[s2], "%s", k);
-            if (!k[0] || (th_classic() && !strcmp(k, "allapps")) || !sc_describe(k, &gl, g_items[g_nitems].name, sizeof g_items[0].name, &f)) continue;
+            if (!k[0] || (th_classic() && !strcmp(k, "allapps")) || (!apps_menu_entry() && !strcmp(k, "menu")) || !sc_describe(k, &gl, g_items[g_nitems].name, sizeof g_items[0].name, &f)) continue;
             g_items[g_nitems].icon = gl;
             g_items[g_nitems].font = f;
             g_items[g_nitems].kind = 3;
@@ -537,6 +599,11 @@ void apps_reload(void) {
     build_page();
 }
 
+static void mm_shortcuts(void) {
+    g_all = 0;
+    g_page = 0;
+    apps_reload();
+}
 void apps_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -642,6 +709,7 @@ static void cfg_build(void) {
     cfg_row("Empty", NULL, opt_cb, -1, !cur[0]);
     int n = 0;
     for (int i = 0; i < NSCDEF; i++) {
+        if (!apps_menu_entry() && !strcmp(SC[i].key, "menu")) continue;
         snprintf(g_opt_keys[n], sizeof g_opt_keys[0], "%s", SC[i].key);
         cfg_row(SC[i].name, NULL, opt_cb, n, !strcmp(cur, SC[i].key));
         n++;
