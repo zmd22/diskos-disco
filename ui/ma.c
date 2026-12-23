@@ -445,6 +445,12 @@ void ma_refresh(void) {
                 snprintf(d2, sizeof d2, "Music Assistant");
                 break;
             }
+            if (!strcmp(g_msg, "Waiting for Wi-Fi")) {           /* on, but on no network: a new firmware doesn't know the password */
+                snprintf(st, sizeof st, "Wi-Fi isn't connected");
+                snprintf(d1, sizeof d1, "Pick your network in");
+                snprintf(d2, sizeof d2, "Settings > Wi-Fi");
+                break;
+            }
             snprintf(st, sizeof st, "Can't reach Music Assistant");
             snprintf(d1, sizeof d1, "%s", g_msg[0] ? g_msg : (srv[0] ? srv : "Check the server in Settings"));
             snprintf(d2, sizeof d2, "Trying again");
@@ -559,7 +565,7 @@ void ma_unpaired_changed(void) {
 static lv_obj_t *g_pov;                                    /* the pairing overlay (top layer) */
 static char g_pov_for[160];                                /* what it shows */
 static int g_pov_token;                                    /* it is the Settings token view, not a code */
-static char g_pov_cancelled[160];                          /* a code cancelled here: not shown again while the helper ends it */
+static char g_pov_cancelled[160];                          /* answered here: not shown again until the helper has dealt with it */
 static void pov_close(void) {
     if (g_pov) {
         lv_obj_delete(g_pov);
@@ -597,7 +603,7 @@ static void pov_qr(lv_obj_t *p, const char *text, int size, int y) {
     lv_obj_set_style_border_color(qr, TC(FIXED_QR_LIGHT), 0);
     lv_obj_align(qr, LV_ALIGN_CENTER, 0, y);
 }
-static void pov_button(lv_obj_t *p, const char *txt, int y) {
+static lv_obj_t *pov_button(lv_obj_t *p, const char *txt, int y) {
     lv_obj_t *b = lv_button_create(p);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 120, 44);
@@ -612,6 +618,20 @@ static void pov_button(lv_obj_t *p, const char *txt, int y) {
     lv_obj_set_style_text_font(l, TH_F_DETAIL, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
+    return b;
+}
+/* "Pair": the tap that Sendspin wants before the Disc shows a code (a pairing window, five minutes) */
+static void pov_allow_cb(lv_event_t *e) {
+    (void)e;
+    snprintf(g_pov_cancelled, sizeof g_pov_cancelled, "%s", g_pov_for);          /* the question goes; the code comes next */
+    ma_send("pair-open");
+    pov_close();
+}
+static void pov_allow(lv_obj_t *p, int y) {
+    lv_obj_t *b = pov_button(p, "Pair", y);
+    lv_obj_remove_event_cb(b, pov_cancel_cb);
+    lv_obj_add_event_cb(b, pov_allow_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_bg_color(b, theme_color_from_rgb(TH_ACCENT), 0);
 }
 static lv_obj_t *pov_open(void) {
     pov_close();
@@ -644,6 +664,17 @@ static void pair_overlay_sync(void) {
         pov_label(o, code, TF(UI_44), ui_current_accent(), 0, 300);
         pov_label(o, "The code stays the same if you mistype it", TF(UI_14), TC(TEXT_MUTED), 50, 240);
         pov_button(o, "Cancel", 112);
+    } else if (!strcmp(g_pair_show, "ask")) {
+        pov_label(o, "Pair with Music Assistant?", TH_F_TITLE, TC(TEXT_PRIMARY), -84, 280);
+        char who[120];
+        text_format(who, sizeof who, "%s wants to pair. The Disc then shows a code to type there.", g_server_seen[0] ? g_server_seen : "Music Assistant");
+        pov_label(o, who, TH_F_DETAIL, TC(TEXT_SECONDARY), -24, 260);
+        pov_allow(o, 52);
+        pov_button(o, "Cancel", 108);
+    } else if (!strcmp(g_pair_show, "open")) {
+        pov_label(o, "Ready to pair", TH_F_TITLE, TC(TEXT_PRIMARY), -92, 280);
+        pov_label(o, "Open this player's settings in Music Assistant and choose to pair it. The code then appears here.", TH_F_DETAIL, TC(TEXT_SECONDARY), -10, 260);
+        pov_button(o, "Cancel", 108);
     } else if (!strncmp(g_pair_show, "qr:", 3)) {
         pov_label(o, "Scan with Music Assistant", TH_F_DETAIL, TC(TEXT_PRIMARY), -124, 260);
         pov_qr(o, g_pair_show + 3, 170, -10);
@@ -654,6 +685,21 @@ static void pair_overlay_sync(void) {
 int ma_pairing_shown(void) {
     return g_pov != NULL;
 }        /* keeps the screen on */
+void ma_pair_code(void) {                                  /* Settings > MA Sendspin > Pair with a Code */
+    if (!ma_is_on() || g_pid <= 0) {
+        ui_toast("Turn Sendspin on first");
+        return;
+    }
+    if (g_state != MA_READY && g_state != MA_PLAYING && g_state != MA_WAITING) {
+        ui_toast("Not connected to Music Assistant yet");
+        return;
+    }
+    if (g_paired) {
+        ui_toast("Already paired with this server");
+        return;
+    }
+    ma_send("pair-open");
+}
 void ma_show_token(void) {
     ssc_keys k;
     char tok[160];

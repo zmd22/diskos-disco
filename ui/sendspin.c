@@ -5,9 +5,12 @@
  * Sendspin 1.0 (github.com/Sendspin/spec): every connection is end-to-end encrypted (Noise KKpsk2, sendspin_crypto.c);
  * roles player@v1 (FLAC or raw PCM, 44.1/16/2; time filter, volume/mute in software), metadata@v1, artwork@v1 (one 360 x 360
  * JPEG channel), controller@v1. Pairing: the Pairing PSK (the token in Settings) and the dynamic pairing code (shown on
- * the Disc, typed into Music Assistant). Unpaired playback is allowed while Settings > MA Sendspin > Allow Unpaired is on.
+ * the Disc, typed into Music Assistant) after "Pair" is tapped on the Disc: that opens the pairing window.
+ * Unpaired playback is allowed while Settings > MA Sendspin > Allow Unpaired is on. Finding the server: ss_net.h.
  * UI link (dir $SS_DIR, default /tmp/ma): status (key=value, rewritten atomically), cmd (FIFO, one command per line),
  *          a<N>/cover.jpg (the current cover; the UI shows <dir>/track as the "song", its sidecar cover).
+ *          Pairing in status: pair=ask (a server wants to pair), open (waiting for one), digits:..., qr:...; the UI answers
+ *          with pair-open (the tap on the Disc) or pair-cancel.
  * Usage: --sendspin <server[:port]|auto> <name> <client_id-ignored> <delay_ms> [airplay_latency_ms] [airplay_port] [unpaired 0|1] */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -52,6 +55,9 @@ static char g_dir[96] = "/tmp/ma";                  /* $SS_DIR: the UI link (tes
 static void dpath(char *out, size_t n, const char *leaf) {
     snprintf(out, n, "%s/%s", g_dir, leaf);
 }
+
+static volatile sig_atomic_t g_stop;
+#include "ss_net.h"
 
 /* ---------------------------------------------------------------- JSON reading
  * A small, strict reader: values are found by key in one object (no "anywhere in the text" matching, so a title can't
@@ -328,7 +334,10 @@ typedef struct {
     uint8_t *msg;
     size_t msgn, msgcap;
     int msgop;
+    int srv;                                               /* the other side connected to us: our frames are not masked */
+    long long heard;                                       /* when something last came in */
 } ws_t;
+static char g_neterr[128];                                 /* why the last connection attempt failed */
 static int ws_send_frame(ws_t *w, int op, const void *data, int len) {
     if (w->fd < 0) return -1;
     uint8_t h[14];
@@ -346,8 +355,14 @@ static int ws_send_frame(ws_t *w, int op, const void *data, int len) {
         h[hl++] = 0x80 | 127;
         for (int i = 7; i >= 0; i--) h[hl++] = i < 4 ? (uint8_t)(len >> (8 * i)) : 0;
     }
-    memcpy(h + hl, mask, 4);
-    hl += 4;
+    if (w->srv) {
+        h[1] &= 0x7F;
+        memset(mask, 0, 4);
+    }
+    else {
+        memcpy(h + hl, mask, 4);
+        hl += 4;
+    }
     uint8_t *buf = malloc(hl + len);
     if (!buf) return -1;
     memcpy(buf, h, hl);
@@ -365,6 +380,26 @@ static int ws_send_frame(ws_t *w, int op, const void *data, int len) {
     free(buf);
     return 0;
 }
+static int ws_ready(ws_t *w, int fd) {                       /* the connection is up: buffers, no waiting */
+    struct timeval tv = { 0, 0 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    fcntl(fd, F_SETFL, O_NONBLOCK);
+    w->rxn = w->msgn = 0;
+    w->rxcap = 1 << 16;
+    w->rx = malloc(w->rxcap);
+    w->msgcap = 1 << 16;
+    w->msg = malloc(w->msgcap);
+    if (!w->rx || !w->msg) {
+        free(w->rx);
+        free(w->msg);
+        w->rx = w->msg = NULL;
+        close(fd);
+        return -1;
+    }
+    w->fd = fd;
+    w->heard = now_us();
+    return 0;
+}
 static int ws_connect(ws_t *w, const char *host, int port, const char *path) {
     memset(w, 0, sizeof *w);
     w->fd = -1;
@@ -374,6 +409,7 @@ static int ws_connect(ws_t *w, const char *host, int port, const char *path) {
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(host, ps, &hints, &res) != 0 || !res) {
+        snprintf(g_neterr, sizeof g_neterr, "%s: unknown name", host);
         logf_("can't resolve %s", host);
         return -1;
     }
@@ -382,7 +418,9 @@ static int ws_connect(ws_t *w, const char *host, int port, const char *path) {
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     if (connect(fd, res->ai_addr, res->ai_addrlen) < 0) {
-        logf_("can't connect to %s:%d: %s", host, port, strerror(errno));
+        int e = errno == EINPROGRESS || errno == EAGAIN ? ETIMEDOUT : errno;            /* SO_SNDTIMEO ran out */
+        snprintf(g_neterr, sizeof g_neterr, "%s:%d: %s", host, port, strerror(e));
+        logf_("can't connect to %s:%d: %s", host, port, strerror(e));
         close(fd);
         freeaddrinfo(res);
         return -1;
@@ -415,26 +453,70 @@ static int ws_connect(ws_t *w, const char *host, int port, const char *path) {
         char first[128] = "";
         sscanf(rep, "%127[^\r\n]", first);
         logf_("WebSocket refused: %s", got ? first : "(no reply)");
+        snprintf(g_neterr, sizeof g_neterr, "%s:%d is not Sendspin", host, port);
         close(fd);
         return -1;
     }
-    tv.tv_sec = 0;
+    return ws_ready(w, fd);
+}
+/* Music Assistant connects to us: 1 a WebSocket is open, 0 nobody there or turned away */
+static int ws_accept(ws_t *w, int lfd, const char *path, int busy) {
+    struct sockaddr_in from;
+    socklen_t fl = sizeof from;
+    int fd = accept(lfd, (void *)&from, &fl);
+    if (fd < 0) return 0;
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+    fcntl(fd, F_SETFL, 0);
+    struct timeval tv = { busy ? 0 : 1, busy ? 100000 : 0 };
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    fcntl(fd, F_SETFL, O_NONBLOCK);
-    w->rxn = w->msgn = 0;
-    w->rxcap = 1 << 16;
-    w->rx = malloc(w->rxcap);
-    w->msgcap = 1 << 16;
-    w->msg = malloc(w->msgcap);
-    if (!w->rx || !w->msg) {
-        free(w->rx);
-        free(w->msg);
-        w->rx = w->msg = NULL;
-        close(fd);
-        return -1;
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &(struct timeval){ 5, 0 }, sizeof tv);
+    char req[4096];
+    int got = 0;
+    long long until = now_us() + (busy ? 200000 : 3000000);
+    while (got < (int)sizeof req - 1 && now_us() < until) {
+        if (recv(fd, req + got, 1, 0) <= 0) break;
+        req[++got] = 0;
+        if (got >= 4 && !memcmp(req + got - 4, "\r\n\r\n", 4)) break;
     }
-    w->fd = fd;
-    return 0;
+    req[got] = 0;
+    char key[64] = "", want[96];
+    int origin = 0, up = 0;
+    for (char *l = strstr(req, "\r\n"); l && l[2] && l[2] != '\r'; l = strstr(l + 2, "\r\n")) {
+        if (!strncasecmp(l + 2, "Origin:", 7)) origin = 1;
+        else if (!strncasecmp(l + 2, "Upgrade:", 8)) up = 1;
+        else if (!strncasecmp(l + 2, "Sec-WebSocket-Key:", 18)) sscanf(l + 20, " %63[^\r\n ]", key);
+    }
+    int wl = snprintf(want, sizeof want, "GET %s", path);
+    const char *no = strncmp(req, want, (size_t)wl) || (req[wl] != ' ' && req[wl] != '?') ? "404 Not Found" : origin ? "403 Forbidden"     /* a web page */
+                   : !up || !key[0] ? "400 Bad Request" : busy ? "503 Service Unavailable" : NULL;
+    char peer[32], rep[256];
+    ip_str(from.sin_addr.s_addr, peer, sizeof peer);
+    if (no) {
+        int n = snprintf(rep, sizeof rep, "HTTP/1.1 %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", no);
+        send(fd, rep, (size_t)n, MSG_NOSIGNAL);
+        close(fd);
+        logf_("turned %s away: %s", peer, no);
+        return 0;
+    }
+    char cat[128], b64[48];
+    uint8_t d[20];
+    snprintf(cat, sizeof cat, "%s258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key);
+    sha1((const uint8_t *)cat, strlen(cat), d);
+    b64_enc(d, 20, b64);
+    b64[27] = '=';                                         /* 20 bytes: always one padding character */
+    b64[28] = 0;
+    int n = snprintf(rep, sizeof rep, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", b64);
+    memset(w, 0, sizeof *w);
+    w->fd = -1;
+    int one = 1;
+    setsockopt(fd, IPPROTO_TCP, 1 /* TCP_NODELAY */, &one, sizeof one);
+    if (send(fd, rep, (size_t)n, MSG_NOSIGNAL) != n) {
+        close(fd);
+        return 0;
+    }
+    w->srv = 1;
+    logf_("%s connected to the Disc", peer);
+    return ws_ready(w, fd) == 0;
 }
 static void ws_close(ws_t *w) {
     if (w->fd >= 0) {
@@ -522,6 +604,7 @@ static int ws_poll_msg(ws_t *w) {
         if (r == 0) return -1;
         if (r < 0) return (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) ? 0 : -1;
         w->rxn += (size_t)r;
+        w->heard = now_us();
     }
 }
 
@@ -680,7 +763,6 @@ static void flac_out(void *ctx, const short *pcm, int frames) {
 }
 
 /* ---------------------------------------------------------------- client */
-static volatile int g_stop;
 static void on_sig(int s) {
     (void)s;
     g_stop = 1;
@@ -688,7 +770,10 @@ static void on_sig(int s) {
 
 enum { PSK_NONE, PSK_LT, PSK_PR, PSK_SN };                 /* the PSK the Noise handshake matched */
 enum { PH_INIT, PH_NOISE, PH_HELLO, PH_ACTIVATE, PH_LIVE };   /* connection phase */
-enum { PM_NONE, PM_PSK, PM_DYNAMIC };                     /* pairing attempt method */
+enum { PM_NONE, PM_PSK, PM_DYNAMIC, PM_WAIT };            /* pairing attempt method; WAIT: held back until "Pair" is tapped */
+#define PAIR_WINDOW_US 300000000LL                          /* how long that tap counts */
+#define PAIR_ROUNDS 20                                      /* codes tried in one window */
+#define DEAD_US 30000000LL                                  /* the clock sync gets an answer every 5 s: silent this long is gone */
 #define ART_MAX ((uint32_t)4 << 20)                         /* larger covers are counted, not kept */
 typedef struct {
     char title[160], artist[160], album[160];
@@ -696,8 +781,10 @@ typedef struct {
     int speed, has_prog, valid;
 } meta_t;
 typedef struct {
-    const char *host, *name;
+    const char *host, *name, *path;
     int port;
+    adv_t adv;                 /* announced on the network (no sockets while it connects by itself) */
+    int was_live;              /* the last connection got as far as Music Assistant accepting it */
     int latency_ms;            /* how long the AirPlay receiver holds audio before it plays */
     int volume, muted, gain;
     ws_t ws;
@@ -734,8 +821,10 @@ typedef struct {
     int state_sent;            /* the client/state for the current roles went out */
     int pairing_index;
     /* --- pairing attempt */
-    int pm, p_qr, p_round, p_fails, p_held, p_coded, p_finalizing;
+    int pm, p_qr, p_round, p_coded, p_finalizing;
     long long p_until;
+    long long win_until;       /* the pairing window: open until then, 0 closed */
+    int win_rounds;
     uint8_t nonce_b[32], nonce_a[32], p_code[24];
     char p_digits[7];
     uint8_t new_psk[32];
@@ -797,6 +886,8 @@ static void status_write(cl_t *c) {
     fprintf(f, "state=%s\nserver=%s\nmsg=%s\n", st, c->server_name[0] ? c->server_name : c->server_lbl, c->msg);
     if (c->phase == PH_LIVE) fprintf(f, "paired=%d\n", c->psk_kind == PSK_LT);
     if (c->pair_show[0]) fprintf(f, "pair=%s\n", c->pair_show);
+    else if (c->pm == PM_WAIT) fprintf(f, "pair=ask\n");
+    else if (c->win_until && c->pm == PM_NONE) fprintf(f, "pair=open\n");
     if (c->pair_note[0] && now_us() < c->pair_note_until) fprintf(f, "pair_note=%s\n", c->pair_note);
     if (c->phase == PH_LIVE && c->r_meta && c->title[0]) {
         fprintf(f, "title=%s\nartist=%s\nalbum=%s\nduration_ms=%lld\nprogress_ms=%lld\nprogress_at_ms=%lld\nspeed=%d\n",
@@ -917,6 +1008,7 @@ static void pair_abort(cl_t *c, const char *reason, const char *note) {
     logf_("pairing: abort (%s)", reason);
     pair_end(c, note);
 }
+static void pair_open(cl_t *c);
 static void cmd_poll(cl_t *c) {
     if (c->cmdfd < 0) return;
     static char buf[256];
@@ -935,6 +1027,12 @@ static void cmd_poll(cl_t *c) {
             ap_close(&c->ap);
             logf_("output: released");
         }
+        else if (!strcmp(buf, "pair-open")) pair_open(c);
+        else if (!strcmp(buf, "pair-cancel")) {
+            c->win_until = 0;
+            c->status_dirty = 1;
+            if (can_send(c) && c->pm != PM_NONE && !c->p_finalizing) pair_abort(c, "user_cancelled", "Pairing cancelled");
+        }
         else if (can_send(c)) {
             if (!strcmp(buf, "toggle")) send_command(c, (c->ctl_playing || (c->streaming && c->speed)) ? "pause" : "play");
             else if (!strcmp(buf, "play") || !strcmp(buf, "pause") || !strcmp(buf, "next") || !strcmp(buf, "previous")) send_command(c, buf);
@@ -944,7 +1042,6 @@ static void cmd_poll(cl_t *c) {
                 send_json(c, m);
                 logf_("command: seek %ld", atol(buf + 5));
             }
-            else if (!strcmp(buf, "pair-cancel") && c->pm != PM_NONE && !c->p_finalizing) pair_abort(c, "user_cancelled", "Pairing cancelled");
         }
         int used = (int)(nl - buf) + 1;
         memmove(buf, buf + used, bn - used + 1);
@@ -1102,19 +1199,19 @@ static void pair_start(cl_t *c, const char *method, int qr) {
         logf_("pairing: Pairing PSK (token)");
         return;
     }
-    c->pm = PM_DYNAMIC;
     c->p_qr = qr;
     c->p_round = 0;
     c->p_coded = 0;
-    c->p_until = now_us() + 120000000LL;   /* attempt timeout: 2 min */
-    if (c->p_held || c->p_fails >= 20) {                         /* the round limit: held until Sendspin is restarted on the Disc */
-        c->p_held = 1;
-        snprintf(m, sizeof m, "{\"type\":\"client/pair-pending\",\"payload\":{\"pairing_index\":%d,\"message\":\"Too many wrong codes. Turn Sendspin off and on on the Disc to pair again.\"}}", c->pairing_index);
+    c->status_dirty = 1;
+    if (!c->win_until) {                                         /* nobody at the Disc asked for it (yet): the Disc asks */
+        c->pm = PM_WAIT;
+        snprintf(m, sizeof m, "{\"type\":\"client/pair-pending\",\"payload\":{\"pairing_index\":%d,\"message\":\"Tap Pair on the Disc's screen.\"}}", c->pairing_index);
         send_json(c, m);
-        c->pm = PM_NONE;
-        logf_("pairing: held back (round limit)");
+        logf_("pairing: waiting for the tap on the Disc");
         return;
     }
+    c->pm = PM_DYNAMIC;
+    c->p_until = now_us() + 120000000LL;   /* attempt timeout: 2 min */
     uint8_t commit[32];
     char e[44];
     if (ssc_random(c->nonce_b, 32)) return;
@@ -1127,6 +1224,14 @@ static void pair_start(cl_t *c, const char *method, int qr) {
     snprintf(m, sizeof m, "{\"type\":\"client/pair-init\",\"payload\":{\"pairing_index\":%d,\"commit_B\":\"%s\"}}", c->pairing_index, e);
     send_json(c, m);
     logf_("pairing: pairing code (%s)", qr ? "QR code" : "digits");
+}
+/* "Pair", tapped on the Disc: for five minutes a server may pair with a code */
+static void pair_open(cl_t *c) {
+    c->win_until = now_us() + PAIR_WINDOW_US;
+    c->win_rounds = 0;
+    c->status_dirty = 1;
+    logf_("pairing: allowed on the Disc for %d minutes", (int)(PAIR_WINDOW_US / 60000000));
+    if (c->pm == PM_WAIT && can_send(c)) pair_start(c, "dynamic_pairing_code", c->p_qr);
 }
 static void pair_sid(cl_t *c, uint8_t sid[64], size_t *n) {
     size_t o = 0;
@@ -1158,7 +1263,7 @@ static int on_pairing(cl_t *c, const char *type, const char *pl) {
         logf_("pairing: paired with %s", c->server_name[0] ? c->server_name : c->server_id);
         char note[96];
         text_format(note, sizeof note, "Paired with %s", c->server_name[0] ? c->server_name : "Music Assistant");
-        c->p_fails = 0;
+        c->win_until = 0;
         pair_end(c, note);
         return 0;
     }
@@ -1189,6 +1294,7 @@ static int on_pairing(cl_t *c, const char *type, const char *pl) {
             ssc_wipe(d, 32);
         } else if (js_get(pl, "nonce_A")) return -1;          /* only the first round carries it */
         c->p_round++;
+        c->win_rounds++;
         c->p_coded = 1;
         c->status_dirty = 1;
         logf_("pairing: round %d, code on screen", c->p_round);
@@ -1212,11 +1318,10 @@ static int on_pairing(cl_t *c, const char *type, const char *pl) {
         uint8_t ta[64];
         if (dec_field(pl, "server_kc", ta, 64) || !c->cp.ok) return -1;
         if (!ssc_cpace_check_server(&c->cp, ta)) {
-            c->p_fails++;
             ssc_wipe(&c->cp, sizeof c->cp);
-            logf_("pairing: wrong code (%d)", c->p_fails);
-            if (c->p_fails >= 20) {
-                c->p_held = 1;
+            logf_("pairing: wrong code (%d)", c->win_rounds);
+            if (c->win_rounds >= PAIR_ROUNDS) {
+                c->win_until = 0;
                 pair_abort(c, "pairing_code_mismatch", "Too many wrong codes");
             }
             else {
@@ -1227,7 +1332,6 @@ static int on_pairing(cl_t *c, const char *type, const char *pl) {
             }
             return 0;
         }
-        c->p_fails = 0;
         uint8_t tb[64], w[48];
         ssc_cpace_client_tag(&c->cp, tb);
         ssc_b64url_enc(tb, 64, e1);
@@ -1509,6 +1613,7 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
         if (strcmp(type, "server/activate")) return -1;
         c->phase = PH_LIVE;
         c->fails = 0;
+        c->was_live = 1;
         c->msg[0] = 0;
         return on_activate(c, pl);
     }
@@ -1799,6 +1904,10 @@ static int on_binary(cl_t *c, const uint8_t *b, size_t n, long long rx_at) {   /
             return 0;                                      /* ids we don't implement: ignored */
     }
 }
+/* while pairing, nothing a server sends may be heard: it could speak a false code */
+static int pairing_now(const cl_t *c) {
+    return c->win_until || c->pm == PM_DYNAMIC || c->pm == PM_WAIT;
+}
 #ifdef DISKOS_DISCFW
 /* Keep the output fed, with silence while nothing is due, so that its delay stays constant; then what is written now is
  * heard `delay` later, and the audio is moved until that is when the server wants it: silence or a cut for a big
@@ -1806,6 +1915,7 @@ static int on_binary(cl_t *c, const uint8_t *b, size_t n, long long rx_at) {   /
 static void pump_audio(cl_t *c) {
     static int16_t pkt[(AP_FRAMES + 1) * 2];
     airplay_t *a = &c->ap;
+    int gain = pairing_now(c) ? 0 : c->gain;
     while (a->open && ap_ready(a)) {
         long long delay = ap_delay_us(a);
         if (delay < 0 || !c->synced || g_fn < AP_FRAMES + 1) {
@@ -1841,7 +1951,7 @@ static void pump_audio(cl_t *c) {
             pkt[2 * n + 1] = pkt[2 * n - 1];
             n = AP_FRAMES;
         }
-        if (c->gain < 32768) for (int i = 0; i < n * 2; i++) pkt[i] = (int16_t)((pkt[i] * c->gain) >> 15);
+        if (gain < 32768) for (int i = 0; i < n * 2; i++) pkt[i] = (int16_t)((pkt[i] * gain) >> 15);
         ap_send(a, pkt, n);
         c->sent_pkts++;
     }
@@ -1851,6 +1961,7 @@ static void pump_audio(cl_t *c) {
 static void pump_audio(cl_t *c) {
     if (!c->ap.open || !c->synced) return;
     int16_t pkt[AP_FRAMES * 2];
+    int gain = pairing_now(c) ? 0 : c->gain;
     long long now = now_us();
     while (g_fn >= AP_FRAMES) {
         long long play_local = tf_to_local(&c->tf, g_fifo_ts);
@@ -1861,12 +1972,19 @@ static void pump_audio(cl_t *c) {
             c->late_drops++;
             continue;
         }   /* hopelessly late: skip it */
-        if (c->gain < 32768) for (int i = 0; i < AP_FRAMES * 2; i++) pkt[i] = (int16_t)((pkt[i] * c->gain) >> 15);
+        if (gain < 32768) for (int i = 0; i < AP_FRAMES * 2; i++) pkt[i] = (int16_t)((pkt[i] * gain) >> 15);
         ap_send(&c->ap, pkt);
         c->sent_pkts++;
     }
 }
 #endif
+static void window_tick(cl_t *c, long long now) {
+    if (c->win_until && now > c->win_until) {                  /* an attempt under way may finish */
+        c->win_until = 0;
+        c->status_dirty = 1;
+        logf_("pairing: no longer allowed on the Disc");
+    }
+}
 static void session_reset(cl_t *c) {
     stream_stop(c, 1);
     c->fmt_ok = 0;
@@ -1898,10 +2016,14 @@ static void session_reset(cl_t *c) {
     c->art_stream = 0;
     c->ctl_playing = 0;
 }
-static int run_once(cl_t *c) {
+static int run_once(cl_t *c, int incoming) {               /* one connection, ours or (already accepted) theirs; -1 couldn't connect */
     session_reset(c);
-    if (ws_connect(&c->ws, c->host, c->port, "/sendspin") < 0) return -1;
-    logf_("WebSocket open to %s:%d", c->host, c->port);
+    c->was_live = 0;
+    if (!incoming) {
+        if (ws_connect(&c->ws, c->host, c->port, c->path) < 0) return -1;
+        logf_("WebSocket open to %s:%d", c->host, c->port);
+    }
+    long long pinged = 0;
     c->cinit_n = snprintf(c->cinit, sizeof c->cinit, "{\"type\":\"client/init\",\"payload\":{\"client_id\":\"%s\",\"version\":1,\"suite\":\"" SSC_SUITE "\"}}", c->keys.client_id);
     send_plain_json(c, c->cinit);
     c->phase = PH_INIT;
@@ -2001,7 +2123,31 @@ static int run_once(cl_t *c) {
                 md_apply(c, &m);
             }
             art_tick(c, now);
+            if (now - c->ws.heard > 10000000 && now - pinged > 5000000) {
+                pinged = now;
+                ws_send_frame(&c->ws, 9, "", 0);
+            }
+            if (now - c->ws.heard > DEAD_US) {
+                logf_("nothing heard for %d s: the connection is gone", (int)(DEAD_US / 1000000));
+                break;
+            }
             if (c->pm == PM_DYNAMIC && !c->p_finalizing && now > c->p_until) pair_abort(c, "attempt_timeout", "Pairing timed out");
+        }
+        window_tick(c, now);
+        if (c->adv.lfd >= 0) {
+            struct pollfd l = { c->adv.lfd, POLLIN, 0 };
+            if (adv_tick(&c->adv) < 0) {
+                logf_("the Disc's address changed");
+                break;
+            }
+            if (poll(&l, 1, 0) == 1) {
+                if (now - c->ws.heard > 7000000) {                  /* it reconnects, and this one is dead: make room */
+                    logf_("connection replaced");
+                    break;
+                }
+                ws_t none;
+                ws_accept(&none, c->adv.lfd, "/sendspin", 1);
+            }
         }
         pump_audio(c);
         if (c->ap.open) ap_service(&c->ap);
@@ -2020,113 +2166,137 @@ static int run_once(cl_t *c) {
     return ret;
 }
 
-/* ---------------------------------------------------------------- mDNS: find Music Assistant's Sendspin server */
-static int dns_name(const uint8_t *m, int n, int o, char *out, int on) {   /* returns offset after the name, -1 bad */
-    int end = -1, len = 0, hops = 0;
-    while (o < n) {
-        int l = m[o];
-        if (l == 0) {
-            o++;
-            break;
-        }
-        if ((l & 0xC0) == 0xC0) {
-            if (o + 1 >= n || ++hops > 16) return -1;
-            if (end < 0) end = o + 2;
-            o = ((l & 0x3F) << 8) | m[o + 1];
-            continue;
-        }
-        if (o + 1 + l > n) return -1;
-        if (len && len < on - 1) out[len++] = '.';
-        for (int i = 0; i < l && len < on - 1; i++) out[len++] = (char)m[o + 1 + i];
-        o += 1 + l;
+/* ---------------------------------------------------------------- finding Music Assistant (the ways: ss_net.h) */
+static void idle(cl_t *c, int ms) {                          /* wait, but keep listening to the UI */
+    for (long long until = now_us() + ms * 1000LL; !g_stop && now_us() < until; ) {
+        struct pollfd p = { c->cmdfd, POLLIN, 0 };
+        if (poll(&p, 1, 100) == 1) cmd_poll(c);
+        window_tick(c, now_us());
+        if (c->status_dirty) status_write(c);
     }
-    out[len] = 0;
-    return end >= 0 ? end : o;
 }
-static int mdns_find(char *host, int hn, int *port) {
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) return -1;
-    struct sockaddr_in me = {0};
-    me.sin_family = AF_INET;
-    bind(fd, (void *)&me, sizeof me);
-    uint8_t q[64];
-    int o = 12;
-    memset(q, 0, 12);
-    q[5] = 1;                         /* one question */
-    const char *labels[] = { "_sendspin-server", "_tcp", "local" };
-    for (int i = 0; i < 3; i++) {
-        int l = (int)strlen(labels[i]);
-        q[o++] = l;
-        memcpy(q + o, labels[i], l);
-        o += l;
-    }
-    q[o++] = 0;
-    q[o++] = 0;
-    q[o++] = 12;
-    q[o++] = 0x80;
-    q[o++] = 1;                /* PTR, IN, unicast response wanted */
-    struct sockaddr_in g = {0};
-    g.sin_family = AF_INET;
-    g.sin_port = htons(5353);
-    g.sin_addr.s_addr = inet_addr("224.0.0.251");
-    char target[128] = "";
-    uint32_t addr = 0;
-    int sport = 0, found = 0;
-    long long until = now_us() + 3000000;
-    for (int tries = 0; !found && now_us() < until; ) {
-        if (tries < 3 && (tries == 0 || now_us() > until - 3000000 + tries * 1000000)) {
-            sendto(fd, q, o, 0, (void *)&g, sizeof g);
-            tries++;
-        }
-        struct pollfd p = { fd, POLLIN, 0 };
-        if (poll(&p, 1, 200) != 1) continue;
-        uint8_t m[1500];
-        struct sockaddr_in from;
-        socklen_t fl = sizeof from;
-        int n = recvfrom(fd, m, sizeof m, 0, (void *)&from, &fl);
-        if (n < 12) continue;
-        int qd = m[4] << 8 | m[5], an = (m[6] << 8 | m[7]) + (m[8] << 8 | m[9]) + (m[10] << 8 | m[11]);
-        int p2 = 12;
-        char nm[256];
-        for (int i = 0; i < qd && p2 > 0; i++) {
-            p2 = dns_name(m, n, p2, nm, sizeof nm);
-            if (p2 > 0) p2 += 4;
-        }
-        uint32_t a_rec[8];
-        char a_name[8][128];
-        int na = 0;
-        for (int i = 0; i < an && p2 > 0 && p2 + 10 <= n; i++) {
-            p2 = dns_name(m, n, p2, nm, sizeof nm);
-            if (p2 < 0 || p2 + 10 > n) break;
-            int type = m[p2] << 8 | m[p2 + 1], rl = m[p2 + 8] << 8 | m[p2 + 9];
-            int rd = p2 + 10;
-            if (rd + rl > n) break;
-            if (type == 33 && rl >= 7 && strstr(nm, "_sendspin-server._tcp")) {          /* SRV */
-                sport = m[rd + 4] << 8 | m[rd + 5];
-                dns_name(m, n, rd + 6, target, sizeof target);
-            } else if (type == 1 && rl == 4 && na < 8) {
-                memcpy(&a_rec[na], m + rd, 4);
-                text_copy(a_name[na], 128, nm);
-                na++;
-            }
-            p2 = rd + rl;
-        }
-        if (sport) {
-            for (int i = 0; i < na; i++) if (!strcasecmp(a_name[i], target)) {
-                addr = a_rec[i];
-                break;
-            }
-            if (!addr) addr = from.sin_addr.s_addr;                                      /* the responder itself */
-            found = 1;
-        }
-    }
-    close(fd);
-    if (!found) return -1;
-    struct in_addr ia;
-    ia.s_addr = addr;
-    snprintf(host, hn, "%s", inet_ntoa(ia));
-    *port = sport;
+static int try_server(cl_t *c, const char *host, int port, const char *path) {    /* 1 Music Assistant was there, 0 not */
+    c->host = host;
+    c->port = port;
+    c->path = path;
+    text_copy(c->server_lbl, sizeof c->server_lbl, host);
+    status_write(c);
+    c->msg[0] = 0;
+    if (run_once(c, 0) < 0) text_copy(c->msg, sizeof c->msg, g_neterr);
+    return c->was_live;
+}
+static int wait_wifi(cl_t *c, uint32_t *ip, uint32_t *mask) {       /* 0 while the Disc has no address */
+    *ip = net_ip(mask);
+    if (*ip) return 1;
+    if (strcmp(c->msg, "Waiting for Wi-Fi")) logf_("no Wi-Fi address yet");
+    snprintf(c->msg, sizeof c->msg, "Waiting for Wi-Fi");
+    c->fails = 2;
+    status_write(c);
+    idle(c, 1000);
     return 0;
+}
+/* the Disc announces itself for `ms`, and longer while Music Assistant keeps coming back: 1 it came */
+static int let_connect(cl_t *c, uint32_t ip, int ms) {
+    int came = 0;
+    if (adv_open(&c->adv, ip, c->name, c->keys.s_pub) < 0) return 0;
+    for (long long until = now_us() + ms * 1000LL; !g_stop && now_us() < until; ) {
+        if (adv_tick(&c->adv) < 0) break;
+        struct pollfd p[3] = { { c->adv.lfd, POLLIN, 0 }, { c->adv.fd, POLLIN, 0 }, { c->cmdfd, POLLIN, 0 } };
+        poll(p, 3, 200);
+        if (p[2].revents) cmd_poll(c);
+        window_tick(c, now_us());
+        if (c->status_dirty) status_write(c);
+        if (!(p[0].revents & POLLIN) || !ws_accept(&c->ws, c->adv.lfd, "/sendspin", 0)) continue;
+        c->msg[0] = 0;
+        run_once(c, 1);
+        if (c->was_live) {
+            came = 1;
+            until = now_us() + 40000000;                       /* it comes back by itself: a restart, a short Wi-Fi gap */
+        }
+        status_write(c);
+    }
+    adv_close(&c->adv);
+    return came;
+}
+static void round_auto(cl_t *c, int round) {
+    static int came;                                       /* Music Assistant connected to us last time: that way first */
+    uint32_t ip, mask;
+    found_t f[8];
+    char me[32];
+    if (!wait_wifi(c, &ip, &mask)) return;
+    ip_str(ip, me, sizeof me);
+    snprintf(c->server_lbl, sizeof c->server_lbl, "On your network");
+    if (!strcmp(c->msg, "Waiting for Wi-Fi")) {
+        c->msg[0] = 0;
+        c->fails = 0;
+    }
+    status_write(c);
+    if (came && (came = let_connect(c, ip, 20000))) return;
+    int n = mdns_servers(ip, f, 8);
+    logf_("asked the network from %s: %d address(es)", me, n);
+    for (int i = 0; i < n && !g_stop; i++) {
+        logf_("found %s:%d%s", f[i].host, f[i].port, f[i].path);
+        if (try_server(c, f[i].host, f[i].port, f[i].path)) {
+            idle(c, 3000);
+            return;
+        }
+    }
+    if (g_stop) return;
+    if (let_connect(c, ip, round < 3 ? 10000 : 45000)) {
+        came = 1;
+        return;
+    }
+    if (g_stop) return;
+    if (round < 2 || round % 10 == 0) {
+        n = net_search(ip, mask, f, 8);
+        logf_("searched the network: %d address(es)", n);
+        for (int i = 0; i < n && !g_stop; i++) if (try_server(c, f[i].host, f[i].port, f[i].path)) {
+            idle(c, 3000);
+            return;
+        }
+    }
+    if (g_stop) return;
+    c->fails += 2;
+    if (!c->msg[0] || !n) text_format(c->msg, sizeof c->msg, "Nothing found from %s", me);
+    status_write(c);
+}
+/* the address from Settings: "192.168.0.5", "homeassistant.local", with or without a port, or a pasted web address */
+static void round_manual(cl_t *c, const char *set) {
+    uint32_t ip = 0, mask, a;
+    char host[128], num[32];
+    const char *p = strstr(set, "://");
+    p = p ? p + 3 : set;
+    snprintf(host, sizeof host, "%.*s", (int)strcspn(p, "/ "), p);
+    int port = SS_SERVER_PORT;
+    char *colon = strchr(host, ':');
+    if (colon) {
+        *colon = 0;
+        port = atoi(colon + 1);
+        if (port < 1 || port > 65535) port = SS_SERVER_PORT;
+    }
+    text_copy(c->server_lbl, sizeof c->server_lbl, host);
+    if (strncmp(host, "127.", 4) && !wait_wifi(c, &ip, &mask)) return;
+    const char *to = host;
+    if (ends_with(host, ".local")) {                           /* the C library asks a DNS server, which doesn't know these */
+        a = mdns_host(ip, host);
+        if (a) {
+            ip_str(a, num, sizeof num);
+            logf_("%s is %s", host, num);
+            to = num;
+        }
+    }
+    int ok = try_server(c, to, port, "/sendspin");
+    if (!ok && !g_stop && port != SS_SERVER_PORT) {            /* the port of its web page, most likely */
+        logf_("trying Sendspin's own port");
+        ok = try_server(c, to, SS_SERVER_PORT, "/sendspin");
+    }
+    c->host = "";
+    text_copy(c->server_lbl, sizeof c->server_lbl, host);
+    if (!ok) c->fails++;
+    status_write(c);
+    if (g_stop) return;
+    logf_("reconnecting in 3 s");
+    idle(c, 3000);
 }
 
 int sendspin_main(int argc, char **argv) {
@@ -2144,16 +2314,12 @@ int sendspin_main(int argc, char **argv) {
     static char host[128];
     snprintf(host, sizeof host, "%s", argv[1]);
     int autodisc = !strcmp(host, "auto") || !host[0];
-    int port = 8927;
-    char *colon = strchr(host, ':');
-    if (colon) {
-        *colon = 0;
-        port = atoi(colon + 1);
-    }
     static cl_t c;
     memset(&c, 0, sizeof c);
     c.host = host;
-    c.port = port;
+    c.port = SS_SERVER_PORT;
+    c.path = "/sendspin";
+    c.adv.fd = c.adv.lfd = -1;
     c.name = argc > 2 && argv[2][0] ? argv[2] : "Snowsky Disc";
     /* argv[3], the old MAC-based client_id, is no longer used: Sendspin 1.0's client_id is the Disc's public key */
     c.delay_ms = argc > 4 ? atoi(argv[4]) : 0;
@@ -2190,41 +2356,12 @@ int sendspin_main(int argc, char **argv) {
     }
     logf_(DISCO_NAME " " DISCO_VERSION " sendspin: server %s, name \"%s\", id %s, delay %d ms, AirPlay port %d, latency %d ms, unpaired %s, %d pairing(s)",
           autodisc ? "auto" : host, c.name, c.keys.client_id, c.delay_ms, ap_port, c.latency_ms, c.unpaired_ok ? "allowed" : "refused", c.keys.nrec);
-    while (!g_stop) {
-        if (autodisc) {
-            snprintf(c.server_lbl, sizeof c.server_lbl, "On your network");
-            status_write(&c);
-            char h[64];
-            int pt;
-            if (mdns_find(h, sizeof h, &pt) == 0) {
-                snprintf(host, sizeof host, "%s", h);
-                c.port = pt;
-                logf_("found Music Assistant at %s:%d", h, pt);
-            }
-            else {
-                c.fails++;
-                snprintf(c.msg, sizeof c.msg, "Not found - set the server in Settings");
-                status_write(&c);
-                {
-                    for (int i = 0; i < 50 && !g_stop; i++) usleep(100000);
-                }
-                continue;
-            }
-        }
-        text_copy(c.server_lbl, sizeof c.server_lbl, host);
-        status_write(&c);
-        char keep[96];
-        snprintf(keep, sizeof keep, "%s", c.msg);
-        if (run_once(&c) < 0) {
-            c.fails++;
-            text_format(c.msg, sizeof c.msg, "No answer from %s", host);
-        }
-        else if (c.msg[0] && strcmp(c.msg, keep)) c.fails++;            /* refused / too old: shown, not "connecting" */
-        status_write(&c);
-        if (g_stop) break;
-        logf_("reconnecting in 3 s");
-        for (int i = 0; i < 30 && !g_stop; i++) usleep(100000);
+    status_write(&c);
+    for (int round = 0; !g_stop; round++) {
+        if (autodisc) round_auto(&c, round);
+        else round_manual(&c, argv[1]);
     }
+    adv_close(&c.adv);
     char st[128];
     dpath(st, sizeof st, "status");
     unlink(st);

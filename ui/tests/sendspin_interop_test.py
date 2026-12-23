@@ -10,7 +10,7 @@ Music Assistant uses) and walks the Sendspin 1.0 flows end to end:
   5. unpair again, then the Pairing PSK (the token from Settings)
   6. Allow Unpaired off: an unpaired, unapproved Disc is refused playback with pairing_required
 
-Needs aiosendspin 10.x (pip install "aiosendspin[server]"). Usage:
+Needs aiosendspin 10 or newer (pip install "aiosendspin[server]"). Usage:
   python3 ui/tests/sendspin_interop_test.py path/to/sendspin_host_binary
 (the binary: make -C ui sendspin-host)"""
 import asyncio, base64, os, re, subprocess, sys, tempfile, time
@@ -95,6 +95,9 @@ class Disc:
         return k
 
 
+asked = []                                       # times the Disc asked before showing a code
+
+
 def shown_code(d):
     s = status(d).get("pair", "")
     if s.startswith("digits:"):
@@ -102,6 +105,17 @@ def shown_code(d):
     if s.startswith("qr:"):
         return s[3:]
     return None
+
+
+async def tap_pair(d):
+    """The user at the Disc: taps Pair whenever it asks."""
+    while True:
+        if status(d).get("pair") == "ask":
+            asked.append(time.monotonic())
+            with open(os.path.join(d, "cmd"), "w") as f:
+                f.write("pair-open\n")
+            await asyncio.sleep(1)
+        await asyncio.sleep(0.1)
 
 
 async def main():
@@ -128,7 +142,7 @@ async def main():
         check("client_id is the public key", base64.urlsafe_b64encode(pub).rstrip(b"=").decode() == cid)
         check("name sent escaped", cl.name == 'Test Disc "quoted"', cl.name)
         check("waiting for approval", await wait_for(lambda: status(d).get("state") == "waiting") is not None, str(status(d)))
-        await server.trust_unpaired(cid)
+        await (getattr(server, "approve_unpaired", None) or server.trust_unpaired)(cid)
         check("approved: roles active", await wait_for(lambda: "roles player metadata artwork controller" in disc.logtext()) is not None, disc.logtext()[-600:])
         check("clock synced", await wait_for(lambda: "clock synced" in disc.logtext()) is not None)
         await asyncio.sleep(0.5)
@@ -158,6 +172,7 @@ async def main():
 
         # ---- 2. dynamic pairing code (digits), one wrong code first
         calls = {"n": 0}
+        taps = asyncio.create_task(tap_pair(d))
 
         async def provide():
             calls["n"] += 1
@@ -170,6 +185,7 @@ async def main():
         except Exception as e:  # noqa: BLE001
             ok = False; print("   pairing error:", repr(e))
         check("dynamic code pairing (after a wrong code)", ok and calls["n"] == 2, f"calls={calls['n']}")
+        check("no code before Pair was tapped on the Disc", len(asked) == 1 and "waiting for the tap" in disc.logtext(), str(asked))
         check("record stored on the Disc", await wait_for(lambda: disc.keys().get("records")) is not None)
         check("re-handshake to long-term key", await wait_for(lambda: "re-handshake done (paired)" in disc.logtext()) is not None, disc.logtext()[-800:])
         check("status says paired", await wait_for(lambda: status(d).get("paired") == "1") is not None, str(status(d)))
@@ -182,7 +198,7 @@ async def main():
         check("paired playback activates without approval", await wait_for(lambda: disc.logtext().count("roles player metadata artwork controller") >= 3) is not None)
 
         # ---- 4. unpair, then QR-code pairing
-        await server.untrust_unpaired(cid)
+        await (getattr(server, "revoke_unpaired", None) or server.untrust_unpaired)(cid)
         await server.unpair(cid)
         check("server/unpair drops the record", await wait_for(lambda: not disc.keys().get("records")) is not None)
         cl = await wait_for(lambda: (lambda c: c if c and c.connection and "unpaired" in disc.logtext() else None)(server.get_client(cid)), 20)
@@ -196,6 +212,7 @@ async def main():
             ok = True
         except Exception as e:  # noqa: BLE001
             ok = False; print("   pairing error:", repr(e))
+        check("a finished pairing closes the window: the Disc asks again", len(asked) == 2, str(asked))
         check("QR-code pairing", ok, disc.logtext()[-800:])
 
         # ---- 5. unpair, then the Pairing PSK (token)
@@ -212,12 +229,13 @@ async def main():
         check("Pairing PSK (token) pairing", ok and await wait_for(lambda: disc.keys().get("records")) is not None, disc.logtext()[-800:])
 
         # ---- 6. Allow Unpaired off: a fresh, unpaired Disc can't be made to play
+        taps.cancel()
         disc.stop()
         d2 = tempfile.mkdtemp(prefix="ss-interop-")
         disc2 = Disc(d2, unpaired=0); disc2.start()
         cl2 = await wait_for(lambda: next((c for c in server.connected_clients if c.client_id != cid), None))
         if cl2:
-            await server.trust_unpaired(cl2.client_id)
+            await (getattr(server, "approve_unpaired", None) or server.trust_unpaired)(cl2.client_id)
         check("Allow Unpaired off: no playback for an unpaired Disc", await wait_for(lambda: "goodbye: pairing_required" in disc2.logtext() or "activate: activities," in disc2.logtext() and "roles player" not in disc2.logtext(), 15) is not None, disc2.logtext()[-600:])
         disc2.stop()
     finally:

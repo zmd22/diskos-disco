@@ -502,6 +502,10 @@ static void apply_ma_unpaired(int v) {
     (void)v;
     ma_unpaired_changed();
 }
+static void apply_ma_pair(int v) {
+    (void)v;
+    ma_pair_code();
+}
 static void apply_ma_token(int v) {
     (void)v;
     ma_show_token();
@@ -1375,13 +1379,15 @@ static const setting_t TABLE[] = {
     { "MA Sendspin", "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
       ON_DISCFW ? "On: connect to Music Assistant and wait for audio. Playing a song on the Disc pauses it." : "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
     { "MA Sendspin", "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
-      "Auto finds Music Assistant locally. Or type its address; default port 8927. Clear to restore Auto.", NULL },
+      "Auto finds Music Assistant on your network. Or type its address, such as 192.168.0.10. Clear to restore Auto.", NULL },
     { "MA Sendspin", "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,
       "How the Disc is called in Music Assistant.", NULL },
     { "MA Sendspin", "Sync Delay", ST_SLIDER, "ma_delay_ms", -2000, 2000, 10, NULL, 0, NULL, NULL, 0,
       "Sync speakers: positive milliseconds delay the Disc; negative values play it earlier. Double-tap the slider to reset to 0; - and + move it by 10 ms.", NULL },
     { "MA Sendspin", "Allow Unpaired", ST_TOGGLE, "ma_unpaired", 0, 1, 1, NULL, 0, NULL, apply_ma_unpaired, 1,
-      "On: Music Assistant can play once you approve the Disc there. Off: only paired servers can play. Pair from Music Assistant: the Disc shows a code.", NULL },
+      "On: Music Assistant can play once you approve the Disc there. Off: only paired servers can play.", NULL },
+    { "MA Sendspin", "Pair with a Code", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_pair, 0,
+      "Pair Music Assistant securely: the Disc shows a six-digit code to type there. You can also start from Music Assistant.", NULL },
     { "MA Sendspin", "Pairing Token", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_token, 0,
       "A QR code that pairs Music Assistant without a code. Anyone with it can pair, so keep it private.", NULL },
     { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
