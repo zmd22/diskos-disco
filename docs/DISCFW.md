@@ -1,0 +1,80 @@
+# Disco on discfw
+
+[discfw](https://github.com/olegantonyan/discfw) is an open system for the Snowsky Disc: MPD plays the music, and BlueZ and
+BlueALSA do Bluetooth. It replaces FiiO's root filesystem and keeps FiiO's boot loader and kernel, V2.57 or V2.73. This build
+puts Disco on it, in place of discfw's own interface. It lives on the branch `dev-discfw`.
+
+**State: tested on a computer against discfw's own player and system service, not yet on a real Disc.**
+
+## What is different from Disco on FiiO's firmware
+
+- Gone with FiiO's player: DSD, SACD and DTS, the gain switch, Roon, DLNA, the FiiO phone app, AirPlay.
+- New: aptX and aptX HD without extra files, output to a USB DAC as soon as it is connected, gapless playback always on.
+- Music Assistant (Sendspin) works as a receiver, as before.
+- Updates come over Wi-Fi (below).
+
+## Install
+
+You need discfw's flasher, `discfw-flasher`, from the
+[latest discfw release](https://github.com/olegantonyan/discfw/releases/latest), a USB-C data cable and a Disc with FiiO V2.57
+or V2.73 underneath.
+
+1. Start `discfw-flasher`, choose **Install** and **Use an image file**, and pick `discfw-disco-....squashfs`.
+2. Turn the Disc off. Hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
+3. Wait until the flasher says it is done (1 to 2 minutes). Don't disconnect the cable before that.
+4. Disconnect the cable and hold **Power** for about 6 seconds.
+
+**Back to FiiO's firmware:** choose **Restore stock firmware** in the flasher and do steps 2 to 4. Black screen after an install?
+The same steps work, because this mode is in the chip and doesn't need anything on the Disc.
+
+## Updates
+
+**From GitHub:** Settings > System > Maintenance > Update Disco. It offers the newest build of the `discfw-dev` release.
+
+**From your computer:** turn on Settings > System > Maintenance > Debug Mode, which shows the Disc's address and a password. Then:
+
+    python3 discfw/send-update.py discfw-disco-....squashfs 192.168.1.50
+
+Either way the Disc keeps the old version until the new one has proved itself. It downloads the image, checks its SHA-256, and
+starts it once from the data partition. Only if Disco draws its screen and runs for 30 seconds without a crash is it written to
+flash. Otherwise the Disc restarts into the version it had. It needs more than 40 % battery or a cable. Downloads from GitHub are
+protected by HTTPS and the SHA-256 in the release; the images are not signed.
+
+## Build
+
+    make -C ui clean
+    make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- DISCFW=1 mq_ui
+    make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- diskos-artdec
+    sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR
+
+`make clean` is needed when switching between this and the normal build. `build-image.sh` starts from discfw's released image (its
+checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the two programs, and writes the image and a
+`.txt` file beside it. For a GitHub release, upload the image under its own name and the `.txt` file as `ota.txt` to the release
+with the tag `discfw-dev`. Don't let that release become the repository's "latest": the normal Disco looks there.
+
+## How it fits together
+
+| Part | File |
+|---|---|
+| Player: Disco's player commands, translated to MPD | `ui/ipc_mpd.c` |
+| Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
+| Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
+| Update page | `ui/system.c`, `system_discfw_update_open` |
+| Changes to discfw's root filesystem | `discfw/rootfs.patch`, `discfw/overlay/` |
+
+- Disco is installed as `/usr/bin/discui`, the name discfw starts, watches and updates.
+- discfw mounts the card read-only. Here it is writable (playlists, lyrics, covers) and also visible as `/tmp/sdcard`, the path Disco
+  has always used, so an existing library and its favourites stay valid.
+- Disco writes the uptime to `/run/disco.alive` every 2 seconds from its drawing loop. The updater uses that to tell that a new version
+  really runs.
+- MPD holds the sound card alone. Disco pauses it before Sendspin plays, and the other way round.
+
+## Tests
+
+- `ui/tests/ipc_mpd_test.py`: the player link against a real MPD 0.24.
+- `ui/tests/sendspin_output_test.py`: Sendspin timing, output switching and hand-over, with a sound card that runs fast or slow.
+
+## Known limits
+
+- MPD sometimes notices a skip, seek or pause late, up to 1.5 seconds with normal music. The bug is in MPD.
+- The equalizer presets are Disco's own approximations of FiiO's.

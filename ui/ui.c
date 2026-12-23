@@ -4432,8 +4432,8 @@ static void np_layout(int poster) {
         lv_label_set_long_mode(title, poster ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_align(title, LV_ALIGN_TOP_MID, 0, poster ? 146 : 198);
     }
-    SHOW(title_sh, poster);
-    SHOW(artist_sh, poster);
+    SHOW(title_sh, poster && !th_classic());
+    SHOW(artist_sh, poster && !th_classic());   /* Graphite has its own, smaller title: these would show behind it */
     SHOW(np_mid_btn, poster);
     if (title) lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
     if (title_sh) {
