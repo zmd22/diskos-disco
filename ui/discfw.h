@@ -26,6 +26,25 @@ typedef struct {
         int pct, done, blocks;
     } ota;
 } discfw_state_t;
+/* Bluetooth as discsys sees it: it owns the radio, pairing, reconnecting and the codec. Disco shows it and asks. */
+typedef struct {
+    char mac[18], name[64];
+    char codec[12];            /* in use, "" when not playing to it */
+    char pref[12];             /* the codec asked for: "auto", "SBC", "AAC", "aptX", "aptX-HD", "LDAC", "Opus" */
+    int paired, connected, audio, battery;                 /* battery: -1 unknown */
+} discfw_btdev_t;
+enum { DISCFW_BT_CONNECT_FAILED = 1, DISCFW_BT_PAIR_FAILED, DISCFW_BT_FORGOTTEN, DISCFW_BT_FORGET_FAILED };
+typedef struct {
+    int enabled;               /* the setting: 1/0, -1 until discsys reports it */
+    int present, powered;      /* the adapter */
+    unsigned lists;            /* counts finished device lists, 0 = none yet */
+    int n;
+    discfw_btdev_t dev[32];
+    char mac[18], name[64], codec[12];                     /* the headphones the sound can go to, "" = none */
+    int battery;
+    int on_air;                /* discfw plays through them */
+    char title[128], artist[128], status[16];              /* receiving from a phone */
+} discfw_bt_t;
 enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
 
 /* The columns every list table shares with FiiO's own schema, so a library made by stock Disco keeps working. */
@@ -44,6 +63,8 @@ int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a mes
 void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
 int  discfw_ota(const char *verb);                     /* "check", "install" or "cancel"; a refusal comes back as a toast */
 int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
+void discfw_bt_get(discfw_bt_t *out);
+int  discfw_bt_take_result(void);                      /* how the last request ended: DISCFW_BT_*, 0 = nothing new */
 void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
 const char *discfw_touch_dev(void);                    /* the touchscreen's /dev/input node, found by name */
 void discfw_log_open(void);                            /* messages go to /run/disco.log instead of the serial console */
@@ -72,6 +93,12 @@ static inline int discfw_ota(const char *verb) {
 }
 static inline const char *discfw_touch_dev(void) {
     return "/dev/input/event1";
+}
+static inline void discfw_bt_get(discfw_bt_t *out) {
+    *out = (discfw_bt_t){ .enabled = -1, .battery = -1 };
+}
+static inline int discfw_bt_take_result(void) {
+    return 0;
 }
 static inline void discfw_log_open(void) {
 }

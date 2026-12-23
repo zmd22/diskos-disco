@@ -297,6 +297,10 @@ static void apply_bt_codec(int v) {
     (void)v;
     bt_codec_setting_changed();
 }   /* bt.c: skipped codecs get another chance */
+static void apply_bt_codec_dfw(int v) {
+    (void)v;
+    bt_dfw_codec_changed();
+}
 static void apply_grp_zune(int v);
 static void apply_zune_main(int v) {
     (void)v;
@@ -1393,9 +1397,12 @@ static const setting_t TABLE[] = {
     { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
       "Remove every pairing. Each Music Assistant has to pair again.", NULL },
     { "Connectivity",  "Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_settings, 0,
+      ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
       "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL },
     { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec", 0, 0, 0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
       "aptX/LDAC uses LDAC or aptX, whichever the headphones have, then AAC, then SBC (the quality is LDAC's). AAC caps at AAC. Applies from the next connection. Experimental.", NULL },
+    { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
+      "Which codec Bluetooth headphones use. Changing it pauses the music for about 2 seconds.", NULL },
     { "Connectivity",  "aptX (experimental)", ST_CYCLER, "bt_aptx", 0, 0, 0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
       "Lets Bluetooth Codec's aptX/LDAC choices use aptX HD and aptX on headphones without LDAC, using an open-source aptX BlueALSA built into Disco. Takes effect when Bluetooth next starts; the first connection after that can still use SBC, the next ones use aptX. Off uses FiiO's Bluetooth, as before.", NULL },
     { "Connectivity",  "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0, 0, 0, OPT_BTWQ, 2, NULL, NULL, 1,
@@ -1507,7 +1514,7 @@ static int setting_unavailable(const setting_t *s) {
                             || !strcmp(s->cfg_key, "key_double") || !strcmp(s->cfg_key, "key_long")) && !ctl_supported()));
 }
 static const char *val_text_value(const setting_t *s, char *buf, int n) {
-    if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
+    if (s->cfg_key && (!strcmp(s->cfg_key, "bt_codec") || !strcmp(s->cfg_key, "bt_codec_dfw"))) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
     if (setting_unavailable(s)) return tr(s->cfg_key && !strcmp(s->cfg_key, "ota_allow") ? "Not supported on this install" : "Not on this firmware");
     /* Outdoor Mode overrides these two while it is on: show what is really in effect, not the saved choice (which
      * stays untouched and comes back when Outdoor Mode is turned off) */
@@ -2566,7 +2573,8 @@ void setting_detail_refresh(void) {
     const char *desc = s->desc;
     if (s->type == ST_CYCLER && s->opt_descs && v >= 0 && v < s->nopts) desc = s->opt_descs[v];
     if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
-                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v) : NULL;
+                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v)
+                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v) : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
     if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";

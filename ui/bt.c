@@ -419,13 +419,23 @@ static int rfkill_bt_unblocked(void) {
 /* BT_OFF / BT_TURNING_ON / BT_ON - what every surface shows (Home icon, Quick Settings, the BT screen).
  * "On" means the radio is unblocked AND bluetoothd runs: an unblocked radio after a failed bring-up is
  * not on. Cheap (/proc + /sys reads, no process spawns), so it can be polled once a second. */
+static int dfw_state(void);                                  /* bt_discfw.h: all of this on discfw */
+static void dfw_set_power(int on);
+static void dfw_scan(void);
+static void dfw_connect(const char *mac);
+static void dfw_list_soon(void);
+static void dfw_info(void);
+static void dfw_start(void);
+static void dfw_open(void);
 int bt_state(void) {
+    if (ON_DISCFW) return dfw_state();
     if (bt_enabling()) return BT_TURNING_ON;
     return (rfkill_bt_unblocked() && proc_running("bluetoothd")) ? BT_ON : BT_OFF;
 }
 
 /* powered = bluetoothd up AND adapter Powered: yes */
 static int bt_on(void) {
+    if (ON_DISCFW) return bt_state() == BT_ON;
     if (!proc_running("bluetoothd")) return 0;   /* /proc read; no child process needed */
     /* bluetoothctl talks to bluetoothd over D-Bus and can stall if the daemon is wedged - bound it so
      * this probe (called from UI poll timers) never freezes the main thread. */
@@ -1359,7 +1369,7 @@ void ui_bt_codec_upgrade_cancel(void) {
  * pending and, if AAC/LDAC is chosen, arms a new upgrade. fresh = 0 (already routed there, e.g. a tap) keeps a
  * pending or finished upgrade as it is. SBC (the default) leaves nothing armed: no timer, probe or extra frame. */
 void ui_bt_codec_upgrade_arm(const char *mac, int fresh) {
-    if (!bt_mac_valid(mac)) return;
+    if (ON_DISCFW || !bt_mac_valid(mac)) return;
     int choice = bt_codec_choice();
     if (fw_os_ver() != 257) choice = 0;   /* the 06b3 codec mapping is only decoded for V2.57: elsewhere stay on SBC */
     pthread_mutex_lock(&g_cq_mu);
@@ -1435,6 +1445,12 @@ int ui_bt_live_codec(char *out, int cap) {
     const char *mac = ui_route_mac();
     if (cap > 0) out[0] = 0;
     if (!bt_mac_valid(mac)) return 0;
+    if (ON_DISCFW) {
+        discfw_bt_t b;
+        discfw_bt_get(&b);
+        snprintf(out, cap, "%s", bt_codec_display(b.codec));
+        return b.codec[0] != 0;
+    }
     char *arg = NULL;
     int have;
     pthread_mutex_lock(&g_live_mu);
@@ -1467,7 +1483,7 @@ int ui_bt_live_codec(char *out, int cap) {
  * working hci0 - the step our old bluez-only path lacked), then bluetoothd + agent. */
 static void bt_enable(void) {
     if (ON_DISCFW) {
-        discfw_set("bt.enabled", 1);
+        dfw_set_power(1);
         return;
     }
     /* Guard against a SECOND concurrent bring-up: if the marker is already present a bring-up is
@@ -1537,7 +1553,7 @@ static void bt_disable(void) {
                             * so it must stay on the main thread. */
     bt_autoroute_stop();
     if (ON_DISCFW) {
-        discfw_set("bt.enabled", 0);
+        dfw_set_power(0);
         return;
     }
     /* Tear the stack down in a BACKGROUNDED subshell so the UI never blocks: `bluetoothctl power off`
@@ -1736,6 +1752,7 @@ static void bt_reconnect_last(void) {
  * BlueALSA doesn't report it). Evidence that sound is going to the headphones, independent of Disco's own
  * position-based guess. Spawns a short command: only for rare decisions (shutdown, route, hold end). */
 int bt_audio_running(void) {
+    if (ON_DISCFW) return -1;                            /* the player's own position tells it */
     char out[256];
     int n = run_cap_to("for p in $(bluealsa-cli list-pcms 2>/dev/null | grep a2dpsrc); do bluealsa-cli info \"$p\" 2>/dev/null; done"
                        " | grep -i -m1 '^ *Running:'", out, sizeof out, 1000);
@@ -1750,7 +1767,7 @@ void bt_autoroute_reset(void) {
     ui_bt_codec_upgrade_cancel();
 }
 static void bt_autoroute_start(void) {
-    if (g_bt_autoroute_timer) return;
+    if (ON_DISCFW || g_bt_autoroute_timer) return;
     g_bt_autoroute_timer = lv_timer_create(bt_autoroute_poll_cb, 3000, NULL);
 }
 static void bt_autoroute_stop(void) {
@@ -1765,6 +1782,7 @@ static void bt_autoroute_stop(void) {
  * local re-init isn't wrongly suppressed). If BT is on but the poll timer died, re-arm it. */
 void bt_notify_player_restart(void) {
     g_bt_autorouted[0] = 0;
+    if (ON_DISCFW) return;
     if (bt_on() && !g_bt_autoroute_timer) bt_autoroute_start();
 }
 
@@ -1903,6 +1921,13 @@ static void bt_connect(const char *mac) {
         ui_toast("Bad device address");
         return;
     }
+    if (ON_DISCFW) {
+        g_disc_mac[0] = 0;
+        snprintf(g_bt_conn_mac, sizeof g_bt_conn_mac, "%s", mac);
+        ui_toast("Connecting...");
+        dfw_connect(mac);
+        return;
+    }
     scan_proc_stop();                                   /* stop our search first: pairing during discovery fails often */
     char prep[1024];
     bt_codec_prepare_steps(mac, prep, sizeof prep);   /* restricted BlueALSA: normal order first */
@@ -1960,7 +1985,8 @@ static void bt_disconnect(const char *mac) {
     ui_route_analog();          /* return audio to the DAC before dropping the A2DP link */
     char cmd[128];
     snprintf(cmd, sizeof cmd, "bluetoothctl disconnect %s >/dev/null 2>&1 &", mac);
-    system(cmd);
+    if (ON_DISCFW) discfw_send("bt disconnect %s", mac);
+    else system(cmd);
     ui_toast("Disconnecting...");
 }
 
@@ -2117,6 +2143,12 @@ static void *peer_worker(void *a) {
 }
 int bt_peer_name(char *out, int cap) {
     if (cap > 0) out[0] = 0;
+    if (ON_DISCFW) {
+        discfw_bt_t b;
+        discfw_bt_get(&b);
+        if (cap > 0) snprintf(out, (size_t)cap, "%s", b.name);
+        return b.mac[0] != 0;
+    }
     if (bt_state() != BT_ON) return 0;
     int spawn = 0, conn;
     pthread_mutex_lock(&g_pr_mu);
@@ -2140,11 +2172,25 @@ int bt_peer_name(char *out, int cap) {
     return conn;
 }
 void bt_peer_codec(char *out, int cap) {                       /* the last codec read in the background */
+    if (ON_DISCFW) {
+        discfw_bt_t b;
+        discfw_bt_get(&b);
+        snprintf(out, (size_t)cap, "%s", bt_codec_display(b.codec));
+        return;
+    }
     pthread_mutex_lock(&g_pr_mu);
     snprintf(out, (size_t)cap, "%s", g_pr_codec);
     pthread_mutex_unlock(&g_pr_mu);
 }
 int bt_peer_song(bt_track_t *t) {                              /* the last song read, position counts on while playing */
+    if (ON_DISCFW) {                                           /* discfw doesn't report where the phone is in the song */
+        discfw_bt_t b;
+        discfw_bt_get(&b);
+        *t = (bt_track_t){ .have = b.mac[0] && b.title[0], .playing = !strcmp(b.status, "playing"), .pos_ms = -1 };
+        snprintf(t->title, sizeof t->title, "%s", b.title);
+        snprintf(t->artist, sizeof t->artist, "%s", b.artist);
+        return t->have;
+    }
     pthread_mutex_lock(&g_pr_mu);
     *t = g_pt;
     uint32_t age = lv_tick_elaps(g_pt_at);
@@ -2182,6 +2228,13 @@ static void info_row(const char *key, const char *val) {
 /* Forget (unpair + untrust) the selected device, then return to the list + rescan (C13). */
 static void info_forget_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    if (ON_DISCFW) {
+        if (!strcmp(cfg_get_str("bt_last", ""), g_sel_mac)) cfg_set_str("bt_last", "");
+        ui_route_analog();
+        if (discfw_send("bt forget %s", g_sel_mac) != 0) ui_toast("Couldn't forget device");   /* else discsys says how it went */
+        screen_back();
+        return;
+    }
     if (bt_mac_valid(g_sel_mac)) {
         bt_disconnect(g_sel_mac);   /* route audio back to analog + clear g_route/autoroute before removing the sink */
         char cmd[128];
@@ -2266,6 +2319,12 @@ void bt_info_create(lv_obj_t *root) {
 void bt_info_open(void) {
     if (!g_info_list || !bt_mac_valid(g_sel_mac)) return;
     lv_obj_clean(g_info_list);
+    if (ON_DISCFW) {
+        dfw_info();
+        info_action_row("Forget This Device", info_forget_cb);
+        screen_show(SCR_BT_INFO);
+        return;
+    }
     char cmd[128], buf[2048], val[96];
     snprintf(cmd, sizeof cmd, "bluetoothctl info %s 2>/dev/null", g_sel_mac);
     run_cap(cmd, buf, sizeof buf);
@@ -2586,6 +2645,10 @@ static void scan_ensure_poll(void) {
 /* main thread: spawn the off-thread enumeration. If one is already running, just make
  * sure the poll is live so its result still renders (don't pile up a second worker). */
 static void scan_kick(void) {
+    if (ON_DISCFW) {
+        dfw_list_soon();
+        return;
+    }
     pthread_mutex_lock(&g_scan_mu);
     if (g_scan_running) {   /* a worker is mid-run: queue a fresh re-enumerate for when it finishes,
                            * so a stale (e.g. pre-connect) result isn't the final render */
@@ -2654,6 +2717,10 @@ static void start_scan(void) {
         return;
     }
     list_msg_scanning();
+    if (ON_DISCFW) {
+        dfw_scan();
+        return;
+    }
     /* Classic BR/EDR inquiry - what BT speakers/headphones use - needs ~10-12s to find and
      * resolve a device's name/class; the old 6s window quit before speakers ever appeared. */
     scan_proc_stop();                                       /* never two searches at once */
@@ -2735,6 +2802,7 @@ static void sw_cb(lv_event_t *e) {
     if (on) {
         cfg_set_int("bt_on", 1);   /* persist intent so boot restores it (mirror WiFi) */
         bt_enable();
+        if (ON_DISCFW) return;     /* the screen follows discsys (bt_discfw.h) */
         list_msg("Please wait...");
         hdr_set(BT_TURNING_ON, "Turning on...", "");
         g_radio_start = lv_tick_get();
@@ -2775,7 +2843,7 @@ int bt_toggle(void) {
             g_scanwait_timer = NULL;
         }
         if (g_radio_timer) lv_timer_del(g_radio_timer);
-        g_radio_timer = lv_timer_create(radio_on_poll_cb, 1000, NULL);
+        g_radio_timer = ON_DISCFW ? NULL : lv_timer_create(radio_on_poll_cb, 1000, NULL);
     } else {
         if (g_radio_timer) {
             lv_timer_del(g_radio_timer);
@@ -2926,6 +2994,7 @@ void bt_aptx_setting_changed(int on) {
     else ui_toast("aptX off - the stock Bluetooth is used from the next Bluetooth start");
 }
 void bt_init_intent(void) {
+    if (ON_DISCFW) return;                                 /* the setting is discfw's */
     {
         int c = cfg_get_int("bt_codec", 0);
         if (c == 5 || c == 6) cfg_set_int("bt_codec", 3);
@@ -2957,6 +3026,10 @@ static void bootrestore_poll_cb(lv_timer_t *t) {
     }
 }
 void bt_boot_restore(void) {
+    if (ON_DISCFW) {
+        dfw_start();
+        return;
+    }
     bt_init_intent();
     if (cfg_get_int("bt_on", 0) != 1) return;              /* was off -> stay off */
     if (bt_on()) {
@@ -3212,6 +3285,10 @@ void bt_open(void) {
         else     lv_obj_clear_state(g_sw, LV_STATE_CHECKED);
     }
     screen_show(SCR_BT);
+    if (ON_DISCFW) {
+        dfw_open();
+        return;
+    }
     /* bt_open is authoritative for this screen entry: cancel any in-flight bring-up observer (sw_cb's radio
      * poll or a prior scanwait) before deciding a path, so none of the branches below can race a pending
      * timer into a second start_scan() (e.g. reopen after the radio powered up but before g_radio_timer
@@ -3244,6 +3321,8 @@ void bt_open(void) {
         hdr_set(BT_OFF, "Bluetooth is off", "");
     }
 }
+
+#include "bt_discfw.h"
 
 /* Host preview fixture: not called by device code. */
 void bt_preview_null(void) {

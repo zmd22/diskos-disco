@@ -234,6 +234,10 @@ void bt_aptx_setting_changed(int on);           /* bt.c: Settings > aptX (experi
 void bt_aptx_sync(int tell);                     /* bt.c: aptX on -> put mq_ui's aptX files in place (background) */
 int  bt_codec_choices(void);                    /* bt.c: codec choices Settings shows (aptX ones only when installed) */
 const char *bt_codec_hint(int v);               /* bt.c: Settings hint for a codec choice (fallback order) */
+#define BT_DFW_CODEC_N 6               /* Bluetooth Codec on discfw (bt_discfw.h) */
+extern const char *const BT_DFW_CODEC_LABEL[BT_DFW_CODEC_N];
+const char *bt_dfw_codec_hint(int v);
+void bt_dfw_codec_changed(void);
 void bt_codec_setting_changed(void);            /* bt.c: Bluetooth Codec chosen (again): skipped codecs get another chance */
 int  ui_bt_codec_frame(const char *mac, char *out, int cap);   /* the 06b3 frame that selects SBC for a route to mac */
 void ui_bt_codec_upgrade_arm(const char *mac, int fresh);   /* after a route to mac (fresh = full route sequence): SBC cancels any pending switch; AAC/LDAC arms one for once BlueALSA has the PCM */

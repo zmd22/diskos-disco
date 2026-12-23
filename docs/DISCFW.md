@@ -10,6 +10,8 @@ puts Disco on it, in place of discfw's own interface. It lives on the branch `de
 
 - Gone with FiiO's player: DSD, SACD and DTS, the gain switch, Roon, DLNA, the FiiO phone app, AirPlay.
 - New: aptX and aptX HD without extra files, output to a USB DAC as soon as it is connected, gapless playback always on.
+- Bluetooth is discfw's: it pairs, reconnects and picks the codec (aptX HD, aptX, AAC, SBC; LDAC when chosen under
+  Bluetooth Codec), and Disco shows it. Headphones paired under FiiO's firmware have to be paired once more.
 - Music Assistant (Sendspin) works as a receiver, as before. discfw does not take over the Wi-Fi password: set up Wi-Fi first.
 - Updates come over Wi-Fi (below).
 
@@ -58,6 +60,7 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 |---|---|
 | Player: Disco's player commands, translated to MPD | `ui/ipc_mpd.c` |
 | Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
+| Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
 | Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
 | Finding Music Assistant (mDNS both ways, port search) | `ui/ss_net.h` |
 | Update page | `ui/system.c`, `system_discfw_update_open` |
@@ -73,6 +76,7 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 ## Tests
 
 - `ui/tests/ipc_mpd_test.py`: the player link against a real MPD 0.24.
+- `ui/tests/discfw_bt_test.py`: the Bluetooth switch, pairing, codecs and reconnecting, against a stand-in for `discsys`.
 - `ui/tests/sendspin_connect_test.py`: finding the server, reconnecting and pairing, on a virtual network.
 - `ui/tests/sendspin_output_test.py`: Sendspin timing, output switching and hand-over, with a sound card that runs fast or slow.
 

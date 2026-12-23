@@ -6,6 +6,8 @@ static int settings_hidden(const setting_t *s) {
     const char *reason = display_disabled_reason(s);
     if (reason && strcmp(k, "imm_scrub_action") && strcmp(k, CTL_CFG_ROT)) return 1;
     if (ON_DISCFW && !strcmp(k, "boot_default")) return 1;    /* there is no other interface to start */
+    /* discfw has aptX built in, always quietens Wi-Fi, and picks the codec for each headphone */
+    if (ON_DISCFW ? !strcmp(k, "bt_codec") || !strcmp(k, "bt_aptx") || !strcmp(k, "bt_wifi_quiet") : !strcmp(k, "bt_codec_dfw")) return 1;
     if (s->apply == apply_grp_discoqs && !(th_disco() || th_null())) return 1;
     if (s->apply == apply_grp_zune) return 1;
     if (s->apply == apply_grp_musicprogress && th_null()) return 1;

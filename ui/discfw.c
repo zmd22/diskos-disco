@@ -35,15 +35,17 @@ static const char *const OWNED[] = {
     "set play.through_folders 0",
     "set play.crossfade 0",
     "set ota.channel nightly",                                /* updates go by build time: what is newest in the channel is offered */
-    "set power.saver.dim_s 0", "set power.saver.off_s 0", "set power.saver.idle_off_min 0", "set power.saver.wifi_idle_min 0",
-    "set power.balanced.dim_s 0", "set power.balanced.off_s 0", "set power.balanced.idle_off_min 0", "set power.balanced.wifi_idle_min 0",
+    "set power.saver.dim_s 0", "set power.saver.off_s 0", "set power.saver.idle_off_min 0", "set power.saver.wifi_idle_min 0", "set power.saver.bt_idle_min 0",
+    "set power.balanced.dim_s 0", "set power.balanced.off_s 0", "set power.balanced.idle_off_min 0", "set power.balanced.wifi_idle_min 0", "set power.balanced.bt_idle_min 0",
     "set power.performance.dim_s 0", "set power.performance.off_s 0",
-    "set power.custom.dim_s 0", "set power.custom.off_s 0", "set power.custom.idle_off_min 0", "set power.custom.wifi_idle_min 0",
+    "set power.custom.dim_s 0", "set power.custom.off_s 0", "set power.custom.idle_off_min 0", "set power.custom.wifi_idle_min 0", "set power.custom.bt_idle_min 0",
 };
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_fd = -1;
 static discfw_state_t g_st = { .volume_pct = -1, .mode = "player" };
+static discfw_bt_t g_bt = { .enabled = -1, .battery = -1 }, g_btl;   /* what is known; the list being received */
+static int g_bt_result;
 static char g_toast[160];
 static int g_keys[8], g_key_n;
 static time_t g_ota_asked;
@@ -122,6 +124,90 @@ void discfw_on_volume(void (*cb)(int pct)) {
     g_vol_cb = cb;
 }
 
+void discfw_bt_get(discfw_bt_t *out) {
+    pthread_mutex_lock(&g_mu);
+    *out = g_bt;
+    out->on_air = g_bt.mac[0] && !strcmp(g_st.out, "bt");
+    pthread_mutex_unlock(&g_mu);
+}
+int discfw_bt_take_result(void) {
+    pthread_mutex_lock(&g_mu);
+    int r = g_bt_result;
+    g_bt_result = 0;
+    pthread_mutex_unlock(&g_mu);
+    return r;
+}
+
+static int field_int(const char *line, const char *key, int missing) {
+    char v[16];
+    return discfw_field(line, key, v, sizeof v) && v[0] ? atoi(v) : missing;
+}
+static void bt_line(const char *tag, const char *line) {   /* caller holds g_mu */
+    char v[64];
+    if (!strcmp(tag, "!state")) {
+        discfw_field(line, "btdev", g_bt.mac, sizeof g_bt.mac);
+        discfw_field(line, "btname", g_bt.name, sizeof g_bt.name);
+        discfw_field(line, "btcodec", g_bt.codec, sizeof g_bt.codec);
+        g_bt.battery = field_int(line, "btbat", -1);
+        discfw_field(line, "rxstatus", g_bt.status, sizeof g_bt.status);
+        discfw_field(line, "rxtitle", g_bt.title, sizeof g_bt.title);
+        discfw_field(line, "rxartist", g_bt.artist, sizeof g_bt.artist);
+    } else if (!strcmp(tag, "!bt")) {
+        discfw_field(line, "dev", g_bt.mac, sizeof g_bt.mac);
+        discfw_field(line, "name", g_bt.name, sizeof g_bt.name);
+        discfw_field(line, "codec", g_bt.codec, sizeof g_bt.codec);
+        g_bt.battery = field_int(line, "battery", -1);
+    } else if (!strcmp(tag, "!btrx")) {
+        discfw_field(line, "status", g_bt.status, sizeof g_bt.status);
+        discfw_field(line, "title", g_bt.title, sizeof g_bt.title);
+        discfw_field(line, "artist", g_bt.artist, sizeof g_bt.artist);
+    } else if (!strcmp(tag, "!set")) {
+        if (discfw_field(line, "key", v, sizeof v) && !strcmp(v, "bt.enabled")) g_bt.enabled = field_int(line, "val", 0);
+    } else if (!strncmp(line, "= adapter ", 10)) {         /* the answer to "bt list": this line, one per device, then ok */
+        memset(&g_btl, 0, sizeof g_btl);
+        g_btl.enabled = field_int(line, "enabled", 0);
+        g_btl.present = field_int(line, "present", 0);
+        g_btl.powered = field_int(line, "powered", 0);
+        g_btl.lists = 1;
+    } else if (!strncmp(line, "= device ", 9)) {
+        if (!g_btl.lists || g_btl.n >= (int)(sizeof g_btl.dev / sizeof *g_btl.dev)) return;
+        discfw_btdev_t *d = &g_btl.dev[g_btl.n++];
+        discfw_field(line, "mac", d->mac, sizeof d->mac);
+        discfw_field(line, "name", d->name, sizeof d->name);
+        discfw_field(line, "codec", d->codec, sizeof d->codec);
+        discfw_field(line, "codec_pref", d->pref, sizeof d->pref);
+        d->paired = field_int(line, "paired", 0);
+        d->connected = field_int(line, "connected", 0);
+        d->audio = field_int(line, "audio", 0);
+        d->battery = field_int(line, "battery", -1);
+    } else if (g_btl.lists && !strcmp(tag, "ok")) {
+        g_bt.enabled = g_btl.enabled;
+        g_bt.present = g_btl.present;
+        g_bt.powered = g_btl.powered;
+        g_bt.n = g_btl.n;
+        memcpy(g_bt.dev, g_btl.dev, sizeof g_bt.dev);
+        if (!++g_bt.lists) g_bt.lists = 1;
+        g_btl.lists = 0;
+    }
+}
+/* discsys words the end of a Bluetooth request as a message. Disco has its own, so those become a result. */
+static int bt_toast(const char *text) {                    /* caller holds g_mu; 1 = not for the user */
+    static const struct {
+        const char *starts;
+        int result;
+    } M[] = {
+        { "Connect: done", 0 }, { "Disconnect: done", 0 }, { "Paired, connecting", 0 }, { "Bluetooth codec: ", 0 },
+        { "Disconnect failed", 0 }, { "Connect failed", DISCFW_BT_CONNECT_FAILED }, { "Pairing failed", DISCFW_BT_PAIR_FAILED },
+        { "Forget: done", DISCFW_BT_FORGOTTEN }, { "Forget failed", DISCFW_BT_FORGET_FAILED },
+    };
+    for (size_t i = 0; i < sizeof M / sizeof *M; i++) if (!strncmp(text, M[i].starts, strlen(M[i].starts))) {
+        if (M[i].result) g_bt_result = M[i].result;
+        fprintf(stderr, "discsys: %s\n", text);
+        return 1;
+    }
+    return 0;
+}
+
 static void ota_line(const char *line) {                   /* caller holds g_mu */
     char v[16];
     if (!discfw_field(line, "ota", g_st.ota.st, sizeof g_st.ota.st)) return;
@@ -162,10 +248,13 @@ static void on_line(const char *line) {
     }
     if (is_state && discfw_field(line, "mode", v, sizeof v)) snprintf(g_st.mode, sizeof g_st.mode, "%.15s", v);
     if (is_state || !strcmp(tag, "!ota")) ota_line(line);
+    bt_line(tag, line);
     if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
-    if (!strcmp(tag, "!toast")) discfw_field(line, "text", g_toast, sizeof g_toast);
+    if (!strcmp(tag, "!toast") && discfw_field(line, "text", v, sizeof v) && !bt_toast(v)) snprintf(g_toast, sizeof g_toast, "%s", v);
     if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) {
         fprintf(stderr, "discsys: %s\n", v);
+        g_btl.lists = 0;
+        if (!strcmp(v, "unknown device") || !strcmp(v, "Bluetooth is off")) g_bt_result = DISCFW_BT_CONNECT_FAILED;
         if (g_ota_asked && time(NULL) - g_ota_asked < 3) snprintf(g_toast, sizeof g_toast, "%s", v);
         g_ota_asked = 0;
     }
@@ -237,6 +326,7 @@ static void *link_thread(void *arg) {
         for (unsigned i = 0; i < sizeof OWNED / sizeof *OWNED; i++) discfw_send("%s", OWNED[i]);
         discfw_keys_send();
         discfw_send("hello ui");
+        discfw_send("bt list");
         size_t n = 0;
         ssize_t r;
         while ((r = read(fd, buf + n, sizeof buf - 1 - n)) > 0 || (r < 0 && errno == EINTR)) {
