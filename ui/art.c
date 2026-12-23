@@ -197,6 +197,10 @@ static __thread int t_art_exit = -1;
 int art_last_exit(void) {
     return t_art_exit;
 }
+/* Set by art_make_all_sharp() around a request: the 364px picture is written there from the same decode as the other
+ * three (decoding a large cover takes longer than everything else together, and it used to be done twice). */
+static __thread const char *t_sharp_out;
+static __thread int t_sharp_made;
 static int art_run_helper(const char *input, const char *saver_raw, const char *cover_bmp,
                     const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0,
                     int64_t deadline_ms, int raw_size) {
@@ -214,7 +218,8 @@ static int art_run_helper(const char *input, const char *saver_raw, const char *
     snprintf(sb, sizeof sb, "%s/b.bmp", stage);
     snprintf(sv, sizeof sv, "%s/v.bgra", stage);
     /* the same arguments the standalone diskos-artdec takes */
-    char *argv_art[] = { "diskos-artdec", th_simple() ? "art-soft" : "art", (char *)input, stage, NULL };
+    int sharp = !saver_raw && t_sharp_out;
+    char *argv_art[] = { "diskos-artdec", th_simple() ? (sharp ? "all-soft" : "art-soft") : sharp ? "all" : "art", (char *)input, stage, NULL };
     char *argv_sav[] = { "diskos-artdec", raw_size == 364 ? "poster" : "saver", (char *)input, sv, NULL };
     char **argv = saver_raw ? argv_sav : argv_art;
     /* The decoder runs IN this thread (artdec_inproc.c): no child process, no fork, no slot to leak. A skip or an
@@ -252,7 +257,11 @@ static int art_run_helper(const char *input, const char *saver_raw, const char *
         unlink(thumb_bmp);
         ret = -1;
     }
-    else ret = 0;
+    else {
+        ret = 0;
+        struct stat vs;                              /* missing or cut short: the caller makes it on its own */
+        t_sharp_made = sharp && stat(sv, &vs) == 0 && S_ISREG(vs.st_mode) && vs.st_size == 364 * 364 * 4 && rename(sv, t_sharp_out) == 0;
+    }
     pthread_mutex_unlock(&g_pid_mu);
     cleanup:
     unlink(sc);
@@ -490,6 +499,16 @@ int art_make_all_ex_gen(const char *track, const char *cover_bmp, const char *th
     t_kill_preset_valid = 0;
     sd_io_end();
     return result;
+}
+
+int art_make_all_sharp(const char *track, const char *cover_bmp, const char *thumb_bmp, const char *backdrop_bmp,
+                       const char *sharp_raw, int *sharp_made, int cancellable, unsigned gen0) {
+    t_sharp_out = sharp_raw;
+    t_sharp_made = 0;
+    int r = art_make_all_ex_gen(track, cover_bmp, thumb_bmp, backdrop_bmp, cancellable, gen0);
+    t_sharp_out = NULL;
+    *sharp_made = r == 0 && t_sharp_made;
+    return r;
 }
 
 /* ---- default artwork ----------------------------------------------------------------------------------------

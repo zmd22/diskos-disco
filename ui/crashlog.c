@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "crashlog.h"
+#include "memlocked.h"
 #include "version.h"
 #include <errno.h>
 #include <pthread.h>
@@ -223,6 +224,13 @@ static void mem_read(long *avail, long *total, long *rss) {
         fclose(f);
     }
     if (*avail <= 0 && freek >= 0) *avail = freek + cached + buffers;   /* older kernels have no MemAvailable */
+    long locked = (long)mem_locked_kb();
+    static int noted;
+    if (locked && !noted) {
+        noted = 1;
+        crashlog_note("the kernel holds back %ld KB of memory until the next restart", locked);
+    }
+    if (locked) *avail = *avail > locked ? *avail - locked : 1;
     f = fopen("/proc/self/statm", "r");
     if (f) {
         long size, res;

@@ -126,7 +126,7 @@ static void res_note(const char *msg) {
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_20) : TF(UI_16), 0);
     if (th_simple()) lv_obj_set_style_margin_top(l, 36, 0);
 }
-static void res_row(const mdb_song_t *s) {
+static void res_row(const mdb_row_t *s) {
     lv_obj_t *r = lv_obj_create(g_res_list);
     lv_obj_remove_style_all(r);
     lv_obj_set_size(r, RES_W, RES_ROW_H);
@@ -220,7 +220,7 @@ static void results_open(void) {
     lv_obj_clean(g_res_list);
     lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(g_res_page);
-    static const mdb_song_t *buf[MAX_RESULTS + 1];   /* +1 to detect "more than 80" vs "exactly 80" */
+    static const mdb_row_t *buf[MAX_RESULTS + 1];   /* +1 to detect "more than 80" vs "exactly 80" */
     int n = mdb_search(g_query, buf, MAX_RESULTS + 1);
     int shown = n > MAX_RESULTS ? MAX_RESULTS : (n > 0 ? n : 0);
     char cnt[64];

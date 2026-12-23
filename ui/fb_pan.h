@@ -16,7 +16,7 @@ void fbpan_put(const uint32_t *px, int stride, int x1, int y1, int x2, int y2);
 void fbpan_set_rotation(int v);
 void fbpan_bind_touch(lv_indev_t *indev);
 
-/* Glides (Dunkel, Squash, Zune): a screen change is drawn once, off screen, and then only moved. LVGL's output goes into a copy of the
+/* Glides (every theme): a screen change is drawn once, off screen, and then only moved. LVGL's output goes into a copy of the
  * frame; the picture that was showing and the finished new one are slid against each other straight into the panel. A
  * frame costs one copy, however full the screens are, and the new screen takes touches from the first one. */
 enum {

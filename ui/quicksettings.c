@@ -81,7 +81,7 @@ int quicksettings_equalizer_item(void) {
 }
 int quicksettings_item_active(int id) {
     int p = simple_cfg_get_int("eq_preset", 0);
-    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? ui_get_source_mode() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
+    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
 }
 static const char *playback_glyph(void) {
     static const char *const g[] = {LV_SYMBOL_RIGHT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP "1", LV_SYMBOL_LOOP, LV_SYMBOL_RIGHT "1"};
@@ -167,7 +167,7 @@ static void home_cb(lv_event_t *e) {
 
 /* the Mode toggle wears the icon of the mode the player is actually in (same set as Working Mode) */
 static const char *mode_glyph(void) {
-    return modes_glyph(ui_get_source_mode());
+    return modes_glyph(modes_current());
 }
 const char *quicksettings_item_glyph(int id) {
     const qs_item_t *item = quicksettings_item(id);
@@ -1143,7 +1143,7 @@ static void zqs_paint(void) {
         if (id == Q_SHUFFLE || id == Q_SLEEP) sub = on ? "on" : "off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) sub = id == T_BT && bt_state() == BT_TURNING_ON ? "starting" : on ? "on" : "off";
         if (id == Q_EQ && on) sub = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
-        if (id == T_MODE && ui_get_source_mode() == 0) sub = "player";
+        if (id == T_MODE && ui_get_source_mode() == 0) sub = modes_current() ? "sendspin" : "player";
         lv_opa_t opacity = zq_allowed(id) ? LV_OPA_COVER : LV_OPA_40;
         if (lv_obj_get_style_opa(g_zq_btn[i], 0) != opacity) lv_obj_set_style_opa(g_zq_btn[i], opacity, 0);
         lv_color_t ink = on ? ui_current_accent() : TC(TEXT_PRIMARY), mark = on ? ui_current_accent() : TC(CONTROL_TRACK);
@@ -1487,7 +1487,7 @@ static void cqs_paint(void) {
         if (id == Q_SHUFFLE || id == Q_SLEEP) v = on ? "On" : "Off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) v = id == T_BT && bt_state() == BT_TURNING_ON ? "..." : on ? "On" : "Off";
         if (id == Q_EQ && on) v = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
-        if (id == T_MODE) v = ui_get_source_mode() == 0 ? "Playback" : ">";   /* the Working mode screen's own name */
+        if (id == T_MODE) v = modes_current() == 0 ? "Playback" : ui_get_source_mode() == 0 ? "Sendspin" : ">";   /* the Working mode screen's own name */
         set_text_if(g_cq_val[i], v);
         lv_obj_set_style_opa(g_cq_row[i], zq_allowed(id) ? LV_OPA_COVER : LV_OPA_40, 0);
     }

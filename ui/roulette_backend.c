@@ -4,6 +4,7 @@
  * and prepares a round 224 px cover for each: from its SD cache (read-only file mappings, reclaimable), else decoded
  * by the serialised built-in decoder with a 4-16 MiB cap, else a shared placeholder.
  * Playing the winner is mq_ui's own album plan (roulette_spin.c), so the old player hand-over is gone. */
+#include "memlocked.h"
 #include "roulette_backend.h"
 #include "sqlite3.h"
 #include <errno.h>
@@ -378,7 +379,8 @@ static uint64_t available_kib(void) {
     /* Older kernels: count only half of potentially reclaimable cache, excluding tmpfs. */
     uint64_t cache = cached+buffers+reclaimable;
     uint64_t estimate = free_kib+(cache > shmem ? (cache-shmem)/2 : 0);
-    return have_available ? available : have_free ? estimate : 0;
+    uint64_t room = have_available ? available : have_free ? estimate : 0, locked = mem_locked_kb();
+    return room > locked ? room - locked : 0;
 }
 int memory_headroom(uint64_t required_kib) {
     return available_kib() >= required_kib;

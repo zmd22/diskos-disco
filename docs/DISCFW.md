@@ -15,7 +15,7 @@ button, battery life. [What was tested in which build](DISCFW_PROGRESS.md#where-
 
 - Gone with FiiO's player: DSD, SACD and DTS, the gain switch, Roon, DLNA, the FiiO phone app, AirPlay.
 - Settings and menus leave out what does nothing here: Gain, Gapless, DSD Output, Play Through Folders and Default UI; Working mode has
-  Playback, USB storage, Bluetooth DAC and USB DAC. `settings_hidden()` in `ui/settings_order.h` holds the list of hidden settings.
+  Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC. `settings_hidden()` in `ui/settings_order.h` holds the list of hidden settings.
 - New: aptX and aptX HD without extra files, output to a USB DAC as soon as it is connected, gapless playback always on.
 - Bluetooth is discfw's: it pairs, reconnects and picks the codec (aptX HD, aptX, AAC, SBC; LDAC when chosen under
   Bluetooth Codec), and Disco shows it. Headphones paired under FiiO's firmware have to be paired once more.
@@ -30,7 +30,10 @@ These came with the discfw test versions and aren't in Disco 4.0.
 - **Queue:** queued songs play right after the current one, then your album, playlist or shuffle goes on. **Play next** (hold a song, album,
   artist, genre or folder) puts them at the front, **Add to queue** at the end. Up Next shows them, marked *Queued*.
 - **Menus** have the same options, names and order in every theme.
-- **Faster screens** in all themes, most of all Dunkel, Squash and Zune.
+- **Faster screens** in all themes: the same smooth scrolling and sliding screen changes everywhere.
+- **Working mode has Sendspin:** choosing it turns the receiver on and opens its page; choosing Playback turns it off.
+- **Large libraries need much less memory.** With 28,000 songs, `774c3c2` ran the Disc out of memory: freezes and restarts of the
+  interface. Not confirmed on a real Disc yet.
 - **Letter picker:** lighter, closer to the edge, and it glides with your finger.
 - **Dunkel's volume popup** floats over the cover. **Apps** have icons and one landing screen that follows the theme.
 - **Startup:** a short Disco! animation. Most screens are built after it, so opening one in the first seconds can take a moment longer.
@@ -105,5 +108,8 @@ with the tag `discfw-dev`. Don't let that release become the repository's "lates
 ## Known limits
 
 - MPD sometimes notices a skip, seek or pause late, up to 1.5 seconds with normal music. The bug is in MPD.
+- Covers are kept on the card in `.diskos/artcache/`. Folders made by older versions are moved to the new layout as their songs come up.
+- Linux on the Disc can set 16 MB of its 120 MB aside until the next restart (`HighAtomic` in `/proc/pagetypeinfo`). Disco notes it in
+  its log and counts that memory as used (`ui/memlocked.h`). Keep the interface small.
 - Time Zone "Automatic" does nothing. Choose the zone yourself.
 - The equalizer presets are Disco's own approximations of FiiO's.

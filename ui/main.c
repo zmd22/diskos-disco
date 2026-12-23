@@ -963,6 +963,7 @@ static int discfw_source_mode(int mode) {
         ui_toast("Couldn't switch mode");
         return -1;
     }
+    if (mode != 0) ma_mode_leaving();                    /* one mode at a time: Sendspin needs Playback */
     ui_toast("Restarting...");
     return 0;
 }
@@ -4981,10 +4982,10 @@ int main(int argc, char **argv) {
         struct timespec pa, pb;
         clock_gettime(CLOCK_MONOTONIC, &pa);
         simple_refresh_budget(bl_state != 2 && (lv_anim_count_running() > 0 || prev_ts == LV_INDEV_STATE_PRESSED));
-        {   /* Zune: twice the frame rate while a finger is down, a flick runs on or a dial settles */
+        {   /* twice the frame rate while a finger is down, a flick runs on or a dial settles */
             static uint32_t moved;
             if (prev_ts == LV_INDEV_STATE_PRESSED || (g_touch && lv_indev_get_scroll_obj(g_touch))) moved = lv_tick_get();
-            fbpan_fast(th_zune() && bl_state != 2 && moved && lv_tick_elaps(moved) < 600, g_touch);
+            fbpan_fast(bl_state != 2 && moved && lv_tick_elaps(moved) < 600, g_touch);
         }
         uint32_t wait = lv_timer_handler();
         clock_gettime(CLOCK_MONOTONIC, &pb);

@@ -3,6 +3,7 @@
 #include "sdio.h"
 #include "artcache.h"
 #include "art.h"
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -72,10 +73,51 @@ static void fsync_parent_dir(const char *path) {
 #define CV_OK(p) art_bmp_valid(p, 148)
 #define TH_OK(p) art_bmp_valid(p, 42)
 #define BG_OK(p) art_bmp_valid(p, 360)
+/* One folder per song, <root>/<first two digits>/<fingerprint>. Up to 774c3c2 they all lay side by side in the root:
+ * exFAT and FAT look a name up by reading the folder from the start, so with thousands of songs every lookup read
+ * megabytes from the card. A folder still there is moved to its new place the first time its song is asked for. */
+#define FLAT_MISS_N 64                                      /* songs known not to be there: put comes right after get */
+static char g_flat_miss[FLAT_MISS_N][20];
+static unsigned g_flat_next;
+static pthread_mutex_t g_flat_mu = PTHREAD_MUTEX_INITIALIZER;
+static void shard_make(const char *fp) {
+    char d[600];
+    mkdir(ART_SD_ROOT "/.diskos", 0755);                    /* ignore EEXIST */
+    mkdir(CACHE_ROOT, 0755);
+    snprintf(d, sizeof d, "%s/%.2s", CACHE_ROOT, fp);
+    mkdir(d, 0755);
+}
+static void cache_dir(const char *fp, char *out, int cap) {
+    struct stat st;
+    snprintf(out, cap, "%s/%.2s/%s", CACHE_ROOT, fp, fp);
+    if (stat(out, &st) == 0) return;
+    pthread_mutex_lock(&g_flat_mu);
+    int known = 0;
+    for (int i = 0; i < FLAT_MISS_N && !known; i++) known = !strcmp(g_flat_miss[i], fp);
+    pthread_mutex_unlock(&g_flat_mu);
+    if (known) return;
+    char flat[600];
+    snprintf(flat, sizeof flat, "%s/%s", CACHE_ROOT, fp);
+    if (stat(flat, &st) == 0) {
+        int moved = 0;
+        if (sd_write_begin()) {
+            shard_make(fp);
+            moved = rename(flat, out) == 0 || stat(out, &st) == 0;   /* another thread may have been first */
+            sd_write_end();
+        }
+        if (!moved) snprintf(out, cap, "%s", flat);         /* the card can't be written now: use it where it is */
+        return;
+    }
+    pthread_mutex_lock(&g_flat_mu);
+    snprintf(g_flat_miss[g_flat_next++ % FLAT_MISS_N], sizeof g_flat_miss[0], "%s", fp);
+    pthread_mutex_unlock(&g_flat_mu);
+}
 static void cache_paths(const char *fp, char *cv, char *th, char *bg, int cap) {
-    snprintf(cv, cap, "%s/%s/c.bmp", CACHE_ROOT, fp);
-    snprintf(th, cap, "%s/%s/t.bmp", CACHE_ROOT, fp);
-    snprintf(bg, cap, "%s/%s/b.bmp", CACHE_ROOT, fp);
+    char d[600];
+    cache_dir(fp, d, sizeof d);
+    snprintf(cv, cap, "%s/c.bmp", d);
+    snprintf(th, cap, "%s/t.bmp", d);
+    snprintf(bg, cap, "%s/b.bmp", d);
 }
 static int copy_file_ex(const char *src, const char *dst, int durable) {
     FILE *in = fopen(src, "rb");
@@ -219,9 +261,8 @@ static void artcache_put_leased(const char *track, const char *fp_before, const 
     if (!enough_free()) return;
     if (!sd_write_begin()) return;   /* card is host-owned or an export is in progress -> skip the SD write */
     char dir[600];
-    mkdir(ART_SD_ROOT "/.diskos", 0755);   /* ignore EEXIST */
-    mkdir(CACHE_ROOT, 0755);
-    snprintf(dir, sizeof dir, "%s/%s", CACHE_ROOT, fp);
+    cache_dir(fp, dir, sizeof dir);
+    shard_make(fp);
     mkdir(dir, 0755);
     char cv[600], th[600], bg2[600];
     cache_paths(fp, cv, th, bg2, 600);
@@ -288,7 +329,9 @@ int artcache_get_sharp(const char *track, const char *out) {
     char fp[24], path[600];
     int r = -1;
     if (fingerprint(track, fp, sizeof fp) == 0) {
-        snprintf(path, sizeof path, "%s/%s/p7.bgra", CACHE_ROOT, fp);
+        char dir[560];
+        cache_dir(fp, dir, sizeof dir);
+        snprintf(path, sizeof path, "%s/p7.bgra", dir);
         if (sharp_valid(path) && copy_temporary(path, out) == 0 && sharp_valid(out)) r = 0;
     }
     sd_io_end();
@@ -296,14 +339,13 @@ int artcache_get_sharp(const char *track, const char *out) {
 }
 void artcache_put_sharp_if(const char *track, const char *before, const char *source) {
     if (!before || !before[0] || !sd_io_begin()) return;
-    char fp[24], dir[600], path[600];
+    char fp[24], dir[560], path[600];
     if (fingerprint(track, fp, sizeof fp) == 0 && !strcmp(fp, before) &&
        sharp_valid(source) && enough_free() && sd_write_begin()) {
-        mkdir(ART_SD_ROOT "/.diskos", 0755);
-        mkdir(CACHE_ROOT, 0755);
-        snprintf(dir, sizeof dir, "%s/%s", CACHE_ROOT, fp);
+        cache_dir(fp, dir, sizeof dir);
+        shard_make(fp);
         mkdir(dir, 0755);
-        snprintf(path, sizeof path, "%s/%s/p7.bgra", CACHE_ROOT, fp);
+        snprintf(path, sizeof path, "%s/p7.bgra", dir);
         copy_file(source, path);
         sd_write_end();
     }

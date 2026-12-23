@@ -270,8 +270,8 @@ static void transition_core(int from, int to, int dir)
         show_raw(to);                               /* the same slide, moved as finished pictures (fb_pan.c) */
         return;
     }
-    if (th_zune() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, -1, dir > 0 ? PUSH_MS : POP_MS)) {
-        show_raw(to);                               /* likewise; Zune never dims the covered screen */
+    if (!th_simple() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, th_zune() ? -1 : 0, dir > 0 ? PUSH_MS : POP_MS)) {
+        show_raw(to);                               /* likewise, each at its own pace; Zune never dims the covered screen */
         return;
     }
     /* ---- UNIFIED push/pop - one motion language for the whole UI ----------------------------
@@ -620,7 +620,7 @@ void screens_init(void)
     boot_step("library");
     ui_create(s_roots[SCR_NOWPLAYING]);
     boot_step("now playing");
-    fbpan_glide_enable(th_simple() || th_zune());
+    fbpan_glide_enable(1);
     if (th_null()) null_init(parent);
     if (th_disco_family()) disco_init(parent);   /* the cover backdrops, the sheen and the menu picker */
 

@@ -377,7 +377,7 @@ static int   g_plcap = 0;                    /* allocated slots in g_plnames/g_p
 /* Streamed list fill: building all song rows at once froze the UI for seconds, so
  * we render the first screenful immediately and stream the rest in via a timer
  * (non-blocking). g_buf holds the song pointers for SONGS/GROUP. */
-static const mdb_song_t **g_buf = NULL;
+static const mdb_row_t **g_buf = NULL;
 static int g_fill_i, g_fill_n;
 static lv_timer_t *g_fill_timer;
 
@@ -1319,7 +1319,7 @@ static void ids_add(idlist_t *a, int id) {
     a->ids[a->n++] = id;
 }
 static int album_order(const void *x, const void *y) {       /* disc, track, then title: the album's own order */
-    const mdb_song_t *a = *(const mdb_song_t *const *)x, *b = *(const mdb_song_t *const *)y;
+    const mdb_row_t *a = *(const mdb_row_t *const *)x, *b = *(const mdb_row_t *const *)y;
     if (a->disc != b->disc) return a->disc < b->disc ? -1 : 1;
     if (a->track != b->track) return a->track < b->track ? -1 : 1;
     return strcasecmp(a->title, b->title);
@@ -1327,13 +1327,13 @@ static int album_order(const void *x, const void *y) {       /* disc, track, the
 /* Every song of album i as shown in the list: the same album name AND the artist shown with it, however many. */
 static void album_ids(idlist_t *a, int i) {
     int total = mdb_song_count(), m = 0;
-    const mdb_song_t **sl = malloc(sizeof *sl * (size_t)(total > 0 ? total : 1));
+    const mdb_row_t **sl = malloc(sizeof *sl * (size_t)(total > 0 ? total : 1));
     if (!sl) {
         a->fail = 1;
         return;
     }
     for (int k = 0; k < total; k++) {
-        const mdb_song_t *so = mdb_song(k);
+        const mdb_row_t *so = mdb_song(k);
         if (!so || strcmp(so->album, g_gnames[i])) continue;
         if (g_gartists[i][0] && strcasecmp(so->artist_group, g_gartists[i]) && strcasecmp(so->artist, g_gartists[i])) continue;
         sl[m++] = so;
@@ -2450,7 +2450,7 @@ static void zalbum_header(const char *album, int n) {
     g_hdr_extra_px = 246 + 4;
 }
 static void ztrack_row(lv_obj_t *r, int i) {
-    const mdb_song_t *so = g_buf[i];
+    const mdb_row_t *so = g_buf[i];
     int now = so->id == g_znow_id;
     const lv_font_t *ft = zlist_font(2), *fs = zlist_font(1);
     char num[12], dur[12];
@@ -2693,7 +2693,7 @@ static void zscope_page(int n) {                         /* a genre's (or an art
     snprintf(meta, sizeof meta, "%d album%s \xC2\xB7 %d song%s", n, n == 1 ? "" : "s", g_scope_total, g_scope_total == 1 ? "" : "s");
     int *rep = calloc((size_t)n, sizeof *rep);
     if (rep) for (int k = 0; k < n; k++) {
-        const mdb_song_t *one[1];
+        const mdb_row_t *one[1];
         if (mdb_scope_album_songs(scope_kind(), g_drill, g_gnames[k], one, 1) > 0) rep[k] = one[0]->id;
     }
     zstrip_page(meta, g_gnames, rep, 0, n, scope_album_cb, scope_album_play_cb, 0, scope_all_cb, 0);
@@ -3600,7 +3600,7 @@ void library_scroll_letter_tick(void) {
  * leaves 0 capacities -> empty views, never OOB). */
 static void lib_alloc_buffers(int songs) {
     int n = songs > 0 ? songs : 1, gc = n * 2 + 64;   /* group buffers: headroom for tokenized artists */
-    const mdb_song_t **buf = malloc((size_t)n * sizeof *buf);
+    const mdb_row_t **buf = malloc((size_t)n * sizeof *buf);
     mdb_song_t *favs = NULL; /* History/favourites allocate only when opened. */
     char *first = malloc((size_t)gc);
     char (*gnames)[MDB_STR] = malloc((size_t)gc * sizeof *gnames);

@@ -71,9 +71,13 @@ async def wait_for(pred, timeout=15.0):
 class Mpd:
     """as much of MPD as the player uses"""
     def __init__(self):
-        self.on, self.vol, self.said, self.idle = "DAC", 40, [], []
+        self.on, self.vol, self.said, self.idle, self.deaf = "DAC", 40, [], [], False
 
     async def client(self, r, w):
+        if self.deaf:                                      # too busy to answer: the player gives up after a second
+            await asyncio.sleep(3)
+            w.close()
+            return
         w.write(b"OK MPD 0.24.0\n")
         while line := (await r.readline()).decode().strip():
             self.said.append(line)
@@ -185,6 +189,21 @@ async def run(ppm):
         await task
         cl.group.stop_stream()
         check("the end of a stream gives it back", await wait_for(lambda: not os.path.exists(dac), 3) is not None)
+
+        mpd.deaf = True
+        pl = Player(cl.group.start_stream())
+        task = asyncio.create_task(pl.run())
+        check("MPD too busy when a stream starts", await wait_for(lambda: "could not open a session" in text()) is not None)
+        mpd.deaf = False
+        t = time.monotonic_ns() // 1000
+        check("the sound comes once MPD answers", await wait_for(lambda: clicks(alog, t), 10) is not None, text()[-400:])
+        await asyncio.sleep(3)
+        off = off_ms(alog, pl.due, t)
+        check("and is in time", len(off) >= 3 and max(map(abs, off[1:])) < 15, str(off))
+        pl.stop = True
+        await task
+        cl.group.stop_stream()
+        check("given back at the end", await wait_for(lambda: not os.path.exists(dac), 3) is not None)
     finally:
         p.terminate()
         p.wait(5)

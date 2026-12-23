@@ -89,6 +89,17 @@ int __wrap_art_make_all_ex_gen(const char *path, const char *c, const char *t, c
     }
     return __real_art_make_all_ex_gen(path, c, t, b, cancel, gen);
 }
+int __real_art_make_all_sharp(const char *, const char *, const char *, const char *, const char *, int *, int, unsigned);
+int __wrap_art_make_all_sharp(const char *path, const char *c, const char *t, const char *b, const char *s, int *made, int cancel, unsigned gen) {
+    atomic_fetch_add(&art_decode_calls, 1);
+    if (!strcmp(path, race_path)) {
+        *made = 0;
+        atomic_store(&race_waiting, 1);
+        while (!atomic_load(&race_release)) usleep(1000);
+        return -1;
+    }
+    return __real_art_make_all_sharp(path, c, t, b, s, made, cancel, gen);
+}
 
 static int test_panel_off, test_state_reads, test_track_override;
 static track_state_t test_track_state;

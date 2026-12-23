@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "art.h"
+#include "memlocked.h"
 
 /* Worker-only admission: retain 6 MiB of available RAM after preparation.
  * Under pressure use the original file-to-static-buffer apply path instead. */
@@ -23,7 +24,10 @@ static inline int art_pixels_memory_ok(size_t bytes) {
         break;
     }
     fclose(f);
-    return found && kb*1024ULL >= (unsigned long long)bytes+6*1024*1024;
+    if (!found) return 0;
+    unsigned long long locked = mem_locked_kb();
+    kb = kb > locked ? kb - locked : 0;
+    return kb*1024ULL >= (unsigned long long)bytes+6*1024*1024;
 }
 
 /* Decoder files have a fixed, validated layout. No LVGL or shared scratch. */

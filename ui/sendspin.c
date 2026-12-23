@@ -790,6 +790,7 @@ typedef struct {
     ws_t ws;
     airplay_t ap;
     int streaming, fmt_ok;     /* player stream open / its format is ours */
+    long long ap_retry;        /* the output wouldn't open for this stream: when to try again, 0 = nothing to retry */
     int flac;                  /* the stream is FLAC (else PCM) */
     long long dec_frames;
     int dec_logged;
@@ -1023,6 +1024,7 @@ static void cmd_poll(cl_t *c) {
         if (!strcmp(buf, "release")) {                     /* discfw: a local song is about to play, and needs the DAC */
             if (can_send(c) && (c->ctl_playing || (c->streaming && c->speed))) send_command(c, "pause");
             c->streaming = 0;                              /* until the next stream/start */
+            c->ap_retry = 0;
             status_write(c);
             ap_close(&c->ap);
             logf_("output: released");
@@ -1360,6 +1362,7 @@ static void stream_stop(cl_t *c, int teardown) {
     if (teardown) {
         ap_close(&c->ap);
         c->streaming = 0;
+        c->ap_retry = 0;
     }
 #ifndef DISKOS_DISCFW                                      /* there at most 0.3 s are on their way, and just play out */
     else ap_flush(&c->ap);
@@ -1668,6 +1671,7 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
             c->fmt_ok = ok;
             logf_("stream/start %s %lld Hz %lld ch %lld bit%s%s", codec, sr, ch, bd, ok ? "" : "  (unsupported, ignoring)", was ? " (update)" : "");
             if (!was) fifo_reset();                              /* an update keeps the buffered audio */
+            c->ap_retry = 0;
             if (ok && !c->ap.open) {
                 if (ap_open(&c->ap) == 0) {
                     c->streaming = 1;
@@ -1677,6 +1681,7 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
                 else {
                     logf_("%s: could not open a session", ON_DISCFW ? "output" : "airplay");
                     snprintf(c->msg, sizeof c->msg, ON_DISCFW ? "Return the Disc to Playback" : "AirPlay is off on the Disc");
+                    c->ap_retry = now_us() + 2000000;                  /* a busy moment must not leave the whole stream silent */
                 }
             } else if (ok) c->streaming = 1;
             c->status_dirty = 1;
@@ -1978,6 +1983,23 @@ static void pump_audio(cl_t *c) {
     }
 }
 #endif
+/* the output didn't open when the stream started (MPD too slow to answer): the stream goes on, so try again */
+static void output_retry(cl_t *c, long long now) {
+    if (!c->ap_retry || now < c->ap_retry) return;
+    if (c->ap.open || !c->fmt_ok) {
+        c->ap_retry = 0;
+        return;
+    }
+    if (ap_open(&c->ap) != 0) {
+        c->ap_retry = now_us() + 5000000;
+        return;
+    }
+    c->ap_retry = 0;
+    c->streaming = 1;
+    c->msg[0] = 0;
+    c->status_dirty = 1;
+    logf_("%s: session open (another try)", ON_DISCFW ? "output" : "airplay");
+}
 static void window_tick(cl_t *c, long long now) {
     if (c->win_until && now > c->win_until) {                  /* an attempt under way may finish */
         c->win_until = 0;
@@ -2149,6 +2171,7 @@ static int run_once(cl_t *c, int incoming) {               /* one connection, ou
                 ws_accept(&none, c->adv.lfd, "/sendspin", 1);
             }
         }
+        output_retry(c, now);
         pump_audio(c);
         if (c->ap.open) ap_service(&c->ap);
         cmd_poll(c);
