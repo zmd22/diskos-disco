@@ -25,6 +25,7 @@ static int         g_un_n, g_un_fill_i, g_un_more, g_un_retries, g_un_retry;   /
 static int         g_un_mode = -1;     /* the play mode the list was read in */
 static char        g_un_path[256];     /* the song that was current when the list was read */
 static int         g_un_pos;           /* its pos_id then (0 = unknown) */
+static unsigned    g_un_rev;           /* queue_rev then: the user's queue is part of the list on discfw */
 static unsigned    g_un_seq;           /* its path_seq then: a track change since means the list is stale */
 
 static void un_rebuild(void);
@@ -56,8 +57,38 @@ static int un_still_current(void) {
     track_state_t st;
     ipc_get_state(&st);
     if (!st.have_track || st.path_seq != g_un_seq || strcmp(st.path, g_un_path) != 0) return 0;
-    return st.pos_id == g_un_pos && ui_play_mode_now() == g_un_mode;
+    return st.pos_id == g_un_pos && ui_play_mode_now() == g_un_mode && queue_rev() == g_un_rev;
 }
+#ifdef DISKOS_DISCFW
+/* The song that plays, the user's queue, then the list from where it goes on. Same results as mdb_upnext. */
+static int un_read(int mode, const track_state_t *st) {
+    static mdb_qrow_t q[UN_SHOW];
+    int nq = queue_rows(q, UN_SHOW), n = MDB_UPNEXT_EMPTY, all = queue_count();
+    if (st->list_id > 0 || !st->queued) n = mdb_upnext(mode == 1, st->list_id, st->path, g_un_rows, UN_SHOW + 1, &g_un_more);
+    if (n < 1 && !st->queued) return n;
+    if (n < 1) {
+        if (n != MDB_UPNEXT_EMPTY) return n;
+        n = 1;
+    }
+    if (st->queued) {
+        mdb_qrow_t *r = &g_un_rows[0];
+        memset(r, 0, sizeof *r);
+        snprintf(r->title, sizeof r->title, "%s", st->title);
+        snprintf(r->artist, sizeof r->artist, "%s", st->artist);
+        snprintf(r->path, sizeof r->path, "%s", st->path);
+        r->dur_ms = (int)st->duration_ms;
+    }
+    int keep = n - 1 < UN_SHOW - nq ? n - 1 : UN_SHOW - nq;
+    memmove(&g_un_rows[1 + nq], &g_un_rows[1], (size_t)keep * sizeof *q);
+    memcpy(&g_un_rows[1], q, (size_t)nq * sizeof *q);
+    g_un_more += n - 1 - keep + all - nq;
+    return 1 + nq + keep;
+}
+#else
+static int un_read(int mode, const track_state_t *st) {
+    return mdb_upnext(mode == 1, st->pos_id, st->path, g_un_rows, UN_SHOW + 1, &g_un_more);
+}
+#endif
 
 static void un_row_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
@@ -72,6 +103,10 @@ static void un_row_cb(lv_event_t *e) {
         ui_toast("Queue changed");
         return;
     }   /* never jump from a stale list */
+    if (g_un_rows[i].base_id < 0) {                               /* from the user's queue */
+        if (queue_play_row(g_un_rows[i].base_id)) screen_show(SCR_NOWPLAYING);
+        return;
+    }
     /* and the target row itself must still be that song at that position (a rebuild can keep the current song) */
     int ord = mdb_queue_ord(g_un_rows[i].base_id, g_un_rows[i].path);       /* shuffle rows get theirs only now */
     if (ord < 0) {
@@ -108,7 +143,8 @@ static void un_add_row(int i) {
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
 
     lv_obj_t *s = lv_label_create(r);                           /* artist; "Now Playing" on the current row */
-    lv_label_set_text(s, cur ? "Now Playing" : q->artist);
+    if (!cur && q->base_id < 0) lv_label_set_text_fmt(s, q->artist[0] ? "Queued \xC2\xB7 %s" : "Queued", q->artist);
+    else lv_label_set_text(s, cur ? "Now Playing" : q->artist);
     lv_label_set_long_mode(s, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_pos(s, 20, 35);
     lv_obj_set_size(s, 196, 21);
@@ -182,6 +218,7 @@ static void un_rebuild(void) {
     track_state_t st;
     ipc_get_state(&st);
     g_un_seq = st.path_seq;
+    g_un_rev = queue_rev();
     g_un_pos = st.pos_id;                                        /* what the list was read against, even when empty, */
     int mode = ui_play_mode_now();                               /* so the watcher only rebuilds on a real change   */
     g_un_mode = mode;
@@ -194,7 +231,7 @@ static void un_rebuild(void) {
         return;
     }
     snprintf(g_un_path, sizeof g_un_path, "%s", st.path);
-    int n = mode < 0 ? MDB_UPNEXT_NOTFOUND : mdb_upnext(mode == 1, st.pos_id, st.path, g_un_rows, UN_SHOW + 1, &g_un_more);
+    int n = mode < 0 ? MDB_UPNEXT_NOTFOUND : un_read(mode, &st);
     if (n == MDB_UPNEXT_NOTFOUND || n == MDB_UPNEXT_BUSY) {           /* transient: the watch timer retries */
         g_un_retry = 1;
         un_note(g_un_retries < UN_RETRY ? "Queue updating..." : "The queue isn't available right now");
@@ -234,7 +271,7 @@ static void un_watch_cb(lv_timer_t *t) {
     /* a new track, a new queue row for the same file (CUE), a pos_id that became known, or a new play mode */
     track_state_t st;
     ipc_get_state(&st);
-    if (st.path_seq != g_un_seq || st.pos_id != g_un_pos || ui_play_mode_now() != g_un_mode) {
+    if (st.path_seq != g_un_seq || st.pos_id != g_un_pos || ui_play_mode_now() != g_un_mode || queue_rev() != g_un_rev) {
         g_un_retries = 0;
         un_rebuild();
     }

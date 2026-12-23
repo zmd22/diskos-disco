@@ -39,6 +39,9 @@ int  queue_add_ids(const int *ids, int n);   /* exact songs, saved once; -1 if t
 int  queue_add_path(const char *path);   /* 1 added, 0 already there, -1 failed */
 int  queue_add_group(const char *col, const char *val);
 int  queue_add_folder(const char *dir);
+void queue_to_front(int n);          /* "Play next": the last n songs just added go first */
+unsigned queue_rev(void);            /* changes with the queue's content */
+int  queue_play_row(int base_id);    /* Up Next: play a waiting song (a row of queue_rows, musicdb.h) */
 void queue_clear(void);
 void queue_touched(void);
 void queue_open(void);

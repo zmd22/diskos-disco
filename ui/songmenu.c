@@ -2,11 +2,12 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "onboarding.h"
 /* Long-press menus in the orbit style (like Quick Settings and the file operations):
- *   Library song:   Add to queue, Playlist, Favourite, Album, Artist, Info, Tags
- *   folder song:    Add to queue, Playlist, Favourite, Info, Tags, Rename, Copy / Move, Delete
- *   folder:         Add to queue, Playlist, Tags, Rename, Copy / Move, Delete
- *   album (Library, fork): Play, Shuffle, Add to queue, Playlist, Tags, Mood; artist: Play, Shuffle, Add to queue, Playlist, Mood;
- *   genre: Play, Shuffle, Add to queue, Playlist (Mood: SongSphere's tag page, when SongSphere is on)
+ *   Library song:   Play next, Add to queue, Playlist, Favourite, Album, Artist, Info, Tags
+ *   folder song:    Play next, Add to queue, Playlist, Favourite, Info, Tags, Rename, Copy / Move, Delete
+ *   folder:         Play next, Add to queue, Playlist, Tags, Rename, Copy / Move, Delete
+ *   album (Library, fork): Play, Shuffle, Play next, Add to queue, Playlist, Tags, Mood; artist: Play, Shuffle, Play next, Add to queue, Playlist, Mood;
+ *   genre: Play, Shuffle, Play next, Add to queue, Playlist (Mood: SongSphere's tag page, when SongSphere is on)
+ * "Play next" stands before "Add to queue" everywhere (it goes to the front of the queue instead of its end).
  * The name sits at the top; the hub in the middle cancels. Favourite is filled red when it already is one. */
 #include "dunkel.h"
 #include "screens.h"
@@ -24,7 +25,7 @@
 #include "theme_kit.h"
 #include "track_sheet.h"
 
-enum { A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE, A_PLAY, A_SHUFFLE, A_MOOD, A_SELECT, A_LYRICS, A_VQUEUE, A_N };   /* LYRICS, VQUEUE: the song ring only */
+enum { A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE, A_PLAY, A_SHUFFLE, A_MOOD, A_SELECT, A_LYRICS, A_VQUEUE, A_NEXT, A_N };   /* LYRICS, VQUEUE: the song ring only */
 static void (*g_sel_next)(void), (*g_sel)(void);   /* Zune: "Select" starts picking from this item (the Library sets it per hold) */
 void songmenu_offer_select(void (*fn)(void)) {
     g_sel_next = fn;
@@ -63,11 +64,14 @@ static void pick(int i) {
     int a = g_act[i];
     close_ov();
     switch (a) {
+        case A_NEXT:
         case A_QUEUE: {
             int r = g_gcol[0] ? queue_add_group(g_gcol, g_gval) : g_is_dir ? queue_add_folder(g_path) : queue_add_path(g_path);
-            if (g_is_dir || g_gcol[0]) {
+            if (a == A_NEXT && r > 0) queue_to_front(r);
+            if (a == A_NEXT && r == 1) ui_toast_icon(LV_SYMBOL_NEXT, ui_current_accent(), "Plays next");
+            else if (g_is_dir || g_gcol[0]) {
                 char t[48];
-                snprintf(t, sizeof t, r > 0 ? "Added %d songs to the queue" : r == -2 ? "Library busy - try again" : r == -1 ? "The queue is full" : "Nothing new to add", r);
+                snprintf(t, sizeof t, r > 0 ? (a == A_NEXT ? "%d songs play next" : "Added %d songs to the queue") : r == -2 ? "Library busy - try again" : r == -1 ? "The queue is full" : "Nothing new to add", r);
                 ui_toast(t);
             }
             else ui_toast_icon(LV_SYMBOL_LIST, ui_current_accent(), r > 0 ? "Added to the queue" : r < 0 ? "The queue is full" : "Can't queue that");
@@ -184,7 +188,7 @@ static void zune_menu(const char *title, const int *acts, int n) {
     lv_obj_clear_flag(g_ov, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(g_ov, hub_cb, LV_EVENT_CLICKED, NULL);
     static const char *const ZCAP[A_N] = { "add to queue", "add to playlist", "favourite", "go to album", "go to artist", "song info", "tags",
-                                           "rename", "copy / move", "delete", "play", "shuffle", "mood", "select", "lyrics", "view queue" };
+                                           "rename", "copy / move", "delete", "play", "shuffle", "mood", "select", "lyrics", "view queue", "play next" };
     static char lab[12][24];
     const char *lb[12];
     g_nact = n > 11 ? 11 : n;
@@ -221,21 +225,23 @@ static void dk_pick(int i) {
 }
 /* Dunkel: every item menu is a bottom sheet, its actions in one order and wording */
 static void dunkel_menu(const char *title, const int *acts, int n) {
-    static const int order[] = { A_PLAY, A_SHUFFLE, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_LYRICS, A_MOOD,
+    static const int order[] = { A_PLAY, A_SHUFFLE, A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_LYRICS, A_MOOD,
                                  A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE, A_SELECT };   /* no View queue: Next up has it */
     static const char *const NAME[A_N] = { [A_QUEUE] = "Add to queue", [A_PLAYLIST] = "Add to playlist", [A_FAV] = "Favourite",
         [A_ALBUM] = "Go to album", [A_ARTIST] = "Go to artist", [A_INFO] = "Song info", [A_TAGS] = "Tags", [A_RENAME] = "Rename",
         [A_COPYMOVE] = "Copy / Move", [A_DELETE] = "Delete", [A_PLAY] = "Play", [A_SHUFFLE] = "Shuffle", [A_MOOD] = "Mood",
-        [A_SELECT] = "Select", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "View queue" };
+        [A_SELECT] = "Select", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "View queue",
+        [A_NEXT] = "Play next" };
     static const char *const SHORT[A_N] = { [A_QUEUE] = "Queue", [A_PLAYLIST] = "Playlist", [A_FAV] = "Favourite",
         [A_ALBUM] = "Album", [A_ARTIST] = "Artist", [A_INFO] = "Info", [A_TAGS] = "Tags", [A_RENAME] = "Rename",
         [A_COPYMOVE] = "Move", [A_DELETE] = "Delete", [A_PLAY] = "Play", [A_SHUFFLE] = "Shuffle", [A_MOOD] = "Mood",
-        [A_SELECT] = "Select", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "Queue" };
+        [A_SELECT] = "Select", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "Queue",
+        [A_NEXT] = "Play next" };
     static const char *const GLYPH[A_N] = { [A_QUEUE] = LV_SYMBOL_PLUS, [A_PLAYLIST] = LV_SYMBOL_PLUS, [A_FAV] = "\xEF\x82\x8A",
         [A_ALBUM] = "@vinyl", [A_ARTIST] = "@mic", [A_INFO] = LV_SYMBOL_FILE, [A_TAGS] = LV_SYMBOL_DOWNLOAD,
         [A_RENAME] = LV_SYMBOL_EDIT, [A_COPYMOVE] = LV_SYMBOL_COPY, [A_DELETE] = LV_SYMBOL_TRASH, [A_PLAY] = LV_SYMBOL_PLAY,
         [A_SHUFFLE] = LV_SYMBOL_SHUFFLE, [A_MOOD] = LV_SYMBOL_GPS, [A_SELECT] = LV_SYMBOL_OK, [A_LYRICS] = LV_SYMBOL_AUDIO,
-        [A_VQUEUE] = LV_SYMBOL_BARS };
+        [A_VQUEUE] = LV_SYMBOL_BARS, [A_NEXT] = LV_SYMBOL_NEXT };
     const char *names[12], *glyphs[12];
     int hot[12];
     g_sel = g_sel_next;
@@ -274,12 +280,12 @@ static void open_menu(const char *title, const int *acts, int n) {
         return;
     }
     if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || th_null())) {
-        static const int order[] = {A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_QUEUE, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
-        static const char *const names[] = {"Favourite", "Go to album", "Go to artist", "Add to playlist", "Add to queue", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
-        static const char *const icons[] = {TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_PLUS, LV_SYMBOL_LIST, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
-        const char *labels[10], *glyphs[10];
+        static const int order[] = {A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_NEXT, A_QUEUE, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
+        static const char *const names[] = {"Favourite", "Go to album", "Go to artist", "Add to playlist", "Play next", "Add to queue", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
+        static const char *const icons[] = {TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_PLUS, LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
+        const char *labels[11], *glyphs[11];
         g_nact = 0;
-        for (int k = 0; k < 10; k++) for (int j = 0; j < n; j++) if (acts[j] == order[k] && g_nact < 8) {
+        for (int k = 0; k < 11; k++) for (int j = 0; j < n; j++) if (acts[j] == order[k] && g_nact < 11) {
             g_act[g_nact] = order[k];
             labels[g_nact] = names[k];
             glyphs[g_nact++] = icons[k];
@@ -303,14 +309,15 @@ static void open_menu(const char *title, const int *acts, int n) {
     lv_obj_add_flag(g_ov, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(g_ov, LV_OBJ_FLAG_SCROLLABLE);
     static const char *const GLYPH[A_N] = { LV_SYMBOL_LIST, LV_SYMBOL_PLUS, TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_FILE,
-                                           LV_SYMBOL_DOWNLOAD, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH, LV_SYMBOL_PLAY, LV_SYMBOL_SHUFFLE, LV_SYMBOL_GPS, LV_SYMBOL_OK };
-    static const char *const CAP[A_N] = { "Queue", "Playlist", "Favourite", "Album", "Artist", "Info", "Tags", "Rename", "Copy/Move", "Delete", "Play", "Shuffle", "Mood", "Select" };
+                                           LV_SYMBOL_DOWNLOAD, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH, LV_SYMBOL_PLAY, LV_SYMBOL_SHUFFLE, LV_SYMBOL_GPS, LV_SYMBOL_OK, [A_NEXT] = LV_SYMBOL_NEXT };
+    static const char *const CAP[A_N] = { "Queue", "Playlist", "Favourite", "Album", "Artist", "Info", "Tags", "Rename", "Copy/Move", "Delete", "Play", "Shuffle", "Mood", "Select", [A_NEXT] = "Play next" };
     orbit_item_t it[8];
-    g_nact = n > 8 ? 8 : n;
-    for (int i = 0; i < g_nact; i++) {
-        g_act[i] = acts[i];
-        it[i].glyph = GLYPH[acts[i]];
-        it[i].cap = CAP[acts[i]];
+    g_nact = 0;
+    for (int i = 0; i < n && g_nact < 8; i++) {
+        if (n > 8 && acts[i] == A_TAGS) continue;           /* a full ring: Tags is in Song info */
+        g_act[g_nact] = acts[i];
+        it[g_nact].glyph = GLYPH[acts[i]];
+        it[g_nact++].cap = CAP[acts[i]];
     }
     if (g_song_ring) {   /* the song menu's own wording */
         static const char *const SCAP[A_N] = { [A_QUEUE] = "+Queue", [A_PLAYLIST] = "+Playlist", [A_FAV] = "Favourite", [A_ALBUM] = "Album",
@@ -394,10 +401,10 @@ void songmenu_open_song(const char *path) {                   /* Library */
     load_song(path);
     const char *sl = strrchr(path, '/');
     snprintf(g_name, sizeof g_name, "%s", sl ? sl + 1 : path);
-    static const int A[9] = { A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_QUEUE, A_VQUEUE, A_LYRICS, A_INFO, A_TAGS };   /* the lists have room for Tags; in the rings it is in Song info */
-    static const int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_VQUEUE, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12 */
+    static const int A[10] = { A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_NEXT, A_QUEUE, A_VQUEUE, A_LYRICS, A_INFO, A_TAGS };   /* the lists have room for Tags; in the rings it is in Song info */
+    static const int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_NEXT, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12, with Play next for View queue */
     g_song_ring = !th_zune() && !th_dunkel();
-    open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : 9);
+    open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : 10);
     g_song_ring = 0;
 }
 void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {   /* folder browser: a song */
@@ -409,8 +416,8 @@ void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {
     load_song(p);
     snprintf(g_dir, sizeof g_dir, "%s", dir);
     snprintf(g_name, sizeof g_name, "%s", name);
-    static const int A[8] = { A_QUEUE, A_PLAYLIST, A_FAV, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
-    open_menu(name, A, 8);
+    static const int A[9] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
+    open_menu(name, A, 9);
 }
 void songmenu_open_folder(const char *dir, const char *name, void (*done)(void)) { /* folder browser: a folder */
     snprintf(g_path, sizeof g_path, "%s/%s", dir, name);
@@ -421,8 +428,8 @@ void songmenu_open_folder(const char *dir, const char *name, void (*done)(void))
     g_done = done;
     g_have_song = 0;
     g_fav = 0;
-    static const int A[6] = { A_QUEUE, A_PLAYLIST, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
-    open_menu(name, A, 6);
+    static const int A[7] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
+    open_menu(name, A, 7);
 }
 void songmenu_open_group(const char *col, const char *val, const char *title, void (*play)(int shuffle)) {   /* Library: album / artist / genre */
     if (!col || !val || !val[0]) return;
@@ -434,7 +441,7 @@ void songmenu_open_group(const char *col, const char *val, const char *title, vo
     g_have_song = 0;
     g_fav = 0;
     g_path[0] = 0;
-    int A[6] = { A_PLAY, A_SHUFFLE, A_QUEUE, A_PLAYLIST }, n = 4;
+    int A[7] = { A_PLAY, A_SHUFFLE, A_NEXT, A_QUEUE, A_PLAYLIST }, n = 5;
     int album = !strcmp(col, "ALBUM");
     if (album) A[n++] = A_TAGS;                                                    /* Tags: albums only */
     if (sphere_ui_enabled() && (album || !strcmp(col, "ARTIST"))) A[n++] = A_MOOD; /* Mood: albums and artists */

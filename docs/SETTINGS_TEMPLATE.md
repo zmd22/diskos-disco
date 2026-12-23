@@ -60,7 +60,7 @@ Themes keep their own look and way of moving about; the options, names and order
 - **Quick Settings, default:** Wi-Fi, Bluetooth, Equalizer, Modes, Shuffle, Sleep, Search, Settings. With seven places Search is left
   out, with six Sleep too. A saved arrangement is never changed.
 - **Track and song menus:** the rings have Favourite, Lyrics, Album, Artist, View queue, Info, +Queue, +Playlist (Tags is Auto-tag in
-  Song info). The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`.
+  Song info). A song held in the Library has Play next in place of View queue. The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`.
 - **Shortcuts** is the name of that page in every theme; "All apps" is the list behind it.
 
 ## Verification before merging

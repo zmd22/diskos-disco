@@ -16,6 +16,8 @@ typedef struct {
                        * with the normalized 2=playing / 1=paused inference (and publishes g_playing). */
     int  have_track;
     int  pos_id;      /* the current row of the player queue (LIST_SONG_0.ID, from a2 song.pos_id); 0 = unknown */
+    int  queued;      /* discfw: the queued song that plays (its uid, -1 after a restart); 0 = a song of the list. pos_id is then 0 */
+    int  list_id;     /* discfw: the row of the list (LIST_SONG_0.ID) playback is on, or goes on after once the queue is done */
     int  sample_rate; /* Hz, from song_sample_rate */
     int  is_dsd;      /* DSD stream */
     int  is_favorite; /* outer "love" flag */
@@ -52,5 +54,16 @@ void ipc_health_check(void);           /* ~30s: detect player-restart queue recr
 int  ipc_take_reconnected(void);       /* 1 (and clears) after a recovery reattach -> caller resyncs */
 unsigned ipc_rx_frames(void);          /* count of /ui frames received from the player (>0 => player up) */
 int  ipc_player_mode(void);            /* last a607 player mode this gen: -1=none, 8=LOCALPLAYER (v2.40 oracle) */
+#ifdef DISKOS_DISCFW
+/* The queue (queue.c) on discfw: the player link holds the waiting songs and lines them up behind the current one. */
+typedef struct {
+    int uid;          /* names this entry; never 0 */
+    int track, cue, iso;                                   /* which song of the file; track -1 = any */
+    char path[256];
+} ipc_qsong_t;
+void ipc_queue_set(const ipc_qsong_t *q, int n);           /* all waiting songs, in play order */
+int  ipc_queue_play(int uid);                              /* this one now; those before it are skipped. 0=sent */
+int  ipc_queue_took(void);                                 /* the last waiting song that was started or passed over */
+#endif
 unsigned ipc_generation(void);         /* bumps on each /ui reattach (player restart) - v2.40 one-shot re-arm */
 #endif
