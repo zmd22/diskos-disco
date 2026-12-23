@@ -495,15 +495,20 @@ static void songs_read(sqlite3 *d, songset_t *set) {
 /* Startup: the song list is read by a thread of its own, on its own connection, while the screens are built. The UI
  * thread takes the finished list over; anything there that needs the songs earlier waits for the rest of the read
  * (mdb_load_wait), so an unfinished list is never taken for an empty library. */
+static int total_count(sqlite3 *d);
+static int g_total = -1;         /* counted with the list at startup; -1 once that is history */
 static struct {
     pthread_t th;
     int pending;                 /* UI thread only: started and not taken over yet */
     atomic_int done;
     songset_t set;               /* the thread's until it is joined */
+    int total;                   /* so is this: every song and audiobook */
 } g_ld;
 static void *load_worker(void *a) {
     (void)a;
-    songs_read(db_read_wait(4000), &g_ld.set);
+    sqlite3 *d = db_read_wait(4000);
+    songs_read(d, &g_ld.set);
+    g_ld.total = total_count(d);
     atomic_store(&g_ld.done, 1);
     return NULL;
 }
@@ -517,6 +522,7 @@ void mdb_load_wait(void) {
     g_n = g_ld.set.n;
     g_cap = g_ld.set.cap;
     g_load_err = g_ld.set.err;
+    g_total = g_ld.total;
     memset(&g_ld.set, 0, sizeof g_ld.set);
     groups_free();
 }
@@ -542,6 +548,7 @@ void mdb_load_start(void) {
 
 int mdb_load(void) {
     mdb_load_wait();
+    g_total = -1;
     groups_free();                 /* library reloaded -> drop cached Artists/Albums/Genres */
     songset_t set = { g_songs, 0, g_cap, 0 };
     songs_read(db() ? db_read() : NULL, &set);
@@ -560,7 +567,12 @@ int mdb_song_count(void) {
  * empty?" and to size buffers that Favourites/Most-Played/Recent (unfiltered queries) also fill.
  * Returns -1 (not 0) if the query fails, so callers never mistake a query error for an empty DB. */
 int mdb_total_song_count(void) {
-    sqlite3 *d = db_read();
+    return total_count(db_read());
+}
+int mdb_startup_song_count(void) {
+    return g_total;
+}
+static int total_count(sqlite3 *d) {
     if (!d) return -1;
     sqlite3_stmt *st;
     int total = -1;
@@ -576,6 +588,23 @@ int mdb_total_song_count(void) {
         sqlite3_finalize(st);
     }
     return total;   /* >=0 on success, -1 on query failure */
+}
+/* 1 when there is certainly no song and no audiobook: a look at one row instead of counting them all */
+int mdb_library_empty(void) {
+    sqlite3 *d = db_read();
+    if (!d) return 0;
+    static const char *const Q[] = { "SELECT 1 FROM SONG LIMIT 1;", "SELECT 1 FROM BOOKS LIMIT 1;" };   /* no BOOKS table: no books */
+    for (int i = 0; i < 2; i++) {
+        sqlite3_stmt *st;
+        if (sqlite3_prepare_v2(d, Q[i], -1, &st, NULL) != SQLITE_OK) {
+            if (i == 0) return 0;
+            break;
+        }
+        int rc = sqlite3_step(st);
+        sqlite3_finalize(st);
+        if (rc != SQLITE_DONE) return 0;
+    }
+    return 1;
 }
 int mdb_load_failed(void) {
     mdb_load_wait();
@@ -2626,7 +2655,10 @@ int mdb_playlist_sync_registry(void) {
     /* 4. remember every playlist now in both registries (step -1's evidence for a later stock-side deletion) */
     if (ok && sqlite3_exec(d, "INSERT OR REPLACE INTO DISKOS_PL_SYNCED(PID, MEMBERS) SELECT p.ID, "
                              "(SELECT COUNT(*) FROM CUSTOM_PLAYLIST m WHERE m.PLAYLIST_ID=p.ID) FROM PLAYLIST_INFO p "
-                             "WHERE p.ID>0 AND EXISTS (SELECT 1 FROM CUSTOM_PLAYLIST_INDEX i WHERE i.LIST_ID=p.ID);", 0, 0, 0) != SQLITE_OK) ok = 0;
+                             "WHERE p.ID>0 AND EXISTS (SELECT 1 FROM CUSTOM_PLAYLIST_INDEX i WHERE i.LIST_ID=p.ID) "
+                             /* only what changed: writing the same rows again made every playlist listing wait for the flash */
+                             "AND NOT EXISTS (SELECT 1 FROM DISKOS_PL_SYNCED y WHERE y.PID=p.ID AND y.MEMBERS="
+                             "(SELECT COUNT(*) FROM CUSTOM_PLAYLIST m WHERE m.PLAYLIST_ID=p.ID));", 0, 0, 0) != SQLITE_OK) ok = 0;
     if (ok && sqlite3_exec(d, "RELEASE plsync;", 0, 0, 0) == SQLITE_OK) return 2;
     sqlite3_exec(d, "ROLLBACK TO plsync;", 0, 0, 0);
     sqlite3_exec(d, "RELEASE plsync;", 0, 0, 0);

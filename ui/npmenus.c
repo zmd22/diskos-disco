@@ -189,7 +189,6 @@ static void ctx_addpl_cb(lv_event_t *e) {
         return;
     }   /* nothing playing/loaded */
     plpick_set_song(g_path, 0, NULL);          /* add the current track */
-    plpick_reload();                  /* refresh list + clear any old toast */
     screen_show(SCR_PLPICK);
 }
 static void ctx_fav_cb(lv_event_t *e) {
@@ -920,7 +919,7 @@ void plpick_set_song(const char *path, int pos_id, const char *title) {
     g_pick_sub = g_pick_path[0] && mdb_song_subtrack_verified(g_pick_path, pos_id, title, &g_pick_track, NULL, NULL);
     /* the path alone names several tracks and none was established: never add them all */
     g_pick_unsure = g_pick_path[0] && !g_pick_sub && mdb_song_multi(g_pick_path);
-    if (th_zune()) plpick_reload();                                   /* Zune: the ticks and the title follow the song */
+    plpick_reload();                  /* the playlists as they are now; Zune: the ticks and the title follow the song */
 }
 void plpick_set_group(const char *col, const char *val) {
     screen_need(SCR_PLPICK);
@@ -1183,7 +1182,7 @@ void plpick_create(lv_obj_t *root) {
     lv_obj_set_style_text_font(tl, TF(UI_14), 0);
     lv_obj_center(tl);
     lv_obj_add_flag(g_pick_toast, LV_OBJ_FLAG_HIDDEN);
-    plpick_reload();
+    /* the rows come with plpick_set_*(): this runs right after the boot animation, where reading them held it up for a second */
 }
 
 /* ---- Zune add-to-playlist (Figma 68): "add <song> to...", new playlist in a ring, each playlist with its mosaic and a

@@ -67,6 +67,7 @@ int  discfw_ota(const char *verb);                     /* "check", "install" or 
 int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
 void discfw_bt_get(discfw_bt_t *out);
 int  discfw_bt_take_result(void);                      /* how the last request ended: DISCFW_BT_*, 0 = nothing new */
+int  discfw_take_wifi(void);                           /* Wi-Fi was switched, here or elsewhere: 1/0, -1 = nothing new */
 void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
 void discfw_mpd_net(int on);                           /* open or close MPD's network port (it has no password) */
 const char *discfw_touch_dev(void);                    /* the touchscreen's /dev/input node, found by name */

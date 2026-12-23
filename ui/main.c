@@ -1091,7 +1091,7 @@ static void storage_tick(lv_timer_t *t) {
     }
     if (g_sd_phase == SD_LOCAL) {
         if (!sd_io_allowed() && storage_media_local()) {
-            if (sd_io_resume() && mdb_total_song_count() == 0 && !mdb_load_failed()) scanner_start();
+            if (sd_io_resume() && mdb_library_empty() && !mdb_load_failed()) scanner_start();
         }
         return;
     }

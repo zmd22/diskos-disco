@@ -46,6 +46,7 @@ static int g_fd = -1;
 static discfw_state_t g_st = { .volume_pct = -1, .mode = "player" };
 static discfw_bt_t g_bt = { .enabled = -1, .battery = -1 }, g_btl;   /* what is known; the list being received */
 static int g_bt_result;
+static int g_wifi = -1;                                    /* wifi.enabled as last reported and not taken yet */
 static _Atomic int g_mpd_net;                              /* MPD Remote Control, for the link thread */
 static char g_toast[160];
 static int g_keys[8], g_key_n;
@@ -137,6 +138,14 @@ int discfw_bt_take_result(void) {
     g_bt_result = 0;
     pthread_mutex_unlock(&g_mu);
     return r;
+}
+
+int discfw_take_wifi(void) {
+    pthread_mutex_lock(&g_mu);
+    int w = g_wifi;
+    g_wifi = -1;
+    pthread_mutex_unlock(&g_mu);
+    return w;
 }
 
 static int field_int(const char *line, const char *key, int missing) {
@@ -250,6 +259,8 @@ static void on_line(const char *line) {
     if (is_state && discfw_field(line, "mode", v, sizeof v)) snprintf(g_st.mode, sizeof g_st.mode, "%.15s", v);
     if (is_state || !strcmp(tag, "!ota")) ota_line(line);
     bt_line(tag, line);
+    if ((!strcmp(tag, "!set") || !strcmp(tag, "ok")) && discfw_field(line, "key", v, sizeof v) && !strcmp(v, "wifi.enabled"))
+        g_wifi = field_int(line, "val", -1);
     if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
     if (!strcmp(tag, "!toast") && discfw_field(line, "text", v, sizeof v) && !bt_toast(v)) snprintf(g_toast, sizeof g_toast, "%s", v);
     if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) {
@@ -340,6 +351,7 @@ static void *link_thread(void *arg) {
         ntp_send();
         discfw_set("net.mpd", g_mpd_net);                  /* discfw has it on; only a change restarts MPD */
         discfw_send("hello ui");
+        discfw_send("get wifi.enabled");
         discfw_send("bt list");
         size_t n = 0;
         ssize_t r;

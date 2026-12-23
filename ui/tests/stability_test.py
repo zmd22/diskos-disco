@@ -54,6 +54,7 @@ static char toast[100];
 static void ui_toast(const char *s){snprintf(toast,sizeof toast,"%s",s);}
 static void redraw(void){}
 typedef int lv_timer_t;
+#define lv_timer_set_period(t, ms) ((void)(t))
 '''
 wrapper=r'''
 static eq_profile_t fixture_profile;

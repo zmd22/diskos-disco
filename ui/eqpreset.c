@@ -56,7 +56,7 @@ static void profile_paint(int p, int read, int graphic, const int hz[10]) {
     lv_label_set_text(note_label, read == -2 ? "Loading profile..." : read < 0 ? "Profile unavailable" : p < 11 ? "Built-in preset" : !graphic ? "Parametric profile" : !fw_custom_peq_curve_writable(hz, 10) ? "Custom editing unavailable" : "Editable profile");
 }
 static void profile_poll(lv_timer_t *timer) {
-    (void)timer;
+    if (!profile_ticket) lv_timer_pause(timer);            /* asking for a profile starts it again */
     if (screen_current() != SCR_EQ || !profile_ticket) return;
     eq_profile_t result;
     if (eq_profile_take(profile_ticket, &result)) {
@@ -250,6 +250,7 @@ void eqpreset_refresh(void) {
     profile_ticket = 0;
     if (p >= 11) {
         profile_ticket = eq_profile_request(p);
+        if (profile_timer) lv_timer_resume(profile_timer);
         profile_paint(p, profile_ticket ? -2 : -1, 0, NULL);
     }
     else profile_paint(p, 0, 0, NULL);

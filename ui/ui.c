@@ -3965,7 +3965,13 @@ void ui_idle_test_songs(int n) {
 }          /* host renders: a library of n songs */
 const char *ui_idle_count_text(void) {                       /* one count per call: ask when the idle state is entered */
     static char cnt[48];
-    int n = g_idle_songs = g_idle_test >= 0 ? g_idle_test : mdb_total_song_count();
+    /* while the song list is still being read at startup, the number of last time: counting would hold the screen up */
+    int n = g_idle_test >= 0 ? g_idle_test : mdb_load_busy() ? cfg_get_int("songs_seen", 0) : 0;
+    if (n <= 0 && g_idle_test < 0) {
+        n = mdb_total_song_count();
+        if (n > 0) cfg_set_int("songs_seen", n);
+    }
+    g_idle_songs = n;
     if (n >= 1000) snprintf(cnt, sizeof cnt, "%d,%03d songs on the card", n / 1000, n % 1000);
     else if (n > 0) snprintf(cnt, sizeof cnt, "%d song%s on the card", n, n == 1 ? "" : "s");
     else snprintf(cnt, sizeof cnt, "No music on the card yet");
@@ -5768,11 +5774,19 @@ void ui_set_prewarm_mode(int m) {
 }   /* 0=off 1=idle 2=idle&charging */
 
 static int pw_temp_dc(void) {            /* battery temp, tenths-C; -1 on read failure */
+    /* asked once a song during a sweep; each reading goes over the battery chip's slow bus, so one serves for 5 s */
+    static int last = -1;                /* the worker thread's own */
+    static time_t at;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (last >= 0 && now.tv_sec - at < 5) return last;
     FILE *f = fopen("/sys/class/power_supply/cw221X-bat/temp", "r");
     if (!f) return -1;
     int t = -1;
     if (fscanf(f, "%d", &t) != 1) t = -1;
     fclose(f);
+    last = t;
+    at = now.tv_sec;
     return t;
 }
 static int pw_charging(void) {

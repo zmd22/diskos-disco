@@ -150,6 +150,8 @@ typedef struct {
     long position_ms;           /* saved resume position (0 if none) */
     int  completed;
 } book_t;
+int  mdb_library_empty(void);   /* 1 = certainly no song and no audiobook; quicker than counting */
+int  mdb_startup_song_count(void);   /* the same count, made while the list was read at startup; -1 = none, or outdated by a rescan */
 int  mdb_total_song_count(void);                            /* full SONG count incl. audiobooks (buffer sizing / empty check) */
 int  mdb_is_book_path(const char *path);                    /* 1 if this path is an audiobook (.m4b) */
 int  mdb_song_genre(const char *path, int track, char *out, int cap);   /* GENRE of the song row for `path` (sub-track `track` > 0, else the first row); 1 = found. Safe off the UI thread */
