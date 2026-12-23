@@ -1311,7 +1311,7 @@ void dhome_title_apply(void) {
 static lv_obj_t *g_top_hit;
 static void wx_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
-    if (c == LV_EVENT_SHORT_CLICKED && lv_event_get_target(e) == g_pill) {   /* not CLICKED: that follows a hold */
+    if (c == LV_EVENT_SHORT_CLICKED && lv_event_get_target(e) == g_pill && ui_press_travel() < 20) {   /* not CLICKED: that follows a hold; a pull-down begun on the clock is no tap */
         if (simple_cfg_get_int("clock_weather", 1)) weather_app_open();      /* weather hidden: the clock isn't a button */
     }
     else if (c == LV_EVENT_LONG_PRESSED) {
