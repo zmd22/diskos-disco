@@ -2,6 +2,7 @@
 /* Squash: presentation over Disco's action catalogue, configuration editor and Music behaviour. */
 #include "simple_theme.h"
 #include "dunkel.h"
+#include "tide.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
@@ -22,7 +23,7 @@ LV_FONT_DECLARE(diskos_splash_disco_72)
 /* Squash's keys are simple_*, Dunkel's dunkel_* (its own Music screen, hints and app shelf). */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
-    const char *ns = th_dunkel() ? "dunkel_" : "simple_";
+    const char *ns = th_tide() ? "tide_" : th_dunkel() ? "dunkel_" : "simple_";
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
         snprintf(buf, n, "%s%s", ns, key);
@@ -37,13 +38,18 @@ static const char *scope(const char *key, char *buf, size_t n) {
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "%s%s", th_dunkel() ? "dk_app" : "sm_app", key+6);
+        snprintf(buf, n, "%s%s", th_tide() ? "td_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
         return buf;
     }
     return key;
 }
 int simple_cfg_get_int(const char *k, int d) {
     char b[64];
+    if (th_tide()) {     /* Tide: the water is the progress; the clock is always there unless it is switched off */
+        if (!strcmp(k, "disco_prog_shape")) return 0;
+        if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol") || !strcmp(k, "disco_scroll")) return 1;
+        if (!strcmp(k, "disco_clock")) return cfg_get_int("tide_clock", 1);
+    }
     if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
         if (!strcmp(k, "disco_sheen") || !strcmp(k, "disco_side")) return 0;
@@ -474,6 +480,7 @@ void simple_nav_screen(int scr) {
         lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
     }
     simple_qs_visible(scr == SCR_QUICK);
+    if (th_tide()) tide_screen(scr);
     if (!nav_hub) return;
     int show = scr == SCR_HOME && !th_dunkel();   /* Dunkel: no D! hub; swipe up for the menu */
     if (show) {
@@ -549,6 +556,7 @@ void simple_qs_battery(int pct, int charging) {
     if (qs_percent == pct && qs_charging == charging && qs_batt) return;
     qs_percent = pct;
     qs_charging = charging;
+    if (th_tide()) tide_qs_battery(pct, charging);
     if (!qs_batt) return;
     lv_arc_set_value(qs_batt, pct < 0 ? 0 : pct);
     lv_obj_set_style_arc_opa(qs_batt, 255, LV_PART_INDICATOR);
@@ -559,6 +567,10 @@ void simple_qs_battery(int pct, int charging) {
 }
 void simple_qs_refresh(int playing) {
     if (!qs_root || screen_current() != SCR_QUICK) return;
+    if (th_tide()) {
+        tide_qs_refresh();
+        return;
+    }
     if (qs_pp_icon && qs_last_playing != !!playing) {
         qs_last_playing = !!playing;
         lv_label_set_text(qs_pp_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
@@ -657,13 +669,17 @@ static void qs_tick(lv_timer_t *t) {
     (void)t;
     if (ui_display_is_off() || screen_current() != SCR_QUICK) return;
     simple_qs_refresh(ui_is_playing());
-    if (qs_charging && qs_percent >= 0) {
+    if (qs_batt && qs_charging && qs_percent >= 0) {
         int phase = lv_tick_get()%1600;
         lv_obj_set_style_arc_opa(qs_batt, 140+115*(phase < 800 ? phase : 1600-phase)/800, LV_PART_INDICATOR);
     }
 }
 void simple_qs_build(void) {
     if (!qs_root) return;
+    if (th_tide()) {
+        tide_qs_build();
+        return;
+    }
     if (qs_grid) lv_obj_delete(qs_grid);
     qs_grid = lv_obj_create(qs_root);
     lv_obj_remove_style_all(qs_grid);
@@ -708,6 +724,13 @@ void simple_qs_build(void) {
 void simple_qs_create(lv_obj_t *r) {
     qs_last_playing = qs_last_progress = -1;
     qs_root = r;
+    if (th_tide()) {
+        tide_qs_create(r);
+        tide_qs_battery(qs_percent, qs_charging);
+        if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 500, NULL);
+        simple_qs_visible(screen_current() == SCR_QUICK);
+        return;
+    }
     lv_obj_set_style_bg_color(r, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(r, 255, 0);
     qs_bright = arc(r, 222, 318, 1);
@@ -899,6 +922,7 @@ lv_obj_t *simple_test_qs_button(int slot) {
 int simple_owns_point(int x, int y) {
     if (!th_simple()) return 0;
     if (simple_volume_visible()) return 1;
+    if (th_tide() && tide_qs_owns(x, y)) return 1;
     if (nav_on) return 1;
     return nav_hub && !lv_obj_has_flag(nav_hub, LV_OBJ_FLAG_HIDDEN) && (x-180)*(x-180)+(y-316)*(y-316) <= 36*36;
 }
@@ -952,10 +976,12 @@ static int sv_pending, sv_closing, sv_offset = 12, sv_target, sv_failures;
 static uint32_t sv_sent;
 /* Squash's volume is an arc; Dunkel's a straight slider in the pill */
 static int sv_get(void) {
+    if (th_tide()) return tide_volume_get();
     return th_dunkel() ? lv_slider_get_value(sv_arc) : lv_arc_get_value(sv_arc);
 }
 static void sv_set(int v) {
-    if (th_dunkel()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
+    if (th_tide()) tide_volume_set(v);
+    else if (th_dunkel()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
     else lv_arc_set_value(sv_arc, v);
 }
 static void sv_dunkel_build(void);
@@ -963,7 +989,7 @@ static void sv_dunkel_build(void);
 #define SV_DH 72
 #define SV_DY 76                                              /* over the cover on Music, clear of the title */
 /* The sheet starts here: just above Squash's cap, or Dunkel's pill itself. Moving it redraws that much, not all of it */
-#define SV_TOP (th_dunkel() ? SV_DY : 212)
+#define SV_TOP (th_tide() ? 0 : th_dunkel() ? SV_DY : 212)
 static void sv_frame(void *o, int32_t y) {
     sv_offset = y;
     lv_obj_set_y(o, SV_TOP+y);
@@ -996,7 +1022,7 @@ static void sv_close(void) {
     lv_timer_pause(sv_timer);
     sv_closing = 1;
     lv_anim_delete(sv_sheet, sv_frame);
-    if (!screen_get_anim()) {
+    if (th_tide() || !screen_get_anim()) {                       /* Tide's fills the screen: it comes and goes at once */
         sv_frame(sv_sheet, 12);
         sv_root_show(0);
         sv_closing = 0;
@@ -1027,6 +1053,7 @@ static void sv_number(int v) {
         const char *g = v <= 0 ? LV_SYMBOL_MUTE : v < VOL_MAX / 2 ? LV_SYMBOL_VOLUME_MID : LV_SYMBOL_VOLUME_MAX;
         if (strcmp(lv_label_get_text(sv_glyph), g)) lv_label_set_text_static(sv_glyph, g);
     }
+    if (!sv_value) return;                                   /* Tide writes its own */
     snprintf(b, sizeof b, "%d", v);
     if (strcmp(lv_label_get_text(sv_value), b)) lv_label_set_text(sv_value, b);
 }
@@ -1095,7 +1122,11 @@ void simple_volume_show(int value) {
         lv_obj_clear_flag(sv_sheet, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
         lv_obj_set_user_data(sv_sheet, &simple_control_tag);
         kit_keep(sv_sheet);
-        if (th_dunkel()) sv_dunkel_build();
+        if (th_tide()) {
+            sv_arc = tide_volume_build(sv_sheet, sv_close);
+            lv_obj_set_user_data(sv_arc, &simple_control_tag);
+            lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
+        } else if (th_dunkel()) sv_dunkel_build();
         else {
         lv_obj_t *cap = circle(sv_sheet, 180, 468-SV_TOP, 500);
         lv_obj_set_style_bg_color(cap, TC(SURFACE), 0);
@@ -1154,7 +1185,7 @@ void simple_volume_show(int value) {
     if (opening) {
         sv_closing = 0;
         lv_anim_delete(sv_sheet, sv_frame);
-        if (!screen_get_anim()) {
+        if (th_tide() || !screen_get_anim()) {
             sv_frame(sv_sheet, 0);
             return;
         }
@@ -1277,6 +1308,11 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
         lv_style_value_t v;
         if (lv_obj_get_local_style_prop(o, props[p], &v, sels[s]) != LV_STYLE_RES_FOUND) continue;
         uint32_t c = lv_color_to_u32(v.color)&0xFFFFFFu;
+        if (th_tide()) {                                     /* the whole screen follows the pair, every shade of it */
+            uint32_t n = theme_tide_map(c);
+            if (n != c) lv_obj_set_local_style_prop(o, props[p], (lv_style_value_t){.color = theme_color_from_rgb(n)}, sels[s]);
+            continue;
+        }
         for (int k = 0; k < RC_N; k++) if (c == from[k]) {
             lv_style_value_t n = {.color = to[k]};
             lv_obj_set_local_style_prop(o, props[p], n, sels[s]);
@@ -1295,5 +1331,11 @@ void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
         if (r) recolour(r, from, to);
     }
     lv_obj_t *kept[] = {nav_root, nav_hub, qs_root, sv_root, action_arrow};
+    if (th_tide()) {                                         /* its map is no second pass: a colour may be both old and new */
+        recolour(lv_layer_top(), from, to);
+        lv_obj_report_style_change(NULL);
+        tide_pair_changed();
+        return;
+    }
     for (unsigned i = 0; i < sizeof kept/sizeof *kept; i++) if (kept[i]) recolour(kept[i], from, to);   /* a second pass finds nothing old */
 }

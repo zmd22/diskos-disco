@@ -126,4 +126,4 @@ all Null (widest letters), Graphite and Zune light, Braun 2.0 and Dunkel. One sc
     ui/tests/host_build/host-render 16 0 app-builtin:cat-dash 0 out.ppm
 
 The first number is the theme (6 Stone, 8 Ring, 9 Braun, 10 Disco, 11 Null, 12 Squash, 13 Zune, 14 Braun 2.0, 15 Graphite,
-16 Dunkel), the second 0 dark or 1 light. `app-shortcuts`, `app-all`, `app-all2`, `appshelf` and `appshelf-pick` show the lists.
+16 Dunkel, 17 Tide), the second 0 dark or 1 light. `app-shortcuts`, `app-all`, `app-all2`, `appshelf` and `appshelf-pick` show the lists.

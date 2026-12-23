@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "screenmgr.h"
 #include "simple_theme.h"
+#include "tide.h"
 #include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
@@ -578,6 +579,10 @@ static void apply_bluetooth_connection(int v);
 static void apply_grp_musictext(int v);
 static void apply_grp_musicinfo(int v);
 static void apply_grp_clockinfo(int v);
+static void apply_tide(int v) {
+    (void)v;
+    tide_home_apply();
+}
 static void apply_clockinfo(int v) {
     (void)v;
     void null_clockinfo_apply(void);
@@ -1292,6 +1297,10 @@ static const setting_t TABLE[] = {
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
     { "Music Screen", "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
+    { "Music Screen", "Playback buttons", ST_TOGGLE, "tide_buttons", 0, 1, 1, NULL, 0, NULL, apply_tide, 1,
+      "Previous, play and next on Music. Off: swipe the cover for next and previous, double-tap it to play or pause.", NULL },
+    { "Music Screen", "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_tide, 1,
+      "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
     { "Music Screen", "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Music Screen", "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
@@ -1929,7 +1938,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(th_tide() ? "Tide takes its two colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1991,7 +2000,7 @@ static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
 /* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
+static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
@@ -2586,7 +2595,7 @@ void setting_detail_refresh(void) {
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v)
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v) : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_tide() ? "Tide takes its two colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -2996,7 +3005,7 @@ static void howto_body(lv_obj_t *root) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
+        bodies[1] = th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }

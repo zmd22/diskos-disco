@@ -10,6 +10,7 @@
 #include "screens.h"
 #include "applist.h"
 #include "theme.h"
+#include "theme_kit.h"
 #include "config.h"
 #include "curvelist.h"
 #include "menu_apps.h"
@@ -290,6 +291,7 @@ static void pick_build(void) {
         lv_obj_set_pos(m, 10 + TILE - 16, (ROW_H - TILE) / 2 - 6);
         lv_obj_set_style_radius(m, LV_RADIUS_CIRCLE, 0);
         lv_obj_remove_flag(m, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        if (th_tide()) kit_bare(m);                /* a mark, not a card: it keeps its fill */
         if (at >= 0) {
             lv_obj_set_style_bg_color(m, TC(ACCENT_PRIMARY), 0);
             lv_obj_set_style_bg_opa(m, LV_OPA_COVER, 0);

@@ -43,9 +43,14 @@ int         theme_variant(void);                    /* 0 dark, 1 light (the acti
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
-#define THEME_PRESET_COUNT 17 /* saved-ID capacity, including retired holes */
+#define THEME_PRESET_COUNT 18 /* saved-ID capacity, including retired holes */
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
-int th_dunkel(void);
+int th_dunkel(void);               /* Dunkel or Tide, which is built on it */
+#define THEME_PRESET_TIDE 17     /* two colours per cover, every amount is water: Dunkel's structure, its own look (tide.c) */
+int th_tide(void);
+uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
+void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THEME_TIDE_PAIRS-1) */
+#define THEME_TIDE_PAIRS 14
 #define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */

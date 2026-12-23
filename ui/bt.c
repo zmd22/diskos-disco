@@ -3211,7 +3211,7 @@ void bt_create(lv_obj_t *root) {
         lv_obj_set_style_bg_color(g_sw, TC(SURFACE_RAISED), LV_PART_MAIN);
         lv_obj_set_style_bg_color(g_sw, b2_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(g_sw, TC(TEXT_DISABLED), LV_PART_KNOB);
-        lv_obj_set_style_bg_color(g_sw, TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(g_sw, th_tide() ? TC(SWITCH_KNOB) : TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
         kit_keep(g_sw);
         lv_obj_set_style_text_font(g_hsub, TF(UI_16), 0);
         lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 102);
