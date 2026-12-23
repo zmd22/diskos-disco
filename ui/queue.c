@@ -11,7 +11,10 @@
  * and plays the first queued song from its start. No mid-song reload, no seeking back. As queued songs
  * start they drop off the queue; when playback reaches your list again the UI switches back to it at that
  * song, in your own play mode. Going back (Previous) is left alone. The queue is kept in
- * /usr/data/diskos_queue.tsv. */
+ * /usr/data/diskos_queue.tsv.
+ *
+ * On discfw none of that is needed: ipc_mpd.c lines the waiting songs up behind the current one in MPD, where the list
+ * being played stays as it is. This file then only keeps the queue, hands it over (link_send) and drops what started. */
 #include "screens.h"
 #include "modes.h"
 #include "braun.h"
@@ -46,10 +49,16 @@ typedef struct {
     char artist[96];
     long dur;
     int id, track, cue, iso, have_key;
+    int uid;                                      /* names this entry while Disco runs (discfw's player link) */
 } qitem_t;
 static qitem_t g_q[QMAX];                         /* what's still to come, in play order */
-static int g_qn, g_loaded;
+static int g_qn, g_loaded, g_uid;
+static unsigned g_rev;                            /* bumps when the queue changes (Up Next follows it) */
+unsigned queue_rev(void) {
+    return g_rev;
+}
 
+#ifndef DISKOS_DISCFW
 /* the session: our copy is what the player is playing */
 static int  g_active;
 
@@ -78,6 +87,21 @@ static char g_resume_name[256];
 static long g_resume_pid;
 static int g_resume_pos;
 static int  g_was_playing;
+static void link_send(void) {                     /* FiiO's player gets the queue when a song ends (queue_tick) */
+}
+#else
+void queue_note_prev(void) {
+}
+static void link_send(void) {
+    static ipc_qsong_t out[QMAX];
+    for (int i = 0; i < g_qn; i++) {
+        const qitem_t *q = &g_q[i];
+        out[i] = (ipc_qsong_t){ .uid = q->uid, .track = q->have_key ? q->track : -1, .cue = q->cue, .iso = q->iso };
+        memcpy(out[i].path, q->path, sizeof out[i].path);
+    }
+    ipc_queue_set(out, g_qn);
+}
+#endif
 
 static void view_reload(void);
 /* ---------------------------------------------------------------- storage */
@@ -229,6 +253,7 @@ static void load(void) {
         q.cue = numbers[3];
         q.iso = numbers[4];
         q.have_key = numbers[5];
+        q.uid = ++g_uid;
         g_q[g_qn++] = q;
     }
     int ok = valid && !ferror(f);
@@ -239,6 +264,8 @@ static void load(void) {
 /* ---------------------------------------------------------------- changes */
 static void changed(void) {                         /* the queue's content changed */
     save();
+    g_rev++;
+    link_send();
     ui_queue_changed();                            /* the Now Playing badge */
     /* nothing else: the song that's playing is left alone; the queue is applied when it ends */
     if (screen_current() == SCR_QUEUE) view_reload();
@@ -258,6 +285,7 @@ static int add_one(int id, const char *path, const char *title, const char *arti
     q->dur = dur;
     q->id = id;
     q->have_key = 0;
+    q->uid = ++g_uid;
     return 1;
 }
 static int add_path_tracks(const char *path) {
@@ -360,6 +388,36 @@ int queue_add_group(const char *col, const char *val) {        /* Library long-p
     if (n > 0) changed();
     return n;
 }
+/* "Play next": the last n songs, just added, go before everything else that waits */
+void queue_to_front(int n) {
+    if (n <= 0 || n >= g_qn) return;
+    static qitem_t tmp[QMAX];
+    memcpy(tmp, g_q, sizeof g_q[0] * (size_t)(g_qn - n));
+    memmove(&g_q[0], &g_q[g_qn - n], sizeof g_q[0] * (size_t)n);
+    memcpy(&g_q[n], tmp, sizeof g_q[0] * (size_t)(g_qn - n));
+    changed();
+}
+/* the waiting songs as Up Next rows; base_id = minus the song's uid */
+int queue_rows(mdb_qrow_t *out, int cap) {
+    load();
+    int n = g_qn < cap ? g_qn : cap;
+    for (int i = 0; i < n; i++) {
+        memset(&out[i], 0, sizeof out[i]);
+        out[i].base_id = -g_q[i].uid;
+        out[i].dur_ms = (int)g_q[i].dur;
+        snprintf(out[i].title, sizeof out[i].title, "%s", g_q[i].title);
+        snprintf(out[i].artist, sizeof out[i].artist, "%s", g_q[i].artist);
+        snprintf(out[i].path, sizeof out[i].path, "%s", g_q[i].path);
+    }
+    return n;
+}
+int queue_play_row(int base_id) {                             /* tap on such a row; 0 = it isn't waiting any more */
+    for (int i = 0; i < g_qn; i++) if (g_q[i].uid == -base_id) {
+        queue_jump(i);
+        return 1;
+    }
+    return 0;
+}
 void queue_clear(void) {
     load();
     if (!g_loaded) return;
@@ -416,10 +474,13 @@ void queue_path_moved(const char *o, const char *n) {         /* file rename / m
             char np[256];
             snprintf(np, sizeof np, "%s%s", n, g_q[i].path + ol);
             snprintf(g_q[i].path, sizeof g_q[i].path, "%s", np);
+            g_q[i].uid = ++g_uid;                             /* the player must open the new name */
             hit = 1;
         }
     if (hit) {
         save();
+        g_rev++;
+        link_send();
         if (screen_current() == SCR_QUEUE) view_reload();
     }
 }
@@ -435,6 +496,55 @@ void queue_path_removed(const char *p) {                      /* file / folder d
         changed();
     }
 }
+static void pop_through(int k) {
+    memmove(&g_q[0], &g_q[k+1], (size_t)(g_qn - k - 1) * sizeof g_q[0]);
+    g_qn -= k + 1;
+    save();
+    g_rev++;
+    ui_queue_changed();
+    if (screen_current() == SCR_QUEUE) view_reload();
+}
+#ifdef DISKOS_DISCFW
+void queue_note_external_play(void) {                         /* the player link keeps the queue behind whatever plays */
+}
+void queue_jump(int i) {                                       /* play queued song i now (the ones before it are skipped) */
+    if (!ui_local_playback_allowed() || modes_output_busy()) return;
+    load();
+    if (i < 0 || i >= g_qn) return;
+    if (ipc_queue_play(g_q[i].uid) != 0) {
+        ui_toast("Couldn't start queued song - try again");
+        return;
+    }
+    ui_cancel_book_resume();
+    ui_disarm_book_eoc();
+}
+/* Next (or Play) with songs queued: the player link plays the first of them itself, unless nothing is loaded yet */
+int queue_next(void) {
+    track_state_t st;
+    load();
+    ipc_get_state(&st);
+    if (g_qn == 0 || st.have_track) return 0;
+    if (!ui_local_playback_allowed() || modes_output_busy()) return -1;
+    queue_jump(0);
+    return 1;
+}
+void queue_tick(const track_state_t *st, int playing) {
+    static int sent, seen;
+    (void)st, (void)playing;
+    load();
+    if (g_loaded && !sent) {                                  /* what was left from last time */
+        sent = 1;
+        if (g_qn > 0) link_send();
+    }
+    int took = ipc_queue_took();
+    if (took == seen) return;
+    seen = took;
+    for (int i = 0; i < g_qn; i++) if (g_q[i].uid == took) {
+        pop_through(i);
+        break;
+    }
+}
+#else
 /* the user started something else: the queue stays, and re-anchors after the new song */
 void queue_note_external_play(void) {
     g_active = 0;
@@ -513,13 +623,6 @@ static void hand_back(int song) {                   /* the queue is done: back t
     if (g_ctx_type >= 0 && at >= 0) sent = ui_play_restore(g_ctx_type, g_ctx_name, g_ctx_pid, at + 1);
     else sent = ui_play_restore(-1, "", 0, 0);
     if (sent) g_active = 0;                       /* nothing to return to: just the play mode back */
-}
-static void pop_through(int k) {
-    memmove(&g_q[0], &g_q[k+1], (size_t)(g_qn - k - 1) * sizeof g_q[0]);
-    g_qn -= k + 1;
-    save();
-    ui_queue_changed();
-    if (screen_current() == SCR_QUEUE) view_reload();
 }
 /* Nothing to come back to (nothing loaded, or nothing playing whose song we can identify): the queue is the whole
  * list. Song `first` starts now and the rest follow in order; in the Shuffle play mode the queue is shuffled first.
@@ -731,6 +834,7 @@ void queue_tick(const track_state_t *st, int playing) {
     g_last_pos = st->position_ms;
     g_last_dur = st->duration_ms;
 }
+#endif
 /* ================================================================ the Queue screen */
 #define QW 288
 static lv_obj_t *g_root, *g_list, *g_sub, *g_clear_btn, *g_play_btn, *g_shuffle_btn;

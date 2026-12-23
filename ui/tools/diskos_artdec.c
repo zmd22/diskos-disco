@@ -16,6 +16,7 @@
  * for this request; outputs are created exclusively (never overwritten) and the caller validates them.
  *
  *   diskos-artdec poster <input> <outfile> writes 364x364 top-down BGRA for the fork immersive screen
+ *   diskos-artdec all    <input> <outdir>  art and poster from one decode; the poster is <outdir>/v.bgra ("all-soft": as art-soft)
  *
  * Exit status: 0 done, 2 usage, 3 no picture, 4 unsupported picture format, 5 malformed input, 6 over a resource
  * limit, 7 I/O error. Nothing is written unless all outputs were produced; a partial output is removed.
@@ -719,6 +720,7 @@ static void free_contrib(contrib_t *c){ if(c){ bfree(c[0].w); bfree(c); } }
 static uint16_t *resample(const unsigned char *src, int sw, int sh, int N, int box){
     contrib_t *cx = make_contrib(sw, N, box), *cy = make_contrib(sh, N, box);
     uint16_t *tmp = NULL, *out = NULL;
+    uint32_t *acc = NULL;
     if(!cx || !cy) goto fail;
     tmp = bmalloc(sizeof(uint16_t) * (size_t)sh * N * 3);       /* horizontal pass: sh rows x N, 8.8 */
     out = bmalloc(sizeof(uint16_t) * (size_t)N * N * 3);
@@ -738,18 +740,23 @@ static uint16_t *resample(const unsigned char *src, int sw, int sh, int N, int b
             t[x * 3 + 2] = (uint16_t)((b + (1 << (WBITS - 9))) >> (WBITS - 8));
         }
     }
+    /* row after row, not column by column: a column walk misses the cache at every step */
+    acc = bmalloc(sizeof(uint32_t) * (size_t)N * 3);
+    if(!acc) goto fail;
     for(int y = 0; y < N; y++){
         uint16_t *o = out + (size_t)y * N * 3;
-        for(int x = 0; x < N * 3; x++){
-            uint32_t v = 0;                                      /* <= 65280 * WSUM < 2^31 */
-            for(int k = 0; k < cy[y].count; k++) v += (uint32_t)cy[y].w[k] * tmp[(size_t)(cy[y].first + k) * N * 3 + x];
-            o[x] = (uint16_t)((v + (WSUM / 2)) >> WBITS);
+        for(int k = 0; k < cy[y].count; k++){                    /* sums stay <= 65280 * WSUM < 2^31 */
+            const uint16_t *t = tmp + (size_t)(cy[y].first + k) * N * 3;
+            uint32_t w = cy[y].w[k];
+            if(k == 0) for(int x = 0; x < N * 3; x++) acc[x] = WSUM / 2 + w * t[x];
+            else for(int x = 0; x < N * 3; x++) acc[x] += w * t[x];
         }
+        for(int x = 0; x < N * 3; x++) o[x] = (uint16_t)(acc[x] >> WBITS);
     }
-    bfree(tmp); free_contrib(cx); free_contrib(cy);
+    bfree(acc); bfree(tmp); free_contrib(cx); free_contrib(cy);
     return out;
 fail:
-    bfree(tmp); bfree(out); free_contrib(cx); free_contrib(cy);
+    bfree(acc); bfree(tmp); bfree(out); free_contrib(cx); free_contrib(cy);
     return NULL;
 }
 
@@ -778,34 +785,55 @@ static int orient(uint16_t **img, int N, int o){
 /* in-place Gaussian approximation: three box passes per axis, integer running sums. The box sizes for sigma 19
  * (standard n-box formula) are fixed at compile time so no floating point runs on the device. */
 static const int BLUR_BOXES_S19[3] = { 37, 37, 39 };   /* wl=37, wu=39, m=round((12*361-3*1369-12*37-9)/(-152))=2 */
+/* One pass over n samples in rows of `step` values; the sums are at most 39 * 65280, so v * M >> 32 is v / w exactly
+ * (checked for every sum in tests/artdec_test.py). */
+static inline uint16_t box_div(uint32_t v, uint32_t mul){ return (uint16_t)(((uint64_t)v * mul) >> 32); }
 static int blur_boxes(uint16_t *img, int N,const int boxes[3]){
-    uint16_t *line = bmalloc(sizeof(uint16_t) * (size_t)N * 3);
-    if(!line) return -1;
+    size_t row = (size_t)N * 3;
+    uint16_t *line = bmalloc(sizeof(uint16_t) * row);
+    uint32_t *acc = bmalloc(sizeof(uint32_t) * row);
+    /* the columns are done for whole rows at once; the rows already written over but still needed wait here */
+    uint16_t *ring = bmalloc(sizeof(uint16_t) * row * 20);
+    if(!line || !acc || !ring){ bfree(line); bfree(acc); bfree(ring); return -1; }
     for(int pass = 0; pass < 3; pass++){
         int r = (boxes[pass] - 1) / 2, w = 2 * r + 1;
-        for(int axis = 0; axis < 2; axis++){
-            for(int a = 0; a < N; a++){
-                for(int c = 0; c < 3; c++){
-                    uint32_t acc = 0;                        /* <= w * 65280 */
-#define AT(i) (axis ? img[((size_t)(i) * N + a) * 3 + c] : img[((size_t)a * N + (i)) * 3 + c])
-                    for(int k = -r; k <= r; k++){ int i = k < 0 ? 0 : (k > N - 1 ? N - 1 : k); acc += AT(i); }
-                    for(int b = 0; b < N; b++){
-                        line[b * 3 + c] = (uint16_t)((acc + (uint32_t)w / 2) / (uint32_t)w);
-                        int add = b + r + 1, sub = b - r;
-                        if(add > N - 1) add = N - 1;
-                        if(sub < 0) sub = 0;
-                        acc += AT(add); acc -= AT(sub);
-                    }
-#undef AT
+        uint32_t half = (uint32_t)w / 2, mul = (uint32_t)((((uint64_t)1 << 32) + (uint32_t)w - 1) / (uint32_t)w);
+        for(int a = 0; a < N; a++){                          /* along the rows */
+            uint16_t *p = img + (size_t)a * row;
+            for(int c = 0; c < 3; c++){
+                uint32_t s = 0;
+                for(int k = -r; k <= r; k++){ int i = k < 0 ? 0 : (k > N - 1 ? N - 1 : k); s += p[i * 3 + c]; }
+                for(int b = 0; b < N; b++){
+                    line[b * 3 + c] = box_div(s + half, mul);
+                    int add = b + r + 1, sub = b - r;
+                    if(add > N - 1) add = N - 1;
+                    if(sub < 0) sub = 0;
+                    s += p[add * 3 + c]; s -= p[sub * 3 + c];
                 }
-                for(int b = 0; b < N; b++) for(int c = 0; c < 3; c++){
-                    if(axis) img[((size_t)b * N + a) * 3 + c] = line[b * 3 + c];
-                    else img[((size_t)a * N + b) * 3 + c] = line[b * 3 + c];
-                }
+            }
+            memcpy(p, line, sizeof(uint16_t) * row);
+        }
+        memset(acc, 0, sizeof(uint32_t) * row);              /* down the columns */
+        for(int k = -r; k <= r; k++){
+            const uint16_t *p = img + (size_t)(k < 0 ? 0 : (k > N - 1 ? N - 1 : k)) * row;
+            for(size_t x = 0; x < row; x++) acc[x] += p[x];
+        }
+        for(int b = 0; b < N; b++){
+            uint16_t *p = img + (size_t)b * row;
+            memcpy(ring + (size_t)(b % 20) * row, p, sizeof(uint16_t) * row);   /* rows b-19..b as they were: r <= 19 */
+            int add = b + r + 1, sub = b - r;
+            if(add > N - 1) add = N - 1;
+            if(sub < 0) sub = 0;
+            const uint16_t *in = add <= b ? ring + (size_t)(add % 20) * row : img + (size_t)add * row;
+            const uint16_t *gone = ring + (size_t)(sub % 20) * row;
+            for(size_t x = 0; x < row; x++){
+                uint32_t s = acc[x];
+                p[x] = box_div(s + half, mul);
+                acc[x] = s + in[x] - gone[x];
             }
         }
     }
-    bfree(line);
+    bfree(line); bfree(acc); bfree(ring);
     return 0;
 }
 
@@ -999,10 +1027,11 @@ int main(int argc, char **argv){
         }
         if(g_budget>cap)g_budget=cap;
     }
-    int soft = !strcmp(argv[1],"art-soft");
+    int all = !strncmp(argv[1], "all", 3);                    /* art and poster from one decode; the poster is <outdir>/v.bgra */
+    int soft = !strcmp(argv[1],"art-soft") || !strcmp(argv[1], "all-soft");
     int saver = !strcmp(argv[1], "saver");
     int poster = !strcmp(argv[1], "poster");
-    if(!roulette && !saver && !poster && !soft && strcmp(argv[1], "art")) return ST_USAGE;
+    if(!roulette && !saver && !poster && !soft && strcmp(argv[1], "art") && strcmp(argv[1], "all")) return ST_USAGE;
 #ifndef ARTDEC_INPROC
     if(limits()) return ST_LIMIT;                             /* in-process: the budget above still applies */
 #endif
@@ -1074,8 +1103,16 @@ int main(int argc, char **argv){
     rc = make(&pic, 148, 1, 0, &c);
     if(rc == ST_OK) rc = make(&pic, 42, 1, 0, &t);
     if(rc == ST_OK) rc = soft?make_soft_backdrop(&pic,&b):make(&pic,360,0,1,&b);
-    stbi_image_free(pic.rgb);
     int mc = 0, mt = 0, mb = 0;
+    if(rc == ST_OK && all){                                   /* its own failure leaves the others alone: no v.bgra then */
+        char pv[4096];
+        uint16_t *v = NULL;
+        int mv = 0;
+        if(snprintf(pv, sizeof pv, "%s/v.bgra", argv[3]) < (int)sizeof pv && make(&pic, 364, 0, 0, &v) == ST_OK &&
+           write_bgra(pv, v, 364, &mv) != ST_OK && mv) unlink(pv);
+        bfree(v);
+    }
+    stbi_image_free(pic.rgb);
     if(rc == ST_OK) rc = write_bmp(pc, c, 148, &mc);
     if(rc == ST_OK) rc = write_bmp(pt, t, 42, &mt);
     if(rc == ST_OK) rc = write_bmp(pb, b, 360, &mb);
@@ -1093,12 +1130,15 @@ int main(int argc, char **argv){
 /* Inside mq_ui a decode must never push the system into the OOM killer (it kills mq_ui without a log line): the
  * budget is what MemAvailable leaves after an 8 MiB reserve, at most the usual 32 MiB; under 4 MiB the run is skipped
  * as "too large" (the cover simply isn't shown this time; the next request tries again). */
+#include "../memlocked.h"
 static size_t artdec_mem_budget(void){
     FILE *f = fopen("/proc/meminfo", "r"); if(!f) return BUDGET_BYTES;
     char line[128]; unsigned long long kb = 0; int found = 0;
     while(fgets(line, sizeof line, f)) if(sscanf(line, "MemAvailable: %llu kB", &kb) == 1){ found = 1; break; }
     fclose(f);
     if(!found) return BUDGET_BYTES;
+    unsigned long long locked = mem_locked_kb();             /* counted as available, but nobody gets it */
+    kb = kb > locked ? kb - locked : 0;
     unsigned long long avail = kb * 1024ULL, reserve = 8ULL << 20;
     if(avail <= reserve) return 0;
     avail -= reserve;

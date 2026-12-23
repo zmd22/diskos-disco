@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "sdio.h"
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "screens.h"
 #include "classic.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "braun.h"
 #include "braun2.h"
@@ -181,6 +183,7 @@ static lv_obj_t *g_title;
 static azjump_t g_az;         /* the "A - Z" pill + letter grid (azjump.c) */
 static lv_obj_t *g_lhint = NULL, *g_lhint_lbl = NULL;  /* rim-scroll A-Z position hint */
 static uint32_t  g_lhint_tick = 0;
+static lv_timer_t *g_lhint_tm;               /* hides the letter and the position; only runs while one of them shows */
 static char      g_lhint_ch = 0;
 static int g_view = VIEW_MENU;
 static int g_drill_kind = 0;  /* 1 album, 2 artist, 3 genre */
@@ -353,6 +356,7 @@ static const char *zlow(const char *t);
  * genres≤N, group-songs≤N) fits. Favourites can exceed N (MY_LOVE keeps a favourite whose song left the library),
  * so g_favs grows to the favourite count on its own (g_fav_cap). Allocated after mdb_load(); regrown after a
  * rescan (library_ensure_capacity) and for favourites (lib_ensure_fav_cap). */
+static int  g_sized;                    /* 1 = the buffers were sized to the real song count */
 static int  g_alloc_n = 0;              /* song-bounded buffers (g_buf; g_favs for Most-Played/Recent) */
 static int  g_fav_cap = 0;              /* history/favourites slots, allocated lazily (lib_ensure_fav_cap) */
 static int  g_grp_cap = 0;             /* group buffers: artists are tokenized so DISTINCT artists can exceed the
@@ -374,11 +378,12 @@ static int   g_plcap = 0;                    /* allocated slots in g_plnames/g_p
 /* Streamed list fill: building all song rows at once froze the UI for seconds, so
  * we render the first screenful immediately and stream the rest in via a timer
  * (non-blocking). g_buf holds the song pointers for SONGS/GROUP. */
-static const mdb_song_t **g_buf = NULL;
+static const mdb_row_t **g_buf = NULL;
 static int g_fill_i, g_fill_n;
 static lv_timer_t *g_fill_timer;
 
 static void library_reload(void);
+void library_ensure_capacity(void);
 static lv_obj_t *g_position, *g_position_label;
 static uint32_t g_position_tick;
 static int g_position_fading;
@@ -422,6 +427,7 @@ static void position_tick(void) {
     lv_obj_remove_flag(g_position, LV_OBJ_FLAG_HIDDEN);
     g_position_tick = lv_tick_get();
     g_position_fading = 0;
+    if (g_lhint_tm) lv_timer_resume(g_lhint_tm);
     pos_header(1);
 }
 static void focus_clear(void);
@@ -1314,7 +1320,7 @@ static void ids_add(idlist_t *a, int id) {
     a->ids[a->n++] = id;
 }
 static int album_order(const void *x, const void *y) {       /* disc, track, then title: the album's own order */
-    const mdb_song_t *a = *(const mdb_song_t *const *)x, *b = *(const mdb_song_t *const *)y;
+    const mdb_row_t *a = *(const mdb_row_t *const *)x, *b = *(const mdb_row_t *const *)y;
     if (a->disc != b->disc) return a->disc < b->disc ? -1 : 1;
     if (a->track != b->track) return a->track < b->track ? -1 : 1;
     return strcasecmp(a->title, b->title);
@@ -1322,13 +1328,13 @@ static int album_order(const void *x, const void *y) {       /* disc, track, the
 /* Every song of album i as shown in the list: the same album name AND the artist shown with it, however many. */
 static void album_ids(idlist_t *a, int i) {
     int total = mdb_song_count(), m = 0;
-    const mdb_song_t **sl = malloc(sizeof *sl * (size_t)(total > 0 ? total : 1));
+    const mdb_row_t **sl = malloc(sizeof *sl * (size_t)(total > 0 ? total : 1));
     if (!sl) {
         a->fail = 1;
         return;
     }
     for (int k = 0; k < total; k++) {
-        const mdb_song_t *so = mdb_song(k);
+        const mdb_row_t *so = mdb_song(k);
         if (!so || strcmp(so->album, g_gnames[i])) continue;
         if (g_gartists[i][0] && strcasecmp(so->artist_group, g_gartists[i]) && strcasecmp(so->artist, g_gartists[i])) continue;
         sl[m++] = so;
@@ -1381,6 +1387,23 @@ static lv_obj_t *base_row(void);
 static void zadd_row(lv_obj_t *r, int i);
 static void zalbum_row(lv_obj_t *r, int i);
 static int  zrow_special(int i);
+/* Tide's Albums: the cover, then the name and the artist */
+static void row_cover(lv_obj_t *r, int i) {
+    lv_obj_t *img = lv_image_create(r);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(img, 48, 48);
+    lv_obj_set_pos(img, 4, (ROW_H - 48) / 2);
+    lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
+    if (g_zrep) zthumb_bind(img, g_zrep[i], 48);
+    row_two(r, g_gnames[i], g_gartists[i], NULL);
+    for (uint32_t k = 1; k < lv_obj_get_child_count(r); k++) {
+        lv_obj_t *c = lv_obj_get_child(r, k);
+        if (!lv_obj_check_type(c, &lv_label_class)) continue;
+        lv_obj_set_x(c, 64);
+        lv_obj_set_width(c, 198);
+    }
+}
 static void add_row(int i) {
     int focus_me = (i == g_focus_idx);
     char dur[12];
@@ -1431,6 +1454,10 @@ static void add_row(int i) {
         case VIEW_ALBUMS: {
             ui_on(r, group_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)i, "library.group", UI_CORE);
             ui_on(r, group_play_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)i, "library.group_play.long", UI_CORE);
+            if (own_theme()) {
+                row_cover(r, i);
+                break;
+            }
             char cnt[12];
             snprintf(cnt, sizeof cnt, "%d", g_gcounts[i]);
             row_two(r, g_gnames[i], g_gartists[i], cnt);
@@ -2445,7 +2472,7 @@ static void zalbum_header(const char *album, int n) {
     g_hdr_extra_px = 246 + 4;
 }
 static void ztrack_row(lv_obj_t *r, int i) {
-    const mdb_song_t *so = g_buf[i];
+    const mdb_row_t *so = g_buf[i];
     int now = so->id == g_znow_id;
     const lv_font_t *ft = zlist_font(2), *fs = zlist_font(1);
     char num[12], dur[12];
@@ -2688,7 +2715,7 @@ static void zscope_page(int n) {                         /* a genre's (or an art
     snprintf(meta, sizeof meta, "%d album%s \xC2\xB7 %d song%s", n, n == 1 ? "" : "s", g_scope_total, g_scope_total == 1 ? "" : "s");
     int *rep = calloc((size_t)n, sizeof *rep);
     if (rep) for (int k = 0; k < n; k++) {
-        const mdb_song_t *one[1];
+        const mdb_row_t *one[1];
         if (mdb_scope_album_songs(scope_kind(), g_drill, g_gnames[k], one, 1) > 0) rep[k] = one[0]->id;
     }
     zstrip_page(meta, g_gnames, rep, 0, n, scope_album_cb, scope_album_play_cb, 0, scope_all_cb, 0);
@@ -3081,6 +3108,10 @@ static void hold_hint_cb(lv_timer_t *t) {
 }
 static void library_reload_inner(void) {
     if (!g_list) return;
+    if (!g_sized) {
+        mdb_load_wait();
+        library_ensure_capacity();
+    }
     if (g_lhint) {
         lv_obj_add_flag(g_lhint, LV_OBJ_FLAG_HIDDEN);
         g_lhint_ch = 0;
@@ -3248,6 +3279,9 @@ static void library_reload_inner(void) {
             fill_start((n+2)/3);
             az_show(1);
         } else {
+            free(g_zrep);
+            g_zrep = own_theme() ? calloc((size_t)n, sizeof *g_zrep) : NULL;   /* its rows have covers */
+            if (g_zrep) mdb_album_rep_ids(g_zrep, n);
             g_count = n;
             fill_start(n);
             az_show(1);
@@ -3415,6 +3449,7 @@ static void library_reload(void) {
     g_restoring = 1;
     library_reload_inner();
     position_key(g_position_key);
+    if (own_theme()) pdots_update();                                      /* a short list has its water too */
     if (g_restore_y > 0 && !g_np_jump) {
         lv_obj_update_layout(g_list);
         lv_obj_scroll_to_y(g_list, g_restore_y, LV_ANIM_OFF);
@@ -3544,7 +3579,6 @@ void library_open_artist(const char *name) {
 /* ---- rim-scroll alphabet hint: a big centred letter shown while flying through
  * an alphabetical list, auto-hidden ~650ms after scrolling stops. -------------- */
 static void lhint_timer_cb(lv_timer_t *t) {
-    (void)t;
     if (g_position && !lv_obj_has_flag(g_position, LV_OBJ_FLAG_HIDDEN)) {
         uint32_t elapsed = lv_tick_elaps(g_position_tick);
         if (elapsed > 650 && !g_position_fading) {
@@ -3558,6 +3592,8 @@ static void lhint_timer_cb(lv_timer_t *t) {
     }
     if (g_lhint && !lv_obj_has_flag(g_lhint, LV_OBJ_FLAG_HIDDEN) && lv_tick_elaps(g_lhint_tick) > 650)
         lv_obj_add_flag(g_lhint, LV_OBJ_FLAG_HIDDEN);
+    if ((!g_position || lv_obj_has_flag(g_position, LV_OBJ_FLAG_HIDDEN)) && (!g_lhint || lv_obj_has_flag(g_lhint, LV_OBJ_FLAG_HIDDEN)))
+        lv_timer_pause(t);
 }
 /* called from the rim-scroll handler while the Library list is the one scrolling */
 void library_open_letter_picker(void) {
@@ -3582,6 +3618,7 @@ void library_scroll_letter_tick(void) {
     }
     g_lhint_tick = lv_tick_get();
     lv_obj_clear_flag(g_lhint, LV_OBJ_FLAG_HIDDEN);
+    if (g_lhint_tm) lv_timer_resume(g_lhint_tm);
 }
 
 /* (Re)allocate all per-row buffers to fit `songs` tracks (min 1). The new set is allocated first and swapped in
@@ -3589,7 +3626,7 @@ void library_scroll_letter_tick(void) {
  * leaves 0 capacities -> empty views, never OOB). */
 static void lib_alloc_buffers(int songs) {
     int n = songs > 0 ? songs : 1, gc = n * 2 + 64;   /* group buffers: headroom for tokenized artists */
-    const mdb_song_t **buf = malloc((size_t)n * sizeof *buf);
+    const mdb_row_t **buf = malloc((size_t)n * sizeof *buf);
     mdb_song_t *favs = NULL; /* History/favourites allocate only when opened. */
     char *first = malloc((size_t)gc);
     char (*gnames)[MDB_STR] = malloc((size_t)gc * sizeof *gnames);
@@ -3624,8 +3661,10 @@ static void lib_alloc_buffers(int songs) {
 /* Grow the buffers if the library outgrew them - e.g. a clean first boot allocated for 1 song
  * and a rescan then added thousands. Call after any mdb_load() that may have added tracks. */
 void library_ensure_capacity(void) {
-    int total = mdb_total_song_count();   /* full catalog: unfiltered Favourites/history also fill these buffers */
+    int total = mdb_startup_song_count();
+    if (total < 0) total = mdb_total_song_count();   /* full catalog: unfiltered Favourites/history also fill these buffers */
     if (total > g_alloc_n) lib_alloc_buffers(total);
+    if (total >= 0) g_sized = 1;
 }
 
 /* Grow only the group buffers (artist/album/genre rows + A-Z first-letters) to hold `need` entries.
@@ -3661,6 +3700,13 @@ static void lib_ensure_fav_cap(int need) {
     lib_ensure_group_cap(need);   /* g_first is indexed per favourite row too; retried every visit (no-op when big enough) */
 }
 
+/* The song list has arrived and the boot animation is over: album covers can be prepared ahead. */
+static void songs_ready_tick(lv_timer_t *t) {
+    if (splash_active() || mdb_load_busy()) return;
+    library_ensure_capacity();
+    if (sd_io_allowed()) albumwall_prewarm_seed();
+    lv_timer_delete(t);
+}
 void library_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -3725,15 +3771,20 @@ void library_create(lv_obj_t *root) {
     lv_obj_set_style_text_color(g_position_label, TC(TEXT_PRIMARY), 0);
     lv_obj_center(g_position_label);
     lv_obj_add_flag(g_position, LV_OBJ_FLAG_HIDDEN);
-    lv_timer_create(lhint_timer_cb, 150, NULL);
+    g_lhint_tm = lv_timer_create(lhint_timer_cb, 150, NULL);
 
-    mdb_load();
-    int total = mdb_total_song_count();          /* size for the FULL catalog: Favourites/Most-Played/Recent
-                                                  * query unfiltered rows (incl. audiobooks), so music-only
-                                                  * count would undersize them */
-    if (total < 0) total = mdb_song_count() > 256 ? mdb_song_count() : 256;   /* COUNT failed -> generous floor, don't undersize */
-    lib_alloc_buffers(total);
-    library_reload();
+    /* Sized for the FULL catalog: Favourites/Most-Played/Recent query unfiltered rows (incl. audiobooks), so a music-only
+     * count would undersize them. While the song list is still being read, counting would read the same table a second
+     * time beside it (half a second to a second on the Disc): the first use of the list does it then (library_reload). */
+    if (mdb_load_busy()) lib_alloc_buffers(256);
+    else {
+        int total = mdb_total_song_count();
+        if (total < 0) total = mdb_song_count() > 256 ? mdb_song_count() : 256;   /* COUNT failed -> generous floor, don't undersize */
+        lib_alloc_buffers(total);
+        g_sized = 1;
+    }
+    /* the song list is still being read (mdb_load_start); the rows are built on every entry to the screen */
+    lv_timer_create(songs_ready_tick, 100, NULL);
     if (th_braun_family() && g_list) {                                        /* Braun: the grille, the list on the lower segment */
         br_face(root);
         lv_obj_update_layout(g_list);

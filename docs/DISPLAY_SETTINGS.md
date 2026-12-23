@@ -1,25 +1,25 @@
 # Settings
 
-Every theme has the same seven settings categories. What's inside depends on your theme and firmware: options that
+Every theme has the same seven settings categories. What's inside depends on your theme: options that
 don't apply are hidden, and options that need something else turned on first stay visible with a note saying why.
 
 | Category | What's in it |
 |---|---|
-| **Playback** | Play mode, Equalizer, Library seek, Resume playback, Artists grouping, Auto-tag, Play through folders, Up Next, SongSphere. |
-| **Audio** | Working mode, Gain, DAC filter, ReplayGain, DRE, Gapless, Max volume, Balance, SPDIF output (where supported), DSD output (information only). |
+| **Playback** | Play mode, Equalizer, Library seek, Resume playback, Artists grouping, Auto-tag, Up Next, SongSphere. |
+| **Audio** | Working mode, DAC filter, ReplayGain, DRE, Max volume, Balance. |
 | **Display** | Brightness, Theme, *your theme* settings, Light / dark, Immersive, Library appearance, Navigation, QS style, Text & layout. |
-| **Connectivity** | Wi-Fi, Bluetooth and its codec, aptX, Quiet Wi-Fi for Bluetooth, MA Sendspin, Online services. See [Bluetooth](BLUETOOTH.md). |
+| **Connectivity** | Wi-Fi, Bluetooth and its codec, MA Sendspin, MPD Remote Control, Online services. See [Bluetooth](BLUETOOTH.md). |
 | **System** | Language, Controls, Date & Time, Library management, Maintenance. |
 | **Battery & power** | Details, Idle power-off, Lock on timeout, Restart, Screen-off delay, Screensaver delay, Shut down, Sleep timer, Battery percentage, Charging limit. |
 | **Help** | How to, About, Interaction hints, Show hints again. |
 
 ## Display
 
-- **Theme:** Dunkel (the default), Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
 - ***Your theme* settings:** the theme's own options: Appearance, Music screen, Navigation, Quick Settings layout
   and Screensaver design, where the theme has them.
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
-  Dunkel and Null are always dark.
+  Dunkel and Null are always dark. Tide has its own two colours, Blink its own skin.
 - **Immersive:** style (Vinyl, CD or Cover), lyrics, and the circular control (Duration or Volume). See
   [Immersive](IMMERSIVE_CONTROLS.md).
 - **Library appearance:** albums as List, Wall or Coverflow; track numbers in albums.
@@ -40,6 +40,8 @@ Shuffle stay put. Main library lists show how many items they hold.
 | Theme | Its own options |
 |---|---|
 | **Dunkel** | Progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
+| **Tide** | Playback buttons and Waves, each on or off; track times and clock. The cover picks its two colours. [More](themes/tide.md) |
+| **Blink** | Blinking and Cover in the eyes, each on or off; clock. The cover picks its skin. [More](themes/blink.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
 | **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |
@@ -59,7 +61,6 @@ Shuffle stay put. Main library lists show how many items they hold.
 - **Battery & power › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle
   power-off.
 - **Help › About:** version and build ID.
-- **System › Maintenance:** Update from SD Card, Reset diskOS Settings and Debug Mode.
-
-**DSD output** only shows what the player is doing; it isn't a Native / DoP / PCM switch. Gain, codec, power,
-rotation and button settings appear only where the V2.57 firmware supports them.
+- **System › Maintenance:** [Update Disco](INSTALL.md#update) over Wi-Fi, Restart, Reset diskOS Settings and Debug Mode.
+- **Audio › Working mode:** Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC.
+- **Connectivity › MPD Remote Control** (off by default): lets MPD apps on your network control the player, without a password.

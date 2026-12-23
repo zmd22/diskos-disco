@@ -1,0 +1,75 @@
+diff -ru a/etc/init.d/S20sdcard b/etc/init.d/S20sdcard
+--- a/etc/init.d/S20sdcard	2026-12-23 01:12:22.388710849 +0000
++++ b/etc/init.d/S20sdcard	2026-12-23 01:12:22.421585257 +0000
+@@ -1,11 +1,12 @@
+ #!/bin/sh
+ M=/media/sd
+-[ "$1" = start ] || { [ "$1" = stop ] && umount $M; exit 0; }
++D=/tmp/sdcard
++[ "$1" = start ] || { [ "$1" = stop ] && umount $D; umount $M; exit 0; }
+ [ "$(cat /run/discfw.mode 2>/dev/null)" = storage ] && exit 0
+ for i in $(seq 1 50); do
+ 	grep -q " $M " /proc/mounts && exit 0
+ 	for d in /dev/mmcblk0p1 /dev/mmcblk0; do
+-		[ -b $d ] && mount -o ro,iocharset=utf8 $d $M 2>/dev/null && exec /usr/libexec/discfw/ssh-import
++		[ -b $d ] && mount -o rw,noatime,iocharset=utf8 $d $M 2>/dev/null && mkdir -p $D && mount --bind $M $D && exec /usr/libexec/discfw/ssh-import
+ 	done
+ 	sleep 0.1
+ done
+diff -ru a/usr/libexec/discfw/ota b/usr/libexec/discfw/ota
+--- a/usr/libexec/discfw/ota	2026-12-23 01:12:22.369212152 +0000
++++ b/usr/libexec/discfw/ota	2026-12-23 01:12:22.421271138 +0000
+@@ -65,8 +65,8 @@
+ 
+ channel_path() {
+ 	case $1 in
+-	nightly) echo download/nightly ;;
++	nightly) echo download/discfw-dev ;;
+ 	*) echo latest/download ;;
+ 	esac
+ }
+ 
+@@ -229,7 +229,9 @@
+ 
+ crashes() { { dmesg; logread; } 2> /dev/null | grep -e 'sending SIG' -e 'SQUASHFS error' -e 'Scheduling for restart' -e 'respawn: ' | grep -vc usb-getty; }
+ uptime_s() { cut -d. -f1 /proc/uptime; }
+-alive() { timeout 10 discfw state > /dev/null 2>&1 && timeout 10 discfw ui state > /dev/null 2>&1; }
++# Disco writes the uptime to this file every 2 seconds from its drawing loop
++ui_alive() { t=$(cat $R/disco.alive 2> /dev/null); [ -n "$t" ] && [ $(($(uptime_s) - t)) -le 15 ]; }
++alive() { timeout 10 discfw state > /dev/null 2>&1 && ui_alive; }
+ 
+ healthy() {
+ 	until grep -q 'discui first-frame' $R/boot.log 2> /dev/null; do
+diff -ru a/usr/libexec/discfw/sdcard b/usr/libexec/discfw/sdcard
+--- a/usr/libexec/discfw/sdcard	2026-12-23 01:12:22.378868335 +0000
++++ b/usr/libexec/discfw/sdcard	2026-12-23 01:12:22.421494332 +0000
+@@ -1,17 +1,19 @@
+ #!/bin/sh
+-# mdev hook for the SD card: mount read-only on insert; on removal pause playback and drop the mount. In USB storage
++# mdev hook for the SD card: mount on insert (Disco writes playlists and lyrics to it, and knows it as /tmp/sdcard); on removal pause playback and drop the mount. In USB storage
+ # mode the computer owns the card.
+ M=/media/sd
++D=/tmp/sdcard
+ [ "$(cat /run/discfw.mode 2>/dev/null)" = storage ] && exit 0
+ case "$ACTION" in
+ add)
+ 	grep -q " $M " /proc/mounts && exit 0
+ 	[ "$MDEV" = mmcblk0 ] && [ -e /dev/mmcblk0p1 ] && exit 0
+-	mount -o ro,iocharset=utf8 "/dev/$MDEV" $M 2>/dev/null && logger -t sdcard "mounted $MDEV" && /usr/libexec/discfw/ssh-import
++	mount -o rw,noatime,iocharset=utf8 "/dev/$MDEV" $M 2>/dev/null && mkdir -p $D && mount --bind $M $D && logger -t sdcard "mounted $MDEV" && /usr/libexec/discfw/ssh-import
+ 	;;
+ remove)
+ 	grep -q "^/dev/$MDEV $M " /proc/mounts || exit 0
+ 	timeout 3 mpc -q -h /run/mpd.sock pause 2>/dev/null
++	umount -l $D 2>/dev/null
+ 	umount -l $M && logger -t sdcard "removed $MDEV"
+ 	;;
+ esac
+diff -ru a/usr/share/discfw/ota.conf b/usr/share/discfw/ota.conf
+--- a/usr/share/discfw/ota.conf	2026-12-23 01:12:22.398500959 +0000
++++ b/usr/share/discfw/ota.conf	2026-12-23 01:12:22.421396906 +0000
+@@ -1,2 +1,2 @@
+-url=https://github.com/olegantonyan/discfw/releases
+-raw=https://raw.githubusercontent.com/olegantonyan/discfw
++url=https://github.com/zmd22/diskos-disco/releases
++raw=

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
@@ -366,6 +367,14 @@ void weather_set_enabled(int on)
         saver_set_weather("");
     }
 }
+/* the screensaver has just been built: the last reading, if there is one */
+void weather_republish(void) {
+    char w[sizeof g_wbuf];
+    pthread_mutex_lock(&g_wx_mu);
+    snprintf(w, sizeof w, "%s", g_wbuf);
+    pthread_mutex_unlock(&g_wx_mu);
+    if (g_have && simple_cfg_get_int("weather_on", 1)) saver_set_weather(w);
+}
 
 void weather_poll(lv_timer_t *t)
 {
@@ -434,6 +443,7 @@ static lv_obj_t *g_wd_pill[WD_SLOTS];
 static lv_obj_t *g_wd_icon[WD_SLOTS], *g_wd_temp[WD_SLOTS], *g_wd_hour[WD_SLOTS];
 static lv_obj_t *g_wd_cicon, *g_wd_ctemp, *g_wd_cond, *g_wd_loc, *g_wd_hl, *g_wd_hint;
 void weather_app_open(void) {
+    screen_need(SCR_WEATHER);
     forecast_fetch_async();
     weather_app_refresh();
     screen_show(SCR_WEATHER);

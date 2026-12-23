@@ -12,6 +12,9 @@ Paths are relative to the repo root. Read code together with its config and rout
 | Area | Sources |
 |---|---|
 | Startup, power, input and screen lifetime | `ui/main.c`, `ui/screenmgr.c`, `ui/screens.h`, `ui/controls.c`, `ui/battery.c` |
+| Disco 5 on discfw ([guide](DISCFW.md)) | `ui/ipc_mpd.c`, `ui/discfw.c`, `ui/bt_discfw.h`, `ui/ss_alsa.h`, `ui/ss_net.h`, `discfw/` |
+| Startup animation, screen glides, letter picker | `ui/splash.c`, `ui/fb_pan.c`, `ui/azjump.c` |
+| Queue and song menus | `ui/queue.c`, `ui/upnext.c`, `ui/songmenu.c`, `ui/npmenus.c` |
 | Playback IPC and persistence | `ui/ipc.c`, `ui/config.c`, `ui/musicdb.c` |
 | Music, Immersive and track actions | `ui/ui.c`, `ui/songinfo.c`, `ui/npmenus.c`, `ui/disco_home.c`, `ui/null_theme.c` |
 | Navigation, Quick Settings and Shade | `ui/disco.c`, `ui/home.c`, `ui/quicksettings.c`, `ui/screenmgr.c` |
@@ -20,11 +23,11 @@ Paths are relative to the repo root. Read code together with its config and rout
 | Theme definitions and styling | `ui/theme.c`, `ui/theme_defs.c`, `ui/theme_kit.c`, `ui/theme_kits.c`, theme-specific modules and generated fonts |
 | Standby and overlays | `ui/saver.c`, theme saver modules, `ui/toast.c`, `ui/onboarding.c` |
 | Network services | `ui/bt.c`, `ui/wifi.c`, `ui/weather.c`, `ui/lyrics.c`, `ui/lastfm.c`, Sendspin modules |
-| Built-in apps | `ui/apps.c`, `ui/appshelf.c`, `ui/discshelf/`, `ui/boomshine/`, SongSphere and Roulette modules |
+| Built-in apps ([guide](APPS.md)) | `ui/applist.c` (the list), `ui/appicon.c`, `ui/applanding.c`, `ui/apps.c`, `ui/appshelf.c`, `ui/discshelf/`, `ui/boomshine/`, SongSphere and Roulette modules |
 | Artwork and caches | `ui/art.c`, `ui/artcache.c`, `ui/artdec_inproc.c` and helper/tool sources |
 | Initial installation | `diskos_installer/`, `install.sh`, `src/launcher/`, `src/usbboot/`, `flash/`, `windows/` |
 | Boot selection and signed updates | `payload/` boot/verification scripts, `diskos_installer/imagebuild.py`, `ui/tools/owner-keys/` |
-| Build and packaging | `ui/Makefile`, `ui/tools/build_device.py`, `build/`, `tools/check-release.py`, `tools/package-release.py`, `.github/workflows/` |
+| Build and packaging | `ui/Makefile`, `ui/tools/build_device.py`, `build/`, `tools/check-release.py`, `tools/package-release.py` (Disco 4); `discfw/build-image.sh` (Disco 5) |
 | Verification | `tests/`, `ui/tests/` |
 | Third-party and legal source | `ui/lvgl/`, bundled libraries, `vendor/`, `corresponding-source/`, `spl-src/`, `licenses/` and notices |
 
@@ -32,7 +35,7 @@ Paths are relative to the repo root. Read code together with its config and rout
 
 Shared with upstream: the stock-player boundary, hardware evidence, installer architecture, fail-closed update verification, licensing and the real-device testing requirement. Keep host renders, static/ABI checks and device results separate.
 
-Disco-specific: theme selection, settings hierarchy, Wheel lists, Shade, track menus, integrated apps. Don't document upstream themes, Beam/casting, online updates or hot reload without checking the implementation. UI deployment is via signed SD update only.
+Disco-specific: theme selection, settings hierarchy, Wheel lists, Shade, track menus, integrated apps. Don't document upstream themes, Beam/casting, online updates or hot reload without checking the implementation. UI deployment on FiiO's firmware is via signed SD update only; Disco 5 updates over Wi-Fi ([how](DISCFW.md#updates)).
 
 ## Scope
 

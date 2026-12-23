@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
@@ -398,6 +399,7 @@ static void zcp_create(lv_obj_t *root) {
     zcp_open();
 }
 void colorpick_open(void) {
+    screen_need(SCR_COLORPICK);
     if (th_zune()) {
         if (g_zname) zcp_open();
         screen_show(SCR_COLORPICK);

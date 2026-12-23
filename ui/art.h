@@ -14,6 +14,9 @@ int art_make_all_ex(const char *track, const char *cover_bmp,
  * skip landing between request-validation and here still supersedes this decode. */
 int art_make_all_ex_gen(const char *track, const char *cover_bmp,
                     const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0);
+/* the same, and the 364px picture (BGRA) from the one decode; *sharp_made = 0 when that one is missing */
+int art_make_all_sharp(const char *track, const char *cover_bmp, const char *thumb_bmp, const char *backdrop_bmp,
+                       const char *sharp_raw, int *sharp_made, int cancellable, unsigned gen0);
 /* Current cancel generation, for capturing a token to pass to art_make_all_ex_gen. */
 unsigned art_cancel_gen(void);
 /* Kill the in-flight cancellable (live) decode, if any. */

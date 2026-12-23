@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "screenmgr.h"
 #include "simple_theme.h"
 /* Listening Stats (built in, opened from its landing page like Boomshine).
  *
@@ -1300,14 +1301,11 @@ void stats_test_wrap(int k, int page) {
 }
 /* the landing page's button: read the numbers now, then show them */
 void stats_open(void) {
+    screen_need(SCR_STATS);
     g_ptype = P_MONTH;
     g_poff = 0;
     stats_load();
     rebuild();
     screen_show(SCR_STATS);
-}
-void stats_landing(void) {
-    applanding_show("Listening Stats", "Your music, in numbers.",
-                    "See what moves you.", "Show me", APP_BUILTIN_STATS);
 }
 #endif /* STATS_RECORDER_ONLY */

@@ -17,6 +17,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <stdatomic.h>
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -28,7 +29,8 @@
 /* The whole library is held in a dynamically-sized array (no fixed cap): sized to
  * the actual SONG count at load. Loaded once at startup, so the realloc never moves
  * under live pointers. */
-static mdb_song_t *g_songs = NULL;
+static mdb_row_t *g_songs = NULL;
+static struct strblk *g_strs;    /* the texts of g_songs */
 static int g_n = 0;
 static int g_cap = 0;
 static int g_load_err = 0;   /* mdb_load hit a DB error (BUSY/IOERR/OOM) vs a genuinely empty library */
@@ -65,20 +67,6 @@ static void groups_free(void) {
     g_cgen = NULL;
     g_cgen_ct = NULL;
     g_cgen_n = -1;
-}
-
-static int mdb_ensure_cap(int need) {
-    if (need <= g_cap) return 1;
-    /* The library loads once with the known SONG count, so size to that exact count plus a small pad
-     * (was: round up to the next power of two, which wasted ~515KB at 3282 songs). A later rescan with a
-     * larger count just reallocs again. */
-    if ((size_t)need + 16 > ((size_t)-1) / sizeof *g_songs) return 0;   /* overflow guard */
-    int nc = need + 16;
-    mdb_song_t *p = realloc(g_songs, (size_t)nc * sizeof *g_songs);
-    if (!p) return 0;
-    g_songs = p;
-    g_cap = nc;
-    return 1;
 }
 
 static void trim(char *s) {
@@ -212,6 +200,7 @@ static sqlite3 *db_w(void) {
         sqlite3 *tmp = NULL;
         if (sqlite3_open_v2(DB_PATH, &tmp, SQLITE_OPEN_READWRITE|SQLITE_OPEN_FULLMUTEX, NULL) == SQLITE_OK) {
             sqlite3_busy_timeout(tmp, 500);
+            sqlite3_exec(tmp, "PRAGMA cache_size=-256;", 0, 0, 0);
             g_db_w = tmp;
         } else if (tmp) {
             sqlite3_close(tmp);
@@ -271,6 +260,7 @@ static sqlite3 *db_read_wait(int wait_ms) {
             r->d = NULL;
             return NULL;
         }
+        sqlite3_exec(r->d, "PRAGMA cache_size=-512;", 0, 0, 0);   /* every thread has one of these; SQLite's own 2 MB each is too much here */
         r->dev = st.st_dev;
         r->ino = st.st_ino;
     }
@@ -396,18 +386,83 @@ static int playlist_has_m3u_cols(sqlite3 *d) {
     "CASE WHEN (IS_CUE=1 OR IS_ISO=1) THEN TRACK END,ID"
 #define MDB_GROUP_CODE_EXPR "CASE WHEN NULLIF(ALBUM_ARTIST,'') IS NOT NULL AND ALBUM_ARTIST_CODE IS NOT NULL THEN ALBUM_ARTIST_CODE ELSE ARTIST_CODE END"
 
-int mdb_load(void) {
-    g_n = 0;
-    g_load_err = 0;
-    groups_free();                 /* library reloaded -> drop cached Artists/Albums/Genres */
-    if (!db()) {
-        g_load_err = 1;
-        return 0;
+/* One read of the whole song list, into the caller's own set: mdb_load() and the thread below share it. */
+typedef struct strblk {
+    struct strblk *next;
+    size_t used;
+    char b[];
+} strblk_t;
+#define STRBLK (32 * 1024)
+typedef struct {
+    mdb_row_t *v;
+    int n, cap, err;
+    strblk_t *str;               /* the rows' texts */
+} songset_t;
+static void strs_free(strblk_t *b) {
+    while (b) {
+        strblk_t *n = b->next;
+        free(b);
+        b = n;
     }
-    sqlite3 *d = db_read();
+}
+/* t as a row keeps it: cut to MDB_STR - 1 bytes, trimmed if asked, "" without storage; NULL when there is no memory */
+static const char *str_keep(songset_t *set, const char *t, int trimmed) {
+    char buf[MDB_STR];
+    snprintf(buf, sizeof buf, "%s", t);
+    if (trimmed) trim(buf);
+    size_t n = strlen(buf) + 1;
+    if (n == 1) return "";
+    if (!set->str || set->str->used + n > STRBLK) {
+        strblk_t *b = malloc(sizeof *b + STRBLK);
+        if (!b) return NULL;
+        b->next = set->str;
+        b->used = 0;
+        set->str = b;
+    }
+    char *p = set->str->b + set->str->used;
+    memcpy(p, buf, n);
+    set->str->used += n;
+    return p;
+}
+/* The same for a text many songs share, found again through a table that lives only while the list is read. A full or
+ * missing table just stores the text once more. */
+#define SHARED_N 8192            /* a power of two */
+typedef struct {
+    const char *slot[SHARED_N];
+} shared_t;
+static const char *str_share(songset_t *set, shared_t *sh, const char *t, int trimmed) {
+    char buf[MDB_STR];
+    snprintf(buf, sizeof buf, "%s", t);
+    if (trimmed) trim(buf);
+    if (!buf[0]) return "";
+    if (!sh) return str_keep(set, buf, 0);
+    unsigned h = album_hash(buf);
+    for (int i = 0; i < 16; i++) {
+        const char **slot = &sh->slot[(h + (unsigned)i) & (SHARED_N - 1)];
+        if (!*slot) return *slot = str_keep(set, buf, 0);
+        if (!strcmp(*slot, buf)) return *slot;
+    }
+    return str_keep(set, buf, 0);
+}
+static int songs_grow(songset_t *set, int need) {
+    if (need <= set->cap) return 1;
+    /* The library loads once with the known SONG count, so size to that exact count plus a small pad
+     * (was: round up to the next power of two, which wasted ~515KB at 3282 songs). A later rescan with a
+     * larger count just reallocs again. */
+    if ((size_t)need + 16 > ((size_t)-1) / sizeof *set->v) return 0;   /* overflow guard */
+    int nc = need + 16;
+    mdb_row_t *p = realloc(set->v, (size_t)nc * sizeof *p);
+    if (!p) return 0;
+    set->v = p;
+    set->cap = nc;
+    return 1;
+}
+static void songs_read(sqlite3 *d, songset_t *set) {
+    set->n = 0;
+    set->err = 0;
     if (!d) {
-        g_load_err = 1;
-        return 0;
+        set->err = 1;
+        return;
     }
     /* size the array to the real count first (no 1500 cap) */
     sqlite3_stmt *cst;
@@ -423,16 +478,16 @@ int mdb_load(void) {
      * startup auto-scan keys off mdb_song_count()==0, and a spurious rescan on a transient error
      * is wrong. Only count_ok + count==0 is a genuine empty. */
     if (!count_ok) {
-        g_load_err = 1;
-        return 0;
+        set->err = 1;
+        return;
     }
-    if (count > 0 && !mdb_ensure_cap(count)) g_load_err = 1;   /* OOM can't grow to `count`: the load below
-                                                               * fills the old g_cap and stops at rc==ROW,
+    if (count > 0 && !songs_grow(set, count)) set->err = 1;   /* OOM can't grow to `count`: the load below
+                                                               * fills the old set->cap and stops at rc==ROW,
                                                                * which otherwise reads as a benign race -
                                                                * flag it so a partial library isn't silent */
-    if (g_cap == 0) {
-        if (count > 0) g_load_err = 1;
-        return 0;
+    if (set->cap == 0) {
+        if (count > 0) set->err = 1;
+        return;
     }   /* count>0 but no cap => OOM (error); count==0 => empty */
     sqlite3_stmt *st;
     /* col 6 = the Artists-view key under "Album Artist": the album artist, else the artist. The player keys its type-2
@@ -461,47 +516,130 @@ int mdb_load(void) {
         codes,
         has_codes ? MDB_SONG_ORDER : "1 COLLATE NOCASE");
     if (sqlite3_prepare_v2(d, sql, -1, &st, NULL) != SQLITE_OK) {
-        g_load_err = 1;
-        return 0;
+        set->err = 1;
+        return;
     }
     int rc = SQLITE_DONE;
-    while (g_n < g_cap && (rc = sqlite3_step(st)) == SQLITE_ROW) {
-        mdb_song_t *s = &g_songs[g_n++];
-        snprintf(s->title,  MDB_STR, "%s", colt(st, 0));
-        snprintf(s->artist, MDB_STR, "%s", colt(st, 1));
-        snprintf(s->album,  MDB_STR, "%s", colt(st, 2));
-        s->album_h = album_hash(colt(st, 2));
+    shared_t *sh = calloc(1, sizeof *sh);
+    while (set->n < set->cap && (rc = sqlite3_step(st)) == SQLITE_ROW) {
+        mdb_row_t *s = &set->v[set->n];
+        s->title  = str_keep(set, colt(st, 0), 1);
+        s->artist = str_share(set, sh, colt(st, 1), 1);
+        s->album  = str_share(set, sh, colt(st, 2), 1);
+        s->album_h = album_hash(colt(st, 2));                    /* the exact (untrimmed, uncut) identity */
         s->dur_ms = sqlite3_column_int(st, 3);
         s->id     = sqlite3_column_int(st, 4);
-        snprintf(s->genre,  MDB_STR, "%s", colt(st, 5));
-        snprintf(s->artist_group, MDB_STR, "%s", colt(st, 6));   /* Not trimmed: compared with the player's key as stored */
+        s->genre  = str_share(set, sh, colt(st, 5), 1);
+        s->artist_group = str_share(set, sh, colt(st, 6), 0);    /* not trimmed: compared with the player's key as stored */
         s->track  = sqlite3_column_int(st, 7);
         s->code_artist = sqlite3_column_int(st, 8);
         s->code_album = sqlite3_column_int(st, 9);
         s->code_genre  = sqlite3_column_int(st, 10);
         s->code_group = sqlite3_column_int(st, 11);
         s->disc = sqlite3_column_int(st, 12);
-        trim(s->title);
-        trim(s->artist);
-        trim(s->album);
-        trim(s->genre);   /* album_h keeps the exact (untrimmed, untruncated) identity */
+        if (!s->title || !s->artist || !s->album || !s->genre || !s->artist_group) {
+            set->err = 1;                                        /* no memory: keep the complete rows */
+            rc = SQLITE_DONE;
+            break;
+        }
+        set->n++;
     }
+    free(sh);
     /* rc==ROW means we stopped only because the buffer filled (more rows than COUNT -> a benign
      * add-between-queries race, not an error). Anything other than ROW/DONE is a mid-query
      * BUSY/IOERR -> a partial load that must not read as "empty" to the startup auto-scan. */
-    if (rc != SQLITE_ROW && rc != SQLITE_DONE) g_load_err = 1;
+    if (rc != SQLITE_ROW && rc != SQLITE_DONE) set->err = 1;
     sqlite3_finalize(st);
+}
+
+/* Startup: the song list is read by a thread of its own, on its own connection, while the screens are built. The UI
+ * thread takes the finished list over; anything there that needs the songs earlier waits for the rest of the read
+ * (mdb_load_wait), so an unfinished list is never taken for an empty library. */
+static int total_count(sqlite3 *d);
+static int g_total = -1;         /* counted with the list at startup; -1 once that is history */
+static struct {
+    pthread_t th;
+    int pending;                 /* UI thread only: started and not taken over yet */
+    atomic_int done;
+    songset_t set;               /* the thread's until it is joined */
+    int total;                   /* so is this: every song and audiobook */
+} g_ld;
+static void *load_worker(void *a) {
+    (void)a;
+    sqlite3 *d = db_read_wait(4000);
+    songs_read(d, &g_ld.set);
+    g_ld.total = total_count(d);
+    atomic_store(&g_ld.done, 1);
+    return NULL;
+}
+static pthread_t g_ld_ui;        /* the thread that started it: the only one that may take the list over */
+void mdb_load_wait(void) {
+    if (!g_ld.pending || !pthread_equal(pthread_self(), g_ld_ui)) return;
+    pthread_join(g_ld.th, NULL);
+    g_ld.pending = 0;
+    free(g_songs);
+    strs_free(g_strs);
+    g_songs = g_ld.set.v;
+    g_strs = g_ld.set.str;
+    g_n = g_ld.set.n;
+    g_cap = g_ld.set.cap;
+    g_load_err = g_ld.set.err;
+    g_total = g_ld.total;
+    memset(&g_ld.set, 0, sizeof g_ld.set);
+    groups_free();
+}
+int mdb_load_busy(void) {
+    if (!g_ld.pending) return 0;
+    if (!atomic_load(&g_ld.done)) return 1;
+    mdb_load_wait();
+    return 0;
+}
+void mdb_load_start(void) {
+    if (g_ld.pending) return;
+    db();                        /* opened (and its tables made) here: the write connection belongs to the UI thread */
+    g_ld_ui = pthread_self();
+    memset(&g_ld.set, 0, sizeof g_ld.set);
+    atomic_store(&g_ld.done, 0);
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setstacksize(&at, 512 * 1024);      /* SQLite on musl's 128 KB default would be tight */
+    g_ld.pending = pthread_create(&g_ld.th, &at, load_worker, NULL) == 0;
+    pthread_attr_destroy(&at);
+    if (!g_ld.pending) mdb_load();
+}
+
+int mdb_load(void) {
+    mdb_load_wait();
+    g_total = -1;
+    groups_free();                 /* library reloaded -> drop cached Artists/Albums/Genres */
+    int old = g_n;
+    songset_t set = { g_songs, 0, g_cap, 0, NULL };
+    songs_read(db() ? db_read() : NULL, &set);
+    /* a list still on screen may point at rows that are gone now: they read as empty, never as freed text */
+    for (int i = set.n; i < old && i < set.cap; i++) set.v[i] = (mdb_row_t){ 0, "", "", "", "", "", 0, 0, 0, 0, 0, 0, 0, 0 };
+    strs_free(g_strs);
+    g_strs = set.str;
+    g_songs = set.v;
+    g_n = set.n;
+    g_cap = set.cap;
+    g_load_err = set.err;
     return g_n;
 }
 
 int mdb_song_count(void) {
+    mdb_load_wait();
     return g_n;
 }
 /* Total SONG rows INCLUDING audiobooks (which mdb_load excludes from g_songs). Used for "is the DB
  * empty?" and to size buffers that Favourites/Most-Played/Recent (unfiltered queries) also fill.
  * Returns -1 (not 0) if the query fails, so callers never mistake a query error for an empty DB. */
 int mdb_total_song_count(void) {
-    sqlite3 *d = db_read();
+    return total_count(db_read());
+}
+int mdb_startup_song_count(void) {
+    return g_total;
+}
+static int total_count(sqlite3 *d) {
     if (!d) return -1;
     sqlite3_stmt *st;
     int total = -1;
@@ -518,10 +656,29 @@ int mdb_total_song_count(void) {
     }
     return total;   /* >=0 on success, -1 on query failure */
 }
+/* 1 when there is certainly no song and no audiobook: a look at one row instead of counting them all */
+int mdb_library_empty(void) {
+    sqlite3 *d = db_read();
+    if (!d) return 0;
+    static const char *const Q[] = { "SELECT 1 FROM SONG LIMIT 1;", "SELECT 1 FROM BOOKS LIMIT 1;" };   /* no BOOKS table: no books */
+    for (int i = 0; i < 2; i++) {
+        sqlite3_stmt *st;
+        if (sqlite3_prepare_v2(d, Q[i], -1, &st, NULL) != SQLITE_OK) {
+            if (i == 0) return 0;
+            break;
+        }
+        int rc = sqlite3_step(st);
+        sqlite3_finalize(st);
+        if (rc != SQLITE_DONE) return 0;
+    }
+    return 1;
+}
 int mdb_load_failed(void) {
+    mdb_load_wait();
     return g_load_err;
 }   /* 1 if the last mdb_load hit a DB error (not just empty) */
-const mdb_song_t *mdb_song(int i) {
+const mdb_row_t *mdb_song(int i) {
+    mdb_load_wait();
     return (i >= 0 && i < g_n) ? &g_songs[i] : NULL;
 }
 
@@ -1097,6 +1254,7 @@ static int mdb_nc_cmp(const void *a, const void *b) {
 /* Every distinct artist (group=0: ARTIST) or Artists-view key (group=1) in the library with its stored code, by exact name;
  * the lowest code when one name carries several. NULL with *n = 0 on OOM or an empty library. */
 static mdb_nc_t *mdb_nc_build(int group, int *n) {
+    mdb_load_wait();
     *n = 0;
     mdb_nc_t *t = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *t);
     if (!t) return NULL;
@@ -1147,6 +1305,7 @@ static int mdb_ai_code_cmp(const void *a, const void *b) {
     return mdb_code_name_cmp(x->code, x->al, y->code, y->al);
 }
 int mdb_albums(char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap) {
+    mdb_load_wait();
     if (g_calb_n < 0) {                                        /* build once - the FULL set - then cache */
         mdb_ai_t *tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
         if (!tmp) return 0;                                   /* transient OOM: don't cache, retry later */
@@ -1277,12 +1436,37 @@ int mdb_artist_mode(void) {
     return g_artist_mode;
 }
 
+static int ptr_cmp(const void *a, const void *b) {
+    const char *x = *(const char *const *)a, *y = *(const char *const *)b;
+    return x < y ? -1 : x > y;
+}
+/* The songs' artists (group: their Artists-view keys) without the repeats: the list keeps each text once, so comparing
+ * where it lies is enough, and the few it holds twice are merged by the callers. NULL = no memory. */
+static const char **distinct_artists(int group, int *n) {
+    const char **v = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *v);
+    int m = 0, w = 0;
+    if (!v) return NULL;
+    for (int i = 0; i < g_n; i++) {
+        const char *t = group ? g_songs[i].artist_group : g_songs[i].artist;
+        if (t[0] && (!m || v[m - 1] != t)) v[m++] = t;
+    }
+    qsort(v, (size_t)m, sizeof *v, ptr_cmp);
+    for (int i = 0; i < m; i++) if (!w || v[w - 1] != v[i]) v[w++] = v[i];
+    *n = w;
+    return v;
+}
 int mdb_artists(char names[][MDB_STR], int cap) {
+    mdb_load_wait();
     if (g_cart_n < 0 && g_artist_mode) {                       /* by album artist: the player's exact keys, unsplit */
-        char (*buf)[MDB_STR] = malloc((size_t)(g_n > 0 ? g_n : 1) * MDB_STR);
-        if (!buf) return 0;
-        int n = 0;
-        for (int i = 0; i < g_n; i++) if (g_songs[i].artist_group[0]) memcpy(buf[n++], g_songs[i].artist_group, MDB_STR);
+        int u = 0, n = 0;
+        const char **one = distinct_artists(1, &u);
+        char (*buf)[MDB_STR] = one ? malloc((size_t)(u > 0 ? u : 1) * MDB_STR) : NULL;
+        if (!buf) {
+            free(one);
+            return 0;
+        }
+        for (int i = 0; i < u; i++) snprintf(buf[n++], MDB_STR, "%s", one[i]);
+        free(one);
         qsort(buf, (size_t)n, MDB_STR, mdb_name_ci_exact_cmp);   /* total order: equal keys end up adjacent */
         int w = 0;
         for (int i = 0; i < n; i++)                           /* exact duplicates only: "ABBA" and "Abba" are two queues */
@@ -1305,16 +1489,23 @@ int mdb_artists(char names[][MDB_STR], int cap) {
          * on ',' / ';', +1) with NO per-song cap, and split each song's artists straight into
          * the buffer - a song crediting more than a handful of artists keeps all of them. */
         long maxtok = 0;
-        for (int i = 0; i < g_n; i++) {
+        int u = 0;
+        const char **one = distinct_artists(0, &u);
+        if (!one) return 0;
+        for (int i = 0; i < u; i++) {
             int c = 1;
-            for (const char *p = g_songs[i].artist; *p; p++) if (*p == ',' || *p == ';') c++;
+            for (const char *p = one[i]; *p; p++) if (*p == ',' || *p == ';') c++;
             maxtok += c;
         }
         char (*buf)[MDB_STR] = malloc((size_t)(maxtok > 0 ? maxtok : 1) * MDB_STR);
-        if (!buf) return 0;                                   /* transient OOM: leave -1, retry later */
+        if (!buf) {                                           /* transient OOM: leave -1, retry later */
+            free(one);
+            return 0;
+        }
         int n = 0;
-        for (int i = 0; i < g_n && n < maxtok; i++)
-            n += mdb_split_artists(g_songs[i].artist, buf + n, (int)(maxtok - n));
+        for (int i = 0; i < u && n < maxtok; i++)
+            n += mdb_split_artists(one[i], buf + n, (int)(maxtok - n));
+        free(one);
         qsort(buf, (size_t)n, MDB_STR, mdb_name_ci_cmp);
         int w = 0;
         for (int i = 0; i < n; i++)
@@ -1359,6 +1550,7 @@ static int mdb_gn_code_cmp(const void *a, const void *b) {
     return mdb_code_name_cmp(x->code, x->name, y->code, y->name);
 }
 int mdb_genres(char names[][MDB_STR], int *counts, int cap) {
+    mdb_load_wait();
     if (g_cgen_n < 0) {                                        /* build once, then cache */
         mdb_gn_t *tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
         if (!tmp) return 0;
@@ -1406,7 +1598,8 @@ int mdb_genres(char names[][MDB_STR], int *counts, int cap) {
     return n;
 }
 
-int mdb_genre_songs(const char *genre, const mdb_song_t **out, int cap) {
+int mdb_genre_songs(const char *genre, const mdb_row_t **out, int cap) {
+    mdb_load_wait();
     int n = 0;
     for (int i = 0; i < g_n && n < cap; i++)
         if (!strcasecmp(g_songs[i].genre, genre)) out[n++] = &g_songs[i];
@@ -1418,7 +1611,7 @@ int mdb_genre_songs(const char *genre, const mdb_song_t **out, int cap) {
  * is the song's original (title-order) index, used as a stable tiebreak within a disc+track. */
 typedef struct {
     int disc, track, ord;
-    const mdb_song_t *s;
+    const mdb_row_t *s;
 } alb_key_t;
 static int alb_cmp(const void *a, const void *b) {
     const alb_key_t *x = a, *y = b;
@@ -1430,12 +1623,14 @@ static int alb_cmp(const void *a, const void *b) {
 /* Up to `cap` SONG.IDs in an album, UNSORTED (linear scan only, no per-song DISC/TRACK query). For cover
  * lookup, where playback order is irrelevant - avoids mdb_album_songs' disc/track sort DB queries. */
 int mdb_album_track_ids(const char *album, int *ids, int cap) {
+    mdb_load_wait();
     int n = 0;
     for (int i = 0; i < g_n && n < cap; i++) if (!strcmp(g_songs[i].album, album)) ids[n++] = g_songs[i].id;
     return n;
 }
 
-int mdb_album_songs(const char *album, const mdb_song_t **out, int cap) {
+int mdb_album_songs(const char *album, const mdb_row_t **out, int cap) {
+    mdb_load_wait();
     if (cap <= 0) return 0;
     /* Select the album set by exact ALBUM value (the player's type-3 queue is ALBUM=?). Then reorder that set by the player's disc/track order so
      * the displayed rows match playback; g_songs' title order is the stable tiebreak. If the DB is
@@ -1494,7 +1689,8 @@ static int artist_credited(const char *raw, const char *artist) {
     return 0;
 }
 
-int mdb_artist_songs(const char *artist, const mdb_song_t **out, int cap) {
+int mdb_artist_songs(const char *artist, const mdb_row_t **out, int cap) {
+    mdb_load_wait();
     int n = 0;
     for (int i = 0; i < g_n && n < cap; i++)
         if (g_artist_mode ? !strcmp(g_songs[i].artist_group, artist) : artist_credited(g_songs[i].artist, artist))
@@ -1508,6 +1704,7 @@ int mdb_artist_songs(const char *artist, const mdb_song_t **out, int cap) {
  * plays from the artist's own songs instead of the whole library. plan->ids is the queue in the order it will play,
  * so mdb_plan_pos is a position in the queue the player really builds. */
 int mdb_artist_plan(const char *key, mdb_plan_t *plan) {
+    mdb_load_wait();
     if (!key || !key[0] || !plan) return 0;
     memset(plan, 0, sizeof *plan);
     int mode = g_artist_mode, n = 0;
@@ -1576,24 +1773,25 @@ int mdb_artist_plan(const char *key, mdb_plan_t *plan) {
  * {"artist":"X", "album":"Y"}) and genre+album (type 8, payload {"style":"X", "album":"Y"}) queues (mq_ui
  * snprintf sites 0x44c46c / 0x44c504). The scope membership below is the same predicate the flat drills use
  * (mdb_artist_songs / mdb_genre_songs), so an album row's count matches the songs it opens. */
-static int scope_has(int kind, const mdb_song_t *s, const char *key) {
+static int scope_has(int kind, const mdb_row_t *s, const char *key) {
     if (kind == MDB_SCOPE_GENRE) return !strcasecmp(s->genre, key);
     return g_artist_mode ? !strcmp(s->artist_group, key) : artist_credited(s->artist, key);
 }
 static int scope_song_cmp(const void *a, const void *b) {        /* the player's album order (code, name; exact name = one group), then library order */
-    const mdb_song_t *x = *(const mdb_song_t *const *)a, *y = *(const mdb_song_t *const *)b;
+    const mdb_row_t *x = *(const mdb_row_t *const *)a, *y = *(const mdb_row_t *const *)b;
     /* No stored code (a database without the code columns): the exact name alone, as stock's GROUP BY ALBUM groups it. */
     int c = (x->code_album == 0 && y->code_album == 0) ? strcmp(x->album, y->album)
           : mdb_code_name_cmp(x->code_album, x->album, y->code_album, y->album);   /* exact value last, so equal names stay one group */
     return c ? c : (x < y ? -1 : x > y);
 }
 static int scope_id_cmp(const void *a, const void *b) {
-    int x = (*(const mdb_song_t *const *)a)->id, y = (*(const mdb_song_t *const *)b)->id;
+    int x = (*(const mdb_row_t *const *)a)->id, y = (*(const mdb_row_t *const *)b)->id;
     return (x > y) - (x < y);
 }
 int mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap) {
+    mdb_load_wait();
     if (!key || !key[0]) return 0;
-    const mdb_song_t **tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
+    const mdb_row_t **tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
     if (!tmp) return 0;
     int m = 0;
     for (int i = 0; i < g_n; i++) if (g_songs[i].album[0] && scope_has(kind, &g_songs[i], key)) tmp[m++] = &g_songs[i];
@@ -1616,10 +1814,11 @@ int mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char arti
 /* The songs of one album inside a scope, in the player's album order (disc, track, title code; unknown last). Fills up to
  * cap rows of out and returns the number written (out NULL: the full count). *exact = 1 when the order came from the DB; 0 = the DB order could not be
  * read for every row, so the rows are in library order (the plan then always uses the exact custom queue). */
-static int scope_album_rows(int kind, const char *key, const char *album, const mdb_song_t **out, int cap, int *exact) {
+static int scope_album_rows(int kind, const char *key, const char *album, const mdb_row_t **out, int cap, int *exact) {
+    mdb_load_wait();
     if (exact) *exact = 0;
     if (!key || !key[0] || !album || !album[0]) return 0;
-    const mdb_song_t **cand = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *cand);
+    const mdb_row_t **cand = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *cand);
     if (!cand) return 0;
     int n = 0;
     for (int i = 0; i < g_n; i++) if (!strcmp(g_songs[i].album, album) && scope_has(kind, &g_songs[i], key)) cand[n++] = &g_songs[i];
@@ -1627,8 +1826,8 @@ static int scope_album_rows(int kind, const char *key, const char *album, const 
         free(cand);
         return 0;
     }
-    const mdb_song_t **srt = malloc((size_t)n * sizeof *srt), **ord = malloc((size_t)n * sizeof *ord);
-    const mdb_song_t **use = cand;
+    const mdb_row_t **srt = malloc((size_t)n * sizeof *srt), **ord = malloc((size_t)n * sizeof *ord);
+    const mdb_row_t **use = cand;
     if (srt && ord) {
         memcpy(srt, cand, (size_t)n * sizeof *srt);
         qsort(srt, (size_t)n, sizeof *srt, scope_id_cmp);
@@ -1639,10 +1838,10 @@ static int scope_album_rows(int kind, const char *key, const char *album, const 
             sqlite3_bind_text(st, 1, album, -1, SQLITE_STATIC);
             int k = 0, rc;
             while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
-                mdb_song_t probe;
+                mdb_row_t probe;
                 probe.id = sqlite3_column_int(st, 0);
-                const mdb_song_t *pp = &probe;
-                const mdb_song_t **hit = bsearch(&pp, srt, (size_t)n, sizeof *srt, scope_id_cmp);
+                const mdb_row_t *pp = &probe;
+                const mdb_row_t **hit = bsearch(&pp, srt, (size_t)n, sizeof *srt, scope_id_cmp);
                 if (hit && k < n) ord[k++] = *hit;
             }
             sqlite3_finalize(st);
@@ -1659,7 +1858,7 @@ static int scope_album_rows(int kind, const char *key, const char *album, const 
     free(ord);
     return out ? w : n;      /* rows written when out is given (never more than cap); the full count for a count-only call */
 }
-int mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_song_t **out, int cap) {
+int mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_row_t **out, int cap) {
     return scope_album_rows(kind, key, album, out, cap, NULL);
 }
 /* The play plan for one album inside a scope: the stock artist+album queue (type 7) or genre+album queue (type 8) when the
@@ -1672,7 +1871,7 @@ int mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_
     if (!key || !key[0] || !album || !album[0]) return 0;
     int n = scope_album_rows(kind, key, album, NULL, 0, NULL);
     if (n <= 0) return 0;
-    const mdb_song_t **rows = malloc((size_t)n * sizeof *rows);
+    const mdb_row_t **rows = malloc((size_t)n * sizeof *rows);
     int *a = malloc((size_t)n * sizeof *a), *b = malloc((size_t)(n + 1) * sizeof *b);
     int exact = 0;
     if (!rows || !a || !b || scope_album_rows(kind, key, album, rows, n, &exact) != n) {
@@ -2554,7 +2753,10 @@ int mdb_playlist_sync_registry(void) {
     /* 4. remember every playlist now in both registries (step -1's evidence for a later stock-side deletion) */
     if (ok && sqlite3_exec(d, "INSERT OR REPLACE INTO DISKOS_PL_SYNCED(PID, MEMBERS) SELECT p.ID, "
                              "(SELECT COUNT(*) FROM CUSTOM_PLAYLIST m WHERE m.PLAYLIST_ID=p.ID) FROM PLAYLIST_INFO p "
-                             "WHERE p.ID>0 AND EXISTS (SELECT 1 FROM CUSTOM_PLAYLIST_INDEX i WHERE i.LIST_ID=p.ID);", 0, 0, 0) != SQLITE_OK) ok = 0;
+                             "WHERE p.ID>0 AND EXISTS (SELECT 1 FROM CUSTOM_PLAYLIST_INDEX i WHERE i.LIST_ID=p.ID) "
+                             /* only what changed: writing the same rows again made every playlist listing wait for the flash */
+                             "AND NOT EXISTS (SELECT 1 FROM DISKOS_PL_SYNCED y WHERE y.PID=p.ID AND y.MEMBERS="
+                             "(SELECT COUNT(*) FROM CUSTOM_PLAYLIST m WHERE m.PLAYLIST_ID=p.ID));", 0, 0, 0) != SQLITE_OK) ok = 0;
     if (ok && sqlite3_exec(d, "RELEASE plsync;", 0, 0, 0) == SQLITE_OK) return 2;
     sqlite3_exec(d, "ROLLBACK TO plsync;", 0, 0, 0);
     sqlite3_exec(d, "RELEASE plsync;", 0, 0, 0);
@@ -2835,15 +3037,16 @@ long mdb_book_scope_set(const char *path) {
 /* An Artists-view key's songs, as the view shows them: under "Album Artist" the album artist, otherwise every credited
  * artist ("A feat. B" belongs to both) - not a plain ARTIST= match, which missed both. Album + track order. */
 static int artist_ids_cmp(const void *a, const void *b) {
-    const mdb_song_t *x = *(const mdb_song_t *const *)a, *y = *(const mdb_song_t *const *)b;
+    const mdb_row_t *x = *(const mdb_row_t *const *)a, *y = *(const mdb_row_t *const *)b;
     int c = strcasecmp(x->album, y->album);
     if (c) return c;
     return x->track != y->track ? x->track - y->track : x->id - y->id;
 }
 static int artist_ids(const char *artist, int **ids_out) {
+    mdb_load_wait();
     *ids_out = NULL;
     if (g_n <= 0) return 0;
-    const mdb_song_t **v = malloc((size_t)g_n * sizeof *v);
+    const mdb_row_t **v = malloc((size_t)g_n * sizeof *v);
     if (!v) return 0;
     int n = mdb_artist_songs(artist, v, g_n);
     if (n > 1) qsort(v, (size_t)n, sizeof *v, artist_ids_cmp);
@@ -4134,6 +4337,7 @@ static mdb_sa_t *mdb_sa_find(mdb_sa_t *m, int n, const char *name) {
     return NULL;
 }
 int mdb_search_artists(const char *q, char names[][MDB_STR], int cap) {
+    mdb_load_wait();
     if (!q || !q[0] || cap <= 0) return 0;
     if (mdb_artist_count() <= 0 || !g_cart) return 0;
     mdb_sa_t *m = malloc((size_t)g_cart_n * sizeof *m);
@@ -4177,11 +4381,12 @@ int mdb_search_artists(const char *q, char names[][MDB_STR], int cap) {
     free(m);
     return n;
 }
-int mdb_search(const char *q, const mdb_song_t **out, int cap) {
+int mdb_search(const char *q, const mdb_row_t **out, int cap) {
+    mdb_load_wait();
     if (!q || !q[0]) return 0;
     int n = 0;
     for (int i = 0; i < g_n && n < cap; i++) {
-        const mdb_song_t *s = &g_songs[i];
+        const mdb_row_t *s = &g_songs[i];
         if (strcasestr(s->title, q) || strcasestr(s->artist, q) || strcasestr(s->album, q))
             out[n++] = s;
     }

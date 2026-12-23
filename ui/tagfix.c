@@ -1193,7 +1193,7 @@ void tagfix_album(const char *album) {                       /* every track of a
         ui_toast("No album tag");
         return;
     }
-    static const mdb_song_t *songs[400];
+    static const mdb_row_t *songs[400];
     int n = mdb_album_songs(album, songs, 400);
     if (n <= 0) {
         ui_toast("Album not found in the library");

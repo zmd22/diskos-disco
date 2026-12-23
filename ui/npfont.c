@@ -96,6 +96,8 @@ static int library_row_marked(lv_obj_t *row) {
         if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(row, i)) == library_row_focus) return 1;
     return 0;
 }
+#define LIST_FOCUS_MS 200
+#define LIST_FOCUS_HIDDEN_MS 1000                          /* a long title starts to scroll at most this late */
 static void list_focus_update(lv_timer_t *t) {
     lv_obj_t *list = lv_timer_get_user_data(t);
     /* Pushed pages leave their previous root visible underneath. A covered
@@ -106,8 +108,10 @@ static void list_focus_update(lv_timer_t *t) {
             lv_obj_t *r = lv_obj_get_child(list, i);
             if (library_row_marked(r)) list_text_mode(r, 0);
         }
+        lv_timer_set_period(t, LIST_FOCUS_HIDDEN_MS);
         return;
     }
+    lv_timer_set_period(t, LIST_FOCUS_MS);
     lv_obj_t *nearest = NULL;
     int distance = 10000;
     for (uint32_t i = 0; i < lv_obj_get_child_count(list); i++) {
@@ -132,7 +136,7 @@ static void list_watch_delete(lv_event_t *e) {
     lv_timer_delete(lv_event_get_user_data(e));
 }
 void ui_library_list_watch(lv_obj_t *list) {
-    lv_timer_t *timer = lv_timer_create(list_focus_update, 200, list);
+    lv_timer_t *timer = lv_timer_create(list_focus_update, LIST_FOCUS_MS, list);
     lv_obj_add_event_cb(list, list_watch_delete, LV_EVENT_DELETE, timer);
 }
 void ui_library_row(lv_obj_t *row) {

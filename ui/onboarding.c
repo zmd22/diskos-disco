@@ -28,10 +28,24 @@ _Static_assert(sizeof limits/sizeof *limits == HINT_COUNT, "hint limits");
 _Static_assert(sizeof text/sizeof *text == HINT_COUNT, "hint text");
 const char *onboarding_gesture_text(int id) {
     if (id < 0 || id >= HINT_COUNT) return "";
+    if (th_tide()) {
+        if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
+        if (id == HINT_BRIGHTNESS) return "Drag the middle bubble up or down for brightness.";
+        if (id == HINT_MUSIC_GESTURES || id == HINT_SEEK) return "Drag the cover up or down to move in the song. Swipe it to skip.";
+        if (id == HINT_CLOCK) return "Tap the clock for the weather.";
+    }
+    if (th_blink()) {
+        if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
+        if (id == HINT_BRIGHTNESS) return "Drag the line under the teeth for brightness.";
+        if (id == HINT_MUSIC_GESTURES) return "Tap the mouth to play or pause. Tap the right eye for the next song, the left one for the previous.";
+        if (id == HINT_SEEK) return "Drag the tongue to move in the song.";
+        if (id == HINT_CLOCK) return "Tap the clock for the weather.";
+        if (id == HINT_MUSIC) return "Hold the mouth for track options.";
+    }
     if (th_dunkel()) {   /* Dunkel: its own gestures and words */
         if (id == HINT_MENU) return "Swipe up on Music for the menu.";
         if (id == HINT_NAV) return "Scroll the list; tap to open. Swipe down from the top of the sheet to close.";
-        if (id == HINT_VOLUME) return "Drag the slider for volume. Tap above the sheet to close.";
+        if (id == HINT_VOLUME) return "Drag the slider for volume. Tap beside it to close.";
         if (id == HINT_SHORTCUTS) return "Swipe in from the right edge for Next up.";
         if (id == HINT_MUSIC_GESTURES) return "Swipe the cover for next / previous. Double-tap it to play or pause.";
         if (id == HINT_MUSIC) return simple_cfg_get_int("disco_title_hold", 0) == 0 ? "Tap the title for track options. Hold it for full screen."
@@ -135,14 +149,16 @@ static void offer(lv_timer_t *t) {
         else if (th_null() && eligible(HINT_HANDLE)) id = HINT_HANDLE;
     }
     else if (id < 0 && (current == SCR_HOME || current == SCR_LIBRARY)) {
-        if (eligible(HINT_MENU)) id = HINT_MENU;
+        track_state_t st;
+        ipc_get_state(&st);
+        /* Blink has no play button: how to pause comes before everything else */
+        if (current == SCR_HOME && th_blink() && st.have_track && eligible(HINT_MUSIC_GESTURES)) id = HINT_MUSIC_GESTURES;
+        else if (eligible(HINT_MENU)) id = HINT_MENU;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_LIBRARY)) id = HINT_LIBRARY;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_PICK)) id = HINT_PICK;
         else if (current == SCR_LIBRARY && eligible(HINT_AZ)) id = HINT_AZ;
         else if (current == SCR_LIBRARY && eligible(HINT_RIM)) id = HINT_RIM;
         else if (current == SCR_HOME) {
-            track_state_t st;
-            ipc_get_state(&st);
             int choices[] = {HINT_MUSIC, HINT_SHORTCUTS, HINT_SEEK, HINT_CLOCK, HINT_QUICK, HINT_MUSIC_GESTURES, HINT_PRECISION};
             for (unsigned i = 0; i < sizeof choices/sizeof *choices; i++) {
                 int h = choices[i];
@@ -204,6 +220,7 @@ static void show_pill(int id) {
         x = disco_mirror() ? 54 : 148;
         message = disco_mirror() ? LV_SYMBOL_LEFT " Open drawer" : "Open drawer " LV_SYMBOL_RIGHT;
     }
+    if ((th_tide() || th_blink()) && (id == HINT_VOLUME || id == HINT_BRIGHTNESS || id == HINT_MUSIC_GESTURES || id == HINT_SEEK || id == HINT_CLOCK)) message = onboarding_gesture_text(id);
     if (th_dunkel() && id == HINT_MENU) message = "Swipe up from the bottom for the menu";   /* sized and centred like the rest */
     else if (th_simple() && id == HINT_MENU) {
         x = 90;

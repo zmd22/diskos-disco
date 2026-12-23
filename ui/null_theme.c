@@ -1,3 +1,4 @@
+#include "menu_apps.h"
 #include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Null: shared pixel system, persistent horizontal menu, Music and vertical QS.
@@ -53,8 +54,8 @@ static lv_obj_t *nav, *band, *edge, *edge_line[5];
 static lv_obj_t *clock_box, *music_clock, *music_status;
 static lv_point_precise_t edge_points[3];
 static null_menu_t *menu;
-static char names[10][24];
-static const char *name_ptrs[10];
+static char names[MENU_ITEMS_MAX][24];
+static const char *name_ptrs[MENU_ITEMS_MAX];
 static lv_obj_t *qroot, *qpanel, *qcover, *qart, *qpp, *qprev, *qnext, *qclose, *qbright, *qicons[3],
     *qfields[8], *qcaptions[8];
 static int qids[8], qcount;
@@ -492,18 +493,18 @@ void null_menu_refresh(void)
         menu = NULL;
     }
     int n = disco_catalog_load();
-    if (n > 10)
-        n = 10;
+    if (n > MENU_ITEMS_MAX)
+        n = MENU_ITEMS_MAX;
     static const char *ids[] = {"music",  "library", "settings",  "modes",   "shortcuts", "eq",
                                 "search", "albums",  "queue",     "folders", "books",     "artists",
                                 "songs",  "myqueue", "weather",   "ma",      "roulette",  "boomshine",
-                                "stats",  "apps",    "songsphere"};
-    static const char *caps[] = {"MUSIC", "LIBRY",  "STNGS", "MODES", "SHRTS", "EQ",    "SRCH",
+                                "stats",  "apps",    "songsphere", "wifi",   "bt",        "shuffle"};
+    static const char *caps[] = {"PLYNG", "LIBRY",  "STNGS", "MODES", "SHRTS", "EQ",    "SRCH",
                                  "ALBMS", "UP NXT", "FLDRS", "BOOKS", "ARTST", "SONGS", "QUEUE",
-                                 "WTHR",  "SNDSPN", "ROULT", "BOOM",  "STATS", "APPS",  "SPHERE"};
+                                 "WTHR",  "SNDSPN", "ROULT", "BOOM",  "STATS", "APPS",  "SPHERE", "WIFI", "BT", "SHFFL"};
     for (int i = 0; i < n; i++) {
         const char *s = disco_catalog_name(i);
-        for (int k = 0; k < 21; k++)
+        for (int k = 0; k < (int)(sizeof ids/sizeof *ids); k++)
             if (!strcmp(disco_catalog_id(i), ids[k])) {
                 s = caps[k];
                 break;
@@ -1014,7 +1015,7 @@ void null_qs_build(void)
     for (int i = 0; i < 8; i++) qids[i] = i < count ? items[i] : -1;
     static const char *shorts[] = {"WIFI",  "BT",   "LIBRY", "SCAN",   "MODES", "STNGS",
                                    "EQ",    "SRCH", "QUEUE", "UP NXT", "SHRTS", "WTHR",
-                                   "LYRCS", "INFO", "IMMRS", "FLDRS",  "FAVS", "PLY MD"};
+                                   "LYRCS", "INFO", "IMMRS", "FLDRS",  "FAVS", "PLY MD", "GAIN", "SHFFL", "SLEEP"};
     const lv_font_t *icons = TF(QS_ICON_28);
     int show_icons = simple_cfg_get_int("null_qs_layout", 0) == 1;
     for (int i = 0; i < 8; i++) {

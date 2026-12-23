@@ -7,6 +7,8 @@
 
 void dhome_imm_leave(void (*done)(void));
 void dhome_imm_return(void);
+uint32_t dhome_art_sum(const lv_image_dsc_t *d);                       /* a cheap fingerprint of a picture */
+int dhome_art_shrink(const lv_image_dsc_t *d, uint8_t *out, int sz);    /* into sz x sz XRGB8888; 0 = unknown format */
 const lv_anim_t *disco_scroll5(void);
 void disco_track_overlay_open(void);
 void dhome_clockinfo_apply(void);

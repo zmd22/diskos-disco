@@ -2,142 +2,121 @@
 
 <p align="center">
   <b>Your music. Your kind of Disco.</b><br>
-  A touch interface for the round screen of the FiiO Snowsky Disc, built on
-  <a href="https://github.com/b0hemia/diskos">b0hemia's diskOS</a>.
+  A touch interface for the round screen of the FiiO Snowsky Disc. Disco 5 runs on
+  <a href="https://github.com/olegantonyan/discfw">discfw</a>, an open-source system for the player.
 </p>
 
 <p align="center">
-  <img src="docs/site/dunkel-400.jpg" width="1000" alt="Dunkel, the default theme in 4.0: Now Playing and the track menu">
+  <img src="docs/img/tide.webp" width="800" alt="Tide, new in Disco 5: Now Playing in four colour pairs, the menu, albums, Quick Settings and volume">
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmd22/diskos-disco/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/zmd22/diskos-disco?label=Disco!&color=B36BFF&style=flat-square"></a>
-  <img alt="Firmware V2.57" src="https://img.shields.io/badge/firmware-V2.57-4AD8FF?style=flat-square">
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.0"><img alt="Disco! 5.0.0" src="https://img.shields.io/badge/Disco!-5.0.0-B36BFF?style=flat-square"></a>
+  <a href="https://github.com/olegantonyan/discfw"><img alt="Runs on discfw 1.0.2" src="https://img.shields.io/badge/runs_on-discfw_1.0.2-4AD8FF?style=flat-square"></a>
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
 </p>
 
 <p align="center">
   <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
-  <a href="https://github.com/zmd22/diskos-disco/releases/latest"><b>Download</b></a> ·
-  <a href="#install"><b>Install</b></a> ·
-  <a href="#updates-from-the-sd-card">Update</a> ·
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.0"><b>Download</b></a> ·
+  <a href="docs/INSTALL.md"><b>Install</b></a> ·
+  <a href="docs/INSTALL.md#update">Update</a> ·
   <a href="docs/DISCO_TOUR.md">Tour</a> ·
   <a href="docs/README.md">All docs</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 > [!CAUTION]
-> Disco is a hobby project, provided as-is with no warranty. An interrupted flash can brick the Disc, so back up your
-> music and keep the stock backup the installer makes. Not affiliated with FiiO, Snowsky or Ingenic.
+> Disco is a hobby project, provided as-is with no warranty. Installing replaces the player's system. Back up your music first.
+> Not affiliated with FiiO, Snowsky or Ingenic.
+
+> [!IMPORTANT]
+> **Coming from Disco 4? Please move to Disco 5.** You flash it once over USB, with [discfw's flasher](docs/INSTALL.md) and a cable. It can't be installed
+> from the SD card or with the Disco 4 apps for Windows and Linux. After that, updates come over Wi-Fi.
+> Disco 4.0.0 keeps working, but it's no longer supported: new versions and fixes are for Disco 5 only.
+> [What changes, and what you lose](docs/SWITCH_TO_DISCFW.md)
+
+## What's new in Disco 5
+
+**It runs on [discfw](https://github.com/olegantonyan/discfw) instead of FiiO's firmware.** discfw is an open-source system for the Snowsky Disc
+by Oleg Antonyan. FiiO's closed player is replaced by [MPD](https://www.musicpd.org/), and the parts below the interface can now be read, changed and fixed.
+
+| You get | You give up |
+|---|---|
+| Updates over Wi-Fi, straight from the Disc | DSD, SACD and DTS files |
+| aptX and aptX HD built in, next to LDAC, AAC and SBC | The gain switch |
+| Gapless playback, always on | AirPlay, DLNA and Roon |
+| A USB DAC that works as soon as you connect it | FiiO's phone app |
+| One program and one file to install, no signing keys | FiiO's interface as a second choice |
+
+[Why, and everything that changes](docs/SWITCH_TO_DISCFW.md)
+
+**Two new themes:** [Tide](docs/themes/tide.md), where the song, the volume and the battery are water, and [Blink](docs/themes/blink.md), where the
+Disc is a face with the cover in its eyes.
+
+<p align="center">
+  <img src="docs/img/blink.webp" width="800" alt="Blink: Now Playing, menu, Quick Settings as teeth, volume and lists">
+</p>
+
+**And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
+[Release notes](docs/releases/v5.0.0.md)
 
 ## What you get
 
-- **Dunkel, the new default theme:** modern, efficient design. Near-black, clean type, one accent colour from the
-  cover, and menus that slide up from Now Playing. [More](docs/themes/dunkel.md)
-- **Nine more themes:** Disco, Zune, Graphite, Braun 2.0, Null and Squash, plus the classic Ring, Braun and Stone.
+- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
 - **Immersive mode:** a spinning record, CD or cover, with lyrics that light up word by word.
-- **Built-in apps:** Weather, Listening Stats, SongSphere, Album Roulette, Disc Shelf, Boomshine and Cat Dash.
-- **Bluetooth** with SBC, AAC, LDAC and aptX / aptX HD ([experimental](docs/BLUETOOTH.md)).
-- **Updates from the SD card**, signed with your own keys, with automatic rollback if something goes wrong.
+- **Built-in apps:** Listening Stats, SongSphere, Album Roulette, Disc Shelf, Boomshine and Cat Dash. Weather is built in too.
+- **[Music Assistant](https://www.music-assistant.io/)** plays through the Disc over Wi-Fi (Sendspin, experimental).
+- **Formats:** FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Ogg Vorbis, Opus and WMA.
 
-FiiO's own player still handles the audio underneath; Disco is everything you see and touch. Take the
-[tour](docs/DISCO_TOUR.md) for more.
-
-**New in 4.0:** **Dunkel**, a modern, efficient design and the new default theme. Now Playing is home; swipe up for
-the menu, in from the right for Next up, and swipe or double-tap the cover to skip or pause. Every theme's Working mode
-list now includes USB-C out. [Release notes](docs/releases/v4.0.0.md)
+Take the [tour](docs/DISCO_TOUR.md) for more.
 
 ## Install
 
-You need:
+You need a Disc with FiiO's V2.57 firmware (Disco 4 on top is fine), a USB-C data cable and a computer with Windows, macOS or Linux.
 
-- a Disc on **FiiO firmware V2.57**: stock, not upstream diskOS or another build ([how to go back](#going-back)),
-- FiiO's V2.57 firmware ZIP, `SNOWSKY_DISC_update_20260909_v257.zip`,
-- a USB data cable, plugged straight into the computer (no hub),
-- about 30 minutes.
+1. Download the Disco image, **[discfw-disco-5.0.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.0/discfw-disco-5.0.0.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.0)).
+2. Download [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest). Start it, choose **Install** and **Use an image file**, and pick the image.
+3. Turn the Disc off, hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
+4. When the flasher says it's done, unplug the cable and hold **Power** for about 6 seconds.
 
-| Your computer | How |
-|---|---|
-| **Windows 11** | Download **[diskOS-Disco-for-Windows.zip](https://github.com/zmd22/diskos-disco/releases/latest/download/diskOS-Disco-for-Windows.zip)**, extract it and run `diskOS-Disco.exe`. [Windows guide](docs/WINDOWS.md) |
-| **Linux** | Install the Fedora or Arch package from the [latest release](https://github.com/zmd22/diskos-disco/releases/latest), or use the command line below. [Linux guide](docs/LINUX.md) |
-| **macOS** | Command line. [macOS guide](docs/MACOS.md) |
+Your music, library, playlists and Disco settings stay. Enter your Wi-Fi password and pair your headphones again.
 
-The Windows and Linux apps are experimental. Already running Disco? [Update from the SD card](#updates-from-the-sd-card)
-instead.
+**[Full guide with troubleshooting](docs/INSTALL.md)**
 
-### Command line (Linux)
+**Updating:** Settings › System › Maintenance › Update Disco, over Wi-Fi.
+**Going back:** the same flasher puts FiiO's firmware back with **Restore stock firmware**.
 
-From the release source or a clone (`payload/mq_ui` is prebuilt):
-
-```sh
-sh ui/tools/owner-keys/diskos-keys.sh          # once: make your update keys in ./diskos-keys/ (optional, recommended)
-cp diskos-keys/diskos-root.pub.pem payload/
-./install.sh                                   # once: set up this computer
-./diskos-installer install \
-  --firmware SNOWSKY_DISC_update_20260909_v257.zip \
-  --variant public \
-  --ui payload/mq_ui \
-  --ota-key payload/diskos-root.pub.pem         # leave this out if you made no keys
-```
-
-When asked, put the Disc in flash mode: switch it off, hold **Volume Down** and plug in USB. The screen stays black;
-that's normal. If you made keys, check that the `ota: ON … key sha256` line matches
-`sha256sum payload/diskos-root.pub.pem` before you answer `y`. Always use `--variant public`; `dev` turns off USB
-storage.
-
-Without keys, Disco works, but you can't install updates from the SD card later. Keep the `diskos-keys` folder
-private and backed up: it's the only way to sign updates for your Disc.
-
-## Updates from the SD card
-
-Once Disco is installed, new versions go on through the SD card. No reflashing.
-
-1. **Make a signed update.** Use the Update tab in the Windows or Linux app, or the command line:
-   `sh ui/tools/owner-keys/diskos-sign.sh path/to/mq_ui 4.0.0` (writes `./diskos-update/`).
-2. **Copy the six files** into `diskos-update/` at the root of the SD card, overwriting the old ones.
-3. **On the Disc:** **Settings › System › Maintenance › Update from SD Card › Update**, then restart.
-
-The new version starts on trial. Play music for a few minutes (or tap **Keep**) and it stays; if it fails, the Disc
-goes back to the previous version by itself. Details and troubleshooting: [Updating](docs/UPDATING.md).
+Disco 4, no longer supported, is still there: [release 4.0.0](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0) and
+[its instructions](https://github.com/zmd22/diskos-disco/tree/v4.0.0#install).
 
 ## Known limits
 
-- FiiO firmware V2.57 only.
-- **Boots into FiiO's screen after installing?** A "Default UI: Stock" choice from before survived the flash. Hold
-  **Volume Up** at power-on, then set **Settings › System › Controls › Default UI** to **diskOS**.
-- **Odd behaviour after trying another diskOS build?** **Settings › System › Maintenance › Reset diskOS Settings**
-  (keeps music, Wi-Fi, Bluetooth and audio settings).
-- **FiiO's screen appears out of nowhere?** Disco stopped; restart the Disc. The reason is in
-  `/usr/data/diskos_boot.log`.
+- **Tested on one Disc,** with FiiO's V2.57 kernel. [What was tested](docs/DISCFW_PROGRESS.md#where-it-stands)
+- Battery life with Disco 5 hasn't been measured yet.
+- MPD sometimes reacts to a skip, seek or pause up to 1.5 seconds late.
+- The images aren't signed. Downloads are checked with SHA-256.
+- FiiO's kernel, boot loader and radio firmware stay, so the player isn't fully open source.
+- Choose the time zone yourself; Automatic does nothing.
 - Covers are cached only when the SD card has at least 500 MB free.
 - Scripts: Latin, Greek, Cyrillic, Thai, Korean, Japanese and common Chinese. No right-to-left or Indic scripts.
-- No over-the-air updates: use the SD card or reinstall.
-- Bluetooth codecs are experimental; press Play after switching headphones. No aptX Adaptive or Lossless.
-  [More](docs/BLUETOOTH.md#known-limits)
-
-## Going back
-
-- **Switch to FiiO's interface:** **Settings › System › Controls › Default UI › Stock**. Holding **Volume Up** at
-  power-on boots the other one, once.
-- **Remove Disco:** the Restore tab in the apps, or `./diskos-installer restore-stock`. This flashes back the backup
-  made during install. Windows keeps it in `%LOCALAPPDATA%\diskOS-Disco\backup`; copy it somewhere safe.
-- What stays and what goes in each case: [Flashing and switching](docs/SWITCHING.md).
 
 ## Build it yourself
 
-[UI source and build](docs/UI.md) · [Build and test workflow](docs/DEV_WORKFLOW.md) · [Contributing](CONTRIBUTING.md)
+[Build the image](docs/DISCFW.md#build) · [UI source](docs/UI.md) · [Build and test workflow](docs/DEV_WORKFLOW.md) · [Contributing](CONTRIBUTING.md)
 
 ## Thanks
 
-- **[namastecoconut-imagined](https://github.com/namastecoconut-imagined/diskos-disco-zune)** for the original Zune
-  theme Disco's is built on.
-- **[b0hemia](https://github.com/b0hemia/diskos)** for diskOS: the reverse engineering, installer, boot and recovery
-  chain, signed updates and the base UI. [Support b0hemia on Ko-fi](https://ko-fi.com/b0hemia).
+- **[Oleg Antonyan](https://github.com/olegantonyan)** and contributors for **[discfw](https://github.com/olegantonyan/discfw)**: the system, the
+  flasher and the updater Disco 5 is built on. [More](docs/SWITCH_TO_DISCFW.md#thanks)
+- **[b0hemia](https://github.com/b0hemia/diskos)** for diskOS, which Disco began as: the reverse engineering, the installer up to Disco 4 and the base
+  UI. [Support b0hemia on Ko-fi](https://ko-fi.com/b0hemia).
+- **[namastecoconut-imagined](https://github.com/namastecoconut-imagined/diskos-disco-zune)** for the original Zune theme Disco's is built on.
 - **diskOS and Disco contributors** for reports, testing and patches, and
   **[ingvarr777](https://github.com/ingvarr777)** for Ogg Opus support.
-- **[LVGL](https://lvgl.io)**, SQLite, jsmn, musl, Inter, Montserrat, Font Awesome and everything in
+- **[MPD](https://www.musicpd.org/)**, BlueZ, BlueALSA, **[LVGL](https://lvgl.io)**, SQLite, jsmn, musl, Inter, Montserrat, Font Awesome and everything in
   [NOTICE.md](NOTICE.md).
 - **Dieter Rams** and the Braun SK4, the inspiration for the Braun themes.
 - FiiO / Snowsky for the hardware (no affiliation).
@@ -150,4 +129,4 @@ Installer, scripts and docs: **MIT** ([LICENSE](LICENSE)). [ui/](ui/): **GPL-3.0
 Third-party: [NOTICE.md](NOTICE.md), [SPL_SOURCE.md](SPL_SOURCE.md), [licenses/](licenses/).
 
 > [!WARNING]
-> Don't share the `diskos_*.bin` images the installer builds; they contain FiiO's root filesystem.
+> Don't share the `diskos_*.bin` images the Disco 4 installer builds; they contain FiiO's root filesystem.

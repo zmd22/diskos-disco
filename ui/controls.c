@@ -16,7 +16,7 @@
 #include "theme.h"
 
 int ctl_supported_ver(int os_ver) {
-    return os_ver == 257;
+    return os_ver == 257 || os_ver == FW_DISCFW;
 }
 
 /* ---- rotation ---------------------------------------------------------------------------------------------------- */

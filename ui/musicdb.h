@@ -43,14 +43,27 @@ typedef struct {
     int  code_artist, code_album, code_genre, code_group;   /* ARTIST_CODE / ALBUM_CODE / GENRE_CODE / album-artist-or-artist code */
     long long played_at;    /* PLAY_STATS.LAST_PLAYED (epoch s) - set by mdb_recent / mdb_mostplayed only */
 } mdb_song_t;
+/* A row of the song list held in memory: the same fields, but its texts point into the list's own store, where each
+ * artist, album and genre exists once. mdb_song_t is 860 bytes a song, which was 17 MB for 20,000 songs and left the
+ * Disc without room for its programs' code. Rows and their texts stay valid until the next mdb_load(). */
+typedef struct {
+    int id;
+    const char *title, *artist, *artist_group, *album, *genre;   /* never NULL, at most MDB_STR - 1 bytes */
+    unsigned album_h;
+    int dur_ms, disc, track;
+    int code_artist, code_album, code_genre, code_group;
+} mdb_row_t;
 
 /* Load the whole library once (one sqlite3 call). Safe to call repeatedly;
  * reloads. Returns song count. */
 int mdb_load(void);
+void mdb_load_start(void);     /* startup: read the song list in the background */
+int  mdb_load_busy(void);      /* 1 = still being read; 0 = the list is there */
+void mdb_load_wait(void);      /* finish that read now (the functions below that use the list do it themselves) */
 int mdb_load_failed(void);   /* 1 if the last mdb_load hit a DB error (BUSY/IOERR/OOM), not just empty */
 
 int               mdb_song_count(void);
-const mdb_song_t *mdb_song(int i);
+const mdb_row_t *mdb_song(int i);
 /* On-demand absolute file path for a song ID (queries the DB). 1 on success. */
 int               mdb_song_path(int id, char *out, int cap);
 int               mdb_song_id_by_path(const char *path);   /* SONG.ID for an absolute path; 0 if not indexed */
@@ -92,7 +105,7 @@ int  mdb_artist_plan(const char *key, mdb_plan_t *plan);                        
 #define MDB_SCOPE_ARTIST 1
 #define MDB_SCOPE_GENRE  2
 int  mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap);   /* distinct non-empty albums in scope, by name; returns the FULL count (rows written up to cap; artists/counts optional) */
-int  mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_song_t **out, int cap);  /* that album's songs in scope, player album order; returns the rows written (<= cap; out NULL = full count) */
+int  mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_row_t **out, int cap);  /* that album's songs in scope, player album order; returns the rows written (<= cap; out NULL = full count) */
 int  mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_t *plan);   /* type 7 (artist) / 8 (genre) when exact, else 5; 1 = built (caller frees) */
 int  mdb_plan_materialize(mdb_plan_t *plan);   /* type 5: write the reserved slot, adopt the player's real order */
 int  mdb_plan_pos(const mdb_plan_t *plan, int song_id);                           /* 1-based position, 0 = not in it */
@@ -120,6 +133,7 @@ typedef struct {
 /* Fill out[0] = the current song, out[1..] = what plays after it, at most cap rows; *more = rows not shown.
  * cur_pos_id 0 (unknown, e.g. after a UI restart) falls back to cur_path, only if exactly one queue row has it.
  * Returns the number of rows (>0) or one of the MDB_UPNEXT_* codes above. */
+int queue_rows(mdb_qrow_t *out, int cap);                  /* queue.c: the user's queue as such rows, base_id < 0 */
 int mdb_upnext(int shuffle, int cur_pos_id, const char *cur_path, mdb_qrow_t *out, int cap, int *more);
 int mdb_queue_row_valid(int base_id, int ord, const char *path);   /* re-check a jump target right before sending: 1/0/-1 */
 int mdb_queue_ord(int base_id, const char *path);   /* 1-based position of a still-matching queue row, 0 gone, -1 unknown */
@@ -146,6 +160,8 @@ typedef struct {
     long position_ms;           /* saved resume position (0 if none) */
     int  completed;
 } book_t;
+int  mdb_library_empty(void);   /* 1 = certainly no song and no audiobook; quicker than counting */
+int  mdb_startup_song_count(void);   /* the same count, made while the list was read at startup; -1 = none, or outdated by a rescan */
 int  mdb_total_song_count(void);                            /* full SONG count incl. audiobooks (buffer sizing / empty check) */
 int  mdb_is_book_path(const char *path);                    /* 1 if this path is an audiobook (.m4b) */
 int  mdb_song_genre(const char *path, int track, char *out, int cap);   /* GENRE of the song row for `path` (sub-track `track` > 0, else the first row); 1 = found. Safe off the UI thread */
@@ -161,14 +177,14 @@ int  mdb_artist_count(void);   /* distinct tokenized artist count (for sizing th
 int  mdb_genres(char names[][MDB_STR], int *counts, int cap);
 
 /* Fill out[] with songs in an album / by an artist token / in a genre. Returns count. */
-int  mdb_album_songs(const char *album, const mdb_song_t **out, int cap);
+int  mdb_album_songs(const char *album, const mdb_row_t **out, int cap);
 int  mdb_album_track_ids(const char *album, int *ids, int cap);   /* unsorted IDs, no DB sort (cover lookup) */
-int  mdb_artist_songs(const char *artist, const mdb_song_t **out, int cap);
-int  mdb_genre_songs(const char *genre, const mdb_song_t **out, int cap);
+int  mdb_artist_songs(const char *artist, const mdb_row_t **out, int cap);
+int  mdb_genre_songs(const char *genre, const mdb_row_t **out, int cap);
 
 /* Case-insensitive substring match on title/artist/album. Returns count. */
 int  mdb_search_artists(const char *q, char names[][MDB_STR], int cap);   /* artist names containing q */
-int  mdb_search(const char *q, const mdb_song_t **out, int cap);
+int  mdb_search(const char *q, const mdb_row_t **out, int cap);
 
 /* Favourites (MY_LOVE) and playlists (PLAY_LIST). Both may be empty. */
 int  mdb_favorites(mdb_song_t *out, int cap, int stock_order);   /* stock_order: the player's type-6 queue order */

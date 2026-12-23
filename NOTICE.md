@@ -151,6 +151,8 @@ rebuild and relink `usbboot` against a modified libusb using the included source
   | **Noto Sans CJK KR** (Korean fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
   | **IBM Plex Mono** (converted as `diskos_mono`; Reserved Font Name "Plex") | SIL OFL 1.1 | `licenses/OFL-1.1-IBMPlexMono.txt` |
   | **Doto** (converted as `diskos_dot`) | SIL OFL 1.1 | `licenses/OFL-1.1-Doto.txt` |
+  | **Gabarito** (converted as `font_tide`) | SIL OFL 1.1 | `licenses/OFL-1.1-Gabarito.txt` |
+  | **Baloo 2** (converted as `font_blink`) | SIL OFL 1.1 | `licenses/OFL-1.1-Baloo2.txt` |
   | **Inter** (converted as `diskos_hifi_ui`) | SIL OFL 1.1 | `licenses/OFL-1.1-Inter.txt` |
   | **DSEG7 Classic** (converted as `diskos_hifi_seg`; Reserved Font Name "DSEG") | SIL OFL 1.1 | `licenses/OFL-1.1-DSEG.txt` |
   | **JetBrains Mono** (converted as `diskos_term`) | SIL OFL 1.1 | `licenses/OFL-1.1-JetBrainsMono.txt` |
@@ -231,3 +233,14 @@ libfreeaptx stays a separate shared library next to `bluealsa` (found through RP
 with a modified build. Both license texts are also written to the Disc next to the files. The Disc's own libraries
 (GLib, BlueZ, SBC, fdk-aac, LDAC, ALSA) are used where they are and are not distributed. aptX is a trademark of
 Qualcomm; this is an independent open-source implementation, unaffiliated with Qualcomm.
+
+## discfw
+
+The Disco 5 images (`.squashfs`) are made from the released root
+filesystem of **discfw 1.0.2** by Oleg Antonyan and contributors, licensed under **GPL-3.0-or-later**
+(`licenses/GPL-3.0.txt`): https://github.com/olegantonyan/discfw, tag `1.0.2`. The packages in it (MPD, BlueZ, BlueALSA, BusyBox
+and others) keep their own licences; `make br-legal-info` in discfw's source lists them.
+
+Disco's changes to that filesystem are `discfw/rootfs.patch` and `discfw/overlay/`, and `discfw/build-image.sh` makes the image.
+Disco's interface replaces discfw's own. The images contain none of FiiO's files: discfw reads those from the Disc's own recovery
+partition. discfw's flasher is a separate program and is not distributed here.

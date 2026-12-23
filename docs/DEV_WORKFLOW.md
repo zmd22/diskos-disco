@@ -3,6 +3,9 @@
 Work on `dev`. Before starting, check the branch, local changes and payload manifest. Keep host-render and MIPS
 objects in separate build trees.
 
+Disco 5 is developed on `dev-discfw`; its build, image and updates are in [How Disco 5 is built](DISCFW.md#build). The device build and
+delivery below are for Disco 4 on FiiO's firmware. The host checks apply to both.
+
 ## Device build
 
 Pinned toolchain: GCC 11.2.0 / musl 1.2.6, static little-endian MIPS32r2, o32, FP64, NaN2008 ([UI build](UI.md)).
@@ -44,5 +47,5 @@ Test UI candidates via [signed SD updates](UPDATING.md). First installs, boot-ch
 installer. Never overwrite the live `/usr/data/mq_ui` hard link or kill the player/UI as a deployment method.
 
 Before a release, record source revision, compiler/ABI, binary hash and size, validation done and device-test status.
-Get maintainer approval before touching main or tags. The release workflow runs on `v*` tags and on main pushes
-changing `ui/version.h` or `payload/mq_ui.build.json`, so have a verified matching payload before merging those.
+Get maintainer approval before touching main or tags. Nothing publishes by itself: a
+release is built and uploaded by hand ([how](DISCFW.md#build)).

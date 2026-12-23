@@ -7,6 +7,7 @@
 #include "theme_kit.h"
 #include "braun.h"
 /* the Zune theme's Home (zune_home.c) */
+#include "own_theme.h"
 #include "theme.h"
 #include "classic.h"
 #include <stdbool.h>
@@ -442,6 +443,7 @@ void home_set_status(int batt, int charging, int wifi, int bt)
     }
     if (th_disco_family()) {
         dsaver_set_status(batt, charging, wifi, bt);
+        if (own_theme()) own_theme()->saver_battery(batt, charging);
         dhome_set_status(batt, charging, wifi, bt);
         return;
     }

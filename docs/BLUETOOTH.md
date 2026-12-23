@@ -1,59 +1,35 @@
-# Bluetooth audio
+# Bluetooth
 
 [README](../README.md) · [Settings](DISPLAY_SETTINGS.md)
 
-> [!WARNING]
-> Codec selection, aptX, Quiet Wi-Fi and everything else on this page are experimental. They were tested on one Disc
-> with two pairs of headphones. Wired is the reliable choice.
+For Disco 4, see [its Bluetooth page](https://github.com/zmd22/diskos-disco/blob/v4.0.0/docs/BLUETOOTH.md).
 
-Pair headphones in **Settings › Connectivity › Bluetooth**. Sound follows them automatically when they connect.
+## Headphones and speakers
+
+Pair them in **Settings › Connectivity › Bluetooth**. When they connect, the sound moves to them. When they disconnect, playback pauses instead of carrying
+on through the headphone jack. Headphones paired under FiiO's firmware or Disco 4 have to be paired once more.
+
+discfw does the Bluetooth work, with BlueZ and BlueALSA. Every codec is built in; there's nothing to switch on.
 
 ## Codecs
 
-Choose in **Settings › Connectivity › Bluetooth › Bluetooth Codec**. The choice applies from the next connection.
+Choose in **Settings › Connectivity › Bluetooth › Bluetooth Codec**.
 
-| Choice | Codecs tried, best first |
+| Choice | What you get |
 |---|---|
-| **aptX/LDAC Mobile / Standard / High** | LDAC, aptX HD, aptX, AAC, SBC. Mobile, Standard or High sets the LDAC quality. |
-| **AAC** | AAC, then SBC. Worth a try if LDAC stutters. |
-| **SBC** | SBC only. |
+| **Best available** (default) | The best the headphones have: aptX HD, then aptX, AAC, SBC. |
+| **SBC, AAC, aptX, aptX HD** | That codec. Headphones without it use the best one they have. |
+| **LDAC** | LDAC, only when you choose it, because it needs a strong connection. |
 
-Each pair of headphones gets the best codec it supports; Disco learns this the first time it connects. **Song Info**
-shows the codec in use, such as *Bluetooth · LDAC*.
+**Song Info** shows the codec in use. There's no aptX Adaptive or aptX Lossless: no open-source encoder exists for them, so such headphones get aptX.
 
-## aptX and aptX HD
+**It stutters?** Choose AAC or SBC. LDAC is the first to suffer from a weak connection.
 
-FiiO's own Bluetooth only does SBC, AAC and LDAC. Disco brings its own open-source aptX support (BlueALSA with
-libfreeaptx), built into the interface, so it arrives with a normal SD update.
+## Playing from a phone
 
-1. Turn on **Settings › Connectivity › aptX (experimental)** and wait until it says it's ready.
-2. Choose a **Bluetooth Codec** that starts with *aptX/LDAC*.
-3. Turn Bluetooth off and on again.
+**Settings › Audio › Working mode › Bluetooth DAC** turns the Disc into a Bluetooth receiver. It takes SBC, AAC, aptX and aptX HD, but not LDAC.
 
-The first connection with new headphones may use SBC while Disco learns what they support. With the aptX switch off
-(the default), Bluetooth works exactly as FiiO made it.
+## What was tested
 
-- **LDAC runs on FiiO's Bluetooth, aptX on Disco's**, because LDAC on Disco's side froze the Disc in testing. When
-  Disco has to swap between them, it pauses and reconnects once (*Reconnecting for LDAC…* or *…for aptX…*). Press
-  Play afterwards.
-- **No aptX Adaptive or aptX Lossless:** there's no open-source encoder for them. Such headphones get classic aptX.
-
-## When a codec fails
-
-- A codec that fails steps down to the next one, for that connection only. The next connection tries the best one
-  again.
-- If the Disc restarts just as a codec plays for the first time on some headphones, Disco skips that codec for them
-  from then on and tells you. Choose the Bluetooth Codec again to retry.
-
-## Quiet Wi-Fi for Bluetooth
-
-Wi-Fi and Bluetooth share one 2.4 GHz radio. **Settings › Connectivity › Quiet Wi-Fi for Bluetooth** (on by default)
-turns on Wi-Fi power saving during Bluetooth playback, and stops Wi-Fi searching for networks while it's
-disconnected, so the headphones get more airtime. LDAC benefits most. Wi-Fi keeps
-working, and goes back to normal when sound leaves Bluetooth.
-
-## Known limits
-
-- Press **Play** after switching headphones.
-- LDAC drops out? Keep Quiet Wi-Fi on, or choose **aptX/LDAC Mobile**, which uses about half the bitrate of Standard.
-- Codec selection needs firmware V2.57.
+Pairing headphones is confirmed on a real Disc. Which codec different headphones get, and how it sounds, is not. If yours don't work,
+[open an issue](https://github.com/zmd22/diskos-disco/issues) with their name and the codec Song Info shows.

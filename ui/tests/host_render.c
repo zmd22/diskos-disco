@@ -1,4 +1,5 @@
 #include "dunkel.h"
+#include "../discfw.h"
 #include "../zune_dial.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Render actual LVGL screens without starting diskOS's hardware main loop. */
@@ -8,6 +9,7 @@
 #include "null_menu.h"
 #include "azjump.h"
 #include "discshelf.h"
+#include "applist.h"
 #include "discshelf/shelf.h"
 #include "roulette_backend.h"
 #include "lvgl/src/widgets/label/lv_label_private.h"
@@ -86,6 +88,17 @@ int __wrap_art_make_all_ex_gen(const char *path, const char *c, const char *t, c
         return -1;
     }
     return __real_art_make_all_ex_gen(path, c, t, b, cancel, gen);
+}
+int __real_art_make_all_sharp(const char *, const char *, const char *, const char *, const char *, int *, int, unsigned);
+int __wrap_art_make_all_sharp(const char *path, const char *c, const char *t, const char *b, const char *s, int *made, int cancel, unsigned gen) {
+    atomic_fetch_add(&art_decode_calls, 1);
+    if (!strcmp(path, race_path)) {
+        *made = 0;
+        atomic_store(&race_waiting, 1);
+        while (!atomic_load(&race_release)) usleep(1000);
+        return -1;
+    }
+    return __real_art_make_all_sharp(path, c, t, b, s, made, cancel, gen);
 }
 
 static int test_panel_off, test_state_reads, test_track_override;
@@ -2738,14 +2751,14 @@ int main(int argc, char **argv) {
         sphere_ui_landing();
         nav_wait(100);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens && !ds_context);
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         boomshine_landing();
         nav_wait(20);
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         discshelf_landing();
         nav_wait(20);
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         int disco_catalog_load(void);
         const char *disco_catalog_name(int);
         void disco_catalog_open(int);
@@ -2755,20 +2768,20 @@ int main(int argc, char **argv) {
         disco_catalog_open(index);
         nav_wait(100);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens && !ds_context);
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
         app_launch(APP_BUILTIN_SPHERE);
         nav_wait(20);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens);
         {
-            lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere");
+            lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
             lv_point_t sz;
             lv_text_get_size(&sz, lv_label_get_text(l), lv_obj_get_style_text_font(l, 0), lv_obj_get_style_text_letter_space(l, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             assert(sz.x <= lv_obj_get_width(l));
             assert(lv_obj_get_height(l) <= lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
         }
         if (getenv("REVIEW_GUARD")) {
-            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), "Open SongSphere");
+            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
             lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
             assert(guard_db_opens == 1);
             puts("PASS: SongSphere static guard on catalog/app launch; only Open initializes DB; other previews restored");
@@ -2984,6 +2997,52 @@ int main(int argc, char **argv) {
         }
         goto render;
     }
+    if (!strcmp(argv[3], "apps-check")) {              /* every built-in app: an icon, a landing screen that starts nothing, texts that fit */
+        screen_set_anim(0);
+        cfg_set_int("songsphere", 1);
+        screens_init();
+        for (int i = 0; i < app_builtin_count(); i++) {
+            const app_def_t *a = app_builtin_get(i);
+            assert(a->icon && a->icon[0] == '@' && a->key[0] && app_builtin_find(a->exec) == a && app_builtin_find(a->key) == a);
+            app_launch(a->exec);
+            nav_wait(400);
+            lv_refr_now(NULL);
+            int scr = screen_current();
+            assert(scr == SCR_APPLAND || scr == SCR_ROULETTE);
+            assert(!guard_db_opens && !ds_context);
+            char upper[96];
+            const char *t[4] = { th_null() ? theme_upper(upper, sizeof upper, a->name) : a->name, a->tagline, a->about, a->button };
+            for (int k = 0; k < 4; k++) {
+                lv_obj_t *l = find_visible_text(screen_get_root(scr), t[k]);   /* a shortened text ("...") isn't found */
+                if (!l) {
+                    printf("FAIL: %s: \"%s\" is missing or shortened\n", a->name, t[k]);
+                    return 1;
+                }
+                lv_point_t sz;
+                lv_text_get_size(&sz, t[k], lv_obj_get_style_text_font(l, 0), lv_obj_get_style_text_letter_space(l, 0), lv_obj_get_style_text_line_space(l, 0), k == 2 ? lv_obj_get_width(l) : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                if (sz.x > lv_obj_get_width(l) || sz.y > lv_obj_get_height(l)) {
+                    printf("FAIL: %s: \"%s\" needs %dx%d, has %dx%d\n", a->name, t[k], (int)sz.x, (int)sz.y, (int)lv_obj_get_width(l), (int)lv_obj_get_height(l));
+                    return 1;
+                }
+            }
+            lv_obj_t *tile = lv_obj_get_child(screen_get_root(scr), 0), *icon = lv_obj_get_child(tile, 0);
+            assert(icon && lv_obj_get_child_count(icon) > 0);                  /* a name appicon.c doesn't know draws nothing */
+        }
+        printf("PASS: %d built-in apps\n", app_builtin_count());
+        return 0;
+    }
+    if (!strncmp(argv[3], "app-", 4)) {                /* apps as the launcher opens them: app-builtin:<key> or app-/usr/data/apps/<dir>/app = the landing page; app-all[2-9] = All apps, page N; app-shortcuts */
+        const char *what = argv[3] + 4;
+        screen_set_anim(0);
+        screens_init();
+        if (!strncmp(what, "all", 3) || !strcmp(what, "shortcuts")) {
+            screen_show(SCR_APPS);
+            if (what[0] == 'a') shortcut_run("allapps");
+            apps_test_page(what[0] == 'a' && what[3] ? what[3] - '1' : 0);
+        } else app_launch(what);
+        nav_wait(400);
+        goto render;
+    }
     if (!strcmp(argv[3], "appland-boom")) {           /* the Boomshine landing page, for comparison */
         screen_set_anim(0);
         screens_init();
@@ -3001,7 +3060,7 @@ int main(int argc, char **argv) {
             if (getenv("REVIEW_NULL_LANDING")) {
                 const char *labels[] = {"Show me", "Open"};
                 for (int j = 0; j < 2; j++) {
-                    applanding_show(j ? "Installed App" : "Listening Stats", "Tagline", "App description", labels[j], j ? "/not-launched" : APP_BUILTIN_STATS);
+                    applanding_show(j ? "Installed App" : "Listening Stats", "Tagline", "App description", labels[j], j ? "/not-launched" : APP_BUILTIN_STATS, j ? "@letter:I" : "@stats");
                     nav_wait(40);
                     l = find_visible_text(screen_get_root(SCR_APPLAND), labels[j]);
                     assert(l);
@@ -3116,12 +3175,12 @@ int main(int argc, char **argv) {
             disco_catalog_open(index);
             nav_wait(100);
             assert(screen_current() == SCR_APPLAND && !ds_context);
-            assert(find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
+            assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
             /* Visiting other preview pages and returning must not start Shelf. */
             boomshine_landing();
             nav_wait(20);
             assert(!ds_context);
-            assert(!find_visible_text(screen_get_root(SCR_APPLAND), "Open Disc Shelf"));
+            assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
             discshelf_landing();
             nav_wait(100);
             assert(!ds_context);
@@ -4992,12 +5051,17 @@ int main(int argc, char **argv) {
             setlist_open("Audio");
             nav_wait(60);
             root = screen_get_root(SCR_SETLIST);
-            lv_obj_t *dsd = find_text(root, th_zune() ? "dsd output" : "DSD Output");
-            assert(dsd);
-            assert(find_text(root, th_zune() ? "player-managed" : "Player-managed"));
-            int before = send_count;
-            lv_obj_send_event(lv_obj_get_parent(dsd), LV_EVENT_CLICKED, NULL);
-            assert(screen_current() == SCR_SETLIST && send_count == before);
+            if (ON_DISCFW) {                                       /* FiiO-only rows are gone there */
+                static const char *const GONE[] = {"DSD Output", "dsd output", "Gain", "gain", "Gapless", "gapless"};
+                for (size_t i = 0; i < sizeof GONE/sizeof *GONE; i++) assert(!find_text(root, GONE[i]));
+            } else {
+                lv_obj_t *dsd = find_text(root, th_zune() ? "dsd output" : "DSD Output");
+                assert(dsd);
+                assert(find_text(root, th_zune() ? "player-managed" : "Player-managed"));
+                int before = send_count;
+                lv_obj_send_event(lv_obj_get_parent(dsd), LV_EVENT_CLICKED, NULL);
+                assert(screen_current() == SCR_SETLIST && send_count == before);
+            }
             setlist_open("Network");
             nav_wait(40);
             assert(find_heading(screen_get_root(SCR_SETLIST), th_zune() ? "connectivity" : "Connectivity"));
@@ -6664,6 +6728,10 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (getenv("ZVOL_CONCEPT")) volume_proposal(atoi(getenv("ZVOL_CONCEPT")));
+    if (getenv("PREVIEW_VOLUME")) {   /* the volume popup over any screen */
+        ui_show_volume(atoi(getenv("PREVIEW_VOLUME")));
+        nav_wait(200);
+    }
     if (getenv("AUDIT_VERTICAL")) {
         for (int i = 0; i < 12; i++) {
             nav_wait(137);
@@ -6946,6 +7014,56 @@ int main(int argc, char **argv) {
         lv_obj_delete(parent);
         lv_indev_delete(in);
         puts("PASS: legacy picker, clockwise/reverse, Z/#/A wrap, tap/timeout confirmation, held touch, repeated cancel and option restore");
+        return 0;
+    }
+    if (getenv("REVIEW_RIM_PICKER")) {   /* the letters along the edge (Disco, Squash, Dunkel, Null, Zune) */
+        static azjump_t picker;
+        lv_obj_t *parent = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(parent);
+        lv_obj_set_size(parent, 360, 360);
+        cfg_set_int_deferred("library_seeking", 1);
+        azjump_create(&picker, parent, wheel_test_jump, "library");
+        azjump_show(&picker, 1);
+        azjump_index(&picker, "ACDEFGMZ", 8, 'C');
+        azjump_position(&picker, 'C', 30, 180);
+        lv_indev_t *in = lv_indev_create();
+        lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(in, nav_read);
+        lv_timer_set_period(lv_indev_get_read_timer(in), 10);
+        lv_obj_send_event(picker.btn, LV_EVENT_SHORT_CLICKED, NULL);
+        nav_wait(200);
+        assert(azjump_active() && picker.current == 3 && !wheel_test_commits);
+        /* a quick turn over ten letters: the list jumps now and then, not at each one, and is at the last one on release */
+        nav_pointer = (lv_indev_data_t){.point = {180+150, 180}, .state = LV_INDEV_STATE_PRESSED};
+        nav_wait(30);
+        for (int k = 1; k <= 40; k++) {
+            float a = k*3*3.14159265f/180*(disco_mirror() ? -1 : 1);
+            nav_pointer.point = (lv_point_t){180+(int)lround(150*cos(a)), 180+(int)lround(150*sin(a))};
+            nav_wait(12);
+        }
+        assert(picker.current == 13 && wheel_test_commits <= 5);
+        nav_wait(1500);
+        assert(azjump_active() && wheel_test_letter == 'M');   /* resting: the list is there; held: stays open */
+        int commits = wheel_test_commits;
+        nav_pointer.state = LV_INDEV_STATE_RELEASED;
+        nav_wait(300);
+        assert(azjump_active() && wheel_test_commits == commits);
+        nav_wait(1100);
+        assert(!azjump_active() && !picker.wheel && !picker.timeout);
+        for (int i = 0; i < 12; i++) {                         /* closed at once, also while it still eases in or out */
+            lv_obj_send_event(picker.btn, LV_EVENT_SHORT_CLICKED, NULL);
+            assert(azjump_active());
+            nav_wait(i*20);
+            screen_back();
+            assert(!azjump_active() && !picker.wheel && !picker.timeout);
+            if (i & 1) nav_wait(200);
+        }
+        assert(wheel_test_commits == commits);
+        azjump_destroy(&picker);
+        nav_wait(300);
+        lv_obj_delete(parent);
+        lv_indev_delete(in);
+        puts("PASS: rim picker follows the finger, few list jumps, right letter on release, timeout, repeated cancel");
         return 0;
     }
     if (getenv("LETTER_WHEEL_PREVIEW")) {

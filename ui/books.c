@@ -3,6 +3,7 @@
 /* Books screen: list audiobooks (.m4b) with saved progress; tap a book to play and resume where
  * you left off. Audiobooks are kept out of the music Songs/Albums/Artists views (mdb_load excludes
  * .m4b); this is the one place they show. */
+#include "screenmgr.h"
 #include "books.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -323,6 +324,7 @@ void books_create(lv_obj_t *root) {
 }
 
 void books_open(void) {
+    screen_need(SCR_BOOKS);
     books_rebuild();
     screen_show(SCR_BOOKS);
 }
@@ -711,6 +713,7 @@ void chapters_create(lv_obj_t *root) {
 }
 
 void chapters_open(void) {
+    screen_need(SCR_CHAPTERS);
     if (g_chap_ov) lv_obj_add_flag(g_chap_ov, LV_OBJ_FLAG_HIDDEN);
     chapters_rebuild();
     chapters_paint();

@@ -72,276 +72,28 @@ static void open_queue(void) {
 #define IC_STATS "@stats"
 #define IC_APPS "@apps"
 #define IC_SPHERE "@sphere"
-/* Theme-coloured vector icons (no new font glyph): Album Roulette's vinyl (three rings) and Boomshine's burst (a
- * filled dot inside a ring, with three small dots flying off). */
-static void stats_icon(lv_obj_t *label, int size) {                 /* Listening Stats: four rising bars */
-    if (lv_obj_get_child_count(label) && (intptr_t)lv_obj_get_user_data(label) == 3) {   /* already drawn: clear the "@..." */
-        lv_label_set_text(label, "");
-        lv_obj_set_size(label, size, size);
-        return;
-    }      /* name the caller just set as text */
-    lv_obj_clean(label);
-    lv_obj_set_user_data(label, (void *)(intptr_t)3);
-    lv_label_set_text(label, "");
-    lv_obj_set_size(label, size, size);
-    lv_color_t color = lv_obj_get_style_text_color(label, 0);
-    static const signed char H[4] = { 40, 70, 55, 100 };          /* % of size */
-    int bw = size / 6 > 2 ? size / 6 : 2, gap = (size - 4 * bw) / 5;
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *b = lv_obj_create(label);
-        lv_obj_remove_style_all(b);
-        int h = H[i] * size * 85 / 10000;
-        if (h < 3) h = 3;
-        lv_obj_set_size(b, bw, h);
-        lv_obj_set_pos(b, gap + i * (bw + gap), size - size / 10 - h);
-        lv_obj_set_style_radius(b, bw / 3, 0);
-        lv_obj_set_style_bg_color(b, color, 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    }
-}
-static void apps_icon(lv_obj_t *label, int size) {                  /* Apps: four rounded tiles */
-    if (lv_obj_get_child_count(label) && (intptr_t)lv_obj_get_user_data(label) == 4) {   /* already drawn: clear the "@..." */
-        lv_label_set_text(label, "");
-        lv_obj_set_size(label, size, size);
-        return;
-    }      /* name the caller just set as text */
-    lv_obj_clean(label);
-    lv_obj_set_user_data(label, (void *)(intptr_t)4);
-    lv_label_set_text(label, "");
-    lv_obj_set_size(label, size, size);
-    lv_color_t color = lv_obj_get_style_text_color(label, 0);
-    int g = size / 7 > 2 ? size / 7 : 2, t = (size - g) / 2;
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *b = lv_obj_create(label);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, t, t);
-        lv_obj_set_pos(b, (i & 1) * (t + g), (i >> 1) * (t + g));
-        lv_obj_set_style_radius(b, t / 3, 0);
-        lv_obj_set_style_bg_color(b, color, 0);
-        lv_obj_set_style_bg_opa(b, i == 3 ? LV_OPA_50 : LV_OPA_COVER, 0);
-        lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    }
-}
-static void sphere_icon(lv_obj_t *label, int size) {                /* SongSphere: a ball with its marker (a dot in a ring) */
-    if (lv_obj_get_child_count(label) && (intptr_t)lv_obj_get_user_data(label) == 5) {   /* already drawn: clear the "@..." */
-        lv_label_set_text(label, "");
-        lv_obj_set_size(label, size, size);
-        return;
-    }      /* name the caller just set as text */
-    lv_obj_clean(label);
-    lv_obj_set_user_data(label, (void *)(intptr_t)5);
-    lv_label_set_text(label, "");
-    lv_obj_set_size(label, size, size);
-    lv_color_t color = lv_obj_get_style_text_color(label, 0);
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *o = lv_obj_create(label);
-        lv_obj_remove_style_all(o);
-        lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-        if (i == 0) {
-            lv_obj_set_size(o, size, size);
-            lv_obj_center(o);
-            lv_obj_set_style_border_width(o, size >= 24 ? 2 : 1, 0);
-            lv_obj_set_style_border_color(o, color, 0);
-            lv_obj_set_style_bg_color(o, color, 0);
-            lv_obj_set_style_bg_opa(o, LV_OPA_20, 0);
-        }
-        else {
-            int d = i == 1 ? size * 3 / 8 : size / 6;
-            if (d < 3) d = 3;
-            lv_obj_set_size(o, d, d);
-            lv_obj_align(o, LV_ALIGN_CENTER, size / 6, -size / 6);
-            if (i == 1) {
-                lv_obj_set_style_border_width(o, size >= 24 ? 2 : 1, 0);
-                lv_obj_set_style_border_color(o, color, 0);
-            }
-            else {
-                lv_obj_set_style_bg_color(o, color, 0);
-                lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-            }
-        }
-    }
-}
-/* A jewel case with a visible spine and CD: shared by Apps and navigation. */
-static void shelf_icon(lv_obj_t *label, int size) {
-    if ((intptr_t)lv_obj_get_user_data(label) != 6) {
-        lv_obj_clean(label);
-        lv_obj_set_user_data(label, (void *)(intptr_t)6);
-    }
-    lv_label_set_text(label, "");
-    lv_obj_set_size(label, size, size);
-    lv_color_t color = lv_obj_get_style_text_color(label, 0);
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *o = lv_obj_get_child(label, i);
-        if (!o) {
-            o = lv_obj_create(label);
-            lv_obj_remove_style_all(o);
-            lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-        }
-        int border = size >= 28 ? 2 : 1;
-        lv_obj_set_style_border_color(o, color, 0);
-        lv_obj_set_style_border_width(o, border, 0);
-        lv_obj_set_style_radius(o, i >= 2 ? LV_RADIUS_CIRCLE : 1, 0);
-        if (i == 0) {
-            lv_obj_set_size(o, size, size*9/10);
-            lv_obj_center(o);
-        }
-        if (i == 1) {
-            lv_obj_set_size(o, size/6, size*9/10);
-            lv_obj_align(o, LV_ALIGN_LEFT_MID, 0, 0);
-        }
-        if (i == 2) {
-            lv_obj_set_size(o, size*2/3, size*2/3);
-            lv_obj_align(o, LV_ALIGN_CENTER, size/12, 0);
-        }
-        if (i == 3) {
-            int d = size/6;
-            if (d < 3) d = 3;
-            lv_obj_set_size(o, d, d);
-            lv_obj_align(o, LV_ALIGN_CENTER, size/12, 0);
-        }
-    }
-}
-/* A microphone: a rounded head, the U of its holder, a short stem and a foot (track menus: artist) */
-static void mic_icon(lv_obj_t *label, int size) {
-    if ((intptr_t)lv_obj_get_user_data(label) != 7) {
-        lv_obj_clean(label);
-        lv_obj_set_user_data(label, (void *)(intptr_t)7);
-    }
-    lv_label_set_text(label, "");
-    lv_obj_set_size(label, size, size);
-    lv_color_t color = lv_obj_get_style_text_color(label, 0);
-    int bw = size >= 24 ? 2 : 1;
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *o = lv_obj_get_child(label, i);
-        if (!o) {
-            o = i == 1 ? lv_arc_create(label) : lv_obj_create(label);
-            if (i == 1) {
-                lv_obj_remove_style(o, NULL, LV_PART_KNOB);
-                lv_obj_remove_style(o, NULL, LV_PART_MAIN);
-            }
-            else lv_obj_remove_style_all(o);
-            lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        }
-        if (i == 0) {   /* the head: filled capsule */
-            lv_obj_set_size(o, size * 2 / 5, size * 3 / 5);
-            lv_obj_align(o, LV_ALIGN_TOP_MID, 0, 0);
-            lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(o, color, 0);
-            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-        } else if (i == 1) {   /* the U holder: the lower half of a ring */
-            lv_obj_set_size(o, size * 2 / 3, size * 2 / 3);
-            lv_obj_align(o, LV_ALIGN_TOP_MID, 0, size / 8);
-            lv_arc_set_bg_angles(o, 0, 180);
-            lv_arc_set_value(o, 0);
-            lv_obj_set_style_arc_width(o, bw, LV_PART_MAIN);
-            lv_obj_set_style_arc_color(o, color, LV_PART_MAIN);
-            lv_obj_set_style_arc_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-            lv_obj_set_style_arc_opa(o, LV_OPA_TRANSP, LV_PART_INDICATOR);
-        } else if (i == 2) {   /* the stem */
-            lv_obj_set_size(o, bw, size / 6);
-            lv_obj_align(o, LV_ALIGN_TOP_MID, 0, size * 19 / 24);
-            lv_obj_set_style_bg_color(o, color, 0);
-            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-        } else {             /* the foot */
-            lv_obj_set_size(o, size * 2 / 5, bw);
-            lv_obj_align(o, LV_ALIGN_TOP_MID, 0, size * 23 / 24 - bw);
-            lv_obj_set_style_bg_color(o, color, 0);
-            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-            lv_obj_set_style_radius(o, 1, 0);
-        }
-    }
-}
-static void roulette_icon(lv_obj_t *label, const char *icon, int size) {
-    if (!strcmp(icon, "@shelf")) {
-        shelf_icon(label, size);
-        return;
-    }
-    if (!strcmp(icon, "@mic")) {
-        mic_icon(label, size);
-        return;
-    }
-    if (!strcmp(icon, IC_STATS)) {
-        stats_icon(label, size);
-        return;
-    }
-    if (!strcmp(icon, IC_SPHERE)) {
-        sphere_icon(label, size);
-        return;
-    }
-    if (!strcmp(icon, IC_APPS)) {
-        apps_icon(label, size);
-        return;
-    }
-    int vinyl = !strcmp(icon, IC_ROULETTE), boom = !strcmp(icon, IC_BOOM);
-    if (lv_obj_get_child_count(label) && (!(vinyl || boom) || (intptr_t)lv_obj_get_user_data(label) != (boom ? 2 : 1))) lv_obj_clean(label);
-    if (!vinyl && !boom) {
-        lv_obj_set_size(label, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        return;
-    }
-    lv_obj_set_user_data(label, (void *)(intptr_t)(boom ? 2 : 1));
-    lv_label_set_text(label, "");
-    lv_obj_set_size(label, size, size);
-    lv_color_t color = lv_obj_get_style_text_color(label, 0);
-    int n = boom ? 5 : 3;
-    for (int i = 0; i < n; i++) {
-        lv_obj_t *ring = lv_obj_get_child(label, i);
-        if (!ring) {
-            ring = lv_obj_create(label);
-            lv_obj_remove_style_all(ring);
-            lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        }
-        lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
-        if (!boom) {
-            int d = i == 0 ? size : i == 1 ? size * 3 / 4 : size / 4;
-            lv_obj_set_size(ring, d, d);
-            lv_obj_center(ring);
-            lv_obj_set_style_border_width(ring, i == 0 && size >= 24 ? 2 : 1, 0);
-            lv_obj_set_style_border_color(ring, color, 0);
-            continue;
-        }
-        if (i == 0) {                                               /* the burst: a ring */
-            int d = size * 3 / 4;
-            lv_obj_set_size(ring, d, d);
-            lv_obj_align(ring, LV_ALIGN_CENTER, -size / 10, size / 10);
-            lv_obj_set_style_border_width(ring, size >= 24 ? 2 : 1, 0);
-            lv_obj_set_style_border_color(ring, color, 0);
-        } else if (i == 1) {                                        /* its glowing core */
-            int d = size * 3 / 8;
-            lv_obj_set_size(ring, d, d);
-            lv_obj_align(ring, LV_ALIGN_CENTER, -size / 10, size / 10);
-            lv_obj_set_style_bg_color(ring, color, 0);
-            lv_obj_set_style_bg_opa(ring, LV_OPA_COVER, 0);
-        } else {                                                  /* dots caught up in it */
-            static const signed char POS[3][2] = { { 42, -40 }, { 18, -48 }, { 46, -14 } };   /* % of size from centre */
-            int d = size >= 24 ? size / 6 : 3;
-            lv_obj_set_size(ring, d, d);
-            lv_obj_align(ring, LV_ALIGN_CENTER, POS[i - 2][0] * size / 100, POS[i - 2][1] * size / 100);
-            lv_obj_set_style_bg_color(ring, color, 0);
-            lv_obj_set_style_bg_opa(ring, LV_OPA_COVER, 0);
-        }
-    }
-}
 /* Boomshine is built into mq_ui: the menu opens its landing page; Play starts it (it owns the screen until you Exit) */
 static void open_boomshine(void) {
     boomshine_landing();
+}
+static void shuffle_songs(void) {
+    disco_nav_action_run(DISCO_NAV_SHUFFLE);
 }
 static void open_albums(void) {
     library_open_pivot(1);
 }
 static const dsec_t SEC[] = {
-    { "music",     "Music",     LV_SYMBOL_AUDIO,     SCR_HOME,      NULL,              1 },
+    { "music",     "Now Playing",    LV_SYMBOL_AUDIO,     SCR_HOME,      NULL,              1 },
     { "library",   "Library",   LV_SYMBOL_LIST,      SCR_LIBRARY,   NULL,              0 },
     { "settings",  "Settings",  LV_SYMBOL_SETTINGS,  SCR_SETTINGS,  NULL,              1 },
     { "modes",     "Modes",     LV_SYMBOL_USB,       SCR_WORKMODE,  NULL,              0 },
     { "shortcuts", "Shortcuts", LV_SYMBOL_BARS,      SCR_APPS,      NULL,              0 },
-    { "eq",        "EQ",        "EQ",                SCR_EQ,        NULL,              0 },
+    { "eq",        "Equalizer", "EQ",                SCR_EQ,        NULL,              0 },
     { "search",    "Search",    TH_IC_SEARCH,        SCR_SEARCH,    NULL,              0 },
     { "albums",    "Albums",    LV_SYMBOL_IMAGE,     SCR_ALBUMWALL, open_albums,       0 },
     { "queue",     "Up Next",   LV_SYMBOL_NEXT,      SCR_UPNEXT,    NULL,              0 },
     { "folders",   "Folders",   LV_SYMBOL_DIRECTORY, SCR_FOLDER,    open_folders,      0 },
-    { "books",     "Books",     LV_SYMBOL_FILE,      SCR_BOOKS,     open_books,        0 },
+    { "books",     "Audiobooks",    LV_SYMBOL_FILE,      SCR_BOOKS,     open_books,        0 },
     { "artists",   "Artists",   IC_MIC,              SCR_LIBRARY,   open_artists,      0 },
     { "songs",     "Songs",     LV_SYMBOL_PLAY,      SCR_LIBRARY,   open_songs,        0 },
     { "myqueue",   "Queue",     LV_SYMBOL_PASTE,     SCR_QUEUE,     open_queue,        0 },
@@ -350,11 +102,15 @@ static const dsec_t SEC[] = {
     { "roulette",  "Album Roulette", IC_ROULETTE,    SCR_ROULETTE, NULL,              0 },
     { "boomshine", "Boomshine", IC_BOOM,            SCR_APPLAND,   open_boomshine,    0 },
     { "stats",     "Stats",     IC_STATS,           SCR_APPLAND,   stats_landing,     0 },
-    { "apps",      "Apps",      IC_APPS,            SCR_APPSHELF,  appshelf_open,     0 },
+    { "apps",      "Apps",      IC_APPS,            SCR_APPSHELF,  appshelf_open,     1 },
     { "songsphere", "SongSphere", IC_SPHERE,         SCR_APPLAND,   sphere_ui_landing,    0 },
+    { "wifi",      "Wi-Fi",     LV_SYMBOL_WIFI,      SCR_WIFI,      wifi_open,         0 },
+    { "bt",        "Bluetooth", LV_SYMBOL_BLUETOOTH, SCR_BT,        bt_open,           0 },
+    { "shuffle",   "Shuffle Songs", LV_SYMBOL_SHUFFLE, SCR_HOME,    shuffle_songs,     0 },
 };
 #define NSEC ((int)(sizeof SEC / sizeof SEC[0]))
-#define MAXM 10                                    /* the picker holds at most ten (the dots must fit) */
+#define MAXM MENU_ITEMS_MAX                        /* ten of your choice and Apps, which always stays (the dots must fit) */
+#define SEC_SETTINGS 2
 static int g_menu[MAXM], g_nmenu, g_cur;           /* active items (indices into SEC), the current one */
 
 static dsec_t menu_section(int id) {
@@ -364,7 +120,7 @@ static dsec_t menu_section(int id) {
         return s;
     }
     const menu_app_t *app = menu_apps_get(id-NSEC);
-    return (dsec_t){app ? app->id : "", app ? app->name : "App unavailable", app && !strcmp(app->exec, APP_BUILTIN_SHELF) ? "@shelf" : LV_SYMBOL_FILE, SCR_APPLAND, NULL, 0};
+    return (dsec_t){app ? app->id : "", app ? app->name : "App unavailable", app ? app->glyph : LV_SYMBOL_FILE, SCR_APPLAND, NULL, 0};
 }
 static int sec_find(const char *id, size_t n) {
     for (int i = 0; i < NSEC; i++) if (strlen(SEC[i].id) == n && !strncmp(SEC[i].id, id, n)) return i;
@@ -380,11 +136,11 @@ static int menu_has_screen(int scr) {
     return 0;
 }
 /* parse cfg "disco_menu": unknown and duplicate ids are skipped, missing protected ones come back (never locked out) */
-static const char CODE[] = "mlsoceFaudbwrgqMRBSAP";                /* one letter per SEC[] entry, same order (digits: apps) */
+static const char CODE[] = "mlsoceFaudbwrgqMRBSAPWTH";                /* one letter per SEC[] entry, same order (digits: apps) */
 static void menu_load(void) {
     menu_apps_scan();
     char buf[256];
-    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,settings,modes,shortcuts,eq"));
+    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,myqueue,search,eq,modes,ma,weather,shortcuts,apps,settings"));
     g_nmenu = 0;
     const char *codes = simple_cfg_get_str(th_null() ? "null_mnu" : "disco_mnu", "");
     if (codes && codes[0]) {                                        /* the compact form (since 1.2.5) */
@@ -409,6 +165,12 @@ static void menu_load(void) {
             g_menu[0] = s;
             g_nmenu++;
         }   /* Music first */
+        else if (menu_section(s).screen == SCR_APPSHELF && in_menu(SEC_SETTINGS) >= 0) {   /* Apps: just before Settings */
+            int at = in_menu(SEC_SETTINGS);
+            memmove(g_menu + at + 1, g_menu + at, sizeof(int) * (size_t)(g_nmenu - at));
+            g_menu[at] = s;
+            g_nmenu++;
+        }
         else g_menu[g_nmenu++] = s;
     }
     int mi = in_menu(0);                                           /* Music always first: the top of the dots */
@@ -789,7 +551,7 @@ static void picker_paint(void) {
     lv_color_t acc = ui_current_accent();
     lv_label_set_text(g_pk_icon, s->icon);
     lv_obj_set_style_text_font(g_pk_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_28) : !strcmp(s->icon, IC_MIC) ? TF(ICON_28) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_24 : TF(UI_36)), 0);
-    roulette_icon(g_pk_icon, s->icon, 32);
+    disco_vec_icon(g_pk_icon, s->icon, 32);
     lv_obj_set_style_outline_color(g_pk_glow, acc, 0);
     lv_obj_set_style_border_color(g_pk_glow, acc, 0);   /* the glow follows the accent */
     lv_obj_set_style_bg_color(g_pk_glow, acc, 0);
@@ -797,7 +559,7 @@ static void picker_paint(void) {
     if (g_tab_icon) {
         lv_label_set_text(g_tab_icon, s->icon);
         lv_obj_set_style_text_font(g_tab_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
-        roulette_icon(g_tab_icon, s->icon, 18);
+        disco_vec_icon(g_tab_icon, s->icon, 18);
         lv_obj_set_style_border_color(g_tab, acc, 0);
     }
     for (int i = 0; i < MAXM; i++) {
@@ -834,13 +596,7 @@ static void go_section(int idx, int dir) {
             ui_toast("That app is not installed");
             return;
         }
-        if (!strcmp(app->exec, APP_BUILTIN_SHELF)) {
-            discshelf_landing();
-            onboarding_discovered(HINT_NAV);
-            return;
-        }
-        applanding_icon(app->icon);
-        applanding_show(app->name, app->tagline, app->about, app->button, app->exec);
+        app_launch(app->exec);
         if (screen_current() == SCR_APPLAND) onboarding_discovered(HINT_NAV);
         return;
     }
@@ -1281,7 +1037,7 @@ void disco_art_changed(void) {
 
 /* ---- Settings > Display > Disco Menu: choose, order, add and remove the picker's sections ----------- */
 static lv_obj_t *g_ed, *g_ed_list;
-static int g_edit[10], g_edit_n, g_edit_qs;
+static int g_edit[MAXM], g_edit_n, g_edit_qs;
 static void ed_build(void);
 static int ed_in(int id) {
     for (int i = 0; i < g_edit_n; i++) if (g_edit[i] == id) return i;
@@ -1335,7 +1091,7 @@ static void ed_act_cb(lv_event_t *e) {
     intptr_t v = (intptr_t)lv_event_get_user_data(e);
     int id = (int)(v&0xffff), act = (int)(v>>16), i = ed_in(id);
     if (id < 0 || id >= ed_catalog_count()) return;
-    int old[10], old_n = g_edit_n;
+    int old[MAXM], old_n = g_edit_n;
     memcpy(old, g_edit, sizeof old);
     if (act == 1 && i > 0) {
         int t = g_edit[i-1];
@@ -1353,7 +1109,7 @@ static void ed_act_cb(lv_event_t *e) {
     }
     else if (act == 4 && i < 0) {
         if (g_edit_n >= (g_edit_qs ? quicksettings_item_limit() : MAXM)) {
-            ui_toast(g_edit_qs ? ((th_null() || th_simple()) ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to ten");
+            ui_toast(g_edit_qs ? ((th_null() || th_simple()) ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
             return;
         }
         g_edit[g_edit_n++] = id;
@@ -1401,7 +1157,7 @@ static void ed_row(int id, int pos) {
     lv_obj_set_style_text_font(ic, font, 0);
     lv_obj_set_style_text_color(ic, pos >= 0 ? ui_current_accent() : TC(TEXT_MUTED), 0);
     lv_obj_align(ic, LV_ALIGN_LEFT_MID, 12, 0);
-    if (!g_edit_qs) roulette_icon(ic, icon, 20);
+    if (!g_edit_qs) disco_vec_icon(ic, icon, 20);
     lv_obj_t *nm = lv_label_create(r);
     lv_label_set_text(nm, ed_name(id));
     lv_obj_set_style_text_font(nm, TF(UI_16), 0);
@@ -1433,7 +1189,7 @@ static void ed_build(void) {
     lv_label_set_text(h, g_edit_qs ? "Available items" : "Add to the menu");
     lv_obj_set_style_text_font(h, TF(UI_14), 0);
     lv_obj_set_style_text_color(h, TC(TEXT_MUTED), 0);
-    for (int id = 0; id < ed_catalog_count(); id++) if (ed_in(id) < 0) ed_row(id, -1);
+    for (int id = 0; id < ed_catalog_count(); id++) if (ed_in(id) < 0 && (!g_edit_qs || quicksettings_item_available(id))) ed_row(id, -1);
     lv_obj_t *pad = lv_obj_create(g_ed_list);
     lv_obj_remove_style_all(pad);
     lv_obj_set_size(pad, 10, 40);
@@ -1464,7 +1220,7 @@ static void editor_open(int qs) {
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
     ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : th_null() ? "Null Menu" : "Disco Menu", ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
-    lv_label_set_text(hint, qs ? ((th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Music and Settings always stay");
+    lv_label_set_text(hint, qs ? ((th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
     lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 64);
@@ -1609,10 +1365,6 @@ lv_obj_t *disco_title(lv_obj_t *root, const char *t) {
         kit_keep(l);
     }
     return l;
-}
-/* the vector icons for other screens (Apps' tiles): "@boom", "@stats", "@vinyl", "@apps" */
-void disco_vec_icon(lv_obj_t *label, const char *icon, int size) {
-    roulette_icon(label, icon, size);
 }
 /* host tests only: a tap on the open circle (zone 0 top / 1 middle / 2 bottom, 3 = hold) */
 void disco_test_tap(int zone) {

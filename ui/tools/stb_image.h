@@ -3092,6 +3092,11 @@ static void stbi__jpeg_finish(stbi__jpeg *z)
                z->idct_block_kernel(z->img_comp[n].data+z->img_comp[n].w2*j*8+i*8, z->img_comp[n].w2, data);
             }
          }
+         /* diskOS: done with this component's coefficients. They are twice the picture, and stay out of the peak
+          * that comes with the output buffer. */
+         STBI_FREE(z->img_comp[n].raw_coeff);
+         z->img_comp[n].raw_coeff = 0;
+         z->img_comp[n].coeff = 0;
       }
    }
 }

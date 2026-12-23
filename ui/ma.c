@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Music Assistant (Sendspin) - the Disc as a Music Assistant player.
  * The sendspin-disc helper talks to Music Assistant and hands the audio to the Disc's own AirPlay receiver (mq_player
- * owns the audio hardware). This file is the UI side: the on/off switch, the screen that shows the connection while
+ * owns the audio hardware), or on discfw plays it itself while MPD is paused. This file is the UI side: the on/off switch, the screen that shows the connection while
  * nothing plays (SCR_MA), and Settings > Network > Music Assistant. While music plays, Music shows it like any song.
  * Status from the helper: /tmp/ma/status, "key=value" lines (state=off|connecting|waiting|ready|playing|error, server=, msg=,
  * paired=, pair=digits:<code>|qr:<token> while a pairing code is shown, pair_note=). Sendspin 1.0 pairing: the code is
@@ -17,12 +17,14 @@
 #include "theme_kit.h"
 #include "ipc.h"
 #include "sendspin_crypto.h"
+#include "discfw.h"
 #include "textutil.h"
 #include "anim.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <spawn.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -34,6 +36,7 @@ static char g_server_seen[64];                             /* the server the hel
 static char g_msg[96];
 static int g_test = -1;                                    /* host renders force a state */
 static char g_pair_show[160], g_pair_note[96];             /* the pairing code / token on screen; a short note */
+static _Atomic int g_local = ON_DISCFW;                    /* discfw: Music shows the Disc's own song, not Music Assistant's */
 static int g_paired;                                       /* the connection runs on a pairing */
 static void pair_overlay_sync(void);
 
@@ -113,7 +116,7 @@ static void helper_start(void) {
     snprintf(delay, sizeof delay, "%d", cfg_get_int("ma_delay_ms", 0));
     snprintf(unp, sizeof unp, "%d", cfg_get_int("ma_unpaired", 1) ? 1 : 0);
     /* id: unused since Sendspin 1.0 (the client_id is the Disc's key, made by the helper); 2000 / 5000: AirPlay latency, port */
-    char *argv[] = { "ma-sendspin", "--sendspin", srv, name, id, delay, "2000", "5000", unp, NULL };
+    char *argv[] = { "ma-sendspin", "--sendspin", srv, name, id, delay, ON_DISCFW ? "500" : "2000", "5000", unp, NULL };
     pid_t pid = 0;
     /* the running binary itself: the OTA launcher runs mq_ui from a private in-RAM copy, so its path ("/memfd:...
      * (deleted)") can't be opened by name - /proc/self/exe can (in the spawned child it is still this binary) */
@@ -195,6 +198,7 @@ static void helper_watch(void) {                            /* reap / restart; c
         g_restart_at = 0;
         helper_start();
     }
+    if (ON_DISCFW) return;                                   /* no AirPlay there: the helper plays by itself */
     static int tries;                                        /* AirPlay must be on for the audio (boot, after a player restart): */
     if (ui_get_source_mode() == 5) tries = 0;                 /* three quiet tries 10 s apart, not a toast every 10 s forever */
     else if (!g_leaving && tries < 3) {
@@ -269,7 +273,8 @@ static void status_read(void) {
         if (note[0]) ui_toast(note);
     }
     /* the track goes to Music while the helper is connected and knows one */
-    if (have && g_mt[0] && (g_state == MA_READY || g_state == MA_PLAYING))
+    if (g_state == MA_PLAYING) atomic_store(&g_local, 0);
+    if (have && g_mt[0] && (g_state == MA_READY || g_state == MA_PLAYING) && !atomic_load(&g_local))
         ipc_set_external(g_mt, g_martist, g_malbum, g_track, g_dur, g_prog, g_prog_at, g_state == MA_PLAYING ? g_speed : 0);
     else ipc_clear_external();
 }
@@ -278,13 +283,13 @@ void ma_set_on(int on) {
     if (on && !wifi_radio_live()) ui_toast("Wi-Fi is off - turn it on for Sendspin");   /* it waits, and connects once Wi-Fi is up */
     if (on) {
         helper_kill_stale();
-        if (ui_get_source_mode() != 5) ui_set_source_mode(5);
+        if (!ON_DISCFW && ui_get_source_mode() != 5) ui_set_source_mode(5);
         if (g_dying > 0) g_restart_at = lv_tick_get() + 300;
         else helper_start();
     }   /* AirPlay carries the audio into mq_player */
     else {
         helper_stop();
-        if (ui_get_source_mode() == 5) {
+        if (!ON_DISCFW && ui_get_source_mode() == 5) {
             g_leaving = 1;
             ui_set_source_mode(0);
             g_leaving = 0;
@@ -301,7 +306,17 @@ void ma_mode_leaving(void) {
 }
 /* Music's buttons drive Music Assistant while it's connected */
 int ma_controls(void) {
-    return ma_is_on() && g_pid > 0 && (g_state == MA_READY || g_state == MA_PLAYING);
+    return ma_is_on() && g_pid > 0 && (g_state == MA_READY || g_state == MA_PLAYING) && !atomic_load(&g_local);
+}
+/* Called by the player's thread. Music then shows the local song until Music Assistant plays again. */
+void ma_yield(void) {
+    if (!ON_DISCFW) return;
+    if (access("/tmp/ma/dac", F_OK) == 0) {
+        ma_send("release");
+        for (int i = 0; i < 50 && access("/tmp/ma/dac", F_OK) == 0; i++) usleep(20000);
+    }
+    atomic_store(&g_local, 1);
+    ipc_clear_external();
 }
 void ma_send(const char *cmd) {
     int fd = open("/tmp/ma/cmd", O_WRONLY | O_NONBLOCK);
@@ -430,6 +445,12 @@ void ma_refresh(void) {
                 snprintf(d2, sizeof d2, "Music Assistant");
                 break;
             }
+            if (!strcmp(g_msg, "Waiting for Wi-Fi")) {           /* on, but on no network: a new firmware doesn't know the password */
+                snprintf(st, sizeof st, "Wi-Fi isn't connected");
+                snprintf(d1, sizeof d1, "Pick your network in");
+                snprintf(d2, sizeof d2, "Settings > Wi-Fi");
+                break;
+            }
             snprintf(st, sizeof st, "Can't reach Music Assistant");
             snprintf(d1, sizeof d1, "%s", g_msg[0] ? g_msg : (srv[0] ? srv : "Check the server in Settings"));
             snprintf(d2, sizeof d2, "Trying again");
@@ -544,7 +565,7 @@ void ma_unpaired_changed(void) {
 static lv_obj_t *g_pov;                                    /* the pairing overlay (top layer) */
 static char g_pov_for[160];                                /* what it shows */
 static int g_pov_token;                                    /* it is the Settings token view, not a code */
-static char g_pov_cancelled[160];                          /* a code cancelled here: not shown again while the helper ends it */
+static char g_pov_cancelled[160];                          /* answered here: not shown again until the helper has dealt with it */
 static void pov_close(void) {
     if (g_pov) {
         lv_obj_delete(g_pov);
@@ -582,7 +603,7 @@ static void pov_qr(lv_obj_t *p, const char *text, int size, int y) {
     lv_obj_set_style_border_color(qr, TC(FIXED_QR_LIGHT), 0);
     lv_obj_align(qr, LV_ALIGN_CENTER, 0, y);
 }
-static void pov_button(lv_obj_t *p, const char *txt, int y) {
+static lv_obj_t *pov_button(lv_obj_t *p, const char *txt, int y) {
     lv_obj_t *b = lv_button_create(p);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 120, 44);
@@ -597,6 +618,20 @@ static void pov_button(lv_obj_t *p, const char *txt, int y) {
     lv_obj_set_style_text_font(l, TH_F_DETAIL, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
+    return b;
+}
+/* "Pair": the tap that Sendspin wants before the Disc shows a code (a pairing window, five minutes) */
+static void pov_allow_cb(lv_event_t *e) {
+    (void)e;
+    snprintf(g_pov_cancelled, sizeof g_pov_cancelled, "%s", g_pov_for);          /* the question goes; the code comes next */
+    ma_send("pair-open");
+    pov_close();
+}
+static void pov_allow(lv_obj_t *p, int y) {
+    lv_obj_t *b = pov_button(p, "Pair", y);
+    lv_obj_remove_event_cb(b, pov_cancel_cb);
+    lv_obj_add_event_cb(b, pov_allow_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_bg_color(b, theme_color_from_rgb(TH_ACCENT), 0);
 }
 static lv_obj_t *pov_open(void) {
     pov_close();
@@ -629,6 +664,17 @@ static void pair_overlay_sync(void) {
         pov_label(o, code, TF(UI_44), ui_current_accent(), 0, 300);
         pov_label(o, "The code stays the same if you mistype it", TF(UI_14), TC(TEXT_MUTED), 50, 240);
         pov_button(o, "Cancel", 112);
+    } else if (!strcmp(g_pair_show, "ask")) {
+        pov_label(o, "Pair with Music Assistant?", TH_F_TITLE, TC(TEXT_PRIMARY), -84, 280);
+        char who[120];
+        text_format(who, sizeof who, "%s wants to pair. The Disc then shows a code to type there.", g_server_seen[0] ? g_server_seen : "Music Assistant");
+        pov_label(o, who, TH_F_DETAIL, TC(TEXT_SECONDARY), -24, 260);
+        pov_allow(o, 52);
+        pov_button(o, "Cancel", 108);
+    } else if (!strcmp(g_pair_show, "open")) {
+        pov_label(o, "Ready to pair", TH_F_TITLE, TC(TEXT_PRIMARY), -92, 280);
+        pov_label(o, "Open this player's settings in Music Assistant and choose to pair it. The code then appears here.", TH_F_DETAIL, TC(TEXT_SECONDARY), -10, 260);
+        pov_button(o, "Cancel", 108);
     } else if (!strncmp(g_pair_show, "qr:", 3)) {
         pov_label(o, "Scan with Music Assistant", TH_F_DETAIL, TC(TEXT_PRIMARY), -124, 260);
         pov_qr(o, g_pair_show + 3, 170, -10);
@@ -639,6 +685,21 @@ static void pair_overlay_sync(void) {
 int ma_pairing_shown(void) {
     return g_pov != NULL;
 }        /* keeps the screen on */
+void ma_pair_code(void) {                                  /* Settings > MA Sendspin > Pair with a Code */
+    if (!ma_is_on() || g_pid <= 0) {
+        ui_toast("Turn Sendspin on first");
+        return;
+    }
+    if (g_state != MA_READY && g_state != MA_PLAYING && g_state != MA_WAITING) {
+        ui_toast("Not connected to Music Assistant yet");
+        return;
+    }
+    if (g_paired) {
+        ui_toast("Already paired with this server");
+        return;
+    }
+    ma_send("pair-open");
+}
 void ma_show_token(void) {
     ssc_keys k;
     char tok[160];

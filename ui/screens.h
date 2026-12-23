@@ -39,6 +39,9 @@ int  queue_add_ids(const int *ids, int n);   /* exact songs, saved once; -1 if t
 int  queue_add_path(const char *path);   /* 1 added, 0 already there, -1 failed */
 int  queue_add_group(const char *col, const char *val);
 int  queue_add_folder(const char *dir);
+void queue_to_front(int n);          /* "Play next": the last n songs just added go first */
+unsigned queue_rev(void);            /* changes with the queue's content */
+int  queue_play_row(int base_id);    /* Up Next: play a waiting song (a row of queue_rows, musicdb.h) */
 void queue_clear(void);
 void queue_touched(void);
 void queue_open(void);
@@ -113,7 +116,11 @@ int  screen_current(void);
 int  screen_back_leads_nowhere(void);   /* Home with nothing to go back to: no back-swipe arrow */
 void ui_toast(const char *msg);
 void ui_request_wake(void);      /* light the screen and leave the saver on the next main-loop pass */
+int  splash_active(void);        /* 1 from the first "Disco!" until the animation is over */
 void splash_start(void);
+int  splash_loading(void);       /* 1: its glitter is drawing on the panel by itself - nothing else may until splash_start */
+void boot_step(const char *name);   /* main.c: logs what startup spent its time on, for steps of 30 ms and more */
+void splash_early(void);         /* the name, standing, as soon as the theme is known: on screen while the rest loads (main.c) */
 void splash_cover(void);         /* a plain cover in the splash colour until splash_start (main.c, before the first frame) */
 void splash_test_frame(int ms);   /* host renders: the splash at ms */
 /* the "something" block-matrix clock (home.c): handle 0 = Home, 1 = screensaver */
@@ -133,6 +140,8 @@ void saver_set_weather(const char *text);
 void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path);
 const char *ui_current_backdrop_src(void);
 /* quick settings (quicksettings.c) */
+void ui_screen_built(int which);     /* main.c: hand a screen built after startup the current state */
+void weather_republish(void);
 void ui_publish_art_surfaces(const track_state_t *st, int playing); /* shared decoder-completion publication */
 void quicksettings_create(lv_obj_t *root);
 void quicksettings_build(void);            /* rebuild the drawer from config (called on every open) */
@@ -234,6 +243,10 @@ void bt_aptx_setting_changed(int on);           /* bt.c: Settings > aptX (experi
 void bt_aptx_sync(int tell);                     /* bt.c: aptX on -> put mq_ui's aptX files in place (background) */
 int  bt_codec_choices(void);                    /* bt.c: codec choices Settings shows (aptX ones only when installed) */
 const char *bt_codec_hint(int v);               /* bt.c: Settings hint for a codec choice (fallback order) */
+#define BT_DFW_CODEC_N 6               /* Bluetooth Codec on discfw (bt_discfw.h) */
+extern const char *const BT_DFW_CODEC_LABEL[BT_DFW_CODEC_N];
+const char *bt_dfw_codec_hint(int v);
+void bt_dfw_codec_changed(void);
 void bt_codec_setting_changed(void);            /* bt.c: Bluetooth Codec chosen (again): skipped codecs get another chance */
 int  ui_bt_codec_frame(const char *mac, char *out, int cap);   /* the 06b3 frame that selects SBC for a route to mac */
 void ui_bt_codec_upgrade_arm(const char *mac, int fresh);   /* after a route to mac (fresh = full route sequence): SBC cancels any pending switch; AAC/LDAC arms one for once BlueALSA has the PCM */
@@ -264,11 +277,13 @@ const lv_font_t *ui_text_font(int px);     /* fallback-chained user-text font (1
 /* apps launcher (apps.c) + launch hook (main.c) */
 void apps_create(lv_obj_t *root);
 void apps_reload(void);
+void apps_test_page(int page);              /* host tests only */
+int  apps_menu_entry(void);     /* 1: a theme without its own main menu; Shortcuts offers "Menu" */
 void app_launch(const char *exec);
 void app_launch_direct(const char *exec); /* landing-page confirmation only */
-/* App landing page (roulette.c): Boomshine's, or one made from an installed app's app.conf */
+/* App landing page (applanding.c): a built-in app's, or one made from an installed app's app.conf */
 void applanding_create(lv_obj_t *root);
-void applanding_show(const char *name, const char *tagline, const char *about, const char *button, const char *exec);
+void applanding_show(const char *name, const char *tagline, const char *about, const char *button, const char *exec, const char *icon);
 void boomshine_landing(void);
 #define APP_BUILTIN_BOOMSHINE "builtin:boomshine"   /* app_launch() target for the game built into mq_ui */
 #define APP_BUILTIN_SPHERE "builtin:songsphere"     /* SongSphere: built in since 2.2.0 (sphere_ui.c) */
@@ -283,8 +298,6 @@ void appshelf_open(void);                   /* refresh, then show Apps (the Disc
 void appshelf_reload(void);
 void appshelf_pick_open(void);
 lv_obj_t *appshelf_scroller(void);
-lv_image_dsc_t *app_icon_load(const char *bmp_path, int size);   /* appshelf.c: a BMP icon in RAM at size x size (free() it) */
-void applanding_icon(const char *bmp_path);  /* the next applanding_show() draws this picture ("" / NULL: none) */
 int  stats_back_consumed(void);
 /* SongSphere, built in (sphere_ui.c). kind: 0 song (key = path), 1 album (album name), 2 artist */
 void sphere_ui_create(lv_obj_t *root);
@@ -452,6 +465,7 @@ void ui_np_seek_line(lv_obj_t *bar);     /* theme: seek on this straight bar/sli
 void ui_np_pp_filled(int on);            /* theme: the play key is filled with the accent (recolour its fill) */
 void ui_np_backdrop_enabled(int on);     /* theme: 0 = no blurred cover behind Now Playing */
 int  ui_np_seek_move(int x, int y);
+int  ui_np_seek_pending(void);              /* the press is, or may still become, a seek */
 int  ui_np_seek_release(int x, int y);
 /* full-screen album-art view (stock cover.png reuse): tap the NP cover to open */
 void ui_np_fsart_open(void);
@@ -580,4 +594,3 @@ void roulette_spin_open(void);              /* a fresh sample, the wheel while c
 #define APP_BUILTIN_RUNNER "builtin:cat-dash"   /* Cat Dash: an endless runner, a screen of mq_ui (runner.c) */
 void runner_create(lv_obj_t *root);
 void runner_open(void);
-void runner_landing(void);

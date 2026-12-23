@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "simple_theme.h"
+#include "own_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
@@ -15,6 +17,7 @@
 #include "orbit.h"
 #include "theme_kit.h"
 #include "config.h"
+#include "discfw.h"
 #include "anim.h"
 #include "musicdb.h"
 #include "fwcaps.h"
@@ -296,6 +299,13 @@ static void apply_bt_codec(int v) {
     (void)v;
     bt_codec_setting_changed();
 }   /* bt.c: skipped codecs get another chance */
+static void apply_bt_codec_dfw(int v) {
+    (void)v;
+    bt_dfw_codec_changed();
+}
+static void apply_mpd_net(int v) {
+    if (ON_DISCFW) discfw_mpd_net(v);
+}
 static void apply_grp_zune(int v);
 static void apply_zune_main(int v) {
     (void)v;
@@ -312,6 +322,10 @@ static void apply_auto_time(int v) {
         simple_cfg_set_int("auto_time", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
+        return;
+    }
+    if (ON_DISCFW) {                                       /* discfw does the syncing, straight away */
+        discfw_set("time.ntp", v);
         return;
     }
     ui_toast("Applies after the next restart");        /* the player reads it only when it starts (see musicdb.c) */
@@ -433,6 +447,7 @@ static size_t tz_read(const char *path, unsigned char *buf, size_t cap) {   /* 0
  * zone goes back - a relaunch would otherwise read the old local time as the new zone's and shift the clock by the
  * zones' difference (device-verified 2026-09-26: +10 h going Sydney -> UTC without it). */
 static int tz_install(const char *zone) {
+    if (ON_DISCFW) return discfw_send("set time.zone %s", zone);   /* discfw keeps the clock in UTC and saves it itself */
     static unsigned char nbuf[65536], obuf[65536];
     char src[160];
     snprintf(src, sizeof src, "/usr/share/zoneinfo/%s", zone);
@@ -500,6 +515,10 @@ static void apply_ma_unpaired(int v) {
     (void)v;
     ma_unpaired_changed();
 }
+static void apply_ma_pair(int v) {
+    (void)v;
+    ma_pair_code();
+}
 static void apply_ma_token(int v) {
     (void)v;
     ma_show_token();
@@ -560,6 +579,10 @@ static void apply_bluetooth_connection(int v);
 static void apply_grp_musictext(int v);
 static void apply_grp_musicinfo(int v);
 static void apply_grp_clockinfo(int v);
+static void apply_own_music(int v) {
+    (void)v;
+    own_theme()->home_apply();
+}
 static void apply_clockinfo(int v) {
     (void)v;
     void null_clockinfo_apply(void);
@@ -821,6 +844,11 @@ static void restart_tick(lv_timer_t *t) {
             return;
         }
         stop_child(&g_rst_clock);   /* the RTC save had the whole wait; a still-running one is stuck */
+        if (ON_DISCFW && discfw_send("reboot") == 0) {      /* discfw saves the player state and unmounts first */
+            lv_timer_delete(g_rst_timer);
+            g_rst_timer = NULL;
+            return;
+        }
         reboot(RB_AUTOBOOT);        /* direct syscall: no shell, no PATH, no binary on disk */
         char d[48];
         snprintf(d, sizeof d, "reboot() refused, errno %d", errno);   /* read right after the call */
@@ -847,7 +875,7 @@ static void boot_confirm_go(void) {
     art_kill_all();
     /* Save the (NTP-corrected) clock to the RTC alongside - the periodic save runs only every 5 min and the stock
      * player saves the RTC only on ITS power-off path. Best effort, its own process group, never waited on. */
-    g_rst_clock = spawn_detached("hwclock -w 2>/dev/null");
+    g_rst_clock = ON_DISCFW ? 0 : spawn_detached("hwclock -w 2>/dev/null");
     if (g_rst_clock < 0) g_rst_clock = 0;
     g_rst_phase = 0;
     g_rst_t0 = lv_tick_get();
@@ -881,7 +909,7 @@ static void apply_restart(int v) {
         const char *n = g_restart_note;
         g_restart_note = NULL;
         char b[160];
-        snprintf(b, sizeof b, "%s", n ? n : "boots your default ui. hold vol-up at power-on for the other one.");
+        snprintf(b, sizeof b, "%s", n ? n : ON_DISCFW ? "the music stops while the disc restarts." : "boots your default ui. hold vol-up at power-on for the other one.");
         if (n) for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         zune_confirm("restart now?", b, "cancel", "restart", boot_confirm_go);
         return;
@@ -910,7 +938,7 @@ static void apply_restart(int v) {
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 22);
     lv_obj_t *s = lv_label_create(card);
-    lv_label_set_text(s, g_restart_note ? g_restart_note : "Boots your default UI. Hold Vol-Up at power-on for the other one.");
+    lv_label_set_text(s, g_restart_note ? g_restart_note : ON_DISCFW ? "The music stops while the Disc restarts." : "Boots your default UI. Hold Vol-Up at power-on for the other one.");
     g_restart_note = NULL;
     lv_label_set_long_mode(s, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(s, 236);
@@ -946,6 +974,7 @@ void ui_backlight(int v) {
 static void apply_brightness(int v) {
     if (v < 1) v = 1;
     ui_backlight(v);
+    discfw_set("ui.brightness", v);                        /* the level discfw lights the screen with after the power button */
 }
 void settings_apply_startup(void) {
     apply_brightness(ui_effective_brightness());
@@ -965,7 +994,7 @@ void settings_apply_startup(void) {
     power_startup_mirror();        /* the player's own Idle poweroff / Charging optimization values */
     controls_startup_mirror();     /* the player's Screen rotation and volume-key actions */
     simple_cfg_set_int("sleep_idx", 0);   /* never auto-arm a sleep timer across reboots */
-    apply_boot_default(simple_cfg_get_int("boot_default", 0));  /* keep the boot-hook flag in sync */
+    if (!ON_DISCFW) apply_boot_default(simple_cfg_get_int("boot_default", 0));  /* keep the boot-hook flag in sync */
     /* Supply fork defaults only for absent preferences; upstream and user choices survive. */
     cfg_begin();
     if (!simple_cfg_get_int("np_poster_v1", 0)) {          /* this fork's Now Playing is the Poster style, once */
@@ -1105,7 +1134,7 @@ static const setting_t TABLE[] = {
     { "Playback", "Resume Playback", ST_CYCLER, "memory_play", 0, 0, 0, OPT_MEMORY, 3, NULL, apply_memory, 0,
       "On startup: Off starts fresh; Position resumes the spot; Song resumes the track.", NULL },
     { "Playback", "Artists",     ST_CYCLER, "artist_class", 0, 0, 0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
-      "Group Artists by song artist or album artist, matching the stock player.", NULL },
+      "Group Artists by song artist or album artist.", NULL },
     { "Playback", "SongSphere", ST_TOGGLE, "songsphere", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Assign moods to albums, artists or songs. Off hides SongSphere and Mood actions.", NULL },
     { "Playback", "Play Through Folders", ST_TOGGLE, "folder_jump", 0, 1, 1, NULL, 0, NULL, apply_folder_jump, 0,
@@ -1268,6 +1297,14 @@ static const setting_t TABLE[] = {
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
     { "Music Screen", "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
+    { "Music Screen", "Playback buttons", ST_TOGGLE, "tide_buttons", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+      "Previous, play and next on Music. Off: swipe the cover for next and previous, double-tap it to play or pause.", NULL },
+    { "Music Screen", "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+      "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
+    { "Music Screen", "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+      "The eyes blink and look around while music plays. Off: they stay still and use a little less battery.", NULL },
+    { "Music Screen", "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+      "Both pupils show the cover. Off: plain dark pupils.", NULL },
     { "Music Screen", "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Music Screen", "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
@@ -1297,9 +1334,9 @@ static const setting_t TABLE[] = {
     { "System", "Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_library, 0,
       "Rescan the library and import playlists from the card.", NULL },
     { "System", "Controls", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_controls, 0,
-      "Volume keys, the interface the Disc starts in, and the language.", NULL },
+      ON_DISCFW ? "What the volume keys do." : "Volume keys, the interface the Disc starts in, and the language.", NULL },
     { "System", "Maintenance", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_maintenance, 0,
-      "Update from the SD card, restart, reset settings and debug tools.", NULL },
+      ON_DISCFW ? "Update over Wi-Fi, reset settings and debug tools." : "Update from the SD card, restart, reset settings and debug tools.", NULL },
     { "Help", "How to", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_howto, 0,
       "Gestures, navigation and useful shortcuts for the current theme.", NULL },
     { "Help", "First-use hints", ST_CYCLER, "disco_hints", 0, 0, 0, OPT_HINTS, 3, NULL, apply_hints, 0,
@@ -1319,11 +1356,11 @@ static const setting_t TABLE[] = {
     { "Battery & power",   "Shut down player", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
       "Switch the player off.", NULL },
     { "Date & Time",   "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
-      "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
+      ON_DISCFW ? "Set the clock from the internet when Wi-Fi is connected." : "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
     { "Date & Time",   "Set Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
       "Set the clock by hand. With Automatic Time on, Wi-Fi may correct it later.", NULL },
     { "Date & Time",   "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
-      "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
+      ON_DISCFW ? "Choose the zone the Disc is in. Automatic leaves it as it is." : "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
     { "Library",   "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Scan", apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
     { "Library",   "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Import", apply_import_m3u, 0,
@@ -1334,11 +1371,16 @@ static const setting_t TABLE[] = {
       "Choose the startup UI. Hold Vol-Up during power-on to start the other UI.", NULL },
     { "Controls",   "Language",    ST_CHOICE, "language", 0, 0, 0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
       "Interface language. Song, artist and album names are always shown as they are tagged.", NULL },
+#ifdef DISKOS_DISCFW
+    { "Maintenance",   "Update Disco", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_discfw_update_open, 0,
+      "Look for a new version over Wi-Fi and install it. If it doesn't start, the Disc goes back to this one.", NULL },
+#else
     { "Maintenance",   "Update from SD Card", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
       "Install a signed update from SD /diskos-update, made by your signing script. Otherwise shows stock-update instructions.", NULL },
+#endif
     /* Disco: no online updates (Update diskOS / Automatic Updates are gone); updates come from the SD card or a flash */
     { "Maintenance",   "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Restart", apply_restart, 0,
-      "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
+      ON_DISCFW ? "Restart the device." : "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
     { "Maintenance",   "Reset diskOS Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", system_reset_open, 0,
       "Reset UI appearance/behaviour. Keep music, Wi-Fi, Bluetooth, Last.fm, EQ and audio settings.", NULL },
     { "Maintenance",   "Debug Mode",  ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
@@ -1346,11 +1388,11 @@ static const setting_t TABLE[] = {
     { "About",   "About",       ST_READONLY, NULL, 0, 0, 0, NULL, 0, "diskOS beta", NULL, 0,
       "diskOS - a custom music player UI.", NULL },
     { "About",   "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
-      "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
+      ON_DISCFW ? "Model, Disco build, MAC addresses, storage and battery." : "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
     { "About",   "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
       "Battery/board temperature from the fuel gauge (this SoC exposes no core sensor).", NULL },
     { "Volume Keys", "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
-      "Single volume-key press: volume or track change. Saved by the stock player.", NULL },
+      "Single volume-key press: volume or track change.", NULL },
     { "Volume Keys", "Double Press", ST_CYCLER, "key_double", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_double, CTL_ACT_VOLUME,
       "What the volume keys do on a double press: adjust the volume or switch track.", NULL },
     { "Volume Keys", "Long Press", ST_CYCLER, "key_long", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_long, CTL_ACT_VOLUME,
@@ -1358,25 +1400,32 @@ static const setting_t TABLE[] = {
     { "Connectivity",  "Wi-Fi",       ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_wifi, 0,
       "Scan for and connect to Wi-Fi networks.", NULL },
     { "Connectivity",  "MA Sendspin", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
-      "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
+      ON_DISCFW ? "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi." : "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
     { "MA Sendspin", "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
-      "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
+      ON_DISCFW ? "On: connect to Music Assistant and wait for audio. Playing a song on the Disc pauses it." : "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
     { "MA Sendspin", "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
-      "Auto finds Music Assistant locally. Or type its address; default port 8927. Clear to restore Auto.", NULL },
+      "Auto finds Music Assistant on your network. Or type its address, such as 192.168.0.10. Clear to restore Auto.", NULL },
     { "MA Sendspin", "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,
       "How the Disc is called in Music Assistant.", NULL },
     { "MA Sendspin", "Sync Delay", ST_SLIDER, "ma_delay_ms", -2000, 2000, 10, NULL, 0, NULL, NULL, 0,
       "Sync speakers: positive milliseconds delay the Disc; negative values play it earlier. Double-tap the slider to reset to 0; - and + move it by 10 ms.", NULL },
     { "MA Sendspin", "Allow Unpaired", ST_TOGGLE, "ma_unpaired", 0, 1, 1, NULL, 0, NULL, apply_ma_unpaired, 1,
-      "On: Music Assistant can play once you approve the Disc there. Off: only paired servers can play. Pair from Music Assistant: the Disc shows a code.", NULL },
+      "On: Music Assistant can play once you approve the Disc there. Off: only paired servers can play.", NULL },
+    { "MA Sendspin", "Pair with a Code", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_pair, 0,
+      "Pair Music Assistant securely: the Disc shows a six-digit code to type there. You can also start from Music Assistant.", NULL },
     { "MA Sendspin", "Pairing Token", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_token, 0,
       "A QR code that pairs Music Assistant without a code. Anyone with it can pair, so keep it private.", NULL },
     { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
       "Remove every pairing. Each Music Assistant has to pair again.", NULL },
+    { "Connectivity",  "MPD Remote Control", ST_TOGGLE, DISCFW_CFG_MPD_NET, 0, 1, 1, NULL, 0, NULL, apply_mpd_net, 0,
+      "Let MPD apps control playback, port 6600. No password: anyone on your network can. Changing this pauses the music.", NULL },
     { "Connectivity",  "Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_settings, 0,
+      ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
       "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL },
     { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec", 0, 0, 0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
       "aptX/LDAC uses LDAC or aptX, whichever the headphones have, then AAC, then SBC (the quality is LDAC's). AAC caps at AAC. Applies from the next connection. Experimental.", NULL },
+    { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
+      "Which codec Bluetooth headphones use. Changing it pauses the music for about 2 seconds.", NULL },
     { "Connectivity",  "aptX (experimental)", ST_CYCLER, "bt_aptx", 0, 0, 0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
       "Lets Bluetooth Codec's aptX/LDAC choices use aptX HD and aptX on headphones without LDAC, using an open-source aptX BlueALSA built into Disco. Takes effect when Bluetooth next starts; the first connection after that can still use SBC, the next ones use aptX. Off uses FiiO's Bluetooth, as before.", NULL },
     { "Connectivity",  "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0, 0, 0, OPT_BTWQ, 2, NULL, NULL, 1,
@@ -1488,7 +1537,7 @@ static int setting_unavailable(const setting_t *s) {
                             || !strcmp(s->cfg_key, "key_double") || !strcmp(s->cfg_key, "key_long")) && !ctl_supported()));
 }
 static const char *val_text_value(const setting_t *s, char *buf, int n) {
-    if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
+    if (s->cfg_key && (!strcmp(s->cfg_key, "bt_codec") || !strcmp(s->cfg_key, "bt_codec_dfw"))) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
     if (setting_unavailable(s)) return tr(s->cfg_key && !strcmp(s->cfg_key, "ota_allow") ? "Not supported on this install" : "Not on this firmware");
     /* Outdoor Mode overrides these two while it is on: show what is really in effect, not the saved choice (which
      * stays untouched and comes back when Outdoor Mode is turned off) */
@@ -1893,7 +1942,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide takes its two colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1955,7 +2004,7 @@ static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
 /* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
+static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
@@ -2010,7 +2059,7 @@ static void zlower(char *o, size_t n, const char *s) {
 }
 /* Descriptions follow GROUPS; category names/order come from that shared root. */
 static const char *const GROUP_DESCRIPTIONS[] = {
-    "play mode, equalizer, library seek", "balance, DSD, gain, filter",
+    "play mode, equalizer, library seek", ON_DISCFW ? "balance, filter, volume, modes" : "balance, DSD, gain, filter",
     "appearance, music screen, navigation", "bluetooth, sendspin, wi-fi",
     "controls, date, library, maintenance", "battery, idle shutdown, sleep timer",
     "how to use disco, hints"
@@ -2451,7 +2500,7 @@ void setting_detail_refresh(void) {
                     lv_obj_align(dot, LV_ALIGN_LEFT_MID, x + k * 12, 0);
                     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
                     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-                    lv_obj_set_style_bg_color(dot, theme_preset_color(i, DOTS[k]), 0);
+                    lv_obj_set_style_bg_color(dot, theme_preset_color(i, i == THEME_PRESET_BLINK && k == 1 ? THEME_CLR_DECOR_1 : DOTS[k]), 0);   /* Blink: its skin */
                     lv_obj_set_style_border_width(dot, 1, 0);
                     lv_obj_set_style_border_color(dot, TC(BORDER_STRONG), 0);
                 }
@@ -2547,9 +2596,10 @@ void setting_detail_refresh(void) {
     const char *desc = s->desc;
     if (s->type == ST_CYCLER && s->opt_descs && v >= 0 && v < s->nopts) desc = s->opt_descs[v];
     if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
-                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v) : NULL;
+                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v)
+                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v) : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide takes its two colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -2595,6 +2645,7 @@ void setting_detail_create(lv_obj_t *root) {
 
 /* open a specific setting's detail page directly (verification / deep-link) */
 void settings_open_detail(int idx) {
+    screen_need(SCR_SETTINGS);
     if (idx < 0 || idx >= N_SETTINGS) return;
     if (display_blocked(&TABLE[idx])) return;
     g_active = &TABLE[idx];
@@ -2717,6 +2768,7 @@ static void cat_pick(int gi) {
     screen_show(SCR_SETLIST);
 }
 void setlist_open(const char *group) {
+    screen_need(SCR_SETTINGS);
     if (!group) return;
     group = display_group_alias(group);
     for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
@@ -2945,16 +2997,19 @@ static void howto_body(lv_obj_t *root) {
         const char *imm = circ ? (vol ? "Full-screen artwork: turn it for volume; swipe from the edge to return." : "Full-screen artwork: turn it to seek; swipe from the edge to return.") : "Tap full-screen artwork for playback controls; swipe from the left edge to return.";
         snprintf(seek, sizeof seek, "%s %s The track menu closes from its middle.", th_null() ? "Tap or drag progress to seek; hold for a big time preview, let go to jump." : "Tap / drag progress to seek; hold for a big time preview, let go to jump.", imm);
     }
-    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, "Hold Volume Up at power-on: the other interface, once. Always: Controls > Default UI. Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Navigation > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
+    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, ON_DISCFW ? "Battery: hold the line under the bar to reset totals." : "Hold Volume Up at power-on: the other interface, once. Always: Controls > Default UI. Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Navigation > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
     _Static_assert(sizeof titles/sizeof *titles == sizeof bodies/sizeof *bodies, "one body per how-to page");
+    if (th_classic()) bodies[1] = "Home is the main menu: scroll the list and tap a row. Shortcuts has your shortcuts and all apps.";
+    if (apps_menu_entry()) bodies[1] = "Swipe left on Home for Shortcuts, then tap Menu: Library, Queue, Search, Settings and the rest, on two pages.";
+    if (ON_DISCFW) titles[9] = "Battery";
     if (th_zune()) {
-        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Music screen > Zune.";
+        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Zune settings > Navigation.";
     }
     if (th_simple()) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = nav;
+        bodies[1] = th_blink() ? "Tap the mouth to play or pause, an eye to skip. Swipe up for the menu; tap a row to open it." : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }
@@ -3122,6 +3177,7 @@ void settings_open_disco(void) {
     apply_disco_options(0);
 }   /* host renders */
 void settings_open_group(const char *g) {
+    screen_need(SCR_SETTINGS);
     if (!g) return;
     g = display_group_alias(g);
     for (int i = 0; i < N_GROUPS; i++) if (!strcmp(g, GROUPS[i])) {

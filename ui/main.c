@@ -47,11 +47,13 @@
 #include "prof.h"
 #include "lvgl/src/drivers/evdev/lv_evdev.h"
 #include "config.h"
+#include "discfw.h"
 #include "lastfm.h"
 #include "scanner.h"
 #include "playstate.h"
 #include "stats.h"
 #include "menu_apps.h"
+#include "applist.h"
 #include "sdio.h"
 #include "art.h"
 #include "command_spawn.h"
@@ -205,6 +207,7 @@ static int read_int_file(const char *path) {
  * down would start the player's shutdown hold). */
 #define PLAYER_POWER_KEY 265
 static int player_power_press(void) {
+    if (ON_DISCFW) return discfw_send("screen toggle");    /* discsys has the button, and its toggle does the same */
     int fd = open("/dev/input/event0", O_WRONLY | O_CLOEXEC);
     if (fd < 0) {
         fprintf(stderr, "lock: open event0: %s\n", strerror(errno));
@@ -640,13 +643,17 @@ int ui_route_bt(const char *mac) {
         else if (!((norm[i] >= '0' && norm[i] <= '9') || (norm[i] >= 'A' && norm[i] <= 'F'))) return -1;
     }
     if (!strcmp(norm, g_route_mac)) {
-        ui_bt_codec_upgrade_arm(norm, 0);
+        if (!ON_DISCFW) ui_bt_codec_upgrade_arm(norm, 0);
         return 0;
     }   /* already routed to this device */
     /* a song still starting (a play request in flight, position not moving yet) looks "not playing", so routing
      * now would arm the AAC/LDAC switch with no hold and switch codec once the song runs. Wait instead: -2 means
      * "deferred, not refused"; the auto-route poll routes it a few seconds later, through the held path. Checked
      * after the address is validated, so it never reads a missing or malformed one. */
+    if (ON_DISCFW) {                                       /* discfw has already moved the sound and picked the codec: note it */
+        snprintf(g_route_mac, sizeof g_route_mac, "%s", norm);
+        return 0;
+    }
     if (g_play_pending && lv_tick_elaps(g_play_pending) < 12000) {
         fprintf(stderr, "route BT deferred: a song is still starting\n");
         fflush(stderr);
@@ -717,6 +724,10 @@ int ui_route_analog(void) {
     if (modes_output_busy()) return -1;
     if (!ui_local_playback_allowed()) return -1;
     if (!g_route_mac[0]) return 0;                       /* already on local/analog */
+    if (ON_DISCFW) {
+        g_route_mac[0] = 0;
+        return 0;
+    }
     track_state_t st;
     ipc_get_state(&st);
     int was_playing = g_playing;   /* real play state (raw st.state reports 0 while playing) */
@@ -938,7 +949,26 @@ static void storage_unknown(const char *why) {
     fflush(stderr);
     ui_toast("Storage state uncertain - reboot device");
 }
+/* On discfw a working mode is a boot mode: discsys restarts the Disc into it, and back. */
+static int discfw_source_mode(int mode) {
+    static const char *const NAME[] = { "player", "usbdac", "btrx", "storage" };
+    if (mode < 0 || mode > 3) {
+        ui_toast("Not available on this firmware");
+        return -1;
+    }
+    if (mode == g_source_mode) return 0;
+    stats_flush();
+    usage_save();
+    if (discfw_send("mode %s", NAME[mode]) != 0) {
+        ui_toast("Couldn't switch mode");
+        return -1;
+    }
+    if (mode != 0) ma_mode_leaving();                    /* one mode at a time: Sendspin needs Playback */
+    ui_toast("Restarting...");
+    return 0;
+}
 int ui_set_source_mode(int mode) {
+    if (ON_DISCFW) return discfw_source_mode(mode);
     if (modes_output_busy()) {
         ui_toast("Switching output - try again");
         return -1;
@@ -1062,7 +1092,7 @@ static void storage_tick(lv_timer_t *t) {
     }
     if (g_sd_phase == SD_LOCAL) {
         if (!sd_io_allowed() && storage_media_local()) {
-            if (sd_io_resume() && mdb_total_song_count() == 0 && !mdb_load_failed()) scanner_start();
+            if (sd_io_resume() && mdb_library_empty() && !mdb_load_failed()) scanner_start();
         }
         return;
     }
@@ -2440,35 +2470,13 @@ void app_launch_direct(const char *exec) {
     g_app_pending = 1;
 }
 void app_launch(const char *exec) {
-    if (!strcmp(exec, APP_BUILTIN_ROULETTE) || !strcmp(exec, "/usr/data/apps/album-roulette/app")) {   /* built in since 2.2.0 */
-        screen_show(SCR_ROULETTE);
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_BOOMSHINE)) {
-        boomshine_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_SHELF)) {
-        discshelf_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_RUNNER)) {
-        runner_landing();
-        return;
-    }
-    if (!strcmp(exec, APP_BUILTIN_SPHERE)) {
-        sphere_ui_landing();
-        return;
-    }   /* built in: a screen of mq_ui */
-    if (!strcmp(exec, APP_BUILTIN_STATS)) {
-        stats_landing();
-        return;
-    }
+    if (!strcmp(exec, "/usr/data/apps/album-roulette/app")) exec = APP_BUILTIN_ROULETTE;   /* built in since 2.2.0 */
+    if (app_builtin_land(exec)) return;
     if (!menu_apps_count()) menu_apps_scan();        /* an installed app: its landing page, wherever it's opened from */
     for (int i = 0; i < menu_apps_count(); i++) {
         const menu_app_t *a = menu_apps_get(i);
         if (a && !strcmp(a->exec, exec)) {
-            applanding_show(a->name, a->tagline, a->about, a->button, a->exec);
+            applanding_show(a->name, a->tagline, a->about, a->button, a->exec, a->glyph);
             return;
         }
     }
@@ -2613,6 +2621,7 @@ static void app_run(const char *exec) {
          * to force-close it. Measured as elapsed MONOTONIC time, not a count of loop iterations. */
         struct timespec t0 = {0, 0};
         int holding = 0;
+        crashlog_idle();
         for (;;) {
             pid_t w = waitpid(pid, &status, WNOHANG);
             if (w == pid) break;
@@ -2641,6 +2650,7 @@ static void app_run(const char *exec) {
             } else holding = 0;
             usleep(200000);
         }
+        crashlog_idle();
         if (!failed && !killed && WIFEXITED(status) && WEXITSTATUS(status) == 127) failed = 1;  /* exec failed */
     } else {
         failed = 1;  /* fork failed */
@@ -2738,6 +2748,13 @@ static void crash_log(int sig, siginfo_t *si, void *ucv) {
         }
         b[i++] = '\n';
         (void)write(fd, b, (size_t)i);
+        close(fd);
+    }
+    /* The flash sometimes reads back wrong (discfw's docs/STOCK_KERNEL.md) and the bad copy stays in the page cache, so
+     * every restart crashes again until discfw's guard notices, up to 10 s later. Have the next start read it afresh. */
+    fd = ON_DISCFW ? open("/proc/sys/vm/drop_caches", O_WRONLY) : -1;
+    if (fd >= 0) {
+        (void)write(fd, "3", 1);
         close(fd);
     }
     signal(sig, SIG_DFL);
@@ -2945,6 +2962,7 @@ static void rtc_save_poll(lv_timer_t *t) {
 }
 static void hwclock_save_tick(lv_timer_t *t) {
     (void)t;
+    if (ON_DISCFW) return;                    /* discfw keeps the RTC in UTC and saves it itself */
     if (g_rtc_pid) return;                    /* the previous save is still in flight: its poll times it out */
     defer_reap_sweep();
     if (!defer_reap_has_slot()) return;       /* same leak bound as run_bounded: never a child we couldn't reap */
@@ -3300,6 +3318,7 @@ static int storage_media_local(void) {
      * the play path) - not just the three startup calls. Until the current player's launch is confirmed
      * we must not read the card at all, because we cannot yet know the delete guard is in effect. */
     if (atomic_load(&g_launch_verdict) != 1) return 0;
+    /* discfw: in its USB storage mode the card is never mounted here, so the mount alone says it */
     return !g_sd_hold && !sd_exported_to_host() && coldplug_mounted();
 }
 /* A conservative "possibly exported" result cannot acknowledge our request.
@@ -3642,6 +3661,7 @@ static int rmguard_write_fallback(void) {
  * guard could be established (caller decides the fail policy). Idempotent; safe to call from the UI and
  * from the launcher. Only mutates PATH of this process (and, for the launcher, the exec'd player). */
 static int rmguard_ensure(void) {
+    if (ON_DISCFW) return 1;                              /* FiiO's player isn't there to delete anything */
     const char *cur = getenv("PATH");
     if (!cur || !*cur) cur = "/bin:/sbin:/usr/bin:/usr/sbin";
     const char *gdir = NULL;
@@ -3714,6 +3734,7 @@ static void launch_status_publish(int guard, int local) {
  * player inherits no verdict. So the recorded pid is verified to still be the live mq_player. Parsing is
  * strict - a substring match would accept "guard=10". */
 static int launch_status_get(void) {
+    if (ON_DISCFW) return 1;
     int fd = open(LAUNCH_STATUS_PATH, O_RDONLY|O_CLOEXEC);
     if (fd < 0) return -1;
     char buf[96];
@@ -3882,7 +3903,7 @@ static void sd_features_gate_cb(lv_timer_t *t) {
             started = 1;
             atomic_store(&g_launch_verdict, 1);      /* this OPENS admission: storage_tick resumes leases
                                                       * and runs the first-run scan through its own gate */
-            coldplug_start();                        /* auto-mount the already-inserted card */
+            if (!ON_DISCFW) coldplug_start();        /* auto-mount the already-inserted card */
             ui_art_retry();                          /* a cover asked for before this point failed: ask again */
             ui_start_art_prewarm();
             albumwall_prewarm_seed();
@@ -3966,7 +3987,7 @@ int ui_theme_reload(const char *screen) {
     handoff_signal_reset();
     setenv("DISKOS_THEME_RELOAD", "1", 1);
     char *ua[3];
-    ua[0] = "mq_ui";
+    ua[0] = ON_DISCFW ? "discui" : "mq_ui";              /* the name discfw's updater looks for */
     ua[1] = (char *)(screen ? screen : "home");
     ua[2] = NULL;
     /* Re-exec the image that is RUNNING (the launcher's verified private copy, or whichever build fell back), never the
@@ -3989,6 +4010,27 @@ void ui_publish_art_surfaces(const track_state_t *st, int playing) {
     quicksettings_set_now_playing(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, playing);
     saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, ui_current_backdrop_src(), st->have_track ? st->path : NULL);
     npmenu_set(st->have_track ? st : NULL, playing, ui_current_thumb_src());
+}
+/* A screen built after startup (screenmgr.c) starts with the state it missed. */
+void ui_screen_built(int which) {
+    track_state_t st;
+    ipc_get_state(&st);
+    const char *title = st.have_track ? st.title : NULL, *artist = st.have_track ? st.artist : NULL;
+    if (which == SCR_QUICK) {
+        quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
+        quicksettings_set_now_playing(title, artist, g_playing);
+        quicksettings_set_battery(g_batt_pct, g_batt_chg);
+        quicksettings_refresh(g_playing);
+    }
+    else if (which == SCR_SAVER) {
+        ui_clock_refresh();
+        saver_set_track(title, artist, ui_current_backdrop_src(), st.have_track ? st.path : NULL);
+        saver_set_accent(ui_current_accent());
+        weather_republish();
+    }
+    else if (which == SCR_NPMENU) npmenu_set(st.have_track ? &st : NULL, g_playing, ui_current_thumb_src());
+    else if (which == SCR_SONGINFO && st.have_track) songinfo_set(&st);
+    if (th_null() && (which == SCR_QUICK || which == SCR_SAVER)) null_art_changed();
 }
 /* Art poll cadence: 30 ms while a decode runs, 120 ms while a song's cover is settling, once a second otherwise
  * (only an online-art download, which takes seconds anyway, can land then). ui_art_wake() is called the moment a
@@ -4307,10 +4349,10 @@ static int framebuffer_open(void) {
  * /usr/data/touch_off is the recovery override (e.g. a wedged panel). */
 static void touch_init(void) {
     if (access("/usr/data/touch_off", 0) != 0) {
-        g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, "/dev/input/event1");
+        g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, discfw_touch_dev());
         /* 2nd RAW fd on the same evdev (evdev fans events out to every open fd) - drained each loop
          * purely to detect any touch for the screen-off wake, immune to LVGL's tap-coalescing. */
-        g_touch_raw = open("/dev/input/event1", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        g_touch_raw = open(discfw_touch_dev(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (g_touch) {
             /* panel mounted 180deg, fb does reverse-copy -> invert both axes (or the stored Screen rotation's inverse) */
             fbpan_bind_touch(g_touch);
@@ -4351,6 +4393,39 @@ static int start_screen(int argc, char **argv) {
     return start;
 }
 
+/* What startup spends its time on: each step of 30 ms and more, with the processor time it took itself. Much more time
+ * than processor time means it waited for the storage or for other programs that were starting. */
+void boot_step(const char *name) {
+    static long wall, cpu;
+    struct timespec t, c, up;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c);
+    clock_gettime(CLOCK_BOOTTIME, &up);
+    long w = t.tv_sec * 1000 + t.tv_nsec / 1000000, k = c.tv_sec * 1000 + c.tv_nsec / 1000000;
+    if (name && w - wall >= 30)
+        fprintf(stderr, "boot: %s %ld ms (own processor time %ld), up %ld.%02ld s\n", name, w - wall, k - cpu, (long)up.tv_sec, up.tv_nsec / 10000000);
+    wall = w;
+    cpu = k;
+}
+/* Reads our own program and the music database into memory on the other core, so that startup doesn't wait for the
+ * flash page by page. */
+static void *boot_warm(void *arg) {
+    (void)arg;
+    static const char *const f[] = { "/proc/self/exe", "/usr/data/fiio/db/song.db" };
+    static char buf[128 * 1024];
+    for (int i = 0; i < 2; i++) {
+        int fd = open(f[i], O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        for (size_t left = 32u << 20; left > sizeof buf && read(fd, buf, sizeof buf) > 0; left -= sizeof buf) { }
+        close(fd);
+    }
+    return NULL;
+}
+static void boot_warm_start(void) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, boot_warm, NULL) == 0) pthread_detach(t);
+}
+
 /* The first frame is painted: log it, then disarm the boot watchdog with SIGALRM masked, so a timer already
  * pending cannot fire after the disarm. */
 static void boot_watchdog_disarm(void) {
@@ -4366,6 +4441,7 @@ static void boot_watchdog_disarm(void) {
 }
 /* Boot: the stock player starts in Local mode (no USB gadget); if that cannot be confirmed, hold our SD activity. */
 static void boot_workmode_reset(void) {
+    if (ON_DISCFW) return;
     /* Default the persisted work-mode to 0 (Local) at boot. The stock player's startup jump
      * table (RE 2026-09-05) maps SYSCONFIG.WORK_MODE -> USB gadget: 4=mass-storage EXPORT of the
      * SD, 1=USB-DAC, 0/3/5=Local/no gadget. diskOS previously forced 4 believing it was
@@ -4448,6 +4524,73 @@ static void player_link_start(void) {
     lv_timer_set_repeat_count(sync_t, 5);   /* 2,4,6,8,10s then auto-deletes */
     lv_timer_create(ipc_health_cb, 30000, NULL);   /* keep IPC warm + self-heal a player restart */
 }
+/* discfw writes the zone as a POSIX rule to /etc/TZ, which this static binary doesn't read by itself */
+static void discfw_tz_load(void) {
+    char tz[96] = "";
+    FILE *f = fopen("/etc/TZ", "r");
+    if (!f) return;
+    if (fgets(tz, sizeof tz, f)) {
+        tz[strcspn(tz, "\r\n")] = 0;
+        if (tz[0]) setenv("TZ", tz, 1);
+        tzset();
+    }
+    fclose(f);
+}
+/* An update is kept only if the new version proves it runs: discfw's updater waits for the first picture and then checks
+ * that this file stays fresh (discfw/overlay/usr/libexec/discfw/ota). */
+static void discfw_alive(void) {
+    static uint32_t last;
+    static int first = 1;
+    if (!first && lv_tick_elaps(last) < 2000) return;
+    last = lv_tick_get();
+    char up[32] = "0";
+    FILE *f = fopen("/proc/uptime", "r");
+    if (f) {
+        if (!fgets(up, sizeof up, f)) up[0] = 0;
+        fclose(f);
+    }
+    up[strcspn(up, ". \n")] = 0;
+    if ((f = fopen("/run/disco.alive.new", "w"))) {
+        int ok = fprintf(f, "%s\n", up) > 0;
+        if (fclose(f) == 0 && ok) rename("/run/disco.alive.new", "/run/disco.alive");
+    }
+    if (first && (f = fopen("/run/boot.log", "a"))) {
+        fprintf(f, "discui first-frame %s\n", up);
+        fclose(f);
+    }
+    first = 0;
+}
+/* What discsys has to say: its messages, its working mode, and that the Disc is going down. */
+static void discfw_tick(void) {
+    static char shown[16] = "player";
+    static int down;
+    char toast[160];
+    discfw_state_t d;
+    discfw_get_state(&d);
+    discfw_alive();
+    if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
+    for (int k; (k = discfw_take_key());)
+        ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
+#ifdef DISKOS_DISCFW
+    static int installing;
+    if (!installing && !strcmp(d.ota.st, "installing")) {    /* this start is the trial of a new version: say what is going on */
+        installing = 1;
+        system_discfw_update_show();
+    }
+#endif
+    if (strcmp(shown, d.mode)) {
+        snprintf(shown, sizeof shown, "%s", d.mode);
+        g_source_mode = !strcmp(d.mode, "usbdac") ? 1 : !strcmp(d.mode, "btrx") ? 2 : !strcmp(d.mode, "storage") ? 3 :
+                        !strcmp(d.mode, "airplay") ? 5 : !strcmp(d.mode, "rtp") ? 4 : 0;
+        if (g_source_mode) screen_show(SCR_WORKMODE);        /* nothing else works in it: show where to go back */
+    }
+    if (d.shutting_down && !down) {
+        down = 1;
+        stats_flush();
+        usage_save();
+        ui_shutdown_screen();
+    }
+}
 int main(int argc, char **argv) {
     {
         int f = ds_fetch_entry(argc, argv);
@@ -4474,14 +4617,23 @@ int main(int argc, char **argv) {
      * misses us, and its watchdog relaunches the bare name - which resolves to the STOCK UI. So a wedge
      * here now ends up in stock rather than nowhere. Re-armed again below for the init phase proper. */
     boot_watchdog_arm(45);
+    discfw_log_open();
+    if (ON_DISCFW) boot_warm_start();
 #ifdef DISKOS_DIAG_FBMARK
     /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
      * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
      * but no real UI => we reached main() and died during init. Never ship. */
     system("/bin/sh /etc/diag_fb.sh magenta");
 #endif
-    argv0_normalize(argc, argv);
-    boot_select_consume();
+    if (ON_DISCFW) setenv("PATH", "/opt/diskos/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);   /* our wget comes before BusyBox's */
+    if (!ON_DISCFW) {                         /* there inittab starts us, by any name, and there is no stock interface */
+        argv0_normalize(argc, argv);
+        boot_select_consume();
+    }
+    else {
+        discfw_tz_load();
+        discfw_databases();
+    }
     if (!ui_instance_acquire()) {
         static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
         (void)write(2, msg, sizeof msg-1);
@@ -4519,24 +4671,32 @@ int main(int argc, char **argv) {
     storage_init();
     /* coldplug_start() runs from sd_features_gate_cb, after the launcher publishes its verdict */
     rng_seed();
+    boot_step(NULL);
     lv_init();
+    if (ON_DISCFW && !getenv("DISKOS_THEME_RELOAD")) fbpan_keep_picture();   /* its boot picture, until splash_early / splash_cover */
     if (!framebuffer_open()) {
         fprintf(stderr, "fbpan failed (gave up)\n");
         return 1;
     }
     cfg_load();
-    {
+    discfw_mpd_net(cfg_get_int(DISCFW_CFG_MPD_NET, 0));    /* before the link to discsys starts */
+    if (!ON_DISCFW) {
         char *a[] = { "hwclock", "-s", NULL };
         run_bounded(a, 6000);
     }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
     theme_init();   /* the palette for this run: before any screen is built */
     swipe_thresh_load();
     settings_apply_startup();   /* restore saved brightness */
+    boot_step("settings");
+    if (!getenv("DISKOS_THEME_RELOAD")) splash_early();   /* the slow part comes now: the name is up meanwhile */
+    boot_step("the name");
     wifi_init_intent();         /* seed wifi_on intent from stock WIFI_STATUS (first run only) */
     fprintf(stderr, "step:screens_init\n");
     fflush(stderr);
     screens_init();
+    boot_step("other screens");
     services_start();
+    boot_step("services");
     /* Auto-scan and the cover/accent prewarm start from sd_features_gate_cb, once the launcher verdict is known
      * (the prewarm worker then gates itself on the "Album art caching" setting and the battery temperature). */
     player_link_start();
@@ -4546,6 +4706,7 @@ int main(int argc, char **argv) {
     int start = start_screen(argc, argv);
     screen_show(start);
     onboarding_start();
+    boot_step("player, touch, first screen");
     if (!getenv("DISKOS_THEME_RELOAD")) splash_cover();   /* the boot splash comes later: until then Home stays hidden */
     /* Force one full-screen repaint at startup. The framebuffer may still hold the stock
      * boot splash (switching stock->diskOS, or our own relaunch); the partial-render engine
@@ -4553,7 +4714,7 @@ int main(int argc, char **argv) {
      * until the next full transition. Invalidating the whole active screen marks the entire
      * 360x360 dirty -> fb_pan copies the full frame -> clean screen from the first frame. */
     lv_obj_invalidate(lv_screen_active());
-    lv_refr_now(NULL);
+    if (!splash_loading()) lv_refr_now(NULL);
     if (argc > 1 && !strcmp(argv[1], "wifi")) wifi_open();   /* deep-link: open Wi-Fi + scan */
     if (argc > 1 && !strcmp(argv[1], "bt"))   bt_open();     /* deep-link: open Bluetooth + scan */
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
@@ -4569,7 +4730,7 @@ int main(int argc, char **argv) {
     int cover_tap = 0;   /* press landed on the NP cover -> LVGL's cover click opens full-screen art (not a seek) */
     int shade_touch = 0; /* press began while the Shade was down: it owns the gesture, nothing beneath arms or hints */
     int fsart_touch = 0; /* press began while full-screen art was up -> LVGL's overlay click closes it; we only swallow */
-    int dk_fired = 0;    /* Dunkel: Next up already opened mid-swipe; the release does nothing more */
+    int dk_fired = 0;    /* Dunkel, Zune: this swipe already acted before the finger lifted; the release does nothing more */
     int seek_touch = 0;  /* press began on Disco Music's progress line / ring -> no swipe-left to Apps */
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
     playstate_t g_ps = { -1, 0 };
@@ -4599,6 +4760,7 @@ int main(int argc, char **argv) {
     }   /* system.c: proves a trial OTA build healthy after 15 s */
     if (getenv("DISKOS_THEME_RELOAD")) unsetenv("DISKOS_THEME_RELOAD");   /* a theme re-launch: no boot splash */
     else splash_start();
+    boot_step("start of the animation");
     /* Init is complete. Force the FIRST FRAME to actually paint (lv_refr_now flushes
      * synchronously on this fb), then disarm the boot watchdog - a painted frame, not
      * merely "lv_timer_handler returned", is what proves we're alive. Log before
@@ -4639,6 +4801,7 @@ int main(int argc, char **argv) {
             ui_reapply_audio();           /* re-send managed audio config (DRE/filter/etc.); the v2.40 local-init
                                            * is not here - it's sent from the play path when the player is ready. */
         }
+        if (ON_DISCFW) discfw_tick();
         if (g_settle_armed) (void)ui_player_settling();   /* service the settle expiry every loop so a dormant armed flag can never wrap (~24.9d) into a false "settling" */
         ipc_get_state(&st);
         wifi_supervise();   /* keep wpa_supplicant alive when Wi-Fi should be on (auto-reconnect) */
@@ -4828,6 +4991,11 @@ int main(int argc, char **argv) {
         struct timespec pa, pb;
         clock_gettime(CLOCK_MONOTONIC, &pa);
         simple_refresh_budget(bl_state != 2 && (lv_anim_count_running() > 0 || prev_ts == LV_INDEV_STATE_PRESSED));
+        {   /* twice the frame rate while a finger is down, a flick runs on or a dial settles */
+            static uint32_t moved;
+            if (prev_ts == LV_INDEV_STATE_PRESSED || (g_touch && lv_indev_get_scroll_obj(g_touch))) moved = lv_tick_get();
+            fbpan_fast(bl_state != 2 && moved && lv_tick_elaps(moved) < 600, g_touch);
+        }
         uint32_t wait = lv_timer_handler();
         clock_gettime(CLOCK_MONOTONIC, &pb);
         unsigned long long prof_h = (unsigned long long)(pb.tv_sec - pa.tv_sec) * 1000000000ULL + (unsigned long long)(pb.tv_nsec - pa.tv_nsec);
@@ -4946,6 +5114,52 @@ int main(int argc, char **argv) {
                     ui_shortcuts_hint(0, 0);
                     dunkel_next_up_open();
                 }
+                /* Squash: the Shortcuts panel the same way */
+                if (th_squash() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && s_press_scr == SCR_HOME
+                   && SIDE_DX(p.x - sx) < 0 && abs(p.x - sx) >= g_swipe_thresh && abs(p.x - sx) > 2 * abs(p.y - sy) && lv_tick_elaps(sms) < 700) {
+                    dk_fired = 1;
+                    if (g_touch) lv_indev_wait_release(g_touch);
+                    apps_reload();
+                    onboarding_discovered(HINT_SHORTCUTS);
+                    screen_show(SCR_APPS);
+                }
+                /* the other vertical swipes too: the menu, closing a sheet, Quick settings down and up */
+                if (th_simple() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
+                   && rim_state == RIM_IDLE && lv_tick_elaps(sms) < 700 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
+                    int down = p.y > sy, cur = screen_current();
+                    dk_fired = 1;
+                    if (dunkel_sheet_active()) {
+                        if (down && sy < dunkel_sheet_top_y() + 46) dunkel_sheet_pop();
+                        else dk_fired = 0;
+                    } else if (down && sy < 40 && (cur == SCR_HOME || (th_squash() && cur != SCR_QUICK && cur != SCR_SAVER && cur != SCR_NOWPLAYING && !npshade_style()))) {
+                        onboarding_discovered(HINT_QUICK);
+                        screen_show(SCR_QUICK);
+                        quicksettings_refresh(playing);
+                    } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
+                        onboarding_discovered(HINT_QUICK);
+                        screen_back();
+                    } else if (th_dunkel() && !down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
+                    else dk_fired = 0;
+                    if (dk_fired && g_touch) lv_indev_wait_release(g_touch);   /* the button the swipe began on isn't tapped too */
+                }
+                /* Zune: Quick settings down and up during the swipe too (not while the press may still become a seek) */
+                if (th_zune() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
+                   && rim_state == RIM_IDLE && lv_tick_elaps(sms) < 700 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
+                    int down = p.y > sy, cur = screen_current();
+                    dk_fired = 1;
+                    if (down && sy < 40 && cur != SCR_QUICK && cur != SCR_SAVER && !(cur == SCR_NOWPLAYING && ui_np_seek_pending())) {
+                        onboarding_discovered(HINT_QUICK);
+                        if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();
+                        else {
+                            screen_show(SCR_QUICK);
+                            quicksettings_refresh(playing);
+                        }
+                    } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
+                        onboarding_discovered(HINT_QUICK);
+                        screen_back();
+                    } else dk_fired = 0;
+                    if (dk_fired && g_touch) lv_indev_wait_release(g_touch);
+                }
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
                    && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);
@@ -4975,7 +5189,7 @@ int main(int argc, char **argv) {
                 if (woke) {
                     woke = 0;   /* swallow the release that woke the saver */
                 } else if (dk_fired) {
-                    dk_fired = 0;   /* Dunkel's Next up opened mid-swipe */
+                    dk_fired = 0;   /* Dunkel, Zune: acted on mid-swipe */
                 } else if (!fsart_touch && !sleep_touch && ui_zune_home_swipe(s_press_scr, sx, sy, lastx, lasty, lv_tick_elaps(sms))) {
                     /* Bottom-edge Home takes priority over a list's rim recognizer. */
                     rim_release();
@@ -5206,7 +5420,7 @@ int main(int argc, char **argv) {
             static uint32_t pk_since, pk_rel;   /* pk_seen_up: ignore a key still held from power-on */
             if (lv_tick_elaps(last_pkpoll) >= 50) {
                 last_pkpoll = lv_tick_get();
-                if (!gpe && !gpe_tried) {
+                if (!gpe && !gpe_tried && !ON_DISCFW) {   /* discsys says when it shuts down (discfw_tick) */
                     gpe_tried = 1;
                     int m = open("/dev/mem", O_RDONLY | O_SYNC | O_CLOEXEC);
                     if (m >= 0) {

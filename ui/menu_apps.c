@@ -20,6 +20,17 @@ static int compare(const void *a, const void *b) {
     int n = strcmp(x->name, y->name);
     return n ? n : strcmp(x->id, y->id);
 }
+/* what to draw for an app (appicon.c): its picture if there is one, else its first letter */
+static void glyph_set(char *out, size_t n, const char *bmp, const char *name) {
+    if (bmp && bmp[0] && !access(bmp, R_OK)) {
+        snprintf(out, n, "@file:%s", bmp);
+        return;
+    }
+    unsigned char c = (unsigned char)(name ? name[0] : 0);
+    int k = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    if (c >= 'a' && c <= 'z') snprintf(out, n, "@letter:%c", c - 32);
+    else snprintf(out, n, "@letter:%.*s", k, c ? name : "?");
+}
 void menu_apps_scan(void) {
     menu_app_t *next = calloc(16, sizeof *next);
     if (!next) return;
@@ -27,8 +38,7 @@ void menu_apps_scan(void) {
     md5_hex("disc-shelf", 10, next[0].id);
     strcpy(next[0].name, "Disc Shelf");
     strcpy(next[0].exec, "builtin:disc-shelf");
-    strcpy(next[0].tagline, "Your music, to go.");
-    strcpy(next[0].button, "Browse collection");
+    strcpy(next[0].glyph, "@shelf");   /* its texts: applist.c */
     DIR *d = opendir(MENU_APPS_DIR);
     if (!d) {
         free(apps);
@@ -101,6 +111,7 @@ void menu_apps_scan(void) {
             snprintf(ic, sizeof ic, "%s/icon.bmp", dir);
             if (strlen(ic) < sizeof a->icon && !access(ic, R_OK)) memcpy(a->icon, ic, strlen(ic)+1);
         }
+        glyph_set(a->glyph, sizeof a->glyph, a->icon, a->name);
         n++;
     }
     closedir(d);
@@ -129,9 +140,9 @@ int menu_apps_decode_named(char code, const char *builtins, const char *prefix) 
     return -1;
 }
 int menu_apps_save_named(const int *items, int n, const char *builtins, const char *config_key, const char *prefix) {
-    if (n < 0 || n > MAPS) return -1;
+    if (n < 0 || n > MENU_ITEMS_MAX) return -1;
     int nb = (int)strlen(builtins);
-    char codes[MAPS+1] = {0}, old[48];
+    char codes[MENU_ITEMS_MAX+1] = {0}, old[48];
     char maps[MAPS][48], prior[MAPS][48];
     snprintf(old, sizeof old, "%s", simple_cfg_get_str(config_key, ""));
     for (int i = 0; i < MAPS; i++) {

@@ -1,6 +1,6 @@
 # Disco tour
 
-A quick look around Disco 4.0. FiiO's player still handles the audio underneath; Disco is everything you see and
+A quick look around Disco 5. [discfw](SWITCH_TO_DISCFW.md) and MPD handle the audio underneath; Disco is everything you see and
 touch. Every setting is listed in [Settings](DISPLAY_SETTINGS.md).
 
 ## Getting around
@@ -23,6 +23,8 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | Theme | |
 |---|---|
 | **Dunkel** | Modern, efficient design: near-black, clean type and one accent from the cover. Now Playing is home and menus slide up from the bottom. The default. [More](themes/dunkel.md) |
+| **Tide** | Every amount is water: the song, the volume, the battery. Two colours chosen by the cover. New in 5.0. [More](themes/tide.md) |
+| **Blink** | The Disc is a face: the cover in its eyes, the title in its mouth, the tongue is the progress. Its skin follows the cover. New in 5.0. [More](themes/blink.md) |
 | **Disco** | Colour and artwork from the album you're playing, with a navigation circle on the edge. |
 | **Zune** | Big flowing type and an accent colour of your choice. By namastecoconut-imagined. [More](themes/zune.md) |
 | **Graphite** | A monochrome LCD look in the ChicagoFLF font. In Light, pick a White, Grey or Amber backlight. By ericklv. |
@@ -49,13 +51,16 @@ covers or Coverflow, and let lists scroll as a **Wheel** that curves around the 
 with the A–Z keys or the letter wheel. Search remembers what you looked for.
 
 **Queue** and **Up Next** are different: the Queue holds songs you added yourself; Up Next is what the player would
-play anyway after the current song, such as the rest of the album.
+play anyway after the current song, such as the rest of the album. Up Next shows your queued songs
+first, marked *Queued*. When they have played, your album, playlist or shuffle goes on where it was. **Play next** puts a song at the front of the Queue.
 
 ## Sound and connections
 
-- **Sound:** EQ presets and your own profiles, gain, DAC filter, ReplayGain, balance and a volume limit.
+- **Sound:** EQ presets and your own profiles, DAC filter, ReplayGain, balance and a volume limit.
 - **Bluetooth:** each pair of headphones gets its best codec, including aptX and aptX HD
-  ([experimental](BLUETOOTH.md)). Song Info shows the codec in use.
+  ([more](BLUETOOTH.md)). Song Info shows the codec in use.
+- **USB DAC:** connect one and the sound moves to it.
+- **Working mode** turns the Disc into a USB DAC, a Bluetooth receiver, a card reader or a Music Assistant player.
 - **Wi-Fi** is used for weather, online covers and lyrics, Disc Shelf and Last.fm scrobbling (beta). See
   [Privacy](PRIVACY.md) for exactly what goes where.
 - **Music Assistant:** MA Sendspin (experimental) makes the Disc a player in Music Assistant.
@@ -66,7 +71,7 @@ Set the screensaver, screen-off and idle power-off delays in **Settings › Batt
 kicks in while music is playing or the Disc is charging. **Lock on timeout** stops pocket touches from waking a screen
 that turned itself off. The **Sleep timer** pauses or switches off after a set time.
 
-In USB DAC, BT DAC, AirPlay or USB storage mode, the screensaver shows the mode instead of the last song.
+In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
 
 ## Apps
 
@@ -80,9 +85,9 @@ In USB DAC, BT DAC, AirPlay or USB storage mode, the screensaver shows the mode 
 | **Boomshine** | A chain-reaction game. |
 | **Cat Dash** | An endless runner: tap to jump, swipe down to duck. |
 
-All apps are built in. Add them to your theme's menu or Shortcuts in **Settings › Display**.
+All apps are built in. Every theme's main menu has **Apps**, next to Settings. You can also add single apps to your theme's menu or Shortcuts in **Settings › Display**.
 
 ## Help and updates
 
 **Settings › Help** has a gesture guide and can bring back the first-use hints. **Settings › Help › About** shows the
-version you're running. New versions install from the SD card: see [Updating](UPDATING.md).
+version you're running. New versions install over Wi-Fi: see [Update](INSTALL.md#update).

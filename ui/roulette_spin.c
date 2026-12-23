@@ -2,12 +2,13 @@
 /* Album Roulette, built in: the spin, from the Album Roulette 1.3.1 app (its timings, easing, winner choice,
  * covers and gestures kept as they were), now a screen of mq_ui (SCR_ROULETTE_SPIN) behind the vinyl landing page.
  *
- *   I feel lucky! (roulette.c) -> this screen: the roulette wheel while up to 37 albums are prepared (a background
+ *   I feel lucky! (applanding.c) -> this screen: the roulette wheel while up to 37 albums are prepared (a background
  *   thread, roulette_backend.c), then the spin starts by itself: covers race past and settle on a winner.
  *   Tap Play! or the cover: the album plays in track order and the cover zooms into Music.
  *   Hold the cover: another spin (the prepared albums are reused, the last three winners left out).
  *   Back (or Exit) returns to the landing page; leaving stops any preparation still running.
  * Colours and fonts come from the theme; Play! stays the white roulette ball in every theme. */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "config.h"
@@ -671,6 +672,8 @@ static void build(void) {
 }
 /* The landing page's I feel lucky!: a fresh sample of albums, the wheel while they're prepared, then the spin */
 void roulette_spin_open(void) {
+    screen_need(SCR_ROULETTE_SPIN);
+    mdb_load_wait();                 /* its thread reads the song list */
     if (loader_joinable) {
         atomic_store(&cancelled, 1);
         if (!atomic_load(&loader_done)) {

@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "zune_dial.h"
 #include "braun.h"
 #include "classic.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "null_theme.h"
 #include "simple_theme.h"
@@ -12,9 +14,12 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <errno.h>
 #include <unistd.h>
 #include "theme_kit.h"
+#include "discfw.h"
 #include "config.h"
 #include "fwcaps.h"
 #include "ipc.h"
@@ -86,6 +91,7 @@ static void scan_stop(void) {
 /* ---- shell helpers ------------------------------------------------------ */
 /* Run cmd and return all of its output (malloc'd, NUL-terminated; caller frees), read to EOF, capped at
  * `max` bytes (a bigger output is cut there, which the row parser treats as a partial last row). */
+#ifndef DISKOS_DISCFW
 static char *run_cap_all(const char *cmd, size_t max) {
     FILE *p = popen(cmd, "r");
     if (!p) return NULL;
@@ -112,6 +118,7 @@ static char *run_cap_all(const char *cmd, size_t max) {
     pclose(p);
     return b;
 }
+#endif
 static int run_cap_to(const char *cmd, char *out, int cap, int ms) {
     out[0] = 0;
     int fd[2];
@@ -171,6 +178,61 @@ static int run_cap(const char *cmd, char *out, int cap) {
     return run_cap_to(cmd, out, cap, 4000);
 }
 
+/* One wpa_cli command. Its answer goes to out (NULL: not wanted). Returns 0 if the supplicant didn't answer.
+ * On discfw the command goes straight to the supplicant's socket: a shell and a wpa_cli for each one held the interface
+ * up for tens of ms, and joining a network takes ten of them. */
+#ifdef DISKOS_DISCFW
+#ifndef WPA_SOCK                   /* the test uses its own */
+#define WPA_SOCK "/run/wpa_supplicant/wlan0"
+#define WPA_ME   "/run/disco-wpa"
+#endif
+static int wcli(const char *args, char *out, int cap) {
+    char req[600], drop[256];
+    if (!out) {
+        out = drop;
+        cap = sizeof drop;
+    }
+    out[0] = 0;
+    int n = snprintf(req, sizeof req, "%s", args);         /* wpa_cli's words are the socket's in lower case */
+    if (n >= (int)sizeof req) return 0;
+    for (char *c = req; *c && *c != ' '; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+    struct sockaddr_un me = { .sun_family = AF_UNIX, .sun_path = WPA_ME }, to = { .sun_family = AF_UNIX, .sun_path = WPA_SOCK };
+    int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return 0;
+    unlink(me.sun_path);
+    ssize_t got = -1;
+    if (bind(fd, (struct sockaddr *)&me, sizeof me) == 0 && connect(fd, (struct sockaddr *)&to, sizeof to) == 0 && send(fd, req, (size_t)n, 0) == n) {
+        struct pollfd p = { .fd = fd, .events = POLLIN };
+        if (poll(&p, 1, 1500) == 1) got = recv(fd, out, (size_t)cap - 1, 0);
+        else fprintf(stderr, "wifi: no answer to %.*s\n", (int)strcspn(req, " "), req);
+    }
+    close(fd);
+    unlink(me.sun_path);
+    out[got > 0 ? got : 0] = 0;
+    return got > 0;
+}
+static char *wcli_all(const char *args, size_t max) {
+    (void)max;                                             /* the supplicant answers in one packet of at most 4 KB */
+    char *b = malloc(16384);
+    if (b && !wcli(args, b, 16384)) {
+        free(b);
+        b = NULL;
+    }
+    return b;
+}
+#else
+static int wcli(const char *args, char *out, int cap) {
+    char cmd[640];
+    snprintf(cmd, sizeof cmd, WCLI "%s %s", args, out ? "2>/dev/null" : ">/dev/null 2>&1");
+    return out ? run_cap(cmd, out, cap) : system(cmd) == 0;
+}
+static char *wcli_all(const char *args, size_t max) {
+    char cmd[128];
+    snprintf(cmd, sizeof cmd, WCLI "%s 2>/dev/null", args);
+    return run_cap_all(cmd, max);
+}
+#endif
+
 /* wpa_cli prints SSIDs (scan_results, list_networks, status) printf-encoded: \\ \" \n \r \t \e and \xNN
  * for every non-printable / non-ASCII byte. Decode to the real bytes into out[cap]. Returns the byte
  * count, or -1 if the SSID is longer than 32 bytes (the 802.11 limit), does not fit, has a malformed
@@ -224,7 +286,7 @@ static int wifi_status(char *ssid, int scap, char *ip, int icap) {
     ssid[0] = 0;
     ip[0] = 0;
     char buf[2048];
-    if (!run_cap(WCLI "status 2>/dev/null", buf, sizeof buf)) return 0;
+    if (!wcli("status", buf, sizeof buf)) return 0;
     int connected = (strstr(buf, "wpa_state=COMPLETED") != NULL);
     char *l = buf;
     while (l && *l) {
@@ -243,9 +305,13 @@ static int wifi_status(char *ssid, int scap, char *ip, int icap) {
 }
 
 static int wifi_radio_on(void) {
+#ifdef DISKOS_DISCFW
+    return access(WPA_SOCK, F_OK) == 0;                    /* the supplicant takes it away when it ends */
+#else
     char buf[256];
     run_cap("pidof wpa_supplicant 2>/dev/null", buf, sizeof buf);
     return buf[0] ? 1 : 0;
+#endif
 }
 
 /* The radio as it really is (wpa_supplicant running), not the saved "wifi_on" intent: a /proc walk, no shell, cheap
@@ -253,6 +319,7 @@ static int wifi_radio_on(void) {
 static int g_live_cached = -1;
 static uint32_t g_live_at;   /* the tile repaints every second: walk /proc at most every 1.5 s */
 int wifi_radio_live(void) {
+    if (ON_DISCFW) return wifi_radio_on();
     if (g_live_cached >= 0 && lv_tick_elaps(g_live_at) < 1500) return g_live_cached;
     DIR *d = opendir("/proc");
     if (!d) return cfg_get_int("wifi_on", 1);
@@ -282,31 +349,40 @@ int wifi_radio_live(void) {
  * that, so a ping (PONG) is the real "ready" signal. */
 static int wpa_ready(void) {
     char buf[64];
-    run_cap(WCLI "ping 2>/dev/null", buf, sizeof buf);
+    wcli("ping", buf, sizeof buf);
     return strstr(buf, "PONG") != NULL;
 }
 /* returns 1 if it actually ran (ctrl interface ready), 0 if skipped so the caller keeps
  * g_sanitize_pending set until a live, responsive supplicant can be sanitized. */
 static int wifi_sanitize_savenets(void) {
     if (!wpa_ready()) return 0;                            /* supplicant not (yet) accepting wpa_cli */
-    system(WCLI "set update_config 1 >/dev/null 2>&1");   /* else save_config silently fails */
-    system(WCLI "enable_network all >/dev/null 2>&1");    /* any known net can auto-join */
+    wcli("set update_config 1", NULL, 0);   /* else save_config silently fails */
+    wcli("enable_network all", NULL, 0);    /* any known net can auto-join */
     char buf[4096];
-    run_cap(WCLI "list_networks 2>/dev/null", buf, sizeof buf);
+    wcli("list_networks", buf, sizeof buf);
     char *l = strchr(buf, '\n');
     if (l) l++;               /* skip header row */
     while (l && *l) {
         int nid;
         if (sscanf(l, "%d", &nid) == 1) {
             char c[96];
-            snprintf(c, sizeof c, WCLI "set_network %d frequency 0 >/dev/null 2>&1", nid);
-            system(c);                                     /* clear stale channel lock */
+            snprintf(c, sizeof c, "set_network %d frequency 0", nid);
+            wcli(c, NULL, 0);                                   /* clear stale channel lock */
         }
         l = strchr(l, '\n');
         if (l) l++;
     }
-    system(WCLI "save_config >/dev/null 2>&1");
+    wcli("save_config", NULL, 0);
     return 1;
+}
+
+static void radio_up(void) {
+    if (ON_DISCFW) discfw_set("wifi.enabled", 1);          /* discfw starts wpa_supplicant and the DHCP client itself */
+    else system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+}
+static void radio_down(void) {
+    if (ON_DISCFW) discfw_set("wifi.enabled", 0);
+    else system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
 }
 
 /* Seed diskOS's own Wi-Fi on/off intent from stock SYSCONFIG.WIFI_STATUS the first time
@@ -314,6 +390,10 @@ static int wifi_sanitize_savenets(void) {
  * keepalive can distinguish "supplicant died" from "user turned Wi-Fi off". */
 void wifi_init_intent(void) {
     if (cfg_get_int("wifi_on", -1) >= 0) return;           /* already owned */
+    if (ON_DISCFW) {                                       /* first start on discfw: as discfw has it */
+        cfg_set_int("wifi_on", access("/usr/data/discfw/wifi/enabled", F_OK) == 0);
+        return;
+    }
     char buf[32];
     run_cap("sqlite3 /usr/data/fiio/db/sysconfig.db \"SELECT WIFI_STATUS FROM SYSCONFIG WHERE ID=1\" 2>/dev/null",
             buf, sizeof buf);
@@ -475,6 +555,12 @@ void wifi_supervise(void) {
     last_check = lv_tick_get();
 
     int up   = wifi_radio_on();
+#ifdef DISKOS_DISCFW
+    /* discfw keeps the supplicant running by itself, and its setting is the one that counts: "wifi_on" follows it */
+    int now = discfw_take_wifi();
+    if (now >= 0) cfg_set_int("wifi_on", now);
+    if (up && g_sanitize_pending && !g_conn_timer && wifi_sanitize_savenets()) g_sanitize_pending = 0;
+#else
     int want = cfg_get_int("wifi_on", 1);
 
     /* re-enable all nets + clear freq locks + persist once the supplicant is up, unless a
@@ -485,11 +571,12 @@ void wifi_supervise(void) {
         if (!g_wifi_last_start || lv_tick_elaps(g_wifi_last_start) > 30000) {  /* 30s backoff */
             g_wifi_last_start = lv_tick_get();
             g_sanitize_pending = 1;         /* sanitize once this new instance is up */
-            system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+            radio_up();
         }
     } else if (up && !want) {                 /* should be off but a late wifi_up won -> enforce off */
-        system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+        radio_down();
     }
+#endif
 }
 
 /* centred grey placeholder shown in the list area for non-network states */
@@ -651,14 +738,14 @@ static int get_gateway(char *out, int cap) {
  * takes the bytes between the first and last double quote literally, with no unescaping, and the
  * SET_NETWORK control command hands the rest of the line over untouched. So the value goes in as
  * "<bytes>" with NO backslash escaping (escaping " or \ would put a real backslash in the key); the
- * whole token is wrapped in shell single-quotes with any ' emitted as '\''. Output e.g. '"pa"ss\'  */
+ * whole token is wrapped (not on discfw, where no shell sees it) in shell single-quotes with any ' emitted as '\''. Output e.g. '"pa"ss\'  */
 static void wpa_q(const char *v, char *out, int cap) {
     int o = 0;
     #define WQ_PUT(ch) do{ if(o < cap-1) out[o++] = (char)(ch); }while(0)
-    WQ_PUT('\'');                 /* open shell single-quote   */
+    if (!ON_DISCFW) WQ_PUT('\'');  /* open shell single-quote   */
     WQ_PUT('"');                  /* open wpa quoted-string    */
     for (; *v && o < cap-8; v++) {
-        if (*v == '\'') {
+        if (*v == '\'' && !ON_DISCFW) {
             WQ_PUT('\'');
             WQ_PUT('\\');
             WQ_PUT('\'');
@@ -667,7 +754,7 @@ static void wpa_q(const char *v, char *out, int cap) {
         else WQ_PUT(*v);
     }
     WQ_PUT('"');                  /* close wpa quoted-string   */
-    WQ_PUT('\'');                 /* close shell single-quote  */
+    if (!ON_DISCFW) WQ_PUT('\'');  /* close shell single-quote  */
     out[o] = 0;
     #undef WQ_PUT
 }
@@ -747,7 +834,7 @@ static void conn_poll_cb(lv_timer_t *t) {
         return;
     }
     char nl[2048];
-    run_cap(WCLI "list_networks 2>/dev/null", nl, sizeof nl);
+    wcli("list_networks", nl, sizeof nl);
     if (wifi_net_temp_disabled(nl, g_conn_id)) {
         conn_fail("Couldn't connect - check the password");
         return;
@@ -762,7 +849,7 @@ static int wifi_reply_ok(const char *out) {
 }
 static int wifi_step(const char *cmd, const char *step) {
     char out[64];
-    run_cap(cmd, out, sizeof out);
+    wcli(cmd, out, sizeof out);
     if (wifi_reply_ok(out)) return 0;
     fprintf(stderr, "wifi connect: %s failed (reply '%.20s')\n", step, out);
     return -1;
@@ -779,23 +866,23 @@ static int wifi_psk_len_ok(const char *key) {
 static const char *wifi_apply_net(int id, const char *ssid, const char *key) {
     char cmd[512], qssid[160], qkey[300];
     wpa_hex(ssid, qssid, sizeof qssid);
-    snprintf(cmd, sizeof cmd, WCLI "set_network %d ssid %s 2>/dev/null", id, qssid);
+    snprintf(cmd, sizeof cmd, "set_network %d ssid %s", id, qssid);
     if (wifi_step(cmd, "set ssid")) return "Couldn't configure Wi-Fi";
     if (key && key[0]) {
         wpa_q(key, qkey, sizeof qkey);
         /* set key_mgmt WPA-PSK BEFORE psk: a REUSED profile that was previously open still has
          * key_mgmt NONE, and setting only psk would leave it open-auth (connect fails w/ right pass). */
-        snprintf(cmd, sizeof cmd, WCLI "set_network %d key_mgmt WPA-PSK 2>/dev/null", id);
+        snprintf(cmd, sizeof cmd, "set_network %d key_mgmt WPA-PSK", id);
         if (wifi_step(cmd, "set key_mgmt")) return "Couldn't configure Wi-Fi";
-        snprintf(cmd, sizeof cmd, WCLI "set_network %d psk %s 2>/dev/null", id, qkey);
+        snprintf(cmd, sizeof cmd, "set_network %d psk %s", id, qkey);
         if (wifi_step(cmd, "set psk")) return "Couldn't set Wi-Fi password";
     } else {
-        snprintf(cmd, sizeof cmd, WCLI "set_network %d key_mgmt NONE 2>/dev/null", id);
+        snprintf(cmd, sizeof cmd, "set_network %d key_mgmt NONE", id);
         if (wifi_step(cmd, "set open")) return "Couldn't configure Wi-Fi";
     }
-    snprintf(cmd, sizeof cmd, WCLI "enable_network %d 2>/dev/null", id);
+    snprintf(cmd, sizeof cmd, "enable_network %d", id);
     if (wifi_step(cmd, "enable_network")) return "Couldn't configure Wi-Fi";
-    snprintf(cmd, sizeof cmd, WCLI "select_network %d 2>/dev/null", id);
+    snprintf(cmd, sizeof cmd, "select_network %d", id);
     if (wifi_step(cmd, "select_network")) return "Couldn't connect to Wi-Fi";
     return NULL;
 }
@@ -808,7 +895,7 @@ static void wifi_connect(const char *ssid, const char *key) {
         return;
     }
     int id = -1;
-    run_cap(WCLI "list_networks 2>/dev/null", buf, sizeof buf);
+    wcli("list_networks", buf, sizeof buf);
     char *l = strchr(buf, '\n');
     if (l) l++;               /* skip the header row */
     while (l && *l) {
@@ -831,7 +918,7 @@ static void wifi_connect(const char *ssid, const char *key) {
     }
     if (id < 0) {
         char idbuf[32];
-        run_cap(WCLI "add_network 2>/dev/null", idbuf, sizeof idbuf);
+        wcli("add_network", idbuf, sizeof idbuf);
         char *end = idbuf;
         long nid = strtol(idbuf, &end, 10);
         if (end == idbuf || nid < 0) {   /* empty / "FAIL\n" -> id would be 0 and clobber network 0 */
@@ -850,8 +937,8 @@ static void wifi_connect(const char *ssid, const char *key) {
         lv_timer_del(g_conn_timer);
         g_conn_timer = NULL;
     }
-    if (system(WCLI "save_config >/dev/null 2>&1")) fprintf(stderr, "wifi connect: save_config failed\n");   /* non-fatal: connection still works unsaved */
-    system("/sbin/udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");   /* backgrounded; outcome via conn_poll_cb */
+    if (!wcli("save_config", NULL, 0)) fprintf(stderr, "wifi connect: save_config failed\n");   /* non-fatal: connection still works unsaved */
+    if (!ON_DISCFW) system("/sbin/udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");   /* backgrounded; outcome via conn_poll_cb */
     /* don't claim success yet - poll for the real outcome (assoc + DHCP). */
     snprintf(g_conn_ssid, sizeof g_conn_ssid, "%s", ssid);
     g_conn_id = id;
@@ -934,7 +1021,7 @@ static char g_info_ssid[64];   /* the exact SSID shown on the details screen (re
 static int wifi_remove_ssid(const char *ssid) {
     if (!wpa_ready() || !ssid || !ssid[0]) return 0;
     char buf[4096];
-    run_cap(WCLI "list_networks 2>/dev/null", buf, sizeof buf);
+    wcli("list_networks", buf, sizeof buf);
     char *l = strchr(buf, '\n');
     if (l) l++;               /* skip the header row */
     int removed = 0, failed = 0;
@@ -950,9 +1037,9 @@ static int wifi_remove_ssid(const char *ssid) {
                 /* wpa_cli prints OK/FAIL and exits 0 either way, so check its output, not the
                  * shell rc - otherwise a failed remove would still report "forgotten". */
                 char cmd[80];
-                snprintf(cmd, sizeof cmd, WCLI "remove_network %d 2>/dev/null", nid);
+                snprintf(cmd, sizeof cmd, "remove_network %d", nid);
                 char out[64];
-                run_cap(cmd, out, sizeof out);
+                wcli(cmd, out, sizeof out);
                 if (strstr(out, "OK")) removed = 1;
                 else failed = 1;   /* a duplicate-SSID profile we could not remove -> report failure */
             }
@@ -961,7 +1048,7 @@ static int wifi_remove_ssid(const char *ssid) {
     }
     if (removed) {
         char so[64];
-        run_cap(WCLI "save_config 2>/dev/null", so, sizeof so);
+        wcli("save_config", so, sizeof so);
         if (!strstr(so, "OK")) failed = 1;   /* removed from the running config but not persisted (it returns on reboot) */
     }
     return removed && !failed;   /* success only when something was removed AND nothing failed */
@@ -980,7 +1067,7 @@ void wifi_info_open(void) {
     info_row("Network", ssid);
     info_row("IP Address", ip);
     if (get_gateway(gw, sizeof gw)) info_row("Router", gw);
-    run_cap(WCLI "signal_poll 2>/dev/null", buf, sizeof buf);
+    wcli("signal_poll", buf, sizeof buf);
     char *p = strstr(buf, "RSSI=");
     if (p) {
         int r;
@@ -989,7 +1076,7 @@ void wifi_info_open(void) {
             info_row("Signal", val);
         }
     }
-    run_cap(WCLI "status 2>/dev/null", buf, sizeof buf);
+    wcli("status", buf, sizeof buf);
     p = strstr(buf, "key_mgmt=");
     if (p && sscanf(p+9, "%63[^\n]", val) == 1) {
         info_row("Security", strstr(val, "NONE") ? "Open" : val);
@@ -1267,7 +1354,7 @@ static int wifi_status_secured(const char *st) {
 }
 static int wifi_cur_rssi(void) {
     char b[512];
-    if (!run_cap(WCLI "signal_poll 2>/dev/null", b, sizeof b)) return WNET_NO_RSSI;
+    if (!wcli("signal_poll", b, sizeof b)) return WNET_NO_RSSI;
     return wifi_parse_rssi(b);
 }
 
@@ -1282,7 +1369,7 @@ static void scan_fill(void) {
     snprintf(g_cur_ip, sizeof g_cur_ip, "%s", cs[0] ? cip : "");
     g_cur_sig = -100;
 
-    char *buf = run_cap_all(WCLI "scan_results 2>/dev/null", 1 << 20);
+    char *buf = wcli_all("scan_results", 1 << 20);
     if (!buf) {
         list_msg("Couldn't scan Wi-Fi");
         return;
@@ -1291,7 +1378,7 @@ static void scan_fill(void) {
     int rssi = WNET_NO_RSSI, sec = 0;
     if (g_cur_ssid[0]) {
         char st[2048];
-        run_cap(WCLI "status 2>/dev/null", st, sizeof st);
+        wcli("status", st, sizeof st);
         sec = wifi_status_secured(st);
         rssi = wifi_cur_rssi();
     }
@@ -1317,7 +1404,7 @@ static void start_scan(void) {
     }
     /* wpa_cli returns non-zero when it can't reach the control socket / issue the scan; surface
      * that honestly instead of letting scan_fill() report a false "No networks found". */
-    if (system(WCLI "scan >/dev/null 2>&1") != 0) {
+    if (!wcli("scan", NULL, 0)) {
         list_msg("Couldn't scan Wi-Fi");
         return;
     }
@@ -1354,7 +1441,7 @@ static void sw_cb(lv_event_t *e) {
     g_intent_epoch++;                            /* an explicit choice: ends any radio reconciliation hold */
     if (on) {
         cfg_set_int("wifi_on", 1);               /* persist intent -> keepalive keeps it up */
-        system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+        radio_up();
         g_wifi_last_start = lv_tick_get();       /* let the keepalive back off (no duplicate launch) */
         g_sanitize_pending = 1;                  /* sanitize this instance once it's up */
         list_msg("Please wait...");
@@ -1376,7 +1463,7 @@ static void sw_cb(lv_event_t *e) {
             lv_timer_del(g_conn_timer);
             g_conn_timer = NULL;
         }
-        system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+        radio_down();
         list_msg("Switch it on to see networks");
         hdr_set(WS_OFF, "Wi-Fi is off", "", 0);
     }
@@ -1390,7 +1477,7 @@ int wifi_toggle(void) {
     g_live_cached = -1;                      /* the tile reads the radio afresh after a flip */
     cfg_set_int("wifi_on", on);
     if (on) {
-        system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+        radio_up();
         g_wifi_last_start = lv_tick_get();   /* let the keepalive back off (no duplicate launch) */
         g_sanitize_pending = 1;              /* sanitize this instance once it's up */
     } else {
@@ -1406,7 +1493,7 @@ int wifi_toggle(void) {
             lv_timer_del(g_conn_timer);
             g_conn_timer = NULL;
         }
-        system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+        radio_down();
     }
     if (g_hring) {
         if (on) hdr_set(WS_TURNING, "Turning on...", "", 0);
@@ -1552,10 +1639,10 @@ void wifi_create(lv_obj_t *root) {
         lv_obj_set_size(g_sw, 42, 22);
         lv_obj_align(g_sw, LV_ALIGN_TOP_MID, 88, cy - 11);
         lv_obj_set_ext_click_area(g_sw, 14);
-        lv_obj_set_style_bg_color(g_sw, TC(SURFACE_RAISED), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(BORDER_STRONG) : TC(SURFACE_RAISED), LV_PART_MAIN);
         lv_obj_set_style_bg_color(g_sw, b2_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-        lv_obj_set_style_bg_color(g_sw, TC(TEXT_DISABLED), LV_PART_KNOB);
-        lv_obj_set_style_bg_color(g_sw, TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), LV_PART_KNOB);
+        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(ON_ACCENT) : own_theme() ? TC(SWITCH_KNOB) : TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
         kit_keep(g_sw);
         lv_obj_set_style_text_font(g_hsub, TF(UI_16), 0);
         lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 102);
@@ -1590,6 +1677,7 @@ void wifi_create(lv_obj_t *root) {
 
 /* called from settings when the Wi-Fi row is tapped */
 void wifi_open(void) {
+    screen_need(SCR_WIFI);
     if (g_sw) lv_obj_set_style_bg_color(g_sw, g_b2 ? b2_accent() : ui_current_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);   /* follow an accent change */
     if (g_sw) {
         if (wifi_radio_on()) lv_obj_add_state(g_sw, LV_STATE_CHECKED);

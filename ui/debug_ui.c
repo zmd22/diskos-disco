@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme_kit.h"
 #include "theme.h"
@@ -9,6 +10,7 @@ LV_FONT_DECLARE(font_zune_regular_19)
 LV_FONT_DECLARE(font_zune_semibold_22)
 #include "config.h"
 #include "command_spawn.h"
+#include "discfw.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -170,9 +172,22 @@ static void refresh(void) {
 
 /* Workers never touch LVGL or UI-owned state. The release/acquire flag publishes
  * one completed result; a second operation cannot overlap the current one. */
+static void discfw_debug(void) {                          /* discfw runs SSH itself, for keys only until there is a password */
+    if (!g_job.enable) {
+        unlink(PWFILE);
+        g_job.pw[0] = 0;
+        g_job.on = discfw_send("reset net.ssh_password") != 0;
+    } else if (rnd_alnum(g_job.pw, 10) || !pw_store(g_job.pw) ||
+               discfw_send("set net.ssh_password %s", g_job.pw) || discfw_send("set net.ssh 1")) {
+        g_job.pw[0] = 0;
+        unlink(PWFILE);
+        snprintf(g_job.error, sizeof g_job.error, "Could not start SSH. Try again.");
+    } else g_job.on = 1;
+}
 static void *debug_worker(void *unused) {
     (void)unused;
-    if (g_job.enable) {
+    if (ON_DISCFW) discfw_debug();
+    else if (g_job.enable) {
         char salt[16], setting[24];
         if (rnd_alnum(g_job.pw, 10) || rnd_alnum(salt, 8)) {
             snprintf(g_job.error, sizeof g_job.error, "No secure random available - NOT enabled.");
@@ -256,10 +271,11 @@ static void btn_cb(lv_event_t *e) {
 /* On open, reflect the real state (dropbear running?) + reload the persisted password, so a restart
  * or a re-open never offers "Enable" while SSH is live (which would rotate the password needlessly). */
 void debug_open(void) {
+    screen_need(SCR_DEBUG);
     /* ON if dropbear is up OR the overlay is still mounted (a partial/stuck state must not read as OFF,
      * so the user can Disable again to fully tear it down). */
     if (!g_busy) {
-        g_on = ssh_running() || overlay_mounted();
+        g_on = ON_DISCFW ? access(PWFILE, F_OK) == 0 : ssh_running() || overlay_mounted();
         if (g_on) pw_load();
         else g_pwtext[0] = 0;
         refresh();

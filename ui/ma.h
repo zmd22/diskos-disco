@@ -11,6 +11,7 @@ void ma_edit_server(void);
 void ma_edit_name(void);
 void ma_settings_load(void);
 void ma_unpaired_changed(void);     /* Settings: Allow Unpaired switched */
+void ma_pair_code(void);
 void ma_show_token(void);            /* Settings: the Pairing PSK token as a QR code */
 void ma_forget_servers(void);        /* Settings: drop every pairing (asks first) */
 int  ma_pairing_shown(void);         /* a pairing code is on screen: keep it lit */
@@ -18,6 +19,7 @@ void ma_restart(void);               /* new settings: restart the helper if it r
 void ma_delay_changed(void);         /* Sync Delay moved: restart once it settles */
 void ma_mode_leaving(void);          /* another working mode was picked */
 int  ma_controls(void);              /* Music's buttons go to Music Assistant */
+void ma_yield(void);                 /* discfw: a local song is about to play; returns once the output is free */
 void ma_send(const char *cmd);       /* toggle | play | pause | next | previous | seek <ms> */
 int  ma_seek(long ms);
 void ma_boot(void);                  /* start it again after boot if it was on */

@@ -18,9 +18,13 @@
 #include "anim.h"
 #include "config.h"
 #include "disco.h"
+#include "fb_pan.h"
 #include "main.h"
+#include "musicdb.h"
 #include "screenmgr.h"
 #include "search.h"
+#include <stdio.h>
+#include <stdint.h>
 #include <unistd.h>
 
 #define SCR_W 360
@@ -31,8 +35,8 @@ static int s_current = SCR_HOME;
 static int s_popping;
 static int s_stack[16];
 static int s_sp = 0;
-#define PUSH_MS (th_simple()?180:th_null()?200:th_zune()?230:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
-#define POP_MS (th_simple()?140:th_null()?180:th_zune()?190:240) //   /* exit faster than entrance - a premium-motion reflex */
+#define PUSH_MS (th_simple()?180:th_null()?200:th_zune()?200:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
+#define POP_MS (th_simple()?140:th_null()?180:th_zune()?160:240) //   /* exit faster than entrance - a premium-motion reflex */
 static int s_anim = 1;   /* slide transitions; disabled by /usr/data/anim_off */
 static int s_skip;       /* the next change shows at once: the caller animates it itself (Disco immersive) */
 
@@ -208,6 +212,7 @@ static void transition_core(int from, int to, int dir)
                                                     * (Settings) elsewhere, without needing a restart */
 
     kit_pass(nw);   /* the active theme styles anything new on the incoming screen (no-op for Default) */
+    if (th_zune()) zune_status_entering(to);
     if (th_zune() && (to == SCR_STATS || to == SCR_LASTFM || to == SCR_APPS || to == SCR_ROULETTE || to == SCR_APPLAND || to == SCR_APPSHELF
                      || to == SCR_SPHERE || to == SCR_ROULETTE_SPIN || to == SCR_MA || to == SCR_TUNE || to == SCR_APPPICK || to == SCR_SCCONFIG
                      || to == SCR_QSCONFIG || to == SCR_DEBUG || to == SCR_CHAPTERS)) {
@@ -261,6 +266,14 @@ static void transition_core(int from, int to, int dir)
         return;
     }
 
+    if (th_simple() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, 0, dir > 0 ? 130 : 100)) {
+        show_raw(to);                               /* the same slide, moved as finished pictures (fb_pan.c) */
+        return;
+    }
+    if (!th_simple() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, th_zune() ? -1 : 0, dir > 0 ? PUSH_MS : POP_MS)) {
+        show_raw(to);                               /* likewise, each at its own pace; Zune never dims the covered screen */
+        return;
+    }
     /* ---- UNIFIED push/pop - one motion language for the whole UI ----------------------------
      * The top screen SLIDES horizontally over a STATIC screen beneath (a blit - the only smooth
      * motion on this GPU-less renderer; scale/zoom resamples and stutters). Leading-edge hairline
@@ -314,6 +327,7 @@ void screen_show(int which)
         screen_home();
         return;
     }   /* Disco/Null: ordinary playback routes to Music; only explicit Immersive enters the shared NP root. */
+    screen_need(which);
     int from = s_current;
     if (which == SCR_HOME) s_sp = 0;   /* Home is the root: reaching it any way (swipe up, the QS cover, the Shade) drops the
                                         * history, as screen_home() does - Back on Home must not reopen what was left */
@@ -423,11 +437,97 @@ void screen_section(int which, int dir)
         screen_home();
         return;
     }
+    screen_need(which);
     int from = s_current;
     s_sp = 0;
     s_stack[s_sp++] = SCR_HOME;
     s_current = which;
     transition(from, which, dir < 0 ? -1 : +1);
+}
+
+/* ---- Built at startup: Home, Library and Now Playing. Every other screen is built once the boot animation is over, a
+ * module at a time between frames, or at once when something opens it first (screen_need). Its root exists from the
+ * start, so the backdrops and the order of the screens don't depend on when that happens.
+ * What is pushed to a screen from outside (battery, cover, clock...) is dropped while it isn't built;
+ * ui_screen_built() (main.c) hands it the current state right after. ---- */
+#define BUILD_GAP_MS 40
+typedef struct {
+    int scr;
+    void (*create)(lv_obj_t *root);
+    int more;          /* 1 = built together with the next entry: one module, whose screens use each other's parts */
+} later_t;
+static const later_t LATER[] = {          /* what is reached first comes first */
+    { SCR_QUICK, quicksettings_create, 1 }, { SCR_QSCONFIG, qsconfig_create, 0 },
+    { SCR_SETTINGS, settings_create, 1 }, { SCR_SETTING_DETAIL, setting_detail_create, 1 }, { SCR_SETLIST, setlist_create, 0 },
+    { SCR_NPMENU, npmenu_create, 1 }, { SCR_NPHUB, nphub_create, 1 }, { SCR_PLPICK, plpick_create, 1 }, { SCR_TUNE, tune_create, 0 },
+    { SCR_SEARCH, search_create, 0 },
+    { SCR_SAVER, saver_create, 0 },
+    { SCR_QUEUE, queue_create, 0 },
+    { SCR_UPNEXT, upnext_create, 0 },
+    { SCR_SONGINFO, songinfo_create, 0 },
+    { SCR_LYRICS, lyrics_create, 0 },
+    { SCR_APPSHELF, appshelf_create, 1 }, { SCR_APPPICK, appshelf_pick_create, 0 },
+    { SCR_APPS, apps_create, 1 }, { SCR_SCCONFIG, shortcuts_config_create, 0 },
+    { SCR_APPLAND, applanding_create, 1 }, { SCR_ROULETTE, roulette_create, 0 },
+    { SCR_ROULETTE_SPIN, roulette_spin_create, 0 },
+    { SCR_WORKMODE, modes_create, 1 }, { SCR_MODEINFO, modeinfo_create, 0 },
+    { SCR_BT, bt_create, 1 }, { SCR_BT_INFO, bt_info_create, 0 },
+    { SCR_WIFI, wifi_create, 1 }, { SCR_WIFI_INFO, wifi_info_create, 0 },
+    { SCR_ALBUMWALL, albumwall_create, 0 },
+    { SCR_PLVIEW, plview_create, 0 },
+    { SCR_FOLDER, folderbrowser_create, 0 },
+    { SCR_EQ, eqpreset_create, 0 },
+    { SCR_EQ_EDITOR, eqcustom_create, 0 },
+    { SCR_WEATHER, weather_app_create, 0 },
+    { SCR_BOOKS, books_create, 1 }, { SCR_CHAPTERS, chapters_create, 0 },
+    { SCR_USAGE, usage_create, 0 },
+    { SCR_STATS, stats_create, 0 },
+    { SCR_MA, ma_create, 0 },
+    { SCR_SPHERE, sphere_ui_create, 0 },
+    { SCR_SHELF, discshelf_create, 0 },
+    { SCR_RUNNER, runner_create, 0 },
+    { SCR_COLORPICK, colorpick_create, 0 },
+    { SCR_DATETIME, datetime_create, 0 },
+    { SCR_LASTFM, lastfm_create, 0 },
+    { SCR_DEBUG, debug_create, 0 },
+};
+#define N_LATER (int)(sizeof LATER / sizeof *LATER)
+static uint8_t s_built[SCR_COUNT];           /* also 1 while its create function runs: it may use its own setters */
+static int later_index(int which) {
+    for (int i = 0; i < N_LATER; i++) if (LATER[i].scr == which) return i;
+    return -1;
+}
+int screen_built(int which) {
+    return which >= 0 && which < SCR_COUNT && (s_built[which] || later_index(which) < 0);
+}
+void screen_need(int which) {
+    if (screen_built(which) || which < 0 || which >= SCR_COUNT) return;
+    int a = later_index(which), b;
+    while (a > 0 && LATER[a - 1].more) a--;
+    for (b = a; LATER[b].more; b++) {}
+    if (!s_roots[which]) return;             /* before screens_init */
+    uint32_t t0 = lv_tick_get();
+    for (int i = a; i <= b; i++) s_built[LATER[i].scr] = 1;
+    for (int i = a; i <= b; i++) LATER[i].create(s_roots[LATER[i].scr]);
+    for (int i = a; i <= b; i++) ui_screen_built(LATER[i].scr);
+    uint32_t ms = lv_tick_elaps(t0);
+    if (ms >= 100) fprintf(stderr, "screens: building screen %d took %u ms\n", which, (unsigned)ms);
+}
+/* One module per call. It waits for the end of the boot animation and never works under a finger. */
+static void build_tick(lv_timer_t *t) {
+    static int next;
+    static uint32_t since;
+    if (splash_active()) return;
+    for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in))
+        if (lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) return;
+    if (!since) since = lv_tick_get() | 1;
+    while (next < N_LATER && s_built[LATER[next].scr]) next++;
+    if (next < N_LATER) {
+        screen_need(LATER[next].scr);
+        return;
+    }
+    fprintf(stderr, "screens: the others were built within %u ms after the boot animation\n", (unsigned)lv_tick_elaps(since));
+    lv_timer_delete(t);
 }
 
 void screens_init(void)
@@ -513,59 +613,19 @@ void screens_init(void)
     lv_obj_clear_flag(s_scrim, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
 
+    mdb_load_start();                                /* the song list is read alongside */
     home_create(s_roots[SCR_HOME]);
-    weather_app_create(s_roots[SCR_WEATHER]);
-    lyrics_create(s_roots[SCR_LYRICS]);
+    boot_step("home");
     library_create(s_roots[SCR_LIBRARY]);
+    boot_step("library");
     ui_create(s_roots[SCR_NOWPLAYING]);
-    settings_create(s_roots[SCR_SETTINGS]);
-    setting_detail_create(s_roots[SCR_SETTING_DETAIL]);
-    setlist_create(s_roots[SCR_SETLIST]);
-    qsconfig_create(s_roots[SCR_QSCONFIG]);
-    albumwall_create(s_roots[SCR_ALBUMWALL]);
-    usage_create(s_roots[SCR_USAGE]);
-    queue_create(s_roots[SCR_QUEUE]);
-    shortcuts_config_create(s_roots[SCR_SCCONFIG]);
-    modeinfo_create(s_roots[SCR_MODEINFO]);
-    ma_create(s_roots[SCR_MA]);
-    roulette_create(s_roots[SCR_ROULETTE]);
-    roulette_spin_create(s_roots[SCR_ROULETTE_SPIN]);
-    applanding_create(s_roots[SCR_APPLAND]);
-    stats_create(s_roots[SCR_STATS]);
-    appshelf_create(s_roots[SCR_APPSHELF]);
-    appshelf_pick_create(s_roots[SCR_APPPICK]);
-    sphere_ui_create(s_roots[SCR_SPHERE]);
-    discshelf_create(s_roots[SCR_SHELF]);
-    runner_create(s_roots[SCR_RUNNER]);
-    search_create(s_roots[SCR_SEARCH]);
-    saver_create(s_roots[SCR_SAVER]);
-    quicksettings_create(s_roots[SCR_QUICK]);
-    songinfo_create(s_roots[SCR_SONGINFO]);
-    npmenu_create(s_roots[SCR_NPMENU]);
-    tune_create(s_roots[SCR_TUNE]);
-    eqpreset_create(s_roots[SCR_EQ]);
-    eqcustom_create(s_roots[SCR_EQ_EDITOR]);
-    colorpick_create(s_roots[SCR_COLORPICK]);
-    modes_create(s_roots[SCR_WORKMODE]);
-    debug_create(s_roots[SCR_DEBUG]);
-    folderbrowser_create(s_roots[SCR_FOLDER]);
-    books_create(s_roots[SCR_BOOKS]);
-    chapters_create(s_roots[SCR_CHAPTERS]);
-    upnext_create(s_roots[SCR_UPNEXT]);
-    datetime_create(s_roots[SCR_DATETIME]);
-    apps_create(s_roots[SCR_APPS]);
-    nphub_create(s_roots[SCR_NPHUB]);
-    plpick_create(s_roots[SCR_PLPICK]);
-    plview_create(s_roots[SCR_PLVIEW]);
-    wifi_create(s_roots[SCR_WIFI]);
-    wifi_info_create(s_roots[SCR_WIFI_INFO]);
-    bt_create(s_roots[SCR_BT]);
-    bt_info_create(s_roots[SCR_BT_INFO]);
-    lastfm_create(s_roots[SCR_LASTFM]);
+    boot_step("now playing");
+    fbpan_glide_enable(1);
     if (th_null()) null_init(parent);
     if (th_disco_family()) disco_init(parent);   /* the cover backdrops, the sheen and the menu picker */
 
     screen_show(SCR_HOME);
+    lv_timer_create(build_tick, BUILD_GAP_MS, NULL);
 }
 
 void screen_set_anim(int on) {

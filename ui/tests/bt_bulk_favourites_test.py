@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory(prefix='disco-bt-fav-') as tmp:
     root=Path(tmp)
     for name,source in [('guard',g),('favourites',f)]:
         path=root/(name+'.c');path.write_text(source)
-        command=['cc','-O0','-std=gnu11','-Wall','-Wextra','-Wno-unused-function','-DBASELINE='+str(int(baseline)),'-I'+str(ui),str(path)]
+        command=['cc','-DON_DISCFW=0','-O0','-std=gnu11','-Wall','-Wextra','-Wno-unused-function','-DBASELINE='+str(int(baseline)),'-I'+str(ui),str(path)]
         if name=='favourites':command += [str(ui/'sqlite3.c'),'-pthread','-ldl','-lm']
         binary=root/name
         subprocess.run(command+['-o',str(binary)],check=True)
@@ -200,7 +200,7 @@ int main(void){
 import subprocess as sp2, tempfile as tf2, pathlib as pl2
 with tf2.TemporaryDirectory() as d2:
     src2=pl2.Path(d2)/'hold.c'; src2.write_text(h)
-    r=sp2.run(['cc','-std=gnu11','-Wall','-Werror=implicit-function-declaration','-I',str(ui),str(src2),'-o',str(pl2.Path(d2)/'hold')],capture_output=True,text=True)
+    r=sp2.run(['cc','-DON_DISCFW=0','-std=gnu11','-Wall','-Werror=implicit-function-declaration','-I',str(ui),str(src2),'-o',str(pl2.Path(d2)/'hold')],capture_output=True,text=True)
     assert r.returncode==0, r.stderr[-3000:]
     r=sp2.run([str(pl2.Path(d2)/'hold')],capture_output=True,text=True)
     print(r.stdout.strip()); assert r.returncode==0, r.stderr[-2000:]

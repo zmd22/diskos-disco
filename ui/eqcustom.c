@@ -627,7 +627,6 @@ static void redraw(void) {
     refresh_labels();
 }
 static void draw_tmr_cb(lv_timer_t *t) {
-    (void)t;
     load_poll();
     if (g_save_busy && atomic_load_explicit(&g_save_done, memory_order_acquire)) {
         g_save_busy = 0;
@@ -664,6 +663,8 @@ static void draw_tmr_cb(lv_timer_t *t) {
         g_dirty_draw = 0;
         redraw();
     }
+    /* hidden, with nothing left to finish: the screen is built after every start, so don't wake 20 times a second for it */
+    lv_timer_set_period(t, screen_current() == SCR_EQ_EDITOR || g_save_busy || profile_ticket ? 50 : 2000);
 }   /* drags repaint at most ~20x/s; verification stays on workers */
 
 /* ------------------------------------------------------------------ edits */
@@ -1226,6 +1227,7 @@ void eqcustom_create(lv_obj_t *root) {
 }
 /* shown: follow whatever preset is active now (Settings or the stock player may have changed it) */
 void eqcustom_refresh(void) {
+    if (g_draw_tmr) lv_timer_set_period(g_draw_tmr, 50);
     if (fw_os_ver() == 257) eq_rate_request();
     pad_close();
     load(simple_cfg_get_int("eq_preset", 0));

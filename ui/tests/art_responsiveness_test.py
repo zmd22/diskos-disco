@@ -49,7 +49,20 @@ int main(int argc,char **argv){
  art_pixels_tint(bg,tint,0x123456,1);
  assert(tint[2]==(uint8_t)((bg[2]*84+0x12*172)>>8));
  local=0;assert(artcache_get_sharp(argv[2],out)<0);local=1;
- snprintf(cache,sizeof cache,ART_SD_ROOT "/.diskos/artcache/%s/p7.bgra",fp);
+ snprintf(cache,sizeof cache,ART_SD_ROOT "/.diskos/artcache/%.2s/%s/p7.bgra",fp,fp);
+ /* a folder of an older version, right in the root: found, moved, and used from its new place */
+ char flat[1024],sharded[1024];
+ snprintf(flat,sizeof flat,ART_SD_ROOT "/.diskos/artcache/%s",fp);
+ snprintf(sharded,sizeof sharded,ART_SD_ROOT "/.diskos/artcache/%.2s/%s",fp,fp);
+ FILE *t2=fopen(argv[2],"ab");fputc(2,t2);fclose(t2);char fp2[24];assert(artcache_key(argv[2],fp2,sizeof fp2)==0&&strcmp(fp,fp2));
+ char flat2[1024],shard2[1024];
+ snprintf(flat2,sizeof flat2,ART_SD_ROOT "/.diskos/artcache/%s",fp2);
+ snprintf(shard2,sizeof shard2,ART_SD_ROOT "/.diskos/artcache/%.2s/%s",fp2,fp2);
+ assert(rename(sharded,flat2)==0);
+ writer=0;assert(artcache_get_sharp(argv[2],out)==0&&access(flat2,F_OK)==0);
+ writer=1;assert(artcache_get_sharp(argv[2],out)==0&&access(flat2,F_OK)!=0&&access(shard2,F_OK)==0);
+ assert(artcache_get_sharp(argv[2],out)==0);
+ snprintf(cache,sizeof cache,"%s/p7.bgra",shard2);snprintf(fp,sizeof fp,"%s",fp2);
  assert(truncate(cache,12)==0);assert(artcache_get_sharp(argv[2],out)<0);
  assert(truncate(argv[4],54)==0);assert(art_pixels_bmp(argv[4],148,bg)<0);
  assert(truncate(out,12)==0);assert(art_pixels_sharp(out,rgb)<0);

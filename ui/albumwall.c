@@ -647,6 +647,7 @@ static void aw_seed_cb(lv_timer_t *t) {
     }
 }
 void albumwall_prewarm_seed(void) {                          /* MAIN thread: (re)start the incremental enqueue walk */
+    if (splash_active() || mdb_load_busy()) return;        /* library.c calls again when the songs are there */
     int want = mdb_album_count();
     if (want < 1) return;
     aw_seed_free();

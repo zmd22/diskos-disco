@@ -81,7 +81,7 @@ int main(int argc, char **argv){
         c = cls.root / "test.c"
         c.write_text(harness)
         cls.exe = cls.root / "test"
-        subprocess.run([os.environ.get("CC", "cc"), "-Wall", "-Wextra", "-Werror",
+        subprocess.run([os.environ.get("CC", "cc"), '-DON_DISCFW=0',"-Wall", "-Wextra", "-Werror",
                         "-fsanitize=address,undefined", "-g", str(c), "-o", str(cls.exe)], check=True)
 
     @classmethod

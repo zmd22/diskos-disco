@@ -1,4 +1,7 @@
-# Install diskOS Disco!
+# Install diskOS Disco! 4
+
+> **This is about Disco 4,** which keeps working but is no longer supported. Disco 5 is a one-time flash over USB:
+> [Install Disco 5](https://github.com/zmd22/diskos-disco/blob/main/docs/INSTALL.md)
 
 Disco is a hobby project, provided as-is with no warranty. Back up your music and keep the stock backup the installer
 makes. Not affiliated with FiiO or Snowsky.

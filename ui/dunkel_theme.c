@@ -4,6 +4,7 @@
  * outlines, no shading. It is a Squash-family theme (th_simple() is true), so every screen keeps Squash's layout
  * and Disco's actions; this kit only changes how the pieces are drawn. Its Music screen, menus and Next up are
  * dunkel_sheets.c and disco_home.c. */
+#include "own_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
@@ -164,7 +165,7 @@ static void dunkel_back(lv_event_t *e) {
 }
 /* the header: a white chevron and the title in bold, both from the left of the top arc */
 static lv_obj_t *dunkel_header(lv_obj_t *r, const char *t, lv_event_cb_t cb) {
-    const char *shown = !strcmp(t, "Disco Options") ? "Dunkel" : !strcmp(t, "Disco Colours") ? "Colours"
+    const char *shown = !strcmp(t, "Disco Options") ? th_blink() ? "Blink" : th_tide() ? "Tide" : "Dunkel" : !strcmp(t, "Disco Colours") ? "Colours"
                       : !strcmp(t, "Disco Layout") ? "Layout" : t;
     lv_obj_t *b = lv_obj_create(r);
     lv_obj_remove_style_all(b);
@@ -181,7 +182,7 @@ static lv_obj_t *dunkel_header(lv_obj_t *r, const char *t, lv_event_cb_t cb) {
     lv_obj_center(ic);
     simple_keep_label(ic);
     ui_on(b, cb ? cb : dunkel_back, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
-    const lv_font_t *f = &font_dunkel_bold_24;
+    const lv_font_t *f = own_theme() ? TF(HEADER) : &font_dunkel_bold_24;
     lv_point_t size;
     lv_text_get_size(&size, shown, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if (size.x > 180) f = TF(UI_22);

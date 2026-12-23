@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "crashlog.h"
+#include "memlocked.h"
 #include "version.h"
 #include <errno.h>
 #include <pthread.h>
@@ -223,6 +224,15 @@ static void mem_read(long *avail, long *total, long *rss) {
         fclose(f);
     }
     if (*avail <= 0 && freek >= 0) *avail = freek + cached + buffers;   /* older kernels have no MemAvailable */
+    long locked = (long)mem_locked_kb();
+    static int noted;
+    if (locked && !noted) {
+        noted = 1;
+        int fd = open("/tmp/disco.memlocked", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);   /* once per boot, not per start of Disco */
+        if (fd >= 0) close(fd);
+        if (fd >= 0) crashlog_note("the kernel holds back %ld KB of memory until the next restart", locked);
+    }
+    if (locked) *avail = *avail > locked ? *avail - locked : 1;
     f = fopen("/proc/self/statm", "r");
     if (f) {
         long size, res;
@@ -230,15 +240,20 @@ static void mem_read(long *avail, long *total, long *rss) {
         fclose(f);
     }
 }
+static long g_last;                                         /* the pass before, 0 = don't measure the gap */
+void crashlog_idle(void) {
+    g_tick_ms = 0;
+    g_last = 0;
+}
 void crashlog_tick(void) {
-    static long last, last_freeze_note = -60000, last_mem_check, last_mem_note = -60000;
+    static long last_freeze_note = -60000, last_mem_check, last_mem_note = -60000;
     long now = mono_ms();
     g_tick_ms = now;                                        /* for the stall reporter */
-    if (last && now - last > FREEZE_MS && now - last_freeze_note > 60000) {
-        crashlog_note("main loop stalled %ld ms", now - last);
+    if (g_last && now - g_last > FREEZE_MS && now - last_freeze_note > 60000) {
+        crashlog_note("main loop stalled %ld ms", now - g_last);
         last_freeze_note = now;
     }
-    last = now;
+    g_last = now;
     if (now - last_mem_check >= 5000) {
         last_mem_check = now;
         long avail = 0, total = 0, rss = 0;

@@ -4,7 +4,7 @@ Modern, efficient design. Your music first, everything else one swipe away.
 
 ![Dunkel Now Playing](../site/screens/dunkel-music.webp)
 
-Dunkel is the default theme from 4.0 on a fresh install. If you're updating, your theme stays as it was; pick Dunkel
+Dunkel is the default theme. If you had another one before an update, it stays; pick Dunkel
 in **Settings › Display › Theme**.
 
 ## The look
@@ -40,13 +40,15 @@ move up into the space between.
 
 Menus open as sheets from the bottom of the screen. Swipe one down, or tap above it, to close it.
 
-- **The main menu** (swipe up) is a scrolling list with big rows: Now playing, Music, Queue, Search, Equalizer and
+- **The main menu** (swipe up) is a scrolling list with big rows: Now Playing, Library, Queue, Search, Equalizer, Apps and
   the rest, with the time, battery and weather on top.
 - **Next up** (swipe in from the right) shows what plays next, with In order, Shuffle and Repeat.
 - **The track menu** (tap the title) has the song and a heart for Favourite at the top, then Add to playlist, Go to
   album, Go to artist, Lyrics and Song info. **Shuffle** and **Repeat** sit either side of the list.
-- **Hold a song, album or artist** in the library for its menu: Play, Shuffle, Queue, Playlist, Mood and Tags, as a
+- **Hold a song, album or artist** in the library for its menu: Play, Shuffle, Play next, Queue, Playlist, Mood and Tags, as a
   grid of icons that stays clear of the round edge.
+
+**Volume** is a small see-through pill floating over the cover. Drag it; tap beside it to close.
 
 The album icon is a record and the artist icon a microphone, the same in every menu.
 

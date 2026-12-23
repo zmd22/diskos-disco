@@ -38,6 +38,27 @@ static const uint32_t colors[2][6] = {
 };
 static int style, border_color;
 #define palette (colors[style])
+/* The start and result pages wear the theme's colours, which Disco writes to /tmp/diskos-app-env before an app starts
+ * (docs/APPS.md); without that file, the game's own. The playing field keeps its two styles, NeoN and Pop!. */
+static struct {
+    uint32_t canvas, surface, text, text_secondary, accent, on_accent;
+} look = { 0x0b1020, 0x27313f, WHITE, MUTED, 0x23ffd7, BG };
+static void load_look(void) {
+    FILE *f = fopen("/tmp/diskos-app-env", "r");
+    if (!f) return;
+    static const struct {
+        const char *key;
+        uint32_t *to;
+    } K[] = { { "canvas", &look.canvas }, { "surface", &look.surface }, { "text", &look.text }, { "text_secondary", &look.text_secondary },
+              { "accent", &look.accent }, { "on_accent", &look.on_accent } };
+    char line[96], key[32];
+    unsigned v;
+    if (fgets(line, sizeof line, f) && !strncmp(line, "diskos-app-env-v1", 17)) while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%31[a-z_]=%6x", key, &v) != 2) continue;
+        for (size_t i = 0; i < sizeof K / sizeof K[0]; i++) if (!strcmp(K[i].key, key)) *K[i].to = v & 0xFFFFFF;
+    }
+    fclose(f);
+}
 static double toast_until;
 static double seconds(void);
 static Game game;
@@ -147,8 +168,8 @@ static void pill(int cx, int cy, int width, int height, uint32_t c) {
     circle(right-r, cy, r, c, 255, 0, 0);
 }
 static void button(int y, const char *label, int primary) {
-    pill(180, y, 208, 46, primary ? palette[0] : 0x27313f);
-    text(y-15, label, 18, primary ? BG : WHITE);
+    pill(180, y, 208, 46, primary ? look.accent : look.surface);
+    text(y-15, label, 18, primary ? look.on_accent : look.text);
 }
 static uint32_t now_seed(void) {
     struct timespec t;
@@ -357,21 +378,21 @@ static void draw_arena(void) {
     circle(180, 180, 175.5f, c, 35, 0, 1);
 }
 static void render(void) {
-    for (int i = 0; i < W*H; i++) frame[i] = mode ? background() : 0x0b1020;
+    for (int i = 0; i < W*H; i++) frame[i] = mode == 1 ? background() : look.canvas;
     char buf[80];
     if (mode == 0) {
-        circle(180, 66, 28, colors[0][0], 30, 0, 0);
-        circle(161, 65, 24, colors[0][0], 180, 0, 1);
+        circle(180, 66, 28, look.accent, 30, 0, 0);
+        circle(161, 65, 24, look.accent, 180, 0, 1);
         circle(193, 54, 19, colors[0][1], 210, 0, 1);
         circle(190, 82, 15, colors[1][2], 100, 0, 0);
-        text(113, "Boomshine", 30, WHITE);
-        text(151, "One tap. A chain reaction.", 18, 0xc9d1df);
+        text(113, "Boomshine", 30, look.text);
+        text(151, "One tap. A chain reaction.", 18, look.text_secondary);
         pill(180, 210, 234, 54, colors[0][0]);
         pill(180, 210, 230, 50, 0x071f25);
         text(190, "NeoN", 30, colors[0][0]);
         pill(180, 273, 234, 54, colors[1][2]);
         text(253, "Pop!", 30, 0x252743);
-        text(311, "Exit", 22, WHITE);
+        text(311, "Exit", 22, look.text);
     } else if (mode == 1) {
         draw_arena();
         snprintf(buf, sizeof buf, "%d / %d", game.caught, game.target);
@@ -388,17 +409,17 @@ static void render(void) {
         }
     } else {
         int complete = game.won && game.level == LEVELS-1;
-        circle(180, 180, 178, palette[border_color], 120, 0, 1);
+        circle(180, 180, 178, look.accent, 120, 0, 1);
         snprintf(buf, sizeof buf, "LEVEL %d", game.level+1);
-        text(54, buf, 14, MUTED);
-        text(87, complete ? "Beautiful!" : game.won ? "Chain complete" : "Almost...", 30, WHITE);
+        text(54, buf, 14, look.text_secondary);
+        text(87, complete ? "Beautiful!" : game.won ? "Chain complete" : "Almost...", 30, look.text);
         snprintf(buf, sizeof buf, "%d / %d", game.caught, game.target);
-        text(139, buf, 40, palette[0]);
-        text(192, game.won ? "Target reached" : "Give it another try", 18, MUTED);
+        text(139, buf, 40, look.accent);
+        text(192, game.won ? "Target reached" : "Give it another try", 18, look.text_secondary);
         button(251, complete ? "Play again" : game.won ? "Next level" : "Retry level", 1);
         snprintf(buf, sizeof buf, "SCORE %d  /  BEST %d", score, best);
-        text(282, save_error ? "Score could not be saved" : buf, 14, MUTED);
-        text(314, "Home", 18, WHITE);
+        text(282, save_error ? "Score could not be saved" : buf, 14, look.text_secondary);
+        text(314, "Home", 18, look.text);
     }
 }
 static int in_button(int x, int y, int cy) {
@@ -744,6 +765,7 @@ static double seconds(void) {
     return t.tv_sec+t.tv_nsec/1e9;
 }
 int main(int argc, char **argv) {
+    load_look();
     if (argc == 4 && !strcmp(argv[1], "--render")) {
         if (!strcmp(argv[2], "home")) {
             best = 2450;

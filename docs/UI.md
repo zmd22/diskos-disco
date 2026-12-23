@@ -1,7 +1,7 @@
 # UI source and build
 
 `mq_ui` is the native LVGL 9.2.2 interface. It drives the stock `mq_player` over POSIX message queues and doesn't
-replace the audio engine. Target: 360×360 framebuffer, Ingenic X2000, static little-endian MIPS32r2/o32, FP64,
+replace the audio engine. Built with `DISCFW=1` it talks to MPD and discfw's `discsys` instead ([How Disco 5 is built](DISCFW.md)). Target: 360×360 framebuffer, Ingenic X2000, static little-endian MIPS32r2/o32, FP64,
 NaN2008.
 
 Use the vendored LVGL and the pinned toolchain recipe in `ui/toolchain/mcm-config.mak`, not a generic mipsel

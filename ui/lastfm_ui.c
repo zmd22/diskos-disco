@@ -11,6 +11,7 @@
  *                    and the pending (offline) scrobble count.
  * A 500ms timer rebuilds the body only when the state signature changes, and stops the
  * setup web server whenever we leave the screen. Round-screen-aware header (clear corners). */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme_kit.h"
 #include "theme.h"
@@ -205,6 +206,7 @@ void lastfm_create(lv_obj_t *root) {
     if (!g_refresh) g_refresh = lv_timer_create(refresh_cb, 500, NULL);
 }
 void lastfm_open(void) {
+    screen_need(SCR_LASTFM);
     screen_show(SCR_LASTFM);
     g_sig = -12345;
     rebuild();

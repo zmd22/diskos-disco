@@ -9,8 +9,10 @@
  * (a song: its own spot, else its album's, else its artist's). Back goes up one page, then leaves.
  * Placements live in /usr/data/songsphere.db; the add-on's file is taken over the first time. Settings > Playback >
  * SongSphere turns the whole thing off (the menu actions, the mood pill, the app in Apps). */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
+#include "theme_kit.h"
 #include "config.h"
 #include "musicdb.h"
 #include "songsphere/sphere.h"
@@ -159,6 +161,7 @@ static lv_obj_t *button(lv_obj_t *p, const char *label, int cx, int y, int w, in
     lv_obj_set_style_text_font(l, h >= 44 ? &B18 : (h >= 34 ? &B16 : &F14), 0);
     lv_obj_set_style_text_color(l, primary ? theme_on_color(ACC()) : TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
+    if (primary) kit_bare(b);   /* filled in every theme: a flat or tinted button is unreadable over the sphere */
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
     return b;
 }
@@ -641,16 +644,8 @@ static int ready(void) {
     }
     return 1;
 }
-void sphere_ui_landing(void) {
-    if (!sphere_ui_enabled()) {
-        ui_toast("SongSphere is off: Settings > Playback");
-        return;
-    }
-    /* Browsing this page does not initialize fonts, open a DB or build a sphere. */
-    applanding_icon(NULL);
-    applanding_show("SongSphere", "Find your mood.", "Place songs. Play a feeling.", "Open SongSphere", APP_BUILTIN_SPHERE);
-}
 void sphere_ui_open(void) {
+    screen_need(SCR_SPHERE);
     if (!sphere_ui_enabled()) {
         ui_toast("SongSphere is off: Settings > Playback");
         return;
@@ -662,6 +657,7 @@ void sphere_ui_open(void) {
 }
 /* the tag page for one album / artist (the Library's hold menu) or song (the track popup) */
 void sphere_ui_tag(int kind, const char *key, const char *name) {
+    screen_need(SCR_SPHERE);
     if (!key || !key[0] || !ready()) return;
     memset(&g_one, 0, sizeof g_one);
     g_one_kind = kind;

@@ -452,6 +452,9 @@ int ui_np_seek_press(int x, int y) {
     g_seek_cand = 1;
     return 1;
 }
+int ui_np_seek_pending(void) {
+    return g_seek_cand;
+}
 /* move: returns 1 while a seek owns the gesture (so main.c skips navigation) */
 int ui_np_seek_move(int x, int y) {
     if (!g_seek_cand) return 0;
@@ -613,7 +616,7 @@ void ui_shufhist_tick(const track_state_t *st) {
         sh_cancel();
         g_sh_jump_at = 0;
     }   /* it never arrived */
-    if (st && st->have_track && ui_get_source_mode() == 0) sh_observe(st->pos_id, st->path);
+    if (st && st->have_track && ui_get_source_mode() == 0 && !st->queued) sh_observe(st->pos_id, st->path);
 }
 static uint32_t g_skip_last;
 static int g_skip_pending;
@@ -725,7 +728,9 @@ static int transport_now(const char *cmd)
             return 0;
         }
     }
-    if ((is_prev || is_next) && ui_play_mode_now() == 1) {   /* shuffle: Previous goes back to what played (FiiO's player
+    track_state_t now;
+    ipc_get_state(&now);
+    if ((is_prev || (is_next && queue_count() == 0)) && !now.queued && ui_play_mode_now() == 1) {   /* shuffle: Previous goes back to what played (FiiO's player
                                                             * picks another song), Next retraces that before shuffling on */
         int id = 0;
         char p[256];
@@ -3960,7 +3965,13 @@ void ui_idle_test_songs(int n) {
 }          /* host renders: a library of n songs */
 const char *ui_idle_count_text(void) {                       /* one count per call: ask when the idle state is entered */
     static char cnt[48];
-    int n = g_idle_songs = g_idle_test >= 0 ? g_idle_test : mdb_total_song_count();
+    /* while the song list is still being read at startup, the number of last time: counting would hold the screen up */
+    int n = g_idle_test >= 0 ? g_idle_test : mdb_load_busy() ? cfg_get_int("songs_seen", 0) : 0;
+    if (n <= 0 && g_idle_test < 0) {
+        n = mdb_total_song_count();
+        if (n > 0) cfg_set_int("songs_seen", n);
+    }
+    g_idle_songs = n;
     if (n >= 1000) snprintf(cnt, sizeof cnt, "%d,%03d songs on the card", n / 1000, n % 1000);
     else if (n > 0) snprintf(cnt, sizeof cnt, "%d song%s on the card", n, n == 1 ? "" : "s");
     else snprintf(cnt, sizeof cnt, "No music on the card yet");
@@ -4432,8 +4443,8 @@ static void np_layout(int poster) {
         lv_label_set_long_mode(title, poster ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_align(title, LV_ALIGN_TOP_MID, 0, poster ? 146 : 198);
     }
-    SHOW(title_sh, poster);
-    SHOW(artist_sh, poster);
+    SHOW(title_sh, poster && !th_classic());
+    SHOW(artist_sh, poster && !th_classic());   /* Graphite has its own, smaller title: these would show behind it */
     SHOW(np_mid_btn, poster);
     if (title) lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
     if (title_sh) {
@@ -5185,7 +5196,7 @@ static void *art_worker(void *arg)
 
         char sharp_src[512];
         copy_cstr(sharp_src, sizeof sharp_src, job.track);
-        int rc, decode_exit = -1, from_net = 0, noart = 0, fail_rc = 0, cache_primary = 0, cache_sharp = 0;                             /* from_net: the picture came from Online Album Art */
+        int rc, decode_exit = -1, from_net = 0, noart = 0, fail_rc = 0, cache_primary = 0, cache_sharp = 0, sharp_made = 0;                             /* from_net: the picture came from Online Album Art */
         char fp0[24] = "";                                /* the cover's fingerprint (for the accent's freshness) */
         if (job.is_clear) rc = -1;
         else if (artcache_get(job.track, job.out, job.tout, job.bout) == 0) {
@@ -5198,12 +5209,12 @@ static void *art_worker(void *arg)
             /* Pass OUR captured token: if a skip supersedes this decode any time after the snapshot (it
              * always bumps g_cancel_gen via art_cancel), the per-child gen check trips and no obsolete
              * decode runs - closing the window between request-validation and the decode. */
-            rc = art_make_all_ex_gen(job.track, job.out, job.tout, job.bout, 1, my_gen);
+            rc = art_make_all_sharp(job.track, job.out, job.tout, job.bout, job.sharp, &sharp_made, 1, my_gen);
             /* no cover of its own: a picture saved by Online Album Art (netart.c), decoded the same way */
             char np[300];
             if (rc != 0 && rc != -2 && job.online && netart_have(job.artist, job.album, job.title, np, sizeof np)) {
                 if (netart_touch(np)) {                      /* in use: the prune leaves it alone (and it is still there) */
-                    rc = art_make_all_ex_gen(np, job.out, job.tout, job.bout, 1, my_gen);
+                    rc = art_make_all_sharp(np, job.out, job.tout, job.bout, job.sharp, &sharp_made, 1, my_gen);
                     from_net = rc == 0;
                     if (from_net) copy_cstr(sharp_src, sizeof sharp_src, np);
                     int ex = art_last_exit();              /* the helper itself said: no picture / unsupported / malformed */
@@ -5215,7 +5226,7 @@ static void *art_worker(void *arg)
             char na[64];
             if (rc != 0 && rc != -2 && art_noart_source(na, sizeof na) == 0) {
                 fail_rc = rc;
-                if (art_make_all_ex_gen(na, job.out, job.tout, job.bout, 1, my_gen) == 0) {
+                if (art_make_all_sharp(na, job.out, job.tout, job.bout, job.sharp, &sharp_made, 1, my_gen) == 0) {
                     rc = 0;
                     noart = 1;
                     copy_cstr(sharp_src, sizeof sharp_src, na);
@@ -5226,8 +5237,9 @@ static void *art_worker(void *arg)
             cache_primary = rc == 0 && have_fp && !from_net && !noart;
         }
 
-        unlink(job.sharp);
-        if (rc == 0 && !job.is_clear) {
+        if (!sharp_made) unlink(job.sharp);
+        if (rc == 0 && !job.is_clear && sharp_made) cache_sharp = !from_net && !noart && fp0[0];
+        else if (rc == 0 && !job.is_clear) {
             int hit = !from_net && !noart && artcache_get_sharp(job.track, job.sharp) == 0;
             if (!hit) {
                 pthread_mutex_lock(&g_decode_mu);
@@ -5763,11 +5775,19 @@ void ui_set_prewarm_mode(int m) {
 }   /* 0=off 1=idle 2=idle&charging */
 
 static int pw_temp_dc(void) {            /* battery temp, tenths-C; -1 on read failure */
+    /* asked once a song during a sweep; each reading goes over the battery chip's slow bus, so one serves for 5 s */
+    static int last = -1;                /* the worker thread's own */
+    static time_t at;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (last >= 0 && now.tv_sec - at < 5) return last;
     FILE *f = fopen("/sys/class/power_supply/cw221X-bat/temp", "r");
     if (!f) return -1;
     int t = -1;
     if (fscanf(f, "%d", &t) != 1) t = -1;
     fclose(f);
+    last = t;
+    at = now.tv_sec;
     return t;
 }
 static int pw_charging(void) {
@@ -6076,6 +6096,30 @@ static void ui_fonts_init(void)
     s_font16.fallback = &p16;
     s_font14 = *theme_font_original(14);
     s_font14.fallback = &p14;
+    if (th_tide() || th_blink()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
+        LV_FONT_DECLARE(font_tide_27)
+        LV_FONT_DECLARE(font_tide_22)
+        LV_FONT_DECLARE(font_tide_20)
+        LV_FONT_DECLARE(font_tide_18)
+        LV_FONT_DECLARE(font_tide_16)
+        LV_FONT_DECLARE(font_tide_14)
+        LV_FONT_DECLARE(font_blink_28)
+        LV_FONT_DECLARE(font_blink_23)
+        LV_FONT_DECLARE(font_blink_21)
+        LV_FONT_DECLARE(font_blink_19)
+        LV_FONT_DECLARE(font_blink_17)
+        LV_FONT_DECLARE(font_blink_16)
+        static lv_font_t chain[7];
+        lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
+        const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
+        const lv_font_t *const blink[7] = {&font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16};
+        const lv_font_t *const *face = th_blink() ? blink : tide;
+        for (int i = 0; i < 7; i++) {
+            chain[i] = *head[i];
+            *head[i] = *face[i];
+            head[i]->fallback = &chain[i];
+        }
+    }
 }
 
 /* Public accessor for the fallback-chained text font (Montserrat -> intl -> CJK) so other screens

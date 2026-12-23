@@ -2,6 +2,8 @@
 
 Targets below are proposals or verification work, not shipped features. Work belongs on dev; changes, builds and releases follow maintainer direction.
 
+What is still open in Disco 5: [list](docs/DISCFW_PROGRESS.md#still-open).
+
 ## Current UI targets
 
 - Make Shade follow the finger during the pull; it currently animates after the gesture.

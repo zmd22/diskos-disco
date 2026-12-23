@@ -8,7 +8,9 @@
  *   browse       swipe up on Now Playing: the Disco menu's sections (Library, Search, Settings, ...)
  *   play mode    from Next up: In order / Shuffle / Repeat, then where to browse from */
 #include "dunkel.h"
+#include "own_theme.h"
 #include "disco.h"
+#include "fb_pan.h"
 #include "folderbrowser.h"
 #include "ipc.h"
 #include "library.h"
@@ -25,6 +27,7 @@
 #include <string.h>
 
 LV_FONT_DECLARE(font_dunkel_semibold_18)
+#define NAME_FACE (own_theme() ? TF(QS_BOLD_18) : &font_dunkel_semibold_18)
 LV_FONT_DECLARE(font_dunkel_icons_22)   /* every sheet glyph: FontAwesome, Montserrat for the rest */
 
 #define DK_MAX   3          /* sheets open at once */
@@ -48,7 +51,10 @@ int dunkel_sheet_top_y(void) {
 void dunkel_sheet_pop(void) {
     if (g_n <= 0) return;
     g_n--;
-    if (g_scrim[g_n]) lv_obj_delete_async(g_scrim[g_n]);   /* async: a row's own click may be closing it */
+    if (g_scrim[g_n]) {
+        lv_obj_add_flag(g_scrim[g_n], LV_OBJ_FLAG_HIDDEN);  /* off the picture now, even if a glide draws it first */
+        lv_obj_delete_async(g_scrim[g_n]);                  /* async: a row's own click may be closing it */
+    }
     if (g_n == 0) g_hdr_fav = g_tm_mode[0] = g_tm_mode[1] = NULL;
     g_scrim[g_n] = g_panel[g_n] = NULL;
 }
@@ -64,11 +70,13 @@ static void slide_cb(void *o, int32_t v) {
 /* a new sheet whose panel starts at y = top; returns the panel */
 static lv_obj_t *sheet_new(int top) {
     if (g_n >= DK_MAX) dunkel_sheet_pop();
+    /* the dimming matches the scrims below: 200 and 150 of 255 */
+    int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, own_theme() ? own_theme()->sheet_edge(top) : top, own_theme() ? 256 : g_n ? 106 : 56, 140);
     lv_obj_t *s = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s);
     lv_obj_set_size(s, 360, 360);
     lv_obj_set_style_bg_color(s, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(s, g_n ? 150 : 200, 0);            /* the first dims Music; a stacked one, the sheet below */
+    lv_obj_set_style_bg_opa(s, own_theme() ? 0 : g_n ? 150 : 200, 0);   /* Tide, Blink: what is above the sheet stays clear. the first dims Music; a stacked one, the sheet below */
     lv_obj_add_flag(s, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s, scrim_cb, LV_EVENT_CLICKED, NULL);
@@ -77,7 +85,7 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_remove_style_all(p);
     lv_obj_set_pos(p, 0, top);
     lv_obj_set_size(p, 360, 360 - top + 40);                    /* past the bottom: only the top corners round */
-    lv_obj_set_style_radius(p, 28, 0);
+    lv_obj_set_style_radius(p, own_theme() ? 0 : 28, 0);
     lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                  /* a tap on the sheet itself stays on it */
@@ -92,6 +100,12 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_set_style_bg_opa(grab, LV_OPA_COVER, 0);
     lv_obj_clear_flag(grab, LV_OBJ_FLAG_CLICKABLE);
     kit_keep(grab);
+    if (own_theme()) own_theme()->sheet(s, top);
+    if (th_blink()) lv_obj_add_flag(grab, LV_OBJ_FLAG_HIDDEN);  /* the lip says it can be pulled */
+    g_scrim[g_n] = s;
+    g_panel[g_n] = p;
+    g_n++;
+    if (moved) return p;                                        /* fb_pan.c slides the finished picture */
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, p);
@@ -100,9 +114,6 @@ static lv_obj_t *sheet_new(int top) {
     lv_anim_set_duration(&a, 220);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_start(&a);
-    g_scrim[g_n] = s;
-    g_panel[g_n] = p;
-    g_n++;
     return p;
 }
 static lv_obj_t *text(lv_obj_t *p, const char *s, const lv_font_t *f, lv_color_t c, int x, int y, int w) {
@@ -305,8 +316,8 @@ void dunkel_track_menu(void) {
     lv_obj_set_style_bg_color(art, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(art, th ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     kit_keep(art);
-    lv_obj_t *tl = text(p, st.title[0] ? st.title : "Unknown", &font_dunkel_semibold_18, TC(TEXT_PRIMARY), 124, 26, 150);
-    lv_obj_set_height(tl, lv_font_get_line_height(&font_dunkel_semibold_18));   /* one line each, cut with "..." */
+    lv_obj_t *tl = text(p, st.title[0] ? st.title : "Unknown", NAME_FACE, TC(TEXT_PRIMARY), 124, 26, 150);
+    lv_obj_set_height(tl, lv_font_get_line_height(NAME_FACE));   /* one line each, cut with "..." */
     lv_obj_t *al = text(p, st.artist, TF(UI_14), TC(TEXT_SECONDARY), 124, 50, 150);
     lv_obj_set_height(al, lv_font_get_line_height(TF(UI_14)));
     g_hdr_fav = lv_obj_create(p);
@@ -361,6 +372,7 @@ void dunkel_track_menu(void) {
 /* ---- the menu: everything Zune's main menu has, as a grid that fits without scrolling ------------------------- */
 static void go_music(void) { screen_show(SCR_LIBRARY); }
 static void go_search(void) { screen_show(SCR_SEARCH); }
+static void go_shuffle(void) { disco_nav_action_run(DISCO_NAV_SHUFFLE); }
 static void go_eq(void) { screen_show(SCR_EQ); }
 static void go_ma(void) { screen_show(SCR_MA); }
 static void go_apps(void) { apps_reload(); screen_show(SCR_APPS); }
@@ -370,16 +382,18 @@ typedef struct {
     void (*open)(void);
 } dk_item_t;
 static const dk_item_t MENU[] = {
-    { "Music",     LV_SYMBOL_AUDIO,     "dunkel.menu.music",    go_music },
+    { "Library",   LV_SYMBOL_AUDIO,     "dunkel.menu.music",    go_music },
     { "Queue",     LV_SYMBOL_LIST,      "dunkel.menu.queue",    queue_open },
     { "Search",    "\xEF\x80\x82",   "dunkel.menu.search",   go_search },
+    { "Shuffle Songs", LV_SYMBOL_SHUFFLE, "dunkel.menu.shuffle", go_shuffle },
     { "Equalizer", "\xEF\x87\x9E",   "dunkel.menu.eq",       go_eq },
     { "Modes",     LV_SYMBOL_USB,       "dunkel.menu.modes",    modes_open },
     { "Sendspin",  "\xEF\x83\x82",   "dunkel.menu.sendspin", go_ma },
     { "Bluetooth", LV_SYMBOL_BLUETOOTH, "dunkel.menu.bt",       bt_open },
     { "Wi-Fi",     LV_SYMBOL_WIFI,      "dunkel.menu.wifi",     wifi_open },
     { "Weather",   "\xEF\x86\x85",   "dunkel.menu.weather",  weather_app_open },
-    { "Apps",      "\xEF\x80\x89",   "dunkel.menu.apps",     go_apps },
+    { "Shortcuts", "\xEF\x80\x89",   "dunkel.menu.apps",     go_apps },
+    { "Apps",      "@apps",             "dunkel.menu.appshelf", appshelf_open },
     { "Settings",  LV_SYMBOL_SETTINGS,  "dunkel.menu.settings", go_settings },
 };
 #define NMENU ((int)(sizeof MENU / sizeof MENU[0]))
@@ -449,6 +463,10 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     lv_obj_set_width(g, 28);
     lv_obj_set_style_text_align(g, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(g, LV_ALIGN_LEFT_MID, 12, 0);
+    if (glyph[0] == '@') {
+        disco_vec_icon(g, glyph, 22);
+        lv_obj_align(g, LV_ALIGN_LEFT_MID, 15, 0);                 /* centred in the same 28 px slot */
+    }
     lv_obj_t *n = text(b, name, TF(UI_20), TC(TEXT_PRIMARY), 0, 0, 0);
     if (sub && sub[0]) {
         lv_obj_align(n, LV_ALIGN_TOP_LEFT, 56, 6);
@@ -458,12 +476,13 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     return b;
 }
 static void menu_list(void) {
-    lv_obj_t *p = sheet_new(26);
-    menu_status(p, 20);
+    int blink = th_blink(), top = blink ? 104 : 26, head = blink ? 4 : 46;    /* Blink: the eyes are above, looking at the rows */
+    lv_obj_t *p = sheet_new(top);
+    if (!blink) menu_status(p, 20);
     lv_obj_t *l = g_menu_list = lv_obj_create(p);
     lv_obj_remove_style_all(l);
-    lv_obj_set_pos(l, 0, 46);
-    lv_obj_set_size(l, 360, 360 - 26 - 46);
+    lv_obj_set_pos(l, 0, head);
+    lv_obj_set_size(l, 360, 360 - top - head);
     lv_obj_set_scrollbar_mode(l, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_scroll_dir(l, LV_DIR_VER);
     lv_obj_add_flag(l, LV_OBJ_FLAG_SCROLLABLE);
@@ -480,7 +499,14 @@ static void menu_list(void) {
         else if ((unsigned char)*w >= 0xC0) w += 2; else w++;
     }
     int y = 0;
-    menu_np_hit(list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now playing", song));
+    lv_obj_t *np = list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song);
+    if (blink) {                                                      /* the song sits on the tongue */
+        lv_obj_set_style_radius(np, 27, 0);
+        lv_obj_set_style_bg_color(np, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_bg_opa(np, LV_OPA_COVER, 0);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(np); i++) lv_obj_set_style_text_color(lv_obj_get_child(np, (int32_t)i), TC(ON_ACCENT), 0);
+    }
+    menu_np_hit(np);
     y += 58;
     for (int i = 0; i < NMENU; i++, y += 58) {
         lv_obj_t *b = list_row(l, y, MENU[i].glyph, TC(TEXT_PRIMARY), MENU[i].name, MENU[i].open == weather_app_open ? w : NULL);
@@ -491,11 +517,11 @@ static void menu_list(void) {
     lv_obj_set_pos(pad, 0, y);
     lv_obj_set_size(pad, 1, 60);
     kit_keep(pad);
-    for (int k = 0; k < 2; k++) {                                     /* soft edges: rows fade in and out, so it reads as scrolling */
+    for (int k = blink; k < 2; k++) {                                 /* soft edges: rows fade in and out, so it reads as scrolling */
         lv_obj_t *f = lv_obj_create(p);
         lv_obj_remove_style_all(f);
         lv_obj_set_size(f, 360, k ? 44 : 14);
-        lv_obj_set_pos(f, 0, k ? 360 - 26 - 44 : 46);
+        lv_obj_set_pos(f, 0, k ? 360 - top - 44 : 46);
         lv_obj_set_style_bg_color(f, TC(SURFACE), 0);
         lv_obj_set_style_bg_grad_color(f, TC(SURFACE), 0);
         lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
@@ -562,8 +588,8 @@ void dunkel_action_sheet(const char *title, const char *sub, const void *cover, 
         kit_keep(art);
         tx = 124;
     }
-    lv_obj_t *t = text(p, title && title[0] ? title : "Unknown", &font_dunkel_semibold_18, TC(TEXT_PRIMARY), tx, sub && sub[0] ? 26 : 36, 290 - tx);
-    lv_obj_set_height(t, lv_font_get_line_height(&font_dunkel_semibold_18));
+    lv_obj_t *t = text(p, title && title[0] ? title : "Unknown", NAME_FACE, TC(TEXT_PRIMARY), tx, sub && sub[0] ? 26 : 36, 290 - tx);
+    lv_obj_set_height(t, lv_font_get_line_height(NAME_FACE));
     if (sub && sub[0]) {
         lv_obj_t *l = text(p, sub, TF(UI_14), TC(TEXT_SECONDARY), tx, 50, 290 - tx);
         lv_obj_set_height(l, lv_font_get_line_height(TF(UI_14)));
@@ -682,6 +708,11 @@ static void thumb_opa_cb(void *o, int32_t v) {
 }
 void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     if (count < 1 || !parts[0]) return;
+    if (th_tide()) {                                                    /* the water level says where the list is */
+        for (int i = 0; i < count; i++) if (parts[i] && !lv_obj_has_flag(parts[i], LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
+        own_theme()->list(lv_obj_get_parent(parts[0]), position, total);
+        return;
+    }
     for (int i = 1; i < count; i++) if (parts[i] && !lv_obj_has_flag(parts[i], LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *t = parts[0];
     intptr_t key = (intptr_t)position + 1;
@@ -698,7 +729,7 @@ void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     kit_keep(t);
     lv_obj_set_style_radius(t, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(t, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_bg_color(t, th_blink() ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
     lv_obj_set_size(t, W, H);
     lv_obj_set_pos(t, X, y);
     lv_obj_remove_flag(t, LV_OBJ_FLAG_HIDDEN);

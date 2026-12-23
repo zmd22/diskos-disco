@@ -3,6 +3,7 @@
 /* System rows. See system.h for the stock facts. The top half is pure/OS-only (host-tested with
  * SYSTEM_CORE_ONLY); the bottom half is the LVGL flow. */
 #include "system.h"
+#include "discfw.h"
 #include "version.h"
 #include "config.h"
 #include "settings.h"
@@ -846,6 +847,124 @@ void system_check_update_open(int v) {
     g_chk_tm = lv_timer_create(chk_tick, 300, NULL);
     ui_toast("Checking for updates...");
 }
+
+#ifdef DISKOS_DISCFW
+/* ---- Update over Wi-Fi: discfw downloads the image, starts it once as a trial and only then writes it (or goes back) ---- */
+/* The timer runs only while there is something to follow; g_m is the one open dialog of this file. */
+static lv_obj_t *g_up_card, *g_up_lbl;
+static lv_timer_t *g_up_tm;
+static char g_up_st[12];                       /* the step the open card is for */
+static uint32_t g_up_t0;
+
+static const char *up_error(const discfw_state_t *d, char *buf, size_t n) {
+    const char *e = d->ota.err;
+    if (!strcmp(e, "nolink")) return "Wi-Fi is not connected. Connect to Wi-Fi and try again.";
+    if (!strcmp(e, "notyet")) return "There is no update to download yet.";
+    if (!strcmp(e, "clock")) return "The clock is wrong, so the download can't be checked. Set the time and try again.";
+    if (!strcmp(e, "changed")) return "A newer version came out just now. Check again.";
+    if (!strcmp(e, "sha") || !strcmp(e, "image") || !strcmp(e, "old")) return "The download is damaged or not for this Disc. Nothing has changed.";
+    if (!strcmp(e, "write")) return "The new version runs, but couldn't be written to the Disc. Restart and try again, or use the installer.";
+    if (!strcmp(e, "space")) {
+        snprintf(buf, n, "Not enough space on the Disc: %s MB missing.", d->ota.need);
+        return buf;
+    }
+    return "Couldn't reach the update server. Check the Wi-Fi connection and try again.";
+}
+static void cb_up_stop(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    discfw_ota("cancel");
+    modal_close();
+}
+static void cb_up_go(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    modal_close();
+    if (discfw_ota("install") != 0) ui_toast("Couldn't start the update");
+    else {
+        snprintf(g_up_st, sizeof g_up_st, "go");
+        g_up_t0 = lv_tick_get();
+        lv_timer_resume(g_up_tm);
+    }
+}
+static void up_progress(const discfw_state_t *d) {
+    char t[120];
+    if (!strcmp(d->ota.st, "checking")) snprintf(t, sizeof t, "Looking for a new version...");
+    else if (!strcmp(d->ota.st, "downloading")) snprintf(t, sizeof t, "Downloading... %d%%", d->ota.pct);
+    else if (!strcmp(d->ota.st, "verifying")) snprintf(t, sizeof t, "Checking the download...");
+    else if (!strcmp(d->ota.st, "ready")) snprintf(t, sizeof t, "Restarting into the new version...");
+    else if (!strcmp(d->ota.phase, "test")) snprintf(t, sizeof t, "Trying the new version for half a minute. Don't switch the Disc off.");
+    else if (d->ota.blocks && d->ota.done) snprintf(t, sizeof t, "Writing... %d%%\nDon't switch the Disc off.", d->ota.done * 100 / d->ota.blocks);
+    else if (!strcmp(d->ota.phase, "restart")) snprintf(t, sizeof t, "Restarting...");
+    else snprintf(t, sizeof t, "Installing. Don't switch the Disc off.");
+    if (strcmp(t, lv_label_get_text(g_up_lbl))) lv_label_set_text(g_up_lbl, t);
+}
+static void up_tick(lv_timer_t *t) {
+    discfw_state_t d;
+    discfw_get_state(&d);
+    const char *st = d.ota.st;
+    int busy = !strcmp(st, "checking") || !strcmp(st, "downloading") || !strcmp(st, "verifying") || !strcmp(st, "ready") || !strcmp(st, "installing");
+    int go = !strcmp(g_up_st, "go");
+    if (go || !strcmp(g_up_st, "look")) {      /* until discsys answers */
+        if (!busy && lv_tick_elaps(g_up_t0) < 1000) return;
+        if (!busy && go && !strcmp(st, "available")) goto done;   /* refused: the reason arrives as a toast */
+    } else if (g_m && g_m != g_up_card) goto done;          /* the user opened something else */
+    else if (!g_m) {                                        /* closed by hand */
+        if (strcmp(st, "installing")) goto done;
+    }
+    if (busy) {
+        if (strcmp(g_up_st, st) || !g_m) {
+            snprintf(g_up_st, sizeof g_up_st, "%s", st);
+            lv_obj_t *c = modal_card("Update Disco", 190);
+            g_up_card = g_m;
+            g_up_lbl = modal_text(c, "", 60, THEME_CLR_TEXT_MUTED);
+            if (strcmp(st, "ready") && strcmp(st, "installing")) modal_pill(c, 0, "Cancel", THEME_CLR_TEXT_SECONDARY, cb_up_stop, "system.up_cancel");
+        }
+        up_progress(&d);
+        return;
+    }
+    if (!strcmp(g_up_st, "installing")) {      /* over: discsys says how it went, as a toast */
+        modal_close();
+        goto done;
+    }
+    char body[260];
+    if (!strcmp(st, "available")) {
+        snprintf(body, sizeof body, "Version %s, %ld MB. Download and install it? The Disc restarts twice and is busy for a few minutes.",
+                 d.ota.label, (d.ota.size + 500000) / 1000000);
+        lv_obj_t *c = modal_card("Update available", 230);
+        modal_text(c, body, 46, THEME_CLR_TEXT_MUTED);
+        modal_pill(c, -58, "Later", THEME_CLR_TEXT_SECONDARY, cb_close, "system.up_later");
+        modal_pill(c,  58, "Update", THEME_CLR_ACCENT_EMPHASIS, cb_up_go, "system.up_go");
+        g_up_card = g_m;
+        g_up_st[0] = 0;
+        lv_timer_pause(t);
+        return;
+    }
+    if (!strcmp(st, "current")) modal_simple("Update Disco", "You have the newest version.");
+    else if (!strcmp(st, "error")) modal_simple("Update Disco", up_error(&d, body, sizeof body));
+    else modal_simple("Update Disco", !strcmp(st, "off") ? "This build has no updates over Wi-Fi." : "The Disc's system service didn't answer. Try again.");
+done:
+    g_up_st[0] = 0;
+    lv_timer_pause(t);
+}
+static void up_start(void) {
+    if (!g_up_tm) g_up_tm = lv_timer_create(up_tick, 250, NULL);
+    lv_timer_resume(g_up_tm);
+}
+void system_discfw_update_show(void) {
+    if (g_m) return;
+    up_start();
+}
+void system_discfw_update_open(int v) {
+    (void)v;
+    discfw_state_t d;
+    discfw_get_state(&d);
+    modal_close();
+    if (strcmp(d.ota.st, "installing") && strcmp(d.ota.st, "ready") && strcmp(d.ota.st, "downloading") && strcmp(d.ota.st, "verifying") &&
+        strcmp(d.ota.st, "off")) discfw_ota("check");
+    snprintf(g_up_st, sizeof g_up_st, "look");
+    g_up_t0 = lv_tick_get();
+    up_start();
+}
+#endif
 
 /* ---- Reset diskOS settings ---- */
 static void reset_go(void);

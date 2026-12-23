@@ -45,9 +45,25 @@ user-ordered Shortcuts/QS editors. Keys, defaults and handlers survive moves. Li
 
 ## DSD information
 
-**Audio › DSD Output** is read-only ("Player-managed"). The old Auto value was a placeholder with no key, callback or
+**Audio › DSD Output** is read-only ("Player-managed"; hidden on discfw). The old Auto value was a placeholder with no key, callback or
 command. There's no verified DSD mode control; stock-player capability doesn't prove a Native/DoP/PCM switch would
 work. Don't invent a command, write a sysconfig DSD column or present this row as a selector.
+
+## Menus shared by every theme
+
+Themes keep their own look and way of moving about; the options, names and order are shared. Change all of them together.
+
+- **Main menu:** Now Playing, Library, Queue, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts,
+  Apps, Settings. Now Playing, Apps and Settings are fixed: the editor can move them but not take them out, and a saved menu without Apps
+  gets it just before Settings. Tables: `SEC[]` in `disco.c` (Disco, Squash, Null: eleven by default and at most, the rest in the editor), `MENU[]` in
+  `dunkel_sheets.c`, `zune_home.c`, `ITEMS[]` in `classic.c`, and `MAIN[]` in `apps.c` for the themes without a main menu (Ring, Braun,
+  Braun 2.0, Stone), which reach it through Shortcuts > Menu. There Apps
+  stands in place of Shortcuts, and Menu is always on the Shortcuts page, also when none of the slots has it. `SEC[]` is append-only: saved menus store its letters.
+- **Quick Settings, default:** Wi-Fi, Bluetooth, Equalizer, Modes, Shuffle, Sleep, Search, Settings. With seven places Search is left
+  out, with six Sleep too. A saved arrangement is never changed.
+- **Track and song menus:** the rings have Favourite, Lyrics, Album, Artist, View queue, Info, +Queue, +Playlist (Tags is Auto-tag in
+  Song info). A song held in the Library has Play next in place of View queue. The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`.
+- **Shortcuts** is the name of that page in every theme; "All apps" is the list behind it.
 
 ## Verification before merging
 

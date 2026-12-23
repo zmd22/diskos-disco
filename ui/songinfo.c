@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
 #include "braun.h"
@@ -423,6 +424,7 @@ void songinfo_create(lv_obj_t *root)
         lv_obj_align(g_artist, LV_ALIGN_TOP_LEFT, 122, 108);
         lv_obj_set_pos(list, 58, 142);
         lv_obj_set_size(list, 244, 160);
+        autotag_button(root, 306);
         return;
     }
     if (th_disco_family()) {
@@ -572,6 +574,10 @@ void songinfo_create(lv_obj_t *root)
             kit_keep(g_title);
             kit_keep(g_artist);
         }
+    }
+    if (!th_disco_family() && !th_null()) {   /* Ring, Braun, Braun 2.0, Stone (Zune and Graphite left above) */
+        lv_obj_set_height(list, 308 - lv_obj_get_style_y(list, 0) - 4);
+        autotag_button(root, 312);
     }
     if (!th_null()) {   /* the key column fits its longest name ("Sample Rate" stayed on two lines); the value gives way */
         int need = 0;
@@ -724,6 +730,7 @@ void songinfo_unpin(void) {
     g_pinned = 0;
 }
 void songinfo_show_song(const track_state_t *st) {
+    screen_need(SCR_SONGINFO);
     if (!st) return;
     g_pinned = 0;
     songinfo_set(st);
@@ -736,7 +743,7 @@ static void autotag_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED || !g_si_st.have_track || !g_si_st.path[0]) return;
     tagfix_song(g_si_st.path, g_si_st.title, g_si_st.artist, g_si_st.album, g_si_st.duration_ms);   /* lyrics + artwork it is missing */
 }
-/* Auto-tag: a pill at the foot of the screen (Disco, Squash, Null) */
+/* Auto-tag: a pill at the foot of the screen (every theme but Zune, whose menus list Tags) */
 static void autotag_button(lv_obj_t *root, int y) {
     lv_obj_t *b = lv_button_create(root);
     lv_obj_remove_style_all(b);

@@ -2,6 +2,7 @@
 /* Squash: presentation over Disco's action catalogue, configuration editor and Music behaviour. */
 #include "simple_theme.h"
 #include "dunkel.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
@@ -10,6 +11,7 @@
 #include "ipc.h"
 #include "onboarding.h"
 #include "disco.h"
+#include "fb_pan.h"
 #include "ui.h"
 #include <string.h>
 #include <stdio.h>
@@ -21,7 +23,7 @@ LV_FONT_DECLARE(diskos_splash_disco_72)
 /* Squash's keys are simple_*, Dunkel's dunkel_* (its own Music screen, hints and app shelf). */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
-    const char *ns = th_dunkel() ? "dunkel_" : "simple_";
+    const char *ns = th_blink() ? "blink_" : th_tide() ? "tide_" : th_dunkel() ? "dunkel_" : "simple_";
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
         snprintf(buf, n, "%s%s", ns, key);
@@ -36,13 +38,18 @@ static const char *scope(const char *key, char *buf, size_t n) {
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "%s%s", th_dunkel() ? "dk_app" : "sm_app", key+6);
+        snprintf(buf, n, "%s%s", th_blink() ? "bk_app" : th_tide() ? "td_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
         return buf;
     }
     return key;
 }
 int simple_cfg_get_int(const char *k, int d) {
     char b[64];
+    if (own_theme()) {   /* Tide's water and Blink's tongue are the progress; the clock is there unless it is switched off */
+        if (!strcmp(k, "disco_prog_shape")) return 0;
+        if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol") || !strcmp(k, "disco_scroll")) return 1;
+        if (!strcmp(k, "disco_clock")) return cfg_get_int(th_tide() ? "tide_clock" : "blink_clock", 1);
+    }
     if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
         if (!strcmp(k, "disco_sheen") || !strcmp(k, "disco_side")) return 0;
@@ -151,6 +158,7 @@ static void simple_logo(lv_obj_t *hub) {
 }
 /* ---- One-item wheel; rotation is about the bottom hub, never the screen centre. ---- */
 static lv_obj_t *nav_root, *nav_panel, *nav_hub, *nav_items[3], *nav_icons[3], *nav_names[3];
+#define NAV_TOP 108                 /* the open launcher's top edge */
 static int nav_on, nav_count, nav_selected, dragged, nav_pressed;
 static int nav_content[3] = {-1, -1, -1};
 static int nav_reflow[3];
@@ -190,6 +198,7 @@ static void nav_name(int j, const char *name) {
     lv_obj_set_style_text_font(l, f, 0);
     lv_obj_set_style_text_line_space(l, nav_reflow[j] ? -4 : 0, 0);
     lv_obj_set_height(l, nav_reflow[j] ? 54 : 40);
+    lv_obj_set_height(nav_items[j], nav_reflow[j] ? 170 : 156);   /* no taller than its name: clear of the D! below */
     lv_label_set_long_mode(l, mode);
     lv_label_set_text(l, name);
 }
@@ -274,20 +283,27 @@ void simple_nav_open(int open) {
         return;
     }
     if (!nav_root) return;
-    nav_on = !!open;
+    open = !!open;
+    int moved = open == nav_on || fbpan_glide(open ? FBPAN_DISC_UP : FBPAN_DISC_DOWN, NAV_TOP, 156, open ? 140 : 100);   /* 156: the scrim, 100 of 255 */
+    nav_on = open;
     lv_obj_remove_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(nav_root);
     lv_obj_move_foreground(nav_hub);
     lv_anim_delete(nav_panel, nav_zoom);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, nav_panel);
-    lv_anim_set_exec_cb(&a, nav_zoom);
-    lv_anim_set_values(&a, lv_obj_get_y(nav_panel), open ? 108 : 360);
-    lv_anim_set_duration(&a, open ? 180 : 130);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_completed_cb(&a, nav_closed);
-    lv_anim_start(&a);
+    if (moved) {                                /* fb_pan.c moves the finished picture: straight to the end state */
+        lv_obj_set_y(nav_panel, open ? NAV_TOP : 360);
+        nav_closed(NULL);
+    } else {
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, nav_panel);
+        lv_anim_set_exec_cb(&a, nav_zoom);
+        lv_anim_set_values(&a, lv_obj_get_y(nav_panel), open ? NAV_TOP : 360);
+        lv_anim_set_duration(&a, open ? 180 : 130);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_set_completed_cb(&a, nav_closed);
+        lv_anim_start(&a);
+    }
     nav_paint();
     onboarding_screen(SCR_HOME, nav_on);
 }
@@ -374,6 +390,26 @@ void simple_nav_refresh(void) {
     for (int j = 0; j < 3; j++) nav_content[j] = -1;
     if (nav_on) nav_paint();
 }
+/* One side of the wash as an alpha mask: 95 at the screen's edge to 0 inwards, nothing outside the planet
+ * (radius 360; the border moves the panel's children in by 2). */
+#define WASH_W 64
+#define WASH_H 252
+static const lv_image_dsc_t *nav_wash(int side) {
+    static uint8_t alpha[2][WASH_W*WASH_H];
+    static lv_image_dsc_t dsc[2];
+    for (int y = 0; y < WASH_H; y++) for (int x = 0; x < WASH_W; x++) {
+        float dx = 177.5f-x, dy = 357.5f-y, in = 360.f-sqrtf(dx*dx+dy*dy)+0.5f;
+        int opa = 95*(WASH_W-1-x)/(WASH_W-1);
+        alpha[side][y*WASH_W+(side ? WASH_W-1-x : x)] = (uint8_t)(in <= 0 ? 0 : in >= 1 ? opa : opa*in);
+    }
+    dsc[side].header.magic = LV_IMAGE_HEADER_MAGIC;
+    dsc[side].header.cf = LV_COLOR_FORMAT_A8;
+    dsc[side].header.w = dsc[side].header.stride = WASH_W;
+    dsc[side].header.h = WASH_H;
+    dsc[side].data = alpha[side];
+    dsc[side].data_size = sizeof alpha[side];
+    return &dsc[side];
+}
 void simple_nav_init(lv_obj_t *parent) {
     simple_refresh_budget(0);
     nav_root = lv_obj_create(parent);
@@ -389,7 +425,6 @@ void simple_nav_init(lv_obj_t *parent) {
     lv_obj_set_pos(nav_panel, -180, 360);
     lv_obj_set_size(nav_panel, 720, 720);
     lv_obj_set_style_radius(nav_panel, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_clip_corner(nav_panel, 1, 0);
     lv_obj_set_style_bg_color(nav_panel, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(nav_panel, 255, 0);
     lv_obj_set_style_border_color(nav_panel, TC(ACCENT_PRIMARY), 0);
@@ -401,7 +436,7 @@ void simple_nav_init(lv_obj_t *parent) {
     for (int j = 0; j < 3; j++) {
         nav_items[j] = lv_obj_create(nav_panel);
         lv_obj_remove_style_all(nav_items[j]);
-        lv_obj_set_size(nav_items[j], 240, 184);
+        lv_obj_set_size(nav_items[j], 240, 156);
         lv_obj_remove_flag(nav_items[j], LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(nav_items[j], LV_OBJ_FLAG_OVERFLOW_VISIBLE);
         lv_obj_t *ring = circle(nav_items[j], 120, 56, 112);
@@ -409,22 +444,19 @@ void simple_nav_init(lv_obj_t *parent) {
         nav_icons[j] = label(ring, "", 0, 0, 80, TF(UI_48), TC(ACCENT_PRIMARY));
         nav_names[j] = label(nav_items[j], "", 8, 116, 224, TF(UI_30), TC(TEXT_PRIMARY));
     }
-    /* Fixed edge wash: ordinary gradient rectangles, clipped by the planet. */
+    /* Fixed edge wash: gradients cut to the planet's edge. Nothing else in the panel reaches that edge, so the panel
+     * needs no clip_corner, which drew the whole launcher into a layer of its own on every step of the wheel. */
     for (int side = 0; side < 2; side++) {
-        lv_obj_t *v = lv_obj_create(nav_panel);
+        lv_obj_t *v = lv_image_create(nav_panel);
         lv_obj_remove_style_all(v);
         lv_obj_set_pos(v, side ? 476 : 180, 0);
-        lv_obj_set_size(v, 64, 252);
-        lv_obj_set_style_bg_color(v, TC(CANVAS), 0);
-        lv_obj_set_style_bg_grad_color(v, TC(CANVAS), 0);
-        lv_obj_set_style_bg_grad_dir(v, LV_GRAD_DIR_HOR, 0);
-        lv_obj_set_style_bg_opa(v, 255, 0);
-        lv_obj_set_style_bg_main_opa(v, side ? 0 : 95, 0);
-        lv_obj_set_style_bg_grad_opa(v, side ? 95 : 0, 0);
+        lv_image_set_src(v, nav_wash(side));
+        lv_obj_set_style_image_recolor(v, TC(CANVAS), 0);
         lv_obj_remove_flag(v, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
         kit_keep(v);
     }
     nav_hub = circle(parent, 180, 316, 72);
+    fbpan_glide_keep(180, 316, 36);
     lv_obj_set_style_bg_color(nav_hub, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(nav_hub, 26, 0);
     simple_logo(nav_hub);
@@ -448,6 +480,7 @@ void simple_nav_screen(int scr) {
         lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
     }
     simple_qs_visible(scr == SCR_QUICK);
+    if (own_theme()) own_theme()->screen(scr);
     if (!nav_hub) return;
     int show = scr == SCR_HOME && !th_dunkel();   /* Dunkel: no D! hub; swipe up for the menu */
     if (show) {
@@ -523,6 +556,7 @@ void simple_qs_battery(int pct, int charging) {
     if (qs_percent == pct && qs_charging == charging && qs_batt) return;
     qs_percent = pct;
     qs_charging = charging;
+    if (own_theme()) own_theme()->qs_battery(pct, charging);
     if (!qs_batt) return;
     lv_arc_set_value(qs_batt, pct < 0 ? 0 : pct);
     lv_obj_set_style_arc_opa(qs_batt, 255, LV_PART_INDICATOR);
@@ -533,6 +567,10 @@ void simple_qs_battery(int pct, int charging) {
 }
 void simple_qs_refresh(int playing) {
     if (!qs_root || screen_current() != SCR_QUICK) return;
+    if (own_theme()) {
+        own_theme()->qs_refresh();
+        return;
+    }
     if (qs_pp_icon && qs_last_playing != !!playing) {
         qs_last_playing = !!playing;
         lv_label_set_text(qs_pp_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
@@ -631,13 +669,17 @@ static void qs_tick(lv_timer_t *t) {
     (void)t;
     if (ui_display_is_off() || screen_current() != SCR_QUICK) return;
     simple_qs_refresh(ui_is_playing());
-    if (qs_charging && qs_percent >= 0) {
+    if (qs_batt && qs_charging && qs_percent >= 0) {
         int phase = lv_tick_get()%1600;
         lv_obj_set_style_arc_opa(qs_batt, 140+115*(phase < 800 ? phase : 1600-phase)/800, LV_PART_INDICATOR);
     }
 }
 void simple_qs_build(void) {
     if (!qs_root) return;
+    if (own_theme()) {
+        own_theme()->qs_build();
+        return;
+    }
     if (qs_grid) lv_obj_delete(qs_grid);
     qs_grid = lv_obj_create(qs_root);
     lv_obj_remove_style_all(qs_grid);
@@ -682,6 +724,13 @@ void simple_qs_build(void) {
 void simple_qs_create(lv_obj_t *r) {
     qs_last_playing = qs_last_progress = -1;
     qs_root = r;
+    if (own_theme()) {
+        own_theme()->qs_create(r);
+        own_theme()->qs_battery(qs_percent, qs_charging);
+        if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 500, NULL);
+        simple_qs_visible(screen_current() == SCR_QUICK);
+        return;
+    }
     lv_obj_set_style_bg_color(r, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(r, 255, 0);
     qs_bright = arc(r, 222, 318, 1);
@@ -873,6 +922,7 @@ lv_obj_t *simple_test_qs_button(int slot) {
 int simple_owns_point(int x, int y) {
     if (!th_simple()) return 0;
     if (simple_volume_visible()) return 1;
+    if (own_theme() && own_theme()->qs_owns(x, y)) return 1;
     if (nav_on) return 1;
     return nav_hub && !lv_obj_has_flag(nav_hub, LV_OBJ_FLAG_HIDDEN) && (x-180)*(x-180)+(y-316)*(y-316) <= 36*36;
 }
@@ -918,42 +968,63 @@ void simple_test_feedback_frame(int v) {
     arrow_frame(action_arrow, v);
 }
 
-/* Squash volume B: a bottom cap concentric with the launcher, without a full-screen scrim. */
+/* The volume popup, without a full-screen scrim. Squash: a bottom cap concentric with the launcher. Dunkel: a dark,
+ * see-through pill floating over the cover, sv_dunkel_build. */
 static lv_obj_t *sv_root, *sv_sheet, *sv_arc, *sv_value;
 static lv_timer_t *sv_timer, *sv_retry;
 static int sv_pending, sv_closing, sv_offset = 12, sv_target, sv_failures;
 static uint32_t sv_sent;
-/* Squash's volume is an arc; Dunkel's a straight slider on a bottom sheet */
+/* Squash's volume is an arc; Dunkel's a straight slider in the pill */
 static int sv_get(void) {
+    if (own_theme()) return own_theme()->volume_get();
     return th_dunkel() ? lv_slider_get_value(sv_arc) : lv_arc_get_value(sv_arc);
 }
 static void sv_set(int v) {
-    if (th_dunkel()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
+    if (own_theme()) own_theme()->volume_set(v);
+    else if (th_dunkel()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
     else lv_arc_set_value(sv_arc, v);
 }
 static void sv_dunkel_build(void);
+#define SV_DW 268                                             /* Dunkel's pill */
+#define SV_DH 72
+#define SV_DY 76                                              /* over the cover on Music, clear of the title */
+/* The sheet starts here: just above Squash's cap, or Dunkel's pill itself. Moving it redraws that much, not all of it */
+#define SV_TOP (own_theme() ? 0 : th_dunkel() ? SV_DY : 212)
 static void sv_frame(void *o, int32_t y) {
     sv_offset = y;
-    lv_obj_set_y(o, y);
+    lv_obj_set_y(o, SV_TOP+y);
+}
+int simple_volume_visible(void) {
+    return sv_root && !lv_obj_has_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
+}
+/* The root only catches taps and paints nothing, so showing or hiding it redraws the sheet alone. */
+static void sv_root_show(int show) {
+    lv_display_t *d = lv_obj_get_display(sv_root);
+    int was = simple_volume_visible();
+    if (!show) lv_obj_invalidate(sv_sheet);
+    lv_display_enable_invalidation(d, false);
+    if (show) {
+        lv_obj_remove_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(sv_root);
+    } else lv_obj_add_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
+    lv_display_enable_invalidation(d, true);
+    if (show && !was) lv_obj_invalidate(sv_sheet);
 }
 static void sv_hidden(lv_anim_t *a) {
     (void)a;
     if (sv_closing) {
-        lv_obj_add_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
+        sv_root_show(0);
         sv_closing = 0;
     }
-}
-int simple_volume_visible(void) {
-    return sv_root && !lv_obj_has_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
 }
 static void sv_close(void) {
     if (!simple_volume_visible() || sv_closing) return;
     lv_timer_pause(sv_timer);
     sv_closing = 1;
     lv_anim_delete(sv_sheet, sv_frame);
-    if (!screen_get_anim()) {
+    if (own_theme() || !screen_get_anim()) {                     /* Tide's and Blink's fill the screen: they come and go at once */
         sv_frame(sv_sheet, 12);
-        lv_obj_add_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
+        sv_root_show(0);
         sv_closing = 0;
         return;
     }
@@ -975,8 +1046,14 @@ static void sv_wake(void) {
     lv_timer_reset(sv_timer);
     lv_timer_resume(sv_timer);
 }
+static lv_obj_t *sv_glyph;                                   /* Dunkel: silent, quiet or loud */
 static void sv_number(int v) {
     char b[12];
+    if (sv_glyph) {
+        const char *g = v <= 0 ? LV_SYMBOL_MUTE : v < VOL_MAX / 2 ? LV_SYMBOL_VOLUME_MID : LV_SYMBOL_VOLUME_MAX;
+        if (strcmp(lv_label_get_text(sv_glyph), g)) lv_label_set_text_static(sv_glyph, g);
+    }
+    if (!sv_value) return;                                   /* Tide and Blink write their own */
     snprintf(b, sizeof b, "%d", v);
     if (strcmp(lv_label_get_text(sv_value), b)) lv_label_set_text(sv_value, b);
 }
@@ -1039,19 +1116,19 @@ void simple_volume_show(int value) {
         lv_obj_set_user_data(sv_root, &simple_control_tag);
         kit_keep(sv_root);
         lv_obj_add_event_cb(sv_root, sv_dismiss, LV_EVENT_CLICKED, NULL);
-        if (th_dunkel()) {                                  /* Dunkel: Music dims behind the sheet */
-            lv_obj_set_style_bg_color(sv_root, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(sv_root, 140, 0);
-        }
         sv_sheet = lv_obj_create(sv_root);
         lv_obj_remove_style_all(sv_sheet);
-        lv_obj_set_size(sv_sheet, 360, 360);
+        lv_obj_set_size(sv_sheet, 360, 360-SV_TOP);
         lv_obj_clear_flag(sv_sheet, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
         lv_obj_set_user_data(sv_sheet, &simple_control_tag);
         kit_keep(sv_sheet);
-        if (th_dunkel()) sv_dunkel_build();
+        if (own_theme()) {
+            sv_arc = own_theme()->volume_build(sv_sheet, sv_close);
+            lv_obj_set_user_data(sv_arc, &simple_control_tag);
+            lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
+        } else if (th_dunkel()) sv_dunkel_build();
         else {
-        lv_obj_t *cap = circle(sv_sheet, 180, 468, 500);
+        lv_obj_t *cap = circle(sv_sheet, 180, 468-SV_TOP, 500);
         lv_obj_set_style_bg_color(cap, TC(SURFACE), 0);
         lv_obj_set_style_bg_opa(cap, 255, 0);
         lv_obj_set_style_border_opa(cap, 125, 0);
@@ -1059,7 +1136,7 @@ void simple_volume_show(int value) {
         sv_arc = lv_arc_create(sv_sheet);
         lv_obj_remove_style_all(sv_arc);
         lv_obj_set_size(sv_arc, 460, 460);
-        lv_obj_set_pos(sv_arc, -50, 238);
+        lv_obj_set_pos(sv_arc, -50, 238-SV_TOP);
         lv_arc_set_rotation(sv_arc, 0);
         lv_arc_set_bg_angles(sv_arc, 235, 305);
         lv_arc_set_range(sv_arc, 0, VOL_MAX);
@@ -1079,16 +1156,16 @@ void simple_volume_show(int value) {
         lv_obj_set_user_data(sv_arc, &simple_control_tag);
         kit_keep(sv_arc);
         lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
-        sv_value = label(sv_sheet, "", 144, 241, 72, TF(MUSIC_ARTIST), TC(TEXT_PRIMARY));
-        lv_obj_t *hub = circle(sv_sheet, 180, 316, 72);
+        sv_value = label(sv_sheet, "", 144, 241-SV_TOP, 72, TF(MUSIC_ARTIST), TC(TEXT_PRIMARY));
+        lv_obj_t *hub = circle(sv_sheet, 180, 316-SV_TOP, 72);
         lv_obj_set_style_bg_color(hub, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(hub, 255, 0);
         lv_obj_add_event_cb(hub, sv_dismiss, LV_EVENT_CLICKED, NULL);
         simple_logo(hub);
-        label(sv_sheet, "0", 46, 278, 40, TF(UI_18), TC(TEXT_SECONDARY));
+        label(sv_sheet, "0", 46, 278-SV_TOP, 40, TF(UI_18), TC(TEXT_SECONDARY));
         char max[12];
         snprintf(max, sizeof max, "%d", VOL_MAX);
-        label(sv_sheet, max, 270, 278, 44, TF(UI_18), TC(TEXT_SECONDARY));
+        label(sv_sheet, max, 270, 278-SV_TOP, 44, TF(UI_18), TC(TEXT_SECONDARY));
         }
         sv_timer = lv_timer_create(sv_timeout, 1800, NULL);
         lv_timer_pause(sv_timer);
@@ -1103,13 +1180,12 @@ void simple_volume_show(int value) {
         sv_set(value);
         sv_number(value);
     }
-    lv_obj_remove_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(sv_root);
+    sv_root_show(1);
     sv_wake();
     if (opening) {
         sv_closing = 0;
         lv_anim_delete(sv_sheet, sv_frame);
-        if (!screen_get_anim()) {
+        if (own_theme() || !screen_get_anim()) {
             sv_frame(sv_sheet, 0);
             return;
         }
@@ -1126,53 +1202,40 @@ void simple_volume_show(int value) {
     }
 }
 
-/* Dunkel: a sheet rising from the bottom - "VOLUME", the number, a straight line with a white knob between the
- * quiet and loud speaker glyphs. A tap above the sheet closes it, as on Squash. */
+/* Dunkel: a pill floating over whatever is on - the speaker, a straight line with a white knob, the number. The screen
+ * shows through it a little and stays as it is around it. A tap beside the pill closes it, as on Squash. */
 static void sv_dunkel_build(void) {
-    lv_obj_t *p = lv_obj_create(sv_sheet);
-    lv_obj_remove_style_all(p);
-    lv_obj_set_pos(p, 0, 212);
-    lv_obj_set_size(p, 360, 190);
-    lv_obj_set_style_radius(p, 28, 0);
-    lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(p, 255, 0);
-    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                      /* a tap on the sheet keeps it */
-    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
-    lv_obj_set_user_data(p, &simple_control_tag);
-    kit_keep(p);
-    lv_obj_t *grab = lv_obj_create(p);
-    lv_obj_remove_style_all(grab);
-    lv_obj_set_size(grab, 32, 4);
-    lv_obj_align(grab, LV_ALIGN_TOP_MID, 0, 10);
-    lv_obj_set_style_radius(grab, 2, 0);
-    lv_obj_set_style_bg_color(grab, TC(BORDER_STRONG), 0);
-    lv_obj_set_style_bg_opa(grab, 255, 0);
-    kit_keep(grab);
-    lv_obj_t *cap = label(p, "VOLUME", 0, 24, 360, TF(UI_12), TC(TEXT_SECONDARY));
-    (void)cap;
-    sv_value = label(p, "", 0, 40, 360, TF(UI_32), TC(TEXT_PRIMARY));
+    lv_obj_t *p = sv_sheet;
+    lv_obj_set_x(p, 180 - SV_DW / 2);
+    lv_obj_set_size(p, SV_DW, SV_DH);
+    lv_obj_set_style_radius(p, SV_DH / 2, 0);
+    lv_obj_set_style_bg_color(p, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(p, 230, 0);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                      /* a tap on the pill keeps it */
+    sv_glyph = label(p, LV_SYMBOL_VOLUME_MAX, 18, 0, 36, TF(QS_ICON_28), TC(TEXT_PRIMARY));
+    lv_obj_align(sv_glyph, LV_ALIGN_LEFT_MID, 18, 0);
+    sv_value = label(p, "", 0, 0, 52, TF(UI_22), TC(TEXT_PRIMARY));
+    lv_obj_align(sv_value, LV_ALIGN_RIGHT_MID, -12, 0);
     sv_arc = lv_slider_create(p);
     lv_obj_remove_style_all(sv_arc);
-    lv_obj_set_size(sv_arc, 200, 4);
-    lv_obj_set_pos(sv_arc, 80, 102);
+    lv_obj_set_size(sv_arc, 120, 6);
+    lv_obj_align(sv_arc, LV_ALIGN_LEFT_MID, 66, 0);
     lv_slider_set_range(sv_arc, 0, VOL_MAX);
-    lv_obj_set_ext_click_area(sv_arc, 22);                         /* a 48 px band to grab */
+    lv_obj_set_ext_click_area(sv_arc, 28);                         /* the pill's height to grab */
     lv_obj_clear_flag(sv_arc, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
-    lv_obj_set_style_radius(sv_arc, 2, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sv_arc, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_MAIN);
-    lv_obj_set_style_radius(sv_arc, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(sv_arc, 3, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sv_arc, TC(TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sv_arc, 60, LV_PART_MAIN);
+    lv_obj_set_style_radius(sv_arc, 3, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sv_arc, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_INDICATOR);
     lv_obj_set_style_radius(sv_arc, LV_RADIUS_CIRCLE, LV_PART_KNOB);
     lv_obj_set_style_bg_color(sv_arc, TC(TEXT_PRIMARY), LV_PART_KNOB);
     lv_obj_set_style_bg_opa(sv_arc, 255, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(sv_arc, 6, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(sv_arc, 5, LV_PART_KNOB);
     lv_obj_set_user_data(sv_arc, &simple_control_tag);
     kit_keep(sv_arc);
     lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
-    label(p, LV_SYMBOL_VOLUME_MID, 40, 94, 32, TF(UI_16), TC(TEXT_SECONDARY));
-    label(p, LV_SYMBOL_VOLUME_MAX, 288, 94, 32, TF(UI_16), TC(TEXT_SECONDARY));
 }
 /* Shared Squash connection header: generous controls inside the round top safe area.
  * Fonts keep the theme's user-text fallbacks; live radio state still comes from wifi.c / bt.c. */
@@ -1245,6 +1308,11 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
         lv_style_value_t v;
         if (lv_obj_get_local_style_prop(o, props[p], &v, sels[s]) != LV_STYLE_RES_FOUND) continue;
         uint32_t c = lv_color_to_u32(v.color)&0xFFFFFFu;
+        if (th_tide()) {                                     /* the whole screen follows the pair, every shade of it */
+            uint32_t n = theme_tide_map(c);
+            if (n != c) lv_obj_set_local_style_prop(o, props[p], (lv_style_value_t){.color = theme_color_from_rgb(n)}, sels[s]);
+            continue;
+        }
         for (int k = 0; k < RC_N; k++) if (c == from[k]) {
             lv_style_value_t n = {.color = to[k]};
             lv_obj_set_local_style_prop(o, props[p], n, sels[s]);
@@ -1255,6 +1323,10 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
 }
 void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
     if (!th_simple()) return;
+    if (th_blink()) {                                        /* only its skin changes, and it paints that itself */
+        own_theme()->colours_changed();
+        return;
+    }
     lv_color_t cv = TC(CANVAS), oa = theme_color_from_rgb(old_acc), na = TC(ACCENT_PRIMARY);
     uint32_t from[RC_N] = {old_acc, lv_color_to_u32(theme_color_mix(oa, cv, 38))&0xFFFFFFu, lv_color_to_u32(theme_color_mix(oa, cv, 12))&0xFFFFFFu, old_sel};
     lv_color_t to[RC_N] = {na, theme_color_mix(na, cv, 38), theme_color_mix(na, cv, 12), TC(SURFACE_SELECTED)};
@@ -1263,5 +1335,11 @@ void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
         if (r) recolour(r, from, to);
     }
     lv_obj_t *kept[] = {nav_root, nav_hub, qs_root, sv_root, action_arrow};
+    if (th_tide()) {                                         /* its map is no second pass: a colour may be both old and new */
+        recolour(lv_layer_top(), from, to);
+        lv_obj_report_style_change(NULL);
+        own_theme()->colours_changed();
+        return;
+    }
     for (unsigned i = 0; i < sizeof kept/sizeof *kept; i++) if (kept[i]) recolour(kept[i], from, to);   /* a second pass finds nothing old */
 }

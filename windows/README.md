@@ -1,5 +1,8 @@
 # Windows app source
 
+> **This is about Disco 4,** which keeps working but is no longer supported. Disco 5 is a one-time flash over USB:
+> [Install Disco 5](https://github.com/zmd22/diskos-disco/blob/main/docs/INSTALL.md)
+
 Source for `diskOS-Disco.exe`, the Windows installer GUI. It runs the Linux installer inside a private WSL distro and
 attaches the Disc via usbipd-win. User guide: [docs/WINDOWS.md](../docs/WINDOWS.md).
 

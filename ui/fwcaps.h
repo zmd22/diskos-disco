@@ -14,6 +14,7 @@
 
 /* Stock main-OS version (e.g. 209, 228); 0 if it can't be read. Cached after the first call. */
 int fw_os_ver(void);
+#define FW_DISCFW 9000   /* the discfw build (make DISCFW=1): not a FiiO version, so no FiiO-only command is ever sent */
 
 /* True for firmware generations whose player needs diskOS's runtime LOCALPLAYER init handshake
  * (0666 route + 0657 work-mode, sent once per player generation), and separately for those that

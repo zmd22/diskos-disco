@@ -1,0 +1,31 @@
+#!/bin/sh
+# Disco calls GNU wget; discfw has BusyBox's, without --content-on-error and --post-file, but a full curl. This takes the
+# options Disco uses and answers with GNU wget's exit codes (8: the server said no, 5: certificate, 4: network).
+out=- post= onerr= t=30 tries=1 url=
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-qO-) out=- ;;
+	-qO | -O) out=$2; shift ;;
+	-q) ;;
+	-T) t=$2; shift ;;
+	-t) tries=$2; shift ;;
+	--content-on-error) onerr=1 ;;
+	--post-file=*) post=${1#--post-file=} ;;
+	-*) echo "wget: option $1 is not known here" >&2; exit 2 ;;
+	*) url=$1 ;;
+	esac
+	shift
+done
+[ -n "$url" ] || exit 2
+set -- -sSL --max-redirs 10 --connect-timeout "$t" --speed-limit 1 --speed-time "$t" --retry $((tries - 1)) -A Wget/1.21 -o "$out"
+[ -n "$post" ] && set -- "$@" --data-binary "@$post"
+if [ -n "$onerr" ]; then
+	exec 4>&1
+	code=$(curl "$@" -w '%{stderr}%{http_code}' -- "$url" 2>&1 1>&4)
+	rc=$?
+	case "$rc:${code##*[!0-9]}" in 0:[123]??) exit 0 ;; 0:*) exit 8 ;; esac
+else
+	curl -f "$@" -- "$url"
+	rc=$?
+fi
+case $rc in 0) exit 0 ;; 22) exit 8 ;; 35 | 51 | 60) exit 5 ;; 23) exit 3 ;; *) exit 4 ;; esac

@@ -38,6 +38,9 @@ static void go_music(void) {
 static void go_search(void) {
     screen_show(SCR_SEARCH);
 }
+static void go_shuffle(void) {
+    disco_nav_action_run(DISCO_NAV_SHUFFLE);
+}
 static void go_queue(void) {
     queue_open();
 }
@@ -69,21 +72,23 @@ static void go_settings(void) {
 
 static const zitem_t ITEMS[] = {
     { "now playing", "home.zune.nowplaying", go_np },
-    { "music",       "home.zune.music",      go_music },
+    { "library",     "home.zune.music",      go_music },
     { "queue",       "home.zune.queue",      go_queue },
     { "search",      "home.zune.search",     go_search },
+    { "shuffle songs", "home.zune.shuffle",  go_shuffle },
     { "equalizer",   "home.zune.eq",         go_eq },
     { "modes",       "home.zune.modes",      go_modes },
     { "sendspin",    "home.zune.sendspin",   go_ma },
     { "bluetooth",   "home.zune.bt",         go_bt },
     { "wi-fi",       "home.zune.wifi",       go_wifi },
     { "weather",     "home.zune.weather",    go_weather },
-    { "apps",        "home.zune.apps",       go_apps },
+    { "shortcuts",   "home.zune.apps",       go_apps },
+    { "apps",        "home.zune.appshelf",   appshelf_open },
     { "settings",    "home.zune.settings",   go_settings },
 };
 #define ZN ((int)(sizeof ITEMS / sizeof ITEMS[0]))
 #define NP_IDX 0
-#define WX_IDX 9
+#define WX_IDX 10
 
 /* the dial loops: three copies of the list, and when a scroll settles outside the middle copy it jumps by one copy
  * (an identical picture), so it never runs out either way */
@@ -174,8 +179,8 @@ static void scroll_cb(lv_event_t *e) {
     dial_layout();
 }
 static int g_recentring;
-static void scroll_end_cb(lv_event_t *e) {                 /* settled in an outer copy: hop to the same row in the middle one */
-    (void)e;
+/* back to the same row in the middle copy (an identical picture), so the list never runs out either way */
+static void recentre(void) {
     if (!g_dial || g_recentring) return;
     int y = lv_obj_get_scroll_y(g_dial), f = (y + ZH_PITCH / 2) / ZH_PITCH;
     if (f >= ZN && f < 2 * ZN) return;
@@ -183,6 +188,15 @@ static void scroll_end_cb(lv_event_t *e) {                 /* settled in an oute
     lv_obj_scroll_to_y(g_dial, y + (f < ZN ? ZN : -ZN) * ZH_PITCH, LV_ANIM_OFF);
     g_recentring = 0;
     dial_layout();
+}
+static void scroll_end_cb(lv_event_t *e) {                 /* settled */
+    (void)e;
+    /* LVGL also says "end" when a new flick replaces a dial that was still settling, from inside lv_anim_start(). Jumping
+     * then would free the animation being started (a crash) or stop the one just started. Its own end comes later. */
+    if (g_dial && !lv_anim_get(g_dial, NULL)) recentre();
+}
+static void scroll_begin_cb(lv_event_t *e) {               /* a finger takes over, perhaps before the last flick settled */
+    if (!lv_event_get_param(e)) recentre();
 }
 static void item_hold(lv_event_t *e) {
     (void)e;
@@ -219,6 +233,7 @@ void zhome_create(lv_obj_t *root) {
     lv_obj_remove_flag(g_dial, LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_add_event_cb(g_dial, scroll_cb, LV_EVENT_SCROLL, NULL);
     lv_obj_add_event_cb(g_dial, scroll_end_cb, LV_EVENT_SCROLL_END, NULL);
+    lv_obj_add_event_cb(g_dial, scroll_begin_cb, LV_EVENT_SCROLL_BEGIN, NULL);
 
     for (int p = 0; p < ZP; p++) {
         int i = p % ZN, c = p / ZN;
