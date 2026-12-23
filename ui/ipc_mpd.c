@@ -757,6 +757,13 @@ static void do_play(const char *f) {
     order_make(first);
     play_at(g_cur);
 }
+static int skip_follows(void) {
+    pthread_mutex_lock(&g_mu);
+    const char *f = g_cmd_n > 0 ? g_cmds[g_cmd_h].f : "";
+    int yes = !strcmp(f, "0201000C0001") || !strcmp(f, "0201000C0002");
+    pthread_mutex_unlock(&g_mu);
+    return yes;
+}
 static void do_transport(int what) {
     if (what || g_play_state != ST_PLAY) ma_yield();       /* Sendspin gives the output back first */
     if (what == 0) {
@@ -764,8 +771,11 @@ static void do_transport(int what) {
         else if (g_play_state == ST_PAUSE) mpd_cmd(NULL, NULL, "pause 0");
         else if (g_cur >= 0 && g_cur < g_n) play_at(g_cur);
     } else if (g_n > 0 && g_cur >= 0) {
-        int at = step_from(g_cur, what == 1 ? 1 : -1);
-        play_at(at >= 0 ? at : what == 1 ? 0 : g_cur);
+        static int skipped = -1;                           /* where the presses so far lead, while more are waiting */
+        int from = skipped >= 0 && skipped < g_n ? skipped : g_cur, at = step_from(from, what == 1 ? 1 : -1);
+        if (at < 0) at = what == 1 ? 0 : from;
+        skipped = skip_follows() ? at : -1;                /* only the last of several quick presses starts a song */
+        if (skipped < 0) play_at(at);
     }
 }
 static void do_favourite(int on) {

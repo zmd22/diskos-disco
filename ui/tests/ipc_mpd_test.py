@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 diskOS contributors
 """Disco's discfw player link (ui/ipc_mpd.c) against a real MPD with a silent output.
-Needs mpd, a C compiler and libasan; everything lives in a temporary folder. Usage: ipc_mpd_test.py"""
+Needs mpd, a C compiler and libasan; everything lives in a temporary folder. Usage: ipc_mpd_test.py
+MPD_TEST_OUTPUT replaces the lines of the output, for a sound card (or one in software) instead of the silent one.
+If MPD itself hangs in seeks and skips now and then: glibc before 2.41 can lose wakeups (its bug 25847). The Disc uses uClibc."""
 import os, shutil, sqlite3, struct, subprocess, sys, tempfile, time
 UI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if not shutil.which('mpd'):
     sys.exit('mpd is not installed')
 
 def wav(path, seconds):
-    n = 8000 * seconds
+    # CD format: MPD can miss a wake-up when a short song is already decoded, and then takes a command only after 64
+    # chunks, which is 1.5 s here (16 s with small 8 kHz files)
+    n = 44100 * 4 * seconds
     with open(path, 'wb') as f:
-        f.write(b'RIFF' + struct.pack('<I', 36 + n * 2) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, 8000, 16000, 2, 16) + b'data' + struct.pack('<I', n * 2) + bytes(n * 2))
+        f.write(b'RIFF' + struct.pack('<I', 36 + n) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 2, 44100, 176400, 4, 16) + b'data' + struct.pack('<I', n) + bytes(n))
 
 with tempfile.TemporaryDirectory() as t:
     card, music = t + '/card', t + '/music'
@@ -51,7 +55,7 @@ with tempfile.TemporaryDirectory() as t:
     db.close()
     with open(t + '/mpd.conf', 'w') as f:
         f.write(f'bind_to_address "{t}/mpd.sock"\nmusic_directory "{music}"\nplaylist_directory "{t}"\nstate_file "{t}/state"\n'
-                'audio_output {\n type "null"\n name "DAC"\n}\n')
+                'audio_output {\n name "DAC"\n' + os.environ.get('MPD_TEST_OUTPUT', 'type "null"') + '\n}\n')
     mpd = subprocess.Popen(['mpd', '--no-daemon', t + '/mpd.conf'], stderr=open(t + '/mpd.log', 'w'))
     try:
         time.sleep(1)
