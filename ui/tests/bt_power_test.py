@@ -75,7 +75,7 @@ STUBS = {
 with tempfile.TemporaryDirectory() as d:
     d = Path(d)
     (d / "t.c").write_text(C)
-    subprocess.run(["cc", "-std=gnu11", "-o", str(d / "t"), str(d / "t.c")], check=True)
+    subprocess.run(["cc", '-DON_DISCFW=0',"-std=gnu11", "-o", str(d / "t"), str(d / "t.c")], check=True)
     out = subprocess.run([str(d / "t"), str(d)], capture_output=True, text=True, check=True).stdout.strip()
     assert out == "3", "expected bring-up, teardown, bring-up; got %s scripts" % out
     bin_ = d / "bin"; bin_.mkdir()

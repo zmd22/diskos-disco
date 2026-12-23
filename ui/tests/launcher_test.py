@@ -118,7 +118,7 @@ int main(int argc, char **argv){
 with tempfile.TemporaryDirectory(prefix='diskos-launcher-test-') as temp:
     root=Path(temp);c=root/'test.c';exe=root/'test';c.write_text(harness)
     status=root/'status'; blog=root/'boot.log'
-    subprocess.run([os.environ.get('CC','cc'),'-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
+    subprocess.run([os.environ.get('CC','cc'),'-DON_DISCFW=0','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
                     '-DLAUNCH_STATUS_PATH="%s"' % status, '-DBOOT_LOG_PATH="%s"' % blog, '-DLAUNCH_DEADLINE_S=2', '-DPLAYER_COMM_NAME="test"',
                     str(c),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True)
@@ -157,7 +157,7 @@ helper=s[a:b].replace('"/usr/data/fiio/db/sysconfig.db"','test_db').replace('"/s
 with tempfile.TemporaryDirectory(prefix='diskos-first-run-test-') as temp:
     root=Path(temp);c=root/'test.c';exe=root/'test'
     c.write_text('#include <stdio.h>\n#include <sys/stat.h>\n#include <errno.h>\nstatic char *test_db,*test_card;\n'+helper+'\nint main(int argc,char **argv){ if(argc!=3)return 2;test_db=argv[1];test_card=argv[2];printf("%d\\n",player_config_absent_without_card());}\n')
-    subprocess.run(['cc','-Wall','-Wextra','-Werror',str(c),'-o',str(exe)],check=True)
+    subprocess.run(['cc','-DON_DISCFW=0','-Wall','-Wextra','-Werror',str(c),'-o',str(exe)],check=True)
     db=root/'sysconfig.db';card=root/'card'
     def check(expected,card_path=card):
         assert subprocess.check_output([str(exe),str(db),str(card_path)])==f'{expected}\n'.encode()

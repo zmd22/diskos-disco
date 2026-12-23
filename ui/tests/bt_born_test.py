@@ -166,5 +166,5 @@ int main(void){
 }
 '''
     (d / "t.c").write_text(C)
-    subprocess.run(["cc", "-std=gnu11", "-o", str(d / "t"), str(d / "t.c")], check=True)
+    subprocess.run(["cc", '-DON_DISCFW=0',"-std=gnu11", "-o", str(d / "t"), str(d / "t.c")], check=True)
     r = subprocess.run([str(d / "t")], capture_output=True, text=True); print(r.stdout.strip(), r.stderr.strip()); r.check_returncode()

@@ -124,8 +124,8 @@ int main(int argc,char **argv){
 '''
 with tempfile.TemporaryDirectory(prefix='diskos-stability-') as td:
  t=Path(td);(t/'eq.c').write_text(prefix+gate+utils+reader+wrapper+writer+state+helpers+io+poll+tail)
- subprocess.run(['gcc','-std=gnu11','-Wall','-Wextra','-Werror','-I'+str(app),str(t/'eq.c'),'-l:libsqlite3.so.0','-lm','-pthread','-o',str(t/'eq')],check=True)
+ subprocess.run(['gcc','-DON_DISCFW=0','-std=gnu11','-Wall','-Wextra','-Werror','-I'+str(app),str(t/'eq.c'),'-l:libsqlite3.so.0','-lm','-pthread','-o',str(t/'eq')],check=True)
  subprocess.run([str(t/'eq'),str(t/'db')],check=True)
  (t/'commands.c').write_text(command_test)
- subprocess.run(['gcc','-D_GNU_SOURCE','-std=gnu11','-Wall','-Wextra','-Werror','-I'+str(app),'-DUI_INSTANCE_LOCK="'+str(t/'instance.lock')+'"',str(t/'commands.c'),str(app/'command_spawn.c'),str(app/'ui_instance.c'),'-o',str(t/'commands')],check=True)
+ subprocess.run(['gcc','-DON_DISCFW=0','-D_GNU_SOURCE','-std=gnu11','-Wall','-Wextra','-Werror','-I'+str(app),'-DUI_INSTANCE_LOCK="'+str(t/'instance.lock')+'"',str(t/'commands.c'),str(app/'command_spawn.c'),str(app/'ui_instance.c'),'-o',str(t/'commands')],check=True)
  subprocess.run([str(t/'commands')],check=True)

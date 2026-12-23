@@ -118,5 +118,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory() as td:
     p=Path(td);(p/'test.c').write_text(c)
-    subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run(['cc','-DON_DISCFW=0','-Ddiscfw_set(...)=((void)0)','-std=c11','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True)

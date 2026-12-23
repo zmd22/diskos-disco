@@ -110,5 +110,5 @@ int main(int argc,char**argv){
 cases=['retry-spawn','retry-flush','retry-drain','retry-timeout','retry-send','drain-input','touch','drain-busy','sync-input','sync-busy','late-audio','disable','reconnect','restart','blocked','invalid','manual','sleep','protected']
 with tempfile.TemporaryDirectory(prefix='idle-shutdown-') as tmp:
  p=Path(tmp);(p/'test.c').write_text(prefix+src+post)
- subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Wno-unused-parameter','-ffunction-sections','-fdata-sections','-I'+str(app),str(p/'test.c'),'-Wl,--gc-sections','-o',str(p/'test')],check=True)
+ subprocess.run(['cc','-DON_DISCFW=0','-std=gnu11','-Wall','-Wextra','-Wno-unused-parameter','-ffunction-sections','-fdata-sections','-I'+str(app),str(p/'test.c'),'-Wl,--gc-sections','-o',str(p/'test')],check=True)
  for case in cases:subprocess.run([str(p/'test'),case],check=True)
