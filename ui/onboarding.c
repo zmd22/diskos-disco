@@ -31,7 +31,7 @@ const char *onboarding_gesture_text(int id) {
     if (th_dunkel()) {   /* Dunkel: its own gestures and words */
         if (id == HINT_MENU) return "Swipe up on Music for the menu.";
         if (id == HINT_NAV) return "Scroll the list; tap to open. Swipe down from the top of the sheet to close.";
-        if (id == HINT_VOLUME) return "Drag the slider for volume. Tap above the sheet to close.";
+        if (id == HINT_VOLUME) return "Drag the slider for volume. Tap beside it to close.";
         if (id == HINT_SHORTCUTS) return "Swipe in from the right edge for Next up.";
         if (id == HINT_MUSIC_GESTURES) return "Swipe the cover for next / previous. Double-tap it to play or pause.";
         if (id == HINT_MUSIC) return simple_cfg_get_int("disco_title_hold", 0) == 0 ? "Tap the title for track options. Hold it for full screen."
