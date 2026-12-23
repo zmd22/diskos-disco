@@ -28,6 +28,12 @@ _Static_assert(sizeof limits/sizeof *limits == HINT_COUNT, "hint limits");
 _Static_assert(sizeof text/sizeof *text == HINT_COUNT, "hint text");
 const char *onboarding_gesture_text(int id) {
     if (id < 0 || id >= HINT_COUNT) return "";
+    if (th_tide()) {
+        if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
+        if (id == HINT_BRIGHTNESS) return "Drag the middle bubble up or down for brightness.";
+        if (id == HINT_MUSIC_GESTURES || id == HINT_SEEK) return "Drag the cover up or down to move in the song. Swipe it to skip.";
+        if (id == HINT_CLOCK) return "Tap the clock for the weather.";
+    }
     if (th_dunkel()) {   /* Dunkel: its own gestures and words */
         if (id == HINT_MENU) return "Swipe up on Music for the menu.";
         if (id == HINT_NAV) return "Scroll the list; tap to open. Swipe down from the top of the sheet to close.";
@@ -204,6 +210,7 @@ static void show_pill(int id) {
         x = disco_mirror() ? 54 : 148;
         message = disco_mirror() ? LV_SYMBOL_LEFT " Open drawer" : "Open drawer " LV_SYMBOL_RIGHT;
     }
+    if (th_tide() && (id == HINT_VOLUME || id == HINT_BRIGHTNESS || id == HINT_MUSIC_GESTURES || id == HINT_SEEK || id == HINT_CLOCK)) message = onboarding_gesture_text(id);
     if (th_dunkel() && id == HINT_MENU) message = "Swipe up from the bottom for the menu";   /* sized and centred like the rest */
     else if (th_simple() && id == HINT_MENU) {
         x = 90;

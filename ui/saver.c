@@ -5,6 +5,7 @@
 #include "null_theme.h"
 #include "screens.h"
 #include "braun.h"
+#include "tide.h"
 #include "theme.h"
 #include "classic.h"
 #include "ipc.h"
@@ -584,7 +585,8 @@ void saver_create(lv_obj_t *root)
         return;
     }
     if (th_disco_family()) {
-        dsaver_create(root);
+        if (th_tide()) tide_saver_create(root);
+        else dsaver_create(root);
         return;
     }            /* Disco: the Music screen at rest */
     if (th_braun()) {
@@ -846,7 +848,8 @@ void saver_set_clock(const char *t, const char *date)
         return;
     }
     if (th_disco_family()) {
-        dsaver_set_clock(t);
+        if (th_tide()) tide_saver_clock(t, date);
+        else dsaver_set_clock(t);
         return;
     }
     if (th_braun()) {
@@ -915,7 +918,7 @@ void saver_set_weather(const char *text)
         return;
     }
     if (th_disco_family()) {
-        dsaver_set_weather(text);
+        if (!th_tide()) dsaver_set_weather(text);
         return;
     }
     if (th_braun()) {
@@ -941,7 +944,8 @@ static void saver_put(const char *title, const char *artist, const void *backdro
         return;
     }
     if (th_disco_family()) {
-        dsaver_set_track(title, artist);
+        if (th_tide()) tide_saver_track(title, artist);
+        else dsaver_set_track(title, artist);
         return;
     }
     if (th_braun()) {

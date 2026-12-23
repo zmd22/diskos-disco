@@ -193,6 +193,7 @@ static const char *settings_page_title(const char *page) {
     if (!strcmp(page, "Theme navigation")) return "Navigation";
     if (strcmp(page, "Theme settings")) return page;
     if (th_disco()) return "Disco settings";
+    if (th_tide()) return "Tide settings";
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";

@@ -225,8 +225,8 @@ void zthumb_tick(void) {
     int on = (th_zune() || (screen_id == SCR_LIBRARY && library_wall_active())) && !ui_display_is_off() && (screen_id == SCR_LIBRARY || screen_id == SCR_PLVIEW || screen_id == SCR_PLPICK || screen_id == SCR_NPMENU || screen_id == SCR_NPHUB);
     if (g_force && !ui_display_is_off()) on = 1;
     {
-        if (screen_id == SCR_LIBRARY && curvelist_wheel() && !ui_display_is_off()) on = 1;
-    }   /* Wheel lists show covers in their rows */
+        if (screen_id == SCR_LIBRARY && (curvelist_wheel() || th_tide()) && !ui_display_is_off()) on = 1;
+    }   /* Wheel lists, and Tide's Albums, show covers in their rows */
     atomic_store(&z_visible, on);
     if (!on) return;
     pthread_mutex_lock(&g_mu);

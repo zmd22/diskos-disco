@@ -1386,6 +1386,23 @@ static lv_obj_t *base_row(void);
 static void zadd_row(lv_obj_t *r, int i);
 static void zalbum_row(lv_obj_t *r, int i);
 static int  zrow_special(int i);
+/* Tide's Albums: the cover, then the name and the artist */
+static void row_cover(lv_obj_t *r, int i) {
+    lv_obj_t *img = lv_image_create(r);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(img, 48, 48);
+    lv_obj_set_pos(img, 4, (ROW_H - 48) / 2);
+    lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
+    if (g_zrep) zthumb_bind(img, g_zrep[i], 48);
+    row_two(r, g_gnames[i], g_gartists[i], NULL);
+    for (uint32_t k = 1; k < lv_obj_get_child_count(r); k++) {
+        lv_obj_t *c = lv_obj_get_child(r, k);
+        if (!lv_obj_check_type(c, &lv_label_class)) continue;
+        lv_obj_set_x(c, 64);
+        lv_obj_set_width(c, 198);
+    }
+}
 static void add_row(int i) {
     int focus_me = (i == g_focus_idx);
     char dur[12];
@@ -1436,6 +1453,10 @@ static void add_row(int i) {
         case VIEW_ALBUMS: {
             ui_on(r, group_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)i, "library.group", UI_CORE);
             ui_on(r, group_play_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)i, "library.group_play.long", UI_CORE);
+            if (th_tide()) {
+                row_cover(r, i);
+                break;
+            }
             char cnt[12];
             snprintf(cnt, sizeof cnt, "%d", g_gcounts[i]);
             row_two(r, g_gnames[i], g_gartists[i], cnt);
@@ -3257,6 +3278,9 @@ static void library_reload_inner(void) {
             fill_start((n+2)/3);
             az_show(1);
         } else {
+            free(g_zrep);
+            g_zrep = th_tide() ? calloc((size_t)n, sizeof *g_zrep) : NULL;   /* its rows have covers */
+            if (g_zrep) mdb_album_rep_ids(g_zrep, n);
             g_count = n;
             fill_start(n);
             az_show(1);
@@ -3424,6 +3448,7 @@ static void library_reload(void) {
     g_restoring = 1;
     library_reload_inner();
     position_key(g_position_key);
+    if (th_tide()) pdots_update();                                      /* a short list has its water too */
     if (g_restore_y > 0 && !g_np_jump) {
         lv_obj_update_layout(g_list);
         lv_obj_scroll_to_y(g_list, g_restore_y, LV_ANIM_OFF);
