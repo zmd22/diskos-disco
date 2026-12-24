@@ -1,0 +1,124 @@
+# Publishes one finished version of Disco 5, only when someone starts it by hand for that version (Actions > Publish > Run workflow).
+# It never runs by itself: no push, tag or merge starts it.
+#
+#   test     builds the version from its commit and offers it in the pre-release discfw-dev, to Discs that take test versions.
+#            It stops unless the interface comes out exactly as the one that was checked before (its SHA-256).
+#   release  takes the image that was tested from discfw-dev, as it is, and makes it the release everyone on Disco 5 is offered.
+#
+# How to use it: docs/DISCFW.md, "Build".
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "test (discfw-dev only) or release (everyone, marked Latest)"
+        type: choice
+        options: [test, release]
+        default: test
+        required: true
+      version:
+        description: "Version, such as 5.0.3"
+        required: true
+      commit:
+        description: "Full commit the version is built from"
+        required: true
+      sha256:
+        description: "test: SHA-256 of the checked ui/mq_ui. release: SHA-256 of the tested image"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  KIND: ${{ inputs.kind }}
+  VERSION: ${{ inputs.version }}
+  COMMIT: ${{ inputs.commit }}
+  WANT: ${{ inputs.sha256 }}
+  IMAGE: discfw-disco-${{ inputs.version }}.squashfs
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash -euo pipefail {0}
+    steps:
+      - name: Check the request
+        run: |
+          [[ "$KIND" =~ ^(test|release)$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version number"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the full commit"; exit 1; }
+          [[ "$WANT" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Not a SHA-256"; exit 1; }
+          if gh release view "v$VERSION" > /dev/null 2>&1; then echo "::error::v$VERSION is already released"; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the commit
+        run: |
+          git merge-base --is-ancestor "$COMMIT" origin/dev-discfw || { echo "::error::The commit isn't in dev-discfw"; exit 1; }
+          grep -q "^#define DISCO_VERSION *\"$VERSION\"" ui/version.h || { echo "::error::The commit isn't version $VERSION"; exit 1; }
+          test -f "docs/releases/v$VERSION.md"
+
+      - name: Build and check the interface
+        if: inputs.kind == 'test'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q squashfs-tools patch
+          mkdir "$RUNNER_TEMP/in"
+          cd "$RUNNER_TEMP/in"
+          T=mipsel-n2008-musl-cross-gcc11.2.0-musl1.2.6-linux-x86_64.tar.xz
+          gh release download toolchain-gcc11.2 -p "$T"
+          echo "20a212c029f6da26c7545c5c96547cfa92a68d0df408a4943abbcc35a3ac49c6  $T" | sha256sum -c -
+          tar -xJf "$T"
+          curl -fsSLO https://github.com/olegantonyan/discfw/releases/download/1.0.2/discfw-1.0.2.squashfs   # build-image.sh checks it
+          cd "$GITHUB_WORKSPACE"
+          CROSS=$RUNNER_TEMP/in/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
+          make -s -j4 -C ui CROSS="$CROSS" DISCFW=1 mq_ui > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 4000 "$RUNNER_TEMP/build.log"; exit 1; }
+          make -s -C ui CROSS="$CROSS" diskos-artdec
+          sha256sum ui/mq_ui
+          echo "$WANT  ui/mq_ui" | sha256sum -c - || { echo "::error::This isn't the interface that was checked"; exit 1; }
+          sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sudo discfw/build-image.sh "$RUNNER_TEMP/in/discfw-1.0.2.squashfs" "$RUNNER_TEMP/out" release
+          sudo chown -R "$(id -u)" "$RUNNER_TEMP/out"
+
+      - name: Offer it to Discs on test versions
+        if: inputs.kind == 'test'
+        run: |
+          cd "$RUNNER_TEMP/out"
+          cp "$IMAGE.txt" ota.txt
+          gh release download discfw-dev -p ota.txt -O was.txt
+          if grep -q "name=$IMAGE " was.txt; then echo "::error::$VERSION is already offered in discfw-dev"; exit 1; fi
+          [ "$(gh release view discfw-dev --json isPrerelease -q .isPrerelease)" = true ]
+          gh release upload discfw-dev "$IMAGE" "$IMAGE.txt" --clobber    # left over only if an earlier run broke off
+          gh release view discfw-dev --json body -q .body > notes.md
+          sed -i "s|^Newest build:.*|Newest build: **$VERSION** (\`${COMMIT:0:7}\`). [What is new](https://github.com/$GH_REPO/blob/$COMMIT/docs/releases/v$VERSION.md)|" notes.md
+          gh release edit discfw-dev --notes-file notes.md
+          gh release upload discfw-dev ota.txt --clobber                   # last: from here on Discs are offered it
+          { echo "Offered in discfw-dev:"; echo; echo '```'; cat ota.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release it to everyone
+        if: inputs.kind == 'release'
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          gh release download discfw-dev -p "$IMAGE" -p "$IMAGE.txt"
+          mv "$IMAGE.txt" ota.txt
+          echo "$WANT  $IMAGE" | tee SHA256SUMS | sha256sum -c - || { echo "::error::This isn't the image that was tested"; exit 1; }
+          for f in "name=$IMAGE" "sha256=$WANT" "commit=${COMMIT:0:7}" "version=$VERSION"; do
+            tr ' ' '\n' < ota.txt | grep -qxF "$f" || { echo "::error::ota.txt doesn't say $f"; exit 1; }
+          done
+          # gh adds the files to a draft first, so the release is never "latest" without them
+          gh release create "v$VERSION" "$IMAGE" ota.txt SHA256SUMS --target "$COMMIT" --title "diskOS Disco! $VERSION" \
+            --notes-file "$GITHUB_WORKSPACE/docs/releases/v$VERSION.md" --latest
+          { echo "Released v$VERSION:"; echo; echo '```'; cat ota.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
