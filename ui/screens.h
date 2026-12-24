@@ -431,7 +431,8 @@ void ui_idle_actions_show(lv_obj_t *row, int show);
 int  ui_play_list(int list_type, const char *name, int pos1);   /* 1 = the play was sent (else refused/failed, toasted) */
 int  ui_play_favorite(int love_id, int pos1);   /* V2.57 favourites queue from this MY_LOVE.ID (row pos1) */
 int  ui_press_travel(void);   /* px the current/last touch moved; tap handlers under swipes ignore a moved press */
-int  ui_play_song_by_path(const char *path);   /* folder browser: play a track by absolute path (1=ok) */
+int  ui_play_song_by_path(const char *path);   /* play a track by absolute path, in all songs (1=ok) */
+int  ui_play_folder_song(const char *path);    /* folder browser: the same, but the queue is the file's folder (1=ok) */
 int  ui_play_playlist(long pid, int pos);
 /* swipe sensitivity (px of horizontal travel needed for a back-swipe); lower = more sensitive */
 void ui_set_swipe_thresh(int px);

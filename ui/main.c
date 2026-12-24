@@ -333,7 +333,7 @@ static void hwclock_save_tick(lv_timer_t *t);   /* defined below: starts the RTC
  *   class2: <f1 4hex><f2 4hex>  + string
  * SEEK     : 0103 (class2) <ms hi16><ms lo16>   e.g. 0103001000001388 = 5000ms  [VERIFIED]
  * PLAY     : 0100 (class2) <startpos-1 4hex><list_type 4hex><name>             [VERIFIED]
- *            list_type 0001=all-songs 0002=artist 0003=album 0006=favourites
+ *            list_type 0001=all-songs 0002=artist 0003=album 0004=folder 0006=favourites
  *            000A=genre (0000=resume current, no rebuild); player rebuilds
  *            LIST_SONG_0 from SONG via its own SQL, then starts at the track.
  * WORKMODE : 0102 000C <4-hex mode>   (Roon loop/shuffle; no-op in LOCAL - verify by ear)
@@ -2086,6 +2086,22 @@ int ui_play_song_by_path(const char *path) {
         return 0;
     }
     return ui_play_list(1, "", pos);
+}
+
+/* Folder browser -> play a file and stay in its folder: Next, Previous, Repeat and Shuffle go through the files the folder
+ * shows (issue b0hemia/diskOS#48). FiiO's player sorts a folder in an order of its own, so there it is still all songs. */
+int ui_play_folder_song(const char *path) {
+#ifdef DISKOS_DISCFW
+    char dir[380];                                         /* the longest name a play command can carry */
+    const char *sl = path ? strrchr(path, '/') : NULL;
+    if (sl && sl > path && (size_t)(sl - path) < sizeof dir) {
+        snprintf(dir, sizeof dir, "%.*s", (int)(sl - path), path);
+        int id = mdb_song_id_by_path(path);
+        int pos = id > 0 ? mdb_play_pos(id, 4, dir) : 0;
+        if (pos > 0) return ui_play_list(4, dir, pos);
+    }
+#endif
+    return ui_play_song_by_path(path);
 }
 
 /* ---- Audiobook playback session ---------------------------------------------------------------------

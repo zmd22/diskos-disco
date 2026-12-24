@@ -101,6 +101,7 @@ static void seek_end(void) {
 }
 
 int main(int argc, char **argv) {
+    char dir[300];
     int restarted = argc > 1 && !strcmp(argv[1], "restarted");
     discfw_databases();
     sqlite3_open(DISCFW_DATA "/fiio/db/song.db", &g_db);
@@ -193,6 +194,20 @@ int main(int argc, char **argv) {
     check(plays("Many 0003", 3000), "a playlist keeps the order it was made in");
     ipc_send_cmd("0201000C0001");
     check(plays("A1", 3000), "its second song");
+
+    snprintf(dir, sizeof dir, "%s/card/It's_1%%", DISCFW_DATA);
+    play(1, 4, dir);
+    check(plays("F2", 3000) && !strcmp(st.playing_num, "2/3"), "a folder from its second file, in file name order, without the folders in it");
+    ipc_send_cmd("0201000C0001");
+    check(plays("F3", 3000), "Next stays in the folder");
+    ipc_send_cmd("0102000C0003");
+    ipc_send_cmd("0201000C0001");
+    check(plays("F1", 3000), "Repeat All starts the folder again");
+    ipc_send_cmd("0102000C0000");
+    play(0, 5, "");
+    plays("Many 0003", 3000);
+    ipc_send_cmd("0201000C0001");
+    plays("A1", 3000);
 
     ipc_send_cmd("0104000C0001");
     usleep(300000);

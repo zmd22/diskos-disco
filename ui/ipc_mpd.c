@@ -475,6 +475,7 @@ static int queue_build(int type, int start, const char *name) {
         case 2: src = album_artist_mode() ? FROM_SONG("COALESCE(ALBUM_ARTIST,ARTIST)=?1") "ORDER BY " ORDER_TITLE
                                           : FROM_SONG("ARTIST=?1") "ORDER BY " ORDER_TITLE; break;
         case 3: src = FROM_SONG("ALBUM=?1") "ORDER BY " ORDER_ALBUM; break;
+        case 4: src = FROM_SONG(MDB_FOLDER_WHERE) "ORDER BY " MDB_FOLDER_ORDER; break;
         case 5: src = "FROM CUSTOM_PLAYLIST WHERE PLAYLIST_ID=(SELECT LIST_ID FROM CUSTOM_PLAYLIST_INDEX ORDER BY LIST_ID LIMIT 1)"; break;
         case 6: src = "FROM MY_LOVE WHERE lower(PATH) NOT LIKE '%.m4b' ORDER BY " ORDER_TITLE; break;
         case 7: src = album_artist_mode() ? FROM_SONG("COALESCE(ALBUM_ARTIST,ARTIST)=?1 AND ALBUM=?2") "ORDER BY " ORDER_ALBUM

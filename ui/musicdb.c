@@ -964,7 +964,7 @@ int mdb_current_play(mdb_song_t *out, int *pos_ms, int *is_playing) {
 /* The player rebuilds LIST_SONG_0 with these exact ORDER BY clauses before it
  * starts (reverse-engineered from mq_player's INSERT...SELECT SQL).  To make a
  * song tap land on the EXACT track, we compute the song's 1-based rank within
- * the same filtered+ordered set.  list_type: 1=all,2=artist,3=album,10=genre
+ * the same filtered+ordered set.  list_type: 1=all,2=artist,3=album,4=folder,10=genre
  * (anything else = unfiltered all-songs order).
  * Returns the 1-based position (>=1), or 1 if it can't be resolved. */
 /* The player's "Artist" grouping setting (SYSCONFIG.ARTIST_CLASS_TYPE, set by 0648): 0 = ARTIST, 1 = album artist.
@@ -1009,7 +1009,7 @@ int mdb_play_pos(int id, int list_type, const char *name) {
     if (!d) return 0;
     /* order + filter column are CONSTANTS chosen by list_type (never user text);
      * the playlist NAME is bound, not interpolated. */
-    const char *order = (list_type == 3) ? ORDER_ALBUM : ORDER_TAIL;
+    const char *order = (list_type == 3) ? ORDER_ALBUM : (list_type == 4) ? MDB_FOLDER_ORDER : ORDER_TAIL;
     const char *col   = (list_type == 3) ? "ALBUM" : (list_type == 2) ? "ARTIST" : (list_type == 10) ? "GENRE" : NULL;
     if (list_type == 2) {   /* the artist queue follows the player's Artist/Album-Artist setting */
         int cls = mdb_artist_class_type();
@@ -1020,7 +1020,10 @@ int mdb_play_pos(int id, int list_type, const char *name) {
     /* Exclude .m4b from the row-numbering so the position is BOOK-FREE, matching the music queue once books
      * are migrated out of SONG (the play path gates on that). Without this, a book still sitting in SONG
      * (migration pending) would shift the position and play the wrong track after the play-time migration. */
-    if (col)
+    if (list_type == 4)
+        snprintf(sql, sizeof sql,
+            "SELECT pos FROM (SELECT ID,ROW_NUMBER() OVER (ORDER BY %s) pos FROM SONG WHERE " MDB_FOLDER_WHERE " AND lower(PATH) NOT LIKE '%%.m4b') WHERE ID=?2;", order);
+    else if (col)
         snprintf(sql, sizeof sql,
             "SELECT pos FROM (SELECT ID,ROW_NUMBER() OVER (ORDER BY %s) pos FROM SONG WHERE %s=? AND lower(PATH) NOT LIKE '%%.m4b') WHERE ID=?;",
             order, col);
@@ -1029,7 +1032,7 @@ int mdb_play_pos(int id, int list_type, const char *name) {
             "SELECT pos FROM (SELECT ID,ROW_NUMBER() OVER (ORDER BY %s) pos FROM SONG WHERE lower(PATH) NOT LIKE '%%.m4b') WHERE ID=?;", order);
     sqlite3_stmt *st;
     if (sqlite3_prepare_v2(d, sql, -1, &st, NULL) != SQLITE_OK) return 0;
-    if (col) {
+    if (col || list_type == 4) {
         sqlite3_bind_text(st, 1, name ? name : "", -1, SQLITE_STATIC);
         sqlite3_bind_int(st, 2, id);
     }
