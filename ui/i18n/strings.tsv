@@ -76,6 +76,7 @@ Idle Power-off	空闲关机	閒置關機	待機で電源オフ	유휴 시 전원
 Charging Limit	充电限制	充電限制	充電制限	충전 제한	Límite de carga	Limite de carga	Limite di carica	Ladelimit	Limite de charge	Лимит зарядки
 Rescan Library	重新扫描音乐库	重新掃描音樂庫	ライブラリを再スキャン	라이브러리 다시 검색	Reescanear biblioteca	Reanalisar biblioteca	Riesegui scansione	Bibliothek neu scannen	Réanalyser la bibliothèque	Пересканировать
 Import Playlists	导入播放列表	匯入播放清單	プレイリストを取り込む	재생목록 가져오기	Importar listas	Importar listas	Importa playlist	Playlists importieren	Importer des playlists	Импорт плейлистов
+Hide Duplicates	隐藏重复歌曲	隱藏重複歌曲	重複を隠す	중복 곡 숨기기	Ocultar duplicados	Ocultar duplicados	Nascondi duplicati	Duplikate ausblenden	Masquer les doublons	Скрывать дубликаты
 Default UI	默认界面	預設介面	既定のUI	기본 UI	Interfaz por defecto	Interface padrão	Interfaccia predefinita	Standard-Oberfläche	Interface par défaut	Интерфейс по умолч.
 Automatic Time	自动校时	自動校時	自動時刻設定	자동 시간	Hora automática	Hora automática	Ora automatica	Automatische Zeit	Heure automatique	Авто-время
 Set Date & Time	设置日期和时间	設定日期與時間	日付と時刻を設定	날짜 및 시간 설정	Ajustar fecha y hora	Definir data e hora	Imposta data e ora	Datum und Uhrzeit einstellen	Régler date et heure	Установить дату и время
@@ -309,3 +310,12 @@ Discard
 Turn off updates?										
 Turning updates off discards the downloaded update.										
 Update discarded. Updates are off.										
+Screensaver GIF	屏保 GIF	螢幕保護 GIF	スクリーンセーバー GIF	화면 보호기 GIF	GIF de salvapantallas	GIF do protetor de ecrã	GIF salvaschermo	Bildschirmschoner-GIF	GIF d'économiseur	GIF-заставка
+Clock on GIF	GIF 上显示时钟	GIF 上顯示時鐘	GIF に時計を表示	GIF에 시계 표시	Reloj sobre el GIF	Relógio sobre o GIF	Orologio sul GIF	Uhr auf dem GIF	Horloge sur le GIF	Часы поверх GIF
+Add your own: Screensavers folder on the SD card.										
+Shows the time over the screensaver GIF.										
+Couldn't read the GIF										
+This isn't a GIF										
+This GIF is larger than 360 x 360										
+This GIF is larger than 4 MB										
+Disco ball	迪斯科球	迪斯可球	ミラーボール	디스코 볼	Bola de discoteca	Bola de espelhos	Palla da discoteca	Discokugel	Boule à facettes	Диско-шар

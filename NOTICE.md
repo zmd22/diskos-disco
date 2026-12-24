@@ -138,6 +138,7 @@ rebuild and relink `usbboot` against a modified libusb using the included source
   |---|---|---|
   | **musl libc** (static C runtime) | MIT | `licenses/MIT-musl.txt`; source: https://musl.libc.org/ |
   | **LVGL** (UI toolkit) | MIT | `licenses/MIT-LVGL.txt` |
+  | **GIF decoder repairs** (`ui/lvgl/src/libs/gif`), from [b0hemia's diskOS](https://github.com/b0hemia/diskOS) | GPL-3.0-or-later | `ui/COPYING` |
   | **JSMN** (JSON parser) | MIT | `licenses/MIT-JSMN.txt` |
   | **SQLite** (amalgamation) | Public domain | https://sqlite.org/copyright.html |
   | **MD5** (Peslyak/Solar Designer) | Public domain | `ui/md5.c` |

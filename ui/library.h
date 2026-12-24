@@ -6,6 +6,7 @@
 #include "lvgl/lvgl.h"
 
 void library_open_overview(void);
+void library_open_playlists(void);
 void library_category_nav(lv_obj_t *, int, lv_obj_t *);
 void library_open_pivot(int);
 void library_kit_done(lv_obj_t *root);

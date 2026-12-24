@@ -83,6 +83,7 @@ checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/
 ## Tests
 
 - `ui/tests/ipc_mpd_test.py`: the player link and the queue against a real MPD 0.24.
+- `ui/tests/folder_order_test.py`: a folder plays in the order Browse Files shows.
 - `ui/tests/discfw_bt_test.py`: the Bluetooth switch, pairing, codecs and reconnecting, against a stand-in for `discsys`.
 - `ui/tests/sendspin_connect_test.py`: finding the server, reconnecting and pairing, on a virtual network.
 - `ui/tests/sendspin_output_test.py`: Sendspin timing, output switching and hand-over, with a sound card that runs fast or slow.

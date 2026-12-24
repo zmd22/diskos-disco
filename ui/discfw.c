@@ -322,10 +322,10 @@ void discfw_log_open(void) {
     if (freopen("/run/disco.log", "a", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
 }
 
-static int link_open(void) {
+static int link_open(const char *name) {
     const char *dir = getenv("DISC_RUN_DIR");
     struct sockaddr_un a = { .sun_family = AF_UNIX };
-    snprintf(a.sun_path, sizeof a.sun_path, "%s/discsys.sock", dir ? dir : "/run");
+    snprintf(a.sun_path, sizeof a.sun_path, "%s/%s", dir ? dir : "/run", name);
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd >= 0 && connect(fd, (struct sockaddr *)&a, sizeof a) != 0) {
         close(fd);
@@ -337,7 +337,7 @@ static void *link_thread(void *arg) {
     (void)arg;
     char buf[8192];
     for (;;) {
-        int fd = link_open();
+        int fd = link_open("discsys.sock");
         if (fd < 0) {
             sleep(1);
             continue;
@@ -381,8 +381,83 @@ void discfw_mpd_net(int on) {
     g_mpd_net = on != 0;
     discfw_set("net.mpd", g_mpd_net);
 }
+
+/* The battery comes from discd directly: discsys passes on changes only, and the current is worth a look more often. */
+#define BATTERY_EVERY_MS 15000
+#define BATTERY_STALE_MS 60000
+static discfw_battery_t g_bat = { .pct = -1, .limit = 100 };
+static uint32_t mono_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint32_t)((uint64_t)t.tv_sec * 1000u + (uint64_t)t.tv_nsec / 1000000u);
+}
+static void battery_line(const char *line) {               /* "ok cap=..." or "!bat cap=..." */
+    discfw_battery_t b = { .pct = field_int(line, "cap", -1) };
+    if (b.pct < 0 || b.pct > 100 || !discfw_field(line, "state", b.state, sizeof b.state) || !strcmp(b.state, "unknown")) return;
+    b.mv = field_int(line, "mv", 0);
+    b.ma = field_int(line, "ma", 0);
+    b.temp = field_int(line, "temp", 0);
+    b.limit = field_int(line, "skip", 0) ? 100 : field_int(line, "limit", 100);
+    b.powered = strcmp(b.state, "battery") != 0;
+    b.ms = mono_ms();
+    pthread_mutex_lock(&g_mu);
+    int changed = b.pct != g_bat.pct || strcmp(b.state, g_bat.state);
+    b.seq = g_bat.seq + 1;
+    g_bat = b;
+    pthread_mutex_unlock(&g_mu);
+    if (changed) ui_loop_wake();
+}
+int discfw_battery(discfw_battery_t *out) {
+    pthread_mutex_lock(&g_mu);
+    *out = g_bat;
+    pthread_mutex_unlock(&g_mu);
+    return out->seq && mono_ms() - out->ms < BATTERY_STALE_MS;
+}
+static void *battery_thread(void *arg) {
+    (void)arg;
+    char buf[1024];
+    for (;;) {
+        int fd = link_open("discd.sock");
+        if (fd < 0) {
+            sleep(5);
+            continue;
+        }
+        size_t n = 0;
+        int ok = send(fd, "watch\n", 6, MSG_NOSIGNAL) == 6;   /* a cable shows at once */
+        uint32_t asked = mono_ms() - BATTERY_EVERY_MS;
+        while (ok) {
+            uint32_t age = mono_ms() - asked;
+            if (age >= BATTERY_EVERY_MS) {
+                if (send(fd, "battery\n", 8, MSG_NOSIGNAL) != 8) break;
+                asked = mono_ms();
+                age = 0;
+            }
+            struct pollfd p = { .fd = fd, .events = POLLIN };
+            int k = poll(&p, 1, (int)(BATTERY_EVERY_MS - age));
+            if (k == 0 || (k < 0 && errno == EINTR)) continue;
+            ssize_t r = k < 0 ? -1 : read(fd, buf + n, sizeof buf - 1 - n);
+            if (r <= 0) break;
+            n += (size_t)r;
+            buf[n] = 0;
+            char *s = buf, *e;
+            while ((e = strchr(s, '\n'))) {
+                *e = 0;
+                battery_line(s);
+                s = e + 1;
+            }
+            n = strlen(s);
+            memmove(buf, s, n + 1);
+            if (n == sizeof buf - 1) n = 0;
+        }
+        close(fd);
+        fprintf(stderr, "discd: connection lost, reconnecting\n");
+        sleep(2);
+    }
+    return NULL;
+}
 void discfw_start(void) {
     pthread_t t;
+    if (pthread_create(&t, NULL, battery_thread, NULL) == 0) pthread_detach(t);
     if (pthread_create(&t, NULL, link_thread, NULL) == 0) pthread_detach(t);
     else fprintf(stderr, "discsys: couldn't start the link\n");
 }

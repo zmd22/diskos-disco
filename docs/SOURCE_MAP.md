@@ -11,6 +11,7 @@ Paths are relative to the repo root. Read code together with its config and rout
 
 | Area | Sources |
 |---|---|
+| Battery screen, history, time left and charge sessions | `ui/usage.c`, `ui/battmodel.c`, `ui/battcycle.c`; the readings come from `ui/discfw.c` |
 | Startup, power, input and screen lifetime | `ui/main.c`, `ui/screenmgr.c`, `ui/screens.h`, `ui/controls.c`, `ui/battery.c` |
 | Disco 5 on discfw ([guide](DISCFW.md)) | `ui/ipc_mpd.c`, `ui/discfw.c`, `ui/bt_discfw.h`, `ui/ss_alsa.h`, `ui/ss_net.h`, `discfw/` |
 | Startup animation, screen glides, letter picker | `ui/splash.c`, `ui/fb_pan.c`, `ui/azjump.c` |

@@ -33,24 +33,18 @@
  *     .flac / .wav, the set diskOS indexes - see scanner.c is_audio). Tap a
  *     folder to descend; the header back-chevron ascends one level and, at the
  *     SD root, leaves the screen.
- *   - Tap an audio file to PLAY that exact track. The file is matched to its
- *     library row by absolute path (the scanner stores PATH as the full
- *     /tmp/sdcard/... path), and playback runs in the all-songs scope via the
- *     same proven path a Songs-view / Search tap uses (ui_play_song_by_path).
+ *   - Tap an audio file to PLAY it, with the folder as the queue (ui_play_folder_song): the files directly in this
+ *     folder, in the order shown here. The file is matched to its library row by absolute path (the scanner stores
+ *     PATH as the full /tmp/sdcard/... path); a file that is not in the library reports "Not in library".
  *   - SACD .iso images the library has IS_ISO rows for, and .cue sheets, are listed too. Tapping one plays that
  *     file's tracks (SONG rows by PATH, TRACK order) as the exact type-5 queue the album drill uses (ui_play_plan).
  *     A sheet names its audio file(s) in FILE lines; the tracks live under that audio PATH.
  *
- * FOLDER QUEUE (stock parity, deliberately not done here)
- *   Stock V2.57 plays a tapped file as a queue of its folder: 0100 list type 4
- *   with the directory path (docs/COMMAND_MAP.md, live-verified 2026-09-29). The
- *   player scans that directory itself (not recursive) and orders the rows with
- *   its own ICU collation, then starts at a 0-based row index into that list.
- *   That order cannot be reproduced here (no ICU, and non-audio entries take a
- *   slot), so a computed start index could play the wrong track. Until the
- *   player's order can be read back exactly we play the tapped file alone, in
- *   the all-songs scope, via ui_play_song_by_path. A file that is not in the
- *   library DB reports "Not in library" instead of playing.
+ * FOLDER QUEUE
+ *   On discfw the queue is built by ipc_mpd.c (list type 4) with MDB_FOLDER_WHERE / MDB_FOLDER_ORDER, which must keep
+ *   matching fb_cmp() below. FiiO's player has a list type 4 too (docs/COMMAND_MAP.md), but it orders the rows with its
+ *   own ICU collation and counts non-audio entries, so a start index computed here could play the wrong track. There a
+ *   tapped file still plays in the all-songs scope.
  */
 
 #define FB_ROOT        "/tmp/sdcard"
@@ -95,7 +89,7 @@ static int fb_is_audio(const char *name) {
         || fb_has_ext(name, ".opus") || fb_has_ext(name, ".oga");
 }
 
-/* folders first, then files; case-insensitive within each group. */
+/* folders first, then files; case-insensitive within each group. MDB_FOLDER_ORDER plays the files in this order. */
 static int fb_cmp(const void *a, const void *b) {
     const fb_entry_t *x = a, *y = b;
     if (x->is_dir != y->is_dir) return y->is_dir - x->is_dir;   /* dir(1) sorts before file(0) */
@@ -414,7 +408,7 @@ static void fb_add_row(int i) {
 }
 /* Zune: the path under the header ("sd card › music › aurora") and "play folder" beside it */
 static lv_obj_t *g_zcrumb;
-static void fb_play(const char *name);
+static void fb_play_entry(const fb_entry_t *en);
 static void fb_zcrumb(void) {
     if (!g_zcrumb) return;
     const char *rel = g_dir + strlen(FB_ROOT);
@@ -433,11 +427,11 @@ static void fb_zcrumb(void) {
 }
 static void fb_zplay_cb(lv_event_t *e) {
     (void)e;
-    for (int i = 0; i < g_nent; i++) if (!g_ent[i].is_dir) {
-        fb_play(g_ent[i].name);
-        return;
-    }
-    ui_toast("No songs in this folder");
+    const fb_entry_t *first = NULL;                       /* the first song; a CUE sheet or an SACD image only if there is none */
+    for (int i = 0; i < g_nent && (!first || first->kind != FB_K_AUDIO); i++)
+        if (!g_ent[i].is_dir && (!first || g_ent[i].kind == FB_K_AUDIO)) first = &g_ent[i];
+    if (first) fb_play_entry(first);
+    else ui_toast("No songs in this folder");
 }
 
 static void fb_fill_cb(lv_timer_t *t) {
@@ -541,7 +535,7 @@ static void fb_play(const char *name) {
         ui_toast("Path too long");
         return;
     }
-    if (ui_play_song_by_path(full))   /* toasts "Not in library" itself on a miss */
+    if (ui_play_folder_song(full))   /* toasts "Not in library" itself on a miss */
         screen_show(SCR_NOWPLAYING);
 }
 
@@ -590,15 +584,18 @@ static void fb_play_iso(const char *name) {
     fb_play_tracks(paths, 1);
 }
 
+static void fb_play_entry(const fb_entry_t *en) {
+    if (en->kind == FB_K_ISO) fb_play_iso(en->name);
+    else if (en->kind == FB_K_CUE) fb_play_sheet(en->name);
+    else fb_play(en->name);
+}
 static void fb_row_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i < 0 || i >= g_nent) return;
     fb_entry_t *en = &g_ent[i];
     if (en->is_dir) fb_descend(en->name);
-    else if (en->kind == FB_K_ISO) fb_play_iso(en->name);
-    else if (en->kind == FB_K_CUE) fb_play_sheet(en->name);
-    else           fb_play(en->name);
+    else fb_play_entry(en);
 }
 
 static void fb_scroll_cb(lv_event_t *e) {

@@ -7,7 +7,7 @@ don't apply are hidden, and options that need something else turned on first sta
 |---|---|
 | **Playback** | Play mode, Equalizer, Library seek, Resume playback, Artists grouping, Auto-tag, Up Next, SongSphere. |
 | **Audio** | Working mode, DAC filter, ReplayGain, DRE, Max volume, Balance. |
-| **Display** | Brightness, Theme, *your theme* settings, Light / dark, Immersive, Library appearance, Navigation, QS style, Text & layout. |
+| **Display** | Brightness, Theme, *your theme* settings, Light / dark, Immersive, Library appearance, Navigation, QS style, Screensaver GIF, Text & layout. |
 | **Connectivity** | Wi-Fi, Bluetooth and its codec, MA Sendspin, MPD Remote Control, Online services. See [Bluetooth](BLUETOOTH.md). |
 | **System** | Language, Controls, Date & Time, Library management, Maintenance. |
 | **Battery & power** | Details, Idle power-off, Lock on timeout, Restart, Screen-off delay, Screensaver delay, Shut down, Sleep timer, Battery percentage, Charging limit. |
@@ -27,6 +27,10 @@ don't apply are hidden, and options that need something else turned on first sta
   are under *your theme* settings › Navigation.
 - **QS style:** Classic or Shade. With Shade, the first pull from the top shows what's playing (except on Now
   Playing itself); a second pull or the handle opens Quick Settings.
+- **Screensaver GIF** (off by default): plays a GIF instead of the theme's screensaver. **Disco ball** is built in. Your own go in a folder
+  called `Screensavers` on the SD card: up to 360 x 360 and 4 MB, and the first 30 are listed. Calm GIFs with few colours run smoothest; full-screen
+  motion keeps the Disc busy. The screen keeps your brightness while a GIF plays, and Screen-off delay still turns it off. If a file can't be read,
+  the theme's own screensaver shows. **Clock on GIF** (on by default) shows the time over it; the row is there once a GIF is chosen.
 - **Text & layout:** text size, rotation, transitions, and the two lyrics options: **Progressive lyrics** (lines glide,
   words light up) and **Estimate word timing** (word highlights for lyrics that only have line timings). The Now
   Playing title font is set per theme.
@@ -53,6 +57,10 @@ Shuffle stay put. Main library lists show how many items they hold.
 ## Elsewhere
 
 - **Connectivity › Online services:** online covers, online lyrics, the cover cache and weather.
+- **System › Library management › Hide Duplicates** (on by default): in albums, a song that is also in another folder, such as a
+  playlist folder, shows and plays once in its album. The copy in the folder with most of the album is the one that stays.
+  Copies are recognised by artist, album, title, disc, track number and length. Songs, search, playlists, favourites
+  and Browse Files still have every file.
 - **System › Date & Time:** date, time and the 24-hour clock.
 - **Battery & power:** the screen-off delay starts after the screensaver delay. The screensaver's look is under
   *your theme* settings › Screensaver.

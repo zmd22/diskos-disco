@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory() as t:
     def song(name, album, artist, genre='Rock', track=0, cue=0, offset=0, ms=8000, file=None):
         path = f'{card}/{file or name + ".wav"}'
         if not os.path.exists(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             wav(path, 9 if cue else 8)
         rows.append((path, os.path.basename(path), name, album, artist, genre, track, cue, offset, ms, len(rows)))
     song('A2', 'Alpha', 'Abe', track=2)
@@ -40,6 +41,12 @@ with tempfile.TemporaryDirectory() as t:
     song('A1', 'Alpha', 'Abe', track=1)
     for i in range(3):
         song(f'C{i + 1}', 'Cue', 'Cy', track=i + 1, cue=1, offset=i * 3000, ms=3000, file='live "1".wav')
+    # a folder with awkward characters: file name order ignores case and tags; the folder inside it and its neighbour stay out
+    song('F3', 'Zeta', 'Abe', track=1, file="It's_1%/c.wav")
+    song('F2', 'Eta', 'Bea', track=9, file="It's_1%/B.wav")
+    song('F1', 'Theta', 'Cy', track=5, file="It's_1%/a.wav")
+    song('In', 'Zeta', 'Abe', file="It's_1%/b/a.wav")
+    song('By', 'Zeta', 'Abe', file="It's_1% b/a.wav")
     wav(card + '/many.wav', 8)
     for i in range(3000):
         p = f'{card}/m{i:04}.wav'

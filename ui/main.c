@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "gif_saver.h"
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
@@ -278,6 +279,13 @@ static void status_poll_cb(lv_timer_t *t) {
         fclose(cf);
     }
     charging = (cur > 0);
+    if (ON_DISCFW) {                       /* there current_now stays 0: the charger chip itself says it, through discfw */
+        discfw_battery_t b;
+        if (discfw_battery(&b)) {
+            batt = b.pct;
+            charging = !strcmp(b.state, "charging");
+        }
+    }
 
     int s = socket(AF_INET, SOCK_DGRAM, 0);
     if (s >= 0) {
@@ -333,7 +341,7 @@ static void hwclock_save_tick(lv_timer_t *t);   /* defined below: starts the RTC
  *   class2: <f1 4hex><f2 4hex>  + string
  * SEEK     : 0103 (class2) <ms hi16><ms lo16>   e.g. 0103001000001388 = 5000ms  [VERIFIED]
  * PLAY     : 0100 (class2) <startpos-1 4hex><list_type 4hex><name>             [VERIFIED]
- *            list_type 0001=all-songs 0002=artist 0003=album 0006=favourites
+ *            list_type 0001=all-songs 0002=artist 0003=album 0004=folder 0006=favourites
  *            000A=genre (0000=resume current, no rebuild); player rebuilds
  *            LIST_SONG_0 from SONG via its own SQL, then starts at the track.
  * WORKMODE : 0102 000C <4-hex mode>   (Roon loop/shuffle; no-op in LOCAL - verify by ear)
@@ -1802,6 +1810,12 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
     return sent;
 }
 int ui_play_list(int list_type, const char *name, int pos1) {
+    mdb_plan_t plan;
+    if (list_type == 3 && mdb_album_shown_plan(name, &plan)) {   /* an album that hides duplicates: pos1 counts what it shows */
+        int ok = ui_play_plan(&plan, plan.ids[pos1 >= 1 && pos1 <= plan.count ? pos1 - 1 : 0]);
+        mdb_plan_free(&plan);
+        return ok;
+    }
     return ui_play_list_ex(list_type, name, pos1, -1);
 }
 int ui_play_context(int *type, char *name, int cap, long *pid) {
@@ -2044,6 +2058,12 @@ static int on_song_play(int id) {
         else ui_toast("Couldn't play that song");   /* never another scope: next/prev must stay in the group */
         return ok;
     }
+    mdb_plan_t shown;
+    if (lt == 3 && mdb_album_shown_plan(name, &shown)) {   /* an album that hides duplicates: exactly the songs it shows */
+        int ok = ui_play_plan(&shown, id);
+        mdb_plan_free(&shown);
+        return ok;
+    }
     int pos = mdb_play_pos(id, lt, name);
     if (pos < 1 && lt != 1) {
         /* the player's exact list (e.g. ARTIST='X') doesn't contain this song - happens
@@ -2074,6 +2094,22 @@ int ui_play_song_by_path(const char *path) {
         return 0;
     }
     return ui_play_list(1, "", pos);
+}
+
+/* Folder browser -> play a file and stay in its folder: Next, Previous, Repeat and Shuffle go through the files the folder
+ * shows (issue b0hemia/diskOS#48). FiiO's player sorts a folder in an order of its own, so there it is still all songs. */
+int ui_play_folder_song(const char *path) {
+#ifdef DISKOS_DISCFW
+    char dir[380];                                         /* the longest name a play command can carry */
+    const char *sl = path ? strrchr(path, '/') : NULL;
+    if (sl && sl > path && (size_t)(sl - path) < sizeof dir) {
+        snprintf(dir, sizeof dir, "%.*s", (int)(sl - path), path);
+        int id = mdb_song_id_by_path(path);
+        int pos = id > 0 ? mdb_play_pos(id, 4, dir) : 0;
+        if (pos > 0) return ui_play_list(4, dir, pos);
+    }
+#endif
+    return ui_play_song_by_path(path);
 }
 
 /* ---- Audiobook playback session ---------------------------------------------------------------------
@@ -4389,6 +4425,7 @@ static int start_screen(int argc, char **argv) {
         else if (!strcmp(argv[1], "hub")) start = SCR_NPHUB;
         else if (!strcmp(argv[1], "upnext")) start = SCR_UPNEXT;
         else if (!strcmp(argv[1], "datetime")) start = SCR_DATETIME;
+        else if (!strcmp(argv[1], "battery")) start = SCR_USAGE;
     }
     return start;
 }
@@ -4872,7 +4909,13 @@ int main(int argc, char **argv) {
         resume_guard_tick(playing);
         stats_tick(&st, playing);   /* Listening Stats: log songs that really play */
         tagfix_auto_tick(&st, playing);
-        usage_tick(!g_screen_off, playing);
+        int heard = playing || ma_playing();
+        if (ON_DISCFW && !heard && g_source_mode == 2) {   /* Bluetooth receiver: the phone plays */
+            bt_track_t t;
+            (void)bt_peer_song(&t);
+            heard = t.playing;
+        }
+        usage_tick(!g_screen_off, heard);
         g_playing = playing;   /* publish for ui_route_bt/ui_route_analog (raw st.state is unreliable) */
         st.state = playing ? 2 : 1;
         ui_history_tick(&st);
@@ -5054,6 +5097,7 @@ int main(int argc, char **argv) {
                         bl_state = 0;
                     }
                     screen_back();
+                    lv_indev_wait_release(g_touch);   /* nor does it tap what the screensaver covered */
                     woke = 1;
                 } else {
                     sx = p.x;
@@ -5501,8 +5545,9 @@ int main(int argc, char **argv) {
                 ui_backlight(ui_effective_brightness());
                 bl_state = 0;
                 player_blanked = 0;   /* touch woke it; don't let the PW-10 poll re-restore */
-                if (screen_current() == SCR_SAVER) screen_back();
-                if (touch_gate_on) touch_gate_wake = lifted ? 0 : lv_tick_get() | 1;   /* the waking touch never acts: wait for the lift */
+                int saver = screen_current() == SCR_SAVER;   /* LVGL may still get this press: it would land on the screen below */
+                if (saver) screen_back();
+                if (touch_gate_on || saver) touch_gate_wake = lifted ? 0 : (lv_tick_get() - 1) | 1;   /* the waking touch never acts: wait for the lift (never 0, never ahead of now) */
                 onboarding_woke_by_touch();                  /* once: the power button is the pocket lock */
             } else if (touch_gate_wake && lifted) touch_gate_wake = 0;
         }
@@ -5538,7 +5583,7 @@ int main(int argc, char **argv) {
          * A suppressed art saver still power-saves the backlight below. */
         int sstyle    = simple_cfg_get_int("saver_style", 0);
         int art_saver = (sstyle == 0 || sstyle == 4);
-        int saver_ok  = (!art_saver || playing);
+        int saver_ok  = (!art_saver || playing || gif_saver_chosen());   /* a GIF of one's own shows at any time */
         if (saver_timeout > 0 || manual || screenoff_extra > 0) {   /* Screensaver Off still lets Screen Off act */
             /* manual sleep runs its dim/off countdown from the tile tap, independent of the
              * (possibly disabled) auto-saver timer */

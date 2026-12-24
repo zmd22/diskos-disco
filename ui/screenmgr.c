@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "gif_saver.h"
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "azjump.h"
@@ -40,6 +41,12 @@ static int s_sp = 0;
 static int s_anim = 1;   /* slide transitions; disabled by /usr/data/anim_off */
 static int s_skip;       /* the next change shows at once: the caller animates it itself (Disco immersive) */
 
+/* Disco: the screens come from the side opposite the navigation circle, and go back there */
+static int from_left(void)
+{
+    return th_disco() && !disco_mirror();
+}
+
 static lv_obj_t *screen_make_root(lv_obj_t *parent)
 {
     lv_obj_t *root = lv_obj_create(parent);
@@ -53,7 +60,7 @@ static lv_obj_t *screen_make_root(lv_obj_t *parent)
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     /* Slide is the only GPU-less-smooth transition (a blit, not a resample). Each root carries a
      * 1px leading-edge hairline so the sliding boundary reads as a card edge. */
-    anim_panel_shadow(root);
+    anim_panel_shadow(root, from_left());
     return root;
 }
 
@@ -163,10 +170,12 @@ static void transition(int from, int to, int dir)
         return;
     }                             /* the crash recorder's trail of screens */
     if (th_disco_family()) disco_screen_entering(to);   /* picker visibility first: the lists curve around it */
+    if (from == SCR_SAVER) gif_saver_hide();
     transition_core(from, to, dir);
     if (th_disco_family() || th_null()) onboarding_screen(to, 0);
     if (th_null()) null_screen_entered(to);
     if (th_disco_family()) disco_screen_entered(to, (to >= 0 && to < SCR_COUNT) ? s_roots[to] : NULL);   /* backdrop, glass, picker on top */
+    if (to == SCR_SAVER) gif_saver_show(s_roots[to]);
 }
 static void transition_core(int from, int to, int dir)
 {
@@ -270,7 +279,8 @@ static void transition_core(int from, int to, int dir)
         show_raw(to);                               /* the same slide, moved as finished pictures (fb_pan.c) */
         return;
     }
-    if (!th_simple() && fbpan_glide(dir > 0 ? FBPAN_PUSH : FBPAN_POP, 0, th_zune() ? -1 : 0, dir > 0 ? PUSH_MS : POP_MS)) {
+    int left = from_left(), away = left ? -SCR_W : SCR_W;      /* where a screen comes in from */
+    if (!th_simple() && fbpan_glide(dir > 0 ? left ? FBPAN_PUSH_LEFT : FBPAN_PUSH : left ? FBPAN_POP_LEFT : FBPAN_POP, 0, th_zune() ? -1 : 0, dir > 0 ? PUSH_MS : POP_MS)) {
         show_raw(to);                               /* likewise, each at its own pace; Zune never dims the covered screen */
         return;
     }
@@ -280,7 +290,7 @@ static void transition_core(int from, int to, int dir)
      * + a subtle depth scrim on the covered screen. Only one screen moves, so the heavy scene
      * underneath (NP arc / Home's blurred art) is never re-rendered mid-slide. Expo-out easing;
      * exit faster than entrance. Forward: new screen in from the right. Back: current out to the
-     * right, revealing the previous. */
+     * right, revealing the previous. Disco with the circle on the right: both on the left. */
     if (dir > 0) {                                  /* FORWARD: `nw` slides in over static `od` */
         if (od) {
             lv_obj_set_x(od, 0);
@@ -293,11 +303,11 @@ static void transition_core(int from, int to, int dir)
             lv_obj_move_foreground(s_scrim);        /* scrim above od, below nw */
             anim_scrim_fade(s_scrim, 1, PUSH_MS);
         }
-        lv_obj_set_x(nw, SCR_W);
+        lv_obj_set_x(nw, away);
         lv_obj_clear_flag(nw, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(nw);                 /* incoming on top: gets input */
         s_push_hide = (od && from != to) ? from : -1;   /* hide the covered screen when the slide ends */
-        anim_page_slide(nw, SCR_W, 0, PUSH_MS, anim_done_push);
+        anim_page_slide(nw, away, 0, PUSH_MS, anim_done_push);
     } else {                                        /* BACK: `od` slides out, revealing static `nw` */
         lv_obj_set_x(nw, 0);
         lv_obj_clear_flag(nw, LV_OBJ_FLAG_HIDDEN);
@@ -311,7 +321,7 @@ static void transition_core(int from, int to, int dir)
             lv_obj_set_x(od, 0);
             lv_obj_clear_flag(od, LV_OBJ_FLAG_HIDDEN);
             lv_obj_move_foreground(od);             /* outgoing on top slides away to the right */
-            anim_page_slide(od, 0, SCR_W, POP_MS, anim_done_hide);
+            anim_page_slide(od, 0, away, POP_MS, anim_done_hide);
         } else {
             lv_obj_move_foreground(nw);
         }

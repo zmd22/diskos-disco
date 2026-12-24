@@ -2,6 +2,29 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.0.2
+
+**A mirror ball, a better Up Next and battery times you can trust.** [Release notes](docs/releases/v5.0.2.md)
+
+- **Screensaver GIF:** a GIF as the screensaver, in every theme, with the time on top. Disco brings a turning mirror ball; your own GIFs (up to
+  360 x 360 and 4 MB) go in a Screensavers folder on the SD card. Display › Screensaver GIF, off at first. The idea and the GIF decoder's repairs
+  come from [b0hemia's diskOS](https://github.com/b0hemia/diskOS).
+- **Albums** show and play a song once when it is also in other folders, such as playlist folders. Songs, search, playlists, favourites and
+  Browse Files still have every file. System › Library management › Hide Duplicates turns it off.
+- **Browse Files** plays the folder: after the song you tap come the other songs in the same folder, in the order shown. Before, the next song
+  came from anywhere on the card.
+- **Battery** goes by the current the battery really delivers, not by how fast the percentage falls. The time left shows at once instead of
+  after 30 minutes, fits what you're doing (music or not), counts down to the 3 % where the Disc switches off, and adjusts to how much your
+  battery still holds. The time until full is worked out the same way.
+- **Battery:** a cable, a full battery and the Charging Limit show right away. "Playing" and "screen on" count seconds, not whole minutes, and
+  music from Music Assistant or a phone counts as playing.
+- **Dunkel, Tide and Blink:** Up Next shows four songs at once instead of two or three. Shuffle and Repeat are on the screen itself, one tap
+  each, and Browse opens Songs, Albums, Artists, Playlists, Folders and the Library as icons.
+- **Disco theme:** the navigation circle stays in place, on top of every screen you reach with it, while the screens move beneath it. Queue and
+  Search no longer hide it. Screens come in from the side opposite the circle: from the left, or from the right with the circle on the left.
+- **Waking the screen:** a tap that wakes the screensaver or a dark screen no longer also presses what is behind it. That happened now and then
+  in every theme, and could open Library in the Disco theme.
+
 ## 5.0.1
 
 **Clearer text.** [Release notes](docs/releases/v5.0.1.md)

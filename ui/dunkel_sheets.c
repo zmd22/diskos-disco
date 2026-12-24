@@ -6,7 +6,8 @@
  *
  *   track menu   the playing song: Add to playlist (a stacked sheet), Go to album / artist, Lyrics, Song info
  *   browse       swipe up on Now Playing: the Disco menu's sections (Library, Search, Settings, ...)
- *   play mode    from Next up: In order / Shuffle / Repeat, then where to browse from */
+ *   browse music from Up Next: Songs, Albums, Artists, Playlists, Folders, Library
+ * Also here: the bar at the foot of Up Next (Shuffle, Browse, Repeat). */
 #include "dunkel.h"
 #include "own_theme.h"
 #include "disco.h"
@@ -242,11 +243,11 @@ void dunkel_test_addpl(void) {
 /* ---- the track menu (A) ------------------------------------------------------------------------------------- */
 #define TM_TOP 40
 enum { TM_ADD, TM_ALBUM, TM_ARTIST, TM_LYRICS, TM_INFO };
-static void tm_mode_paint(void) {
+static void pair_paint(lv_obj_t **pair) {                       /* Shuffle, Repeat: on = the accent and a dot */
     int wm = simple_cfg_get_int("work_mode", 0);                /* 0 in order, 1 shuffle, 3 repeat all, 2 repeat one */
     int on[2] = { wm == 1, wm == 2 || wm == 3 };
-    for (int k = 0; k < 2; k++) if (g_tm_mode[k]) {
-        lv_obj_t *b = g_tm_mode[k];
+    for (int k = 0; k < 2; k++) if (pair[k]) {
+        lv_obj_t *b = pair[k];
         lv_color_t c = on[k] ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY);
         lv_obj_set_style_text_color(lv_obj_get_child(b, 0), c, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(b, 1), on[k] ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
@@ -256,17 +257,46 @@ static void tm_mode_paint(void) {
         else lv_obj_add_flag(lv_obj_get_child(b, 2), LV_OBJ_FLAG_HIDDEN);
     }
 }
-static void tm_mode_gone(void) {
-    g_tm_mode[0] = g_tm_mode[1] = NULL;
-}
-static void tm_mode_cb(lv_event_t *e) {
-    int k = (int)(intptr_t)lv_event_get_user_data(e);
+static void pair_tap(int k) {
     int wm = simple_cfg_get_int("work_mode", 0);
     int to = k == 0 ? (wm == 1 ? 0 : 1)                            /* Shuffle: on / off */
                     : (wm == 3 ? 2 : wm == 2 ? 0 : 3);          /* Repeat: off -> all -> one -> off */
     ui_np_mode_set(to);
-    tm_mode_paint();
     dhome_mode_changed();
+}
+static void tm_mode_gone(void) {
+    g_tm_mode[0] = g_tm_mode[1] = NULL;
+}
+static void tm_mode_cb(lv_event_t *e) {
+    pair_tap((int)(intptr_t)lv_event_get_user_data(e));
+    pair_paint(g_tm_mode);
+}
+/* an icon over its name, no fill until pressed; the dot is hidden until pair_paint */
+static lv_obj_t *icon_cell(lv_obj_t *p, int x, int y, int w, int h, const char *gl, const char *name, const lv_font_t *f, int name_y, int dot_y) {
+    lv_obj_t *b = lv_obj_create(p);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_radius(b, 12, 0);
+    lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    kit_keep(b);
+    lv_obj_align(glyph(b, gl, TC(TEXT_PRIMARY), 22), LV_ALIGN_TOP_MID, 0, name_y - 30);
+    lv_obj_align(text(b, name, f, TC(TEXT_SECONDARY), 0, 0, 0), LV_ALIGN_TOP_MID, 0, name_y);
+    if (!dot_y) return b;
+    lv_obj_t *d = lv_obj_create(b);
+    lv_obj_remove_style_all(d);
+    lv_obj_set_size(d, 4, 4);
+    lv_obj_align(d, LV_ALIGN_TOP_MID, 0, dot_y);
+    lv_obj_set_style_radius(d, 2, 0);
+    lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+    lv_obj_add_flag(d, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
+    kit_keep(d);
+    return b;
 }
 static void fav_paint(void) {
     if (!g_hdr_fav) return;
@@ -347,32 +377,11 @@ void dunkel_track_menu(void) {
     }
     g_row_right = 300;
     for (int k = 0; k < 2; k++) {                               /* play mode, beside the list: shuffle left, repeat right */
-        lv_obj_t *b = g_tm_mode[k] = lv_obj_create(p);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, 66, 72);
-        lv_obj_set_pos(b, k ? 294 : 0, 180 - TM_TOP - 34);      /* where the glass is widest */
-        lv_obj_set_style_radius(b, 12, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
-        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-        kit_keep(b);
-        lv_obj_t *g = glyph(b, k ? LV_SYMBOL_LOOP : LV_SYMBOL_SHUFFLE, TC(TEXT_PRIMARY), 22);
-        lv_obj_align(g, LV_ALIGN_TOP_MID, 0, 10);
-        lv_obj_t *c = text(b, k ? "Repeat" : "Shuffle", TF(UI_12), TC(TEXT_SECONDARY), 0, 0, 0);
-        lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 40);
-        lv_obj_t *d = lv_obj_create(b);                         /* on: the accent, and a dot */
-        lv_obj_remove_style_all(d);
-        lv_obj_set_size(d, 4, 4);
-        lv_obj_align(d, LV_ALIGN_TOP_MID, 0, 60);
-        lv_obj_set_style_radius(d, 2, 0);
-        lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
-        lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
-        kit_keep(d);
+        lv_obj_t *b = g_tm_mode[k] = icon_cell(p, k ? 294 : 0, 180 - TM_TOP - 34, 66, 72,   /* where the glass is widest */
+                                               k ? LV_SYMBOL_LOOP : LV_SYMBOL_SHUFFLE, k ? "Repeat" : "Shuffle", TF(UI_12), 40, 60);
         ui_on(b, tm_mode_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, k ? "npmenu.repeat" : "npmenu.shuffle", UI_REACHABLE);
     }
-    tm_mode_paint();
+    pair_paint(g_tm_mode);
 }
 
 /* ---- the menu: everything Zune's main menu has, as a grid that fits without scrolling ------------------------- */
@@ -630,77 +639,73 @@ void dunkel_action_sheet(const char *title, const char *sub, const void *cover, 
     }
 }
 
-/* ---- play mode + where to browse (from Next up) --------------------------------------------------------------- */
-static lv_obj_t *g_mode_seg[3], *g_mode_dot[3];
-static void mode_paint(void) {
-    int wm = simple_cfg_get_int("work_mode", 0);
-    int on = wm == 1 ? 1 : (wm == 2 || wm == 3) ? 2 : 0;
-    for (int k = 0; k < 3; k++) if (g_mode_seg[k]) {
-        lv_obj_t *l = lv_obj_get_child(g_mode_seg[k], 0);
-        if (k == 2) lv_label_set_text(l, wm == 2 ? "Repeat 1" : "Repeat");
-        lv_obj_set_style_text_color(l, k == on ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
-        if (k == on) lv_obj_remove_flag(g_mode_dot[k], LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(g_mode_dot[k], LV_OBJ_FLAG_HIDDEN);
-    }
-}
-static void mode_cb(lv_event_t *e) {
-    int k = (int)(intptr_t)lv_event_get_user_data(e);
-    int wm = simple_cfg_get_int("work_mode", 0);
-    int to = k == 0 ? 0 : k == 1 ? 1 : (wm == 3 ? 2 : 3);       /* Repeat again: repeat one */
-    ui_np_mode_set(to);
-    mode_paint();
-    dhome_mode_changed();
-}
+/* ---- Up Next: the bar at its foot, and where to browse from ---------------------------------------------------- */
 static void src_cb(lv_event_t *e) {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
     dunkel_sheet_close_all();
     switch (k) {
-        case 0: screen_show(SCR_LIBRARY); break;
+        case 0: library_open_pivot(0); break;
         case 1: library_open_pivot(1); break;
         case 2: library_open_pivot(2); break;
-        case 3: library_open_pivot(0); break;
+        case 3: library_open_playlists(); break;
         case 4: folderbrowser_open(); break;
+        case 5: library_open_overview(); break;
     }
 }
-void dunkel_mode_sheet(void) {
-    lv_obj_t *p = sheet_new(40);
-    lv_obj_t *c = text(p, "PLAY MODE", TF(UI_12), TC(TEXT_SECONDARY), 0, 24, 0);
-    lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 24);
-    static const char *const M[3] = { "In order", "Shuffle", "Repeat" };
-    static const char *const MA[3] = { "dunkel.mode.order", "dunkel.mode.shuffle", "dunkel.mode.repeat" };
-    for (int k = 0; k < 3; k++) {
-        lv_obj_t *b = lv_obj_create(p);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, 84, 48);
-        lv_obj_set_pos(b, 180 - 126 + k * 84, 42);
-        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
-        kit_keep(b);
-        lv_obj_t *l = text(b, M[k], TF(UI_18), TC(TEXT_PRIMARY), 0, 0, 0);
-        lv_obj_align(l, LV_ALIGN_CENTER, 0, -4);
-        g_mode_dot[k] = lv_obj_create(b);
-        lv_obj_remove_style_all(g_mode_dot[k]);
-        lv_obj_set_size(g_mode_dot[k], 5, 5);
-        lv_obj_align(g_mode_dot[k], LV_ALIGN_CENTER, 0, 14);
-        lv_obj_set_style_radius(g_mode_dot[k], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(g_mode_dot[k], TC(ACCENT_PRIMARY), 0);
-        lv_obj_set_style_bg_opa(g_mode_dot[k], LV_OPA_COVER, 0);
-        kit_keep(g_mode_dot[k]);
-        g_mode_seg[k] = b;
-        ui_on(b, mode_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, MA[k], UI_DECORATIVE);
+void dunkel_browse_sheet(void) {
+    static const char *const N[6] = { "Songs", "Albums", "Artists", "Playlists", "Folders", "Library" };
+    static const char *const G[6] = { LV_SYMBOL_AUDIO, "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_DIRECTORY, "\xEF\x80\x89" };
+    static const char *const A[6] = { "dunkel.browse.songs", "dunkel.browse.albums", "dunkel.browse.artists",
+                                      "dunkel.browse.playlists", "dunkel.browse.folders", "dunkel.browse.library" };
+    lv_obj_t *p = sheet_new(112);
+    lv_obj_align(text(p, "Browse", NAME_FACE, TC(TEXT_PRIMARY), 0, 0, 0), LV_ALIGN_TOP_MID, 0, 24);
+    for (int k = 0; k < 6; k++) {
+        lv_obj_t *b = icon_cell(p, 180 - 138 + k % 3 * 92, 54 + k / 3 * 74, 92, 72, G[k], N[k], TF(UI_16), 42, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(b, 1), TC(TEXT_PRIMARY), 0);
+        ui_on(b, src_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, A[k], UI_DECORATIVE);
     }
-    mode_paint();
-    rule(p, 96);
-    c = text(p, "BROWSE", TF(UI_12), TC(TEXT_SECONDARY), 0, 106, 0);
-    lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 106);
-    static const char *const S[5] = { "Library", "Albums", "Artists", "Songs", "Folders" };
-    for (int k = 0; k < 5; k++) {
-        char act[32];
-        snprintf(act, sizeof act, "dunkel.browse.%d", k);
-        lv_obj_t *r = row(p, 124 + k * 38, ROW_X + 4, NULL, NULL, S[k], TC(TEXT_PRIMARY), NULL, NULL);
-        lv_obj_set_height(r, 38);
-        ui_on(r, src_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, act, UI_DECORATIVE);
-    }
+}
+static lv_obj_t *g_un_mode[2];
+static void un_mode_cb(lv_event_t *e) {
+    pair_tap((int)(intptr_t)lv_event_get_user_data(e));
+    pair_paint(g_un_mode);
+    upnext_mode_changed();
+}
+static void un_browse_cb(lv_event_t *e) {
+    (void)e;
+    dunkel_browse_sheet();
+}
+void dunkel_next_up_bar(lv_obj_t *root) {
+    lv_obj_t *bar = lv_obj_create(root);
+    lv_obj_remove_style_all(bar);
+    lv_obj_set_pos(bar, 0, UN_BAR_Y);
+    lv_obj_set_size(bar, 360, 360 - UN_BAR_Y);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+    kit_bare(bar);                                              /* styled here, also when the theme restyles the screen */
+    lv_obj_t *f = lv_obj_create(root);                          /* the last row fades out instead of ending at the icons */
+    lv_obj_remove_style_all(f);
+    lv_obj_set_pos(f, 0, UN_BAR_Y - 22);
+    lv_obj_set_size(f, 360, 22);
+    lv_obj_set_style_bg_color(f, TC(CANVAS), 0);
+    lv_obj_set_style_bg_grad_color(f, TC(CANVAS), 0);
+    lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_main_opa(f, 0, 0);
+    lv_obj_set_style_bg_grad_opa(f, 255, 0);
+    lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(f, LV_OBJ_FLAG_CLICKABLE);
+    kit_bare(f);
+    int dot = 37 + lv_font_get_line_height(TF(UI_12));
+    g_un_mode[0] = icon_cell(bar, 50, 0, 84, 62, LV_SYMBOL_SHUFFLE, "Shuffle", TF(UI_12), 36, dot);   /* along the rim: the sides sit higher */
+    g_un_mode[1] = icon_cell(bar, 226, 0, 84, 62, LV_SYMBOL_LOOP, "Repeat", TF(UI_12), 36, dot);
+    lv_obj_t *m = icon_cell(bar, 138, 14, 84, 62, LV_SYMBOL_AUDIO, "Browse", TF(UI_12), 36, 0);
+    ui_on(g_un_mode[0], un_mode_cb, LV_EVENT_CLICKED, (void *)(intptr_t)0, "upnext.shuffle", UI_REACHABLE);
+    ui_on(g_un_mode[1], un_mode_cb, LV_EVENT_CLICKED, (void *)(intptr_t)1, "upnext.repeat", UI_REACHABLE);
+    ui_on(m, un_browse_cb, LV_EVENT_CLICKED, NULL, "upnext.browse", UI_DECORATIVE);
+    pair_paint(g_un_mode);
+}
+void dunkel_next_up_bar_paint(void) {
+    pair_paint(g_un_mode);
 }
 void dunkel_next_up_open(void) {
     dunkel_sheet_close_all();
