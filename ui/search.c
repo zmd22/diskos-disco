@@ -99,6 +99,7 @@ int search_back_consumed(void) {                    /* screen_back(): the result
 int search_back_to_landing(void) {                    /* screen_back(): Disco's keyboard returns to the landing page */
     if (!g_land || g_land_on) return 0;
     search_landing_reset();
+    disco_nav_refresh();                               /* the landing page has the menu again */
     return 1;
 }
 static void res_back_cb(lv_event_t *e) {
@@ -481,6 +482,7 @@ static void back_cb(lv_event_t *e) {
     (void)e;
     if (g_land && !g_land_on) {
         search_landing_reset();
+        disco_nav_refresh();
         return;
     }
     screen_back();

@@ -15,6 +15,7 @@
 #include <sys/ioctl.h>
 #include <linux/fb.h>
 #include "lvgl/src/drivers/evdev/lv_evdev.h"
+#include "lvgl/src/misc/lv_area_private.h"
 
 /* The panel is mounted 180 degrees turned; we render upright into LVGL draw buffers and copy each dirty area into the
    visible fb page through ctl_blit (180 by default; stock's Screen rotation can turn it 0/90/180/270). */
@@ -46,6 +47,13 @@ static struct {
     uint32_t t0;
     int16_t half[1080];                                    /* half the width of the round glass in each row */
 } G;
+
+/* the control on top of the screens (see fb_pan.h) */
+static struct {
+    uint32_t *beneath;                                     /* the picture under it, box.x1.. x box.y1.. */
+    lv_area_t box, at;                                     /* where it can be / where it was last drawn */
+    int on, gone;                                          /* on: `at` holds for G.cur; gone: hidden from the next frame on */
+} T;
 
 static void raw_blit(fbpan_t *f, const uint32_t *px, int x1, int y1, int x2, int y2) {
     uint8_t *base = f->map + f->visible_off;               /* the page actually on screen */
@@ -112,10 +120,40 @@ static void disc_row(uint32_t *d, int y, int off, const uint32_t *disc, const ui
     int kh = G.kr ? half_chord(G.kr + 1, y - G.ky) : 0;
     if (kh) memcpy(d + G.kx - kh, G.cur + (size_t)y * w + G.kx - kh, (size_t)(2 * kh) * 4);
 }
+/* the control's pixels in row y (edge 1: with its soft edge): from *x1 to before the result; 0 = none there */
+static int top_span(int y, int edge, int *x1) {
+    int r = lv_area_get_height(&T.at) / 2, dy = y - T.at.y1 - r, half;
+    if (y < T.box.y1 || y > T.box.y2 || y < T.at.y1 || y > T.at.y2) return 0;
+    half = half_chord(r + edge, dy < 0 ? -dy - 1 : dy) + edge;
+    if (!half) return 0;
+    if (half > r) half = r;
+    int x2 = T.at.x2 + 1 - r + half;
+    *x1 = T.at.x1 + r - half;
+    if (*x1 < T.box.x1) *x1 = T.box.x1;
+    if (x2 > T.box.x2 + 1) x2 = T.box.x2 + 1;
+    return x2 > *x1 ? x2 : 0;
+}
+/* row y of a picture as it is without the control on top */
+static void top_lift(uint32_t *row, int y) {
+    int x1, x2 = top_span(y, 1, &x1);
+    if (x2) memcpy(row + x1, T.beneath + (size_t)(y - T.box.y1) * (size_t)lv_area_get_width(&T.box) + (x1 - T.box.x1), (size_t)(x2 - x1) * 4);
+}
+/* ... and the control itself back over the moving pictures */
+static void top_row(uint32_t *d, int y) {
+    int x1, x2 = top_span(y, 0, &x1);
+    if (x2) memcpy(d + x1, G.cur + (size_t)y * G.w + x1, (size_t)(x2 - x1) * 4);
+}
 static void glide_row(uint32_t *d, int y, int p) {
     const int w = G.w, h = G.h;
     const uint32_t *o = G.old + (size_t)y * w, *n = G.cur + (size_t)y * w;
     int q = 256 - p;
+    uint32_t bare[1080];
+    int top = T.on && G.kind <= FBPAN_POP_LEFT && y >= T.at.y1 && y <= T.at.y2;
+    if (top) {
+        memcpy(bare, n, (size_t)w * 4);
+        top_lift(bare, y);
+        n = bare;
+    }
     switch (G.kind) {
         case FBPAN_PUSH: {
             int x = w * q >> 8;                            /* over the old screen, which stays put and darkens a little */
@@ -127,6 +165,18 @@ static void glide_row(uint32_t *d, int y, int p) {
             int x = w * p >> 8;
             row_dim(d, n, x, G.dim < 0 ? 256 : 256 - (q * 36 >> 8));
             memcpy(d + x, o, (size_t)(w - x) * 4);
+            break;
+        }
+        case FBPAN_PUSH_LEFT: {
+            int x = w * p >> 8;
+            memcpy(d, n + w - x, (size_t)x * 4);
+            row_dim(d + x, o + x, w - x, G.dim < 0 ? 256 : 256 - (p * 36 >> 8));
+            break;
+        }
+        case FBPAN_POP_LEFT: {
+            int x = w * q >> 8;
+            memcpy(d, o + w - x, (size_t)x * 4);
+            row_dim(d + x, n + x, w - x, G.dim < 0 ? 256 : 256 - (q * 36 >> 8));
             break;
         }
         case FBPAN_DISC_UP:
@@ -142,6 +192,7 @@ static void glide_row(uint32_t *d, int y, int p) {
             break;
         }
     }
+    if (top) top_row(d, y);
 }
 static void glide_end(void) {
     G.state = G_IDLE;
@@ -204,10 +255,35 @@ void fbpan_glide_keep(int x, int y, int r) {
     G.ky = y;
     G.kr = r;
 }
+void fbpan_top_box(int x1, int y1, int x2, int y2) {
+    if (!G.f || T.beneath || x1 < 0 || y1 < 0 || x2 >= (int)G.f->vinfo.xres || y2 >= (int)G.f->vinfo.yres) return;
+    lv_area_set(&T.box, x1, y1, x2, y2);
+    T.beneath = calloc((size_t)lv_area_get_width(&T.box) * (size_t)lv_area_get_height(&T.box), 4);   /* without it, it moves along */
+}
+void fbpan_top_beneath(lv_layer_t *layer, const lv_area_t *control) {
+    lv_area_t a;
+    if (!T.beneath || !layer->draw_buf || layer->color_format != LV_COLOR_FORMAT_XRGB8888) return;
+    T.at = *control;
+    T.on = 1;
+    if (!lv_area_intersect(&a, control, &T.box) || !lv_area_intersect(&a, &a, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
+    size_t stride = layer->draw_buf->header.stride, w = (size_t)lv_area_get_width(&T.box);
+    for (int y = a.y1; y <= a.y2; y++)
+        memcpy(T.beneath + (size_t)(y - T.box.y1) * w + (a.x1 - T.box.x1),
+               layer->draw_buf->data + (size_t)(y - layer->buf_area.y1) * stride + (size_t)(a.x1 - layer->buf_area.x1) * 4, (size_t)lv_area_get_width(&a) * 4);
+}
+void fbpan_top_shown(int on) {
+    T.gone = !on;
+}
 int fbpan_glide(int kind, int edge, int dim, int ms) {
     if (!G.cur || ms <= 0) return 0;
     /* still waiting for the first picture: the same change goes on. Moving: that move is over, start from its end. */
-    if (G.state != G_WAIT) memcpy(G.old, G.cur, (size_t)G.w * G.h * 4);
+    if (G.state != G_WAIT) {
+        memcpy(G.old, G.cur, (size_t)G.w * G.h * 4);
+        /* the control is drawn once, over both pictures. A screen without it slides over the old one's instead. */
+        if (T.on && !(T.gone && (kind == FBPAN_PUSH || kind == FBPAN_PUSH_LEFT)))
+            for (int y = 0; y < G.h; y++) top_lift(G.old + (size_t)y * G.w, y);
+    }
+    T.on = T.gone = 0;                                     /* the new screen says whether it has it, as it is drawn */
     if (edge < 0) edge = 0;
     if (edge > G.h) edge = G.h;
     G.kind = kind;
@@ -251,6 +327,7 @@ static void fbpan_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *p
         G.t0 = tick_cb();
         lv_timer_ready(G.timer);
     }
+    if (T.gone && lv_display_flush_is_last(disp)) T.on = T.gone = 0;
 #ifdef DISKOS_PROFILE
     prof_flush((area->x2 - area->x1 + 1) * (area->y2 - area->y1 + 1));
 #endif
