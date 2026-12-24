@@ -17,6 +17,10 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   keep counting while an app has the screen. Your history so far stays.
 - **Start:** Disco does less before its first picture, and the memory card is read while the other services start.
 - **Dunkel:** the Search button is gone from the Music screen, so title and artist have the full width. Search is in the menu.
+- **Search** finds names whatever the accents and punctuation: "beyonce" finds Beyoncé, "acdc" finds AC/DC. Words can be spread over title, artist
+  and album. The best fitting songs come first, artists stay in order of most songs, and the full number of matches shows.
+- **Search** is tidier in every theme: the text field is clear of the round edge, the space key is wider (Zune has one now), long names end in "..."
+  and tapping the page that says "No results" goes back to the keyboard. The fifth artist opens now.
 
 ## 5.0.3
 

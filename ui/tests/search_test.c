@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     assert(first("halo beyonce", "Halo") == 1 && first("blonde nights ocean", "Nights") == 1);
     assert(first("halo ocean", NULL) == 0 && first("zzz", NULL) == 0 && first("", NULL) == 0);
     /* fewer places than songs: the best ones and the full count */
-    assert(mdb_search("night", v, 2) == 7 && !strcmp(v[1]->title, "Nights"));
+    assert(mdb_search("night", v, 2) == 8 && !strcmp(v[1]->title, "Nights"));
     char a[5][MDB_STR];
     assert(mdb_search_artists("bjork", a, 5) == 1 && !strcmp(a[0], "Bjo\xCC\x88rk"));
     assert(mdb_search_artists("night shift", a, 5) == 1 && mdb_search_artists("shift the", a, 5) == 1);
