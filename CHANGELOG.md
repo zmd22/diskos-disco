@@ -2,6 +2,15 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.0.5
+
+**Deleted songs leave the library.** [Release notes](docs/releases/v5.0.5.md)
+
+- **Rescan Library** removes songs that are gone from the card, also when the card has hidden folders from a computer or phone on it. Before, one
+  such folder kept every deleted song in the library.
+- Songs in a computer's trash folder on the card (`$RECYCLE.BIN`, `.Trashes`) are no longer added.
+- A card that is pulled out during a scan can't make songs disappear from the library.
+
 ## 5.0.4
 
 **Sorted menus, a new equalizer, a better search, a faster start.** [Release notes](docs/releases/v5.0.4.md)
