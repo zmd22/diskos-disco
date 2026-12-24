@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tide's faces: Gabarito (OFL-1.1) Medium, SemiBold and ExtraBold, Latin with the accented letters.
+"""Tide's faces: Gabarito (OFL-1.1) SemiBold and ExtraBold, Latin with the accented letters.
 
 Usage: gen_tide_fonts.py --converter path/to/lv_font_conv.js
 The two giant faces (standby clock, volume) carry digits only."""
@@ -12,7 +12,7 @@ SRC = ROOT / "fonts/tide"
 LATIN = "0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018-0x201D,0x2022,0x2026"
 EXTENDED = "0x100-0x17F,0x218-0x21B"
 DIGITS = "0x25,0x2D,0x30-0x3A"
-FACES = [(14, 500), (16, 500), (18, 500), (20, 500), (22, 600), (27, 600), (30, 800), (40, 800), (52, 800), (112, 800), (170, 800)]
+FACES = [(14, 600), (16, 600), (18, 600), (20, 600), (22, 600), (27, 600), (30, 800), (40, 800), (52, 800), (112, 800), (170, 800)]
 
 
 def main():

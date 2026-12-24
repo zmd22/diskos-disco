@@ -737,7 +737,7 @@ static void row_two(lv_obj_t *r, const char *top, const char *sub, const char *r
         crow_one(r, top, right);
         return;
     }
-    const lv_font_t *ft = th_dunkel() ? TF(UI_20) : lib_font(18), *fs = th_dunkel() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
+    const lv_font_t *ft = th_dunkel() ? TF(USER_20) : lib_font(18), *fs = th_dunkel() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), two = sub && sub[0];
     int y1 = (ROW_H - (two ? h1 + h2 : h1)) / 2;
     if (y1 < 0) y1 = 0;
@@ -1989,7 +1989,7 @@ static void add_album_wheel_header(const char *album, const char *artist) {
     lv_obj_set_width(t, 220);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(t, album ? album : "");
-    lv_obj_set_style_text_font(t, getenv("DK_TEXT") && th_dunkel() ? TF(UI_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
+    lv_obj_set_style_text_font(t, ui_font_cjk(18 + 2 * theme_font_size()), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, CX, 108);
     if (artist && artist[0]) {
@@ -2064,7 +2064,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
         lv_obj_set_width(a, 240);
         lv_obj_set_style_text_align(a, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(a, artist);
-        lv_obj_set_style_text_font(a, getenv("DK_TEXT") && th_dunkel() ? TF(UI_16) : ui_text_font(15), 0);
+        lv_obj_set_style_text_font(a, th_dunkel() ? TF(UI_16) : ui_text_font(15), 0);
         lv_obj_set_style_text_color(a, TC(TEXT_MUTED), 0);
         lv_obj_align(a, LV_ALIGN_TOP_MID, CX, 166 + (has_title ? 26 : 0));
     }
@@ -2077,7 +2077,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
         }   /* a few passes, then still */
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(t, album);
-        lv_obj_set_style_text_font(t, getenv("DK_TEXT") && th_dunkel() ? TF(UI_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
+        lv_obj_set_style_text_font(t, th_dunkel() ? TF(USER_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
         lv_obj_align(t, LV_ALIGN_TOP_MID, CX, 164);
     }

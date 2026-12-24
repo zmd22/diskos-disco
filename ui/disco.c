@@ -1332,9 +1332,9 @@ lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, co
         lv_obj_set_style_text_align(g, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(g, TC(TEXT_PRIMARY), 0);
         lv_obj_align(g, LV_ALIGN_LEFT_MID, 8, 0);
-        lv_obj_set_style_text_font(label, TF(UI_20), 0);
+        lv_obj_set_style_text_font(label, TF(USER_20), 0);
         lv_obj_set_style_text_color(label, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_size(label, w2 - 92, lv_font_get_line_height(TF(UI_20)));
+        lv_obj_set_size(label, w2 - 92, lv_font_get_line_height(TF(USER_20)));
         lv_obj_align(label, LV_ALIGN_LEFT_MID, 52, 0);
         lv_obj_set_style_radius(r, 12, 0);
         lv_obj_set_style_border_width(r, 0, 0);

@@ -473,7 +473,7 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
         disco_vec_icon(g, glyph, 22);
         lv_obj_align(g, LV_ALIGN_LEFT_MID, 15, 0);                 /* centred in the same 28 px slot */
     }
-    lv_obj_t *n = text(b, name, TF(UI_20), TC(TEXT_PRIMARY), 0, 0, 0);
+    lv_obj_t *n = text(b, name, TF(USER_20), TC(TEXT_PRIMARY), 0, 0, 0);
     if (sub && sub[0]) {
         lv_obj_align(n, LV_ALIGN_TOP_LEFT, 56, 6);
         lv_obj_t *c = text(b, sub, TF(UI_14), TC(TEXT_SECONDARY), 56, 31, 196);

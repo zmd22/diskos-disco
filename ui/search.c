@@ -353,6 +353,10 @@ static void land_build(void) {
     lv_obj_set_style_bg_image_src(g_land, lv_obj_get_style_bg_image_src(g_root, 0), 0);   /* the same blurred cover */
     disco_title(g_land, "Search");
     lv_obj_t *big = disco_row(g_land, 74 - library_lift(), 56, TH_IC_SEARCH, &font_theme_20, th_null() ? "Search" : "Search library", land_go_cb, NULL);   /* Null: the wide face fits only the short word */
+    if (th_dunkel()) {                                          /* no value on the right: the larger name fits */
+        lv_obj_update_layout(big);
+        lv_obj_set_width(lv_obj_get_child(big, 1), lv_obj_get_width(big) - 60);
+    }
     lv_obj_set_style_border_width(big, 1, 0);
     lv_obj_set_style_border_color(big, ui_current_accent(), 0);
     lv_obj_set_style_border_opa(big, 160, 0);

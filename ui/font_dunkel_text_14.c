@@ -6,11 +6,11 @@
 #include "lvgl/lvgl.h"
 #endif
 
-#ifndef FONT_DKP_14_560
-#define FONT_DKP_14_560 1
+#ifndef FONT_DUNKEL_TEXT_14
+#define FONT_DUNKEL_TEXT_14 1
 #endif
 
-#if FONT_DKP_14_560
+#if FONT_DUNKEL_TEXT_14
 
 static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0x00, 0x00, 0xd8, 0xc7, 0xfb, 0xbf, 0xfb, 0xbf, 0xfb,
@@ -701,9 +701,9 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
     .glyph_bitmap = glyph_bitmap, .glyph_dsc = glyph_dsc, .cmaps = cmaps, .kern_dsc = NULL, .kern_scale = 0,
     .cmap_num = 3, .bpp = 4, .kern_classes = 0, .bitmap_format = 0,
 };
-const lv_font_t font_dkp_14_560 = {
+const lv_font_t font_dunkel_text_14 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 18, .base_line = 4, .subpx = LV_FONT_SUBPX_NONE,
     .underline_position = -1, .underline_thickness = 1, .dsc = &font_dsc, .fallback = NULL, .user_data = NULL,
 };
-#endif /* FONT_DKP_14_560 */
+#endif /* FONT_DUNKEL_TEXT_14 */
