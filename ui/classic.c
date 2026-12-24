@@ -272,8 +272,8 @@ static void go_weather(void) {
 /* The main menu's entries, names and order are the same in every theme (docs/SETTINGS_TEMPLATE.md). */
 static const citem_t ITEMS[] = {
     { "Now Playing",   "home.classic.nowplaying", go_np,       1 },
-    { "Library",       "home.classic.music",      go_music,    1 },
     { "Queue",         "home.classic.queue",      go_queue,    1 },
+    { "Library",       "home.classic.music",      go_music,    1 },
     { "Search",        "home.classic.search",     go_search,   1 },
     { "Shuffle Songs", "home.classic.shuffle",    go_shuffle,  0 },
     { "Equalizer",     "home.classic.eq",         go_eq,       1 },

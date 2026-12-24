@@ -120,8 +120,7 @@ static void bounded_detached(const char *cmd, int ms) {
 /* ---- setting model ------------------------------------------------------ */
 typedef enum { ST_TOGGLE, ST_SLIDER, ST_CYCLER, ST_READONLY, ST_ACTION, ST_CHOICE } st_type_t;   /* CHOICE: pick from a list */
 
-typedef struct setting_s {
-    const char *group;
+typedef struct setting_s {            /* which page a row is on, and where: LAYOUT in settings_display.h */
     const char *label;
     st_type_t   type;
     const char *cfg_key;
@@ -139,7 +138,7 @@ typedef struct setting_s {
 
 static const char *accent_disabled_reason(void) {
     if (th_braun2()) return "Braun 2.0 uses a fixed orange accent for active controls.";
-    return "Null uses fixed colour schemes. Choose a colour scheme in Appearance instead of a custom accent.";
+    return "Null uses fixed colour schemes. Choose a colour scheme in Colours instead of a custom accent.";
 }
 static void apply_open_colorpick(int v) {
     (void)v;
@@ -307,7 +306,6 @@ static void apply_bt_codec_dfw(int v) {
 static void apply_mpd_net(int v) {
     if (ON_DISCFW) discfw_mpd_net(v);
 }
-static void apply_grp_zune(int v);
 static void apply_zune_main(int v) {
     (void)v;
     home_shortcuts_refresh();
@@ -504,7 +502,7 @@ static void apply_wifi(int v) {
     wifi_open();
 }   /* opens SCR_WIFI */
 static void apply_volkeys_group(int v);                   /* Settings > System > Volume Keys */
-static void apply_ma_group(int v);                        /* Settings > Network > Music Assistant */
+static void apply_ma_group(int v);                        /* Settings > Connectivity > Sendspin */
 static void apply_ma_on(int v) {
     ma_set_on(v);
 }
@@ -545,9 +543,6 @@ static void apply_disco_menu(int v) {
     (void)v;
     disco_menu_open();
 }     /* Disco theme only */
-/* Display > Disco Options: the "Disco" rows on the same list screen; back returns to Display (settings_back_consumed) */
-static void apply_disco_options(int v);
-static void apply_null_options(int v);
 static void apply_null_reload(int v) {
     (void)v;
     theme_reload_or_revert("null_palette");
@@ -560,14 +555,6 @@ static void apply_null_live(int v) {
     (void)v;
     null_options_changed();
 }
-static void apply_null_menu(int v) {
-    (void)v;
-    disco_menu_open();
-}
-static void apply_null_qs(int v) {
-    (void)v;
-    disco_qs_menu_open();
-}
 static const char *OPT_LIBRARY_SEEK[] = {"A-Z keys", "A-Z wheel"};
 static const char *OPT_NULLFONTS[] = {"Original", "Jersey", "Handjet", "Matrix"};
 static const char *OPT_NULLQS[] = {"Text", "Icons"};
@@ -576,14 +563,9 @@ static const char *OPT_NULLTEXT[] = {"Center", "Left"};
 static const char *OPT_NULLBG[] = {"Black", "Dark cover", "Pixel cover"};
 static const char *OPT_NULLAUTO[] = {"Off", "5 seconds", "10 seconds", "30 seconds"};
 static void apply_theme_settings(int v);
-static void apply_theme_navigation(int v);
-static void apply_library_appearance(int v);
 static void apply_sleep_settings(int v);
-static void apply_bluetooth_settings(int v);
 static void apply_bluetooth_connection(int v);
-static void apply_grp_musictext(int v);
 static void apply_grp_musicinfo(int v);
-static void apply_grp_clockinfo(int v);
 static void apply_own_music(int v) {
     (void)v;
     own_theme()->home_apply();
@@ -594,16 +576,13 @@ static void apply_clockinfo(int v) {
     dhome_clockinfo_apply();
     null_clockinfo_apply();
 }
-static void apply_grp_musicprogress(int v);
 static void apply_grp_immersive(int v);
-static void apply_grp_themecolours(int v);
 static void apply_grp_textlayout(int v);
 static void apply_grp_screenstandby(int v);
 static void apply_grp_onlineextras(int v);
 static void apply_grp_musicscreen(int v);
 static void apply_grp_discocolours(int v);
 static void apply_grp_discolayout(int v);
-static void apply_grp_discoqs(int v);
 static void apply_disco_qs(int v) {
     (void)v;
     quicksettings_build();
@@ -614,11 +593,9 @@ static void apply_disco_qs_items(int v) {
 }
 static const char *OPT_QS_STYLE[] = {"List", "Arc"};
 static void apply_grp_datetime(int v);
-static void apply_grp_library(int v);
-static void apply_grp_controls(int v);
-static void apply_grp_maintenance(int v);
 static void apply_grp_about(int v);
 static void apply_howto(int v);
+static void apply_grp_help(int v);
 static void apply_hints(int v) {
     (void)v;
     onboarding_mode_changed();
@@ -1114,334 +1091,310 @@ static void apply_battery(int v) {
 
 static void apply_shared_navigation(int v);
 static const setting_t TABLE[] = {
-    {"Display", "Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shared_navigation, 0, "Shared navigation preferences", NULL},
-    {"Bluetooth", "Devices", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, "", NULL},
-    {"Battery & power", "Sleep timer", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_sleep_settings, 0, "", NULL},
-    {"Theme settings", "Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_navigation, 0, "", NULL},
-    {"Display", "Library appearance", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_library_appearance, 0, "", NULL},
-    {"Display", "Theme settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_settings, 0, "", NULL},
-    {"Battery & power", "Details", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_battery, 0, "Charge level and recorded listening/screen usage.", NULL},
-    {"Music screen", "Zune", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_zune, 0, "Set the main icon and its double-tap and hold actions.", NULL},
-    {"Zune", "Main icon", ST_CHOICE, "zune_main", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, apply_zune_main, ZMAIN_UPNEXT, "Tap the edge icon on the main menu.", NULL},
-    {"Zune", "Main icon double-tap", ST_CHOICE, "zune_double", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_SEARCH, "Double-tap the main icon for this shortcut.", NULL},
-    {"Zune", "Main icon hold", ST_CHOICE, "zune_hold", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_MUSIC, "Hold the main icon for this shortcut.", NULL},
-    {"Controls", "Menu hold", ST_CYCLER, "zune_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold a row on the Zune main menu. Shuffle! starts the whole library.", NULL},
-    { "Playback", "Library seek", ST_CYCLER, "library_seeking", 0, 0, 0, OPT_LIBRARY_SEEK, 2, NULL, NULL, 0,
+    {"Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shared_navigation, 0, "Shared navigation preferences", NULL},
+    {"Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
+      "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL},
+    {"Sleep timer", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_sleep_settings, 0, "", NULL},
+    {"Theme settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_settings, 0, "", NULL},
+    {"Battery details", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_battery, 0, "Charge level and recorded listening/screen usage.", NULL},
+    {"Main icon", ST_CHOICE, "zune_main", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, apply_zune_main, ZMAIN_UPNEXT, "Tap the edge icon on the main menu.", NULL},
+    {"Main icon double-tap", ST_CHOICE, "zune_double", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_SEARCH, "Double-tap the main icon for this shortcut.", NULL},
+    {"Main icon hold", ST_CHOICE, "zune_hold", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_MUSIC, "Hold the main icon for this shortcut.", NULL},
+    {"Menu hold", ST_CYCLER, "zune_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold a row on the Zune main menu. Shuffle! starts the whole library.", NULL},
+    { "Library seek", ST_CYCLER, "library_seeking", 0, 0, 0, OPT_LIBRARY_SEEK, 2, NULL, NULL, 0,
       "A-Z keys use the letter grid. A-Z wheel: hold the scrollbar letter, turn around the screen, then tap the centre to jump. After release, 1 second without touching also jumps. Disc Shelf always uses the keys.", NULL },
-    { "Playback", "Play Mode",   ST_CYCLER, "work_mode", 0, 0, 0, OPT_MODE, 5, NULL, apply_mode, 0,
+    { "Play Mode",   ST_CYCLER, "work_mode", 0, 0, 0, OPT_MODE, 5, NULL, apply_mode, 0,
       "How the player advances through tracks.", D_MODE },
-    { "Playback", "Up Next", ST_TOGGLE, "up_next", 0, 1, 0, NULL, 0, NULL, apply_upnext, 0,
+    { "Up Next", ST_TOGGLE, "up_next", 0, 1, 0, NULL, 0, NULL, apply_upnext, 0,
       "Up Next sits beside Home favourites. Hold Queue for Up Next; tap for the editable queue.", NULL },
-    { "Playback", "Auto-tag",    ST_CYCLER, "autotag", 0, 0, 0, OPT_AUTOTAG, 2, NULL, apply_autotag, 0,
+    { "Auto-tag",    ST_CYCLER, "autotag", 0, 0, 0, OPT_AUTOTAG, 2, NULL, apply_autotag, 0,
       "After 10 s on Wi-Fi, add missing art and synced lyrics to tags. Retry failures on later plays, at most daily.", NULL },
-    { "Playback", "Equalizer",    ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_eq_custom, 0,
+    { "Equalizer",    ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_eq_custom, 0,
       "Choose an EQ preset, toggle EQ, or edit and rename user profiles. Editing requires verified firmware support.", NULL },
-    { "Audio", "DSD Output",  ST_READONLY, NULL, 0, 0, 0, NULL, 0, "Player-managed", NULL, 0,
+    { "DSD Output",  ST_READONLY, NULL, 0, 0, 0, NULL, 0, "Player-managed", NULL, 0,
       "Disco has no verified DSD output selector. DSD handling remains with the stock player; this information row sends no command.", NULL },
-    { "Playback", "Resume Playback", ST_CYCLER, "memory_play", 0, 0, 0, OPT_MEMORY, 3, NULL, apply_memory, 0,
+    { "Resume Playback", ST_CYCLER, "memory_play", 0, 0, 0, OPT_MEMORY, 3, NULL, apply_memory, 0,
       "On startup: Off starts fresh; Position resumes the spot; Song resumes the track.", NULL },
-    { "Playback", "Artists",     ST_CYCLER, "artist_class", 0, 0, 0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
+    { "Artists",     ST_CYCLER, "artist_class", 0, 0, 0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
       "Group Artists by song artist or album artist.", NULL },
-    { "Playback", "SongSphere", ST_TOGGLE, "songsphere", 0, 1, 1, NULL, 0, NULL, NULL, 1,
+    { "SongSphere", ST_TOGGLE, "songsphere", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Assign moods to albums, artists or songs. Off hides SongSphere and Mood actions.", NULL },
-    { "Playback", "Play Through Folders", ST_TOGGLE, "folder_jump", 0, 1, 1, NULL, 0, NULL, apply_folder_jump, 0,
+    { "Play Through Folders", ST_TOGGLE, "folder_jump", 0, 1, 1, NULL, 0, NULL, apply_folder_jump, 0,
       "Continue to the next album, artist, genre or folder. Works in Sequential, Shuffle and Loop All.", NULL },
     /* Audio/DAC cluster - cyclers with min=-1 so they can read "System default" (unmanaged):
      * until you pick a value diskOS sends nothing + the player keeps its own setting. */
-    { "Audio",    "Working Mode", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_workmode, 0,
+    { "Working Mode", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_workmode, 0,
       "Switch the audio source: local playback, USB DAC, Bluetooth receiving, or USB storage.", NULL },
-    { "Audio",    "Gain",        ST_CYCLER, "audio_gain",   0, 0, 0, OPT_GAIN, 2, NULL, apply_gain, 0,
+    { "Gain",        ST_CYCLER, "audio_gain",   0, 0, 0, OPT_GAIN, 2, NULL, apply_gain, 0,
       "Headphone output gain. High drives demanding headphones louder.", NULL },
-    { "Audio",    "DAC Filter",  ST_CYCLER, "audio_filter", 0, 0, 0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
+    { "DAC Filter",  ST_CYCLER, "audio_filter", 0, 0, 0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
       "CS43131 digital filter roll-off. A subtle tone/transient tradeoff.", NULL },
-    { "Audio",    "ReplayGain",  ST_CYCLER, "replay_gain",  0, 0, 0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
+    { "ReplayGain",  ST_CYCLER, "replay_gain",  0, 0, 0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
       "Match loudness by track, or by album while preserving relative track levels.", NULL },
-    { "Audio",    "DRE",         ST_CYCLER, "audio_dre",    0, 0, 0, OPT_DRE, 2, NULL, apply_dre, 1,
+    { "DRE",         ST_CYCLER, "audio_dre",    0, 0, 0, OPT_DRE, 2, NULL, apply_dre, 1,
       "Dynamic Range Enhancement (CS43131) for quieter listening.", NULL },
-    { "Audio",    "Gapless",     ST_CYCLER, "gapless",      0, 0, 0, OPT_DRE, 2, NULL, apply_gapless, 0,
+    { "Gapless",     ST_CYCLER, "gapless",      0, 0, 0, OPT_DRE, 2, NULL, apply_gapless, 0,
       "Play tracks with no silent gap between them.", NULL },
-    { "Audio",    "Max Volume",  ST_SLIDER, "max_vol",      10, 120, 5, NULL, 0, NULL, apply_maxvol, 120,
+    { "Max Volume",  ST_SLIDER, "max_vol",      10, 120, 5, NULL, 0, NULL, apply_maxvol, 120,
       "Cap the maximum volume level (protects your ears / headphones).", NULL },
-    { "Audio",    "Balance",     ST_SLIDER, "balance",      -10, 10, 1, NULL, 0, NULL, apply_balance, 0,
+    { "Balance",     ST_SLIDER, "balance",      -10, 10, 1, NULL, 0, NULL, apply_balance, 0,
       "Left/right channel balance. 0 = centred; negative = left, positive = right.", NULL },
 #ifdef DISKOS_TEST_OUTPUTS   /* device-unverified: test builds only */
-    { "Audio",    "SPDIF Output", ST_TOGGLE, "spdif",   0, 1, 1, NULL, 0, NULL, apply_spdif, 0,
+    { "SPDIF Output", ST_TOGGLE, "spdif",   0, 1, 1, NULL, 0, NULL, apply_spdif, 0,
       "Use digital SPDIF instead of the internal DAC. Switching briefly pauses playback.", NULL },
 #endif
-    {"Music screen", "Text", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musictext, 0, "Track font and alignment", NULL},
-    {"Music screen", "Information", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicinfo, 0, "Clock, album and track details", NULL},
-    {"Music screen", "Progress", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicprogress, 0, "Progress colour and shape", NULL},
-    {"Music screen", "Immersive", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_immersive, 0, "Disc style and lyrics", NULL},
-    { "Display",  "Brightness",  ST_SLIDER, "brightness", 4, 40, 2, NULL, 0, NULL, apply_brightness_row, 16,
+    {"Information", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicinfo, 0, "Clock, album and track details", NULL},
+    {"Immersive", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_immersive, 0, "Disc style and lyrics", NULL},
+    { "Brightness",  ST_SLIDER, "brightness", 4, 40, 2, NULL, 0, NULL, apply_brightness_row, 16,
       "Screen backlight level. While Outdoor Mode is on the screen stays at full brightness.", NULL },
-    { "Display", "Theme", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_themecolours, 0,
-      "Theme, appearance, automatic switching, Outdoor Mode and accent colour.", NULL },
-    { "Display", "QS style", ST_CYCLER, "qs_style", 0, 0, 0, OPT_QSSTYLE, 2, NULL, NULL, 0,
+    { "QS style", ST_CYCLER, "qs_style", 0, 0, 0, OPT_QSSTYLE, 2, NULL, NULL, 0,
       "Pulling down from the top: Classic opens Quick settings. Shade shows what's playing first; pull again for Quick settings.", NULL },
-    {"Display", "Null Options", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_null_options, 0, "Null theme settings", NULL},
-    {"Null Options", "Menu items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_null_menu, 0, "Choose and reorder destinations and installed apps", NULL},
-    {"Null Options", "Quick settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_null_qs, 0, "Choose up to eight quick items and arrange their order", NULL},
-    {"Null Options", "Palette", ST_CYCLER, "null_palette", 0, 0, 2, OPT_NULLPAL, 3, NULL, apply_null_reload, 0, "Cyan/yellow, red/lime or Matrix white/green on black", NULL},
-    {"Null Options", "Background", ST_CYCLER, "null_music_background", 0, 0, 2, OPT_NULLBG, 3, NULL, apply_null_live, 0, "Black, dark cover or cached20x20 pixel cover", NULL},
-    {"Null Options", "Title hold", ST_CYCLER, "null_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, NULL, 0, "Immersive, favourite/unfavourite, or no action when holding track text.", NULL},
-    {"Null Options", "Controls", ST_CYCLER, "null_controls", 0, 0, 2, OPT_DCTRL, 3, NULL, apply_null_live, 0, "Buttons, autofade or gestures", NULL},
-    {"Null Options", "QS layout", ST_CYCLER, "null_qs_layout", 0, 0, 1, OPT_NULLQS, 2, NULL, apply_null_qs_layout, 0, "Text labels or a grid of icons. Tap, hold and active colours stay the same.", NULL},
-    {"Null Options", "Fonts", ST_CYCLER, "null_music_fonts", 0, 0, 3, OPT_NULLFONTS, 4, NULL, apply_null_reload, 0, "Original, Jersey, Handjet or Matrix. Matrix pairs dot titles with terminal text.", NULL},
-    {"Null Options", "Text", ST_CYCLER, "null_text_align", 0, 0, 1, OPT_NULLTEXT, 2, NULL, apply_null_live, 0, "Align only Music title, artist, album and time", NULL},
-    {"Null Options", "Show Clock", ST_TOGGLE, "null_clock", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Clock and Wi-Fi, Bluetooth and battery icons. Hold the top strip to show or hide them.", NULL},
-    {"Null Options", "Album", ST_TOGGLE, "null_music_album", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Show album on Music", NULL},
-    {"Null Options", "Track number", ST_TOGGLE, "null_trackno", 0, 1, 1, NULL, 0, NULL, NULL, 0, "Prefix the Music title with its tag track number.", NULL},
-    {"Null Options", "Close nav bar", ST_CYCLER, "null_autohide", 0, 0, 3, OPT_NULLAUTO, 4, NULL, apply_null_live, 2, "Navigation drawer timeout", NULL},
-    {"Null Options", "Side", ST_CYCLER, "null_side", 0, 0, 1, OPT_DSIDE, 2, NULL, apply_null_live, 0, "Navigation opener handedness", NULL},
-    {"Null Options", "Scroll", ST_CYCLER, "null_scroll", 0, 0, 0, OPT_DSCROLL, 4, NULL, NULL, 0, "Classic curves; Straight stays flat; Disco swings rows. Saved separately for Null.", NULL},
-    {"Null Options", "Double tap", ST_CYCLER, "null_nav_double", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH, "Double-tap the centre of the open menu handle. Dragging still scrolls.", NULL},
-    {"Null Options", "Handle hold", ST_CYCLER, "null_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold the centre of the open menu handle. Its ends retain continuous scroll.", NULL},
-    {"Null Options", "Arrow colours", ST_TOGGLE, "null_drawer_state_colours", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Closed blue/red; open yellow/lime", NULL},
-    { "Display",  "Disco Options", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_options, 0,
-      "Disco menu, Music layout, quick settings, clock and colours.", NULL },
-    { "Display", "Text & Layout", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_textlayout, 0,
+    {"Palette", ST_CYCLER, "null_palette", 0, 0, 2, OPT_NULLPAL, 3, NULL, apply_null_reload, 0, "Cyan/yellow, red/lime or Matrix white/green on black", NULL},
+    {"Background", ST_CYCLER, "null_music_background", 0, 0, 2, OPT_NULLBG, 3, NULL, apply_null_live, 0, "Black, dark cover or cached20x20 pixel cover", NULL},
+    {"Title hold", ST_CYCLER, "null_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, NULL, 0, "Immersive, favourite/unfavourite, or no action when holding track text.", NULL},
+    {"Controls", ST_CYCLER, "null_controls", 0, 0, 2, OPT_DCTRL, 3, NULL, apply_null_live, 0, "Buttons, autofade or gestures", NULL},
+    {"QS layout", ST_CYCLER, "null_qs_layout", 0, 0, 1, OPT_NULLQS, 2, NULL, apply_null_qs_layout, 0, "Text labels or a grid of icons. Tap, hold and active colours stay the same.", NULL},
+    {"Fonts", ST_CYCLER, "null_music_fonts", 0, 0, 3, OPT_NULLFONTS, 4, NULL, apply_null_reload, 0, "Original, Jersey, Handjet or Matrix. Matrix pairs dot titles with terminal text.", NULL},
+    {"Text", ST_CYCLER, "null_text_align", 0, 0, 1, OPT_NULLTEXT, 2, NULL, apply_null_live, 0, "Align only Music title, artist, album and time", NULL},
+    {"Show Clock", ST_TOGGLE, "null_clock", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Clock and Wi-Fi, Bluetooth and battery icons. Hold the top strip to show or hide them.", NULL},
+    {"Album", ST_TOGGLE, "null_music_album", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Show album on Music", NULL},
+    {"Track number", ST_TOGGLE, "null_trackno", 0, 1, 1, NULL, 0, NULL, NULL, 0, "Prefix the Music title with its tag track number.", NULL},
+    {"Close nav bar", ST_CYCLER, "null_autohide", 0, 0, 3, OPT_NULLAUTO, 4, NULL, apply_null_live, 2, "Navigation drawer timeout", NULL},
+    {"Side", ST_CYCLER, "null_side", 0, 0, 1, OPT_DSIDE, 2, NULL, apply_null_live, 0, "Navigation opener handedness", NULL},
+    {"Scroll", ST_CYCLER, "null_scroll", 0, 0, 0, OPT_DSCROLL, 4, NULL, NULL, 0, "Classic curves; Straight stays flat; Disco swings rows. Saved separately for Null.", NULL},
+    {"Double tap", ST_CYCLER, "null_nav_double", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH, "Double-tap the centre of the open menu handle. Dragging still scrolls.", NULL},
+    {"Handle hold", ST_CYCLER, "null_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold the centre of the open menu handle. Its ends retain continuous scroll.", NULL},
+    {"Arrow colours", ST_TOGGLE, "null_drawer_state_colours", 0, 1, 1, NULL, 0, NULL, apply_null_live, 1, "Closed blue/red; open yellow/lime", NULL},
+    { "Text & Layout", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_textlayout, 0,
       "Text size, rotation, clock, track numbers, animations and back-swipe distance.", NULL },
-    { "Display", "Standby", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_screenstandby, 0,
+    { "Standby", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_screenstandby, 0,
       "What the screen does when you leave it: screensaver and when the screen switches off.", NULL },
-    { "Display", "Online & Extras", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_onlineextras, 0,
+    { "Online & Extras", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_onlineextras, 0,
       "Online album art and lyrics, the art cache, weather on Home, Shortcuts and the album view.", NULL },
-    { "Theme Colours",  "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DUNKEL,
+    { "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DUNKEL,
       "Choose the UI theme. Restarts the screen; music continues.", NULL },
-    { "Display", "Backlight", ST_CYCLER, "classic_backlight", 0, 0, 0, OPT_BACKLIGHT, 3, NULL, apply_backlight, 0,
+    { "Backlight", ST_CYCLER, "classic_backlight", 0, 0, 0, OPT_BACKLIGHT, 3, NULL, apply_backlight, 0,
       "Graphite: the LCD backlight colour in Light. Dark is always ink on black.", NULL },
-    { "Display", "Spectrum bars", ST_TOGGLE, "classic_bars", 0, 1, 1, NULL, 0, NULL, apply_classic_bars, 1,
+    { "Spectrum bars", ST_TOGGLE, "classic_bars", 0, 1, 1, NULL, 0, NULL, apply_classic_bars, 1,
       "Graphite: decorative bars on Now Playing. Off shows the track's format instead.", NULL },
-    { "Theme Colours",  "Appearance",  ST_CYCLER, "theme_variant", 0, 0, 0, OPT_APPEARANCE, 3, NULL, apply_appearance, 0,
+    { "Appearance",  ST_CYCLER, "theme_variant", 0, 0, 0, OPT_APPEARANCE, 3, NULL, apply_appearance, 0,
       "For themes supporting light and dark appearances only. Auto uses Dark from 7pm to 7am and Light from 7am to 7pm, using the device clock. Automatic changes apply when the screen is off. Outdoor mode keeps Light on.", NULL },
-    { "Theme Colours",  "Outdoor Mode", ST_TOGGLE, "outdoor",  0, 1, 1, NULL, 0, NULL, apply_outdoor, 0,
+    { "Outdoor Mode", ST_TOGGLE, "outdoor",  0, 1, 1, NULL, 0, NULL, apply_outdoor, 0,
       "Light UI at full brightness for sunlight; uses more battery. Off restores your brightness.", NULL },
-    { "Theme Colours",  "Accent Colour", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_colorpick, 0,
+    { "Accent Colour", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_colorpick, 0,
       "Now Playing accent: derived from album art, or any fixed colour you pick. Squash can also keep its own orange.", NULL },
-    { "Text & Layout", "Quick items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_qs_items, 0,
+    { "Quick items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_qs_items, 0,
       "Choose and reorder quick actions, including playback mode.", NULL },
-    { "Text & Layout",  "Font Size",   ST_CYCLER, "font_size", 0, 0, 0, OPT_FONTSIZE, 3, NULL, apply_font_size, 1,
+    { "Font Size",   ST_CYCLER, "font_size", 0, 0, 0, OPT_FONTSIZE, 3, NULL, apply_font_size, 1,
       "Small, Medium or Large list/body text; titles and clocks stay fixed. Restarts the UI; music continues.", NULL },
-    { "Text & Layout",  "Screen Rotation", ST_CYCLER, CTL_CFG_ROT, 0, 0, 0, OPT_ROTATION, CTL_ROT_N, NULL, apply_screen_rot, 0,
+    { "Screen Rotation", ST_CYCLER, CTL_CFG_ROT, 0, 0, 0, OPT_ROTATION, CTL_ROT_N, NULL, apply_screen_rot, 0,
       "Rotate display and touch clockwise: 0, 90, 180 or 270 degrees. Saved by the player.", NULL },
-    { "Text & Layout",  "24-Hour Time", ST_TOGGLE, "time_24h",  0, 1, 1, NULL, 0, NULL, apply_time, 1,
+    { "24-Hour Time", ST_TOGGLE, "time_24h",  0, 1, 1, NULL, 0, NULL, apply_time, 1,
       "Use a 24-hour clock instead of AM/PM.", NULL },
-    { "Text & Layout",  "Track Numbers", ST_TOGGLE, "track_numbers", 0, 1, 1, NULL, 0, NULL, apply_track_numbers, 0,
+    { "Track Numbers", ST_TOGGLE, "track_numbers", 0, 1, 1, NULL, 0, NULL, apply_track_numbers, 0,
       "Show each song's track number in album lists.", NULL },
-    { "Text & Layout",  "Animations",  ST_TOGGLE, "anim",      0, 1, 1, NULL, 0, NULL, apply_anim, 1,
+    { "Animations",  ST_TOGGLE, "anim",      0, 1, 1, NULL, 0, NULL, apply_anim, 1,
       "Slide animations between screens.", NULL },
-    { "Text & Layout", "Progressive lyrics", ST_TOGGLE, "lyrics_progressive", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
+    { "Progressive lyrics", ST_TOGGLE, "lyrics_progressive", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
       "Smooth line movement and word highlights in Lyrics and Immersive. Exact word timestamps take priority; Estimate word timing can fill in line-only lyrics. Off highlights whole lines. Tap a timed line to seek in either mode.", NULL },
-    { "Text & Layout", "Estimate word timing", ST_TOGGLE, "lyrics_estimate_words", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
+    { "Estimate word timing", ST_TOGGLE, "lyrics_estimate_words", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
       "Approximate word highlights between line timestamps in Lyrics and Immersive. May differ from the singer. Requires Progressive lyrics; exact Enhanced LRC word timestamps always take priority. Off uses exact word timing only.", NULL },
-    { "Text & Layout",  "Back-swipe",  ST_SLIDER, "swipe_thresh", 30, 120, 5, NULL, 0, NULL, apply_swipe, 60,
+    { "Back-swipe",  ST_SLIDER, "swipe_thresh", 30, 120, 5, NULL, 0, NULL, apply_swipe, 60,
       "Swipe distance needed to go back. Lower is more sensitive.", NULL },
-    { "Text & Layout",  "Now Playing", ST_CYCLER, "np_style",   0, 0, 0, OPT_NPSTYLE, 4, NULL, apply_np_style, 0,
+    { "Now Playing", ST_CYCLER, "np_style",   0, 0, 0, OPT_NPSTYLE, 4, NULL, apply_np_style, 0,
       "Album art style on the Now Playing screen.", D_NPSTYLE },
-    { "Text & Layout",  "Immersive", ST_CYCLER, "imm_style", 0, 0, 0, OPT_DIMM, 3, NULL, apply_imm, 0,
+    { "Immersive", ST_CYCLER, "imm_style", 0, 0, 0, OPT_DIMM, 3, NULL, apply_imm, 0,
       "Vinyl: spinning grooves. CD: spinning disc with a fixed rainbow sheen. Cover: spinning artwork, without a disc overlay.", NULL },
-    { "Text & Layout",  "Immersive Lyrics", ST_TOGGLE, "imm_lyrics", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
+    { "Immersive Lyrics", ST_TOGGLE, "imm_lyrics", 0, 1, 1, NULL, 0, NULL, apply_imm, 1,
       "Show synced lyrics over a darkened part of Immersive. Off shows artwork only.", NULL },
-    {"Immersive", "Circular control", ST_TOGGLE, "imm_scrub", 0, 1, 1, NULL, 0, NULL, apply_imm_control, 0, "Drag the artwork clockwise or counterclockwise. Tap shows playback controls; swipe from the left edge to go Back.", NULL},
-    {"Immersive", "Control action", ST_CYCLER, "imm_scrub_action", 0, 0, 1, OPT_IMM_CONTROL, 2, NULL, apply_imm_control, 0, "Duration seeks on release and holds lyrics during the drag. Volume adjusts live.", NULL},
-    { "Standby",  "Screensaver", ST_CYCLER, "saver_idx",  0, 0, 0, OPT_POWER, 5, NULL, NULL, 2,
+    {"Circular control", ST_TOGGLE, "imm_scrub", 0, 1, 1, NULL, 0, NULL, apply_imm_control, 0, "Drag the artwork clockwise or counterclockwise. Tap shows playback controls; swipe from the left edge to go Back.", NULL},
+    {"Control action", ST_CYCLER, "imm_scrub_action", 0, 0, 1, OPT_IMM_CONTROL, 2, NULL, apply_imm_control, 0, "Duration seeks on release and holds lyrics during the drag. Volume adjusts live.", NULL},
+    { "Screensaver", ST_CYCLER, "saver_idx",  0, 0, 0, OPT_POWER, 5, NULL, NULL, 2,
       "Idle time before the clock screensaver appears and the screen dims.", NULL },
-    { "Standby",  "Saver Style", ST_CYCLER, "saver_style", 0, 0, 0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
+    { "Saver Style", ST_CYCLER, "saver_style", 0, 0, 0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
       "Choose Cover, Analog, Minimal, Digital, Vinyl or Ring screensaver.", NULL },
-    { "Standby",  "Screensaver GIF", ST_CHOICE, "saver_gif", 0, 0, 0, gif_saver_names, GIF_SAVER_MAX, NULL, NULL, 0,
+    { "Screensaver GIF", ST_CHOICE, "saver_gif", 0, 0, 0, gif_saver_names, GIF_SAVER_MAX, NULL, NULL, 0,
       GIF_SAVER_HELP, NULL },
-    { "Standby",  "Clock on GIF", ST_TOGGLE, "saver_gif_clock", 0, 1, 1, NULL, 0, NULL, NULL, 1,
+    { "Clock on GIF", ST_TOGGLE, "saver_gif_clock", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Shows the time over the screensaver GIF.", NULL },
-    { "Standby",  "Screen Off",  ST_CYCLER, "screenoff_idx", 0, 0, 0, OPT_POWER, 5, NULL, NULL, 3,
+    { "Screen Off",  ST_CYCLER, "screenoff_idx", 0, 0, 0, OPT_POWER, 5, NULL, NULL, 3,
       "How long after the screensaver the screen turns fully off. With the screensaver Off, how long after the last touch.", NULL },
-    { "Standby",  "Lock on Timeout", ST_TOGGLE, "lock_on_timeout", 0, 1, 1, NULL, 0, NULL, NULL, 0,
+    { "Lock on Timeout", ST_TOGGLE, "lock_on_timeout", 0, 1, 1, NULL, 0, NULL, NULL, 0,
       "On: when the screen turns off by itself, it locks like the power button. Touches can't wake it; one press does.", NULL },
-    { "Standby",  "Lock Screen", ST_CYCLER, "zlock_src", 0, 0, 0, OPT_ZLOCK, 2, NULL, NULL, 0,
+    { "Lock Screen", ST_CYCLER, "zlock_src", 0, 0, 0, OPT_ZLOCK, 2, NULL, NULL, 0,
       "What the lock screen shows while music plays.", OPT_ZLOCK_D },
-    { "Standby",  "Clock Accent", ST_CYCLER, "zlock_tint", 0, 0, 0, OPT_ZTINT, 5, NULL, NULL, 4,
+    { "Clock Accent", ST_CYCLER, "zlock_tint", 0, 0, 0, OPT_ZTINT, 5, NULL, NULL, 4,
       "Which part of the lock-screen clock takes the accent colour.", NULL },
-    { "Online & Extras",  "Online Album Art", ST_TOGGLE, "online_art", 0, 1, 1, NULL, 0, NULL, apply_online_art, 0,
+    { "Online Album Art", ST_TOGGLE, "online_art", 0, 1, 1, NULL, 0, NULL, apply_online_art, 0,
       "Fetch missing covers over Wi-Fi, once per album. Playback is unaffected.", NULL },
-    { "Online & Extras",  "Online Lyrics", ST_TOGGLE, "online_lyrics", 0, 1, 1, NULL, 0, NULL, NULL, 1,
+    { "Online Lyrics", ST_TOGGLE, "online_lyrics", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Fetch missing lyrics from lrclib.net over Wi-Fi. Off stops lookups; SD-card and embedded lyrics still work.", NULL },
-    { "Online & Extras",  "Album Art Cache", ST_CYCLER, "artcache", 0, 0, 0, OPT_ARTCACHE, 3, NULL, apply_artcache, 0,
+    { "Album Art Cache", ST_CYCLER, "artcache", 0, 0, 0, OPT_ARTCACHE, 3, NULL, apply_artcache, 0,
       "Cache decoded covers for faster display. Background work slows down if the player gets hot.", D_ARTCACHE },
-    { "Online & Extras",  "Weather on Home", ST_TOGGLE, "weather_on", 0, 1, 1, NULL, 0, NULL, apply_weather, 1,
+    { "Weather on Home", ST_TOGGLE, "weather_on", 0, 1, 1, NULL, 0, NULL, apply_weather, 1,
       "Show Home/saver weather; tap for forecasts. Off stops fetching to save battery.", NULL },
-    { "Online & Extras",  "Shortcuts", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shortcuts, 0,
+    { "Shortcuts", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shortcuts, 0,
       "Choose up to five shortcuts for the panel opened by swiping left from Home.", NULL },
-    { "Online & Extras",  "Album View",  ST_CYCLER, "album_view", 0, 0, 0, OPT_ALBUMVIEW, 3, NULL, NULL, 0,
+    { "Album View",  ST_CYCLER, "album_view", 0, 0, 0, OPT_ALBUMVIEW, 3, NULL, NULL, 0,
       "Text rows without artwork, a three-column cover wall, or curved Coverflow.", NULL },
-    { "Disco Options", "Disco Menu", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_menu, 0,
+    { "Disco Menu", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_menu, 0,
       "Add, remove and reorder menu destinations. Music and Settings stay available.", NULL },
-    { "Disco Options", "Quick Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discoqs, 0,
-      "Choose the button style and up to seven quick actions.", NULL },
-    { "Disco Options", "Background", ST_CYCLER, "simple_background", 0, 0, 0, OPT_SIMPLE_BG, 3, NULL, apply_simple_background, 0, "Plain, blurred art, or cover with a dark/light wash.", NULL },
-    { "Disco Options", "Music Screen", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicscreen, 0,
+    { "Background", ST_CYCLER, "simple_background", 0, 0, 0, OPT_SIMPLE_BG, 3, NULL, apply_simple_background, 0, "Plain, blurred art, or cover with a dark/light wash.", NULL },
+    { "Music Screen", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicscreen, 0,
       "Music clock, times, track numbers, title position and hold action.", NULL },
-    { "Disco Options", "Colours", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discocolours, 0,
+    { "Colours", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discocolours, 0,
       "Rim sheen and the colours of the equalizer, volume and progress, plus the progress shape.", NULL },
-    { "Disco Options", "Layout", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discolayout, 0,
+    { "Layout", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_discolayout, 0,
       "Which side the navigation circle sits on, and how lists scroll.", NULL },
-    { "Quick Settings", "Style", ST_CYCLER, "disco_qs_style", 0, 0, 1, OPT_QS_STYLE, 2, NULL, apply_disco_qs, 0,
+    { "Style", ST_CYCLER, "disco_qs_style", 0, 0, 1, OPT_QS_STYLE, 2, NULL, apply_disco_qs, 0,
       "List uses rows; Arc uses round buttons with Wi-Fi in the middle. Both keep the music disc.", NULL },
-    { "Quick Settings", "Items", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_disco_qs_items, 0,
-      "Add, remove and reorder quick actions with the Disco Menu editor.", NULL },
-    { "Clock and info", "Clock and info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_clockinfo, 0,
-      "Battery percentage and weather beside the clock.", NULL },
-    { "Clock and info", "Battery percentage", ST_TOGGLE, "clock_batt_pct", 0, 1, 0, NULL, 0, NULL, apply_clockinfo, 1,
+    { "Battery percentage", ST_TOGGLE, "clock_batt_pct", 0, 1, 0, NULL, 0, NULL, apply_clockinfo, 1,
       "Show the battery level as a number (67%) next to the battery icon above the clock.", NULL },
-    { "Clock and info", "Weather", ST_TOGGLE, "clock_weather", 0, 1, 1, NULL, 0, NULL, apply_clockinfo, 1,
+    { "Weather", ST_TOGGLE, "clock_weather", 0, 1, 1, NULL, 0, NULL, apply_clockinfo, 1,
       "Show the weather under the clock. Off: tapping the clock no longer opens Weather.", NULL },
-    { "Music Screen", "Show Clock", ST_TOGGLE, "disco_clock", 0, 1, 1, NULL, 0, NULL, apply_disco_clock, 1,
+    { "Show Clock", ST_TOGGLE, "disco_clock", 0, 1, 1, NULL, 0, NULL, apply_disco_clock, 1,
       "Show the clock, weather and temperature over the cover on Music.", NULL },
-    { "Music Screen", "Track Times", ST_TOGGLE, "disco_times", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
+    { "Track Times", ST_TOGGLE, "disco_times", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
       "Small elapsed and remaining times under the ends of the progress line on Music.", NULL },
-    { "Music Screen", "Playback state", ST_TOGGLE, "simple_play_state", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
+    { "Playback state", ST_TOGGLE, "simple_play_state", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
       "Show the read-only play/pause indicator beside the D! logo.", NULL },
-    { "Music Screen", "Playback mode", ST_TOGGLE, "simple_play_mode", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
+    { "Playback mode", ST_TOGGLE, "simple_play_mode", 0, 1, 1, NULL, 0, NULL, apply_disco_times, 1,
       "Show the read-only playback mode beside the D! logo.", NULL },
-    { "Music Screen", "Number Before Title", ST_TOGGLE, "disco_trackno", 0, 1, 1, NULL, 0, NULL, NULL, 0,
+    { "Number Before Title", ST_TOGGLE, "disco_trackno", 0, 1, 1, NULL, 0, NULL, NULL, 0,
       "Prefix the Music title with its tag track number, e.g. 3. Northern Lights.", NULL },
-    { "Music Screen", "Track Font", ST_CYCLER, "np_font", 0, 0, 0, OPT_NPFONT, 3, NULL, apply_np_font, 0,
+    { "Track Font", ST_CYCLER, "np_font", 0, 0, 0, OPT_NPFONT, 3, NULL, apply_np_font, 0,
       "Title/artist font: Original, Inter Semibold or Nunito Bold. Restarts the UI; music continues.", NULL },
-    { "Music Screen", "Title Position", ST_CYCLER, "disco_title_al", 0, 0, 0, OPT_DTAL, 2, NULL, apply_disco_title, 0,
+    { "Title Position", ST_CYCLER, "disco_title_al", 0, 0, 0, OPT_DTAL, 2, NULL, apply_disco_title, 0,
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
-    { "Music Screen", "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
+    { "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
-    { "Music Screen", "Playback buttons", ST_TOGGLE, "tide_buttons", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Playback buttons", ST_TOGGLE, "tide_buttons", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "Previous, play and next on Music. Off: swipe the cover for next and previous, double-tap it to play or pause.", NULL },
-    { "Music Screen", "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
-    { "Music Screen", "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The eyes blink and look around while music plays. Off: they stay still and use a little less battery.", NULL },
-    { "Music Screen", "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "Both pupils show the cover. Off: plain dark pupils.", NULL },
-    { "Music Screen", "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
+    { "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
-    { "Music Screen", "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
+    { "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
       "Art left: the artwork beside the text, over a long straight scale. Art on top: the artwork above the text, inside a circular scale along the rim. Drag either scale to scrub.", NULL },
-    { "Music Screen", "Controls", ST_CYCLER, "disco_controls", 0, 0, 0, OPT_DCTRL, 3, NULL, apply_disco_controls, 0,
+    { "Controls", ST_CYCLER, "disco_controls", 0, 0, 0, OPT_DCTRL, 3, NULL, apply_disco_controls, 0,
       "Buttons, Auto-fade after 5 s (tap to reveal), or Gestures: double-tap play/pause; swipe right next, left previous.", NULL },
-    { "Disco Colours", "Rim Sheen", ST_TOGGLE, "disco_sheen", 0, 1, 1, NULL, 0, NULL, apply_disco_sheen, 1,
+    { "Rim Sheen", ST_TOGGLE, "disco_sheen", 0, 1, 1, NULL, 0, NULL, apply_disco_sheen, 1,
       "The faint CD rainbow around the edge of Music and playlists.", NULL },
-    { "Disco Colours", "Equalizer", ST_CYCLER, "disco_eq", 0, 0, 0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
+    { "Equalizer", ST_CYCLER, "disco_eq", 0, 0, 0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
       "Disco gives bands rainbow colours; Accent uses the cover or chosen colour.", NULL },
-    { "Disco Colours", "Volume", ST_CYCLER, "disco_vol", 0, 0, 0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
+    { "Volume", ST_CYCLER, "disco_vol", 0, 0, 0, OPT_DEQ, 2, NULL, apply_disco_eq, 0,
       "Volume arc: Disco rainbow or the cover/chosen accent colour.", NULL },
-    { "Disco Colours", "Progress Bar", ST_CYCLER, "disco_progress", 0, 0, 0, OPT_DPROG, 3, NULL, apply_disco_progress, 0,
-      "Music progress: Disco rainbow, cover/chosen Accent, or Off. Shape is set in Layout.", NULL },
-    { "Disco Layout", "Progress Shape", ST_CYCLER, "disco_prog_shape", 0, 0, 0, OPT_DSHAPE, 2, NULL, apply_disco_progress, 0,
+    { "Progress Bar", ST_CYCLER, "disco_progress", 0, 0, 0, OPT_DPROG, 3, NULL, apply_disco_progress, 0,
+      "Music progress: Disco rainbow, cover/chosen Accent, or Off. Its shape is in Music screen.", NULL },
+    { "Progress Shape", ST_CYCLER, "disco_prog_shape", 0, 0, 0, OPT_DSHAPE, 2, NULL, apply_disco_progress, 0,
       "Linear below the title, or Arc round the rim. Tap or drag either to seek.", NULL },
-    { "Disco Layout", "Side", ST_CYCLER, "disco_side_pick", 0, 0, 0, OPT_DSIDE, 2, NULL, NULL, 0,
+    { "Side", ST_CYCLER, "disco_side_pick", 0, 0, 0, OPT_DSIDE, 2, NULL, NULL, 0,
       "Pick a side, then Apply. The screen restarts; your music keeps playing.", NULL },
-    { "Disco Layout", "Scroll", ST_CYCLER, "disco_scroll", 0, 0, 0, OPT_DSCROLL, 4, NULL, NULL, 0,
+    { "Scroll", ST_CYCLER, "disco_scroll", 0, 0, 0, OPT_DSCROLL, 4, NULL, NULL, 0,
       "Classic follows the rim; Straight keeps rows flat; Disco swings rows round the menu.", NULL },
-    { "Disco Layout", "Double tap", ST_CYCLER, "disco_nav_double", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH,
+    { "Double tap", ST_CYCLER, "disco_nav_double", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_SEARCH,
       "Double-tap the icon in the open navigation circle.", NULL },
-    { "Disco Layout", "Hold", ST_CYCLER, "disco_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC,
+    { "Hold", ST_CYCLER, "disco_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC,
       "Hold the icon in the open navigation circle.", NULL },
-    { "System", "Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_datetime, 0,
+    { "Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_datetime, 0,
       "Automatic time, setting the date and time by hand, and the time zone.", NULL },
-    { "System", "Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_library, 0,
-      "Rescan the library and import playlists from the card.", NULL },
-    { "System", "Controls", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_controls, 0,
-      ON_DISCFW ? "What the volume keys do." : "Volume keys, the interface the Disc starts in, and the language.", NULL },
-    { "System", "Maintenance", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_maintenance, 0,
-      ON_DISCFW ? "Update over Wi-Fi, reset settings and debug tools." : "Update from the SD card, restart, reset settings and debug tools.", NULL },
-    { "Help", "How to", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_howto, 0,
+    { "How to", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_howto, 0,
       "Gestures, navigation and useful shortcuts for the current theme.", NULL },
-    { "Help", "First-use hints", ST_CYCLER, "disco_hints", 0, 0, 0, OPT_HINTS, 3, NULL, apply_hints, 0,
+    { "First-use hints", ST_CYCLER, "disco_hints", 0, 0, 0, OPT_HINTS, 3, NULL, apply_hints, 0,
       "Automatic stops after discovery or five starts. On keeps tips available. Off hides tips.", NULL },
-    { "Help", "Show hints again", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", apply_hints_reset, 0,
+    { "Help", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_help, 0,
+      "Gestures, shortcuts and the first-use hints.", NULL },
+    { "Show hints again", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_hints_reset, 0,
       "Start first-use tips again. Your other settings stay as they are.", NULL },
-    { "System", "About", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_about, 0,
+    { "About", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_about, 0,
       "Version, device information and temperature.", NULL },
-    { "Battery & power",   "Sleep Timer", ST_CYCLER, "sleep_idx", 0, 0, 0, OPT_SLEEP, 6, NULL, apply_sleep, 0,
+    { "Sleep Timer", ST_CYCLER, "sleep_idx", 0, 0, 0, OPT_SLEEP, 6, NULL, apply_sleep, 0,
       "Pause or shut down when the timer ends, as chosen below. Timer resets on restart.", NULL },
-    { "Battery & power",   "When Sleep Ends", ST_CYCLER, "sleep_action", 0, 0, 0, OPT_SLEEP_ACT, 2, NULL, NULL, POWER_SLEEP_PAUSE,
+    { "When Sleep Ends", ST_CYCLER, "sleep_action", 0, 0, 0, OPT_SLEEP_ACT, 2, NULL, NULL, POWER_SLEEP_PAUSE,
       "At timer end: pause or shut down. Shutdown safely closes the card first.", NULL },
-    { "Battery & power",   "Idle Power-off", ST_CYCLER, "idle_off_idx", 0, 0, 0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0,
+    { "Idle Power-off", ST_CYCLER, "idle_off_idx", 0, 0, 0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0,
       "Shut down after no playback or input. Disabled on external power, in other working modes, or during Disc Shelf work. Closes the card safely.", NULL },
-    { "Battery & power",   "Charging Limit", ST_TOGGLE, "charge_protect", 0, 1, 1, NULL, 0, NULL, apply_charge_protect, 0,
+    { "Charging Limit", ST_TOGGLE, "charge_protect", 0, 1, 1, NULL, 0, NULL, apply_charge_protect, 0,
       "The player's Charging optimization: stops charging at about 80% to slow battery wear.", NULL },
-    { "Battery & power",   "Shut down player", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
+    { "Shut down", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
       "Switch the player off.", NULL },
-    { "Date & Time",   "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
+    { "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
       ON_DISCFW ? "Set the clock from the internet when Wi-Fi is connected." : "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
-    { "Date & Time",   "Set Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
+    { "Set Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
       "Set the clock by hand. With Automatic Time on, Wi-Fi may correct it later.", NULL },
-    { "Date & Time",   "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
+    { "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
       ON_DISCFW ? "Choose the zone the Disc is in. Automatic leaves it as it is." : "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
-    { "Library",   "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Scan", apply_rescan, 0,
+    { "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
-    { "Library",   "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Import", apply_import_m3u, 0,
+    { "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_PLUS, apply_import_m3u, 0,
       "Import .m3u / .m3u8 playlists found on the SD card.", NULL },
-    { "Library",   "Hide Duplicates", ST_TOGGLE, "hide_dups", 0, 1, 1, NULL, 0, NULL, apply_hide_dups, 1,
+    { "Hide Duplicates", ST_TOGGLE, "hide_dups", 0, 1, 1, NULL, 0, NULL, apply_hide_dups, 1,
       "Albums show a song once when it is also in another folder, such as a playlist folder. No files are changed.", NULL },
-    { "Controls",   "Volume Keys", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_volkeys_group, 0,
+    { "Volume Keys", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_volkeys_group, 0,
       "Choose volume-key actions for press, double-press and hold: volume or track change.", NULL },
-    { "Controls",   "Default UI",  ST_CYCLER, "boot_default", 0, 0, 0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0,
+    { "Default UI",  ST_CYCLER, "boot_default", 0, 0, 0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0,
       "Choose the startup UI. Hold Vol-Up during power-on to start the other UI.", NULL },
-    { "Controls",   "Language",    ST_CHOICE, "language", 0, 0, 0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
+    { "Language",    ST_CHOICE, "language", 0, 0, 0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
       "Interface language. Song, artist and album names are always shown as they are tagged.", NULL },
 #ifdef DISKOS_DISCFW
-    { "Maintenance",   "Update Disco", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_discfw_update_open, 0,
+    { "Update Disco", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_discfw_update_open, 0,
       "Look for a new version over Wi-Fi and install it. If it doesn't start, the Disc goes back to this one.", NULL },
 #else
-    { "Maintenance",   "Update from SD Card", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
+    { "Update from SD Card", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
       "Install a signed update from SD /diskos-update, made by your signing script. Otherwise shows stock-update instructions.", NULL },
 #endif
     /* Disco: no online updates (Update diskOS / Automatic Updates are gone); updates come from the SD card or a flash */
-    { "Maintenance",   "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Restart", apply_restart, 0,
+    { "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_restart, 0,
       ON_DISCFW ? "Restart the device." : "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
-    { "Maintenance",   "Reset diskOS Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", system_reset_open, 0,
+    { "Reset Disco Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", system_reset_open, 0,
       "Reset UI appearance/behaviour. Keep music, Wi-Fi, Bluetooth, Last.fm, EQ and audio settings.", NULL },
-    { "Maintenance",   "Debug Mode",  ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
+    { "Debug Mode",  ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
       "Enable temporary SSH over Wi-Fi (fresh random password) for debugging. Off by default.", NULL },
-    { "About",   "About",       ST_READONLY, NULL, 0, 0, 0, NULL, 0, "diskOS beta", NULL, 0,
-      "diskOS - a custom music player UI.", NULL },
-    { "About",   "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
+    { "Version",     ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@about", NULL, 0,
+      "The Disco version and its build.", NULL },
+    { "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
       ON_DISCFW ? "Model, Disco build, MAC addresses, storage and battery." : "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
-    { "About",   "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
+    { "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
       "Battery/board temperature from the fuel gauge (this SoC exposes no core sensor).", NULL },
-    { "Volume Keys", "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
+    { "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
       "Single volume-key press: volume or track change.", NULL },
-    { "Volume Keys", "Double Press", ST_CYCLER, "key_double", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_double, CTL_ACT_VOLUME,
+    { "Double Press", ST_CYCLER, "key_double", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_double, CTL_ACT_VOLUME,
       "What the volume keys do on a double press: adjust the volume or switch track.", NULL },
-    { "Volume Keys", "Long Press", ST_CYCLER, "key_long", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_long, CTL_ACT_VOLUME,
+    { "Long Press", ST_CYCLER, "key_long", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_long, CTL_ACT_VOLUME,
       "What the volume keys do when held: adjust the volume or switch track.", NULL },
-    { "Connectivity",  "Wi-Fi",       ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_wifi, 0,
+    { "Wi-Fi",       ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_wifi, 0,
       "Scan for and connect to Wi-Fi networks.", NULL },
-    { "Connectivity",  "MA Sendspin", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
+    { "Sendspin", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
       ON_DISCFW ? "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi." : "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
-    { "MA Sendspin", "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
+    { "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
       ON_DISCFW ? "On: connect to Music Assistant and wait for audio. Playing a song on the Disc pauses it." : "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
-    { "MA Sendspin", "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
+    { "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
       "Auto finds Music Assistant on your network. Or type its address, such as 192.168.0.10. Clear to restore Auto.", NULL },
-    { "MA Sendspin", "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,
+    { "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,
       "How the Disc is called in Music Assistant.", NULL },
-    { "MA Sendspin", "Sync Delay", ST_SLIDER, "ma_delay_ms", -2000, 2000, 10, NULL, 0, NULL, NULL, 0,
+    { "Sync Delay", ST_SLIDER, "ma_delay_ms", -2000, 2000, 10, NULL, 0, NULL, NULL, 0,
       "Sync speakers: positive milliseconds delay the Disc; negative values play it earlier. Double-tap the slider to reset to 0; - and + move it by 10 ms.", NULL },
-    { "MA Sendspin", "Allow Unpaired", ST_TOGGLE, "ma_unpaired", 0, 1, 1, NULL, 0, NULL, apply_ma_unpaired, 1,
+    { "Allow Unpaired", ST_TOGGLE, "ma_unpaired", 0, 1, 1, NULL, 0, NULL, apply_ma_unpaired, 1,
       "On: Music Assistant can play once you approve the Disc there. Off: only paired servers can play.", NULL },
-    { "MA Sendspin", "Pair with a Code", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_pair, 0,
+    { "Pair with a Code", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_pair, 0,
       "Pair Music Assistant securely: the Disc shows a six-digit code to type there. You can also start from Music Assistant.", NULL },
-    { "MA Sendspin", "Pairing Token", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_token, 0,
+    { "Pairing Token", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_token, 0,
       "A QR code that pairs Music Assistant without a code. Anyone with it can pair, so keep it private.", NULL },
-    { "MA Sendspin", "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
+    { "Forget Servers", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_pairs_lbl, apply_ma_forget, 0,
       "Remove every pairing. Each Music Assistant has to pair again.", NULL },
-    { "Connectivity",  "MPD Remote Control", ST_TOGGLE, DISCFW_CFG_MPD_NET, 0, 1, 1, NULL, 0, NULL, apply_mpd_net, 0,
+    { "MPD Remote Control", ST_TOGGLE, DISCFW_CFG_MPD_NET, 0, 1, 1, NULL, 0, NULL, apply_mpd_net, 0,
       "Let MPD apps control playback, port 6600. No password: anyone on your network can. Changing this pauses the music.", NULL },
-    { "Connectivity",  "Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_settings, 0,
-      ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
-      "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL },
-    { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec", 0, 0, 0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
+    { "Bluetooth Codec", ST_CHOICE, "bt_codec", 0, 0, 0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
       "aptX/LDAC uses LDAC or aptX, whichever the headphones have, then AAC, then SBC (the quality is LDAC's). AAC caps at AAC. Applies from the next connection. Experimental.", NULL },
-    { "Connectivity",  "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
+    { "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
       "Which codec Bluetooth headphones use. Changing it pauses the music for about 2 seconds.", NULL },
-    { "Connectivity",  "aptX (experimental)", ST_CYCLER, "bt_aptx", 0, 0, 0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
+    { "aptX (experimental)", ST_CYCLER, "bt_aptx", 0, 0, 0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
       "Lets Bluetooth Codec's aptX/LDAC choices use aptX HD and aptX on headphones without LDAC, using an open-source aptX BlueALSA built into Disco. Takes effect when Bluetooth next starts; the first connection after that can still use SBC, the next ones use aptX. Off uses FiiO's Bluetooth, as before.", NULL },
-    { "Connectivity",  "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0, 0, 0, OPT_BTWQ, 2, NULL, NULL, 1,
+    { "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0, 0, 0, OPT_BTWQ, 2, NULL, NULL, 1,
       "Wi-Fi and Bluetooth share one radio. While you listen over Bluetooth, Wi-Fi saves power and stops searching for networks, so the headphones get more airtime (fewer dropouts). Wi-Fi still works.", NULL },
 };
 #define N_SETTINGS ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
@@ -1627,7 +1580,7 @@ static void rescan_row_tick(lv_timer_t *t) {
         setting_text_if_changed(rr->vl, th_zune() ? "tap to stop" : tr("Stop"));
     } else {
         setting_text_if_changed(rr->lbl, th_zune() ? "rescan library" : tr("Rescan Library"));
-        setting_text_if_changed(rr->vl, th_zune() ? "looks for new and changed music" : tr("Scan"));
+        setting_text_if_changed(rr->vl, th_zune() ? "looks for new and changed music" : LV_SYMBOL_REFRESH);
     }
 }
 static void rescan_row_del_cb(lv_event_t *e) {
@@ -1640,52 +1593,17 @@ static const setting_t *g_active;           /* setting shown in the detail scree
 static lv_obj_t *g_detail_root;
 static lv_obj_t *g_setlist_root;            /* SCR_SETLIST root: one category's rows, rebuilt per entry */
 static const char *g_active_group;          /* which category SCR_SETLIST is currently showing */
-static void apply_grp_musictext(int v) {
-    (void)v;
-    g_active_group = "Music text";
-    setlist_refresh();
-}
 static void apply_grp_musicinfo(int v) {
     (void)v;
-    g_active_group = "Music info";
-    setlist_refresh();
-}
-static void apply_grp_clockinfo(int v) {
-    (void)v;
-    g_active_group = "Clock and info";
-    setlist_refresh();
-}
-static void apply_grp_musicprogress(int v) {
-    (void)v;
-    g_active_group = "Music progress";
+    g_active_group = "Show on screen";
     setlist_refresh();
 }
 static void apply_grp_immersive(int v) {
     (void)v;
-    g_active_group = "Immersive";
+    g_active_group = "Lyrics & Immersive";
     setlist_refresh();
 }
-static void apply_grp_zune(int v) {
-    (void)v;
-    g_active_group = "Zune";
-    setlist_refresh();
-}
-static void apply_null_options(int v) {
-    (void)v;
-    g_active_group = "Navigation";
-    setlist_refresh();
-}
-static void apply_disco_options(int v) {
-    (void)v;
-    g_active_group = "Theme settings";
-    setlist_refresh();
-}
-/* Settings sub-groups (Display, Disco Options and System are split into short pages; back steps up one level) */
-static void apply_grp_themecolours(int v) {
-    (void)v;
-    g_active_group = "Appearance";
-    setlist_refresh();
-}
+/* Settings sub-groups: short pages within a category; back steps up one level */
 static void apply_grp_textlayout(int v) {
     (void)v;
     g_active_group = "Text & layout";
@@ -1693,7 +1611,7 @@ static void apply_grp_textlayout(int v) {
 }
 static void apply_grp_screenstandby(int v) {
     (void)v;
-    g_active_group = "Standby";
+    g_active_group = "Screensaver & lock";
     setlist_refresh();
 }
 static void apply_grp_onlineextras(int v) {
@@ -1708,12 +1626,7 @@ static void apply_grp_musicscreen(int v) {
 }
 static void apply_grp_discocolours(int v) {
     (void)v;
-    g_active_group = "Appearance";
-    setlist_refresh();
-}
-static void apply_grp_discoqs(int v) {
-    (void)v;
-    g_active_group = "Quick settings";
+    g_active_group = "Colours";
     setlist_refresh();
 }
 static void apply_grp_discolayout(int v) {
@@ -1726,24 +1639,14 @@ static void apply_grp_datetime(int v) {
     g_active_group = "Date & Time";
     setlist_refresh();
 }
-static void apply_grp_library(int v) {
-    (void)v;
-    g_active_group = "Library";
-    setlist_refresh();
-}
-static void apply_grp_controls(int v) {
-    (void)v;
-    g_active_group = "Controls";
-    setlist_refresh();
-}
-static void apply_grp_maintenance(int v) {
-    (void)v;
-    g_active_group = "Maintenance";
-    setlist_refresh();
-}
 static void apply_howto(int v) {
     (void)v;
     g_active_group = "How to";
+    setlist_refresh();
+}
+static void apply_grp_help(int v) {
+    (void)v;
+    g_active_group = "Help";
     setlist_refresh();
 }
 static void apply_grp_about(int v) {
@@ -1759,7 +1662,7 @@ static void apply_volkeys_group(int v) {
 static void apply_ma_group(int v) {
     (void)v;
     ma_settings_load();
-    g_active_group = "MA Sendspin";
+    g_active_group = "Sendspin";
     setlist_refresh();
 }
 void settings_open_ma(void) {
@@ -1774,30 +1677,15 @@ void settings_open_ma_delay(void) {
         return;
     }
 }
-/* screen_back() on SCR_SETLIST: a sub-group (Disco Options, Music Assistant) steps back to its parent on the same screen */
+/* screen_back() on SCR_SETLIST: a sub-group (Screensaver & lock, Sendspin) steps back to its parent on the same screen */
 static void apply_theme_settings(int v) {
     (void)v;
     g_active_group = "Theme settings";
     setlist_refresh();
 }
-static void apply_theme_navigation(int v) {
-    (void)v;
-    g_active_group = "Theme navigation";
-    setlist_refresh();
-}
-static void apply_library_appearance(int v) {
-    (void)v;
-    g_active_group = "Library appearance";
-    setlist_refresh();
-}
 static void apply_sleep_settings(int v) {
     (void)v;
     g_active_group = "Sleep timer";
-    setlist_refresh();
-}
-static void apply_bluetooth_settings(int v) {
-    (void)v;
-    g_active_group = "Bluetooth";
     setlist_refresh();
 }
 static void apply_bluetooth_connection(int v) {
@@ -1806,53 +1694,49 @@ static void apply_bluetooth_connection(int v) {
 }
 static void apply_shared_navigation(int v) {
     (void)v;
-    g_active_group = "Navigation";
+    g_active_group = "Menus & gestures";
     setlist_refresh();
 }
 static const struct {
     const char *child, *parent;
 } SUBGROUP[] = {
-    { "Theme settings", "Display" },
-    { "Theme navigation", "Theme settings" },
-    { "Library appearance", "Display" },
-    { "Sleep timer", "Battery & power" },
-    { "Bluetooth", "Connectivity" },
-    { "Appearance", "Theme settings" },
-    { "Music screen", "Theme settings" },
-    { "Standby", "Theme settings" },
-    { "Navigation", "Display" },
     { "Text & layout", "Display" },
+    { "Lyrics & Immersive", "Display" },
+    { "Screensaver & lock", "Display" },
+    { "Menus & gestures", "Display" },
+    { "Gestures", "Menus & gestures" },
+    { "Theme settings", "Display" },
+    { "Colours", "Theme settings" },
+    { "Music screen", "Theme settings" },
+    { "Show on screen", "Music screen" },
+    { "Sleep timer", "Playback" },
+    { "Sendspin", "Connectivity" },
     { "Online services", "Connectivity" },
-    { "Gestures", "Theme navigation" },
-    { "Quick settings", "Theme settings" },
-    { "Zune", "Theme navigation" },
-    { "Music text", "Music screen" },
-    { "Music info", "Music screen" },
-    { "Clock and info", "Music info" },
-    { "Music progress", "Music screen" },
-    { "Immersive", "Display" },
     { "Date & Time", "System" },
-    { "Library", "System" },
-    { "Controls", "System" },
-    { "Maintenance", "System" },
-    { "About", "Help" },
+    { "Volume Keys", "System" },
+    { "Help", "System" },
     { "How to", "Help" },
-    { "MA Sendspin", "Connectivity" },
-    { "Volume Keys", "Controls" } };
+    { "About", "System" } };
+/* Some themes have a page's rows one level up (settings_page): a page never has just one. */
+static const char *subgroup_parent(int i) {
+    if (own_theme() && !strcmp(SUBGROUP[i].child, "Show on screen")) return "Theme settings";
+    if (!has_hints() && !strcmp(SUBGROUP[i].child, "How to")) return "System";
+    return SUBGROUP[i].parent;
+}
 int settings_back_consumed(void) {
     if (!g_active_group) return 0;
     for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++)
         if (!strcmp(g_active_group, SUBGROUP[i].child)) {
-            g_active_group = SUBGROUP[i].parent;
+            g_active_group = subgroup_parent((int)i);
             setlist_refresh();
             return 1;
         }
     return 0;
 }
-/* Category order for the top-level Settings screen (must match the group strings used in TABLE). */
-static const char *const GROUPS[] = { "Playback", "Audio", "Display", "Connectivity", "System", "Battery & power", "Help" };
-static const char *const GROUP_ICONS[] = { LV_SYMBOL_PLAY, LV_SYMBOL_AUDIO, LV_SYMBOL_IMAGE,
-    LV_SYMBOL_WIFI, LV_SYMBOL_SETTINGS, LV_SYMBOL_BATTERY_3, LV_SYMBOL_FILE };
+/* Category order for the top-level Settings screen (the page names are those in LAYOUT). */
+static const char *const GROUPS[] = { "Display", "Playback", "Audio", "Library", "Connectivity", "Battery & power", "System" };
+static const char *const GROUP_ICONS[] = { LV_SYMBOL_IMAGE, LV_SYMBOL_PLAY, LV_SYMBOL_AUDIO, LV_SYMBOL_DIRECTORY,
+    LV_SYMBOL_WIFI, LV_SYMBOL_BATTERY_3, LV_SYMBOL_SETTINGS };
 #define N_GROUPS ((int)(sizeof(GROUPS)/sizeof(GROUPS[0])))
 
 
@@ -2082,13 +1966,13 @@ static void zlower(char *o, size_t n, const char *s) {
 }
 /* Descriptions follow GROUPS; category names/order come from that shared root. */
 static const char *const GROUP_DESCRIPTIONS[] = {
-    "play mode, equalizer, library seek", ON_DISCFW ? "balance, filter, volume, modes" : "balance, DSD, gain, filter",
-    "appearance, music screen, navigation", "bluetooth, sendspin, wi-fi",
-    "controls, date, library, maintenance", "battery, idle shutdown, sleep timer",
-    "how to use disco, hints"
+    "theme, screensaver, menus, lyrics", "play mode, resume, sleep timer",
+    "equalizer, volume, balance, modes", "rescan, artists, album view",
+    "wi-fi, sendspin, bluetooth", "battery, charging, shut down",
+    "update, language, date, help, about"
 };
 _Static_assert(sizeof GROUP_DESCRIPTIONS/sizeof *GROUP_DESCRIPTIONS == N_GROUPS, "one description per category");
-static int g_zset_focus = 2;
+static int g_zset_focus;
 static void zset_go(void *p) {
     int i = (int)(intptr_t)p;
     g_active_group = GROUPS[i];
@@ -2201,8 +2085,8 @@ static void zsetlist(lv_obj_t *root) {
         v[0] = 0;
         if (!onoff && s->type != ST_TOGGLE) {
             const char *vt = (s->type == ST_ACTION && !s->ro_val) ? "" : val_text(s, b, sizeof b);
-            if (vt && strcmp(vt, LV_SYMBOL_RIGHT)) zlower(v, sizeof v, vt);
-            if (!strcmp(v, nm)) v[0] = 0;                    /* "restart" under "restart" says nothing */
+            if (s->apply == apply_rescan) vt = "looks for new and changed music";   /* kept current by rescan_row_tick */
+            if (vt && (unsigned char)vt[0] != 0xEF) zlower(v, sizeof v, vt);        /* an icon says nothing under the name */
         }
         lv_obj_t *vl = lv_label_create(row);
         kit_keep(vl);
@@ -2727,7 +2611,7 @@ static void row_cb(lv_event_t *e) {
     }
     if (s->type == ST_ACTION) {
         if (th_null() && s->apply == apply_disco_menu) {
-            apply_null_menu(0);
+            apply_disco_menu(0);
             return;
         }
         /* Actions provide their own completion feedback via ui_toast (in-place
@@ -2796,15 +2680,18 @@ static void cat_pick(int gi) {
     g_active_group = GROUPS[gi];
     screen_show(SCR_SETLIST);
 }
+static const char *page_find(const char *g) {
+    g = display_group_alias(g);
+    for (int i = 0; i < N_GROUPS; i++) if (!strcmp(g, GROUPS[i])) return GROUPS[i];
+    for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++) if (!strcmp(g, SUBGROUP[i].child)) return SUBGROUP[i].child;
+    return NULL;
+}
 void setlist_open(const char *group) {
     screen_need(SCR_SETTINGS);
-    if (!group) return;
-    group = display_group_alias(group);
-    for (int i = 0; i < N_GROUPS; i++) if (!strcmp(group, GROUPS[i])) {
-        g_active_group = GROUPS[i];
-        screen_show(SCR_SETLIST);
-        return;
-    }
+    const char *page = group ? page_find(group) : NULL;
+    if (!page) return;
+    g_active_group = page;
+    screen_show(SCR_SETLIST);
 }
 static void hub_cb(lv_event_t *e) {
     list_back_cb(e);
@@ -3032,7 +2919,7 @@ static void howto_body(lv_obj_t *root) {
     if (apps_menu_entry()) bodies[1] = "Swipe left on Home for Shortcuts, then tap Menu: Library, Queue, Search, Settings and the rest, on two pages.";
     if (ON_DISCFW) titles[9] = "Battery";
     if (th_zune()) {
-        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Zune settings > Navigation.";
+        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Menus & gestures > Gestures.";
     }
     if (th_simple()) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
@@ -3097,7 +2984,7 @@ void setlist_refresh(void) {
     memset(g_list_rows, 0, sizeof g_list_rows);   /* the old rows are gone: never write to their freed labels */
     lv_obj_set_style_bg_color(g_setlist_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_setlist_root, LV_OPA_COVER, 0);
-    const char *ttl = settings_page_title(g_active_group);
+    const char *ttl = settings_page_heading(g_active_group);
     if (th_classic() && !strcmp(ttl, "Graphite settings")) ttl = "Graphite";   /* fits the title bar */
     ui_header_cb(g_setlist_root, ttl, list_back_cb);   /* title = category; back pops to categories */
 
@@ -3159,9 +3046,9 @@ void setlist_refresh(void) {
             }
         }
         theme_list_row(row);
-        if (display_entry(s)) {
+        {
             int disabled = display_disabled_reason(s) != NULL;
-            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : 202);
+            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : th_dunkel() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
             lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
             lv_obj_set_height(lbl, LV_SIZE_CONTENT);
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 18, 0);
@@ -3203,22 +3090,14 @@ void setlist_refresh(void) {
     curvelist_update(&cl);
 }
 void settings_open_disco(void) {
-    apply_disco_options(0);
+    apply_theme_settings(0);
 }   /* host renders */
 void settings_open_group(const char *g) {
     screen_need(SCR_SETTINGS);
-    if (!g) return;
-    g = display_group_alias(g);
-    for (int i = 0; i < N_GROUPS; i++) if (!strcmp(g, GROUPS[i])) {
-        g_active_group = GROUPS[i];
-        setlist_refresh();
-        return;
-    }
-    for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++) if (!strcmp(g, SUBGROUP[i].child)) {
-        g_active_group = SUBGROUP[i].child;
-        setlist_refresh();
-        return;
-    }
+    const char *page = g ? page_find(g) : NULL;
+    if (!page) return;
+    g_active_group = page;
+    setlist_refresh();
 }   /* host renders */
 void settings_test_scroll(int y) {                                     /* host renders: scroll the rows by y px */
     if (!g_setlist_root) return;
@@ -3247,6 +3126,7 @@ void settings_test_open_key(const char *key) {
 /* Host verification uses the production collector; no saved preferences change. */
 void settings_test_manifest(void) {
     for (int g = 0; g < N_GROUPS; g++) printf("SETTINGS_ROOT|%d|%s\n", g, GROUPS[g]);
+    for (int i = 0; i < N_SETTINGS; i++) if (layout_index(&TABLE[i]) < 0) printf("SETTINGS_UNPLACED|%s\n", TABLE[i].label);
     const char *pages[N_SETTINGS];
     int np = 0;
     for (int i = 0; i < N_SETTINGS; i++) {
@@ -3274,13 +3154,15 @@ void settings_test_submenus(void) {
         const char *parent = settings_page(s);
         if (!parent || display_variant_hidden(s) || settings_hidden(s)) continue;
         void (*f)(int) = s->apply;
-        if (!(f == apply_theme_settings || f == apply_theme_navigation || f == apply_library_appearance || f == apply_sleep_settings || f == apply_bluetooth_settings || f == apply_shared_navigation ||
-             f == apply_grp_musictext || f == apply_grp_musicinfo || f == apply_grp_clockinfo || f == apply_grp_musicprogress || f == apply_grp_immersive || f == apply_grp_zune || f == apply_grp_textlayout || f == apply_grp_screenstandby || f == apply_grp_onlineextras || f == apply_grp_musicscreen || f == apply_grp_discocolours || f == apply_grp_discoqs || f == apply_grp_discolayout || f == apply_grp_datetime || f == apply_grp_library || f == apply_grp_controls || f == apply_grp_maintenance || f == apply_grp_about || f == apply_volkeys_group || f == apply_ma_group || f == apply_howto)) continue;
+        if (!(f == apply_theme_settings || f == apply_sleep_settings || f == apply_shared_navigation || f == apply_grp_musicinfo ||
+             f == apply_grp_immersive || f == apply_grp_textlayout || f == apply_grp_screenstandby || f == apply_grp_onlineextras ||
+             f == apply_grp_musicscreen || f == apply_grp_discocolours || f == apply_grp_discolayout || f == apply_grp_datetime ||
+             f == apply_grp_about || f == apply_volkeys_group || f == apply_ma_group || f == apply_howto || f == apply_grp_help)) continue;
         g_active_group = parent;
         f(0);
         int indices[N_SETTINGS];
-        if (strcmp(g_active_group, "How to") && !settings_collect(g_active_group, indices)) {
-            fprintf(stderr, "Empty submenu: %s\n", g_active_group);
+        if (strcmp(g_active_group, "How to") && settings_collect(g_active_group, indices) < 2) {
+            fprintf(stderr, "Submenu with fewer than two rows: %s\n", g_active_group);
             abort();
         }
         if (!settings_back_consumed() || strcmp(g_active_group, parent)) {

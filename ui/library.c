@@ -74,7 +74,7 @@ static int hdr_half(int y1, int y2) {   /* half the screen's width across rows y
 static const lv_font_t *g_title_font0;   /* the Library title's own size, for refitting when its text changes */
 static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, int w);
 static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, int w) {   /* text: the full title (a "..." label reads back shortened) */
-    const lv_font_t *steps[8] = { f0, th_simple() ? TF(UI_28) : f0, th_simple() ? TF(UI_26) : f0, TF(UI_22), TF(UI_20), TF(UI_18), TF(UI_16), TF(UI_14) };
+    const lv_font_t *steps[8] = { f0, th_simple() ? TF(UI_28) : th_null() ? TF(HEADER_SM) : f0, th_simple() ? TF(UI_26) : f0, TF(UI_22), TF(UI_20), TF(UI_18), TF(UI_16), TF(UI_14) };
     const lv_font_t *f = f0, *best = f0;
     int best_w = 1 << 30;
     for (int k = 0; k < 8; k++) {   /* the first size (largest first) that fits; failing that, the narrowest */
@@ -92,7 +92,8 @@ static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, in
         }
     }
     if (best) {   /* too long even small: give it the whole line right of the arrow (left-aligned), then fit again */
-        int x = lv_obj_get_x(title), wide = 272 - x;
+        int x = lv_obj_get_x(title), y = lv_obj_get_y(title) - library_lift() + 4;
+        int wide = 180 + hdr_half(y, y) - x;             /* up to the round edge, not past it */
         if (wide > w + 8) {
             lv_obj_set_width(title, wide);
             lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_LEFT, 0);
@@ -102,6 +103,7 @@ static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, in
         f = best;
     }
     lv_obj_set_style_text_font(title, f, 0);
+    if (th_null() && f != f0) lv_obj_add_flag(title, THEME_TITLE_STEPPED);   /* or the theme pass puts its big face back */
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);              /* one line, always (a theme may have set wrapping) */
     lv_obj_set_height(title, lv_font_get_line_height(f));
     lv_obj_set_style_translate_y(title, -library_lift() + (lv_font_get_line_height(f0) - lv_font_get_line_height(f)) / 2, 0);   /* stays centred on the line */

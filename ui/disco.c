@@ -142,7 +142,7 @@ static const char CODE[] = "mlsoceFaudbwrgqMRBSAPWTH";                /* one let
 static void menu_load(void) {
     menu_apps_scan();
     char buf[256];
-    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,myqueue,search,eq,modes,ma,weather,shortcuts,apps,settings"));
+    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,myqueue,library,search,eq,modes,ma,weather,shortcuts,apps,settings"));
     g_nmenu = 0;
     const char *codes = simple_cfg_get_str(th_null() ? "null_mnu" : "disco_mnu", "");
     if (codes && codes[0]) {                                        /* the compact form (since 1.2.5) */

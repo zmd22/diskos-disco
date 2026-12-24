@@ -72,8 +72,8 @@ static void go_settings(void) {
 
 static const zitem_t ITEMS[] = {
     { "now playing", "home.zune.nowplaying", go_np },
-    { "library",     "home.zune.music",      go_music },
     { "queue",       "home.zune.queue",      go_queue },
+    { "library",     "home.zune.music",      go_music },
     { "search",      "home.zune.search",     go_search },
     { "shuffle songs", "home.zune.shuffle",  go_shuffle },
     { "equalizer",   "home.zune.eq",         go_eq },
@@ -289,7 +289,7 @@ void zhome_create(lv_obj_t *root) {
     g_status = zune_status(root, SCR_HOME);                  /* time + battery (and a sleep timer), shared with every Zune screen */
 
     lv_obj_update_layout(g_dial);
-    lv_obj_scroll_to_y(g_dial, ZH_PITCH * (ZN + 1), LV_ANIM_OFF);   /* "music" in focus, in the middle copy */
+    lv_obj_scroll_to_y(g_dial, ZH_PITCH * (ZN + 2), LV_ANIM_OFF);   /* "library" in focus, in the middle copy */
     dial_layout();
 }
 

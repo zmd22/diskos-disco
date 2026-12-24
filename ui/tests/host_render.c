@@ -303,6 +303,14 @@ static lv_obj_t *find_text(lv_obj_t *o, const char *text) {
     }
     return NULL;
 }
+static lv_obj_t *find_text_prefix(lv_obj_t *o, const char *text) {
+    if (lv_obj_check_type(o, &lv_label_class) && !strncmp(lv_label_get_text(o), text, strlen(text))) return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *found = find_text_prefix(lv_obj_get_child(o, i), text);
+        if (found) return found;
+    }
+    return NULL;
+}
 #include "az_wheel_designs.h"
 
 static lv_obj_t *find_heading(lv_obj_t *root, const char *text) {
@@ -638,8 +646,8 @@ static void review_nav(void) {
     /* Apply is the only persistence point; Back discards an unconfirmed choice. */
     for (int attempt = 0; attempt < 2; attempt++) {
         setlist_open("Display");
-        settings_open_group("Theme navigation");
-        nav_wait(100);   /* selected theme navigation */
+        settings_open_group("Menus & gestures");
+        nav_wait(100);
 
         lv_obj_t *controls = find_text(screen_get_root(SCR_SETLIST), "Gestures");
         assert(controls);
@@ -1014,13 +1022,9 @@ static void review_qs(void) {
     assert(music);
     assert(!find_text(lv_obj_get_parent(music), LV_SYMBOL_CLOSE));
     disco_test_editor_close();
-    setlist_open("Display");
+    setlist_open("Menus & gestures");
     nav_wait(60);
-    lv_obj_t *l = find_text(screen_get_root(SCR_SETLIST), "Navigation");
-    assert(l);
-    lv_obj_send_event(lv_obj_get_parent(l), LV_EVENT_CLICKED, NULL);
-    nav_wait(60);
-    l = find_text(screen_get_root(SCR_SETLIST), "Quick settings");
+    lv_obj_t *l = find_text(screen_get_root(SCR_SETLIST), "Quick Settings items");
     assert(l);
     lv_obj_send_event(lv_obj_get_parent(l), LV_EVENT_CLICKED, NULL);
     nav_wait(60);
@@ -2126,7 +2130,7 @@ static void review_lyrics_motion(const char *out) {
     ui_np_fsart_close();
     review_estimated_lyrics(out);
     setlist_open("Display");
-    settings_open_group("Text & layout");
+    settings_open_group("Lyrics & Immersive");
     nav_wait(100);
     root = screen_get_root(SCR_SETLIST);
     for (int i = 0; i < 2; i++) {
@@ -2315,11 +2319,10 @@ int main(int argc, char **argv) {
     if (!strncmp(argv[3], "shortcuts-", 10)) {
         screen_set_anim(0);
         screens_init();
-        setlist_open("Display");
+        setlist_open("Menus & gestures");
         lv_obj_t *root = screen_get_root(SCR_SETLIST);
         lv_obj_t *label = find_text(root, "Shortcuts");
         assert(label);
-        assert(!find_text(root, "Quick Settings"));
         lv_obj_t *row = lv_obj_get_parent(label), *list = lv_obj_get_parent(row);
         lv_obj_update_layout(root);
         lv_obj_scroll_to_y(list, lv_obj_get_y(row)-72, LV_ANIM_OFF);
@@ -3895,11 +3898,7 @@ int main(int argc, char **argv) {
             home_shortcuts_refresh();
             setlist_open("Display");
             void settings_open_group(const char *);
-            settings_open_group("Music screen");
-            nav_wait(100);
-            assert(find_visible_text(screen_get_root(SCR_SETLIST), "zune"));
-            assert(!find_text(screen_get_root(SCR_SETLIST), "now playing style"));
-            settings_open_group("Zune");
+            settings_open_group("Gestures");
             nav_wait(100);
             assert(find_text(screen_get_root(SCR_SETLIST), "main icon"));
             assert(find_text(screen_get_root(SCR_SETLIST), "main icon double-tap"));
@@ -5027,21 +5026,22 @@ int main(int argc, char **argv) {
             settings_test_manifest();
             extern void settings_test_submenus(void);
             settings_test_submenus();
-            const char *roots[] = {"Playback", "Audio", "Display", "Connectivity", "System", "Battery & power", "Help"};
+            const char *roots[] = {"Display", "Playback", "Audio", "Library", "Connectivity", "Battery & power", "System"};
             screen_show(SCR_SETTINGS);
             nav_wait(80);
             for (int j = 0; j < 7; j++) {
                 char lower[64];
                 snprintf(lower, sizeof lower, "%s", roots[j]);
                 if (th_zune()) for (char *c = lower; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
-                assert(find_text(screen_get_root(SCR_SETTINGS), lower));
+                if (th_simple()) lower[5] = 0;                      /* its narrow rim rows shorten a long name until they are scrolled in */
+                assert(find_text_prefix(screen_get_root(SCR_SETTINGS), lower));
             }
-            setlist_open("Playback");
+            setlist_open("Audio");
             nav_wait(60);
             lv_obj_t *root = screen_get_root(SCR_SETLIST);
             lv_obj_t *eq = find_text(root, th_zune() ? "equalizer" : "Equalizer");
             assert(eq);
-            assert(!find_text(root, "Custom EQ") && !find_text(root, "DSD Output") && !find_text(root, "dsd output"));
+            assert(!find_text(root, "Custom EQ"));
             lv_obj_send_event(lv_obj_get_parent(eq), LV_EVENT_CLICKED, NULL);
             nav_wait(60);
             assert(screen_current() == SCR_EQ);
@@ -5065,19 +5065,19 @@ int main(int argc, char **argv) {
             setlist_open("Network");
             nav_wait(40);
             assert(find_heading(screen_get_root(SCR_SETLIST), th_zune() ? "connectivity" : "Connectivity"));
-            settings_open_group("MA Sendspin");
+            settings_open_group("MA Sendspin");   /* its name until 5.0.3 */
             nav_wait(40);
             assert(settings_back_consumed());
             assert(find_heading(screen_get_root(SCR_SETLIST), th_zune() ? "connectivity" : "Connectivity"));
             setlist_open("System");
-            settings_open_group("Controls");
+            settings_open_group("Volume Keys");
             nav_wait(40);
             assert(settings_back_consumed());
             assert(find_heading(screen_get_root(SCR_SETLIST), th_zune() ? "system" : "System"));
             setlist_open("Battery & power");
             nav_wait(40);
             root = screen_get_root(SCR_SETLIST);
-            lv_obj_t *battery = find_text(root, th_zune() ? "details" : "Details");
+            lv_obj_t *battery = find_text(root, th_zune() ? "battery details" : "Battery details");
             assert(battery);
             lv_obj_send_event(lv_obj_get_parent(battery), LV_EVENT_CLICKED, NULL);
             nav_wait(40);
@@ -5085,7 +5085,7 @@ int main(int argc, char **argv) {
             screen_back();
             nav_wait(40);
             assert(screen_current() == SCR_SETLIST);
-            setlist_open("Help");
+            setlist_open(th_disco_family() || th_null() ? "Help" : "System");
             nav_wait(40);
             assert(find_text(screen_get_root(SCR_SETLIST), th_zune() ? "how to" : "How to"));
             puts("PASS shared settings roots, Equalizer routing/back, read-only DSD, legacy aliases, System parents, Battery and Help");
@@ -5093,21 +5093,21 @@ int main(int argc, char **argv) {
         }
         if (getenv("REVIEW_DISPLAY")) {
             extern int settings_back_consumed(void);
-            const char *top[] = {"Brightness", "Theme", "Immersive", "Library appearance", "Navigation", "Text & layout"};
+            const char *top[] = {"Brightness", "Outdoor mode", "Text & layout", "Lyrics & Immersive", "Screensaver & lock", "Menus & gestures", "Theme"};
             setlist_open("Display");
             nav_wait(80);
             for (size_t i = 0; i < sizeof top/sizeof top[0]; i++) assert(find_text(screen_get_root(SCR_SETLIST), top[i]));
-            const char *pages[] = {"Appearance", "Music screen", "Music text", "Music info", "Music progress", "Immersive", "Standby", "Navigation", "Gestures", "Quick settings", "Text & layout", "Online services", "Theme navigation", "Sleep timer", "Bluetooth"};
-            const char *parent[] = {"Theme settings", "Theme settings", "Music screen", "Music screen", "Music screen", "Display", "Theme settings", "Display", "Theme navigation", "Theme settings", "Display", "Connectivity", "Theme settings", "Battery & power", "Connectivity"};
+            const char *pages[] = {"Text & layout", "Lyrics & Immersive", "Screensaver & lock", "Menus & gestures", "Online services", "Sleep timer", "Sendspin", "Date & Time", "Volume Keys", "About", "Gestures", "Colours", "Music screen", "Show on screen"};
+            const char *parent[] = {"Display", "Display", "Display", "Display", "Connectivity", "Playback", "Connectivity", "System", "System", "System", "Menus & gestures", "Theme settings", "Theme settings", "Music screen"};
             const char *keys[] = {"theme_variant", "theme_auto", "null_palette", "disco_controls", "null_controls", "np_font", "simple_track_font", "null_music_fonts", "disco_title_al", "null_text_align", "disco_trackno", "null_trackno", "disco_side_pick", "null_side", "saver_style", "np_style", "disco_hints", "null_hints", "accent_color"};
             int saved[sizeof keys/sizeof keys[0]];
             for (size_t i = 0; i < sizeof keys/sizeof keys[0]; i++) saved[i] = simple_cfg_get_int(keys[i], -999);
             int disabled = 0;
-            for (size_t i = 0; i < sizeof pages/sizeof pages[0]; i++) {
+            for (size_t i = 0; i < (th_disco_family() || th_null() ? sizeof pages/sizeof pages[0] : 10); i++) {   /* the last four: these themes only */
                 settings_open_group(pages[i]);
                 nav_wait(30);
                 lv_obj_t *root = screen_get_root(SCR_SETLIST);
-                assert(find_heading(root, !strcmp(pages[i], "Theme navigation") ? "Navigation" : pages[i]));
+                assert(find_heading(root, pages[i]));
                 lv_obj_t *stack[512];
                 int n = 0;
                 stack[n++] = root;
@@ -5126,9 +5126,9 @@ int main(int argc, char **argv) {
                     }
                 }
                 assert(settings_back_consumed());
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : th_braun() ? "Braun settings" : "Ring settings") : !strcmp(parent[i], "Theme navigation") ? "Navigation" : parent[i]));
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : th_braun() ? "Braun settings" : "Ring settings") : parent[i]));
             }
-            settings_open_group("Appearance");
+            settings_open_group("Colours");
             if (th_null()) {
                 settings_open_key("theme_variant");
                 assert(screen_current() == SCR_SETLIST);
@@ -5141,7 +5141,7 @@ int main(int argc, char **argv) {
             }
             for (size_t i = 0; i < sizeof keys/sizeof keys[0]; i++) assert(saved[i] == simple_cfg_get_int(keys[i], -999));
             if (th_disco_family() || th_null()) {
-                settings_open_group("Music info");
+                settings_open_group("Show on screen");
                 const char *key = th_null() ? "null_trackno" : "disco_trackno", *other = th_null() ? "disco_trackno" : "null_trackno";
                 int before = simple_cfg_get_int(key, 0), untouched = simple_cfg_get_int(other, 0);
                 lv_obj_t *label = find_text(screen_get_root(SCR_SETLIST), "Track number");
@@ -5166,7 +5166,7 @@ int main(int argc, char **argv) {
         }
         if (th_null() && getenv("REVIEW_SQUASH_ACCENT")) {
             setlist_open("Display");
-            settings_open_group("Theme Colours");
+            settings_open_group("Colours");
             nav_wait(100);
             lv_obj_t *root = screen_get_root(SCR_SETLIST);
             assert(!find_text(root, "Accent colour"));
@@ -5175,14 +5175,14 @@ int main(int argc, char **argv) {
             settings_test_open_accent();
             nav_wait(50);
             assert(screen_current() == SCR_SETLIST && simple_cfg_get_int("accent_color", -1) == before);
-            assert(find_text(lv_layer_top(), "Null uses fixed colour schemes. Choose a colour scheme in Appearance instead of a custom accent."));
+            assert(find_text(lv_layer_top(), "Null uses fixed colour schemes. Choose a colour scheme in Colours instead of a custom accent."));
             puts("PASS: Theme-owned accent is hidden when unsupported, guarded on direct entry, preserves saved colour");
             return 0;
         }
         if (th_simple() && getenv("REVIEW_SQUASH_FOLLOW")) {   /* Accent colour picker: Squash orange, a colour, album, back */
             assert(!theme_squash_follows_accent());
             setlist_open("Display");
-            settings_open_group("Appearance");
+            settings_open_group("Colours");
             nav_wait(100);
             assert(find_text(screen_get_root(SCR_SETLIST), "Accent colour"));
             uint32_t orange = lv_color_to_u32(TC(ACCENT_PRIMARY))&0xFFFFFF;
@@ -5232,13 +5232,13 @@ int main(int argc, char **argv) {
             lv_obj_get_coords(braun, &c);
             assert(a.y1 < b.y1 && b.y1 < c.y1);
             screen_show(SCR_SETLIST);
-            settings_open_group("Disco Colours");
+            settings_open_group("Colours");
             nav_wait(80);
             assert(!find_text(screen_get_root(SCR_SETLIST), "Progress shape"));
-            settings_open_group("Music progress");
+            settings_open_group("Music screen");
             nav_wait(80);
             assert(find_text(screen_get_root(SCR_SETLIST), "Progress shape"));
-            puts("PASS: Disco first in theme picker; Progress shape in Music progress, absent from Appearance");
+            puts("PASS: Disco first in theme picker; Progress shape in Music screen, absent from Colours");
             return 0;
         }
         if (getenv("REVIEW_IMM_RENDER")) {
@@ -5792,13 +5792,9 @@ int main(int argc, char **argv) {
         }
         if (getenv("QS_EDITOR")) disco_qs_menu_open();
         if (getenv("QS_SETTINGS")) {
-            setlist_open("Display");
+            setlist_open("Menus & gestures");
             nav_wait(60);
-            lv_obj_t *l = find_text(screen_get_root(SCR_SETLIST), "Navigation");
-            assert(l);
-            lv_obj_send_event(lv_obj_get_parent(l), LV_EVENT_CLICKED, NULL);
-            nav_wait(60);
-            l = find_text(screen_get_root(SCR_SETLIST), "Quick settings");
+            lv_obj_t *l = find_text(screen_get_root(SCR_SETLIST), "Quick Settings items");
             assert(l);
             lv_obj_send_event(lv_obj_get_parent(l), LV_EVENT_CLICKED, NULL);
             nav_wait(60);

@@ -67,7 +67,7 @@ static void scan_apps(void) {
 }
 
 /* ---- Shortcuts (the swipe-left panel from Home) ---------------------------------------------------------
- * Up to five shortcuts orbit a Back hub; each is chosen in Settings > Display > Shortcuts from a fixed list
+ * Up to five shortcuts orbit a Back hub; each is chosen in Settings > Display > Menus & gestures from a fixed list
  * (Weather, Immersive, Equalizer, Folders, Lyrics, Queue, Audiobooks, Search, Battery, Song Info, Last.fm,
  * All apps) plus every homebrew app. "All apps" shows the full app orbit (six to a page, the hub pages). */
 #define PER_PAGE 6
@@ -112,7 +112,7 @@ static const struct {
     int font;
     void (*open)(void);
 } MAIN[] = {
-    { "Library", LV_SYMBOL_DIRECTORY, 0, mm_library }, { "Queue", LV_SYMBOL_LIST, 0, queue_open },
+    { "Queue", LV_SYMBOL_LIST, 0, queue_open }, { "Library", LV_SYMBOL_DIRECTORY, 0, mm_library },
     { "Search", TH_IC_SEARCH, 2, mm_search }, { "Shuffle", LV_SYMBOL_SHUFFLE, 0, mm_shuffle },
     { "Equalizer", "EQ", 0, mm_eq }, { "Modes", LV_SYMBOL_USB, 0, modes_open },
     { "Sendspin", "MA", 0, mm_ma }, { "Bluetooth", LV_SYMBOL_BLUETOOTH, 0, bt_open },
@@ -291,7 +291,7 @@ static void disco_build(void) {
     }
     if (cnt < 1) {
         lv_obj_t *l = lv_label_create(g_box);
-        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display > Shortcuts");
+        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
         lv_obj_center(l);
@@ -348,7 +348,7 @@ static void zune_build(void) {
     zune_pivot(g_box, g_all ? "all apps" : "shortcuts", zapps_back);
     zune_status(g_box, SCR_APPS);
     if (n < 1) {
-        zune_empty(g_box, "no shortcuts", "choose them in settings > display > shortcuts");
+        zune_empty(g_box, "no shortcuts", "choose them in settings > display > menus & gestures");
         lv_obj_align(lv_obj_get_child(g_box, -1), LV_ALIGN_TOP_MID, 0, 110);
         return;
     }
@@ -397,7 +397,7 @@ static void b2_build(void) {
     }
     if (cnt < 1) {
         lv_obj_t *l = lv_label_create(g_box);
-        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display > Shortcuts");
+        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
         lv_obj_set_style_text_font(l, br_font(16, 0), 0);
@@ -475,7 +475,7 @@ static void classic_build(void) {
     classic_header(g_box, "Shortcuts", NULL);
     if (g_nitems < 1) {
         lv_obj_t *l = lv_label_create(g_box);
-        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display > Shortcuts");
+        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
         lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
@@ -522,7 +522,7 @@ static void build_page(void) {
     if (cnt < 1) {
         orbit_hub_create(&g_orb, g_box, hub_cb, LV_SYMBOL_LEFT, "Back");
         lv_obj_t *l = lv_label_create(g_box);
-        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display > Shortcuts");
+        lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
         lv_obj_align(l, LV_ALIGN_CENTER, 0, 90);

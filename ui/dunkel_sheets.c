@@ -397,8 +397,8 @@ typedef struct {
     void (*open)(void);
 } dk_item_t;
 static const dk_item_t MENU[] = {
-    { "Library",   LV_SYMBOL_AUDIO,     "dunkel.menu.music",    go_music },
     { "Queue",     LV_SYMBOL_LIST,      "dunkel.menu.queue",    queue_open },
+    { "Library",   LV_SYMBOL_AUDIO,     "dunkel.menu.music",    go_music },
     { "Search",    "\xEF\x80\x82",   "dunkel.menu.search",   go_search },
     { "Shuffle Songs", LV_SYMBOL_SHUFFLE, "dunkel.menu.shuffle", go_shuffle },
     { "Equalizer", "\xEF\x87\x9E",   "dunkel.menu.eq",       go_eq },
