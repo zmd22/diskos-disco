@@ -34,6 +34,8 @@
 #include <limits.h>
 #include <pthread.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <fcntl.h>
 #include "sqlite3.h"
 #include "scanner.h"
 #include "musicdb.h"   /* DISKOS_AUDIOBOOKS gate: whether .m4b files are indexed */
@@ -71,9 +73,9 @@ static int g_scan_err;        /* worker-thread only: any I/O or DB-insert failur
 static int g_skipped_result; /* completed scan snapshot under g_mu */
 static int g_skipped;         /* files skipped this scan (unstat-able junk / overlong path) - logged, not fatal */
 static int g_unsupported;     /* audio-ish files present but not indexable (AAC/M4A/OGG/...) - drives a UI notice */
-static int g_prune_blocked;   /* an OVERLONG (unknowable) path was skipped -> its row can't be preserved in
-                               * `seen`, so the vanished-row prune must not run this scan. ENOENT/unreadable
-                               * audio files are preserved (added to seen), so they don't block the prune. */
+static int g_prune_blocked;   /* a path to keep could not be written down (mark_seen, keep_tree) -> the vanished-row prune
+                               * must not run this scan. Anything the walk merely skips is kept by name and blocks nothing. */
+static int g_cue_hold;        /* a CUE sheet could not be read -> don't turn the tracks of any sheet back into whole files */
 
 int scanner_active(void) {
     pthread_mutex_lock(&g_mu);
@@ -1192,7 +1194,10 @@ static const char *UPD_SONG =
     "WHERE PATH=?11;";
 /* per-connection temp table of PATHs seen this scan; drives the post-walk delete of vanished songs. */
 static const char *SEEN_DDL = "CREATE TEMP TABLE IF NOT EXISTS seen(PATH TEXT PRIMARY KEY);"
+    "CREATE TEMP TABLE IF NOT EXISTS kept_dir(P BLOB PRIMARY KEY); DELETE FROM kept_dir;"
     "CREATE TEMP TABLE IF NOT EXISTS unreadable(PATH TEXT PRIMARY KEY); DELETE FROM unreadable;";   /* listed but unstat-able audio: a CUE it backs cannot be rewritten, so its rows must not be retired */
+/* true for a row under something the walk could not or would not look into (keep_tree) */
+#define UNDER_KEPT "EXISTS (SELECT 1 FROM kept_dir WHERE substr(CAST(PATH AS BLOB),1,length(P))=P)"
 static const char *SEEN_INS = "INSERT OR IGNORE INTO seen(PATH) VALUES(?);";
 /* Books whose tags were SUCCESSFULLY read this scan (tags_from_file rc==1). The BOOKS relocate refreshes an
  * existing book's metadata only for these paths, so a later good read fixes stale/fallback tags while a read
@@ -1272,6 +1277,23 @@ static void mark_seen(const char *path) {
     sqlite3_clear_bindings(g_seen);
     sqlite3_bind_text(g_seen, 1, path, -1, SQLITE_TRANSIENT);
     if (sqlite3_step(g_seen) != SQLITE_DONE) g_prune_blocked = 1;
+}
+/* The walk skips `path` (a hidden folder, a name it can't resolve or that is too long): whatever the library has under it
+ * stays, and everything else can still be pruned. One such folder (.Trashes, .Spotlight-V100...) used to stop every
+ * deleted song on the card from leaving the library. whole = 0: `path` was cut off, it is only the start of a name. */
+static void keep_tree(const char *path, int whole) {
+    sqlite3_stmt *st = NULL;
+    char p[MAXPATH + 1];
+    int n = snprintf(p, sizeof p, "%s%s", path, whole ? "/" : "");
+    if (whole) mark_seen(path);
+    if (sqlite3_prepare_v2(g_db, "INSERT OR IGNORE INTO kept_dir(P) VALUES(?1);", -1, &st, NULL) != SQLITE_OK
+        || sqlite3_bind_blob(st, 1, p, n, SQLITE_TRANSIENT) != SQLITE_OK || sqlite3_step(st) != SQLITE_DONE) g_prune_blocked = 1;
+    sqlite3_finalize(st);
+}
+/* Where computers put deleted files (at the top of the card): never music, and nothing in it is kept in the library. */
+static int is_trash(const char *name) {
+    return !strcasecmp(name, "$RECYCLE.BIN") || !strcmp(name, ".Trashes")
+        || !strcmp(name, ".Trash") || !strncmp(name, ".Trash-", 7);
 }
 /* Merge one file into SONG: record it as seen, then UPDATE the existing PATH in place (preserving ID +
  * ACCENT), or INSERT a new row if the PATH is new. Any DB error sets g_scan_err (blocks the commit). */
@@ -1464,7 +1486,7 @@ static int g_ncues, g_cues_cap;
 
 static void cue_note(const char *path) {
     if (g_ncues >= CUE_MAX_SHEETS) {
-        g_prune_blocked = 1;
+        g_cue_hold = 1;
         return;
     }   /* can't track it -> never delete rows it may own */
     if (g_ncues == g_cues_cap) {
@@ -1472,7 +1494,7 @@ static void cue_note(const char *path) {
         if (nc > CUE_MAX_SHEETS) nc = CUE_MAX_SHEETS;
         void *p = realloc(g_cues, (size_t)nc * sizeof *g_cues);
         if (!p) {
-            g_prune_blocked = 1;
+            g_cue_hold = 1;
             return;
         }
         g_cues = p;
@@ -1855,7 +1877,7 @@ int scan_cue_files(const char *cue_path, char (*out)[MAXPATH], int max, int (*se
 }
 static void cue_process(const char *cue_path, cue_sheet_t *cs) {
     if (g_cue_bytes >= CUE_MAX_TOTAL) {
-        g_prune_blocked = 1;
+        g_cue_hold = 1;
         return;
     }   /* over budget: its rows wait, untouched */
     size_t n;
@@ -1863,7 +1885,7 @@ static void cue_process(const char *cue_path, cue_sheet_t *cs) {
     g_cue_bytes += (long long)n;
     if (rc == CR_ENOENT || rc == CR_SKIP) return;
     if (rc == CR_OPEN_ERR || rc == CR_IOERR) {
-        g_prune_blocked = 1;
+        g_cue_hold = 1;
         return;
     }   /* unreadable sheet: its rows must not be dropped */
     if (rc == CR_OOM) {
@@ -1896,13 +1918,14 @@ static void cue_finish(void) {
     sqlite3_finalize(g_cue_in);
     sqlite3_finalize(g_cue_seen);
     g_cue_up = g_cue_in = g_cue_seen = NULL;
-    if (g_scan_err || g_prune_blocked) return;           /* a sheet may be hidden in a skipped folder: keep all rows */
+    if (g_scan_err || g_prune_blocked || g_cue_hold) return;           /* a sheet we know of was not read: keep all rows */
     /* files diskOS expanded that no sheet wrote this scan (deleted or now unusable): the first track turns back into the
      * ordinary row (same ID) and the other tracks go (only DISKOS_CUE_FILES - rows stock wrote are never removed here).
      * At most CUE_MAX_SHEETS per scan; the rest follow on the next one. */
     sqlite3_stmt *q = NULL;
     if (sqlite3_prepare_v2(g_db, "SELECT PATH FROM DISKOS_CUE_FILES WHERE PATH LIKE '" SCAN_ROOT "/%' "
-                                "AND PATH NOT IN (SELECT PATH FROM cue_claimed) AND PATH NOT IN (SELECT PATH FROM unreadable) LIMIT 4096;", -1, &q, NULL) != SQLITE_OK) {
+                                "AND PATH NOT IN (SELECT PATH FROM cue_claimed) AND PATH NOT IN (SELECT PATH FROM unreadable) "
+                                "AND NOT " UNDER_KEPT " LIMIT 4096;", -1, &q, NULL) != SQLITE_OK) {
         g_scan_err = 1;
         return;
     }
@@ -1972,18 +1995,12 @@ static void cue_finish(void) {
 static char (*g_isos)[MAXPATH];
 static int g_nisos, g_isos_cap;
 static void iso_note(const char *path) {
-    if (g_nisos >= ISO_MAX) {
-        g_prune_blocked = 1;
-        return;
-    }
+    if (g_nisos >= ISO_MAX) return;                          /* not read this time; the walk marked it seen, so its rows stay */
     if (g_nisos == g_isos_cap) {
         int nc = g_isos_cap ? g_isos_cap * 2 : 16;
         if (nc > ISO_MAX) nc = ISO_MAX;
         void *p = realloc(g_isos, (size_t)nc * sizeof *g_isos);
-        if (!p) {
-            g_prune_blocked = 1;
-            return;
-        }
+        if (!p) return;
         g_isos = p;
         g_isos_cap = nc;
     }
@@ -2227,8 +2244,7 @@ static void iso_finish(void) {
     for (int i = 0; i < g_nisos && !g_scan_err && !atomic_load(&g_abort); i++) {
         int r = iso_parse(g_isos[i], d);
         if (r > 0) iso_write(g_isos[i], d);
-        else if (r < 0) g_prune_blocked = 1;                 /* an image we couldn't READ: keep its rows, prune nothing */
-        else {                                              /* read fine but no longer a usable SACD image: its rows go */
+        else if (r == 0) {                                  /* r < 0, not readable: its rows stay (the walk marked it seen). 0: read fine but no longer a usable SACD image: its rows go */
             pthread_mutex_lock(&g_mu);
             g_done++;
             pthread_mutex_unlock(&g_mu);   /* a card read in full: the removal commits */
@@ -2269,26 +2285,26 @@ static void walk(const char *dir, int depth) {
                                                 * (g_scan_err also blocks the commit, keeping the library) */
         if (e->d_name[0] == '.') {
             if (e->d_name[1] == 0 || (e->d_name[1] == '.' && e->d_name[2] == 0)) continue;   /* . / .. */
-            /* Our own app-owned art-cache dir (SCAN_ROOT/.diskos) holds no indexed audio, so it must not
-             * block the prune. Without this skip every scan sets g_prune_blocked and neither vanished songs
-             * nor vanished/renamed books are ever pruned. Restrict to depth 0 (the real cache dir at the SD
-             * root): a user's ".diskos" deeper in the tree may hold indexed songs and must still block. */
-            if (depth == 0 && strcmp(e->d_name, ".diskos") == 0) continue;
-            /* other dotfile/dotdir: don't index it, but a skipped dot-DIRECTORY may hold songs already
-             * in the DB that this walk won't re-see, so block the vanished-row prune to avoid deleting them. */
+            /* our own art cache holds no songs. Only at the top: a user's ".diskos" deeper down may */
+            if (depth == 0 && (strcmp(e->d_name, ".diskos") == 0 || is_trash(e->d_name))) continue;
+            /* another hidden entry: not indexed, but a hidden FOLDER may hold songs that the library already has (the
+             * stock scanner's), and one we can't stat may be a folder: what is under it stays */
             int wl = snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
             struct stat ds;
-            /* block the prune if this skipped dot-entry is a directory (may hold indexed songs) OR we
-             * could not stat it (unknown type -> stay safe, never risk deleting its subtree's rows). */
-            if (wl <= 0 || wl >= (int)sizeof path || lstat(path, &ds) != 0 || S_ISDIR(ds.st_mode)) g_prune_blocked = 1;
+            if (wl < 0) g_prune_blocked = 1;
+            else if (wl >= (int)sizeof path) keep_tree(path, 0);
+            else if (lstat(path, &ds) != 0 || S_ISDIR(ds.st_mode)) keep_tree(path, 1);
             continue;
         }
+        if (depth == 0 && is_trash(e->d_name)) continue;
         int w = snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
         if (w < 0 || w >= (int)sizeof path) {
             g_skipped++;
-            g_prune_blocked = 1;
+            if (w < 0) g_prune_blocked = 1;
+            else keep_tree(path, 0);                          /* overlong: only the start of its name is known */
+            if (has_ext(e->d_name, ".cue")) g_cue_hold = 1;
             continue;
-        }   /* overlong path unknowable -> can't preserve its row -> block the prune */
+        }
         struct stat st;
         /* Failing the whole scan on any per-file lstat error was the killer bug: every real exFAT SD
          * has entries that readdir lists but lstat can't resolve (ENOENT) - orphaned entries and, on
@@ -2303,12 +2319,11 @@ static void walk(const char *dir, int depth) {
                     mark_seen(path);   /* audio file: preserve its existing row (special-char names) */
                     if (db_exec_path("INSERT OR IGNORE INTO unreadable(PATH) VALUES(?1);", path, NULL) != 0) g_prune_blocked = 1;
                 }
-                else if (e->d_type == DT_REG && !has_ext(e->d_name, ".iso") && !has_ext(e->d_name, ".cue")) {
-                    /* readdir says plain file (a special-char .m3u/.jpg): it owns no rows and hides no subtree,
-                     * so it must not block the prune - one such file used to stop vanished songs and images
-                     * from ever leaving the library */
-                } else g_prune_blocked = 1;                /* could be an unresolvable DIRECTORY whose songs we never
-                                                            * walked -> block the prune so its subtree rows aren't deleted */
+                else {
+                    if (has_ext(e->d_name, ".cue")) g_cue_hold = 1;   /* the tracks it made stay tracks */
+                    /* an image, or maybe a FOLDER whose songs we never walked: its rows stay */
+                    if (e->d_type != DT_REG || has_ext(e->d_name, ".iso")) keep_tree(path, 1);
+                }
                 g_skipped++;
                 continue;                     /* unresolvable entry -> skip, best-effort */
             }
@@ -2330,6 +2345,31 @@ static void walk(const char *dir, int depth) {
     }
     if (errno) g_scan_err = 1;                   /* readdir error -> this directory listing was incomplete */
     closedir(d);
+}
+
+/* 0 when the card no longer answers. Pulled out during the walk it can still be "mounted" for some seconds, and FAT then
+ * lists folders as empty instead of failing, which would look like deleted songs. So read a block past every cache.
+ * Whatever can't be checked (no block device behind the mount) counts as fine. */
+static int card_answers(void) {
+    struct stat st;
+    char p[112], line[128], dev[96] = "";
+    if (stat(SCAN_ROOT, &st) != 0) return 0;
+    if (major(st.st_dev) == 0 || access("/sys/dev/block", F_OK) != 0) return 1;
+    snprintf(p, sizeof p, "/sys/dev/block/%u:%u/uevent", major(st.st_dev), minor(st.st_dev));
+    FILE *f = fopen(p, "r");
+    if (!f) return errno != ENOENT;
+    while (fgets(line, sizeof line, f)) if (sscanf(line, "DEVNAME=%90s", dev) == 1) break;
+    fclose(f);
+    if (!dev[0]) return 1;
+    snprintf(p, sizeof p, "/dev/%s", dev);
+    int fd = open(p, O_RDONLY | O_DIRECT | O_CLOEXEC);
+    if (fd < 0) return errno != ENXIO && errno != ENODEV && errno != ENOMEDIUM;
+    void *b = NULL;
+    int ok = 1;
+    if (posix_memalign(&b, 4096, 4096) == 0 && read(fd, b, 4096) < 0) ok = errno == EINVAL;
+    free(b);
+    close(fd);
+    return ok;
 }
 
 /* True only when SCAN_ROOT is a real, readable mountpoint (its st_dev differs from its
@@ -2443,6 +2483,7 @@ static void *scan_thread(void *arg) {
             {
                 g_skipped = 0;
                 g_prune_blocked = 0;
+                g_cue_hold = 0;
                 /* Audiobooks live in their own table, never SONG (the player queues all of SONG for
                  * music, so a book in SONG would leak into Play-All/shuffle). */
                 sqlite3_exec(g_db, "CREATE TABLE IF NOT EXISTS BOOKS (ID INTEGER PRIMARY KEY autoincrement,"
@@ -2464,13 +2505,9 @@ static void *scan_thread(void *arg) {
                 /* Commit only if the walk found audio AND the SD is still mounted afterwards (guards a
                  * card pulled / gone-I/O mid-scan; zero-found rolls back too). Then delete scanned-format
                  * rows whose PATH vanished from the SD - inside the txn, so it rolls back on any failure. */
-                if (found > 0 && !g_scan_err && !atomic_load(&g_abort) && scan_root_ready()) {
-                    /* Prune vanished songs - but only when pruning wasn't blocked (!g_prune_blocked: no
-                     * overlong/unknown-type skip, no mark_seen failure) and scoped to this mount (PATH
-                     * under SCAN_ROOT). ENOENT/unreadable audio files are preserved in `seen`, so they
-                     * don't block; only unknowable skips do. Rows from another mount/source that this
-                     * scanner never inspected must not be touched. If blocked, we still commit the merge
-                     * (UPDATEs/INSERTs) but do not delete. */
+                if (found > 0 && !g_scan_err && !atomic_load(&g_abort) && scan_root_ready() && card_answers()) {
+                    /* Prune vanished songs: rows under this mount (never another source's) that the walk did not see
+                     * and that don't lie under something it skipped (keep_tree). */
                     static const char *DEL_ABSENT =
                         "DELETE FROM SONG WHERE (lower(PATH) LIKE '%.mp3' OR lower(PATH) LIKE '%.flac'"
                         " OR lower(PATH) LIKE '%.wav' OR lower(PATH) LIKE '%.m4a' OR lower(PATH) LIKE '%.m4b'"
@@ -2479,9 +2516,11 @@ static void *scan_thread(void *arg) {
                         " OR lower(PATH) LIKE '%.dsf' OR lower(PATH) LIKE '%.dff' OR lower(PATH) LIKE '%.dts' OR lower(PATH) LIKE '%.iso'"
                         " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga')"
                         " AND PATH LIKE '" SCAN_ROOT "/%' "
-                        "AND PATH NOT IN (SELECT PATH FROM seen);";
+                        "AND PATH NOT IN (SELECT PATH FROM seen) AND NOT " UNDER_KEPT ";";
                     int del_ok = (g_prune_blocked) ? 1
                                                    : (sqlite3_exec(g_db, DEL_ABSENT, 0, 0, 0) == SQLITE_OK);
+                    if (g_prune_blocked) fprintf(stderr, "scanner: deleted songs were not looked for\n");
+                    else if (del_ok) fprintf(stderr, "scanner: removed %d song(s) that are no longer on the card\n", sqlite3_changes(g_db));
                     /* Relocate the .m4b rows the walk indexed into BOOKS, then remove them from SONG, all
                      * inside this txn so the player never sees a book in the music queue. Only SEEN (present)
                      * books move (never lose a book under a prune-blocked skipped dir); vanished books are
@@ -2515,7 +2554,8 @@ static void *scan_thread(void *arg) {
                             "AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0;", 0, 0, 0) == SQLITE_OK;
                         if (r && !g_prune_blocked)
                             r = sqlite3_exec(g_db,
-                                "DELETE FROM BOOKS WHERE PATH LIKE '" SCAN_ROOT "/%' AND PATH NOT IN (SELECT PATH FROM seen);", 0, 0, 0) == SQLITE_OK;
+                                "DELETE FROM BOOKS WHERE PATH LIKE '" SCAN_ROOT "/%' AND PATH NOT IN (SELECT PATH FROM seen) "
+                                "AND NOT " UNDER_KEPT ";", 0, 0, 0) == SQLITE_OK;
                         if (!r) del_ok = 0;   /* relocate failed -> roll back the whole scan */
                     }
                     /* A cancellation that lands after the walk (or during the pruning SQL) must still keep the
