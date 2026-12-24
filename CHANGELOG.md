@@ -2,7 +2,9 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Next
+## 5.0.2
+
+**A mirror ball, a better Up Next and battery times you can trust.** [Release notes](docs/releases/v5.0.2.md)
 
 - **Screensaver GIF:** a GIF as the screensaver, in every theme, with the time on top. Disco brings a turning mirror ball; your own GIFs (up to
   360 x 360 and 4 MB) go in a Screensavers folder on the SD card. Display › Screensaver GIF, off at first. The idea and the GIF decoder's repairs
