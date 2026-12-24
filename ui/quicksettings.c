@@ -992,7 +992,7 @@ void qsconfig_create(lv_obj_t *root) {
         return;
     }
     lv_obj_t *m = lv_label_create(root);
-    lv_label_set_text(m, th_disco_family() ? "Choose Style and Items in\nDisplay > Disco Options >\nQuick Settings." : "This theme uses a fixed panel:\n"
+    lv_label_set_text(m, th_disco_family() ? "Choose the items in\nSettings > Display >\nMenus & gestures." : "This theme uses a fixed panel:\n"
                          "brightness and battery arcs,\nthe cover and six toggles.");
     lv_label_set_long_mode(m, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(m, 50, 120);

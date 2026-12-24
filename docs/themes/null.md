@@ -11,8 +11,8 @@ to choose from: Cyan/Yellow, Red/Lime and Matrix.
 - **Quick Settings:** Text or Icons.
 - **Volume:** Null's own overlay.
 
-Null's options are in **Settings › Display › Null settings**, including Navigation for the menu and lists.
-Light / dark, the navigation side and custom accent colours don't apply to Null. Everything else, such as the track
+Null's options are in **Settings › Display › Null settings**; its menu, gestures and Quick Settings are in
+**Settings › Display › Menus & gestures**. Light / dark, the navigation side and custom accent colours don't apply to Null. Everything else, such as the track
 menu, letter navigation, Wheel lists and Immersive, works as in the other themes. A few secondary screens, Listening
 Stats among them, keep the standard look on purpose.
 

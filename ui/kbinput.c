@@ -310,7 +310,7 @@ static const char *const ZK_SET[4] = {
     "@[\\]^`{|}~" };
 static struct {
     lv_obj_t *ta, *key[ZK_MAX], *lbl[ZK_MAX], *hit[ZK_MAX], *aa, *aa_l, *mode_l, *show_l;
-    int page, n;
+    int page, n, spaces;                                    /* spaces: the letters' "_" is a space (Search) */
 } ZK;
 static void zk_hit_test(lv_event_t *e) {
     lv_hit_test_info_t *info = lv_event_get_param(e);
@@ -339,11 +339,11 @@ static void zk_paint(void) {
         int cx = 180 + (int)lroundf(146 * cosf(a)), cy = 180 + (int)lroundf(146 * sinf(a));
         lv_obj_set_pos(ZK.key[i], cx - 14, cy - 14);
         lv_obj_set_pos(ZK.hit[i], cx - 22, cy - 22);
-        char t[2] = { set[i], 0 };
-        lv_label_set_text(ZK.lbl[i], set[i] == ' ' ? "sp" : t);              /* space: "sp", small */
-        lv_obj_set_style_text_font(ZK.lbl[i], zune_font(set[i] == ' ' ? &font_zune_regular_14 : &font_zune_regular_19), 0);
+        char ch = ZK.spaces && set[i] == '_' ? ' ' : set[i], t[2] = { ch, 0 };
+        lv_label_set_text(ZK.lbl[i], ch == ' ' ? "sp" : t);              /* space: "sp", small */
+        lv_obj_set_style_text_font(ZK.lbl[i], zune_font(ch == ' ' ? &font_zune_regular_14 : &font_zune_regular_19), 0);
         lv_obj_center(ZK.lbl[i]);
-        lv_obj_set_user_data(ZK.hit[i], (void *)(uintptr_t)(unsigned char)set[i]);
+        lv_obj_set_user_data(ZK.hit[i], (void *)(uintptr_t)(unsigned char)ch);
         lv_obj_remove_flag(ZK.key[i], LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(ZK.hit[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -449,6 +449,7 @@ static lv_obj_t *zk_text(lv_obj_t *m, const char *t, lv_color_t c, int cx, int y
 void zkb_build(lv_obj_t *m, lv_obj_t *ta, const char *title, int password) {
     memset(&ZK, 0, sizeof ZK);
     ZK.ta = ta;
+    ZK.spaces = title && !strcmp(title, "search");
     lv_textarea_set_placeholder_text(ta, "");
     lv_obj_set_size(ta, 200, 44);
     lv_obj_align(ta, LV_ALIGN_TOP_MID, 0, 116);

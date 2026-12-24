@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* Quick settings style 2, "Shade" (Display > QS style; one setting for all themes).
+/* Quick settings style 2, "Shade" (Display > Menus & gestures > Quick Settings style; one setting for all themes).
  *
  * A pull down from the top edge on any screen but Music lowers a now-playing shade over the top of the screen, its
  * lower edge an arc that follows the glass: the clock and battery, a round cover in its progress ring with play-pause

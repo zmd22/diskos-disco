@@ -16,7 +16,7 @@ keeps working, but it's no longer supported, so please move over. From then on, 
   tried on that. On an older version, install FiiO's update first.
 - A computer with Windows 10 or later, macOS 12 or later, or Linux, and a USB-C **data** cable.
 - Two files:
-  - **The Disco image:** [discfw-disco-5.0.3.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.3/discfw-disco-5.0.3.squashfs), from the [5.0.3 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.3).
+  - **The Disco image:** [discfw-disco-5.0.4.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.4/discfw-disco-5.0.4.squashfs), from the [5.0.4 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.4).
   - **discfw-flasher**, the program that writes it. It's made by discfw's author: [Windows and macOS](https://github.com/olegantonyan/discfw/releases/latest),
     Linux [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) or
     [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
@@ -48,18 +48,18 @@ access. Before it writes, it checks that the Disc has a FiiO kernel and recovery
 2. **Wi-Fi:** Settings › Connectivity › Wi-Fi.
 3. **Headphones:** Settings › Connectivity › Bluetooth. Pair them again.
 4. **Clock:** it sets itself over Wi-Fi. Choose the time zone in Settings › System › Date & Time.
-5. **Music Assistant,** if you use it: Settings › Connectivity › MA Sendspin. You may have to pair the Disc again.
+5. **Music Assistant,** if you use it: Settings › Connectivity › Sendspin. You may have to pair the Disc again.
 
 A Disc without earlier Disco settings starts in the Dunkel theme. Change it in Settings › Display › Theme.
 
 ## Update
 
-On the Disc: **Settings › System › Maintenance › Update Disco**. It needs Wi-Fi, and more than 40 % battery or a cable.
+On the Disc: **Settings › System › Update Disco**. It needs Wi-Fi, and more than 40 % battery or a cable.
 
 The Disc downloads the new version, checks it, and starts it on trial. It becomes permanent only after it has run for 30 seconds without a crash.
 Otherwise the Disc goes back to the version it had. Your settings and music aren't touched.
 
-**From a computer instead:** turn on Settings › System › Maintenance › Debug Mode, which shows the Disc's address and a password. Then, from a copy of
+**From a computer instead:** turn on Settings › System › Debug Mode, which shows the Disc's address and a password. Then, from a copy of
 this repository:
 
 ```sh
@@ -79,7 +79,7 @@ FiiO's own file. Your music and FiiO's settings stay.
 [Disco 4.0 instructions](https://github.com/zmd22/diskos-disco/blob/v4.0.0/README.md#install). Disco 4 needs V2.57.
 
 **To an earlier Disco 5 version:** install its image over USB, or send it from a computer. Test builds up to `b994aed` save no settings once a Disc
-has more than 512 of them, which happens after trying many themes. **Reset diskOS Settings** in Settings › System › Maintenance helps.
+has more than 512 of them, which happens after trying many themes. **Reset Disco Settings** in Settings › System helps.
 
 ## If something goes wrong
 
@@ -91,8 +91,8 @@ has more than 512 of them, which happens after trying many themes. **Reset diskO
 | The write stopped halfway | Start again from step 1. |
 | discfw's own interface starts instead of Disco | The flasher downloaded discfw's image. Install again with **Use an image file**. |
 | Headphones aren't found | Pairings from FiiO's firmware or Disco 4 aren't carried over. Pair them again. |
-| Music Assistant isn't found | Check Wi-Fi first. Then type the server's address in Settings › Connectivity › MA Sendspin › Server. |
+| Music Assistant isn't found | Check Wi-Fi first. Then type the server's address in Settings › Connectivity › Sendspin › Server. |
 | The Disco 4 Windows app shows a version 5 release and then a download error | It can't install Disco 5. Use discfw-flasher, as described above. |
-| Something else | [Open an issue](https://github.com/zmd22/diskos-disco/issues) with the version from Settings › Help › About. |
+| Something else | [Open an issue](https://github.com/zmd22/diskos-disco/issues) with the version from Settings › System › About. |
 
 Report problems with Disco here, not to discfw.

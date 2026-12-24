@@ -56,24 +56,24 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 
 ## Sound and connections
 
-- **Sound:** EQ presets and your own profiles, DAC filter, ReplayGain, balance and a volume limit.
+- **Sound:** an equalizer with five simple faders or up to ten bands of your own, ten presets with names, DAC filter, ReplayGain, balance and a volume limit.
 - **Bluetooth:** each pair of headphones gets its best codec, including aptX and aptX HD
   ([more](BLUETOOTH.md)). Song Info shows the codec in use.
 - **USB DAC:** connect one and the sound moves to it.
 - **Working mode** turns the Disc into a USB DAC, a Bluetooth receiver, a card reader or a Music Assistant player.
 - **Wi-Fi** is used for weather, online covers and lyrics, Disc Shelf and Last.fm scrobbling (beta). See
   [Privacy](PRIVACY.md) for exactly what goes where.
-- **Music Assistant:** MA Sendspin (experimental) makes the Disc a player in Music Assistant.
+- **Music Assistant:** Sendspin (experimental) makes the Disc a player in Music Assistant.
 
 ## Screen and power
 
-Set the screensaver, screen-off and idle power-off delays in **Settings › Battery & power**. Idle power-off never
-kicks in while music is playing or the Disc is charging. **Lock on timeout** stops pocket touches from waking a screen
-that turned itself off. The **Sleep timer** pauses or switches off after a set time.
+Set the screensaver and screen-off delays in **Settings › Display › Screensaver & lock**. **Lock on timeout** there stops
+pocket touches from waking a screen that turned itself off. **Idle Power-off** is in **Settings › Battery & power**; it never kicks in while
+music is playing or the Disc is charging. The **Sleep timer** in **Settings › Playback** pauses or switches off after a set time.
 
 In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
 
-Want something livelier? **Settings › Display › Screensaver GIF** plays a mirror ball or your own GIFs
+Want something livelier? **Settings › Display › Screensaver & lock › Screensaver GIF** plays a mirror ball or your own GIFs
 ([more](DISPLAY_SETTINGS.md#display)).
 
 ## Apps
@@ -88,9 +88,9 @@ Want something livelier? **Settings › Display › Screensaver GIF** plays a mi
 | **Boomshine** | A chain-reaction game. |
 | **Cat Dash** | An endless runner: tap to jump, swipe down to duck. |
 
-All apps are built in. Every theme's main menu has **Apps**, next to Settings. You can also add single apps to your theme's menu or Shortcuts in **Settings › Display**.
+All apps are built in. Every theme's main menu has **Apps**, next to Settings. You can also add single apps to your theme's menu or Shortcuts in **Settings › Display › Menus & gestures**.
 
 ## Help and updates
 
-**Settings › Help** has a gesture guide and can bring back the first-use hints. **Settings › Help › About** shows the
+**Settings › System › Help** has a gesture guide and can bring back the first-use hints. **Settings › System › About** shows the
 version you're running. New versions install over Wi-Fi: see [Update](INSTALL.md#update).

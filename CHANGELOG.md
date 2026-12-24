@@ -2,6 +2,30 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.0.4
+
+**Sorted menus, better Listening stats, a faster start.** [Release notes](docs/releases/v5.0.4.md)
+
+- **Menus, sorted:** settings, main menu and song menus have one clear order in every theme. The things you need most are first and last, and what
+  belongs together is together. Library has its own settings page, Help and About are in System, the Sleep timer is in Playback, and the
+  screensaver, screen-off and lock settings share one page. Your settings, saved menus and Quick Settings stay as they are.
+- **Settings** no longer shows switches that do nothing in your theme.
+- **Null:** page names fit the top of the screen.
+- **Equalizer, new:** a page with the curve of your sound, in every theme. **Simple** has five faders (Bass, Warmth, Voice, Detail, Air).
+  **PEQ** has up to ten bands you drag on the graph, each with its own frequency, gain up to 10 dB either way, Q and shape: bell, low shelf,
+  high shelf, low cut or high cut. Tap a value to type it. Ten presets are yours, with names; changing a built-in one makes a copy of it.
+  You hear a change while you drag. Your presets from before are taken over.
+- **Listening stats** keep their layout and now fit every theme, text size and Scroll setting. Rows no longer fade or get cut off with Wheel,
+  counts always stay visible, and theme decoration keeps off the lists.
+- **Listening stats** count better: copies of a song in several folders are one song, songs inside one CUE file are counted separately, and plays
+  keep counting while an app has the screen. Your history so far stays.
+- **Start:** Disco does less before its first picture, and the memory card is read while the other services start.
+- **Dunkel:** the Search button is gone from the Music screen, so title and artist have the full width. Search is in the menu.
+- **Search** finds names whatever the accents and punctuation: "beyonce" finds Beyoncé, "acdc" finds AC/DC. Words can be spread over title, artist
+  and album. The best fitting songs come first, artists stay in order of most songs, and the full number of matches shows.
+- **Search** is tidier in every theme: the text field is clear of the round edge, the space key is wider (Zune has one now), long names end in "..."
+  and tapping the page that says "No results" goes back to the keyboard. The fifth artist opens now.
+
 ## 5.0.3
 
 **The mirror ball shows.** [Release notes](docs/releases/v5.0.3.md)

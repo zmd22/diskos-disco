@@ -280,9 +280,9 @@ static void open_menu(const char *title, const int *acts, int n) {
         return;
     }
     if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || th_null())) {
-        static const int order[] = {A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_NEXT, A_QUEUE, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
-        static const char *const names[] = {"Favourite", "Go to album", "Go to artist", "Add to playlist", "Play next", "Add to queue", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
-        static const char *const icons[] = {TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_PLUS, LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
+        static const int order[] = {A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
+        static const char *const names[] = {"Play next", "Add to queue", "Add to playlist", "Favourite", "Go to album", "Go to artist", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
+        static const char *const icons[] = {LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_PLUS, TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
         const char *labels[11], *glyphs[11];
         g_nact = 0;
         for (int k = 0; k < 11; k++) for (int j = 0; j < n; j++) if (acts[j] == order[k] && g_nact < 11) {
@@ -401,7 +401,7 @@ void songmenu_open_song(const char *path) {                   /* Library */
     load_song(path);
     const char *sl = strrchr(path, '/');
     snprintf(g_name, sizeof g_name, "%s", sl ? sl + 1 : path);
-    static const int A[10] = { A_FAV, A_ALBUM, A_ARTIST, A_PLAYLIST, A_NEXT, A_QUEUE, A_VQUEUE, A_LYRICS, A_INFO, A_TAGS };   /* the lists have room for Tags; in the rings it is in Song info */
+    static const int A[10] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_LYRICS, A_INFO, A_TAGS, A_VQUEUE };   /* the lists have room for Tags; in the rings it is in Song info */
     static const int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_NEXT, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12, with Play next for View queue */
     g_song_ring = !th_zune() && !th_dunkel();
     open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : 10);

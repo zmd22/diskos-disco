@@ -1,0 +1,4 @@
+#!/bin/sh
+# Reads Disco into memory while the card and the services start, so that its first picture doesn't wait for the flash.
+[ "$1" = start ] && cat /usr/bin/discui > /dev/null 2>&1 &
+exit 0

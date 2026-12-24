@@ -1,7 +1,7 @@
 # Immersive
 
 Immersive fills the screen with a spinning record, CD or the album cover, with lyrics on top. It works the same in
-Disco, Null, Squash and Zune. Set it up in **Settings › Display › Immersive**.
+Disco, Null, Squash and Zune. Set it up in **Settings › Display › Lyrics & Immersive**.
 
 - **Tap the artwork** to show the title, artist, time and Previous / Play-Pause / Next. They hide again on their
   own.

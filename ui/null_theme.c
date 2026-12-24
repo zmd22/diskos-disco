@@ -6,6 +6,7 @@
  * background I/O here.
  */
 #include "null_theme.h"
+#include "search.h"
 #include "config.h"
 #include "onboarding.h"
 #include "ipc.h"
@@ -1244,14 +1245,15 @@ void null_screen_entered(int which)
         return;
     heartbeat_sync();
     lv_obj_t *root = screen_get_root(which);
-    if (root && which != SCR_QUICK && which != SCR_HOME && which != SCR_EQ && which != SCR_EQ_EDITOR && which != SCR_APPLAND && which != SCR_STATS && which != SCR_SAVER && which != SCR_BT && which != SCR_WIFI && which != SCR_SONGINFO && which != SCR_APPS && which != SCR_WORKMODE && which != SCR_SHELF)
+    if (root && which != SCR_QUICK && which != SCR_HOME && which != SCR_EQ && which != SCR_EQ_EDITOR && which != SCR_EQ_BAND && which != SCR_EQ_LIST && which != SCR_APPLAND && which != SCR_STATS && which != SCR_SAVER && which != SCR_BT && which != SCR_WIFI && which != SCR_SONGINFO && which != SCR_APPS && which != SCR_WORKMODE && which != SCR_SHELF)
         kit_restyle(root);
     if (which == SCR_SAVER) null_art_changed();
     onboarding_screen(which, nav_open);
     int hidden = which == SCR_SHELF || which == SCR_RUNNER || which == SCR_QUICK || which == SCR_SAVER || which == SCR_NOWPLAYING ||
                  which == SCR_SPHERE || which == SCR_SETTINGS || which == SCR_SETLIST ||
                  which == SCR_SETTING_DETAIL || which == SCR_QSCONFIG || which == SCR_SCCONFIG ||
-                 which == SCR_COLORPICK || which == SCR_DATETIME || which == SCR_EQ || which == SCR_EQ_EDITOR;
+                  which == SCR_COLORPICK || which == SCR_DATETIME || which == SCR_EQ || which == SCR_EQ_EDITOR ||
+                  which == SCR_EQ_BAND || which == SCR_EQ_LIST || (which == SCR_SEARCH && search_typing());
     if (menu)
         null_menu_set_active(menu, !hidden && nav_open);
     if (hidden)
@@ -1263,6 +1265,15 @@ void null_screen_entered(int which)
                    which == SCR_APPSHELF;
         lv_obj_set_style_opa(nav, main ? 255 : 145, 0);
     }
+}
+void null_nav_refresh(void)
+{
+    if (!th_null() || !nav || screen_current() != SCR_SEARCH)
+        return;
+    if (search_typing())
+        lv_obj_add_flag(nav, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_remove_flag(nav, LV_OBJ_FLAG_HIDDEN);
 }
 void null_init(lv_obj_t *parent)
 {

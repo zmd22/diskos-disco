@@ -14,7 +14,9 @@ In **Settings › Display › Squash settings** you'll find:
 - the Now Playing background: Plain, Blur or Cover,
 - the Now Playing font,
 - separate switches for the playback state and play mode indicators,
-- Navigation for the menu and lists.
+- the colours.
+
+The menu, gestures and Quick Settings items are in **Settings › Display › Menus & gestures**.
 
 The gesture controls and Quick Settings layout are part of Squash's design, so Disco's options for those are hidden.
 Wheel lists, letter navigation, the track menu and Immersive work as in the other themes.
