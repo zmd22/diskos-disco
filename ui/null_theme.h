@@ -18,6 +18,7 @@ void null_art_changed(void);
 void null_options_changed(void);
 void null_menu_refresh(void);
 void null_nav_set_open(int open);
+void null_nav_refresh(void);              /* Search went to or left its keyboard, where the handle would cover a key */
 void null_screen_entered(int which);
 void null_screen_leaving(void);
 int null_owns_point(int x, int y);

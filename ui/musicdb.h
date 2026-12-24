@@ -196,8 +196,10 @@ int  mdb_artist_songs(const char *artist, const mdb_row_t **out, int cap);
 int  mdb_genre_songs(const char *genre, const mdb_row_t **out, int cap);
 
 /* Case-insensitive substring match on title/artist/album. Returns count. */
-int  mdb_search_artists(const char *q, char names[][MDB_STR], int cap);   /* artist names containing q */
-int  mdb_search(const char *q, const mdb_row_t **out, int cap);
+/* Search: every word of q, without caring for accents and punctuation, the best fits first (musicdb.c) */
+int  mdb_search_artists(const char *q, char names[][MDB_STR], int cap);   /* fitting artist names; returns how many were written */
+int  mdb_search(const char *q, const mdb_row_t **out, int cap);            /* fitting songs; returns how many there are, at most cap written */
+unsigned mdb_songs_rev(void);                                              /* changes when the list is read again: rows from before are gone */
 
 /* Favourites (MY_LOVE) and playlists (PLAY_LIST). Both may be empty. */
 int  mdb_favorites(mdb_song_t *out, int cap, int stock_order);   /* stock_order: the player's type-6 queue order */
