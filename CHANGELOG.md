@@ -2,6 +2,14 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Next version
+
+- **Menus, sorted:** settings, main menu and song menus have one clear order in every theme. The things you need most are first and last, and what
+  belongs together is together. Library has its own settings page, Help and About are in System, the Sleep timer is in Playback, and the
+  screensaver, screen-off and lock settings share one page. Your settings, saved menus and Quick Settings stay as they are.
+- **Settings** no longer shows switches that do nothing in your theme.
+- **Null:** page names fit the top of the screen.
+
 ## 5.0.3
 
 **The mirror ball shows.** [Release notes](docs/releases/v5.0.3.md)

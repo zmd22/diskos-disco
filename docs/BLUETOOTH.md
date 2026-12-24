@@ -13,7 +13,7 @@ discfw does the Bluetooth work, with BlueZ and BlueALSA. Every codec is built in
 
 ## Codecs
 
-Choose in **Settings › Connectivity › Bluetooth › Bluetooth Codec**.
+Choose in **Settings › Connectivity › Bluetooth Codec**.
 
 | Choice | What you get |
 |---|---|

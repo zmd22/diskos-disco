@@ -635,7 +635,7 @@ lv_obj_t *apps_scroller(void) {
     return NULL;
 }      /* an orbit has no long list */
 
-/* ---- Settings > Display > Shortcuts: five slots; tap one to pick what it opens ----------------------------- */
+/* ---- Settings > Display > Menus & gestures > Shortcuts: five slots; tap one to pick what it opens ----------------------------- */
 static lv_obj_t *g_cfg_root, *g_cfg_list, *g_cfg_title;
 static int g_cfg_slot = -1;                                                  /* -1: the slot list; 0..4: picking for a slot */
 static char g_opt_keys[NSCDEF + MAX_APPS + 1][80];
