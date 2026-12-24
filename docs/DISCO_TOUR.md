@@ -73,6 +73,9 @@ that turned itself off. The **Sleep timer** pauses or switches off after a set t
 
 In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
 
+Want something livelier? **Settings › Display › Screensaver GIF** plays a mirror ball or your own GIFs
+([more](DISPLAY_SETTINGS.md#display)).
+
 ## Apps
 
 | App | |

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "gif_saver.h"
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "own_theme.h"
@@ -1056,6 +1057,7 @@ static const char *const OPT_BACKLIGHT[] = { "White", "Grey", "Amber" };
 static const char *const OPT_NPFONT[] = {"Original", "Inter Semibold", "Nunito Bold"};
 static const char *const OPT_FONTSIZE[] = { "Small", "Medium", "Large" };
 static const char *const OPT_ALBUMVIEW[] = { "List", "Wall", "Coverflow" };
+#define GIF_SAVER_HELP "Add your own: Screensavers folder on the SD card."
 static const char *const OPT_SAVERSTYLE[] = { "Cover", "Analog", "Minimal", "Digital", "Vinyl", "Ring" };
 static const char *const OPT_ZLOCK[] = { "Album Art", "Clock Only" };                 /* Zune lock screen (Figma 78) */
 static const char *const OPT_ZLOCK_D[] = { "The cover, time and song while music plays.", "Always the big clock." };
@@ -1245,6 +1247,10 @@ static const setting_t TABLE[] = {
       "Idle time before the clock screensaver appears and the screen dims.", NULL },
     { "Standby",  "Saver Style", ST_CYCLER, "saver_style", 0, 0, 0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
       "Choose Cover, Analog, Minimal, Digital, Vinyl or Ring screensaver.", NULL },
+    { "Standby",  "Screensaver GIF", ST_CHOICE, "saver_gif", 0, 0, 0, gif_saver_names, GIF_SAVER_MAX, NULL, NULL, 0,
+      GIF_SAVER_HELP, NULL },
+    { "Standby",  "Clock on GIF", ST_TOGGLE, "saver_gif_clock", 0, 1, 1, NULL, 0, NULL, NULL, 1,
+      "Shows the time over the screensaver GIF.", NULL },
     { "Standby",  "Screen Off",  ST_CYCLER, "screenoff_idx", 0, 0, 0, OPT_POWER, 5, NULL, NULL, 3,
       "How long after the screensaver the screen turns fully off. With the screensaver Off, how long after the last touch.", NULL },
     { "Standby",  "Lock on Timeout", ST_TOGGLE, "lock_on_timeout", 0, 1, 1, NULL, 0, NULL, NULL, 0,
@@ -1445,8 +1451,12 @@ static const setting_t TABLE[] = {
 
 /* Options a list offers: the Bluetooth codec list shows aptX / aptX HD only with the aptX BlueALSA installed.
  * Value labels still use the full table (a saved aptX choice keeps its name; it falls back as described). */
+static int is_gif(const setting_t *s) {                /* saved as the file's name, not as a number */
+    return s->cfg_key && !strcmp(s->cfg_key, "saver_gif");
+}
 static int shown_opts(const setting_t *s) {
     if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return bt_codec_choices();
+    if (is_gif(s)) return gif_saver_count();
     return s->nopts;
 }
 static int nav_setting(const setting_t *s) {
@@ -1457,12 +1467,18 @@ static const char *setting_key(const setting_t *s) {
     return th_null() && s->cfg_key && !strcmp(s->cfg_key, "disco_hints") ? "null_hints" : s->cfg_key;
 }
 static int get_val(const setting_t *s) {
+    if (is_gif(s)) return gif_saver_get();
     const char *key = setting_key(s);
     return key ? simple_cfg_get_int(key, th_simple() && s->cfg_key && !strcmp(s->cfg_key, "np_font") ? 2 : s->def) : 0;
 }
 static void set_val(const setting_t *s, int v) {
     /* EQ selection persists in SCR_EQ. These rows retain their existing saved keys. */
     if (display_blocked(s)) return;
+    if (is_gif(s)) {
+        const char *why = gif_saver_set(v);
+        if (why) ui_toast(tr(why));
+        return;
+    }
     g_set_prev = get_val(s);
     if (s->cfg_key && simple_cfg_set_int(setting_key(s), v) < 0) {
         ui_toast("Couldn't save settings");
@@ -2433,6 +2449,7 @@ static int zdetail(lv_obj_t *root) {
 }
 void setting_detail_refresh(void) {
     if (!g_detail_root || !g_active) return;
+    if (is_gif(g_active)) gif_saver_scan();
     if (th_zune() && zdetail(g_detail_root)) return;
     lv_obj_clean(g_detail_root);
     lv_obj_set_style_bg_color(g_detail_root, TC(CANVAS), 0);
@@ -2521,8 +2538,12 @@ void setting_detail_refresh(void) {
                 lv_label_set_text(lbl, nm);
             }
             else lv_label_set_text(lbl, tr(s->opts[i]));
+            if (is_gif(s)) {
+                lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
+                lv_obj_set_size(lbl, 200, lv_font_get_line_height(TF(USER_16)));
+            }
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
-            lv_obj_set_style_text_font(lbl, s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
+            lv_obj_set_style_text_font(lbl, is_gif(s) || s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
             lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
             if (cur) {
                 lv_obj_t *ck = lv_label_create(row);
@@ -2604,7 +2625,8 @@ void setting_detail_refresh(void) {
     if (s->type == ST_CYCLER && s->opt_descs && v >= 0 && v < s->nopts) desc = s->opt_descs[v];
     if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v)
-                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v) : NULL;
+                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
+                                  : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
     if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide takes its two colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";

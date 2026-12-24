@@ -52,6 +52,8 @@ static const display_entry_t DISPLAY_ENTRIES[] = {
     {"screenoff_idx", NULL, "Standby", "Screen-off delay"},
     {"lock_on_timeout", NULL, "Standby", "Lock on timeout"},
     {"saver_style", NULL, "Standby", "Screensaver style"},
+    {"saver_gif", NULL, "Display", "Screensaver GIF"},
+    {"saver_gif_clock", NULL, "Display", "Clock on GIF"},
     {"disco_qs_style", NULL, "Quick settings", "Layout"},
     {"null_qs_layout", NULL, "Quick settings", "Layout"},
     {"disco_hints", NULL, "Help", "Interaction hints"},
@@ -122,6 +124,7 @@ static int own_hidden(const setting_t *s) {
     return 0;
 }
 static int display_variant_hidden(const setting_t *s) {
+    if (s->cfg_key && !strcmp(s->cfg_key, "saver_gif_clock") && !gif_saver_chosen()) return 1;   /* no GIF, nothing to put it on */
     if (own_theme() && own_hidden(s)) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
     if (s->cfg_key && ((!strncmp(s->cfg_key, "blink_", 6) && !th_blink()) || (th_blink() && (!strcmp(s->cfg_key, "disco_times") || !strcmp(s->cfg_key, "disco_title_hold"))))) return 1;

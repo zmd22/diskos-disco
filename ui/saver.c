@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "gif_saver.h"
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "null_theme.h"
@@ -169,6 +170,7 @@ static void vinyl_update_vis(void)
  * washed-out/blurry cover on the panel). It still powers fully off after the
  * screen-off delay, so there's no power regression. */
 int saver_wants_bright(void) {
+    if (gif_saver_on()) return 1;
     if (th_zune()) return 1;   /* Zune lock screen stays readable until Screen Off */
     if (th_braun() || th_disco_family() || th_null()) return 0;
     return g_style == 4 && g_have_track && g_vbuf_valid;
@@ -841,6 +843,7 @@ static void saver_clock_style_cb(lv_event_t *e)
 
 void saver_set_clock(const char *t, const char *date)
 {
+    gif_saver_clock(t);
     if (!screen_built(SCR_SAVER)) return;
     if (screen_current() == SCR_SAVER) saver_mode_sync();   /* keep rate, codec and song up to date */
     if (th_null()) {
