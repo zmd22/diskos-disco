@@ -81,7 +81,7 @@ static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, in
         lv_point_t ts;
         lv_text_get_size(&ts, text, steps[k], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (k && lv_font_get_line_height(steps[k]) > lv_font_get_line_height(f0)) continue;   /* never larger than the theme's own */
-        if (ts.x <= w - 6) {
+        if (ts.x <= w - (th_null() ? 0 : 6)) {
             f = steps[k];
             best = NULL;
             break;
