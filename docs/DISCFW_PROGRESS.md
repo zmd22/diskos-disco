@@ -76,7 +76,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | `5cb8d87` | 24 Dec, 02:16 | no | Hide Duplicates. Sent to one Disc over Wi-Fi. |
 | **5.0.2** | 24 Dec, 14:25 | release | GIF screensaver, new Up Next in Dunkel, Tide and Blink, battery times from the measured current, folders play in order, Hide Duplicates, the Disco theme's circle stays on top. Each part was tried in the simulator by itself; the finished version wasn't, and nothing here has a result from a real Disc yet. |
 | **5.0.3** | 24 Dec, 15:10 | release | 5.0.2 with the built-in mirror ball fixed: it was empty in the version built for the Disc, so the theme's own screensaver showed. Checked by running the Disc's own program in the simulator, then on a real Disc: works fine. |
-| **5.0.4** | 24 Dec, 16:20 | test version first | One menu order in every theme, Listening stats that fit every theme and Scroll setting, less work before the first picture. Checked by running the Disc's own program in the simulator. The new order in which services start was tried with stand-in services only. |
+| **5.0.4** | 24 Dec, 16:30 | test version first | One menu order in every theme, Listening stats that fit every theme and Scroll setting, less work before the first picture. Checked by running the Disc's own program in the simulator. The new order in which services start was tried with stand-in services only. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset diskOS Settings shortens it.
