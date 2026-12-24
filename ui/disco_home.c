@@ -1952,14 +1952,11 @@ int simple_music_protected(lv_obj_t *o) {
 
 /* ---- Dunkel's Music screen -------------------------------------------------------------------------------------
  * The cover fills the screen and fades to true black under the text. Title and artist from the left (or centred),
- * the heart beside them; the progress as a line under them or round the rim; previous / play-pause / next as large
+ * across the full width; the progress as a line under them or round the rim; previous / play-pause / next as large
  * glyphs (64, 80, 64 px targets), then one quiet row: the play mode, the track menu, Next up. A tap on the title
  * opens the track menu too; holding it does the Title Hold option. Buttons / Auto-hide / Gestures as on Disco. */
-static lv_obj_t *g_dk_fav, *g_dk_hint[2];   /* the Search button beside the title; the two faint edge hints */
+static lv_obj_t *g_dk_hint[2];   /* the two faint edge hints */
 LV_FONT_DECLARE(font_dunkel_icons_52)
-static void dk_fav_cb(lv_event_t *e) {                                  /* Dunkel: Search, where the heart was */
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) screen_show(SCR_SEARCH);
-}
 /* the cover takes gestures: swipe left = previous, swipe right = next, double tap = play / pause; each shows a brief
  * confirmation glyph on the cover. A single tap does nothing (the title is the way to the track menu). */
 static lv_obj_t *g_dk_cover_hit, *g_dk_fx, *g_dk_fx_ic;
@@ -2078,23 +2075,6 @@ static void dk_center_glyph(lv_obj_t *lbl, const lv_font_t *f, uint32_t cp, int 
 void dhome_mode_changed(void) {
     if (g_mode) mode_paint();
     dunkel_music_paint();
-}
-static lv_obj_t *dk_glyph_button(lv_obj_t *root, int w, int h, const char *glyph, const lv_font_t *f, lv_obj_t **label) {
-    lv_obj_t *b = lv_obj_create(root);
-    lv_obj_remove_style_all(b);
-    lv_obj_set_size(b, w, h);
-    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
-    kit_bare(b);
-    lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, glyph);
-    lv_obj_set_style_text_font(l, f, 0);
-    lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-    lv_obj_center(l);
-    kit_keep(l);
-    if (label) *label = l;
-    return b;
 }
 /* Dunkel's background: the cover's colour, solid at the top, fading to black towards the controls. Drawn as a
  * pre-rendered strip with a 4x4 ordered dither sized to the panel's 5-6-5 steps (an LVGL gradient breaks into
@@ -2326,22 +2306,18 @@ static void dunkel_music_layout(void) {
     lv_obj_move_to_index(g_wash, 0);                                   /* behind the cover and everything else */
     if (g_tint) lv_obj_add_flag(g_tint, LV_OBJ_FLAG_HIDDEN);
     dunkel_art();
-    /* title + artist; the heart beside them */
-    lv_obj_set_pos(g_trk, 40, ty);
-    lv_obj_set_size(g_trk, 240, 66);
+    /* title + artist, the full width; inside the Arc a little less, clear of the Next up hint */
+    int tw = arc ? 270 : 280;
+    lv_obj_set_pos(g_trk, left ? 40 : 180 - tw / 2, ty);
+    lv_obj_set_size(g_trk, tw, 66);
     for (int i = 0; i < 2; i++) {
         dlabel_t *d = i ? &L_ARTIST : &L_TITLE;
         lv_obj_set_style_text_font(d->fg, i ? TF(MUSIC_ARTIST) : TF(MUSIC_TITLE), 0);
         lv_obj_set_style_text_align(d->fg, left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_size(d->fg, 240, i ? 26 : 36);
+        lv_obj_set_size(d->fg, tw, i ? 26 : 36);
         lv_obj_align(d->fg, LV_ALIGN_TOP_LEFT, 0, i ? 36 : 0);
         lv_obj_add_flag(d->sh, LV_OBJ_FLAG_HIDDEN);
     }
-    if (!g_dk_fav) {
-        g_dk_fav = dk_glyph_button(root, 48, 48, "\xEF\x80\x82", TF(QS_ICON_28), NULL);   /* the magnifier */
-        ui_on(g_dk_fav, dk_fav_cb, LV_EVENT_CLICKED, NULL, "np.search", UI_REACHABLE);
-    }
-    lv_obj_set_pos(g_dk_fav, 284, ty + 8);
     /* the transport: glyphs only, large targets, all three on one middle line whatever their size */
     static const int X[3] = { 100, 180, 260 }, W[3] = { 64, 96, 64 };
     static const uint32_t CP[3] = { 0xF048, 0xF04C, 0xF051 };
