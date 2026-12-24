@@ -16,7 +16,7 @@ keeps working, but it's no longer supported, so please move over. From then on, 
   tried on that. On an older version, install FiiO's update first.
 - A computer with Windows 10 or later, macOS 12 or later, or Linux, and a USB-C **data** cable.
 - Two files:
-  - **The Disco image:** [discfw-disco-5.0.4.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.4/discfw-disco-5.0.4.squashfs), from the [5.0.4 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.4).
+  - **The Disco image:** [discfw-disco-5.0.5.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.5/discfw-disco-5.0.5.squashfs), from the [5.0.5 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.5).
   - **discfw-flasher**, the program that writes it. It's made by discfw's author: [Windows and macOS](https://github.com/olegantonyan/discfw/releases/latest),
     Linux [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) or
     [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
