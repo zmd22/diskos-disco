@@ -1487,7 +1487,7 @@ void ui_rescan_library(void) {
 static int g_books_migrated = 0;
 static int books_ensure_migrated(void) {
     if (g_books_migrated) return 1;
-    if (mdb_migrate_books()) {
+    if (mdb_books_none() || mdb_migrate_books()) {
         g_books_migrated = 1;
         return 1;
     }   /* idempotent: a no-op when SONG has no .m4b */
@@ -1497,6 +1497,8 @@ static int books_ensure_migrated(void) {
  * transient reader lock at startup; without a retry a .m4b left in SONG would keep leaking into the stock
  * player's music queue for the whole session. Idempotent, so re-running once the lock clears is safe. */
 static void migrate_books_retry_cb(lv_timer_t *t) {
+    if (mdb_load_busy()) return;                    /* its reader looks for books on the way (mdb_books_none) */
+    lv_timer_set_period(t, 3000);
     if (books_ensure_migrated()) lv_timer_del(t);   /* 1 = clean or committed -> done */
 }
 /* Port playlists on upgrade (e.g. a pre-1.2.0 diskOS library on V2.57): stock's player creates its own playlist index
@@ -4445,7 +4447,7 @@ void boot_step(const char *name) {
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c);
     clock_gettime(CLOCK_BOOTTIME, &up);
     long w = t.tv_sec * 1000 + t.tv_nsec / 1000000, k = c.tv_sec * 1000 + c.tv_nsec / 1000000;
-    if (name && w - wall >= 30)
+    if (name && (w - wall >= 30 || !strcmp(name, "the name")))    /* always: from then on something shows */
         fprintf(stderr, "boot: %s %ld ms (own processor time %ld), up %ld.%02ld s\n", name, w - wall, k - cpu, (long)up.tv_sec, up.tv_nsec / 10000000);
     wall = w;
     cpu = k;
@@ -4531,8 +4533,9 @@ static void services_start(void) {
     lastfm_init();                                        /* load Last.fm config + offline queue */
     lv_timer_create(lastfm_tick, 1000, NULL);            /* watch play-state + drive scrobbles */
     lv_timer_create(scanner_poll, 500, NULL);            /* apply a finished library rescan */
-    if (!books_ensure_migrated())                         /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue */
-        lv_timer_create(migrate_books_retry_cb, 3000, NULL);   /* failed (transient reader lock) -> retry off the main loop until it succeeds */
+    /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue. Not
+     * here: with a large library the search alone holds up the start. Playing a list checks it first (queue_play). */
+    lv_timer_create(migrate_books_retry_cb, 300, NULL);
     lv_timer_create(playlist_port_cb, 5000, NULL);       /* bring pre-1.2.0 / stock-migrated playlists into agreement (see playlist_port_cb) */
     lv_timer_create(sd_features_gate_cb, 500, NULL);     /* start SD-backed features only on a positive launcher verdict */
     g_t_art = lv_timer_create(ui_art_poll, 120, NULL);    /* apply finished album-art decode (worker thread) */
@@ -4598,7 +4601,9 @@ static void discfw_alive(void) {
         if (fclose(f) == 0 && ok) rename("/run/disco.alive.new", "/run/disco.alive");
     }
     if (first && (f = fopen("/run/boot.log", "a"))) {
-        fprintf(f, "discui first-frame %s\n", up);
+        struct timespec b;
+        clock_gettime(CLOCK_BOOTTIME, &b);
+        fprintf(f, "discui first-frame %ld.%02ld\n", (long)b.tv_sec, b.tv_nsec / 10000000);
         fclose(f);
     }
     first = 0;

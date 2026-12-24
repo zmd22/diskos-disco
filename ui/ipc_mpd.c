@@ -1083,9 +1083,11 @@ static void *worker(void *arg) {
     (void)arg;
     int sessions = 0;
     long long checked = 0;
+    int tries = 0;
     for (;;) {
         if (mpd_open() != 0) {
-            sleep(1);
+            if (tries < 100) tries++;                      /* at startup MPD is ready a moment after Disco */
+            usleep(tries < 100 ? 100000 : 1000000);
             continue;
         }
         adopt();

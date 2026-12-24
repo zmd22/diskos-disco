@@ -188,8 +188,8 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 7. The Power button, a USB DAC, and each Working mode.
 8. Installing on a Disc with FiiO's V2.73.
 
-`/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`. They decide what
-to shorten next.
+`/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`, and
+`/run/boot.log` when each service started and ended before that (seconds since the kernel started). They decide what to shorten next.
 
 **Known problems**
 
