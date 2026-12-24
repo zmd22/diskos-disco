@@ -176,7 +176,7 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 
 **To check on a real Disc**
 
-1. A battery run, with and without Wi-Fi.
+1. A battery run, with and without Wi-Fi. Also compare the time left on the Battery screen with how long it really lasts.
 2. The Bluetooth codec real headphones get, and how it sounds.
 3. Sendspin for an hour or more with a large library.
 4. Queue two songs and let them run out, once with Shuffle on. Try Next and Previous in between.
