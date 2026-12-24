@@ -20,6 +20,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   each, and Browse opens Songs, Albums, Artists, Playlists, Folders and the Library as icons.
 - **Disco theme:** the navigation circle stays in place, on top of every screen you reach with it, while the screens move beneath it. Queue and
   Search no longer hide it. Screens come in from the side opposite the circle: from the left, or from the right with the circle on the left.
+- **Waking the screen:** a tap that wakes the screensaver or a dark screen no longer also presses what is behind it. That happened now and then
+  in every theme, and could open Library in the Disco theme.
 
 ## 5.0.1
 
