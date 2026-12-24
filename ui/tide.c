@@ -24,6 +24,7 @@
 #include "ui.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
 LV_FONT_DECLARE(font_tide_20)
@@ -103,8 +104,30 @@ static void edge(uint8_t *p, int front, int back, const duo_t *d) {
         p[c] = (uint8_t)(a + (p[c] - a) * front / 256);
     }
 }
-/* pictures on screen above the surface: their boxes, so the overlay leaves them alone */
-static int pictures_in(lv_obj_t *o, const lv_area_t *clip, lv_area_t *out, int n) {
+/* pictures on screen above the surface, so the overlay leaves them alone: the part that shows, and the shape its frame
+ * cuts out (box, r). A badge that lies on the picture's right edge (the next object, LV_OBJ_FLAG_USER_3) turns with the rest. */
+typedef struct {
+    lv_area_t a, box, badge;
+    int r;
+} picture_t;
+static int round_inset(const lv_area_t *box, int r, int y) {   /* how far a rounded box starts in from its side in this row */
+    int d = y < box->y1 + r ? box->y1 + r - y : y > box->y2 - r ? y - (box->y2 - r) : 0;
+    if (d <= 0) return 0;
+    return d >= r ? r : r - (int)sqrtf((float)(r * r - d * d));
+}
+static void picture_row(const picture_t *p, int y, int *x1, int *x2) {   /* what of this row the picture covers; none: x1 > x2 */
+    *x1 = 1;
+    *x2 = 0;
+    if (y < p->a.y1 || y > p->a.y2) return;
+    int in = p->r ? round_inset(&p->box, p->r, y) : 0;
+    *x1 = LV_MAX(p->a.x1, p->box.x1 + in);
+    *x2 = LV_MIN(p->a.x2, p->box.x2 - in);
+    if (p->badge.x2 > p->badge.x1 && y >= p->badge.y1 && y <= p->badge.y2) {
+        int b = p->badge.x1 + round_inset(&p->badge, lv_area_get_width(&p->badge) / 2, y);
+        if (*x2 >= b) *x2 = b - 1;
+    }
+}
+static int pictures_in(lv_obj_t *o, const lv_area_t *clip, picture_t *out, int n) {
     if (n >= MAX_RECTS || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return n;
     lv_area_t a, seen;
     lv_obj_get_coords(o, &a);
@@ -113,7 +136,19 @@ static int pictures_in(lv_obj_t *o, const lv_area_t *clip, lv_area_t *out, int n
         const void *src = lv_image_get_src(o);
         if (src && lv_image_src_get_type(src) == LV_IMAGE_SRC_VARIABLE) {
             lv_color_format_t cf = ((const lv_image_dsc_t *)src)->header.cf;
-            if (cf == LV_COLOR_FORMAT_RGB888 || cf == LV_COLOR_FORMAT_XRGB8888 || cf == LV_COLOR_FORMAT_ARGB8888 || cf == LV_COLOR_FORMAT_RGB565) out[n++] = seen;
+            if (cf == LV_COLOR_FORMAT_RGB888 || cf == LV_COLOR_FORMAT_XRGB8888 || cf == LV_COLOR_FORMAT_ARGB8888 || cf == LV_COLOR_FORMAT_RGB565) {
+                picture_t *p = &out[n++];
+                memset(p, 0, sizeof *p);
+                p->a = p->box = seen;
+                lv_obj_t *frame = lv_obj_get_parent(o);
+                if (frame && lv_obj_get_style_clip_corner(frame, LV_PART_MAIN)) {
+                    lv_obj_get_coords(frame, &p->box);
+                    int most = LV_MIN(lv_area_get_width(&p->box), lv_area_get_height(&p->box)) / 2;
+                    p->r = LV_MIN(lv_obj_get_style_radius(frame, LV_PART_MAIN), most);
+                    lv_obj_t *next = lv_obj_get_sibling(frame, 1);
+                    if (next && lv_obj_has_flag(next, LV_OBJ_FLAG_USER_3)) lv_obj_get_coords(next, &p->badge);
+                }
+            }
         }
         return n;
     }
@@ -134,7 +169,7 @@ static void water_draw(lv_event_t *e) {
     if (bpp < 3) return;
     duo_t d;
     duo_set(&d, theme_rgb(THEME_CLR_TEXT_PRIMARY), theme_rgb(THEME_CLR_CANVAS));
-    lv_area_t skip[MAX_RECTS];
+    picture_t skip[MAX_RECTS];
     int ns = 0;
     if (w->pictures) {
         lv_area_t above = a;
@@ -150,15 +185,16 @@ static void water_draw(lv_event_t *e) {
     }
     for (int y = a.y1; y <= a.y2 && y <= foot; y++) {
         uint8_t *row = layer->draw_buf->data + (size_t)(y - layer->buf_area.y1) * (size_t)stride;
-        int x = a.x1;
+        int x = a.x1, s1[MAX_RECTS], s2[MAX_RECTS];
+        for (int i = 0; i < ns; i++) picture_row(&skip[i], y, &s1[i], &s2[i]);
         while (x <= a.x2) {
             int end = a.x2 + 1;                     /* up to the next picture */
-            for (int i = 0; i < ns; i++) if (y >= skip[i].y1 && y <= skip[i].y2 && skip[i].x2 >= x) {
-                if (skip[i].x1 <= x) end = x;
-                else if (skip[i].x1 < end) end = skip[i].x1;
+            for (int i = 0; i < ns; i++) if (s1[i] <= s2[i] && s2[i] >= x) {
+                if (s1[i] <= x) end = x;
+                else if (s1[i] < end) end = s1[i];
             }
             if (end == x) {
-                for (int i = 0; i < ns; i++) if (y >= skip[i].y1 && y <= skip[i].y2 && skip[i].x1 <= x && skip[i].x2 >= x) x = skip[i].x2 + 1;
+                for (int i = 0; i < ns; i++) if (s1[i] <= x && s2[i] >= x) x = s2[i] + 1;
                 continue;
             }
             uint8_t *p = row + (size_t)(x - layer->buf_area.x1) * (size_t)bpp;
