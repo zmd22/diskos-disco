@@ -53,11 +53,23 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
 checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the two programs, and writes the image and a
 `.txt` file beside it.
 
-- **Test version:** the image is named after its build time and commit. Upload it under its own name, and the `.txt` file as `ota.txt`,
-  to the pre-release `discfw-dev`. Never mark that one as "latest".
-- **Release:** set `DISCO_VERSION` in `ui/version.h`, commit, build, and add `release` to the `build-image.sh` command. The image is then
-  `discfw-disco-5.0.0.squashfs` and carries its number. Upload it to the release `v5.0.0` with the `.txt` file as `ota.txt`, and mark
-  the release as "latest": that is where Discs look, so every latest release needs both files. Put both in `discfw-dev` as well.
+- **Without `release`** the image is named after its build time and commit. For your own Disc.
+- **With `release`** added to the `build-image.sh` command it is `discfw-disco-5.0.0.squashfs` and carries the number in
+  `DISCO_VERSION` (`ui/version.h`). Commit first.
+
+### Publish
+
+The [Publish job](https://github.com/zmd22/diskos-disco/actions/workflows/publish.yml) on GitHub does it. It runs only when a maintainer
+starts it for one version (Run workflow), never on a push or merge. Set the version everywhere, write `docs/releases/vX.Y.Z.md` and merge
+into `dev-discfw` first. The job uses the workflow file on `main`.
+
+1. **`test`:** give the version, the full commit and the SHA-256 of the `ui/mq_ui` you built from that commit and checked. The job builds it
+   again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
+2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
+   same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
+
+By hand it is the same: the image and its `.txt` file as `ota.txt`, uploaded last, to `discfw-dev`, and for a release to `vX.Y.Z` as well.
+Discs look for `ota.txt` in the latest release, so each one needs both files. Never mark `discfw-dev` as "latest".
 
 ## How it fits together
 
