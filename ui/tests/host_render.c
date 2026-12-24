@@ -3697,12 +3697,12 @@ int main(int argc, char **argv) {
                 nav_wait(500);
             }
         }
-        if (getenv("DK_SHEET")) {   /* Dunkel's sheets: 1 track menu, 2 + Add to playlist, 3 browse, 4 play mode */
+        if (getenv("DK_SHEET")) {   /* Dunkel's sheets: 1 track menu, 2 + Add to playlist, 3 browse, 4 browse from Up Next */
             int k = atoi(getenv("DK_SHEET"));
             if (k == 1 || k == 2) dunkel_track_menu();
             if (k == 2) dunkel_test_addpl();
             if (k == 3) dunkel_nav_sheet();
-            if (k == 4) dunkel_mode_sheet();
+            if (k == 4) dunkel_browse_sheet();
             nav_wait(400);
             if (k == 3 && getenv("DK_MENU_SCROLL")) {
                 dunkel_test_menu_scroll(atoi(getenv("DK_MENU_SCROLL")));

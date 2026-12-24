@@ -13,6 +13,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   battery still holds. The time until full is worked out the same way.
 - **Battery:** a cable, a full battery and the Charging Limit show right away. "Playing" and "screen on" count seconds, not whole minutes, and
   music from Music Assistant or a phone counts as playing.
+- **Dunkel, Tide and Blink:** Up Next shows four songs at once instead of two or three. Shuffle and Repeat are on the screen itself, one tap
+  each, and Browse opens Songs, Albums, Artists, Playlists, Folders and the Library as icons.
 - **Disco theme:** the navigation circle stays in place, on top of every screen you reach with it, while the screens move beneath it. Queue and
   Search no longer hide it. Screens come in from the side opposite the circle: from the left, or from the right with the circle on the left.
 
