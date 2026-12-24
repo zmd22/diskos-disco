@@ -45,7 +45,7 @@ static void row_face(lv_obj_t *o, int big) {
     if (!t || (unsigned char)t[0] == 0xEF) return;
     const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
     int lh = f ? lv_font_get_line_height(f) : 0;
-    const lv_font_t *want = big == 20 && lh >= 19 ? TF(UI_20) : lh >= 17 ? TF(UI_16) : TF(UI_14);
+    const lv_font_t *want = big == 20 && lh >= 19 ? TF(USER_20) : lh >= 17 ? TF(UI_16) : TF(UI_14);
     if (f != want) lv_obj_set_style_text_font(o, want, 0);
 }
 /* keyboard keys and text fields: black (KEY_SURFACE) on the #0D0D0D canvas, white type. They are styled by their
