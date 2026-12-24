@@ -411,6 +411,15 @@ static void theme_fonts_install(void) {
             else if (px >= 14) face = &null_vt323_24;
             else face = &null_vt323_18;
         }
+        if (getenv("DK_TEXT") && th_dunkel() && !th_tide() && !th_blink()) {   /* PROTOTYPE */
+            extern const lv_font_t font_dkp_12_560, font_dkp_14_560, font_dkp_16_560, font_dkp_18_560, font_dkp_20_600, font_dkp_22_620;
+            int big = atoi(getenv("DK_TEXT")) == 2;
+            if (r == THEME_FONT_UI_12 || r == THEME_FONT_UI_10) face = &font_dkp_12_560;
+            if (r == THEME_FONT_UI_14 || r == THEME_FONT_USER_14) face = &font_dkp_14_560;
+            if (r == THEME_FONT_UI_16 || r == THEME_FONT_USER_16) face = &font_dkp_16_560;
+            if (r == THEME_FONT_UI_18 || r == THEME_FONT_USER_18) face = &font_dkp_18_560;
+            if (r == THEME_FONT_UI_20 || r == THEME_FONT_USER_20) face = big ? &font_dkp_22_620 : &font_dkp_20_600;
+        }
         g_tf[r] = *face;
         /* the chain of the role's size (the largest chain is 20 px); 12 px and under: Montserrat 12 (symbols) */
         g_tf[r].fallback = px <= 12 ? &lv_font_montserrat_12 : ui_font_cjk(px > 20 ? 20 : px);
@@ -872,6 +881,7 @@ static void dunkel_palettes_init(void) {
         p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
         p[THEME_CLR_TEXT_SECONDARY] = 0xB3B3B3;
         p[THEME_CLR_TEXT_MUTED] = 0xA7A7A7;
+        if (getenv("DK_TEXT")) p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_LYRICS] = 0xD0D0D0;
         p[THEME_CLR_TEXT_DISABLED] = 0x5E5E5E;
         p[THEME_CLR_TEXT_FOOTNOTE] = 0x8A8A8A;
         p[THEME_CLR_TEXT_HINT] = 0x6A6A6A;
