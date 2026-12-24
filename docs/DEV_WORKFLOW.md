@@ -48,4 +48,4 @@ installer. Never overwrite the live `/usr/data/mq_ui` hard link or kill the play
 
 Before a release, record source revision, compiler/ABI, binary hash and size, validation done and device-test status.
 Get maintainer approval before touching main or tags. Nothing publishes by itself: a
-release is built and uploaded by hand ([how](DISCFW.md#build)).
+maintainer starts the Publish job for one version ([how](DISCFW.md#publish)).

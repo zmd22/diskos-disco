@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 24 December 2026, for the code of 5.0.2.
+Last updated 24 December 2026, for the code of 5.0.3.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -75,6 +75,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | **5.0.1** | 24 Dec, 01:10 | release | `4925f8b` with the release number. Seen in the simulator; no result from a real Disc yet. |
 | `5cb8d87` | 24 Dec, 02:16 | no | Hide Duplicates. Sent to one Disc over Wi-Fi. |
 | **5.0.2** | 24 Dec, 14:25 | release | GIF screensaver, new Up Next in Dunkel, Tide and Blink, battery times from the measured current, folders play in order, Hide Duplicates, the Disco theme's circle stays on top. Each part was tried in the simulator by itself; the finished version wasn't, and nothing here has a result from a real Disc yet. |
+| **5.0.3** | 24 Dec, 15:10 | release | 5.0.2 with the built-in mirror ball fixed: it was empty in the version built for the Disc, so the theme's own screensaver showed. Checked by running the Disc's own program in the simulator, then on a real Disc: works fine. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset diskOS Settings shortens it.
