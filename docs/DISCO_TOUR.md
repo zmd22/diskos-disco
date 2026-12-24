@@ -48,7 +48,10 @@ Tap it for the controls; small arrows at the edges then open the Queue, Search a
 
 Browse songs, artists, albums, genres, favourites, history, playlists and folders. Show albums as a list, a wall of
 covers or Coverflow, and let lists scroll as a **Wheel** that curves around the centre row. Jump through long lists
-with the A–Z keys or the letter wheel. Search remembers what you looked for.
+with the A–Z keys or the letter wheel.
+
+**Search** ignores accents and punctuation: "beyonce" finds Beyoncé, "acdc" finds AC/DC. The words can be spread over title, artist and album. The
+songs that fit best come first, artists are in order of most songs, and Search remembers what you looked for.
 
 **Queue** and **Up Next** are different: the Queue holds songs you added yourself; Up Next is what the player would
 play anyway after the current song, such as the rest of the album. Up Next shows your queued songs
@@ -56,7 +59,7 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 
 ## Sound and connections
 
-- **Sound:** an equalizer with five simple faders or up to ten bands of your own, ten presets with names, DAC filter, ReplayGain, balance and a volume limit.
+- **Sound:** an [equalizer](DISPLAY_SETTINGS.md#equalizer) with five simple faders or up to ten parametric bands, ten presets of your own, DAC filter, ReplayGain, balance and a volume limit.
 - **Bluetooth:** each pair of headphones gets its best codec, including aptX and aptX HD
   ([more](BLUETOOTH.md)). Song Info shows the codec in use.
 - **USB DAC:** connect one and the sound moves to it.

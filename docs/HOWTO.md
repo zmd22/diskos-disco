@@ -1,6 +1,6 @@
 # How-to
 
-Where to find things. Every path starts in **Settings**. Options that don't apply to your theme are
+Where to find things. Every path starts in **Settings** and is for 5.0.4 or later. Options that don't apply to your theme are
 hidden.
 
 | To… | Go to |
@@ -10,6 +10,7 @@ hidden.
 | Show albums as list, wall or Coverflow | Library › Album View |
 | Turn on Wheel scrolling | Display › Text & layout › List motion |
 | Change the Now Playing look | Display › *your theme* settings › Music screen |
+| Change the sound with simple faders or PEQ | Audio › Equalizer |
 | Set up Immersive | Display › Lyrics & Immersive |
 | Use the Shade for Quick Settings | Display › Menus & gestures › Quick Settings style › Shade |
 | Choose Quick Settings items and Shortcuts | Display › Menus & gestures |
@@ -26,7 +27,7 @@ hidden.
 | Use the 24-hour clock | System › Date & Time |
 | Look for new music on the card | Library › Rescan Library |
 | See which version you're running | System › About |
-| Install an update | System › Update Disco |
+| Install an update | System › Update Disco (on 5.0.3 or older: System › Maintenance › Update Disco) |
 | See the first-use hints again | System › Help › Show hints again |
 
 A few gestures:
@@ -39,6 +40,7 @@ A few gestures:
 - **More options for a song, album or artist:** hold it in the library.
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 
+- **Search:** leave out accents and punctuation if you like; "acdc" finds AC/DC. Words can come from the title, the artist and the album.
 - **Play a song next:** hold it in the library, then **Play next**. It works for albums, artists, genres and folders too.
 
 **Queue** holds songs you added yourself. **Up Next** shows them first, then what the player plays anyway.

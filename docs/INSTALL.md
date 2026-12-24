@@ -55,11 +55,12 @@ A Disc without earlier Disco settings starts in the Dunkel theme. Change it in S
 ## Update
 
 On the Disc: **Settings › System › Update Disco**. It needs Wi-Fi, and more than 40 % battery or a cable.
+On 5.0.3 or older it is one level deeper: Settings › System › Maintenance › Update Disco.
 
 The Disc downloads the new version, checks it, and starts it on trial. It becomes permanent only after it has run for 30 seconds without a crash.
 Otherwise the Disc goes back to the version it had. Your settings and music aren't touched.
 
-**From a computer instead:** turn on Settings › System › Debug Mode, which shows the Disc's address and a password. Then, from a copy of
+**From a computer instead:** turn on Settings › System › Debug Mode (up to 5.0.3 in Maintenance there), which shows the Disc's address and a password. Then, from a copy of
 this repository:
 
 ```sh

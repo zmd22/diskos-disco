@@ -21,7 +21,8 @@ and `site.js`. Link to a release by its tag: Disco 4 and 5 install differently.
 
 - `tide/` and `blink/` are cut from renders of the real interface (test versions `f5fb452` and `b994aed`), not from the concept drawings.
 - `disco-500.jpg` is the preview picture for links: the hero at 1600 × 900.
-- Zune and library captures are from 3.2.2; their settings and revision are in `captures.json`. Graphite is from 3.6.1, Dunkel from 4.0.
+- Zune and library captures are from 3.2.2; their settings and revision are in `captures.json`. Graphite is from 3.6.1. `dunkel5-*` and `eq-*` are from 5.0.4;
+  the older `dunkel-*` pictures belong to the 4.0.0 release notes, so leave them.
 - Demo sleeves are original illustrations, not real covers. Keep it that way.
 
 Regenerate Zune and library captures in a disposable Linux container (needs Pillow and DejaVu Sans):

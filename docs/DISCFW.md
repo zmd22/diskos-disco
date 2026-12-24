@@ -24,7 +24,7 @@ See [Install and update](INSTALL.md).
 
 ## Updates
 
-**From GitHub:** Settings > System > Update Disco. It offers the newest release, by its version number.
+**From GitHub:** Settings > System > Update Disco (up to 5.0.3: Settings > System > Maintenance). It offers the newest release, by its version number.
 
 A Disc that has run a test version from before 5.0.0 keeps getting test versions, from the `discfw-dev` pre-release, and each release
 too. To change that, turn on Debug Mode and run this on the Disc over SSH; `stable` is releases only, `nightly` adds test versions:
