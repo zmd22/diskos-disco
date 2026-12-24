@@ -40,6 +40,19 @@ find fast.
 Disco and Wheel. Wheel enlarges and tints the rows around the centre while headers and buttons such as Play and
 Shuffle stay put. Main library lists show how many items they hold.
 
+## Equalizer
+
+**Audio › Equalizer**, the same in every theme. The page shows the curve of the preset you hear; the arrows go to the next one, and the switch at the
+bottom turns the equalizer on or off.
+
+![The equalizer page](site/screens/eq-page.webp) ![Simple](site/screens/eq-simple.webp) ![PEQ](site/screens/eq-peq.webp)
+
+- **Simple:** five faders, Bass, Warmth, Voice, Detail and Air.
+- **PEQ:** up to ten bands. Drag a band on the graph, or set its frequency, gain (10 dB either way), Q and shape one by one: bell, low shelf,
+  high shelf, low cut or high cut. Tap a value to type it.
+- **Presets:** ten are built in, and ten are yours, with names you choose. Changing a built-in one makes a copy, so the original stays.
+- You hear a change while you drag.
+
 ## What each theme adds
 
 | Theme | Its own options |

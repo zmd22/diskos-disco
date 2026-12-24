@@ -66,6 +66,8 @@ Release notes: [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer wit
 
 - **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
+- **Search** that doesn't mind missing accents or punctuation: "beyonce" finds Beyoncé.
+- **An equalizer** with five simple faders or up to ten parametric bands (PEQ), and ten presets of your own.
 - **Immersive mode:** a spinning record, CD or cover, with lyrics that light up word by word.
 - **Built-in apps:** Listening Stats, SongSphere, Album Roulette, Disc Shelf, Boomshine and Cat Dash. Weather is built in too.
 - **[Music Assistant](https://www.music-assistant.io/)** plays through the Disc over Wi-Fi (Sendspin, experimental).
@@ -86,7 +88,7 @@ Your music, library, playlists and Disco settings stay. Enter your Wi-Fi passwor
 
 **[Full guide with troubleshooting](docs/INSTALL.md)**
 
-**Updating:** Settings › System › Update Disco, over Wi-Fi.
+**Updating:** Settings › System › Update Disco, over Wi-Fi. On 5.0.3 or older: Settings › System › Maintenance › Update Disco.
 **Going back:** the same flasher puts FiiO's firmware back with **Restore stock firmware**.
 
 Disco 4, no longer supported, is still there: [release 4.0.0](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0) and

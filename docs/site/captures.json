@@ -695,6 +695,93 @@
       "options": {},
       "source_commit": "8ad11348825d5a7728323775c1b2a72ee4fe9fb0",
       "release": "v4.0.0 (dev)"
+    },
+    {
+      "file": "screens/dunkel5-music.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {},
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/dunkel5-clock.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "CFG_INT": "disco_hints=2,disco_prog_shape=1,disco_clock=1"
+      },
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/dunkel5-menu.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "DK_SHEET": "3"
+      },
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/dunkel5-search.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "search-a",
+      "options": {},
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/dunkel5-settings.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-settings",
+      "options": {},
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/eq-page.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-eq",
+      "options": {
+        "SITE_EQ": "preset 11 1 0 1 0 0 0 0 0 0 0\nband 1 1 105 45 70\nband 0 1 210 -20 120\nband 0 1 620 10 100\nband 0 1 1400 -25 140\nband 0 1 3200 35 200\nband 0 1 6000 -40 300\nband 0 1 8800 20 250\nband 2 1 12500 -15 70",
+        "CFG_STR": "eq_name11=My in-ears"
+      },
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/eq-simple.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-eq",
+      "options": {
+        "SITE_EQ": "preset 11 0 1 0 0 0 40 15 -10 20 30",
+        "CFG_STR": "eq_name11=Warm evenings",
+        "TAPS": "eq.edit"
+      },
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
+    },
+    {
+      "file": "screens/eq-peq.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-eq",
+      "options": {
+        "SITE_EQ": "preset 11 1 0 1 0 0 0 0 0 0 0\nband 1 1 105 45 70\nband 0 1 210 -20 120\nband 0 1 620 10 100\nband 0 1 1400 -25 140\nband 0 1 3200 35 200\nband 0 1 6000 -40 300\nband 0 1 8800 20 250\nband 2 1 12500 -15 70",
+        "CFG_STR": "eq_name11=My in-ears",
+        "TAPS": "eq.edit"
+      },
+      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
+      "release": "v5.0.4"
     }
   ]
 }
