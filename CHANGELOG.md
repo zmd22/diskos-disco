@@ -4,7 +4,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## 5.0.4
 
-**Sorted menus, better Listening stats, a faster start.** [Release notes](docs/releases/v5.0.4.md)
+**Sorted menus, a new equalizer, a better search, a faster start.** [Release notes](docs/releases/v5.0.4.md)
 
 - **Menus, sorted:** settings, main menu and song menus have one clear order in every theme. The things you need most are first and last, and what
   belongs together is together. Library has its own settings page, Help and About are in System, the Sleep timer is in Playback, and the

@@ -60,7 +60,7 @@ Disc is a face with the cover in its eyes.
 </p>
 
 **And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
-Release notes: [5.0.4](docs/releases/v5.0.4.md) (sorted menus, better Listening stats) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
+Release notes: [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
 
 ## What you get
 
