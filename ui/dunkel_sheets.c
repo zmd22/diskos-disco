@@ -172,7 +172,12 @@ static lv_obj_t *row(lv_obj_t *p, int y, int x, const char *gl, const lv_font_t 
         } else lv_obj_align(g, LV_ALIGN_LEFT_MID, 14, 0);
         tx = 48;
     }
-    lv_obj_t *l = text(r, s, TF(UI_18), ink, tx, 0, lv_obj_get_width(r) - tx - 8);
+    const lv_font_t *f = TF(UI_18);                             /* one line: a wide word takes a smaller face, then "..." */
+    int room = g_row_right - (x - 12) - tx - 8;
+    if (lv_text_get_width(s, (uint32_t)strlen(s), f, 0) > room) f = TF(UI_16);
+    if (lv_text_get_width(s, (uint32_t)strlen(s), f, 0) > room) f = TF(UI_14);
+    lv_obj_t *l = text(r, s, f, ink, tx, 0, room);
+    lv_obj_set_height(l, lv_font_get_line_height(f));
     lv_obj_align(l, LV_ALIGN_LEFT_MID, tx, 0);
     return r;
 }
@@ -235,6 +240,7 @@ void dunkel_test_addpl(void) {
 }
 
 /* ---- the track menu (A) ------------------------------------------------------------------------------------- */
+#define TM_TOP 40
 enum { TM_ADD, TM_ALBUM, TM_ARTIST, TM_LYRICS, TM_INFO };
 static void tm_mode_paint(void) {
     int wm = simple_cfg_get_int("work_mode", 0);                /* 0 in order, 1 shuffle, 3 repeat all, 2 repeat one */
@@ -304,21 +310,21 @@ void dunkel_track_menu(void) {
     }
     snprintf(g_song, sizeof g_song, "%s", st.path);
     dunkel_sheet_close_all();
-    lv_obj_t *p = sheet_new(52);
+    lv_obj_t *p = sheet_new(TM_TOP);
     /* the song: its cover, title and artist, the heart */
     lv_obj_t *art = lv_image_create(p);
     const char *th = ui_current_thumb_src();
     if (th) lv_image_set_src(art, th);
-    lv_obj_set_pos(art, 70, 26);
+    lv_obj_set_pos(art, 60, 26);
     lv_obj_set_size(art, 42, 42);
     lv_obj_set_style_radius(art, 4, 0);
     lv_obj_set_style_clip_corner(art, true, 0);
     lv_obj_set_style_bg_color(art, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(art, th ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     kit_keep(art);
-    lv_obj_t *tl = text(p, st.title[0] ? st.title : "Unknown", NAME_FACE, TC(TEXT_PRIMARY), 124, 26, 150);
+    lv_obj_t *tl = text(p, st.title[0] ? st.title : "Unknown", NAME_FACE, TC(TEXT_PRIMARY), 114, 26, 164);
     lv_obj_set_height(tl, lv_font_get_line_height(NAME_FACE));   /* one line each, cut with "..." */
-    lv_obj_t *al = text(p, st.artist, TF(UI_14), TC(TEXT_SECONDARY), 124, 50, 150);
+    lv_obj_t *al = text(p, st.artist, TF(UI_14), TC(TEXT_SECONDARY), 114, 50, 164);
     lv_obj_set_height(al, lv_font_get_line_height(TF(UI_14)));
     g_hdr_fav = lv_obj_create(p);
     lv_obj_remove_style_all(g_hdr_fav);
@@ -334,17 +340,17 @@ void dunkel_track_menu(void) {
     static const char *const N[5] = { "Add to playlist", "Go to album", "Go to artist", "Lyrics", "Song info" };
     static const char *const G[5] = { LV_SYMBOL_PLUS, "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
     static const char *const A[5] = { "npmenu.addpl", "npmenu.album", "npmenu.artist", "npmenu.lyrics", "npmenu.info" };
-    g_row_right = 266;                                          /* the list between Shuffle (left) and Repeat (right) */
+    g_row_right = 290;                                          /* the list between Shuffle (left) and Repeat (right) */
     for (int k = 0; k < 5; k++) {
-        lv_obj_t *r = row(p, 86 + k * ROW_H, ROW_X + 4, G[k], NULL, N[k], TC(TEXT_PRIMARY), NULL, NULL);
+        lv_obj_t *r = row(p, 86 + k * ROW_H, 82, G[k], NULL, N[k], TC(TEXT_PRIMARY), NULL, NULL);
         ui_on(r, tm_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, A[k], UI_REACHABLE);
     }
     g_row_right = 300;
     for (int k = 0; k < 2; k++) {                               /* play mode, beside the list: shuffle left, repeat right */
         lv_obj_t *b = g_tm_mode[k] = lv_obj_create(p);
         lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, 56, 72);
-        lv_obj_set_pos(b, k ? 270 : 30, 86 + 2 * ROW_H + ROW_H / 2 - 36);
+        lv_obj_set_size(b, 66, 72);
+        lv_obj_set_pos(b, k ? 294 : 0, 180 - TM_TOP - 34);      /* where the glass is widest */
         lv_obj_set_style_radius(b, 12, 0);
         lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
