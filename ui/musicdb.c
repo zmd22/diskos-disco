@@ -2203,18 +2203,18 @@ static int history_started, history_active, history_held;
 static pthread_mutex_t history_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t history_cv = PTHREAD_COND_INITIALIZER;
 /* One PLAY_LOG row. Title / artist / album / album artist come from the library row for the file when it has them (the
- * player's live metadata otherwise); an older SONG without ALBUM_ARTIST is written without it. */
+ * player's live metadata otherwise; the tracks of a CUE sheet share a file, so the row with that title); an older SONG without ALBUM_ARTIST is written without it. */
 static void history_log_row(sqlite3 *d, const history_job_t *job) {
     static const char *SQL[2] = {
         "INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE,ARTIST,ALBUM,AARTIST) VALUES(?1,?2,?3,"
-        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 LIMIT 1),NULLIF(?4,'')),"
-        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 LIMIT 1),?5),"
-        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 LIMIT 1),?6),"
-        "(SELECT NULLIF(ALBUM_ARTIST,'') FROM SONG WHERE PATH=?3 LIMIT 1));",
+        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),NULLIF(?4,'')),"
+        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?5),"
+        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?6),"
+        "(SELECT NULLIF(ALBUM_ARTIST,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1));",
         "INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE,ARTIST,ALBUM) VALUES(?1,?2,?3,"
-        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 LIMIT 1),NULLIF(?4,'')),"
-        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 LIMIT 1),?5),"
-        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 LIMIT 1),?6));" };
+        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),NULLIF(?4,'')),"
+        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?5),"
+        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?6));" };
     for (int attempt = 0; attempt < 40; attempt++) {
         sqlite3_stmt *st = NULL;
         int rc = sqlite3_prepare_v2(d, SQL[0], -1, &st, NULL);

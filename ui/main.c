@@ -2667,6 +2667,12 @@ static void app_run(const char *exec) {
                 failed = 1;
                 break;
             }
+            {   /* the music plays on while the main loop waits here: its songs count too */
+                static playstate_t ps = { -1, 0 };
+                track_state_t st;
+                ipc_get_state(&st);
+                stats_tick(&st, playstate_playing(&ps, st.have_track, st.position_ms, lv_tick_get(), 1600, 0));
+            }
             if (volup_held()) {
                 struct timespec now;
                 clock_gettime(CLOCK_MONOTONIC, &now);
@@ -4760,6 +4766,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "wifi")) wifi_open();   /* deep-link: open Wi-Fi + scan */
     if (argc > 1 && !strcmp(argv[1], "bt"))   bt_open();     /* deep-link: open Bluetooth + scan */
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
+    if (argc > 1 && !strcmp(argv[1], "stats"))  stats_open();  /* deep-link: Listening Stats */
     printf("diskOS up (screen %d)\n", start);
     fflush(stdout);
 

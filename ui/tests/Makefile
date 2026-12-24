@@ -12,6 +12,9 @@ DEFS := -DCFG_PATH='"$(TDIR)/diskos.conf"' -DCFG_DIR='"$(TDIR)"' \
 config_test: ../config.c config_test.c ../config.h
 	$(CC) $(CFLAGS) $(DEFS) -I.. ../config.c config_test.c -o $@
 
+stats_record_test: ../stats.c stats_record_test.c
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -DSTATS_RECORDER_ONLY -DLV_CONF_INCLUDE_SIMPLE -I.. stats_record_test.c -o $@
+
 playstate_test: ../playstate.c playstate_test.c ../playstate.h
 	$(CC) $(CFLAGS) -I.. ../playstate.c playstate_test.c -o $@
 
@@ -33,14 +36,15 @@ review: fileops_test apps_shortcut_test
 	./apps_shortcut_test
 
 .PHONY: run clean
-run: config_test playstate_test battcycle_test battmodel_test
+run: config_test playstate_test stats_record_test battcycle_test battmodel_test
 	./config_test
 	@echo "--- playstate ---"
 	./playstate_test
+	./stats_record_test
 	@echo "--- battcycle ---"
 	./battcycle_test
 	@echo "--- battmodel ---"
 	./battmodel_test
 
 clean:
-	rm -f config_test playstate_test battcycle_test battmodel_test fileops_test apps_shortcut_test
+	rm -f config_test playstate_test stats_record_test battcycle_test battmodel_test fileops_test apps_shortcut_test
