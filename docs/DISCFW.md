@@ -65,6 +65,7 @@ into `dev-discfw` first. The job uses the workflow file on `main`.
 
 1. **`test`:** give the version, the full commit and the SHA-256 of the `ui/mq_ui` you built from that commit and checked. The job builds it
    again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
+   Until the version is released, a later commit can go in under the same number: it replaces the earlier test build.
 2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
    same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
 
