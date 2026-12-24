@@ -15,6 +15,9 @@ config_test: ../config.c config_test.c ../config.h
 playstate_test: ../playstate.c playstate_test.c ../playstate.h
 	$(CC) $(CFLAGS) -I.. ../playstate.c playstate_test.c -o $@
 
+battmodel_test: ../battmodel.c ../battcycle.c battmodel_test.c ../battmodel.h ../battcycle.h
+	$(CC) $(CFLAGS) -I.. ../battmodel.c ../battcycle.c battmodel_test.c -lm -o $@
+
 battcycle_test: ../battcycle.c battcycle_test.c ../battcycle.h
 	$(CC) $(CFLAGS) -I.. ../battcycle.c battcycle_test.c -o $@
 
@@ -30,12 +33,14 @@ review: fileops_test apps_shortcut_test
 	./apps_shortcut_test
 
 .PHONY: run clean
-run: config_test playstate_test battcycle_test
+run: config_test playstate_test battcycle_test battmodel_test
 	./config_test
 	@echo "--- playstate ---"
 	./playstate_test
 	@echo "--- battcycle ---"
 	./battcycle_test
+	@echo "--- battmodel ---"
+	./battmodel_test
 
 clean:
-	rm -f config_test playstate_test battcycle_test fileops_test apps_shortcut_test
+	rm -f config_test playstate_test battcycle_test battmodel_test fileops_test apps_shortcut_test

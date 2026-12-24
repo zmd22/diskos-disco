@@ -8,6 +8,11 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   Browse Files still have every file. System › Library management › Hide Duplicates turns it off.
 - **Browse Files** plays the folder: after the song you tap come the other songs in the same folder, in the order shown. Before, the next song
   came from anywhere on the card.
+- **Battery** goes by the current the battery really delivers, not by how fast the percentage falls. The time left shows at once instead of
+  after 30 minutes, fits what you're doing (music or not), counts down to the 3 % where the Disc switches off, and adjusts to how much your
+  battery still holds. The time until full is worked out the same way.
+- **Battery:** a cable, a full battery and the Charging Limit show right away. "Playing" and "screen on" count seconds, not whole minutes, and
+  music from Music Assistant or a phone counts as playing.
 
 ## 5.0.1
 

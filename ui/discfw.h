@@ -5,6 +5,8 @@
 #ifndef DISCFW_H
 #define DISCFW_H
 
+#include <stdint.h>
+
 #ifdef DISKOS_DISCFW
 #define ON_DISCFW 1
 #else
@@ -45,6 +47,16 @@ typedef struct {
     int on_air;                /* discfw plays through them */
     char title[128], artist[128], status[16];              /* receiving from a phone */
 } discfw_bt_t;
+/* The battery as discfw's hardware service (discd) reads it from the gauge and the charger chips */
+typedef struct {
+    int pct, mv, ma;           /* ma: into the battery, negative while it drains; 0 = not read */
+    int temp;                  /* 0.1 degrees C */
+    int limit;                 /* charging stops here, 100 = no limit (also while it is skipped once) */
+    char state[12];            /* "battery", "charging", "full", "held" (at the limit), "hot", "idle" */
+    int powered;               /* on external power */
+    uint32_t seq;              /* counts the readings */
+    uint32_t ms;               /* when this one was taken (CLOCK_MONOTONIC) */
+} discfw_battery_t;
 enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
 
 /* The columns every list table shares with FiiO's own schema, so a library made by stock Disco keeps working. */
@@ -64,6 +76,7 @@ void discfw_get_state(discfw_state_t *out);
 int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a message for the user */
 void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
 int  discfw_ota(const char *verb);                     /* "check", "install" or "cancel"; a refusal comes back as a toast */
+int  discfw_battery(discfw_battery_t *out);            /* the latest reading; 0 = none in the last minute */
 int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
 void discfw_bt_get(discfw_bt_t *out);
 int  discfw_bt_take_result(void);                      /* how the last request ended: DISCFW_BT_*, 0 = nothing new */
@@ -108,6 +121,10 @@ static inline int discfw_bt_take_result(void) {
     return 0;
 }
 static inline void discfw_log_open(void) {
+}
+static inline int discfw_battery(discfw_battery_t *out) {
+    *out = (discfw_battery_t){ .pct = -1, .limit = 100 };
+    return 0;
 }
 static inline int discfw_take_key(void) {
     return 0;

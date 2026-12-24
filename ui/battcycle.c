@@ -112,3 +112,40 @@ int bc_resume(bcycle_t *c, const bc_reading_t *r, int last_pct, int last_power) 
     c->last_pct = BC_NONE;   /* no rise is measured across the gap */
     return ev | bc_step(c, r);
 }
+int bc_step_known(bcycle_t *c, const bc_reading_t *r, int powered, int done, int resume, int last_pct) {
+    if (r->pct < 0 || r->pct > 100) return BC_EV_NONE;
+    int ev = BC_EV_NONE, pct = r->pct, top = bc_full_level(r->limit);
+    c->last_pct = (uint32_t)pct;
+    if (powered) {
+        if (!c->pwr) {
+            c->low = resume && last_pct >= 0 && last_pct < pct ? (uint32_t)last_pct : (uint32_t)pct;   /* where it began */
+            start(c, r);
+            ev |= BC_EV_START;
+        }
+        c->power_at = r->now;
+        if (pct > (int)c->peak) {
+            c->peak = (uint32_t)pct;
+            c->peak_at = r->now;
+        }
+        /* near the top without the charger's word: only if it really charged, not a cable plugged in for a moment */
+        if (!c->full_seen && ((done && pct >= (r->limit ? 75 : 80)) || pct == 100 || (pct >= top && c->low != BC_NONE && pct >= (int)c->low + 2))) {
+            c->full_seen = 1;
+            ev |= BC_EV_FULL;
+        }
+        return ev;
+    }
+    if (resume && last_pct >= 0 && pct >= last_pct + 5) {      /* it charged while it was off */
+        ev |= pct >= top ? BC_EV_END_FULL : BC_EV_END;
+        c->power_at = r->now;
+        c->pwr = 0;
+        c->full_seen = pct >= top;
+        c->low = (uint32_t)pct;
+        return ev;
+    }
+    if (c->pwr) {
+        ev |= c->full_seen ? BC_EV_END_FULL : BC_EV_END;
+        c->pwr = 0;
+        c->low = (uint32_t)pct;
+    } else if (resume || c->low == BC_NONE || pct < (int)c->low) c->low = (uint32_t)pct;
+    return ev;
+}

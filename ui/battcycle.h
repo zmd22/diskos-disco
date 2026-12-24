@@ -7,7 +7,8 @@
  * So: a charger session starts when charging is reported or the level rises; it is still on power while the level
  * rises or the battery is held at the charger's voltage; it ends when the level falls below the session's peak (only
  * the battery lowers it). A session that reached full - the top of the scale, or a charge that stopped by itself
- * on the charger - restarts the "since full charge" totals at the moment it was unplugged. Pure logic, no LVGL. */
+ * on the charger - restarts the "since full charge" totals at the moment it was unplugged. Pure logic, no LVGL.
+ * discfw reads the charger chip itself, so there nothing is inferred: bc_step_known. */
 #ifndef DISKOS_BATTCYCLE_H
 #define DISKOS_BATTCYCLE_H
 #include <stdint.h>
@@ -26,7 +27,7 @@ typedef struct {
     uint32_t last_pct;   /* the previous reading (BC_NONE = none yet) */
     uint32_t power_at;   /* last time there was evidence of external power (charging, a rise, the charger's voltage) */
     uint32_t rules;      /* BC_RULES the session was found with: another value -> rebuild it from the history */
-    uint32_t pad[2];
+    uint32_t play_s, scr_s;   /* seconds beyond play_min and scr_min (0 in older files) */
 } bcycle_t;
 #define BC_RULES 2       /* 0: none or the 3.4.2-batt1 test build, 2: this */
 
@@ -58,6 +59,9 @@ int  bc_full_level(int limit);                               /* 95, or 79 with C
 int  bc_on_power(const bcycle_t *c, uint32_t now, int limit);
 int  bc_power_evidence(const bcycle_t *c, const bc_reading_t *r);   /* this reading shows external power */
 int  bc_step(bcycle_t *c, const bc_reading_t *r);           /* BC_EV_* bits; the caller saves on any event */
+/* The same with the charger's own word for it: on external power, and done (full, or held at the limit). resume = the
+ * first reading after a start, last_pct = the level recorded before it (-1 unknown). */
+int  bc_step_known(bcycle_t *c, const bc_reading_t *r, int powered, int done, int resume, int last_pct);
 /* The Disc was off or asleep: the first reading after start. A level well above the last recorded one means it
  * charged meanwhile (a session that may already be full). */
 int  bc_resume(bcycle_t *c, const bc_reading_t *r, int last_recorded_pct, int last_recorded_power);

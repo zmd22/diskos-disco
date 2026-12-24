@@ -278,6 +278,13 @@ static void status_poll_cb(lv_timer_t *t) {
         fclose(cf);
     }
     charging = (cur > 0);
+    if (ON_DISCFW) {                       /* there current_now stays 0: the charger chip itself says it, through discfw */
+        discfw_battery_t b;
+        if (discfw_battery(&b)) {
+            batt = b.pct;
+            charging = !strcmp(b.state, "charging");
+        }
+    }
 
     int s = socket(AF_INET, SOCK_DGRAM, 0);
     if (s >= 0) {
@@ -4417,6 +4424,7 @@ static int start_screen(int argc, char **argv) {
         else if (!strcmp(argv[1], "hub")) start = SCR_NPHUB;
         else if (!strcmp(argv[1], "upnext")) start = SCR_UPNEXT;
         else if (!strcmp(argv[1], "datetime")) start = SCR_DATETIME;
+        else if (!strcmp(argv[1], "battery")) start = SCR_USAGE;
     }
     return start;
 }
@@ -4900,7 +4908,13 @@ int main(int argc, char **argv) {
         resume_guard_tick(playing);
         stats_tick(&st, playing);   /* Listening Stats: log songs that really play */
         tagfix_auto_tick(&st, playing);
-        usage_tick(!g_screen_off, playing);
+        int heard = playing || ma_playing();
+        if (ON_DISCFW && !heard && g_source_mode == 2) {   /* Bluetooth receiver: the phone plays */
+            bt_track_t t;
+            (void)bt_peer_song(&t);
+            heard = t.playing;
+        }
+        usage_tick(!g_screen_off, heard);
         g_playing = playing;   /* publish for ui_route_bt/ui_route_analog (raw st.state is unreliable) */
         st.state = playing ? 2 : 1;
         ui_history_tick(&st);
