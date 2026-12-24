@@ -2,7 +2,9 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Next
+## 5.0.3
+
+**The mirror ball shows.** [Release notes](docs/releases/v5.0.3.md)
 
 - **Screensaver GIF:** the built-in mirror ball shows on the Disc. In 5.0.2 the theme's normal screensaver came up instead; GIFs from the SD card
   were not affected.
