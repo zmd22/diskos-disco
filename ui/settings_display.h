@@ -332,7 +332,7 @@ static const char *settings_page_title(const char *page) {
 static const char *settings_page_heading(const char *page) {
     static const char *const SHORT[][2] = {
         {"Screensaver & lock", "Screensaver"}, {"Menus & gestures", "Menus"},
-        {"Lyrics & Immersive", "Lyrics"}, {"Show on screen", "On screen"}, {"Battery & power", "Battery"}};
+        {"Lyrics & Immersive", "Lyrics"}, {"Show on screen", "On screen"}, {"Online services", "Online"}, {"Battery & power", "Battery"}};
     for (size_t i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++) if (!strcmp(page, SHORT[i][0])) return SHORT[i][1];
     return settings_page_title(page);
 }

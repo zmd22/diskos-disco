@@ -303,6 +303,10 @@ static lv_obj_t *find_text(lv_obj_t *o, const char *text) {
     }
     return NULL;
 }
+static const char *page_heading(const char *page) {   /* the short form in the header line (settings_page_heading) */
+    return !strcmp(page, "Screensaver & lock") ? "Screensaver" : !strcmp(page, "Menus & gestures") ? "Menus"
+         : !strcmp(page, "Lyrics & Immersive") ? "Lyrics" : !strcmp(page, "Show on screen") ? "On screen" : !strcmp(page, "Online services") ? "Online" : page;
+}
 static lv_obj_t *find_text_prefix(lv_obj_t *o, const char *text) {
     if (lv_obj_check_type(o, &lv_label_class) && !strncmp(lv_label_get_text(o), text, strlen(text))) return o;
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
@@ -488,7 +492,7 @@ static void review_null(void) {
     nav_wait(30);
     nav_touch((lv_point_t){240, 165}, 90);
     nav_wait(240);
-    assert(screen_current() == SCR_LIBRARY);
+    assert(screen_current() == SCR_QUEUE);   /* the row under Now Playing */
     screen_home();
     null_nav_set_open(0);
     nav_wait(250);
@@ -618,7 +622,7 @@ static void review_nav(void) {
     lv_point_t top = icon;
     top.y = 115;
     nav_touch(top, 70);
-    assert(screen_current() == SCR_HOME); /* arrow tap has no double-tap delay */
+    assert(screen_current() == SCR_QUEUE); /* arrow tap has no double-tap delay; Queue is before Library */
     screen_show(SCR_LIBRARY);
     disco_nav_set_open(1);
     nav_wait(300);
@@ -4516,9 +4520,12 @@ int main(int argc, char **argv) {
         if (getenv("REVIEW_HELP_MENU")) {
             screen_show(SCR_SETTINGS);
             nav_wait(100);
-            lv_obj_t *help = find_text(screen_get_root(SCR_SETTINGS), "Help");
+            assert(!find_text(screen_get_root(SCR_SETTINGS), "Help"));
+            setlist_open("System");
+            nav_wait(100);
+            lv_obj_t *help = find_text(screen_get_root(SCR_SETLIST), "Help");
             assert(help);
-            assert(!find_text(screen_get_root(SCR_SETTINGS), "How to"));
+            assert(!find_text(screen_get_root(SCR_SETLIST), "How to"));
             lv_obj_send_event(lv_obj_get_parent(help), LV_EVENT_CLICKED, NULL);
             nav_wait(100);
             lv_obj_t *root = screen_get_root(SCR_SETLIST), *how = find_text(root, "How to");
@@ -4543,7 +4550,7 @@ int main(int argc, char **argv) {
             nav_wait(100);
             assert(simple_cfg_get_int(th_null() ? "null_hints" : "disco_hints", 0) == 1);
             if (th_null()) assert(cfg_get_int("disco_hints", 0) == 2);
-            puts("PASS: Help below Battery, How to and back path, independent hint preferences");
+            puts("PASS: Help in System, How to and back path, independent hint preferences");
             return 0;
         }
         if (getenv("HELP_KEY")) {
@@ -5178,7 +5185,7 @@ int main(int argc, char **argv) {
                 settings_open_group(pages[i]);
                 nav_wait(30);
                 lv_obj_t *root = screen_get_root(SCR_SETLIST);
-                assert(find_heading(root, pages[i]));
+                assert(find_heading(root, page_heading(pages[i])));
                 lv_obj_t *stack[512];
                 int n = 0;
                 stack[n++] = root;
@@ -5197,7 +5204,7 @@ int main(int argc, char **argv) {
                     }
                 }
                 assert(settings_back_consumed());
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : th_braun() ? "Braun settings" : "Ring settings") : parent[i]));
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : th_braun() ? "Braun settings" : "Ring settings") : page_heading(parent[i])));
             }
             settings_open_group("Colours");
             if (th_null()) {

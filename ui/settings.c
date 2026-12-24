@@ -3073,6 +3073,7 @@ void setlist_refresh(void) {
         /* Read-only/unsupported status belongs beneath its title. Two narrow
          * columns clipped long names at the curved screen edge. */
         if (s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s)) {
+            lv_obj_set_align(lbl, LV_ALIGN_TOP_LEFT);          /* centred above */
             lv_obj_set_pos(lbl, 18, 4);
             lv_obj_set_width(lbl, lv_pct(88));
             lv_obj_set_height(lbl, lv_font_get_line_height(TH_F_LIST));
