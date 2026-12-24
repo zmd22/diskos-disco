@@ -22,6 +22,8 @@ void fbpan_bind_touch(lv_indev_t *indev);
 enum {
     FBPAN_PUSH,        /* the new screen comes in from the right */
     FBPAN_POP,         /* the old one leaves to the right */
+    FBPAN_PUSH_LEFT,   /* the same two on the other side: the new screen comes in from the left */
+    FBPAN_POP_LEFT,    /* ... and the old one leaves to the left */
     FBPAN_DISC_UP,     /* Squash's launcher: a disc as wide as two screens rises until its top is at `edge`; the rest ends at `dim` */
     FBPAN_DISC_DOWN,   /* ... and sinks again */
     FBPAN_SHEET_UP     /* a sheet rises from the bottom to `edge`; what is above it ends at brightness `dim` (of 256) */
@@ -32,6 +34,13 @@ void fbpan_glide_enable(int on);                           /* allocates / frees 
 int  fbpan_glide(int kind, int edge, int dim, int ms);     /* PUSH and POP darken the screen beneath a little; dim -1: not */
 /* A round button (centre x, y; radius r) that stays where it is while a disc moves behind it. */
 void fbpan_glide_keep(int x, int y, int r);
+/* A round-ended control that lies on top of every screen (Disco's navigation circle) and stays put while the screens move
+ * under it. fbpan_top_box: where it can be, once; keeps a copy of what is beneath it there. fbpan_top_beneath: from its
+ * LV_EVENT_DRAW_MAIN_BEGIN, with everything beneath already drawn into the layer. fbpan_top_shown: whether the screen
+ * that is now being shown has it. */
+void fbpan_top_box(int x1, int y1, int x2, int y2);
+void fbpan_top_beneath(lv_layer_t *layer, const lv_area_t *control);
+void fbpan_top_shown(int on);
 
 /* 1 while a finger is down or something scrolls: touch, animations and drawing run every 16 ms instead of every 33.
  * Flicks go as far as before (lv_indev_set_fine_steps). */
