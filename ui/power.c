@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* Power settings and the SD-safe shutdown (see power.h for the stock facts this is built on). */
 #include "stats.h"
+#include "eqstore.h"
 #include "musicdb.h"
 #include "command_spawn.h"
 #include "power.h"
@@ -425,6 +426,7 @@ int power_shutdown_request(void) {
      * to the panel before saving usage or stopping card work. */
     ui_shutdown_screen();
     stats_flush();   /* the song playing now still counts */
+    eqstore_flush();
     usage_save();
     int result = power_shutdown_begin(&o);
     if (result != 0) ui_shutdown_hide();

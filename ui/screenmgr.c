@@ -9,6 +9,8 @@
 #include "null_theme.h"
 #include "lvgl/src/indev/lv_indev_private.h"   /* long_pr_sent: was the press that sent this click a long press? */
 #include "screens.h"
+#include "discfw.h"
+#include "eqcurve.h"
 #include "npshade.h"
 #include "quicksettings.h"
 #include "ma.h"
@@ -202,6 +204,9 @@ static void transition_core(int from, int to, int dir)
     else if (to == SCR_QSCONFIG) qsconfig_refresh();        /* tile picker, rebuilt per entry */
     else if (to == SCR_QUICK) quicksettings_build();        /* drawer rebuilt from config on every open */
     else if (to == SCR_EQ) eqpreset_refresh();
+#ifdef DISKOS_DISCFW
+    else if (to == SCR_EQ_BAND || to == SCR_EQ_LIST) eqcurve_refresh(to);
+#endif
     else if (to == SCR_EQ_EDITOR) eqcustom_refresh();              /* re-resolve edited USER slot */
     else if (to == SCR_ALBUMWALL) albumwall_refresh();      /* cover-flow album browser */
     else if (to == SCR_USAGE) usage_refresh();              /* battery & usage dial */
@@ -488,6 +493,9 @@ static const later_t LATER[] = {          /* what is reached first comes first *
     { SCR_FOLDER, folderbrowser_create, 0 },
     { SCR_EQ, eqpreset_create, 0 },
     { SCR_EQ_EDITOR, eqcustom_create, 0 },
+#ifdef DISKOS_DISCFW
+    { SCR_EQ_BAND, eqband_create, 0 }, { SCR_EQ_LIST, eqlist_create, 0 },
+#endif
     { SCR_WEATHER, weather_app_create, 0 },
     { SCR_BOOKS, books_create, 1 }, { SCR_CHAPTERS, chapters_create, 0 },
     { SCR_USAGE, usage_create, 0 },
@@ -607,6 +615,10 @@ void screens_init(void)
     s_roots[SCR_SPHERE]    = screen_make_root(parent);
     s_roots[SCR_SHELF] = screen_make_root(parent);
     s_roots[SCR_RUNNER] = screen_make_root(parent);
+    if (ON_DISCFW) {
+        s_roots[SCR_EQ_BAND] = screen_make_root(parent);
+        s_roots[SCR_EQ_LIST] = screen_make_root(parent);
+    }
     s_roots[SCR_UPNEXT] = screen_make_root(parent);
     s_roots[SCR_DATETIME] = screen_make_root(parent);
 

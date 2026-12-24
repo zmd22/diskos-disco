@@ -15,6 +15,7 @@
 #include "ipc.h"
 #ifdef DISKOS_DISCFW
 #include "discfw.h"
+#include "eqstore.h"
 #include "ma.h"
 #include "musicdb.h"
 #include "jsmn.h"         /* the parser itself: musicdb.c only has the header part (as ipc.c on stock) */
@@ -997,21 +998,17 @@ static void do_volume(int v) {
     pthread_mutex_unlock(&g_mu);
     discfw_send("vol %d", pct);
 }
-/* The equalizer: discfw does the filtering. Disco's curve becomes one discfw preset, "Disco", used on every output. */
-static void do_eq(int preset) {
+/* The equalizer: discfw does the filtering. The chosen preset becomes one discfw preset, "Disco", used on every output.
+ * live: only its values changed (a finger on the equalizer), the outputs have it already. */
+static void do_eq(int preset, int live) {
     static const char *const OUT[] = { "jack35", "jack44", "spdif", "bt", "usb" };
-    double master = 0, q[10];
-    int gain[10], hz[10], editable, on = 0, n;
-    char text[1400];
-    if (preset > 0 && mdb_get_peq_readonly(preset, &master, gain, hz, &editable, q) == 1) {
-        /* no preamp of its own: discfw then lowers the level by what the curve adds, so nothing clips */
-        n = master != 0 ? snprintf(text, sizeof text, "Preamp:%%20%.1f%%20dB%%0A", master) : 0;
-        for (int b = 0; b < 10; b++)
-            n += snprintf(text + n, sizeof text - (size_t)n, "Filter%%20%d:%%20ON%%20PK%%20Fc%%20%d%%20Hz%%20Gain%%20%.1f%%20dB%%20Q%%20%.2f%%0A",
-                          b + 1, hz[b], gain[b] / 10.0, q[b]);
-        on = discfw_send("eq put name=Disco text=%s", text) == 0;
+    char text[1700];
+    if (preset > 0) {
+        /* while the presets can't be read, discfw keeps what it had */
+        if (eqstore_load() != 0 || eqstore_text(preset, text, sizeof text) < 0) return;
+        if (discfw_send("eq put name=Disco text=%s", text) != 0 || live) return;
     }
-    for (unsigned i = 0; i < sizeof OUT / sizeof *OUT; i++) discfw_send("set eq.%s %s", OUT[i], on ? "my:Disco" : "");
+    for (unsigned i = 0; i < sizeof OUT / sizeof *OUT; i++) discfw_send("set eq.%s %s", OUT[i], preset > 0 ? "my:Disco" : "");
 }
 static void run_frame(const char *f) {
     char tag[5] = "";
@@ -1047,7 +1044,7 @@ static void run_frame(const char *f) {
         static const char *const FILTER[] = { "fast_ll", "slow_ll", "slow_pc", "fast_pc", "nos", "wideband" };
         if (v >= 0 && v < 6) discfw_send("set audio.filter %s", FILTER[v]);
     }
-    else if (!strcmp(tag, "0689")) do_eq(v);
+    else if (!strcmp(tag, "0689")) do_eq(v & 0xFF, v >> 8);
     else if (!strcmp(tag, "0718")) discfw_send("set play.replaygain %s", v == 1 ? "track" : v == 2 ? "album" : "off");
     else if (!strcmp(tag, "0684")) discfw_send("set play.resume %s", v == 1 ? "position" : v == 2 ? "song" : "off");
     else if (!strcmp(tag, "0648")) sysconfig_put("ARTIST_CLASS_TYPE", v == 1);

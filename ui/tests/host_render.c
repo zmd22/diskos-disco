@@ -3449,6 +3449,17 @@ int main(int argc, char **argv) {
                 null_clockinfo_apply();
             }
         }
+        if (getenv("CFG_STR")) {
+            char buf[256];
+            snprintf(buf, sizeof buf, "%s", getenv("CFG_STR"));
+            for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
+                char *eq = strchr(tok, '=');
+                if (eq) {
+                    *eq = 0;
+                    simple_cfg_set_str(tok, eq + 1);
+                }
+            }
+        }
         if (getenv("TRACKNO")) cfg_set_int_deferred("disco_trackno", 1);
         screen_set_anim(0);
         screens_init();
@@ -6471,6 +6482,29 @@ int main(int argc, char **argv) {
         }
         if (getenv("DISCO_EQ")) cfg_set_int_deferred("disco_eq", atoi(getenv("DISCO_EQ")));
         if (getenv("DISCO_VOL")) cfg_set_int_deferred("disco_vol", atoi(getenv("DISCO_VOL")));
+        if (getenv("TAPS")) {                                 /* tap these actions one after another: "eq.edit eq.band" */
+            char taps[200], *save = NULL;
+            snprintf(taps, sizeof taps, "%s", getenv("TAPS"));
+            for (int i = 0; i < 60; i++) {
+                lv_tick_inc(10);
+                lv_timer_handler();
+                usleep(2000);
+            }
+            for (char *t = strtok_r(taps, " ", &save); t; t = strtok_r(NULL, " ", &save)) {
+                char *nth = strchr(t, '#');                    /* "eq.pad.key#5": the sixth widget with that name */
+                if (nth) *nth++ = 0;
+                lv_obj_t *o = ui_action_find(t);
+                assert(o);
+                if (nth) o = lv_obj_get_child(lv_obj_get_parent(o), atoi(nth));
+                lv_obj_send_event(o, LV_EVENT_SHORT_CLICKED, NULL);
+                lv_obj_send_event(o, LV_EVENT_CLICKED, NULL);
+                for (int i = 0; i < 80; i++) {
+                    lv_tick_inc(10);
+                    lv_timer_handler();
+                }
+            }
+            scr = screen_current();
+        }
         if (getenv("EQSEL")) {
             void eqcustom_test_select(int);
             eqcustom_test_select(atoi(getenv("EQSEL")));

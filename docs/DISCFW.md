@@ -78,6 +78,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 | Player: Disco's player commands, translated to MPD | `ui/ipc_mpd.c` |
 | Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
 | Queue: kept in `ui/queue.c`, lined up behind the current song in MPD | `ui/ipc_mpd.c`, `ipc_queue_set` |
+| Equalizer: presets in `/usr/data/diskos_eq.txt`, sent to discfw as one preset named Disco; its screens | `ui/eqstore.c`; `ui/eqcurve.c` |
 | Startup: animation; which screens are built later | `ui/splash.c`; `ui/screenmgr.c`, `LATER[]` |
 | Startup before Disco: the card is mounted next to the services, Disco is read into memory early | `rcS` in `discfw/rootfs.patch`; `discfw/overlay/etc/init.d/S15disco` |
 | Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
@@ -96,6 +97,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 ## Tests
 
 - `ui/tests/ipc_mpd_test.py`: the player link and the queue against a real MPD 0.24.
+- `ui/tests/eqstore_test.py`: the equalizer's presets; with `DISCFW_SRC=<discfw>/src` also that discfw sounds as the graph shows.
 - `ui/tests/folder_order_test.py`: a folder plays in the order Browse Files shows.
 - `ui/tests/discfw_bt_test.py`: the Bluetooth switch, pairing, codecs and reconnecting, against a stand-in for `discsys`.
 - `ui/tests/sendspin_connect_test.py`: finding the server, reconnecting and pairing, on a virtual network.
@@ -110,4 +112,4 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 - The Disc's flash rarely reads back wrong, which crashes the interface although the installed files are fine. discfw then reads the
   data again within 10 seconds, and Disco does so after its first crash.
 - Time Zone "Automatic" does nothing. Choose the zone yourself.
-- The equalizer presets are Disco's own approximations of FiiO's.
+- The equalizer's ten built-in presets are Disco's own approximations of FiiO's.

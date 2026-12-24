@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as t:
     flags = ['-g', '-O1', '-std=gnu11', '-D_GNU_SOURCE', '-DDISKOS_DISCFW', f'-DDISCFW_DATA="{t}"',
              '-I' + UI, '-I' + UI + '/lvgl', '-DLV_CONF_INCLUDE_SIMPLE', '-Wall', '-Wno-format-truncation']
     subprocess.run(['cc', '-O1', '-w', '-DSQLITE_OMIT_LOAD_EXTENSION', '-c', UI + '/sqlite3.c', '-o', t + '/sqlite3.o'], check=True)
-    subprocess.run(['cc', *flags, '-fsanitize=address,undefined', UI + '/tests/ipc_mpd_test.c', UI + '/ipc_mpd.c', UI + '/discfw.c',
+    subprocess.run(['cc', *flags, '-fsanitize=address,undefined', UI + '/tests/ipc_mpd_test.c', UI + '/ipc_mpd.c', UI + '/discfw.c', UI + '/eqstore.c', f'-DEQ_FILE="{t}/eq.txt"',
                     t + '/sqlite3.o', '-o', exe, '-lpthread', '-lm'], check=True)
     env = dict(os.environ, DISCO_MPD_SOCK=t + '/mpd.sock', DISC_RUN_DIR=t)
     subprocess.run([exe, 'create'], env=env, check=True)

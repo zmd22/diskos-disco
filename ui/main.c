@@ -53,6 +53,8 @@
 #include "scanner.h"
 #include "playstate.h"
 #include "stats.h"
+#include "eqstore.h"
+#include "eqcurve.h"
 #include "menu_apps.h"
 #include "applist.h"
 #include "sdio.h"
@@ -966,6 +968,7 @@ static int discfw_source_mode(int mode) {
     }
     if (mode == g_source_mode) return 0;
     stats_flush();
+    eqstore_flush();
     usage_save();
     if (discfw_send("mode %s", NAME[mode]) != 0) {
         ui_toast("Couldn't switch mode");
@@ -4635,6 +4638,7 @@ static void discfw_tick(void) {
     if (d.shutting_down && !down) {
         down = 1;
         stats_flush();
+        eqstore_flush();
         usage_save();
         ui_shutdown_screen();
     }
@@ -4681,6 +4685,9 @@ int main(int argc, char **argv) {
     else {
         discfw_tz_load();
         discfw_databases();
+#ifdef DISKOS_DISCFW
+        eqcurve_init();
+#endif
     }
     if (!ui_instance_acquire()) {
         static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
@@ -5126,7 +5133,7 @@ int main(int argc, char **argv) {
                     fsart_touch = ui_np_fsart_active() && screen_current() == SCR_NOWPLAYING;   /* latch: overlay owns this whole gesture
                                                          * (only on its own screen: Search, Queue or QS opened from it sit on top) */
                     sleep_touch = ui_volume_overlay_visible() || ui_np_overlay_active() || azjump_owns_point(p.x, p.y)   /* latch: the sleep popover owns this whole gesture, */
-                               || (screen_current() == SCR_EQ_EDITOR && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
+                               || ((screen_current() == SCR_EQ_EDITOR || screen_current() == SCR_EQ_BAND) && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
                                || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's marker */
                     seek_touch = dhome_owns_point(p.x, p.y) || simple_owns_point(p.x, p.y);
                     if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
@@ -5506,6 +5513,7 @@ int main(int argc, char **argv) {
                 else if (!pk_saved && lv_tick_elaps(pk_since) >= (uint32_t)(hold > 2500 ? hold - 2500 : hold / 2)) {
                     pk_saved = 1;
                     stats_flush();
+                    eqstore_flush();
                     usage_save();
                     char *sync_argv[] = { "sync", NULL };
                     pid_t sp = 0;
