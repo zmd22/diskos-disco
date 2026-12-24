@@ -1,6 +1,6 @@
 diff -ru a/etc/init.d/S20sdcard b/etc/init.d/S20sdcard
---- a/etc/init.d/S20sdcard	2026-12-23 01:12:22.388710849 +0000
-+++ b/etc/init.d/S20sdcard	2026-12-23 01:12:22.421585257 +0000
+--- a/etc/init.d/S20sdcard
++++ b/etc/init.d/S20sdcard
 @@ -1,11 +1,12 @@
  #!/bin/sh
  M=/media/sd
@@ -16,10 +16,51 @@ diff -ru a/etc/init.d/S20sdcard b/etc/init.d/S20sdcard
  	done
  	sleep 0.1
  done
+diff -ru a/etc/init.d/rcS b/etc/init.d/rcS
+--- a/etc/init.d/rcS
++++ b/etc/init.d/rcS
+@@ -1,10 +1,12 @@
+ #!/bin/sh
++# Disco: the memory card is mounted while the services start, and init goes on once both are done.
+ # Buildroot's rcS plus the boot progress bar (S01splash) and per-script times (uptime) in /run/boot.log.
+ splash() { [ -p /run/splash.fifo ] && echo "$1" 1<>/run/splash.fifo; }
+ 
+ n=0
+ for i in /etc/init.d/S??*; do n=$((n + 1)); done
+ k=0
++card=
+ for i in /etc/init.d/S??*; do
+ 	k=$((k + 1))
+ 	[ ! -f "$i" ] && continue
+@@ -17,6 +19,16 @@
+ 			. "$i"
+ 		)
+ 		;;
++	*/S20sdcard)
++		(
++			"$i" start
++			read t1 _ < /proc/uptime
++			echo "S20sdcard $t0 $t1" >> /run/boot.log
++		) &
++		card=$!
++		splash $((k * 100 / n))
++		continue
++		;;
+ 	*)
+ 		"$i" start
+ 		;;
+@@ -25,4 +37,7 @@
+ 	echo "${i##*/} $t0 $t1" >> /run/boot.log
+ 	splash $((k * 100 / n))
+ done
++[ -n "$card" ] && wait "$card"                  # MPD needs the card
++read t1 _ < /proc/uptime
++echo "rcS-end $t1 $t1" >> /run/boot.log
+ splash exit
 diff -ru a/usr/libexec/discfw/ota b/usr/libexec/discfw/ota
---- a/usr/libexec/discfw/ota	2026-12-23 01:12:22.369212152 +0000
-+++ b/usr/libexec/discfw/ota	2026-12-23 01:12:22.421271138 +0000
-@@ -65,8 +65,8 @@
+--- a/usr/libexec/discfw/ota
++++ b/usr/libexec/discfw/ota
+@@ -65,7 +65,7 @@
  
  channel_path() {
  	case $1 in
@@ -28,7 +69,6 @@ diff -ru a/usr/libexec/discfw/ota b/usr/libexec/discfw/ota
  	*) echo latest/download ;;
  	esac
  }
- 
 @@ -229,7 +229,9 @@
  
  crashes() { { dmesg; logread; } 2> /dev/null | grep -e 'sending SIG' -e 'SQUASHFS error' -e 'Scheduling for restart' -e 'respawn: ' | grep -vc usb-getty; }
@@ -41,8 +81,8 @@ diff -ru a/usr/libexec/discfw/ota b/usr/libexec/discfw/ota
  healthy() {
  	until grep -q 'discui first-frame' $R/boot.log 2> /dev/null; do
 diff -ru a/usr/libexec/discfw/sdcard b/usr/libexec/discfw/sdcard
---- a/usr/libexec/discfw/sdcard	2026-12-23 01:12:22.378868335 +0000
-+++ b/usr/libexec/discfw/sdcard	2026-12-23 01:12:22.421494332 +0000
+--- a/usr/libexec/discfw/sdcard
++++ b/usr/libexec/discfw/sdcard
 @@ -1,17 +1,19 @@
  #!/bin/sh
 -# mdev hook for the SD card: mount read-only on insert; on removal pause playback and drop the mount. In USB storage
@@ -66,8 +106,8 @@ diff -ru a/usr/libexec/discfw/sdcard b/usr/libexec/discfw/sdcard
  	;;
  esac
 diff -ru a/usr/share/discfw/ota.conf b/usr/share/discfw/ota.conf
---- a/usr/share/discfw/ota.conf	2026-12-23 01:12:22.398500959 +0000
-+++ b/usr/share/discfw/ota.conf	2026-12-23 01:12:22.421396906 +0000
+--- a/usr/share/discfw/ota.conf
++++ b/usr/share/discfw/ota.conf
 @@ -1,2 +1,2 @@
 -url=https://github.com/olegantonyan/discfw/releases
 -raw=https://raw.githubusercontent.com/olegantonyan/discfw

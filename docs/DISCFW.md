@@ -79,6 +79,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 | Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
 | Queue: kept in `ui/queue.c`, lined up behind the current song in MPD | `ui/ipc_mpd.c`, `ipc_queue_set` |
 | Startup: animation; which screens are built later | `ui/splash.c`; `ui/screenmgr.c`, `LATER[]` |
+| Startup before Disco: the card is mounted next to the services, Disco is read into memory early | `rcS` in `discfw/rootfs.patch`; `discfw/overlay/etc/init.d/S15disco` |
 | Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
 | Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
 | Finding Music Assistant (mDNS both ways, port search) | `ui/ss_net.h` |

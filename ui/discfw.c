@@ -336,10 +336,12 @@ static int link_open(const char *name) {
 static void *link_thread(void *arg) {
     (void)arg;
     char buf[8192];
+    int tries = 0;
     for (;;) {
         int fd = link_open("discsys.sock");
         if (fd < 0) {
-            sleep(1);
+            if (tries < 100) tries++;                      /* at startup it comes up at the same time as Disco */
+            usleep(tries < 100 ? 100000 : 1000000);
             continue;
         }
         pthread_mutex_lock(&g_mu);
@@ -493,42 +495,62 @@ static void presets_seed(sqlite3 *c) {
         sqlite3_free(sql);
     }
 }
-/* On stock, FiiO's player creates these on first boot; here nobody else does. */
+static int db_answer(sqlite3 *c, const char *sql) {        /* a query with one number as its answer; -1 = failed */
+    sqlite3_stmt *st;
+    int n = -1;
+    if (sqlite3_prepare_v2(c, sql, -1, &st, NULL) != SQLITE_OK) return -1;
+    if (sqlite3_step(st) == SQLITE_ROW) n = sqlite3_column_int(st, 0);
+    sqlite3_finalize(st);
+    return n;
+}
+static void song_tables(sqlite3 *c) {
+    db_run(c, "CREATE TABLE IF NOT EXISTS SONG (ID INTEGER PRIMARY KEY AUTOINCREMENT, " DISCFW_SONG_COLS ", ACCENT INTEGER DEFAULT 0);"
+            "CREATE TABLE IF NOT EXISTS MY_LOVE (ID INTEGER PRIMARY KEY AUTOINCREMENT, " DISCFW_SONG_COLS ", UNIQUE(PATH,TRACK));"
+            "CREATE TABLE IF NOT EXISTS CUSTOM_PLAYLIST_INDEX (LIST_ID INTEGER PRIMARY KEY, LIST_NAME TEXT, M3U_PATH TEXT);"
+            /* the unique key starts with PATH so that a playlist read by PLAYLIST_ID comes back in the order added */
+            "CREATE TABLE IF NOT EXISTS CUSTOM_PLAYLIST (ID INTEGER PRIMARY KEY AUTOINCREMENT, PLAYLIST_ID INTEGER, " DISCFW_SONG_COLS
+            ", UNIQUE(PATH,TRACK,PLAYLIST_ID));"
+            "CREATE INDEX IF NOT EXISTS DISCO_PLAYLIST_ID ON CUSTOM_PLAYLIST(PLAYLIST_ID);"
+            "CREATE TABLE IF NOT EXISTS PLAYLIST_INFO (ID INTEGER PRIMARY KEY AUTOINCREMENT, NAME TEXT, ADD_TIME INT8);"
+            "CREATE TABLE IF NOT EXISTS PEQ (ID INTEGER PRIMARY KEY AUTOINCREMENT, STYLE_NAME TEXT, MASTER_GAIN REAL, PARAMS_JSON TEXT, STYLE_PRESET INT);"
+            "CREATE TABLE IF NOT EXISTS LIST_SONG_0 (ID INTEGER PRIMARY KEY, " DISCFW_SONG_COLS ");"
+            "CREATE TABLE IF NOT EXISTS LIST_SONG_3 (ID INTEGER PRIMARY KEY, POS_ID INT);");
+    presets_seed(c);
+}
+static void sysconfig_table(sqlite3 *c) {
+    db_run(c, "CREATE TABLE IF NOT EXISTS SYSCONFIG (ID INTEGER PRIMARY KEY, WORK_MODE INT DEFAULT 0, PLAY_MODE INT DEFAULT 0,"
+                    "ARTIST_CLASS_TYPE INT DEFAULT 0, FOLDER_JUMP INT DEFAULT 0, LANGUAGE INT DEFAULT 0, AUTO_TIME INT DEFAULT 1,"
+                    "POWER_SAVE INT DEFAULT 0, CHARGE_PROTECT INT DEFAULT 0,"
+                    "SCREEN_ROT INT DEFAULT 0, KEY_SINGLE_CLICK_SLE INT DEFAULT 1, KEY_DOUBLE_CLICK_SLE INT DEFAULT 1, KEY_LONG_PRESS_SLE INT DEFAULT 1);"
+                    "INSERT OR IGNORE INTO SYSCONFIG (ID) VALUES (1);");
+    static const char *const NEWER[] = { "SCREEN_ROT INT DEFAULT 0", "KEY_SINGLE_CLICK_SLE INT DEFAULT 1", "KEY_DOUBLE_CLICK_SLE INT DEFAULT 1",
+                                         "KEY_LONG_PRESS_SLE INT DEFAULT 1" };
+    for (int i = 0; i < 4; i++) {                      /* a table from FiiO's older firmware; fails where they exist */
+        char sql[96];
+        snprintf(sql, sizeof sql, "ALTER TABLE SYSCONFIG ADD COLUMN %s;", NEWER[i]);
+        sqlite3_exec(c, sql, NULL, NULL, NULL);
+    }
+}
+/* On stock, FiiO's player creates these on first boot; here nobody else does. Every later start only checks, with one
+ * query for each file, that all of it is there. */
 void discfw_databases(void) {
     mkdir(DISCFW_DATA "/fiio", 0755);
     mkdir(DISCFW_DATA "/fiio/db", 0755);
     sqlite3 *c = NULL;
     if (sqlite3_open(SONG_DB, &c) == SQLITE_OK) {
         sqlite3_busy_timeout(c, 8000);
-        db_run(c, "CREATE TABLE IF NOT EXISTS SONG (ID INTEGER PRIMARY KEY AUTOINCREMENT, " DISCFW_SONG_COLS ", ACCENT INTEGER DEFAULT 0);"
-                "CREATE TABLE IF NOT EXISTS MY_LOVE (ID INTEGER PRIMARY KEY AUTOINCREMENT, " DISCFW_SONG_COLS ", UNIQUE(PATH,TRACK));"
-                "CREATE TABLE IF NOT EXISTS CUSTOM_PLAYLIST_INDEX (LIST_ID INTEGER PRIMARY KEY, LIST_NAME TEXT, M3U_PATH TEXT);"
-                /* the unique key starts with PATH so that a playlist read by PLAYLIST_ID comes back in the order added */
-                "CREATE TABLE IF NOT EXISTS CUSTOM_PLAYLIST (ID INTEGER PRIMARY KEY AUTOINCREMENT, PLAYLIST_ID INTEGER, " DISCFW_SONG_COLS
-                ", UNIQUE(PATH,TRACK,PLAYLIST_ID));"
-                "CREATE INDEX IF NOT EXISTS DISCO_PLAYLIST_ID ON CUSTOM_PLAYLIST(PLAYLIST_ID);"
-                "CREATE TABLE IF NOT EXISTS PLAYLIST_INFO (ID INTEGER PRIMARY KEY AUTOINCREMENT, NAME TEXT, ADD_TIME INT8);"
-                "CREATE TABLE IF NOT EXISTS PEQ (ID INTEGER PRIMARY KEY AUTOINCREMENT, STYLE_NAME TEXT, MASTER_GAIN REAL, PARAMS_JSON TEXT, STYLE_PRESET INT);"
-                "CREATE TABLE IF NOT EXISTS LIST_SONG_0 (ID INTEGER PRIMARY KEY, " DISCFW_SONG_COLS ");"
-                "CREATE TABLE IF NOT EXISTS LIST_SONG_3 (ID INTEGER PRIMARY KEY, POS_ID INT);");
-        presets_seed(c);
+        if (db_answer(c, "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE name IN ('SONG','MY_LOVE','CUSTOM_PLAYLIST_INDEX','CUSTOM_PLAYLIST',"
+                         "'DISCO_PLAYLIST_ID','PLAYLIST_INFO','PEQ','LIST_SONG_0','LIST_SONG_3'))=9 AND "
+                         "(SELECT COUNT(DISTINCT STYLE_PRESET) FROM PEQ WHERE STYLE_PRESET BETWEEN 1 AND 10)=10;") != 1)
+            song_tables(c);
     }
     sqlite3_close(c);
     c = NULL;
     if (sqlite3_open(SYSCONFIG_DB, &c) == SQLITE_OK) {
         sqlite3_busy_timeout(c, 3000);
-        db_run(c, "CREATE TABLE IF NOT EXISTS SYSCONFIG (ID INTEGER PRIMARY KEY, WORK_MODE INT DEFAULT 0, PLAY_MODE INT DEFAULT 0,"
-                        "ARTIST_CLASS_TYPE INT DEFAULT 0, FOLDER_JUMP INT DEFAULT 0, LANGUAGE INT DEFAULT 0, AUTO_TIME INT DEFAULT 1,"
-                        "POWER_SAVE INT DEFAULT 0, CHARGE_PROTECT INT DEFAULT 0,"
-                        "SCREEN_ROT INT DEFAULT 0, KEY_SINGLE_CLICK_SLE INT DEFAULT 1, KEY_DOUBLE_CLICK_SLE INT DEFAULT 1, KEY_LONG_PRESS_SLE INT DEFAULT 1);"
-                        "INSERT OR IGNORE INTO SYSCONFIG (ID) VALUES (1);");
-        static const char *const NEWER[] = { "SCREEN_ROT INT DEFAULT 0", "KEY_SINGLE_CLICK_SLE INT DEFAULT 1", "KEY_DOUBLE_CLICK_SLE INT DEFAULT 1",
-                                             "KEY_LONG_PRESS_SLE INT DEFAULT 1" };
-        for (int i = 0; i < 4; i++) {                      /* a table from FiiO's older firmware; fails where they exist */
-            char sql[96];
-            snprintf(sql, sizeof sql, "ALTER TABLE SYSCONFIG ADD COLUMN %s;", NEWER[i]);
-            sqlite3_exec(c, sql, NULL, NULL, NULL);
-        }
+        /* fails when a column is missing, and counts 0 without the row */
+        if (db_answer(c, "SELECT COUNT(*) FROM (SELECT SCREEN_ROT,KEY_SINGLE_CLICK_SLE,KEY_DOUBLE_CLICK_SLE,KEY_LONG_PRESS_SLE FROM SYSCONFIG WHERE ID=1);") != 1)
+            sysconfig_table(c);
     }
     sqlite3_close(c);
 }
