@@ -2,7 +2,7 @@
 
 Modern, efficient design. Your music first, everything else one swipe away.
 
-![Dunkel Now Playing](../site/screens/dunkel-music.webp)
+![Dunkel Now Playing](../site/screens/dunkel5-music.webp)
 
 Dunkel is the default theme. If you had another one before an update, it stays; pick Dunkel
 in **Settings › Display › Theme**.
@@ -23,7 +23,7 @@ Dunkel has no separate Home screen. Music is where you start, and every other sc
 |---|---|
 | Open the menu | **Swipe up** from the lower half. A small tab at the bottom edge marks the spot. |
 | See what plays next | **Swipe in from the right edge.** Three faint lines mark it. |
-| Search | Tap the **magnifier** beside the title. |
+| Search | Swipe up for the menu, then **Search**. |
 | Open the track menu | Tap the **song title**. |
 | Skip | **Swipe the cover** left (previous) or right (next). |
 | Play or pause | **Double-tap the cover**, or use the play button. A short icon confirms it. |
@@ -31,17 +31,17 @@ Dunkel has no separate Home screen. Music is where you start, and every other sc
 | Quick Settings | **Pull down** from the top, as in every theme. |
 
 The progress shows as a **Linear** bar under the title or an **Arc** around the edge
-(**Settings › Display › Music screen › Progress**). With the Arc, the times sit at its two ends and the buttons
+(**Settings › Display › Dunkel settings › Music screen › Progress shape**). With the Arc, the times sit at its two ends and the buttons
 move up into the space between.
 
-![Dunkel with the Arc and the clock](../site/screens/dunkel-clock.webp)
+![Dunkel with the Arc and the clock](../site/screens/dunkel5-clock.webp)
 
 ## Menus slide up from the bottom
 
 Menus open as sheets from the bottom of the screen. Swipe one down, or tap above it, to close it.
 
-- **The main menu** (swipe up) is a scrolling list with big rows: Now Playing, Library, Queue, Search, Equalizer, Apps and
-  the rest, with the time, battery and weather on top.
+- **The main menu** (swipe up) is a scrolling list with big rows: Now Playing, Queue, Library, Search, Shuffle Songs, Equalizer and
+  the rest, with Apps and Settings at the end. The time, battery and weather are on top.
 - **Next up** (swipe in from the right) shows what plays next, with In order, Shuffle and Repeat.
 - **The track menu** (tap the title) has the song and a heart for Favourite at the top, then Add to playlist, Go to
   album, Go to artist, Lyrics and Song info. **Shuffle** and **Repeat** sit either side of the list.
@@ -52,17 +52,17 @@ Menus open as sheets from the bottom of the screen. Swipe one down, or tap above
 
 The album icon is a record and the artist icon a microphone, the same in every menu.
 
-![Dunkel menu](../site/screens/dunkel-menu.webp) ![Dunkel track menu](../site/screens/dunkel-track.webp)
+![Dunkel menu](../site/screens/dunkel5-menu.webp) ![Dunkel track menu](../site/screens/dunkel-track.webp)
 
 ## Lists, search and settings
 
 - **Lists** (library, settings, Working mode) use one column of large rows; **List motion** works as in the other
   themes. While a list moves, a slim pill
   by the right edge shows where you are, then fades.
-- **Search** has a black keyboard and field on the dark page, with large keys.
+- **Search** has a black keyboard and field on the dark page, with large keys. It finds names whatever the accents and punctuation.
 - **Hints** the first time you use something appear as small dark tooltips.
 
-![Dunkel library](../site/screens/dunkel-library.webp) ![Dunkel search](../site/screens/dunkel-search.webp)
+![Dunkel library](../site/screens/dunkel-library.webp) ![Dunkel search](../site/screens/dunkel5-search.webp) ![Dunkel settings](../site/screens/dunkel5-settings.webp)
 
 ## What's different from the other themes
 

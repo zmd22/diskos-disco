@@ -53,6 +53,8 @@
 #include "scanner.h"
 #include "playstate.h"
 #include "stats.h"
+#include "eqstore.h"
+#include "eqcurve.h"
 #include "menu_apps.h"
 #include "applist.h"
 #include "sdio.h"
@@ -966,6 +968,7 @@ static int discfw_source_mode(int mode) {
     }
     if (mode == g_source_mode) return 0;
     stats_flush();
+    eqstore_flush();
     usage_save();
     if (discfw_send("mode %s", NAME[mode]) != 0) {
         ui_toast("Couldn't switch mode");
@@ -1487,7 +1490,7 @@ void ui_rescan_library(void) {
 static int g_books_migrated = 0;
 static int books_ensure_migrated(void) {
     if (g_books_migrated) return 1;
-    if (mdb_migrate_books()) {
+    if (mdb_books_none() || mdb_migrate_books()) {
         g_books_migrated = 1;
         return 1;
     }   /* idempotent: a no-op when SONG has no .m4b */
@@ -1497,6 +1500,8 @@ static int books_ensure_migrated(void) {
  * transient reader lock at startup; without a retry a .m4b left in SONG would keep leaking into the stock
  * player's music queue for the whole session. Idempotent, so re-running once the lock clears is safe. */
 static void migrate_books_retry_cb(lv_timer_t *t) {
+    if (mdb_load_busy()) return;                    /* its reader looks for books on the way (mdb_books_none) */
+    lv_timer_set_period(t, 3000);
     if (books_ensure_migrated()) lv_timer_del(t);   /* 1 = clean or committed -> done */
 }
 /* Port playlists on upgrade (e.g. a pre-1.2.0 diskOS library on V2.57): stock's player creates its own playlist index
@@ -2664,6 +2669,12 @@ static void app_run(const char *exec) {
             if (w < 0 && errno != EINTR) {
                 failed = 1;
                 break;
+            }
+            {   /* the music plays on while the main loop waits here: its songs count too */
+                static playstate_t ps = { -1, 0 };
+                track_state_t st;
+                ipc_get_state(&st);
+                stats_tick(&st, playstate_playing(&ps, st.have_track, st.position_ms, lv_tick_get(), 1600, 0));
             }
             if (volup_held()) {
                 struct timespec now;
@@ -4439,7 +4450,7 @@ void boot_step(const char *name) {
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c);
     clock_gettime(CLOCK_BOOTTIME, &up);
     long w = t.tv_sec * 1000 + t.tv_nsec / 1000000, k = c.tv_sec * 1000 + c.tv_nsec / 1000000;
-    if (name && w - wall >= 30)
+    if (name && (w - wall >= 30 || !strcmp(name, "the name")))    /* always: from then on something shows */
         fprintf(stderr, "boot: %s %ld ms (own processor time %ld), up %ld.%02ld s\n", name, w - wall, k - cpu, (long)up.tv_sec, up.tv_nsec / 10000000);
     wall = w;
     cpu = k;
@@ -4525,8 +4536,9 @@ static void services_start(void) {
     lastfm_init();                                        /* load Last.fm config + offline queue */
     lv_timer_create(lastfm_tick, 1000, NULL);            /* watch play-state + drive scrobbles */
     lv_timer_create(scanner_poll, 500, NULL);            /* apply a finished library rescan */
-    if (!books_ensure_migrated())                         /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue */
-        lv_timer_create(migrate_books_retry_cb, 3000, NULL);   /* failed (transient reader lock) -> retry off the main loop until it succeeds */
+    /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue. Not
+     * here: with a large library the search alone holds up the start. Playing a list checks it first (queue_play). */
+    lv_timer_create(migrate_books_retry_cb, 300, NULL);
     lv_timer_create(playlist_port_cb, 5000, NULL);       /* bring pre-1.2.0 / stock-migrated playlists into agreement (see playlist_port_cb) */
     lv_timer_create(sd_features_gate_cb, 500, NULL);     /* start SD-backed features only on a positive launcher verdict */
     g_t_art = lv_timer_create(ui_art_poll, 120, NULL);    /* apply finished album-art decode (worker thread) */
@@ -4592,7 +4604,9 @@ static void discfw_alive(void) {
         if (fclose(f) == 0 && ok) rename("/run/disco.alive.new", "/run/disco.alive");
     }
     if (first && (f = fopen("/run/boot.log", "a"))) {
-        fprintf(f, "discui first-frame %s\n", up);
+        struct timespec b;
+        clock_gettime(CLOCK_BOOTTIME, &b);
+        fprintf(f, "discui first-frame %ld.%02ld\n", (long)b.tv_sec, b.tv_nsec / 10000000);
         fclose(f);
     }
     first = 0;
@@ -4624,6 +4638,7 @@ static void discfw_tick(void) {
     if (d.shutting_down && !down) {
         down = 1;
         stats_flush();
+        eqstore_flush();
         usage_save();
         ui_shutdown_screen();
     }
@@ -4670,6 +4685,9 @@ int main(int argc, char **argv) {
     else {
         discfw_tz_load();
         discfw_databases();
+#ifdef DISKOS_DISCFW
+        eqcurve_init();
+#endif
     }
     if (!ui_instance_acquire()) {
         static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
@@ -4755,6 +4773,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "wifi")) wifi_open();   /* deep-link: open Wi-Fi + scan */
     if (argc > 1 && !strcmp(argv[1], "bt"))   bt_open();     /* deep-link: open Bluetooth + scan */
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
+    if (argc > 1 && !strcmp(argv[1], "stats"))  stats_open();  /* deep-link: Listening Stats */
     printf("diskOS up (screen %d)\n", start);
     fflush(stdout);
 
@@ -5114,7 +5133,7 @@ int main(int argc, char **argv) {
                     fsart_touch = ui_np_fsart_active() && screen_current() == SCR_NOWPLAYING;   /* latch: overlay owns this whole gesture
                                                          * (only on its own screen: Search, Queue or QS opened from it sit on top) */
                     sleep_touch = ui_volume_overlay_visible() || ui_np_overlay_active() || azjump_owns_point(p.x, p.y)   /* latch: the sleep popover owns this whole gesture, */
-                               || (screen_current() == SCR_EQ_EDITOR && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
+                               || ((screen_current() == SCR_EQ_EDITOR || screen_current() == SCR_EQ_BAND) && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
                                || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's marker */
                     seek_touch = dhome_owns_point(p.x, p.y) || simple_owns_point(p.x, p.y);
                     if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
@@ -5494,6 +5513,7 @@ int main(int argc, char **argv) {
                 else if (!pk_saved && lv_tick_elaps(pk_since) >= (uint32_t)(hold > 2500 ? hold - 2500 : hold / 2)) {
                     pk_saved = 1;
                     stats_flush();
+                    eqstore_flush();
                     usage_save();
                     char *sync_argv[] = { "sync", NULL };
                     pid_t sp = 0;

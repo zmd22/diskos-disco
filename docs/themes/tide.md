@@ -41,7 +41,7 @@ a little; when it's paused, the water is still.
 
 ## Its own settings
 
-**Settings › Display › Tide settings › Music screen** has **Playback buttons** (off: only gestures) and **Waves** (off: the water
+**Settings › Display › Tide settings** has **Playback buttons** (off: only gestures) and **Waves** (off: the water
 stays flat, which saves a little battery). Options for bars, arcs, backgrounds and accents are hidden, because Tide has none of them.
 
 In the settings files Tide is preset 17 and its keys start with `tide_`. The code is in `ui/tide.c`; the colour pairs are

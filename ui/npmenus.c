@@ -621,14 +621,16 @@ static void zune_sleep(lv_obj_t *box) {
 }
 enum { ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS, ZA_ADDQ, ZA_IMM, ZA_N };
 /* The track actions in the one order every list theme uses (Zune's dial, Graphite's rows). */
-static const int SHEET_ORDER[] = {ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_ADDQ, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_IMM, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS};
+static const int SHEET_ORDER[] = {ZA_ADDQ, ZA_PLAYLIST, ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_LYRICS, ZA_IMM, ZA_INFO, ZA_TAGS, ZA_MODE, ZA_EQ, ZA_SLEEP, ZA_QUEUE};
 #define SHEET_N ((int)(sizeof SHEET_ORDER/sizeof SHEET_ORDER[0]))
 _Static_assert(SHEET_N == ZA_N, "every action has a place");
-static const char *const ZA_LABEL[ZA_N] = { "favourite", "go to album", "go to artist", "add to playlist", "add to queue", "view queue",
-                                            "play mode", "lyrics", "immersive", "song info", "sleep timer", "equalizer", "tags" };   /* in SHEET_ORDER */
+static const char *const ZA_LABEL[ZA_N] = { "add to queue", "add to playlist", "favourite", "go to album", "go to artist", "lyrics",
+                                            "immersive", "song info", "tags", "play mode", "equalizer", "sleep timer", "view queue" };   /* in SHEET_ORDER */
 static void zune_fav_paint(void) {
-    zdial_set_text(ZA_FAV, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
-    zdial_set_color(ZA_FAV, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
+    int row = 0;
+    while (SHEET_ORDER[row] != ZA_FAV) row++;
+    zdial_set_text(row, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
+    zdial_set_color(row, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
 }
 static void zune_act_pick(int i) {
     switch (i) {
@@ -699,8 +701,7 @@ static void sheet_pick(lv_event_t *e) {
         return;
     }
     if (i == ZA_SLEEP) {
-        setlist_open("Battery & power");
-        settings_open_group("Sleep timer");
+        setlist_open("Sleep timer");
         return;
     }
     if (i == ZA_FAV) {
@@ -712,8 +713,8 @@ static void sheet_pick(lv_event_t *e) {
 __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
     npmenu_set(st, 1, NULL);
-    static const char *const names[] = {"Favourite", "Go to album", "Go to artist", "Add to playlist", "Add to queue", "View queue", "Play mode", "Lyrics", "Immersive", "Song info", "Sleep timer", "Equalizer", "Tags"};
-    static const char *const icons[] = {TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, LV_SYMBOL_LIST, LV_SYMBOL_SHUFFLE, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_POWER, LV_SYMBOL_SETTINGS, LV_SYMBOL_EDIT};
+    static const char *const names[] = {"Add to queue", "Add to playlist", "Favourite", "Go to album", "Go to artist", "Lyrics", "Immersive", "Song info", "Tags", "Play mode", "Equalizer", "Sleep timer", "View queue"};
+    static const char *const icons[] = {LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_SETTINGS, LV_SYMBOL_POWER, LV_SYMBOL_LIST};
     _Static_assert(sizeof names/sizeof names[0] == SHEET_N && sizeof icons/sizeof icons[0] == SHEET_N, "sheet tables");
     track_sheet_build(box, st->title, st->artist, ui_current_cover_dsc(), names, icons, SHEET_N, sheet_pick, close_cb);
 }
@@ -749,7 +750,7 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
         }
         return;
     }
-    static const char *const names[] = {"Favourite", "Go to Album", "Go to Artist", "Add to Playlist", "Add to Queue", "View Queue", "Play Mode", "Lyrics", "Immersive", "Song Info", "Sleep Timer", "Equalizer", "Tags"};
+    static const char *const names[] = {"Add to Queue", "Add to Playlist", "Favourite", "Go to Album", "Go to Artist", "Lyrics", "Immersive", "Song Info", "Tags", "Play Mode", "Equalizer", "Sleep Timer", "View Queue"};
     _Static_assert(sizeof names / sizeof names[0] == SHEET_N, "classic action names");
     for (int k = 0; k < SHEET_N; k++) {
         lv_obj_t *r = classic_row(list, names[k], SHEET_ORDER[k] != ZA_FAV && SHEET_ORDER[k] != ZA_ADDQ);
@@ -767,8 +768,7 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
 static int g_zsleep_direct;
 void npmenu_open_sleep(void) {
     if (!th_zune()) {                                          /* the other themes: the timer in Settings */
-        setlist_open("Battery & power");
-        settings_open_group("Sleep timer");
+        setlist_open("Sleep timer");
         return;
     }
     g_zsleep_direct = 1;

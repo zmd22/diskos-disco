@@ -12,7 +12,7 @@
  *   - Sheen: a faint CD rainbow on the rim, Music and Playlist only; one fixed overlay, never redrawn per frame.
  *   - Menu picker: the black disc bottom-left. It shows the current section; tap its top / bottom (or swipe) for the
  *     previous / next section, tap its middle for the section's top screen, hold it for Music. The sections and their
- *     order come from cfg "disco_menu" (Settings > Display > Disco Menu); Music and Settings can't be removed.
+ *     order come from cfg "disco_menu" (Settings > Display > Menus & gestures > Menu items); Music and Settings can't be removed.
  *     Hidden on full-screen tools (EQ, Search, keyboard, Quick Settings, saver, Now Playing...).
  * Music itself (the sharp cover, clock, transport) is disco_home.c. */
 #include "screens.h"
@@ -142,7 +142,7 @@ static const char CODE[] = "mlsoceFaudbwrgqMRBSAPWTH";                /* one let
 static void menu_load(void) {
     menu_apps_scan();
     char buf[256];
-    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,library,myqueue,search,eq,modes,ma,weather,shortcuts,apps,settings"));
+    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,myqueue,library,search,eq,modes,ma,weather,shortcuts,apps,settings"));
     g_nmenu = 0;
     const char *codes = simple_cfg_get_str(th_null() ? "null_mnu" : "disco_mnu", "");
     if (codes && codes[0]) {                                        /* the compact form (since 1.2.5) */
@@ -1052,7 +1052,7 @@ void disco_art_changed(void) {
     picker_paint();                                                     /* the current dot follows the accent */
 }
 
-/* ---- Settings > Display > Disco Menu: choose, order, add and remove the picker's sections ----------- */
+/* ---- Settings > Display > Menus & gestures > Menu items: choose, order, add and remove the picker's sections ----------- */
 static lv_obj_t *g_ed, *g_ed_list;
 static int g_edit[MAXM], g_edit_n, g_edit_qs;
 static void ed_build(void);

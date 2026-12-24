@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 24 December 2026, for the code of 5.0.3.
+Last updated 24 December 2026, for the code of 5.0.4.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -39,6 +39,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed`
 
 | What | State |
 |---|---|
+| The new equalizer and the reworked search (5.0.4) | Simulator only, no result from a real Disc recorded. |
+| Faster start (5.0.4) | Started in the simulator and on a real Disc. The seconds saved aren't measured. |
 | Sendspin in Working mode and a long Sendspin session (`ddf6317`) | Simulator only. |
 | Queue and Play next (`774c3c2`) | Tested against a real MPD. Play next hasn't been looked at in Zune's menu or the folder menus. |
 | Glittering name while Disco loads (`774c3c2`) | Seen in the simulator, with an artificial delay. |
@@ -76,9 +78,10 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | `5cb8d87` | 24 Dec, 02:16 | no | Hide Duplicates. Sent to one Disc over Wi-Fi. |
 | **5.0.2** | 24 Dec, 14:25 | release | GIF screensaver, new Up Next in Dunkel, Tide and Blink, battery times from the measured current, folders play in order, Hide Duplicates, the Disco theme's circle stays on top. Each part was tried in the simulator by itself; the finished version wasn't, and nothing here has a result from a real Disc yet. |
 | **5.0.3** | 24 Dec, 15:10 | release | 5.0.2 with the built-in mirror ball fixed: it was empty in the version built for the Disc, so the theme's own screensaver showed. Checked by running the Disc's own program in the simulator, then on a real Disc: works fine. |
+| **5.0.4** | 24 Dec, 16:26 and 19:00 | release | One menu order in every theme, Listening stats that fit every theme and Scroll setting, less work before the first picture. The second build adds the equalizer with PEQ, a search that ignores accents, and Dunkel's Music screen without the Search button. The first build ran on a real Disc: works so far. The second was checked by running the Disc's own program in the simulator, then went out unchanged as the release. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
-Reset diskOS Settings shortens it.
+Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
 
 ## What was done
 
@@ -188,8 +191,8 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 7. The Power button, a USB DAC, and each Working mode.
 8. Installing on a Disc with FiiO's V2.73.
 
-`/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`. They decide what
-to shorten next.
+`/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`, and
+`/run/boot.log` when each service started and ended before that (seconds since the kernel started). They decide what to shorten next.
 
 **Known problems**
 

@@ -42,7 +42,7 @@ While music plays the face is awake: it blinks every few seconds and now and the
 
 ## Its own settings
 
-**Settings › Display › Blink settings › Music screen** has **Blinking** (off: the eyes stay still, which saves a little battery) and
+**Settings › Display › Blink settings** has **Blinking** (off: the eyes stay still, which saves a little battery) and
 **Cover in the eyes** (off: plain dark pupils). Options for bars, arcs, backgrounds and accents are hidden, because Blink has none of them.
 
 In the settings files Blink is preset 18 and its keys start with `blink_`. The code is in `ui/blink.c`; the skins are `BLINK_SKINS`

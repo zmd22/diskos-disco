@@ -17,6 +17,9 @@ colors = {'magenta':'ec008c', 'cyan':'00b7d8', 'orange':'ff751f', 'lime':'9bd238
 albums = ['Endless Summer','OutRun','Night Drive','Atlas','Monsters','Turbo Kid','Dreamwave','Kids']
 artists = ['The Midnight','Kavinsky','Timecop1983','FM-84','The Midnight','Le Matos','Gunship','The Midnight']
 titles = ['Sunset','Vampires','Jason','Gloria','Endless Summer','Synthetic','The Comeback','Memories','Night Skies','Before the Dawn']
+# Equalizer presets for the pictures: gain in 0.1 dB, Q in 0.01
+EQ_SIMPLE = 'preset 11 0 1 0 0 0 40 15 -10 20 30'
+EQ_PEQ = 'preset 11 1 0 1 0 0 0 0 0 0 0\n'+'\n'.join('band '+b for b in ['1 1 105 45 70','0 1 210 -20 120','0 1 620 10 100','0 1 1400 -25 140','0 1 3200 35 200','0 1 6000 -40 300','0 1 8800 20 250','2 1 12500 -15 70'])
 # Original geometric demo sleeves, extending the website's existing illustrated fixtures.
 # These are not the artists' official album covers.
 def sleeve(k):
@@ -75,6 +78,9 @@ with tempfile.TemporaryDirectory(prefix='disco-site-') as temp:
         (ROOT/'ui/tests/host_build/diskos.conf').unlink(missing_ok=True)
         if 'SITE_CONF' in extra:   # settings read at startup (e.g. Graphite's backlight) must be in the file before the run
             (ROOT/'ui/tests/host_build/diskos.conf').write_text(extra.pop('SITE_CONF')+'\n')
+        eq=ROOT/'ui/tests/host_build/diskos_eq.txt';eq.unlink(missing_ok=True)
+        if 'SITE_EQ' in extra:     # one own equalizer preset (11), see ui/eqstore.c for the format
+            eq.write_text('diskos-eq 1\n'+extra['SITE_EQ']+'\nend\n')
         env={**os.environ,'ZNP_PATH':str(art/'0/01.png'),'SITE_CAPTURE':'1','PREVIEW_TECH':'1','NULL_DEMO_FLAC':'1','CFG_INT':'disco_hints=2','NP_TITLE':'Sunset','NP_ALBUM':'Endless Summer',**extra}
         if mode.startswith('statsapp'):env['STATS_ART_DIR']=str(art)
         ppm=tmp/'capture.ppm';output=a.output/f'{name}.webp';output.parent.mkdir(parents=True,exist_ok=True)
@@ -103,13 +109,18 @@ with tempfile.TemporaryDirectory(prefix='disco-site-') as temp:
         ('stats-overview',13,'statsapp',{},0),('stats-albums',13,'statsapp',{'STATS_WRAP':'1'},0),('stats-artists',13,'statsapp',{'STATS_WRAP':'0','STATS_PAGE':'1'},0),
         ('braun2-home',14,'preview-home',{},0),('braun2-music',14,'preview-np',{},1),('braun2-quick',14,'preview-quick',{},1),
         ('help-howto',10,'preview-howto',{},0),
+        # dunkel5-*: since 5.0.4; the older dunkel-* pictures stay for the 4.0.0 release notes
         # Dunkel (16): the art-led default; its sheets open over Music (DK_SHEET 1 track menu, 3 main menu)
-        ('dunkel-music',16,'preview-np',{},0),('dunkel-ring',16,'preview-np',{'CFG_INT':'disco_hints=2,disco_prog_shape=1'},0),
-        ('dunkel-clock',16,'preview-np',{'CFG_INT':'disco_hints=2,disco_prog_shape=1,disco_clock=1'},0),
-        ('dunkel-track',16,'preview-np',{'DK_SHEET':'1'},0),('dunkel-menu',16,'preview-np',{'DK_SHEET':'3'},0),
+        ('dunkel5-music',16,'preview-np',{},0),('dunkel-ring',16,'preview-np',{'CFG_INT':'disco_hints=2,disco_prog_shape=1'},0),
+        ('dunkel5-clock',16,'preview-np',{'CFG_INT':'disco_hints=2,disco_prog_shape=1,disco_clock=1'},0),
+        ('dunkel-track',16,'preview-np',{'DK_SHEET':'1'},0),('dunkel5-menu',16,'preview-np',{'DK_SHEET':'3'},0),
         ('dunkel-library',16,'preview-library',{'ZUNE_LIBRARY_FIXTURE':'1','PREVIEW_SETTLE':'3200'},0),
-        ('dunkel-quick',16,'preview-quick',{},0),('dunkel-search',16,'search-a',{},0),
-        ('dunkel-settings',16,'preview-settings',{},0)]:
+        ('dunkel-quick',16,'preview-quick',{},0),('dunkel5-search',16,'search-a',{},0),
+        ('dunkel5-settings',16,'preview-settings',{},0),
+        # The equalizer of 5.0.4: its page, Simple's faders and PEQ's bands
+        ('eq-page',16,'preview-eq',{'SITE_EQ':EQ_PEQ,'CFG_STR':'eq_name11=My in-ears'},0),
+        ('eq-simple',16,'preview-eq',{'SITE_EQ':EQ_SIMPLE,'CFG_STR':'eq_name11=Warm evenings','TAPS':'eq.edit'},0),
+        ('eq-peq',16,'preview-eq',{'SITE_EQ':EQ_PEQ,'CFG_STR':'eq_name11=My in-ears','TAPS':'eq.edit'},0)]:
         capture(f'screens/{name}',theme,mode,extra,light)
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     if a.only:

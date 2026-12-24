@@ -99,10 +99,10 @@ void fileops_open(const char *dir, const char *name, int is_dir, void (*done)(vo
 void tagfix_current_track(void);      /* NP menu: add synced lyrics + artwork the current track is missing */
 void tagfix_album(const char *album);  /* Library album hold menu: tag every track of that album */
 void tagfix_current_album(void);      /* NP menu: the same for every track of its album */
-void tagfix_auto_tick(const track_state_t *st, int playing);   /* Auto-tag (Settings > Playback) */
+void tagfix_auto_tick(const track_state_t *st, int playing);   /* Auto-tag (Settings > Connectivity > Online services) */
 void ui_np_tags_changed(void);        /* tags were rewritten: lyrics views reload */
 #include <stdbool.h>
-enum { SCR_HOME, SCR_LIBRARY, SCR_NOWPLAYING, SCR_SETTINGS, SCR_SETTING_DETAIL, SCR_SEARCH, SCR_SAVER, SCR_QUICK, SCR_SONGINFO, SCR_NPMENU, SCR_TUNE, SCR_EQ, SCR_APPS, SCR_NPHUB, SCR_PLPICK, SCR_PLVIEW, SCR_WIFI, SCR_WIFI_INFO, SCR_BT, SCR_BT_INFO, SCR_WEATHER, SCR_LYRICS, SCR_COLORPICK, SCR_LASTFM, SCR_WORKMODE, SCR_DEBUG, SCR_FOLDER, SCR_BOOKS, SCR_CHAPTERS, SCR_SETLIST, SCR_QSCONFIG, SCR_ALBUMWALL, SCR_USAGE, SCR_QUEUE, SCR_SCCONFIG, SCR_MODEINFO, SCR_UPNEXT, SCR_DATETIME, SCR_EQ_EDITOR, SCR_MA, SCR_ROULETTE, SCR_APPLAND, SCR_STATS, SCR_APPSHELF, SCR_APPPICK, SCR_SPHERE, SCR_ROULETTE_SPIN, SCR_SHELF, SCR_RUNNER, SCR_COUNT };
+enum { SCR_HOME, SCR_LIBRARY, SCR_NOWPLAYING, SCR_SETTINGS, SCR_SETTING_DETAIL, SCR_SEARCH, SCR_SAVER, SCR_QUICK, SCR_SONGINFO, SCR_NPMENU, SCR_TUNE, SCR_EQ, SCR_APPS, SCR_NPHUB, SCR_PLPICK, SCR_PLVIEW, SCR_WIFI, SCR_WIFI_INFO, SCR_BT, SCR_BT_INFO, SCR_WEATHER, SCR_LYRICS, SCR_COLORPICK, SCR_LASTFM, SCR_WORKMODE, SCR_DEBUG, SCR_FOLDER, SCR_BOOKS, SCR_CHAPTERS, SCR_SETLIST, SCR_QSCONFIG, SCR_ALBUMWALL, SCR_USAGE, SCR_QUEUE, SCR_SCCONFIG, SCR_MODEINFO, SCR_UPNEXT, SCR_DATETIME, SCR_EQ_EDITOR, SCR_MA, SCR_ROULETTE, SCR_APPLAND, SCR_STATS, SCR_APPSHELF, SCR_APPPICK, SCR_SPHERE, SCR_ROULETTE_SPIN, SCR_SHELF, SCR_RUNNER, SCR_EQ_BAND, SCR_EQ_LIST, SCR_COUNT };
 void screens_init(void);
 void screen_show(int which);
 void screen_back(void);
@@ -535,7 +535,7 @@ void disco_screen_entered(int which, lv_obj_t *root);
 void disco_screen_entering(int which);         /* before the screen refreshes: show / hide the picker */   /* every transition: backdrop, glass rows, picker */
 int  disco_np_wanted(void);                       /* 1 while Disco itself opens the Now Playing screen (immersive) */
 void disco_art_changed(void);                     /* new cover decoded (ui_publish_art_surfaces) */
-void disco_menu_open(void);                       /* Settings > Display > Disco Menu */
+void disco_menu_open(void);                       /* Settings > Display > Menus & gestures > Menu items */
 void dhome_create(lv_obj_t *root);                /* the Disco Music/Home screen (disco_home.c) */
 void dhome_set_clock(const char *t, const char *sub);
 void dhome_set_weather(const char *s);

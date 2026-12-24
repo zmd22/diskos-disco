@@ -11,8 +11,8 @@ unofficial fan theme, not affiliated with Microsoft.
 - **Albums** as a wall of covers or Coverflow.
 - **Lock screen:** Album Art or Clock Only, with an optional clock tint.
 
-Choose **Dark**, **Light** or **Auto** in **Settings › Display › Light / dark**. The accent colour, menu, navigation and
-screensaver are in **Settings › Display › Zune settings**. Immersive is set up in **Settings › Display › Immersive**,
-as in every theme.
+Choose **Dark**, **Light** or **Auto** in **Settings › Display › Light / dark**. The accent colour is on the
+same page, the lock screen under **Screensaver & lock**, and what the main icon does under **Menus & gestures › Gestures**. Immersive is set up in
+**Settings › Display › Lyrics & Immersive**, as in every theme.
 
 All settings: [Settings](../DISPLAY_SETTINGS.md).

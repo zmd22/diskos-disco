@@ -42,6 +42,7 @@ static void art_kill_all(void){}
 static void mdb_history_hold(int h){(void)h;}           /* the play-history writer holds with the SD quiesce */
 static int mdb_history_drained(void){return 1;}
 static void stats_flush(void){}
+static void eqstore_flush(void){}
 static void usage_save(void){}
 static int command_spawn(pid_t*p,char *const a[]){(void)a;*p=123;return spawn_fail?-1:0;}
 static pid_t fake_waitpid(pid_t p,int*s,int flags){(void)flags;if(s)*s=poll_fail?256:0;return poll_pending?0:p;}

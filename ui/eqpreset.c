@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef DISKOS_DISCFW                    /* on discfw the equalizer is eqcurve.c */
 #include "simple_theme.h"
 #include "screens.h"
 #include "braun.h"
@@ -502,3 +503,4 @@ void eqpreset_create(lv_obj_t *root) {
     if (!profile_timer) profile_timer = lv_timer_create(profile_poll, 100, NULL);
     /* Screen entry schedules a read; this page never waits on SQLite. */
 }
+#endif
