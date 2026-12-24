@@ -16,7 +16,7 @@ keeps working, but it's no longer supported, so please move over. From then on, 
   tried on that. On an older version, install FiiO's update first.
 - A computer with Windows 10 or later, macOS 12 or later, or Linux, and a USB-C **data** cable.
 - Two files:
-  - **The Disco image:** [discfw-disco-5.0.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.0/discfw-disco-5.0.0.squashfs), from the [5.0.0 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.0).
+  - **The Disco image:** [discfw-disco-5.0.1.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.1/discfw-disco-5.0.1.squashfs), from the [5.0.1 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.1).
   - **discfw-flasher**, the program that writes it. It's made by discfw's author: [Windows and macOS](https://github.com/olegantonyan/discfw/releases/latest),
     Linux [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) or
     [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
@@ -66,7 +66,7 @@ this repository:
 python3 discfw/send-update.py path/to/image.squashfs 192.168.1.50   # the address the Disc shows
 ```
 
-**On a test version?** A Disc that has run a test build keeps getting test builds, 5.0.0 included. A new install gets releases only.
+**On a test version?** A Disc that has run a test build keeps getting test builds, and each release too. A new install gets releases only.
 
 **Without Wi-Fi:** install the new image over USB, as above. Updates from the SD card were Disco 4 only.
 
@@ -92,7 +92,7 @@ has more than 512 of them, which happens after trying many themes. **Reset diskO
 | discfw's own interface starts instead of Disco | The flasher downloaded discfw's image. Install again with **Use an image file**. |
 | Headphones aren't found | Pairings from FiiO's firmware or Disco 4 aren't carried over. Pair them again. |
 | Music Assistant isn't found | Check Wi-Fi first. Then type the server's address in Settings › Connectivity › MA Sendspin › Server. |
-| The Disco 4 Windows app shows v5.0.0 and then a download error | It can't install Disco 5. Use discfw-flasher, as described above. |
+| The Disco 4 Windows app shows a version 5 release and then a download error | It can't install Disco 5. Use discfw-flasher, as described above. |
 | Something else | [Open an issue](https://github.com/zmd22/diskos-disco/issues) with the version from Settings › Help › About. |
 
 Report problems with Disco here, not to discfw.

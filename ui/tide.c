@@ -621,6 +621,7 @@ static void tide_pair_changed(void) {
 
 /* ---- Quick settings ----------------------------------------------------------------------------------------------- */
 #define BUB 100
+#define BUB_NAME 84                                 /* room for a name, below the glyph */
 #define BUBBLES 7                                   /* the middle one is the brightness, the rest are the chosen items */
 typedef struct {
     lv_obj_t *tile, *glyph, *name, *fill;
@@ -759,7 +760,7 @@ static void bubble_new(int i, int cx, int cy, const char *name, const char *acti
     b->glyph = ot_text(b->tile, "", TF(QS_ICON_28));
     b->name = ot_text(b->tile, name, TF(UI_18));
     lv_label_set_long_mode(b->name, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(b->name, 86, lv_font_get_line_height(TF(UI_18)));
+    lv_obj_set_size(b->name, BUB_NAME + 2, lv_font_get_line_height(TF(UI_18)));
     lv_obj_set_style_text_align(b->name, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(b->name, LV_ALIGN_CENTER, 0, 24);
     b->fill = ot_plain(b->tile, 0, 0, BUB, BUB);
@@ -783,9 +784,30 @@ static void tide_qs_refresh(void) {
         bubble_glyph(b, b->id == 4 && mode == 0 ? "\xEF\x83\xAC" : quicksettings_item_glyph(b->id));
     }
 }
+/* every name in the same face: the largest in which the longest one fits its bubble */
+static void bubble_names_fit(void) {
+    const lv_font_t *const F[] = { TF(UI_18), TF(UI_16), TF(UI_14), TF(UI_12) };
+    const lv_font_t *f = F[0];
+    for (int k = 0; k < 4; k++) {
+        int widest = 0;
+        f = F[k];
+        for (int i = 1; i < q_n; i++) {
+            const qs_item_t *it = quicksettings_item(q_b[i].id);   /* the label itself may already hold a cut name */
+            const char *s = it ? it->name : "";
+            int w = lv_text_get_width(s, (uint32_t)strlen(s), f, 0);
+            if (w > widest) widest = w;
+        }
+        if (widest <= BUB_NAME) break;
+    }
+    for (int i = 0; i < q_n; i++) {
+        lv_obj_set_style_text_font(q_b[i].name, f, 0);
+        lv_obj_set_height(q_b[i].name, lv_font_get_line_height(f));
+        lv_obj_align(q_b[i].name, LV_ALIGN_CENTER, 0, 22);
+    }
+}
 static void tide_qs_build(void) {
     /* honeycomb: the brightness in the middle, then top, left, bottom left, right, bottom right */
-    static const int X[BUBBLES] = { 180, 126, 234, 72, 126, 288, 234 }, Y[BUBBLES] = { 180, 87, 87, 180, 273, 180, 273 };
+    static const int X[BUBBLES] = { 180, 120, 240, 60, 120, 300, 240 }, Y[BUBBLES] = { 180, 76, 76, 180, 284, 180, 284 };
     if (!q_root) return;
     for (int i = 0; i < q_n; i++) if (q_b[i].tile) lv_obj_delete(q_b[i].tile);
     memset(q_b, 0, sizeof q_b);
@@ -800,6 +822,7 @@ static void tide_qs_build(void) {
         bubble_new(i, X[i], Y[i], it ? it->name : "", "simple.qs.item");
         q_b[i].id = ids[i - 1];
     }
+    bubble_names_fit();
     tide_qs_refresh();
 }
 static void tide_qs_battery(int pct, int charging) {

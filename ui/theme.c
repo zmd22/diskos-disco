@@ -870,8 +870,7 @@ static void dunkel_palettes_init(void) {
         p[THEME_CLR_BORDER] = 0x242424;
         p[THEME_CLR_BORDER_STRONG] = 0x3A3A3A;
         p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
-        p[THEME_CLR_TEXT_SECONDARY] = 0xB3B3B3;
-        p[THEME_CLR_TEXT_MUTED] = 0xA7A7A7;
+        p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_LYRICS] = 0xD0D0D0;
         p[THEME_CLR_TEXT_DISABLED] = 0x5E5E5E;
         p[THEME_CLR_TEXT_FOOTNOTE] = 0x8A8A8A;
         p[THEME_CLR_TEXT_HINT] = 0x6A6A6A;
@@ -968,8 +967,8 @@ static void tide_palettes_init(void) {
         p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = deep;
         p[THEME_CLR_BORDER_STRONG] = mix_rgb(air, water, 90);
         p[THEME_CLR_TEXT_PRIMARY] = air;
-        p[THEME_CLR_TEXT_SECONDARY] = mix_rgb(air, water, 224);
-        p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_FOOTNOTE] = mix_rgb(air, water, 198);
+        p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = mix_rgb(air, water, 236);
+        p[THEME_CLR_TEXT_FOOTNOTE] = mix_rgb(air, water, 214);
         p[THEME_CLR_TEXT_HINT] = mix_rgb(air, water, 165);
         p[THEME_CLR_TEXT_DISABLED] = mix_rgb(air, water, 115);
         p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = air;
@@ -1079,8 +1078,8 @@ static void blink_palettes_init(void) {
         p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = 0x2A4635;
         p[THEME_CLR_BORDER_STRONG] = 0x4C6B58;
         p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
-        p[THEME_CLR_TEXT_SECONDARY] = 0xB4CDB9;
-        p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_FOOTNOTE] = 0xA3BDA9;
+        p[THEME_CLR_TEXT_SECONDARY] = 0xCDE0D1;
+        p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_FOOTNOTE] = 0xB9D0BE;
         p[THEME_CLR_TEXT_HINT] = p[THEME_CLR_INPUT_PLACEHOLDER] = 0x8FAA96;
         p[THEME_CLR_TEXT_DISABLED] = 0x66806D;
         p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = 0xFF6A4D;
