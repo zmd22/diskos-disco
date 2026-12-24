@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "gif_saver.h"
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "azjump.h"
@@ -163,10 +164,12 @@ static void transition(int from, int to, int dir)
         return;
     }                             /* the crash recorder's trail of screens */
     if (th_disco_family()) disco_screen_entering(to);   /* picker visibility first: the lists curve around it */
+    if (from == SCR_SAVER) gif_saver_hide();
     transition_core(from, to, dir);
     if (th_disco_family() || th_null()) onboarding_screen(to, 0);
     if (th_null()) null_screen_entered(to);
     if (th_disco_family()) disco_screen_entered(to, (to >= 0 && to < SCR_COUNT) ? s_roots[to] : NULL);   /* backdrop, glass, picker on top */
+    if (to == SCR_SAVER) gif_saver_show(s_roots[to]);
 }
 static void transition_core(int from, int to, int dir)
 {

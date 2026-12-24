@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "gif_saver.h"
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "onboarding.h"
@@ -5580,7 +5581,7 @@ int main(int argc, char **argv) {
          * A suppressed art saver still power-saves the backlight below. */
         int sstyle    = simple_cfg_get_int("saver_style", 0);
         int art_saver = (sstyle == 0 || sstyle == 4);
-        int saver_ok  = (!art_saver || playing);
+        int saver_ok  = (!art_saver || playing || gif_saver_chosen());   /* a GIF of one's own shows at any time */
         if (saver_timeout > 0 || manual || screenoff_extra > 0) {   /* Screensaver Off still lets Screen Off act */
             /* manual sleep runs its dim/off countdown from the tile tap, independent of the
              * (possibly disabled) auto-saver timer */

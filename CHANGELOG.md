@@ -4,6 +4,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Next
 
+- **Screensaver GIF:** a GIF as the screensaver, in every theme, with the time on top. Disco brings a turning mirror ball; your own GIFs (up to
+  360 x 360 and 4 MB) go in a Screensavers folder on the SD card. Display › Screensaver GIF, off at first. The idea and the GIF decoder's repairs
+  come from [b0hemia's diskOS](https://github.com/b0hemia/diskOS).
 - **Albums** show and play a song once when it is also in other folders, such as playlist folders. Songs, search, playlists, favourites and
   Browse Files still have every file. System › Library management › Hide Duplicates turns it off.
 - **Browse Files** plays the folder: after the song you tap come the other songs in the same folder, in the order shown. Before, the next song

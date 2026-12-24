@@ -36,6 +36,7 @@ APP_SRCS += $(APP)/own_theme.c $(APP)/blink.c $(APP)/font_blink_15.c $(APP)/font
 APP_SRCS += $(APP)/tide.c $(APP)/font_tide_14.c $(APP)/font_tide_16.c $(APP)/font_tide_18.c $(APP)/font_tide_20.c $(APP)/font_tide_22.c $(APP)/font_tide_27.c $(APP)/font_tide_30.c $(APP)/font_tide_40.c $(APP)/font_tide_52.c $(APP)/font_tide_112.c $(APP)/font_tide_170.c
 APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_bold_28.c $(APP)/font_dunkel_bold_32.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_12.c $(APP)/font_dunkel_text_14.c $(APP)/font_dunkel_text_16.c $(APP)/font_dunkel_text_18.c $(APP)/font_dunkel_text_20.c $(APP)/font_dunkel_semibold_22.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
 APP_SRCS += $(APP)/runner.c
+APP_SRCS += $(APP)/gif_saver.c
 APP_SRCS += $(APP)/volume_overlay.c
 APP_SRCS += $(APP)/discshelf/ui.c $(APP)/discshelf/landing.c $(APP)/discshelf/style.c $(APP)/discshelf/setup.c $(APP)/discshelf/lifecycle.c $(APP)/discshelf/engine.c $(APP)/discshelf/net.c $(APP)/discshelf/json.c $(APP)/discshelf/connection.c $(APP)/discshelf/smb.c $(APP)/discshelf/smb_publish.c
 # Monocypher (BSD-2-Clause / CC0, vendor/monocypher/README.md): X25519, ChaCha20-Poly1305 and SHA-512 for MA Sendspin
@@ -145,6 +146,9 @@ $(APP)/boomshine/%.o: $(APP)/boomshine/%.c $(APP)/boomshine/game.h $(APP)/boomsh
 
 # the loops that touch every pixel: speed before size
 $(LVGL)/src/draw/sw/%.o: CFLAGS += -O2
+$(LVGL)/src/libs/gif/%.o: CFLAGS += -O2
+$(APP)/gif_saver.o: CFLAGS += -DSAVER_DIR='"$(APP)/assets/saver"'
+$(APP)/gif_saver.o: $(APP)/assets/saver/disco-ball.gif
 $(APP)/fb_pan.o: CFLAGS += -O2
 $(APP)/tide.o $(APP)/blink.o $(APP)/own_theme.o: CFLAGS += -O2
 $(APP)/artdec_inproc.o: CFLAGS += -O2

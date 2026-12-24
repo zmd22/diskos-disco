@@ -82,7 +82,7 @@ info and scrolling. This doesn't replace on-device audio testing or a target bui
 | --- | --- |
 | Playback | Play mode; Equalizer; alphabetical choices; alphabetical On/Off items; SongSphere last |
 | Audio | Balance; DAC filter; DSD output (read-only); Gain; Max volume; ReplayGain; Working mode; DRE; Gapless; supported SPDIF |
-| Display | Brightness; Theme picker; selected theme settings; supported Light / dark; QS style; Immersive; Library appearance; Navigation; Text & layout |
+| Display | Brightness; Theme picker; selected theme settings; supported Light / dark; QS style; Immersive; Library appearance; Navigation; Screensaver GIF; Clock on GIF (with a GIF chosen); Text & layout |
 | Connectivity | Wi-Fi; Bluetooth (Devices, codec); aptX; Quiet Wi-Fi for Bluetooth; MA Sendspin; Online services |
 | System | Language; Controls; Date & time; Library management; Maintenance |
 | Battery & power | Details; Idle power-off; Restart; Screen-off delay; Screensaver delay; Shut down player; Sleep timer; supported battery-percentage display; Charging limit |
