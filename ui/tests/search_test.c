@@ -52,12 +52,13 @@ int main(int argc, char **argv) {
     song("\xD0\x93\xD1\x80\xD1\x83\xD0\xBF\xD0\xBF\xD0\xB0", "\xD0\x9A\xD0\xB8\xD0\xBD\xD0\xBE", "x");
     song("\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0", "Hikaru", "y");
     song("!!!", "What?", "z");
+    song("Quiet", "Nightlife", "w");
     song("R.E.M.", "Ariana", "Sweetener");
-    assert(mdb_load() == 15);
+    assert(mdb_load() == 16);
     /* the order: the word itself, starting with it, a word starting with it, inside a word, by artist, by album */
-    assert(first("night", "Night") == 7);
-    const char *want[] = { "Night", "Nights", "Good Night Moon", "Midnight City", "Dusk", "Stra\xC3\x9F" "e", "Dawn" };
-    for (int i = 0; i < 7; i++) if (strcmp(v[i]->title, want[i])) {
+    assert(first("night", "Night") == 8);
+    const char *want[] = { "Night", "Nights", "Good Night Moon", "Midnight City", "Dusk", "Stra\xC3\x9F" "e", "Quiet", "Dawn" };
+    for (int i = 0; i < 8; i++) if (strcmp(v[i]->title, want[i])) {
         fprintf(stderr, "%d: %s, not %s\n", i, v[i]->title, want[i]);
         return 1;
     }
@@ -79,11 +80,13 @@ int main(int argc, char **argv) {
     assert(mdb_search_artists("bjork", a, 5) == 1 && !strcmp(a[0], "Bjo\xCC\x88rk"));
     assert(mdb_search_artists("night shift", a, 5) == 1 && mdb_search_artists("shift the", a, 5) == 1);
     assert(mdb_search_artists("halo", a, 5) == 0);
+    /* artists: the one with the most songs first, however well the name fits ("The Night Shift" has two, "Nightlife" one) */
+    assert(mdb_search_artists("night", a, 5) == 2 && !strcmp(a[0], "The Night Shift") && !strcmp(a[1], "Nightlife"));
     /* a full-size library, and what every search found before is still found */
     run("WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i<27999) INSERT INTO SONG(PATH,NAME,TITLE,ARTIST,ALBUM,IS_CUE,IS_ISO)"
         " SELECT '/b/'||i,'n','Song number '||i||' of the long night','Artist '||(i/11),'Album '||(i/7),0,0 FROM c;");
     unsigned rev = mdb_songs_rev();
-    assert(mdb_load() == 28015 && mdb_songs_rev() != rev);
+    assert(mdb_load() == 28016 && mdb_songs_rev() != rev);
     static const char *const Q[] = { "night", "n", "artist 12", "album 3", "number 27", "g n", "-" };
     double worst = 0;
     for (unsigned k = 0; k < sizeof Q / sizeof *Q; k++) {

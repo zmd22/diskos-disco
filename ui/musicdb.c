@@ -4626,11 +4626,10 @@ static unsigned sq_mask_seen(const sq_t *q, const char *s, char *f, sq_seen_t *s
     return e->m;
 }
 
-/* artists whose name fits q (the Artists list's own names, so a tap opens exactly that artist): the name itself first,
- * then names with q at the start of a word, then the rest; in each the ones with the most songs first (ties keep the
- * Artists list's order). One pass over the songs counts every match, so a short query stays quick. */
+/* artists whose name fits q (the Artists list's own names, so a tap opens exactly that artist), the ones with the
+ * most songs first (ties keep the Artists list's order). One pass over the songs counts every match, so a short query stays quick. */
 typedef struct {
-    int idx, songs, rank;
+    int idx, songs;
 } mdb_sa_t;
 static int g_sa_exact;                                       /* by album artist: names compare exactly */
 static int mdb_sa_name_cmp(const void *a, const void *b) {
@@ -4639,7 +4638,6 @@ static int mdb_sa_name_cmp(const void *a, const void *b) {
 }
 static int mdb_sa_rank_cmp(const void *a, const void *b) {
     const mdb_sa_t *x = a, *y = b;
-    if (x->rank != y->rank) return x->rank - y->rank;
     if (x->songs != y->songs) return y->songs - x->songs;
     return x->idx - y->idx;
 }
@@ -4667,10 +4665,8 @@ int mdb_search_artists(const char *text, char names[][MDB_STR], int cap) {
         return n;
     }
     for (int i = 0; i < g_cart_n; i++) if (sq_mask(&q, g_cart[i], f) == q.full) {
-        int rank = q.n ? sq_rank(&q, f) : 3;
         m[n].idx = i;
         m[n].songs = 0;
-        m[n].rank = rank == 0 ? 0 : rank <= 2 ? 1 : 2;
         n++;
     }
     if (n > 1) {                                               /* count each match's songs in one pass */
