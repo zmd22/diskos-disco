@@ -29,6 +29,8 @@
 #include "disco.h"
 #include "disco_home.h"
 #include "dunkel.h"
+#include "fb_pan.h"
+#include "own_theme.h"
 #include "library.h"
 #include "screenmgr.h"
 #include "search.h"
@@ -527,6 +529,7 @@ static int picker_wanted(int which) {
         case SCR_BOOKS:
         case SCR_ALBUMWALL:
         case SCR_UPNEXT:
+        case SCR_QUEUE:
         case SCR_WIFI:
         case SCR_ROULETTE:
         case SCR_BT:
@@ -691,6 +694,16 @@ static void nav_show(void) {                                             /* show
         lv_obj_move_foreground(g_tab);
     }
     else lv_obj_add_flag(g_tab, LV_OBJ_FLAG_HIDDEN);
+    fbpan_top_shown(want);
+}
+/* the circle and its sliver stay put while the screens slide beneath them (fb_pan.c) */
+static void nav_draw_cb(lv_event_t *e) {
+    lv_obj_t *o = lv_event_get_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    ot_settle(o, layer);
+    fbpan_top_beneath(layer, &a);
 }
 /* open / close: the oval slides out of the right edge and back in (a plain move, no scaling: cheap to draw) */
 #define PK_OPEN_MS 180
@@ -765,6 +778,9 @@ static void picker_create(void) {
     lv_obj_clear_flag(g_pk, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_CHAIN);
     lv_obj_add_flag(g_pk, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(g_pk, picker_cb, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(g_pk, nav_draw_cb, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
+    int bx = disco_mx(PK_X, 360 - PK_X);
+    fbpan_top_box(bx, PK_Y, bx + 360 - PK_X - 1, PK_Y + PK_D - 1);
     lv_color_t white = theme_color(THEME_CLR_FIXED_MEDIA_WHITE);       /* white text on the black circle in both variants */
     lv_color_t grey = theme_color(THEME_CLR_FIXED_MEDIA_ARTIST);
     g_pk_glow = lv_obj_create(g_pk);
@@ -846,6 +862,7 @@ static void picker_create(void) {
     lv_obj_clear_flag(g_tab, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g_tab, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(g_tab, tab_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(g_tab, nav_draw_cb, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
     g_tab_icon = lv_label_create(g_tab);
     lv_obj_set_style_text_color(g_tab_icon, white, 0);
     lv_obj_align(g_tab_icon, disco_mirror() ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, disco_mirror() ? -10 : 10, 0);   /* in the visible sliver */

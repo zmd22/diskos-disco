@@ -106,12 +106,13 @@ void anim_toast_in(lv_obj_t *o) {
  * shadow is invisible, so a slide reads as "content sprites sliding," not a clean card. Instead we
  * put a crisp 1px hairline (white @ ~10%) on the panel's LEFT edge: it's the card's leading edge as
  * it slides in, and at rest (x=0) it sits on the round bezel's extreme-left column (masked). */
-void anim_panel_shadow(lv_obj_t *root) {
-    lv_obj_set_style_border_side(root, LV_BORDER_SIDE_LEFT, 0);
+void anim_panel_shadow(lv_obj_t *root, int from_left) {   /* from_left: it slides in from there, so its right edge leads */
+    lv_obj_set_style_border_side(root, from_left ? LV_BORDER_SIDE_RIGHT : LV_BORDER_SIDE_LEFT, 0);
     lv_obj_set_style_border_width(root, 1, 0);
     lv_obj_set_style_border_color(root, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_border_opa(root, 26, 0);   /* ~10% */
-    lv_obj_set_style_pad_left(root, -1, 0);     /* the hairline must not indent the screen: content stays truly centred */
+    if (from_left) lv_obj_set_style_pad_right(root, -1, 0);
+    else lv_obj_set_style_pad_left(root, -1, 0);     /* the hairline must not indent the screen: content stays truly centred */
 }
 
 /* Like start(), but with a cubic EASE-OUT path (cubic-bezier 0.33,1,0.68,1) - the "confident arrival"
