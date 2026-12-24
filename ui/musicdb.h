@@ -76,6 +76,10 @@ int               mdb_track_no_by_path(const char *path);   /* SONG.TRACK of a p
  * list_type (0=all,2=artist,3=album,10=genre) + name, matching mq_player's
  * exact ORDER BY so a tap lands on the exact track. Returns >=1. */
 int               mdb_play_pos(int id, int list_type, const char *name);
+/* list_type 4 = a folder: name is its path, without the folders inside it, in the order Browse Files shows (folderbrowser.c
+ * fb_cmp). The player link (ipc_mpd.c) builds the queue from the same two lines. SACD images are not part of it. */
+#define MDB_FOLDER_WHERE "PATH>=?1||'/' AND PATH<?1||'0' AND instr(substr(PATH,length(?1)+2),'/')=0 AND IFNULL(IS_ISO,0)=0"
+#define MDB_FOLDER_ORDER "PATH COLLATE NOCASE,TRACK,ID"
 /* Current/last playing track from MEMORY_PLAY (for startup state-sync).
  * Fills *out (title/artist/album/dur_ms/id), *pos_ms, *is_playing. 1 if found. */
 int               mdb_current_play(mdb_song_t *out, int *pos_ms, int *is_playing);

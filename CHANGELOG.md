@@ -6,6 +6,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 - **Albums** show and play a song once when it is also in other folders, such as playlist folders. Songs, search, playlists, favourites and
   Browse Files still have every file. System › Library management › Hide Duplicates turns it off.
+- **Browse Files** plays the folder: after the song you tap come the other songs in the same folder, in the order shown. Before, the next song
+  came from anywhere on the card.
 
 ## 5.0.1
 
