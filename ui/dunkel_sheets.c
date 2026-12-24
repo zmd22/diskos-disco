@@ -294,6 +294,121 @@ static void tm_cb(lv_event_t *e) {
             break;
     }
 }
+/* PROTOTYPE: three layouts to choose from */
+enum { TB_FAV, TB_ADD, TB_SHUF, TB_REP, TB_ALBUM, TB_ARTIST, TB_LYR, TB_INFO, TB_N };
+static lv_obj_t *g_tb[TB_N], *g_tbc[TB_N];
+static void tb_paint(void) {
+    int wm = simple_cfg_get_int("work_mode", 0), fav = ui_np_fav_state() == 1;
+    int on[TB_N] = { [TB_FAV] = fav, [TB_SHUF] = wm == 1, [TB_REP] = wm == 2 || wm == 3 };
+    for (int k = 0; k < TB_N; k++) if (g_tb[k]) {
+        lv_obj_set_style_bg_color(g_tb[k], on[k] ? TC(ACCENT_PRIMARY) : TC(SURFACE_RAISED), 0);
+        lv_obj_t *g = lv_obj_get_child(g_tb[k], 0);
+        if (k == TB_FAV) lv_label_set_text(g, on[k] ? IC_HEART : IC_HEART_O);
+        if (k <= TB_REP) lv_obj_set_style_text_color(g, on[k] ? TC(ON_ACCENT) : TC(TEXT_PRIMARY), 0);
+        if (k == TB_REP && g_tbc[k]) lv_label_set_text(g_tbc[k], wm == 2 ? "Repeat 1" : "Repeat");
+    }
+}
+static void tb_cb(lv_event_t *e) {
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+    if (k == TB_FAV) ui_np_fav_toggle();
+    else if (k == TB_SHUF || k == TB_REP) {
+        int wm = simple_cfg_get_int("work_mode", 0);
+        ui_np_mode_set(k == TB_SHUF ? (wm == 1 ? 0 : 1) : (wm == 3 ? 2 : wm == 2 ? 0 : 3));
+        dhome_mode_changed();
+    }
+    tb_paint();
+}
+static const char *const TBG[TB_N] = { IC_HEART_O, LV_SYMBOL_PLUS, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP, "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
+static const char *const TBN[TB_N] = { "Favourite", "Playlist", "Shuffle", "Repeat", "Album", "Artist", "Lyrics", "Info" };
+/* a filled button; words: beside the glyph (a card), cap: below it */
+static void tb_new(lv_obj_t *p, int k, int x, int y, int w, int h, const char *words, const char *cap, int mid) {
+    lv_obj_t *b = g_tb[k] = lv_obj_create(p);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_radius(b, h / 2, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    kit_keep(b);
+    lv_obj_t *g = glyph(b, TBG[k], TC(TEXT_PRIMARY), 22);
+    if (words) {
+        lv_obj_align(g, LV_ALIGN_LEFT_MID, mid ? 16 : 18, 0);
+        lv_obj_t *l = text(b, words, TF(UI_18), TC(TEXT_PRIMARY), 0, 0, w - 52 - 14);
+        lv_obj_set_height(l, lv_font_get_line_height(TF(UI_18)));
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, mid ? 48 : 52, 0);
+    } else lv_obj_center(g);
+    if (cap) {
+        lv_obj_t *c = g_tbc[k] = text(p, cap, TF(UI_14), TC(TEXT_SECONDARY), 0, 0, 0);
+        lv_obj_set_width(c, 84);
+        lv_obj_set_style_text_align(c, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(c, x + w / 2 - 42, y + h + 3);
+    }
+    ui_on(b, k == TB_ADD || k > TB_REP ? tm_cb : tb_cb, LV_EVENT_CLICKED,
+          (void *)(intptr_t)(k == TB_ADD ? TM_ADD : k > TB_REP ? TM_ALBUM + k - TB_ALBUM : k), TBN[k], UI_REACHABLE);
+}
+static lv_obj_t *mid_text(lv_obj_t *p, const char *s, const lv_font_t *f, lv_color_t c, int y, int w) {
+    lv_obj_t *l = text(p, s, f, c, 180 - w / 2, y, w);
+    lv_obj_set_height(l, lv_font_get_line_height(f));
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    return l;
+}
+static lv_obj_t *tm_art(lv_obj_t *p, int x, int y, int size) {
+    lv_obj_t *a = lv_image_create(p);
+    const char *th = size > 42 ? ui_current_cover_src() : ui_current_thumb_src();
+    if (th) lv_image_set_src(a, th);
+    lv_obj_set_pos(a, x, y);
+    lv_obj_set_size(a, size, size);
+    lv_image_set_inner_align(a, LV_IMAGE_ALIGN_STRETCH);
+    lv_obj_set_style_radius(a, size > 42 ? 8 : 6, 0);
+    lv_obj_set_style_clip_corner(a, true, 0);
+    kit_keep(a);
+    return a;
+}
+static void tm_proto(int v, const track_state_t *st) {
+    memset(g_tb, 0, sizeof g_tb);
+    memset(g_tbc, 0, sizeof g_tbc);
+    const char *title = st->title[0] ? st->title : "Unknown";
+    if (v == 1) {                                               /* eight round buttons, two rows */
+        int top = 48;
+        lv_obj_t *p = sheet_new(top);
+        mid_text(p, title, TF(HEADER_SM), TC(TEXT_PRIMARY), 72 - top, 230);
+        mid_text(p, st->artist, TF(UI_14), TC(TEXT_SECONDARY), 100 - top, 250);
+        for (int k = 0; k < TB_N; k++) tb_new(p, k, 180 - 29 + (2 * (k % 4) - 3) * (k < 4 ? 40 : 35), (k < 4 ? 130 : 226) - top, 58, 58, NULL, TBN[k], 0);
+    } else if (v == 2) {                                        /* round the rim, the cover in the middle */
+        lv_obj_t *p = sheet_new(0);
+        lv_obj_add_flag(lv_obj_get_child(p, 0), LV_OBJ_FLAG_HIDDEN);
+        static const int AT[TB_N] = { TB_FAV, TB_ADD, TB_REP, TB_ARTIST, TB_LYR, TB_ALBUM, TB_SHUF, TB_INFO };
+        for (int i = 0; i < TB_N; i++) {
+            double a = i * 3.14159265 / 4;
+            int cx = 180 + (int)lround(sin(a) * 134), cy = 172 - (int)lround(cos(a) * 132);
+            tb_new(p, AT[i], cx - 26, cy - 26, 52, 52, NULL, TBN[AT[i]], 0);
+        }
+        tm_art(p, 180 - 39, 108, 78);
+        mid_text(p, title, NAME_FACE, TC(TEXT_PRIMARY), 192, 150);
+        mid_text(p, st->artist, TF(UI_14), TC(TEXT_SECONDARY), 216, 150);
+    } else {                                                    /* cards that say where they go */
+        int top = 40;
+        lv_obj_t *p = sheet_new(top);
+        int tw = lv_text_get_width(title, (uint32_t)strlen(title), NAME_FACE, 0);
+        if (tw > 160) tw = 160;
+        int x = 180 - (36 + 10 + tw) / 2;
+        tm_art(p, x, 58 - top, 36);
+        lv_obj_t *t = text(p, title, NAME_FACE, TC(TEXT_PRIMARY), x + 46, 0, tw + 4);
+        lv_obj_set_height(t, lv_font_get_line_height(NAME_FACE));
+        lv_obj_set_y(t, 76 - top - lv_font_get_line_height(NAME_FACE) / 2);
+        tb_new(p, TB_ADD, 44, 102 - top, 222, 44, "Add to playlist", NULL, 0);
+        tb_new(p, TB_FAV, 272, 102 - top, 44, 44, NULL, NULL, 0);
+        tb_new(p, TB_ALBUM, 44, 152 - top, 272, 44, st->album[0] ? st->album : "Go to album", NULL, 0);
+        tb_new(p, TB_ARTIST, 44, 202 - top, 272, 44, st->artist[0] ? st->artist : "Go to artist", NULL, 0);
+        tb_new(p, TB_LYR, 48, 252 - top, 130, 44, "Lyrics", NULL, 1);
+        tb_new(p, TB_INFO, 184, 252 - top, 128, 44, "Info", NULL, 1);
+        tb_new(p, TB_SHUF, 104, 302 - top, 73, 40, NULL, NULL, 0);
+        tb_new(p, TB_REP, 183, 302 - top, 73, 40, NULL, NULL, 0);
+    }
+    tb_paint();
+}
 void dunkel_track_menu(void) {
     tm_mode_gone();
     track_state_t st;
@@ -304,6 +419,7 @@ void dunkel_track_menu(void) {
     }
     snprintf(g_song, sizeof g_song, "%s", st.path);
     dunkel_sheet_close_all();
+    if (getenv("DISCO_TM")) { tm_proto(atoi(getenv("DISCO_TM")), &st); return; }
     lv_obj_t *p = sheet_new(52);
     /* the song: its cover, title and artist, the heart */
     lv_obj_t *art = lv_image_create(p);
