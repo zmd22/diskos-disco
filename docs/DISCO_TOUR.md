@@ -56,7 +56,7 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 
 ## Sound and connections
 
-- **Sound:** EQ presets and your own profiles, DAC filter, ReplayGain, balance and a volume limit.
+- **Sound:** an equalizer with five simple faders or up to ten bands of your own, ten presets with names, DAC filter, ReplayGain, balance and a volume limit.
 - **Bluetooth:** each pair of headphones gets its best codec, including aptX and aptX HD
   ([more](BLUETOOTH.md)). Song Info shows the codec in use.
 - **USB DAC:** connect one and the sound moves to it.
