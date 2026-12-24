@@ -5,43 +5,44 @@ values must not. User-facing reference: [DISPLAY_SETTINGS.md](DISPLAY_SETTINGS.m
 
 ## Root categories
 
-1. Playback
-2. Audio
-3. Display
-4. Connectivity
-5. System
+1. Display
+2. Playback
+3. Audio
+4. Library
+5. Connectivity
 6. Battery & power
-7. Help
+7. System
 
-`GROUPS` in `ui/settings.c` is authoritative; lists, circular menus and the Zune dial all use it. Every category,
-including Help, must stay reachable.
+`GROUPS` in `ui/settings.c` is authoritative; lists, circular menus and the Zune dial all use it. Every category must stay reachable.
 
-## Submenu ordering
+## Which page, which place
 
-All lists (Zune included) sort via `settings_collect()` / `setting_compare()` in `ui/settings_order.h`. No
-theme-specific sorters.
+`LAYOUT[]` in `ui/settings_display.h` is the one table that says on which page a row is, under which name and in which place. A row of `TABLE[]`
+that isn't in it shows nowhere; the alignment test reports it. All themes read the same table. `settings_page()` holds the few exceptions, for
+submenus that would have a single row in a theme: that row moves up instead. No theme-specific sorters, no alphabetical sorting.
 
-1. Pinned-first entries.
-2. Actions, info, sliders and multi-option rows, alphabetical by English label (case-insensitive).
-3. On/Off rows (toggles, and selectors whose options are exactly Off/On), alphabetical.
-4. Pinned-last entry.
+1. What people need most comes first.
+2. Rows that belong together are next to each other.
+3. The last place is as easy to reach as the first: it holds something people look for (Theme, Sleep timer, Working Mode, Bluetooth, Shut down,
+   About), never a leftover.
+4. A submenu has at least two rows. Two rows never lead to the same place.
+5. A row that does nothing in a theme isn't shown there. One that depends on another setting stays, dimmed, with its reason.
+6. The header line has room for about 14 letters: a longer page name gets a short form in `settings_page_heading()`.
 
-Playback pins Play Mode, then Equalizer, first and SongSphere last. Resume Playback (Off/Position/Song) isn't On/Off.
-
-Sorting applies to rows only: never reorder preset IDs, stored indices, ordered actions (theme choices) or
+The order applies to rows only: never reorder preset IDs, stored indices, ordered actions (theme choices) or
 user-ordered Shortcuts/QS editors. Keys, defaults and handlers survive moves. Library seek stays 0 = A-Z keys,
 1 = A-Z wheel.
 
 ## Row presentation and routing
 
-- Actions open the same screen in every theme. **Playback › Equalizer** opens `SCR_EQ`; don't bring back the old
+- Actions open the same screen in every theme. **Audio › Equalizer** opens `SCR_EQ`; don't bring back the old
   `eq_preset` cycler or a second Custom EQ row.
 - Theme settings use the shared presentation/visibility map. Unavailable rows keep their explanation; disabled rows
   never change values.
 - Info and unavailable values go under the title when two columns would clip. Keep the theme's fonts, colours, row style.
 - Circular root captions may wrap.
 - Subpage Back goes to its `SUBGROUP` parent; category Back goes to Settings (Zune too; don't flatten System for Zune).
-- Keep `display_group_alias()` so old Network/Power deep links reach Connectivity / Battery & power.
+- Keep `display_group_alias()`: it leads links with an old page name to the page that has its rows now.
 
 ## DSD information
 
@@ -53,7 +54,7 @@ work. Don't invent a command, write a sysconfig DSD column or present this row a
 
 Themes keep their own look and way of moving about; the options, names and order are shared. Change all of them together.
 
-- **Main menu:** Now Playing, Library, Queue, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts,
+- **Main menu:** Now Playing, Queue, Library, Search, Shuffle Songs, Equalizer, Modes, Sendspin, Bluetooth, Wi-Fi, Weather, Shortcuts,
   Apps, Settings. Now Playing, Apps and Settings are fixed: the editor can move them but not take them out, and a saved menu without Apps
   gets it just before Settings. Tables: `SEC[]` in `disco.c` (Disco, Squash, Null: eleven by default and at most, the rest in the editor), `MENU[]` in
   `dunkel_sheets.c`, `zune_home.c`, `ITEMS[]` in `classic.c`, and `MAIN[]` in `apps.c` for the themes without a main menu (Ring, Braun,
@@ -62,7 +63,9 @@ Themes keep their own look and way of moving about; the options, names and order
 - **Quick Settings, default:** Wi-Fi, Bluetooth, Equalizer, Modes, Shuffle, Sleep, Search, Settings. With seven places Search is left
   out, with six Sleep too. A saved arrangement is never changed.
 - **Track and song menus:** the rings have Favourite, Lyrics, Album, Artist, View queue, Info, +Queue, +Playlist (Tags is Auto-tag in
-  Song info). A song held in the Library has Play next in place of View queue. The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`.
+  Song info). A song held in the Library has Play next in place of View queue. The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`:
+  Add to queue, Add to playlist, Favourite, Album, Artist, Lyrics, Immersive, Song info, Tags, Play mode, Equalizer, Sleep timer, View queue.
+  The held song's list (`songmenu.c`) starts with Play next and otherwise goes the same way.
 - **Shortcuts** is the name of that page in every theme; "All apps" is the list behind it.
 
 ## Verification before merging
@@ -78,19 +81,19 @@ info and scrolling. This doesn't replace on-device audio testing or a target bui
 
 ## Approved hierarchy
 
-| Category | Ordered contents |
+`ORDER` in `ui/tests/settings_alignment_test.py` has every page in full. Rows a theme or firmware doesn't support are left out.
+
+| Page | Ordered contents |
 | --- | --- |
-| Playback | Play mode; Equalizer; alphabetical choices; alphabetical On/Off items; SongSphere last |
-| Audio | Balance; DAC filter; DSD output (read-only); Gain; Max volume; ReplayGain; Working mode; DRE; Gapless; supported SPDIF |
-| Display | Brightness; Theme picker; selected theme settings; supported Light / dark; QS style; Immersive; Library appearance; Navigation; Screensaver GIF; Clock on GIF (with a GIF chosen); Text & layout |
-| Connectivity | Wi-Fi; Bluetooth (Devices, codec); aptX; Quiet Wi-Fi for Bluetooth; MA Sendspin; Online services |
-| System | Language; Controls; Date & time; Library management; Maintenance |
-| Battery & power | Details; Idle power-off; Restart; Screen-off delay; Screensaver delay; Shut down player; Sleep timer; supported battery-percentage display; Charging limit |
-| Help | How to; About; supported interaction hints; Show hints again |
+| Display | Brightness; Outdoor mode; Light / dark; Text & layout; Lyrics & Immersive; Screensaver & lock; Menus & gestures; theme settings; Theme |
+| Playback | Play Mode; Resume Playback; Play Through Folders; Up Next; SongSphere; Sleep timer |
+| Audio | Equalizer; Max Volume; Gain; Balance; ReplayGain; Gapless; DAC Filter; DRE; DSD Output (read-only); SPDIF; Working Mode |
+| Library | Rescan Library; Import Playlists; Hide Duplicates; Artists; Library seek; Album track numbers; Artwork cache; Album View |
+| Connectivity | Wi-Fi; Sendspin; MPD Remote Control; Online services; Quiet Wi-Fi for Bluetooth; aptX; Bluetooth Codec; Bluetooth |
+| Battery & power | Battery details; Battery percentage; Charging Limit; Idle Power-off; Restart; Shut down |
+| System | Update; Language; Date & Time; Volume Keys; Default UI; Help; Debug Mode; Reset Disco Settings; About |
+| Screensaver & lock | Screensaver delay; style or lock screen; Screensaver GIF; Clock on GIF; Lock on timeout; Screen-off delay |
+| Menus & gestures | Menu items; Quick Settings items, style and layout; Shortcuts; Navigation side; Menu timeout; Gestures |
+| Theme settings | Colours, Music screen (with Show on screen) and the theme's own switches |
 
-Theme settings hold Appearance, Music screen, Navigation, Quick settings layout and Screensaver pages where they
-apply; empty submenus are omitted. List motion and Zune icon/menu assignments are theme-owned. QS items and Shortcuts
-are shared Navigation entries with per-theme stored choices.
-
-Sleep timer: Duration and When sleep ends. Screen-off and screensaver timing are in Battery & power; saver design is
-theme-owned. Startup disc colour and the preset-only Equalizer shortcut were removed.
+Startup disc colour and the preset-only Equalizer shortcut were removed.

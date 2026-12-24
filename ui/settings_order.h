@@ -16,65 +16,44 @@ static int settings_hidden(const setting_t *s) {
     if (!ON_DISCFW && !strcmp(k, DISCFW_CFG_MPD_NET)) return 1;   /* FiiO's player is not MPD */
     /* discfw has aptX built in, always quietens Wi-Fi, and picks the codec for each headphone */
     if (ON_DISCFW ? !strcmp(k, "bt_codec") || !strcmp(k, "bt_aptx") || !strcmp(k, "bt_wifi_quiet") : !strcmp(k, "bt_codec_dfw")) return 1;
-    if (s->apply == apply_grp_discoqs && !(th_disco() || th_null())) return 1;
-    if (s->apply == apply_grp_zune) return 1;
-    if (s->apply == apply_grp_musicprogress && th_null()) return 1;
-    if (!strcmp(k, "outdoor") && (th_null() || th_zune())) return 1;
-    if (s->apply == apply_grp_discocolours && th_classic()) return 1;   /* Graphite: Appearance held only Outdoor */
-    if (s->apply == apply_theme_navigation && !(th_disco_family() || th_null() || th_zune())) return 1;
-    if (!strcmp(k, "disco_times") && !(th_disco_family())) return 1;
-    if ((!strcmp(k, "clock_weather") || !strcmp(k, "clock_batt_pct")) && !(th_disco_family() || th_null())) return 1;
-    if ((s->apply == apply_disco_menu || s->apply == apply_grp_discolayout) && !(th_disco_family() || th_null())) return 1;
-    if (s->apply == apply_grp_musicscreen && th_zune()) return 1;
-    if ((s->apply == apply_grp_musictext || s->apply == apply_grp_musicinfo || s->apply == apply_grp_musicprogress) && !(th_disco_family() || th_null())) return 1;
-    if (s->apply == apply_grp_clockinfo && !(th_disco_family() || th_null())) return 1;
-    if (s->apply == apply_grp_screenstandby && !(th_zune() || theme_preset() == THEME_PRESET_RING || theme_preset() == THEME_PRESET_STONE || theme_custom_active())) return 1;
+    if (!strcmp(k, "outdoor") && th_zune()) return 1;                         /* theme.c: Zune never enters it */
+    if (!strcmp(k, "theme_variant") && th_dunkel()) return 1;                  /* always dark, or the cover's own colours */
+    if (!strcmp(k, "disco_times") && !th_disco_family()) return 1;
+    if ((!strcmp(k, "clock_weather") || !strcmp(k, "clock_batt_pct")) && !has_hints()) return 1;
+    if (!strcmp(k, "saver_style") && theme_preset() != THEME_PRESET_RING && theme_preset() != THEME_PRESET_STONE && !theme_custom_active()) return 1;
+    /* Up Next: a button on these themes' Home, and holding Queue on their Now Playing */
+    if (!strcmp(k, "up_next") && (has_hints() || th_zune() || th_braun2())) return 1;
+    if (s->apply == apply_theme_settings && th_zune()) return 1;                /* its one setting, the accent, is in Display */
+    if (s->apply == apply_grp_discolayout && !has_gestures()) return 1;
+    if (s->apply == apply_disco_menu && !has_hints()) return 1;
+    if ((s->apply == apply_grp_musicscreen || s->apply == apply_grp_discocolours) && !has_music_page()) return 1;
+    if (s->apply == apply_grp_musicinfo && !has_hints()) return 1;
+    if (s->apply == apply_grp_help && !has_hints()) return 1;
     return 0;
 }
-/* Shared submenu template. See docs/SETTINGS_TEMPLATE.md.
- * Sort rows, never stored option values, preset IDs or user-arranged shortcuts. */
 static int setting_is_onoff(const setting_t *s) {
     return s->type == ST_TOGGLE || ((s->type == ST_CYCLER || s->type == ST_CHOICE) &&
         s->nopts == 2 && !strcmp(s->opts[0], "Off") && !strcmp(s->opts[1], "On"));
 }
-static int setting_order_band(const setting_t *s) {
-    /* Explicit Playback exceptions precede/follow the default alphabetic bands. */
-    if (!strcmp(s->group, "Playback")) {
-        if (s->cfg_key && !strcmp(s->cfg_key, "work_mode")) return 0;
-        if (s->apply == apply_eq_custom) return 1;
-        if (s->cfg_key && !strcmp(s->cfg_key, "songsphere")) return 4;
-    }
-    const char *k = s->cfg_key ? s->cfg_key : "";
-    if (!strcmp(k, "brightness")) return -30;
-    if (!strcmp(k, "theme_preset")) return -29;
-    if (s->apply == apply_theme_settings) return -28;
-    if (!strcmp(k, "theme_variant")) return -27;
-    if (th_classic() && !strcmp(k, "outdoor")) return -26;   /* Graphite: right under Light / dark */
-    if (s->apply == apply_wifi || s->apply == apply_battery || s->apply == apply_open_datetime || s->apply == apply_volkeys_group || s->apply == apply_rescan || s->apply == system_update_sd_open || s->apply == apply_howto || s->apply == apply_ma_server || s->apply == apply_bluetooth_connection) return -20;
-    if (s->apply == apply_bluetooth_settings || !strcmp(k, "idle_off_idx")) return -19;
-    if (!strcmp(k, "language") || !strcmp(k, "font_size") || !strcmp(k, "album_view") || !strcmp(k, "imm_style") || !strcmp(k, "sleep_idx")) return -20;
-    if (!strcmp(s->group, "Volume Keys")) return !strcmp(k, "key_single") ? -20 : !strcmp(k, "key_double") ? -19 : -18;
-    return setting_is_onoff(s) ? 3 : 2;
-}
-static int setting_compare(const setting_t *a, const setting_t *b) {
-    int band = setting_order_band(a)-setting_order_band(b);
-    return band ? band : strcasecmp(display_label(a), display_label(b));
+/* A page's rows in LAYOUT's order. Zune's accent colour takes the place of the "Zune settings" it stands in for. */
+static int setting_rank(const setting_t *s) {
+    if (th_zune() && s->apply == apply_open_colorpick)
+        for (int i = 0; i < N_LAYOUT; i++) if (LAYOUT[i].apply == apply_theme_settings) return i;
+    return layout_index(s);
 }
 static int settings_collect(const char *group, int indices[N_SETTINGS]) {
-    int count = 0;
+    int count = 0, rank[N_SETTINGS];
     for (int i = 0; i < N_SETTINGS; i++) {
         const setting_t *s = &TABLE[i];
         const char *page = settings_page(s);
-        if (!page || strcmp(page, group) || display_variant_hidden(s)) continue;
-        if (settings_hidden(s)) continue;
-
-        int at = count;
-        while (at > 0 && setting_compare(s, &TABLE[indices[at-1]]) < 0) {
+        if (!page || strcmp(page, group) || display_variant_hidden(s) || settings_hidden(s)) continue;
+        int r = setting_rank(s), at = count++;
+        for (; at > 0 && r < rank[at-1]; at--) {
             indices[at] = indices[at-1];
-            --at;
+            rank[at] = rank[at-1];
         }
         indices[at] = i;
-        ++count;
+        rank[at] = r;
     }
     return count;
 }

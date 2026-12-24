@@ -3,7 +3,7 @@
 
     python3 send-update.py discfw-disco-....squashfs 192.168.1.50
 
-On the Disc, turn on Settings > System > Maintenance > Debug Mode first: it shows the address and the password that ssh
+On the Disc, turn on Settings > System > Debug Mode first: it shows the address and the password that ssh
 asks for here. The Disc downloads the image through that one ssh connection (nothing on this computer has to accept
 connections), then goes through the same steps as an update from GitHub: check, trial start, write. If the new version
 doesn't start, the Disc goes back to the one it has.

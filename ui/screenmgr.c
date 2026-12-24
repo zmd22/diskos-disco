@@ -208,7 +208,7 @@ static void transition_core(int from, int to, int dir)
     else if (to == SCR_QUEUE) queue_refresh();              /* the up-next queue */
     else if (to == SCR_MODEINFO) modeinfo_refresh();         /* the active working mode */
     else if (to == SCR_MA) ma_refresh();                     /* Music Assistant */
-    else if (to == SCR_SCCONFIG) shortcuts_config_refresh();   /* Settings > Display > Shortcuts */
+    else if (to == SCR_SCCONFIG) shortcuts_config_refresh();   /* Settings > Display > Menus & gestures > Shortcuts */
     else if (to == SCR_NPMENU) npmenu_refresh_art();        /* the cover in the menu's hub */
     else if (to == SCR_TUNE)  tune_refresh();
     else if (to == SCR_UPNEXT) upnext_refresh();   /* the live queue, read on every entry */

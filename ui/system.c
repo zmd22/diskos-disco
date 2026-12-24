@@ -986,7 +986,7 @@ void system_reset_open(int v) {
         zune_confirm("reset settings?", "look and behaviour go back to defaults, then diskos restarts. music, wi-fi, bluetooth, eq and audio are kept.", "cancel", "reset", reset_go);
         return;
     }
-    lv_obj_t *c = modal_card("Reset diskOS settings?", 250);
+    lv_obj_t *c = modal_card("Reset Disco settings?", 250);
     modal_text(c, "Look and behaviour settings go back to defaults, then diskOS restarts. Music, Wi-Fi, Bluetooth, Last.fm, EQ and audio settings are kept.", 46, THEME_CLR_TEXT_MUTED);
     modal_pill(c, -58, "Cancel", THEME_CLR_TEXT_SECONDARY, cb_close, "system.reset_cancel");
     modal_pill(c,  58, "Reset", THEME_CLR_STATUS_DANGER, cb_reset_go, "system.reset_go");

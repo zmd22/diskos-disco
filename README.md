@@ -86,7 +86,7 @@ Your music, library, playlists and Disco settings stay. Enter your Wi-Fi passwor
 
 **[Full guide with troubleshooting](docs/INSTALL.md)**
 
-**Updating:** Settings › System › Maintenance › Update Disco, over Wi-Fi.
+**Updating:** Settings › System › Update Disco, over Wi-Fi.
 **Going back:** the same flasher puts FiiO's firmware back with **Restore stock firmware**.
 
 Disco 4, no longer supported, is still there: [release 4.0.0](https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0) and

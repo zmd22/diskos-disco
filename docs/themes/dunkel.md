@@ -31,7 +31,7 @@ Dunkel has no separate Home screen. Music is where you start, and every other sc
 | Quick Settings | **Pull down** from the top, as in every theme. |
 
 The progress shows as a **Linear** bar under the title or an **Arc** around the edge
-(**Settings › Display › Music screen › Progress**). With the Arc, the times sit at its two ends and the buttons
+(**Settings › Display › Dunkel settings › Music screen › Progress shape**). With the Arc, the times sit at its two ends and the buttons
 move up into the space between.
 
 ![Dunkel with the Arc and the clock](../site/screens/dunkel-clock.webp)
@@ -40,7 +40,7 @@ move up into the space between.
 
 Menus open as sheets from the bottom of the screen. Swipe one down, or tap above it, to close it.
 
-- **The main menu** (swipe up) is a scrolling list with big rows: Now Playing, Library, Queue, Search, Equalizer, Apps and
+- **The main menu** (swipe up) is a scrolling list with big rows: Now Playing, Queue, Library, Search, Equalizer, Apps and
   the rest, with the time, battery and weather on top.
 - **Next up** (swipe in from the right) shows what plays next, with In order, Shuffle and Repeat.
 - **The track menu** (tap the title) has the song and a heart for Favourite at the top, then Add to playlist, Go to
