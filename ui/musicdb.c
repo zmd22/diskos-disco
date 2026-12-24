@@ -21,6 +21,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 
 #ifndef DB_PATH
 #define DB_PATH "/usr/data/fiio/db/song.db"
@@ -32,6 +33,10 @@
 static mdb_row_t *g_songs = NULL;
 static struct strblk *g_strs;    /* the texts of g_songs */
 static int g_n = 0;
+static unsigned g_songs_rev;     /* counts the reads: rows from an older one are gone */
+unsigned mdb_songs_rev(void) {
+    return g_songs_rev;
+}
 static int g_cap = 0;
 /* Copies of a song that album lists leave out (Hide Duplicates): row `idx` is the same song as row `keep`,
  * which lies in another folder. Sorted by idx; found when the list is read (dups_find). */
@@ -700,6 +705,7 @@ void mdb_load_wait(void) {
     g_dup = g_ld.set.dup;
     g_ndup = g_ld.set.ndup;
     g_songs = g_ld.set.v;
+    g_songs_rev++;
     g_strs = g_ld.set.str;
     g_n = g_ld.set.n;
     g_cap = g_ld.set.cap;
@@ -743,6 +749,7 @@ int mdb_load(void) {
     g_ndup = set.ndup;
     g_strs = set.str;
     g_songs = set.v;
+    g_songs_rev++;
     g_n = set.n;
     g_cap = set.cap;
     g_load_err = set.err;
@@ -4512,11 +4519,118 @@ int mdb_playlists(char names[][MDB_STR], long *ids, int cap) {
     return n;
 }
 
-/* artists whose name contains q (the Artists list's own names, so a tap opens exactly that artist) */
-/* Search: the matching artists with the most songs first (ties keep the Artists list's order). One pass over the
- * songs counts every match, so a short query stays quick. */
+/* ---- Search ------------------------------------------------------------------------------------------------------
+ * The keyboard has plain letters only, so texts are compared folded: small letters, no accents, no punctuation
+ * ("beyonce" finds Beyoncé, "acdc" finds AC/DC). Every word of the query has to be in the song's title, artist or album. */
+#define SQ_WORDS 8
+#define SQ_FOLD (MDB_STR + 8)                               /* folding never makes a text longer */
 typedef struct {
-    int idx, songs;
+    char all[SQ_FOLD], buf[SQ_FOLD];
+    const char *raw, *w[SQ_WORDS];
+    int n;
+    unsigned full;                                           /* a bit for every word */
+} sq_t;
+/* U+00C0-U+017F and U+0218-U+021B without their accents; '*' = two letters, '.' = left out */
+static const char SQ_LAT[] = "aaaaaa*ceeeeiiiidnooooo.ouuuuy**aaaaaa*ceeeeiiiidnooooo.ouuuuy*y"
+    "aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiii**jjkkklllllllllln" "nnnnnnnnoooooo**rrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
+static const char *sq_two(unsigned u) {
+    switch (u) {
+        case 0xC6: case 0xE6: return "ae";
+        case 0xDE: case 0xFE: return "th";
+        case 0xDF: return "ss";
+        case 0x132: case 0x133: return "ij";
+        case 0x152: case 0x153: return "oe";
+        default: return "";
+    }
+}
+static int sq_fold(const char *s, char *out, int cap) {
+    const unsigned char *p = (const unsigned char *)s;
+    int n = 0;
+    while (*p && n < cap - 4) {
+        unsigned c = *p;
+        if (c < 0x80) {
+            p++;
+            if (c >= 'A' && c <= 'Z') out[n++] = (char)(c + 32);
+            else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out[n++] = (char)c;
+            else if (c <= ' ' && n && out[n - 1] != ' ') out[n++] = ' ';
+            continue;
+        }
+        if ((c & 0xE0) == 0xC0 && (p[1] & 0xC0) == 0x80) {
+            unsigned u = (c & 0x1F) << 6 | (p[1] & 0x3F);
+            char l = u >= 0xC0 && u < 0x180 ? SQ_LAT[u - 0xC0] : u == 0x218 || u == 0x219 ? 's' : u == 0x21A || u == 0x21B ? 't' : 0;
+            if (l == '*') for (const char *t = sq_two(u); *t; t++) out[n++] = *t;
+            else if (l && l != '.') out[n++] = l;
+            else if (!l && u >= 0xC0 && !(u >= 0x300 && u < 0x370)) {   /* other scripts stay; loose accents go */
+                if (u >= 0x410 && u < 0x430) u += 0x20;               /* Cyrillic capitals */
+                else if (u >= 0x400 && u < 0x410) u += 0x50;
+                out[n++] = (char)(0xC0 | u >> 6);
+                out[n++] = (char)(0x80 | (u & 0x3F));
+            }
+            p += 2;
+            continue;
+        }
+        if (c == 0xE2 && p[1] == 0x80 && p[2]) {                     /* typographic quotes, dashes, dots */
+            p += 3;
+            continue;
+        }
+        out[n++] = (char)c;
+        p++;
+    }
+    while (n && out[n - 1] == ' ') n--;
+    out[n] = 0;
+    return n;
+}
+static void sq_init(sq_t *q, const char *text) {
+    memset(q, 0, sizeof *q);
+    q->raw = text;
+    sq_fold(text, q->all, sizeof q->all);
+    memcpy(q->buf, q->all, sizeof q->buf);
+    for (char *p = q->buf; *p && q->n < SQ_WORDS; ) {
+        q->w[q->n++] = p;
+        while (*p && (*p != ' ' || q->n == SQ_WORDS)) p++;           /* the last one takes whatever is left */
+        if (*p) *p++ = 0;
+    }
+    q->full = (1u << (q->n ? q->n : 1)) - 1;
+}
+/* which of the words are in s; a query of punctuation only ("!!!") is looked for as typed */
+static unsigned sq_mask(const sq_t *q, const char *s, char *f) {
+    if (!q->n) return strcasestr(s, q->raw) ? 1u : 0u;
+    unsigned m = 0;
+    sq_fold(s, f, SQ_FOLD);
+    for (int i = 0; i < q->n; i++) if (strstr(f, q->w[i])) m |= 1u << i;
+    return m;
+}
+/* how well a folded name fits: 0 the query itself, 1 starts with it, 2 has it at the start of a word, 3 has it, 4 its words apart */
+static int sq_rank(const sq_t *q, const char *f) {
+    size_t l = strlen(q->all);
+    const char *p = q->n ? strstr(f, q->all) : NULL;
+    if (!p) return q->n ? 4 : 3;
+    if (p == f) return f[l] ? 1 : 0;
+    for (; p; p = strstr(p + 1, q->all)) if (p[-1] == ' ') return 2;
+    return 3;
+}
+/* artists and albums are stored once and shared by their songs: remember what was found in each */
+#define SQ_SEEN 2048
+typedef struct {
+    const char *s;
+    unsigned m;
+} sq_seen_t;
+static unsigned sq_mask_seen(const sq_t *q, const char *s, char *f, sq_seen_t *seen) {
+    if (!s[0]) return 0;
+    if (!seen) return sq_mask(q, s, f);
+    sq_seen_t *e = &seen[((uintptr_t)s * 2654435761u >> 8) % SQ_SEEN];
+    if (e->s != s) {
+        e->m = sq_mask(q, s, f);
+        e->s = s;
+    }
+    return e->m;
+}
+
+/* artists whose name fits q (the Artists list's own names, so a tap opens exactly that artist): the name itself first,
+ * then names with q at the start of a word, then the rest; in each the ones with the most songs first (ties keep the
+ * Artists list's order). One pass over the songs counts every match, so a short query stays quick. */
+typedef struct {
+    int idx, songs, rank;
 } mdb_sa_t;
 static int g_sa_exact;                                       /* by album artist: names compare exactly */
 static int mdb_sa_name_cmp(const void *a, const void *b) {
@@ -4525,6 +4639,7 @@ static int mdb_sa_name_cmp(const void *a, const void *b) {
 }
 static int mdb_sa_rank_cmp(const void *a, const void *b) {
     const mdb_sa_t *x = a, *y = b;
+    if (x->rank != y->rank) return x->rank - y->rank;
     if (x->songs != y->songs) return y->songs - x->songs;
     return x->idx - y->idx;
 }
@@ -4538,44 +4653,49 @@ static mdb_sa_t *mdb_sa_find(mdb_sa_t *m, int n, const char *name) {
     }
     return NULL;
 }
-int mdb_search_artists(const char *q, char names[][MDB_STR], int cap) {
+int mdb_search_artists(const char *text, char names[][MDB_STR], int cap) {
     mdb_load_wait();
-    if (!q || !q[0] || cap <= 0) return 0;
+    if (!text || !text[0] || cap <= 0) return 0;
     if (mdb_artist_count() <= 0 || !g_cart) return 0;
+    sq_t q;
+    char f[SQ_FOLD];
+    sq_init(&q, text);
     mdb_sa_t *m = malloc((size_t)g_cart_n * sizeof *m);
     int n = 0;
-    if (!m) {                                                  /* no memory: the old way, list order */
-        for (int i = 0; i < g_cart_n && n < cap; i++) if (strcasestr(g_cart[i], q)) memcpy(names[n++], g_cart[i], MDB_STR);
+    if (!m) {                                                  /* no memory: list order */
+        for (int i = 0; i < g_cart_n && n < cap; i++) if (sq_mask(&q, g_cart[i], f) == q.full) memcpy(names[n++], g_cart[i], MDB_STR);
         return n;
     }
-    for (int i = 0; i < g_cart_n; i++) if (strcasestr(g_cart[i], q)) {
+    for (int i = 0; i < g_cart_n; i++) if (sq_mask(&q, g_cart[i], f) == q.full) {
+        int rank = q.n ? sq_rank(&q, f) : 3;
         m[n].idx = i;
         m[n].songs = 0;
+        m[n].rank = rank == 0 ? 0 : rank <= 2 ? 1 : 2;
         n++;
     }
     if (n > 1) {                                               /* count each match's songs in one pass */
         g_sa_exact = g_artist_mode;
         qsort(m, (size_t)n, sizeof *m, mdb_sa_name_cmp);
+        sq_seen_t *seen = calloc(SQ_SEEN, sizeof *seen);
         char tok[16][MDB_STR];
         for (int i = 0; i < g_n; i++) {
+            const char *a = g_artist_mode ? g_songs[i].artist_group : g_songs[i].artist;
+            if (sq_mask_seen(&q, a, f, seen) != q.full) continue;
             if (g_artist_mode) {
-                if (!g_songs[i].artist_group[0] || !strcasestr(g_songs[i].artist_group, q)) continue;
-                mdb_sa_t *f = mdb_sa_find(m, n, g_songs[i].artist_group);
-                if (f) f->songs++;
+                mdb_sa_t *e = mdb_sa_find(m, n, a);
+                if (e) e->songs++;
             } else {
-                if (!strcasestr(g_songs[i].artist, q)) continue;
-                int k = mdb_split_artists(g_songs[i].artist, tok, 16);
+                int k = mdb_split_artists(a, tok, 16);
                 for (int t = 0; t < k; t++) {
                     int dup = 0;
                     for (int u = 0; u < t; u++) if (!strcasecmp(tok[u], tok[t])) dup = 1;
-                    if (dup || !strcasestr(tok[t], q)) continue;
-                    mdb_sa_t *f = mdb_sa_find(m, n, tok[t]);
-                    if (f) f->songs++;
+                    if (dup) continue;
+                    mdb_sa_t *e = mdb_sa_find(m, n, tok[t]);
+                    if (e) e->songs++;
                 }
             }
         }
-    }
-    if (n > 1) {
+        free(seen);
         qsort(m, (size_t)n, sizeof *m, mdb_sa_rank_cmp);
     }
     if (n > cap) n = cap;
@@ -4583,16 +4703,38 @@ int mdb_search_artists(const char *q, char names[][MDB_STR], int cap) {
     free(m);
     return n;
 }
-int mdb_search(const char *q, const mdb_row_t **out, int cap) {
+/* the best `cap` songs: titles by how well they fit, then songs found by their artist, then by album or a mix; each group in
+ * the list's order. Returns how many songs match in all. */
+int mdb_search(const char *text, const mdb_row_t **out, int cap) {
     mdb_load_wait();
-    if (!q || !q[0]) return 0;
-    int n = 0;
-    for (int i = 0; i < g_n && n < cap; i++) {
+    if (!text || !text[0] || cap <= 0) return 0;
+    enum { RANKS = 7 };
+    int n[RANKS] = { 0 }, total = 0;
+    sq_t q;
+    char f[SQ_FOLD];
+    const mdb_row_t **best = malloc((size_t)cap * RANKS * sizeof *best);
+    if (!best) return 0;
+    sq_seen_t *seen = calloc(2 * SQ_SEEN, sizeof *seen);
+    sq_init(&q, text);
+    for (int i = 0; i < g_n; i++) {
         const mdb_row_t *s = &g_songs[i];
-        if (strcasestr(s->title, q) || strcasestr(s->artist, q) || strcasestr(s->album, q))
-            out[n++] = s;
+        unsigned t = sq_mask(&q, s->title, f);
+        int r;
+        if (t == q.full) r = sq_rank(&q, f);
+        else {
+            unsigned a = sq_mask_seen(&q, s->artist, f, seen);
+            if (a == q.full) r = 5;
+            else if ((t | a | sq_mask_seen(&q, s->album, f, seen ? seen + SQ_SEEN : NULL)) == q.full) r = 6;
+            else continue;
+        }
+        total++;
+        if (n[r] < cap) best[r * cap + n[r]++] = s;
     }
-    return n;
+    int k = 0;
+    for (int r = 0; r < RANKS; r++) for (int i = 0; i < n[r] && k < cap; i++) out[k++] = best[r * cap + i];
+    free(seen);
+    free(best);
+    return total;
 }
 
 int mdb_import_m3u_dir(const char *dir) {

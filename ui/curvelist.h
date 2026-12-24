@@ -7,7 +7,7 @@
 #include "lvgl/lvgl.h"
 typedef struct {
     lv_obj_t *list, *dot[11];
-    int cur, full_w, disco_style, own_rows;
+    int cur, full_w, disco_style, own_rows, fit;   /* fit: names always end inside a narrowed row (they are cut with "...") */
 } curvelist_t;
 void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w);
 void curvelist_update(curvelist_t *c);
