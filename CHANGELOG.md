@@ -2,6 +2,11 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Next
+
+- **Albums** show and play a song once when it is also in other folders, such as playlist folders. Songs, search, playlists, favourites and
+  Browse Files still have every file. System › Library management › Hide Duplicates turns it off.
+
 ## 5.0.1
 
 **Clearer text.** [Release notes](docs/releases/v5.0.1.md)

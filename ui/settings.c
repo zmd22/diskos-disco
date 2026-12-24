@@ -384,6 +384,10 @@ static void apply_charge_protect(int v) {
         lv_async_call(detail_refresh_async, NULL);
     }
 }
+static void apply_hide_dups(int v) {
+    mdb_set_hide_dups(v);
+    library_refresh();
+}
 /* Track Numbers: album song lists show each song's track number (stock "TRACK_DISPLAY", drawn by diskOS) */
 static void apply_track_numbers(int v) {
     ui_set_track_display(v);
@@ -986,6 +990,7 @@ void settings_apply_startup(void) {
         int ac = mdb_artist_class_type();                 /* the player's Artist / Album Artist grouping (it owns it) */
         if (ac >= 0 && ac != simple_cfg_get_int("artist_class", 0)) simple_cfg_set_int("artist_class", ac);
         mdb_set_artist_mode(ac == 1);
+        mdb_set_hide_dups(simple_cfg_get_int("hide_dups", 1));
     }                   /* unknown -> by artist, as the player's queue can't be matched */
     {
         int fj = mdb_sysconfig_folder_jump();             /* the player's Play Through Folders switch (it owns it) */
@@ -1365,6 +1370,8 @@ static const setting_t TABLE[] = {
       "Re-scan the SD card for new or removed music.", NULL },
     { "Library",   "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Import", apply_import_m3u, 0,
       "Import .m3u / .m3u8 playlists found on the SD card.", NULL },
+    { "Library",   "Hide Duplicates", ST_TOGGLE, "hide_dups", 0, 1, 1, NULL, 0, NULL, apply_hide_dups, 1,
+      "Albums show a song once when it is also in another folder, such as a playlist folder. No files are changed.", NULL },
     { "Controls",   "Volume Keys", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_volkeys_group, 0,
       "Choose volume-key actions for press, double-press and hold: volume or track change.", NULL },
     { "Controls",   "Default UI",  ST_CYCLER, "boot_default", 0, 0, 0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0,

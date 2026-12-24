@@ -286,7 +286,7 @@ void *prepare_albums(void *unused) {
     sqlite3_exec(db, "PRAGMA cache_size=-512; PRAGMA mmap_size=0", NULL, NULL, NULL);
     sqlite3_progress_handler(db, 1000, scan_cancelled, NULL);
     /* Reservoir sample across all album identities: no first-600-albums bias. */
-    const char *sql = "SELECT COALESCE(ALBUM_ARTIST,ARTIST),ALBUM,MIN(PATH) FROM SONG WHERE ALBUM IS NOT NULL AND ALBUM<>'' AND lower(PATH) NOT LIKE '%.m4b' GROUP BY COALESCE(ALBUM_ARTIST,ARTIST),ALBUM HAVING COUNT(*)>=4";
+    const char *sql = "SELECT COALESCE(ALBUM_ARTIST,ARTIST),ALBUM,MIN(PATH) FROM SONG WHERE ALBUM IS NOT NULL AND ALBUM<>'' AND lower(PATH) NOT LIKE '%.m4b' GROUP BY COALESCE(ALBUM_ARTIST,ARTIST),ALBUM HAVING COUNT(DISTINCT IFNULL(NULLIF(TITLE,''),PATH))>=4";
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) goto fail;
     while ((rc = sqlite3_step(st)) == SQLITE_ROW && !atomic_load(&cancelled)) {
         const char *owner = (const char *)sqlite3_column_text(st, 0), *album = (const char *)sqlite3_column_text(st, 1), *path = (const char *)sqlite3_column_text(st, 2);

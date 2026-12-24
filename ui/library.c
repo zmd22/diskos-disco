@@ -1233,6 +1233,10 @@ static void focus_resolve(int n) {      /* find the focused song among this list
             g_focus_idx = i;
             break;
         }   /* returns 1 on success */
+    if (g_focus_idx < 0 && g_view == VIEW_GROUP) {                     /* a copy the album hides: the one shown for it */
+        int id = mdb_album_shown_id(mdb_song_id_by_path(g_focus_path));
+        for (int i = 0; id > 0 && i < n && g_focus_idx < 0; i++) if (g_buf[i]->id == id) g_focus_idx = i;
+    }
     /* Not cleared here: showing the Library rebuilds the list once more (library_refresh on show), and
      * the focus has to survive that. It is dropped on the user's next move - focus_clear() below. */
 }
@@ -1335,7 +1339,7 @@ static void album_ids(idlist_t *a, int i) {
     }
     for (int k = 0; k < total; k++) {
         const mdb_row_t *so = mdb_song(k);
-        if (!so || strcmp(so->album, g_gnames[i])) continue;
+        if (!so || strcmp(so->album, g_gnames[i]) || mdb_album_hides(k)) continue;
         if (g_gartists[i][0] && strcasecmp(so->artist_group, g_gartists[i]) && strcasecmp(so->artist, g_gartists[i])) continue;
         sl[m++] = so;
     }
@@ -2168,7 +2172,7 @@ static int artist_albums(const char *artist) {
     int n = 1;
     for (int i = 0; i < ns; i++) {
         const char *al = g_buf[i]->album;
-        if (!al[0]) continue;
+        if (!al[0] || mdb_artist_album_hides(g_buf[i], artist)) continue;
         int j = 1;
         while (j < n && strcasecmp(g_gnames[j], al) < 0) j++;
         if (j < n && !strcasecmp(g_gnames[j], al)) {
@@ -3039,6 +3043,7 @@ static void zlib_layout(void) {
     track_state_t st;
     ipc_get_state(&st);
     g_znow_id = st.have_track ? mdb_song_id_by_path(st.path) : 0;
+    if (g_view == VIEW_GROUP && (g_drill_kind == 1 || g_scope_lvl == 2)) g_znow_id = mdb_album_shown_id(g_znow_id);
     zthumb_cancel();
     free(g_zac);
     free(g_zsc);

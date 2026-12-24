@@ -1802,6 +1802,12 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
     return sent;
 }
 int ui_play_list(int list_type, const char *name, int pos1) {
+    mdb_plan_t plan;
+    if (list_type == 3 && mdb_album_shown_plan(name, &plan)) {   /* an album that hides duplicates: pos1 counts what it shows */
+        int ok = ui_play_plan(&plan, plan.ids[pos1 >= 1 && pos1 <= plan.count ? pos1 - 1 : 0]);
+        mdb_plan_free(&plan);
+        return ok;
+    }
     return ui_play_list_ex(list_type, name, pos1, -1);
 }
 int ui_play_context(int *type, char *name, int cap, long *pid) {
@@ -2042,6 +2048,12 @@ static int on_song_play(int id) {
             mdb_plan_free(&plan);
         }   /* ui_play_plan toasts its own failures */
         else ui_toast("Couldn't play that song");   /* never another scope: next/prev must stay in the group */
+        return ok;
+    }
+    mdb_plan_t shown;
+    if (lt == 3 && mdb_album_shown_plan(name, &shown)) {   /* an album that hides duplicates: exactly the songs it shows */
+        int ok = ui_play_plan(&shown, id);
+        mdb_plan_free(&shown);
         return ok;
     }
     int pos = mdb_play_pos(id, lt, name);
