@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 23 December 2026, for the code of 5.0.0.
+Last updated 24 December 2026, for the code of 5.0.1.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -53,7 +53,7 @@ Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed`
 
 ## Test versions
 
-All built on 23 December 2026 (times in UTC). "Online" means it was published in the
+Built on 23 December 2026 unless a date is given (times in UTC). "Online" means it was published in the
 [`discfw-dev` pre-release](https://github.com/zmd22/diskos-disco/releases/tag/discfw-dev), where older images stay for going back.
 
 | Build | Time | Online | What was new |
@@ -71,6 +71,8 @@ All built on 23 December 2026 (times in UTC). "Online" means it was published in
 | `b994aed` | 14:13 | yes | The Blink theme. |
 | `60eb2d7` | 14:32 | yes | Room for 2048 settings, which fixes "Couldn't save settings". |
 | **5.0.0** | 14:40 | release | `60eb2d7` with the release number. **Update Disco** offers releases; a Disc that ran a test version keeps getting those too. The update check was tested with a stand-in release server and the simulator, not on a Disc. |
+| `4925f8b` | 24 Dec, 00:42 | yes | Clearer text in Dunkel, Tide and Blink, wider rows in the menu for the playing song, Tide's Quick Settings names fit. |
+| **5.0.1** | 24 Dec, 01:10 | release | `4925f8b` with the release number. Seen in the simulator; no result from a real Disc yet. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset diskOS Settings shortens it.

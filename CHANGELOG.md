@@ -2,6 +2,16 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.0.1
+
+**Clearer text.** [Release notes](docs/releases/v5.0.1.md)
+
+- **Dunkel, Tide and Blink:** clearer text. Dunkel's names in lists and menus are larger and bolder. Small text is bolder in Dunkel and Tide,
+  and second lines are brighter in all three.
+- **Dunkel, Tide and Blink:** in the menu for the playing song, "Add to playlist" is no longer cut off with large text. The rows are wider, and
+  Shuffle and Repeat sit where the screen is widest.
+- **Tide:** names in Quick Settings fit their bubbles, and the bubbles are further apart.
+
 ## 5.0.0
 
 **Disco runs on discfw, and has two new themes.** [Release notes](docs/releases/v5.0.0.md)
