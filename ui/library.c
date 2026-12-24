@@ -3556,6 +3556,15 @@ void library_open_favourites(void) {
     g_from_artist = 0;
     library_reload();
 }
+void library_open_playlists(void) {              /* Up Next's Browse sheet */
+    focus_clear();
+    g_view = VIEW_PLAYLISTS;
+    g_drill_kind = 0;
+    g_deeplink = 0;
+    g_from_artist = 0;
+    library_reload();
+    screen_show(SCR_LIBRARY);
+}
 void library_open_album(const char *name) {
     focus_clear();
     g_view = VIEW_GROUP;

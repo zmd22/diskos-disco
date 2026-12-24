@@ -2,6 +2,8 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "screens.h"
 #include "dunkel.h"
+#include "i18n.h"
+#include "own_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "config.h"
@@ -47,7 +49,7 @@ static void un_note(const char *msg) {
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_20) : TF(UI_14), 0);
-    if (th_simple()) lv_obj_set_style_margin_top(l, 70, 0);
+    if (th_simple() && (!th_dunkel() || !g_un_n)) lv_obj_set_style_margin_top(l, 70, 0);   /* alone on the screen: towards the middle */
 }
 
 /* The list must still describe what is playing: same track (identity epoch), same queue row (an unknown pos_id on
@@ -121,7 +123,58 @@ static void un_row_cb(lv_event_t *e) {
     if (ui_queue_jump(ord) == 0) screen_show(SCR_NOWPLAYING);
 }
 
+/* Dunkel, Tide, Blink: as wide as the glass, four songs on the screen, and the one that plays in the accent */
+static void un_dunkel_row(int i) {
+    const mdb_qrow_t *q = &g_un_rows[i];
+    int cur = (i == 0), own = own_theme() != NULL;
+    const lv_font_t *tf = TF(USER_20), *sf = TF(UI_16);   /* the Library's row faces */
+    int th = lv_font_get_line_height(tf), sh = lv_font_get_line_height(sf);
+    lv_obj_t *r = lv_obj_create(g_un_list);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, 304, th + sh + 2);
+    lv_obj_set_style_radius(r, own ? LV_RADIUS_CIRCLE : 12, 0);
+    lv_obj_set_style_bg_color(r, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(r, cur && own ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(r, TC(RAISED_PRESSED), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    ui_on(r, un_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "upnext.un_row", UI_CORE);
+
+    char dur[12];
+    un_fmt_dur(q->dur_ms, dur, sizeof dur);
+    int dw = dur[0] ? lv_text_get_width(dur, (uint32_t)strlen(dur), TF(UI_14), 0) + 10 : 0, w = 304 - 40 - dw;
+    lv_obj_t *t = lv_label_create(r);
+    lv_label_set_text(t, q->title[0] ? q->title : "Untitled");
+    lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(t, 20, 2);
+    lv_obj_set_size(t, w, th);
+    lv_obj_set_style_text_font(t, tf, 0);
+    lv_obj_set_style_text_color(t, cur ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
+
+    const char *tag = cur ? "Now Playing" : q->base_id < 0 ? "Queued" : NULL;
+    lv_obj_t *s = lv_label_create(r);
+    if (tag) lv_label_set_text_fmt(s, q->artist[0] ? "%s \xC2\xB7 %s" : "%s", tr(tag), q->artist);
+    else lv_label_set_text(s, q->artist);
+    lv_label_set_long_mode(s, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(s, 20, th);
+    lv_obj_set_size(s, w, sh);
+    lv_obj_set_style_text_font(s, sf, 0);
+    lv_obj_set_style_text_color(s, TC(TEXT_LYRICS), 0);
+    if (dur[0]) {
+        lv_obj_t *d = lv_label_create(r);
+        lv_label_set_text(d, dur);
+        lv_obj_set_style_text_font(d, TF(UI_14), 0);
+        lv_obj_set_style_text_color(d, TC(TEXT_SECONDARY), 0);
+        lv_obj_align(d, LV_ALIGN_RIGHT_MID, -20, 0);
+    }
+}
+
 static void un_add_row(int i) {
+    if (th_dunkel()) {
+        un_dunkel_row(i);
+        return;
+    }
     const mdb_qrow_t *q = &g_un_rows[i];
     int cur = (i == 0);
     lv_obj_t *r = lv_button_create(g_un_list);
@@ -196,16 +249,24 @@ static void un_fill_cb(lv_timer_t *t) {
 
 /* A caption for the play modes where "what plays next" is not simply the next row. */
 static void un_mode_caption(int mode) {
+    if (th_dunkel() && (mode == 1 || mode == 3)) return;         /* the bar below says it */
     const char *c = mode == 1 ? "Shuffle is on - this is the shuffled order"
                   : mode == 2 ? "Repeat One - this song repeats"
                   : mode == 3 ? "Repeat All - the queue starts again after the last song"
                   : mode == 4 ? "Single - playback stops after this song"
                   : NULL;
-    if (c) un_note(c);
+    if (!c) return;
+    un_note(c);
+    if (th_dunkel()) {                                            /* one line above the song */
+        lv_obj_t *l = lv_obj_get_child(g_un_list, -1);
+        lv_obj_set_width(l, 290);
+        lv_obj_set_style_text_font(l, TF(UI_14), 0);
+    }
 }
 
 static void un_rebuild(void) {
     if (!g_un_list) return;
+    if (th_dunkel()) dunkel_next_up_bar_paint();
     un_fill_stop();
     lv_obj_clean(g_un_list);
     lv_obj_scroll_to_y(g_un_list, 0, LV_ANIM_OFF);
@@ -277,8 +338,12 @@ static void un_watch_cb(lv_timer_t *t) {
     }
 }
 
-static void un_modes_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) dunkel_mode_sheet();
+static void un_soon_cb(lv_timer_t *t) {
+    lv_timer_delete(t);
+    if (g_un_watch) un_watch_cb(g_un_watch);
+}
+void upnext_mode_changed(void) {                                   /* sooner than the watcher's next look */
+    lv_timer_create(un_soon_cb, 250, NULL);
 }
 void upnext_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -297,28 +362,13 @@ void upnext_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_un_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_un_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_un_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    if (th_dunkel()) {                                              /* Dunkel: play mode and browsing, on the bottom rim */
-        lv_obj_set_height(g_un_list, 228);
-        lv_obj_t *b = lv_obj_create(root);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, 200, 48);
-        lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -14);
-        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
-        kit_keep(b);
-        lv_obj_t *l = lv_label_create(b);
-        lv_label_set_text(l, "Library \xC2\xB7 Play mode");
-        lv_obj_set_style_text_font(l, TF(UI_16), 0);
-        lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
-        lv_obj_align(l, LV_ALIGN_CENTER, 0, -6);
-        kit_keep(l);
-        lv_obj_t *c = lv_label_create(b);
-        lv_label_set_text(c, LV_SYMBOL_DOWN);
-        lv_obj_set_style_text_font(c, TF(UI_12), 0);
-        lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
-        lv_obj_align(c, LV_ALIGN_CENTER, 0, 13);
-        kit_keep(c);
-        ui_on(b, un_modes_cb, LV_EVENT_CLICKED, NULL, "upnext.modes", UI_DECORATIVE);
+    if (th_dunkel()) {                                              /* the whole width, and Shuffle, Browse, Repeat on the rim */
+        lv_obj_set_pos(g_un_list, 0, 66);
+        lv_obj_set_size(g_un_list, 360, UN_BAR_Y - 66);
+        lv_obj_set_style_pad_bottom(g_un_list, 24, 0);
+        lv_obj_set_style_pad_row(g_un_list, 2, 0);
+        kit_bare(g_un_list);
+        dunkel_next_up_bar(root);
     }
 }
 

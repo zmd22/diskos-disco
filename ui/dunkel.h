@@ -7,7 +7,11 @@
 
 void dunkel_track_menu(void);       /* the playing song's menu, from the bottom */
 void dunkel_nav_sheet(void);        /* the Disco menu's sections (swipe up on Music) */
-void dunkel_mode_sheet(void);       /* play mode + where to browse (Next up) */
+void dunkel_browse_sheet(void);     /* where to browse from (Up Next) */
+#define UN_BAR_Y 270                /* Up Next: the list ends and the bar begins */
+void dunkel_next_up_bar(lv_obj_t *root);   /* Up Next's foot: Shuffle, Browse, Repeat */
+void dunkel_next_up_bar_paint(void);       /* the play mode as it is now */
+void upnext_mode_changed(void);     /* upnext.c: read the list again soon */
 void dunkel_next_up_open(void);     /* Next up (right edge of Music) */
 int  dunkel_sheet_active(void);     /* a sheet is open: it takes the swipes */
 int  dunkel_sheet_top_y(void);     /* the top sheet's upper edge (px) */
