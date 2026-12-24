@@ -178,6 +178,14 @@ int  mdb_genres(char names[][MDB_STR], int *counts, int cap);
 
 /* Fill out[] with songs in an album / by an artist token / in a genre. Returns count. */
 int  mdb_album_songs(const char *album, const mdb_row_t **out, int cap);
+int  mdb_album_files(const char *album, const mdb_row_t **out, int cap);   /* the same with the copies the album lists hide */
+/* Hide Duplicates (hide_dups): a song that is also in another folder shows once in its album. Everything that shows,
+ * counts or plays an album goes by it; Songs, search, playlists, favourites and folders don't. */
+void mdb_set_hide_dups(int on);
+int  mdb_album_hides(int i);              /* 1 = album lists leave out mdb_song(i) */
+int  mdb_artist_album_hides(const mdb_row_t *s, const char *artist);   /* the same for this artist's albums */
+int  mdb_album_shown_id(int id);          /* the copy album lists show for this song; itself when it is not hidden */
+int  mdb_album_shown_plan(const char *album, mdb_plan_t *plan);   /* Albums list: 1 = the album hides copies, this plays what it shows (caller frees) */
 int  mdb_album_track_ids(const char *album, int *ids, int cap);   /* unsorted IDs, no DB sort (cover lookup) */
 int  mdb_artist_songs(const char *artist, const mdb_row_t **out, int cap);
 int  mdb_genre_songs(const char *genre, const mdb_row_t **out, int cap);

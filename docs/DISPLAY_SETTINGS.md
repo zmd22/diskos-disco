@@ -53,6 +53,10 @@ Shuffle stay put. Main library lists show how many items they hold.
 ## Elsewhere
 
 - **Connectivity › Online services:** online covers, online lyrics, the cover cache and weather.
+- **System › Library management › Hide Duplicates** (on by default): in albums, a song that is also in another folder, such as a
+  playlist folder, shows and plays once in its album. The copy in the folder with most of the album is the one that stays.
+  Copies are recognised by artist, album, title, disc, track number and length. Songs, search, playlists, favourites
+  and Browse Files still have every file.
 - **System › Date & Time:** date, time and the 24-hour clock.
 - **Battery & power:** the screen-off delay starts after the screensaver delay. The screensaver's look is under
   *your theme* settings › Screensaver.

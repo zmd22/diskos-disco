@@ -1194,7 +1194,7 @@ void tagfix_album(const char *album) {                       /* every track of a
         return;
     }
     static const mdb_row_t *songs[400];
-    int n = mdb_album_songs(album, songs, 400);
+    int n = mdb_album_files(album, songs, 400);
     if (n <= 0) {
         ui_toast("Album not found in the library");
         return;

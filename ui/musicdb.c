@@ -33,6 +33,14 @@ static mdb_row_t *g_songs = NULL;
 static struct strblk *g_strs;    /* the texts of g_songs */
 static int g_n = 0;
 static int g_cap = 0;
+/* Copies of a song that album lists leave out (Hide Duplicates): row `idx` is the same song as row `keep`,
+ * which lies in another folder. Sorted by idx; found when the list is read (dups_find). */
+typedef struct {
+    int idx, keep;
+} dup_t;
+static dup_t *g_dup;
+static int g_ndup;
+static int g_hide_dups = 1;
 static int g_load_err = 0;   /* mdb_load hit a DB error (BUSY/IOERR/OOM) vs a genuinely empty library */
 
 /* ---- cached group lists (Artists/Albums/Genres) --------------------------
@@ -397,6 +405,8 @@ typedef struct {
     mdb_row_t *v;
     int n, cap, err;
     strblk_t *str;               /* the rows' texts */
+    dup_t *dup;
+    int ndup;
 } songset_t;
 static void strs_free(strblk_t *b) {
     while (b) {
@@ -457,8 +467,91 @@ static int songs_grow(songset_t *set, int need) {
     set->cap = nc;
     return 1;
 }
+/* ---- duplicates in albums ---- */
+static unsigned dir_hash(const char *path) {
+    const char *end = strrchr(path, '/');
+    unsigned h = 2166136261u;
+    for (const char *p = path; end && p < end; p++) h = (h ^ (unsigned char)*p) * 16777619u;
+    return h;
+}
+static int dup_order(const void *a, const void *b) {            /* album, title, then list order */
+    const mdb_row_t *x = *(const mdb_row_t *const *)a, *y = *(const mdb_row_t *const *)b;
+    int c = x->album == y->album ? 0 : strcmp(x->album, y->album);
+    if (!c) c = strcasecmp(x->title, y->title);
+    return c ? c : (x > y) - (x < y);
+}
+static int dup_idx_cmp(const void *a, const void *b) {
+    return ((const dup_t *)a)->idx - ((const dup_t *)b)->idx;
+}
+/* Two rows with the same album and title: the same song? Unknown numbers or lengths (0) don't tell them apart, as long
+ * as the track number or the length does match. */
+#define DUP_MS 2000
+static int dup_same(const mdb_row_t *x, const mdb_row_t *y) {
+    if (strcasecmp(x->artist, y->artist)) return 0;
+    if (x->disc > 0 && y->disc > 0 && x->disc != y->disc) return 0;
+    if (x->track > 0 && y->track > 0 && x->track != y->track) return 0;
+    if (x->dur_ms > 0 && y->dur_ms > 0) return abs(x->dur_ms - y->dur_ms) <= DUP_MS;
+    return x->track > 0 && x->track == y->track;
+}
+/* Fill set->dup. dir[i] = the folder of row i. Of each song in several folders, the copy stays that lies in the folder with
+ * the most songs of the album (then the oldest row). Copies within one folder are all kept. Without memory: no duplicates. */
+#define DUP_COPIES 64            /* one title more often than this in an album: untitled files, not copies */
+static void dups_find(songset_t *set, const unsigned *dir) {
+    const mdb_row_t **v = malloc((size_t)(set->n > 0 ? set->n : 1) * sizeof *v);
+    int m = 0, cap = 0;
+    if (!v) return;
+    for (int i = 0; i < set->n; i++) if (set->v[i].album[0] && set->v[i].title[0]) v[m++] = &set->v[i];
+    qsort(v, (size_t)m, sizeof *v, dup_order);
+    for (int a = 0, b; a < m; a = b) {                           /* one album */
+        for (b = a + 1; b < m && !strcmp(v[b]->album, v[a]->album); b++) ;
+        for (int s = a, e; s < b; s = e) {                       /* one title */
+            for (e = s + 1; e < b && !strcasecmp(v[e]->title, v[s]->title); e++) ;
+            int k = e - s, n = 0, row[DUP_COPIES], in[DUP_COPIES], kept[DUP_COPIES], nk = 0;
+            if (k < 2 || k > DUP_COPIES) continue;
+            for (int i = s; i < e; i++) {                        /* fullest folder first */
+                int r = (int)(v[i] - set->v), c = 0, at = n++;
+                for (int j = a; j < b; j++) c += dir[v[j] - set->v] == dir[r];
+                for (; at > 0 && (in[at-1] < c || (in[at-1] == c && set->v[row[at-1]].id > set->v[r].id)); at--) {
+                    in[at] = in[at-1];
+                    row[at] = row[at-1];
+                }
+                in[at] = c;
+                row[at] = r;
+            }
+            for (int i = 0; i < n; i++) {
+                int keep = -1;
+                for (int j = 0; j < nk && keep < 0; j++)
+                    if (dir[kept[j]] != dir[row[i]] && dup_same(&set->v[kept[j]], &set->v[row[i]])) keep = kept[j];
+                if (keep < 0) {
+                    kept[nk++] = row[i];
+                    continue;
+                }
+                if (set->ndup == cap) {
+                    int nc = cap ? cap * 2 : 256;
+                    dup_t *g = realloc(set->dup, (size_t)nc * sizeof *g);
+                    if (!g) goto done;
+                    set->dup = g;
+                    cap = nc;
+                }
+                set->dup[set->ndup++] = (dup_t){ row[i], keep };
+            }
+        }
+    }
+done:
+    free(v);
+    if (set->ndup) qsort(set->dup, (size_t)set->ndup, sizeof *set->dup, dup_idx_cmp);
+}
+/* The row that stands for row i in album lists, -1 when i is no hidden copy */
+static int dup_keep(int i) {
+    if (!g_hide_dups || !g_ndup) return -1;
+    dup_t k = { i, 0 };
+    const dup_t *d = bsearch(&k, g_dup, (size_t)g_ndup, sizeof *g_dup, dup_idx_cmp);
+    return d ? d->keep : -1;
+}
 static void songs_read(sqlite3 *d, songset_t *set) {
     set->n = 0;
+    set->dup = NULL;
+    set->ndup = 0;
     set->err = 0;
     if (!d) {
         set->err = 1;
@@ -509,7 +602,7 @@ static void songs_read(sqlite3 *d, songset_t *set) {
     else snprintf(codes, sizeof codes, "0,0,0,0");
     snprintf(sql, sizeof sql,
         "SELECT IFNULL(TITLE,IFNULL(NAME,'Untitled')),IFNULL(ARTIST,''),IFNULL(ALBUM,''),"
-        "IFNULL(DURATION,0),ID,IFNULL(GENRE,''),%s,IFNULL(TRACK,0),%s,IFNULL(DISC,0) FROM SONG "
+        "IFNULL(DURATION,0),ID,IFNULL(GENRE,''),%s,IFNULL(TRACK,0),%s,IFNULL(DISC,0),IFNULL(PATH,'') FROM SONG "
         "WHERE lower(PATH) NOT LIKE '%%.m4b' "   /* audiobooks live in the Books view, not the music lists */
         "ORDER BY %s;",
         has_aa ? "IFNULL(COALESCE(NULLIF(ALBUM_ARTIST,''),ARTIST),'')" : "IFNULL(ARTIST,'')",
@@ -521,6 +614,7 @@ static void songs_read(sqlite3 *d, songset_t *set) {
     }
     int rc = SQLITE_DONE;
     shared_t *sh = calloc(1, sizeof *sh);
+    unsigned *dir = malloc((size_t)set->cap * sizeof *dir);      /* each row's folder, only while the list is read */
     while (set->n < set->cap && (rc = sqlite3_step(st)) == SQLITE_ROW) {
         mdb_row_t *s = &set->v[set->n];
         s->title  = str_keep(set, colt(st, 0), 1);
@@ -542,9 +636,12 @@ static void songs_read(sqlite3 *d, songset_t *set) {
             rc = SQLITE_DONE;
             break;
         }
+        if (dir) dir[set->n] = dir_hash(colt(st, 13));
         set->n++;
     }
     free(sh);
+    if (dir) dups_find(set, dir);
+    free(dir);
     /* rc==ROW means we stopped only because the buffer filled (more rows than COUNT -> a benign
      * add-between-queries race, not an error). Anything other than ROW/DONE is a mid-query
      * BUSY/IOERR -> a partial load that must not read as "empty" to the startup auto-scan. */
@@ -579,6 +676,9 @@ void mdb_load_wait(void) {
     g_ld.pending = 0;
     free(g_songs);
     strs_free(g_strs);
+    free(g_dup);
+    g_dup = g_ld.set.dup;
+    g_ndup = g_ld.set.ndup;
     g_songs = g_ld.set.v;
     g_strs = g_ld.set.str;
     g_n = g_ld.set.n;
@@ -613,11 +713,14 @@ int mdb_load(void) {
     g_total = -1;
     groups_free();                 /* library reloaded -> drop cached Artists/Albums/Genres */
     int old = g_n;
-    songset_t set = { g_songs, 0, g_cap, 0, NULL };
+    songset_t set = { .v = g_songs, .cap = g_cap };
     songs_read(db() ? db_read() : NULL, &set);
     /* a list still on screen may point at rows that are gone now: they read as empty, never as freed text */
     for (int i = set.n; i < old && i < set.cap; i++) set.v[i] = (mdb_row_t){ 0, "", "", "", "", "", 0, 0, 0, 0, 0, 0, 0, 0 };
     strs_free(g_strs);
+    free(g_dup);
+    g_dup = set.dup;
+    g_ndup = set.ndup;
     g_strs = set.str;
     g_songs = set.v;
     g_n = set.n;
@@ -680,6 +783,22 @@ int mdb_load_failed(void) {
 const mdb_row_t *mdb_song(int i) {
     mdb_load_wait();
     return (i >= 0 && i < g_n) ? &g_songs[i] : NULL;
+}
+/* Hide Duplicates: on or off, at once */
+void mdb_set_hide_dups(int on) {
+    mdb_load_wait();
+    if (!on == !g_hide_dups) return;
+    g_hide_dups = !!on;
+    groups_free();               /* the albums' song counts change */
+}
+int mdb_album_hides(int i) {
+    mdb_load_wait();
+    return dup_keep(i) >= 0;
+}
+int mdb_album_shown_id(int id) {
+    mdb_load_wait();
+    for (int k = 0; g_hide_dups && k < g_ndup; k++) if (g_songs[g_dup[k].idx].id == id) return g_songs[g_dup[k].keep].id;
+    return id;
 }
 
 /* On-demand PATH lookup by song ID (not cached in mdb_song_t to save RAM;
@@ -998,7 +1117,25 @@ static int ids_ordered(const char *where, const char *p1, int p1null, const char
 }
 int mdb_album_key_song_ids(const mdb_album_key_t *k, int *ids, int cap) {
     if (!k || !k->album[0]) return -1;
-    return ids_ordered(MDB_KEY_WHERE, k->owner, k->owner_null, k->album, 1, ids, cap);
+    mdb_load_wait();
+    int n = ids_ordered(MDB_KEY_WHERE, k->owner, k->owner_null, k->album, 1, ids, cap);
+    if (n <= 1 || !g_hide_dups || !g_ndup) return n;
+    int *all = malloc((size_t)n * sizeof *all), w = 0;
+    if (!all) return -1;
+    int m = ids_ordered(MDB_KEY_WHERE, k->owner, k->owner_null, k->album, 1, all, n);
+    if (m != n) {                                                /* the library changed in between */
+        free(all);
+        return -1;
+    }
+    for (int i = 0; i < n; i++) {
+        int keep = mdb_album_shown_id(all[i]), here = keep == all[i];
+        for (int j = 0; !here && j < n; j++) here = all[j] == keep ? 2 : 0;   /* hidden only when its other copy is in this album too */
+        if (here == 2) continue;
+        if (w < cap && ids) ids[w] = all[i];
+        w++;
+    }
+    free(all);
+    return w;
 }
 static int same_seq(const int *a, int na, const int *b, int nb) {
     return na == nb && (na == 0 || !memcmp(a, b, (size_t)na * sizeof *a));
@@ -1310,7 +1447,7 @@ int mdb_albums(char names[][MDB_STR], char artists[][MDB_STR], int *counts, int 
         mdb_ai_t *tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
         if (!tmp) return 0;                                   /* transient OOM: don't cache, retry later */
         int m = 0;
-        for (int i = 0; i < g_n; i++) if (g_songs[i].album[0]) {
+        for (int i = 0; i < g_n; i++) if (g_songs[i].album[0] && dup_keep(i) < 0) {
             tmp[m].al = g_songs[i].album;
             tmp[m].ar = g_songs[i].artist_group[0] ? g_songs[i].artist_group : g_songs[i].artist;
             tmp[m].various = 0;
@@ -1625,11 +1762,11 @@ static int alb_cmp(const void *a, const void *b) {
 int mdb_album_track_ids(const char *album, int *ids, int cap) {
     mdb_load_wait();
     int n = 0;
-    for (int i = 0; i < g_n && n < cap; i++) if (!strcmp(g_songs[i].album, album)) ids[n++] = g_songs[i].id;
+    for (int i = 0; i < g_n && n < cap; i++) if (!strcmp(g_songs[i].album, album) && dup_keep(i) < 0) ids[n++] = g_songs[i].id;
     return n;
 }
 
-int mdb_album_songs(const char *album, const mdb_row_t **out, int cap) {
+static int album_songs(const char *album, const mdb_row_t **out, int cap, int all) {
     mdb_load_wait();
     if (cap <= 0) return 0;
     /* Select the album set by exact ALBUM value (the player's type-3 queue is ALBUM=?). Then reorder that set by the player's disc/track order so
@@ -1639,7 +1776,7 @@ int mdb_album_songs(const char *album, const mdb_row_t **out, int cap) {
      * by song ID via mdb_play_pos regardless, so a tap always lands on the right track. */
     int n = 0;
     for (int i = 0; i < g_n && n < cap; i++)
-        if (!strcmp(g_songs[i].album, album)) out[n++] = &g_songs[i];
+        if (!strcmp(g_songs[i].album, album) && (all || dup_keep(i) < 0)) out[n++] = &g_songs[i];
     if (n <= 1) return n;
 
     sqlite3 *d = db_read();
@@ -1670,6 +1807,38 @@ int mdb_album_songs(const char *album, const mdb_row_t **out, int cap) {
     for (int i = 0; i < n; i++) out[i] = k[i].s;
     free(k);
     return n;
+}
+
+int mdb_album_songs(const char *album, const mdb_row_t **out, int cap) {
+    return album_songs(album, out, cap, 0);
+}
+int mdb_album_files(const char *album, const mdb_row_t **out, int cap) {
+    return album_songs(album, out, cap, 1);
+}
+/* The IDs of an album that hides copies, as the list shows it (*out: caller frees); 0 = it hides none, or no memory */
+static int album_shown_ids(const char *album, int **out) {
+    mdb_load_wait();
+    int hides = 0, n = 0;
+    *out = NULL;
+    for (int k = 0; g_hide_dups && k < g_ndup && !hides; k++) hides = !strcmp(g_songs[g_dup[k].idx].album, album);
+    if (!hides) return 0;
+    for (int i = 0; i < g_n; i++) n += !strcmp(g_songs[i].album, album);
+    const mdb_row_t **v = malloc((size_t)n * sizeof *v);
+    int *ids = malloc((size_t)n * sizeof *ids);
+    n = v && ids ? mdb_album_songs(album, v, n) : 0;
+    for (int i = 0; i < n; i++) ids[i] = v[i]->id;
+    free(v);
+    if (n > 0) *out = ids;
+    else free(ids);
+    return n;
+}
+/* The Albums list's play plan for an album that hides copies: exactly the songs shown, in that order. 0 = nothing is
+ * hidden, the player's own album queue is right. */
+int mdb_album_shown_plan(const char *album, mdb_plan_t *plan) {
+    memset(plan, 0, sizeof *plan);
+    plan->list_type = 5;
+    plan->count = album && album[0] ? album_shown_ids(album, &plan->ids) : 0;
+    return plan->count > 0;
 }
 
 /* True if `artist` is one of the ',' / ';'-separated credits in `raw` (case-insensitive, trimmed).
@@ -1777,6 +1946,14 @@ static int scope_has(int kind, const mdb_row_t *s, const char *key) {
     if (kind == MDB_SCOPE_GENRE) return !strcasecmp(s->genre, key);
     return g_artist_mode ? !strcmp(s->artist_group, key) : artist_credited(s->artist, key);
 }
+/* row i is a copy whose other copy is in the scope too (a copy filed under another genre or album artist stays) */
+static int scope_hides(int kind, int i, const char *key) {
+    int keep = dup_keep(i);
+    return keep >= 0 && scope_has(kind, &g_songs[keep], key);
+}
+int mdb_artist_album_hides(const mdb_row_t *s, const char *artist) {
+    return s >= g_songs && s < g_songs + g_n && scope_hides(MDB_SCOPE_ARTIST, (int)(s - g_songs), artist);
+}
 static int scope_song_cmp(const void *a, const void *b) {        /* the player's album order (code, name; exact name = one group), then library order */
     const mdb_row_t *x = *(const mdb_row_t *const *)a, *y = *(const mdb_row_t *const *)b;
     /* No stored code (a database without the code columns): the exact name alone, as stock's GROUP BY ALBUM groups it. */
@@ -1794,7 +1971,7 @@ int mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char arti
     const mdb_row_t **tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
     if (!tmp) return 0;
     int m = 0;
-    for (int i = 0; i < g_n; i++) if (g_songs[i].album[0] && scope_has(kind, &g_songs[i], key)) tmp[m++] = &g_songs[i];
+    for (int i = 0; i < g_n; i++) if (g_songs[i].album[0] && scope_has(kind, &g_songs[i], key) && !scope_hides(kind, i, key)) tmp[m++] = &g_songs[i];
     qsort(tmp, (size_t)m, sizeof *tmp, scope_song_cmp);
     int n = 0;
     for (int i = 0; i < m; ) {
@@ -1821,7 +1998,7 @@ static int scope_album_rows(int kind, const char *key, const char *album, const 
     const mdb_row_t **cand = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *cand);
     if (!cand) return 0;
     int n = 0;
-    for (int i = 0; i < g_n; i++) if (!strcmp(g_songs[i].album, album) && scope_has(kind, &g_songs[i], key)) cand[n++] = &g_songs[i];
+    for (int i = 0; i < g_n; i++) if (!strcmp(g_songs[i].album, album) && scope_has(kind, &g_songs[i], key) && !scope_hides(kind, i, key)) cand[n++] = &g_songs[i];
     if (n == 0) {
         free(cand);
         return 0;
@@ -3065,9 +3242,10 @@ int mdb_group_paths(const char *col, const char *val, void (*cb)(void *ud, const
     if (strcmp(col, "ALBUM") && strcmp(col, "ARTIST") && strcmp(col, "GENRE")) return 0;
     sqlite3 *d = db_read();
     if (!d) return 0;
-    if (!strcmp(col, "ARTIST")) {                                 /* the artist as the Artists list shows it */
-        int *ids;
-        int k = artist_ids(val, &ids), n = 0;
+    int *shown = NULL, nshown = !strcmp(col, "ALBUM") ? album_shown_ids(val, &shown) : 0;
+    if (!strcmp(col, "ARTIST") || nshown > 0) {                   /* the artist, or an album without its hidden copies, as listed */
+        int *ids = shown;
+        int k = nshown > 0 ? nshown : artist_ids(val, &ids), n = 0;
         sqlite3_stmt *st;
         if (k > 0 && sqlite3_prepare_v2(d, "SELECT PATH FROM SONG WHERE ID=?1;", -1, &st, NULL) == SQLITE_OK) {
             char last[600] = "";
@@ -3107,9 +3285,10 @@ int mdb_group_paths(const char *col, const char *val, void (*cb)(void *ud, const
 int mdb_playlist_add_group(long pid, const char *col, const char *val) {
     if (pid <= 0 || !col || !val || !val[0]) return 0;
     if (strcmp(col, "ALBUM") && strcmp(col, "ARTIST") && strcmp(col, "GENRE")) return 0;   /* whitelist */
-    if (!strcmp(col, "ARTIST")) {                                 /* the artist as the Artists list shows it */
-        int *ids;
-        int k = artist_ids(val, &ids);
+    int *shown = NULL, nshown = !strcmp(col, "ALBUM") ? album_shown_ids(val, &shown) : 0;
+    if (!strcmp(col, "ARTIST") || nshown > 0) {                   /* the artist, or an album without its hidden copies, as listed */
+        int *ids = shown;
+        int k = nshown > 0 ? nshown : artist_ids(val, &ids);
         int r = k > 0 ? mdb_playlist_add_ids(pid, ids, k) : 0;
         free(ids);
         return r < 0 ? 0 : r;
