@@ -104,15 +104,12 @@ static uint32_t sample(const uint8_t *m, float x, float y) {   /* between four p
     const uint8_t *p = m + j * 360 + i;
     return (uint32_t)((p[0] * (256 - fx) + p[1] * fx) * (256 - fy) + (p[360] * (256 - fx) + p[361] * fx) * fy) >> 16;
 }
-static int word_make(void) {
-    g_w = calloc(1, sizeof *g_w);
-    if (!g_w) return 0;
-    lv_obj_t *a = word_label(g_sp.root, "Disco"), *b = word_label(g_sp.root, "!");
-    int wa = lv_obj_get_width(a), x = 180 - (wa + lv_obj_get_width(b)) / 2;
-    int ok = word_cover(a, g_w->word, x) && word_cover(b, g_w->bang, x + wa);
-    lv_obj_delete(a);
-    lv_obj_delete(b);
-    if (!ok) return 0;
+/* The tables for the spin: a few hundred thousand sines and roots, which the standing name doesn't need. They are made
+ * by a thread of their own while Disco loads. */
+static pthread_t g_unroll;
+static int g_unroll_on;
+static void *unroll(void *arg) {
+    (void)arg;
     for (int k = 0; k < NANG; k++) {
         float c = cosf(k * 6.2831853f / NANG), s = sinf(k * 6.2831853f / NANG);
         for (int r = 0; r < NRAD; r++) {
@@ -125,6 +122,23 @@ static int word_make(void) {
         g_w->qa[j * 180 + i] = (uint16_t)(atan2f(dy, dx) * (NANG / 6.2831853f) + 0.5f);
         g_w->qr[j * 180 + i] = (uint16_t)(sqrtf(dx * dx + dy * dy) * 4);
     }
+    return NULL;
+}
+static void unroll_wait(void) {
+    if (g_unroll_on) pthread_join(g_unroll, NULL);
+    g_unroll_on = 0;
+}
+static int word_make(void) {
+    g_w = calloc(1, sizeof *g_w);
+    if (!g_w) return 0;
+    lv_obj_t *a = word_label(g_sp.root, "Disco"), *b = word_label(g_sp.root, "!");
+    int wa = lv_obj_get_width(a), x = 180 - (wa + lv_obj_get_width(b)) / 2;
+    int ok = word_cover(a, g_w->word, x) && word_cover(b, g_w->bang, x + wa);
+    lv_obj_delete(a);
+    lv_obj_delete(b);
+    if (!ok) return 0;
+    g_unroll_on = pthread_create(&g_unroll, NULL, unroll, NULL) == 0;
+    if (!g_unroll_on) unroll(NULL);
     memset(&g_dsc, 0, sizeof g_dsc);
     g_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
     g_dsc.header.cf = LV_COLOR_FORMAT_XRGB8888;
@@ -337,6 +351,7 @@ static void splash_frame(int ms) {
         return;
     }
     colours_take();
+    if (ms >= T_SPIN) unroll_wait();
     if (ms < T_SPIN) still_draw(g_sp.early ? 1 : smooth(seg(ms, 0, 320)), (box_t){ 0, 0, 359, 359 });
     else {
         float u = seg(ms, T_SPIN, SP_MS), turn = 2.6f * u * u;       /* turns so far; speeding up all the way */
@@ -379,6 +394,7 @@ static void splash_drawn_cb(lv_event_t *e) {
 }   /* a frame actually drawn to the screen */
 static void splash_free(void) {
     glitter_stop();
+    unroll_wait();
     if (g_sp.timer) lv_timer_delete(g_sp.timer);
     if (g_sp.under) under_hide(0);
     if (g_sp.root) lv_obj_delete(g_sp.root);
@@ -389,7 +405,9 @@ static void splash_free(void) {
 }
 static void splash_done(void) {
     lv_display_remove_event_cb_with_user_data(lv_display_get_default(), splash_drawn_cb, NULL);
-    fprintf(stderr, "splash: %d frames drawn in %u ms\n", g_sp.frames, (unsigned)lv_tick_elaps(g_sp.t0));   /* how smoothly this Disc drew it */
+    struct timespec b;
+    clock_gettime(CLOCK_BOOTTIME, &b);
+    fprintf(stderr, "splash: %d frames drawn in %u ms, up %ld.%02ld s\n", g_sp.frames, (unsigned)lv_tick_elaps(g_sp.t0), (long)b.tv_sec, b.tv_nsec / 10000000);   /* how smoothly this Disc drew it */
     splash_free();
 }
 /* One frame. The first moments after startup are busy, and a loop held up for half a second would jump over the spin:

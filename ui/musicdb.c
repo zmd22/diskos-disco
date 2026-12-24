@@ -653,6 +653,14 @@ static void songs_read(sqlite3 *d, songset_t *set) {
  * thread takes the finished list over; anything there that needs the songs earlier waits for the rest of the read
  * (mdb_load_wait), so an unfinished list is never taken for an empty library. */
 static int total_count(sqlite3 *d);
+static int total_of(sqlite3 *d, const char *sql) {      /* a query with one number as its answer; -1 = failed */
+    sqlite3_stmt *st;
+    int n = -1;
+    if (sqlite3_prepare_v2(d, sql, -1, &st, NULL) != SQLITE_OK) return -1;
+    if (sqlite3_step(st) == SQLITE_ROW) n = sqlite3_column_int(st, 0);
+    sqlite3_finalize(st);
+    return n;
+}
 static int g_total = -1;         /* counted with the list at startup; -1 once that is history */
 static struct {
     pthread_t th;
@@ -661,11 +669,23 @@ static struct {
     songset_t set;               /* the thread's until it is joined */
     int total;                   /* so is this: every song and audiobook */
 } g_ld;
+static atomic_int g_no_books;    /* the startup read found no .m4b among the music: mdb_migrate_books has nothing to do */
+/* Compared by number, so that the whole table isn't searched a second time: the list leaves out exactly the .m4b rows. */
+static int books_none(sqlite3 *d, const songset_t *set) {
+    if (!d || set->err || total_of(d, "SELECT COUNT(*) FROM SONG;") != set->n) return 0;
+    if (total_of(d, "SELECT COUNT(*) FROM BOOKS;") < 0) return 0;      /* mdb_migrate_books also makes that table */
+    return total_of(d, "SELECT (SELECT COUNT(*) FROM MY_LOVE WHERE lower(PATH) LIKE '%.m4b') + (SELECT COUNT(*) FROM CUSTOM_PLAYLIST "
+                       "WHERE lower(PATH) LIKE '%.m4b' AND PLAYLIST_ID<>" XSTR(DISKOS_RSV_LISTID) ");") == 0;
+}
+int mdb_books_none(void) {
+    return atomic_load(&g_no_books);
+}
 static void *load_worker(void *a) {
     (void)a;
     sqlite3 *d = db_read_wait(4000);
     songs_read(d, &g_ld.set);
     g_ld.total = total_count(d);
+    atomic_store(&g_no_books, books_none(d, &g_ld.set));
     atomic_store(&g_ld.done, 1);
     return NULL;
 }
@@ -2183,18 +2203,18 @@ static int history_started, history_active, history_held;
 static pthread_mutex_t history_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t history_cv = PTHREAD_COND_INITIALIZER;
 /* One PLAY_LOG row. Title / artist / album / album artist come from the library row for the file when it has them (the
- * player's live metadata otherwise); an older SONG without ALBUM_ARTIST is written without it. */
+ * player's live metadata otherwise; the tracks of a CUE sheet share a file, so the row with that title); an older SONG without ALBUM_ARTIST is written without it. */
 static void history_log_row(sqlite3 *d, const history_job_t *job) {
     static const char *SQL[2] = {
         "INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE,ARTIST,ALBUM,AARTIST) VALUES(?1,?2,?3,"
-        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 LIMIT 1),NULLIF(?4,'')),"
-        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 LIMIT 1),?5),"
-        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 LIMIT 1),?6),"
-        "(SELECT NULLIF(ALBUM_ARTIST,'') FROM SONG WHERE PATH=?3 LIMIT 1));",
+        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),NULLIF(?4,'')),"
+        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?5),"
+        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?6),"
+        "(SELECT NULLIF(ALBUM_ARTIST,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1));",
         "INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE,ARTIST,ALBUM) VALUES(?1,?2,?3,"
-        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 LIMIT 1),NULLIF(?4,'')),"
-        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 LIMIT 1),?5),"
-        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 LIMIT 1),?6));" };
+        "COALESCE((SELECT NULLIF(TITLE,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),NULLIF(?4,'')),"
+        "COALESCE((SELECT NULLIF(ARTIST,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?5),"
+        "COALESCE((SELECT NULLIF(ALBUM,'') FROM SONG WHERE PATH=?3 ORDER BY TITLE IS ?4 DESC LIMIT 1),?6));" };
     for (int attempt = 0; attempt < 40; attempt++) {
         sqlite3_stmt *st = NULL;
         int rc = sqlite3_prepare_v2(d, SQL[0], -1, &st, NULL);

@@ -378,6 +378,7 @@ static int label_text_x(lv_obj_t *l, int x, int w) {
 }
 
 static void curve(curvelist_t *c) {
+    if (c->own_rows) return;
     if (curvelist_wheel() && !wheel_excluded(c->list)) {
         curvelist_wheel_list(c->list, 48);
         for (uint32_t i = 0; i < lv_obj_get_child_count(c->list); i++) {
@@ -699,7 +700,7 @@ void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w
     c->list = list;
     c->full_w = full_w;
     c->cur = -2;
-    c->disco_style = 0;
+    c->disco_style = c->own_rows = 0;
     if (th_braun_family()) {                                                /* Braun: the grille, and the list on the lower segment */
         br_face(root);
         lv_obj_update_layout(list);
@@ -722,6 +723,11 @@ void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w
         lv_obj_add_flag(c->dot[k], LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT);
     }
 }
+void curvelist_own_rows(curvelist_t *c) {
+    c->own_rows = 1;
+    curvelist_wheel_exclude(c->list);
+    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] == c->list) g_watch[i] = NULL;   /* Braun's row pass too */
+}
 static void wheel_settle_cb(lv_timer_t *t) {   /* Wheel: once the screen is built and themed, place the rows for real */
     curvelist_t *c = lv_timer_get_user_data(t);
     if (c && c->list && lv_obj_is_valid(c->list)) {
@@ -735,7 +741,7 @@ void curvelist_update(curvelist_t *c) {
     curve(c);
     c->cur = -2;
     dots(c);
-    if (curvelist_wheel()) {
+    if (curvelist_wheel() && !c->own_rows) {
         lv_timer_t *t = lv_timer_create(wheel_settle_cb, 60, c);
         lv_timer_set_repeat_count(t, 1);
     }

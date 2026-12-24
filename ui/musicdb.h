@@ -175,6 +175,7 @@ int  mdb_book_save(const char *key, const char *member_path, long position_ms, i
 int  mdb_reserved_slot_set(const char *path);  /* set the reserved list_type-5 slot (seq 0) to this single path for isolated audiobook playback; 1=ok */
 int  mdb_reserved_slot_set_playlist(long pid);  /* set the reserved slot (seq 0) to a user playlist's members for isolated playlist playback; returns member count, 0=fail/empty */
 int  mdb_reserved_slot_player_pos(long pid, int row);   /* player's slot position of display row `row` (1-based); 0 = unknown */
+int  mdb_books_none(void);                      /* 1 = the read at startup proved there is nothing for mdb_migrate_books to move */
 int  mdb_migrate_books(void);                   /* move any .m4b out of music stores into BOOKS; 1=clean/done, 0=failed (retry) */
 int  mdb_artist_count(void);   /* distinct tokenized artist count (for sizing the caller's buffer) */
 /* Distinct genres/tags (with track count). */

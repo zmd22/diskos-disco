@@ -1071,6 +1071,53 @@ int __wrap_artcache_get_thumb(const char *t, const char *o) {
 int __wrap_artcache_get_cover(const char *t, const char *o) {
     return getenv("STATS_ART_DIR") ? demo_art(t, o, 1) : __real_artcache_get_cover(t, o);
 }
+/* STATS_HARD=1: what a real library does to the screen - long names, other scripts, untagged files, copies of a song in
+ * several folders, 20 albums and thousands of plays */
+static void stats_seed_hard(sqlite3 *d) {
+    static const char *A[20][4] = {   /* album, artist, album artist, songs */
+        {"The Rise and Fall of Ziggy Stardust and the Spiders from Mars (50th Anniversary Edition)", "David Bowie", "David Bowie", "Five Years|Moonage Daydream|Starman|Rock 'n' Roll Suicide (2012 Remaster) [Live at the Hammersmith Odeon]"},
+        {"\xE5\x8D\x83\xE3\x81\xA8\xE5\x8D\x83\xE5\xB0\x8B\xE3\x81\xAE\xE7\xA5\x9E\xE9\x9A\xA0\xE3\x81\x97", "\xE4\xB9\x85\xE7\x9F\xB3\xE8\xAD\xB2", "", "\xE3\x81\x82\xE3\x81\xAE\xE5\xA4\x8F\xE3\x81\xB8|\xE7\xAB\x9C\xE3\x81\xAE\xE5\xB0\x91\xE5\xB9\xB4"},
+        {"f\xC3\xBCnf", "\xC3\x84rzte und Freunde", "", "\xC3\x9C" "ber den Wolken|Gr\xC3\xBC\xC3\x9F" "e"},
+        {"Bravo Hits 104", "Various Singers, Godspeed You! Black Emperor", "Various Artists", "Song With An Exceptionally Long Title That Never Seems To End|B"},
+        {"OK", "U2", "U2", "One"}, {"Endless Summer", "The Midnight", "The Midnight", "Sunset|Vampires|Jason"},
+        {"OutRun", "Kavinsky", "Kavinsky", "Nightcall|Odd Look"}, {"Atlas", "FM-84", "FM-84", "Wild Ones|Never Stop"},
+        {"Kids", "The Midnight", "The Midnight", "Lost Boy|America 2"}, {"", "", "", ""}, {"Discovery", "Daft Punk", "", "Aerodynamic|Voyager"},
+        {"Selected Ambient Works 85-92", "Aphex Twin", "", "Xtal|Tha"}, {"Vespertine", "Bj\xC3\xB6rk", "", "Hidden Place|Cocoon"},
+        {"Kid A", "Radiohead", "", "Idioteque|Kid A"}, {"In Rainbows", "Radiohead", "", "Nude|Reckoner"}, {"Mezzanine", "Massive Attack", "", "Angel|Teardrop"},
+        {"Dummy", "Portishead", "", "Roads|Glory Box"}, {"Homework", "Daft Punk", "", "Da Funk|Alive"}, {"Moon Safari", "Air", "", "La Femme d'Argent|Kelly Watch The Stars"},
+        {"Untrue", "Burial", "", "Archangel|Raver"} };
+    sqlite3_stmt *st;
+    sqlite3_prepare_v2(d, "INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE,ARTIST,ALBUM,AARTIST) VALUES(?,?,?,?,?,?,?);", -1, &st, NULL);
+    unsigned rnd = 777;
+    long long now = (long long)time(NULL);
+    now -= now%86400;
+    for (int day = 400; day >= 0; day--) for (int k = 0; k < 60; k++) {
+        rnd = rnd*1103515245u+12345u;
+        int a = (int)(rnd>>16)%20;
+        rnd = rnd*1103515245u+12345u;
+        int b = (int)(rnd>>16)%20;
+        if (b < a) a = b;                                       /* the first albums far more often */
+        char songs[256], path[80], *tok[6];
+        snprintf(songs, sizeof songs, "%s", A[a][3]);
+        int ns = 0;
+        for (char *p = strtok(songs, "|"); p && ns < 6; p = strtok(NULL, "|")) tok[ns++] = p;
+        rnd = rnd*1103515245u+12345u;
+        int s2 = ns ? (int)(rnd>>16)%ns : 0, copy = (int)(rnd>>20)%3;
+        snprintf(path, sizeof path, copy ? "/demo/a%d/t%d.flac" : "/demo/a%d/playlist copy/t%d.flac", a, s2);
+        sqlite3_bind_int64(st, 1, now-day*86400LL+(k*24)*60);
+        sqlite3_bind_int(st, 2, 180000+(int)(rnd>>18)%90000);
+        sqlite3_bind_text(st, 3, path, -1, SQLITE_TRANSIENT);
+        if (ns) sqlite3_bind_text(st, 4, tok[s2], -1, SQLITE_TRANSIENT);
+        else sqlite3_bind_null(st, 4);
+        sqlite3_bind_text(st, 5, A[a][1], -1, SQLITE_STATIC);
+        sqlite3_bind_text(st, 6, A[a][0], -1, SQLITE_STATIC);
+        if (A[a][2][0]) sqlite3_bind_text(st, 7, A[a][2], -1, SQLITE_STATIC);
+        else sqlite3_bind_null(st, 7);
+        sqlite3_step(st);
+        sqlite3_reset(st);
+    }
+    sqlite3_finalize(st);
+}
 static void stats_seed_demo(void) {
     static const char *AL[8][3] = {{"Endless Summer", "The Midnight", "Sunset|Vampires|Jason|Gloria|Endless Summer"},
         {"OutRun", "Kavinsky", "Nightcall|Odd Look|Roadgame|Protovision"}, {"Night Drive", "Timecop1983", "Neon Lights|On the Run|Back to You"},
@@ -1085,6 +1132,23 @@ static void stats_seed_demo(void) {
     sqlite3_exec(d, "CREATE TABLE PLAY_LOG(ID INTEGER PRIMARY KEY, AT INTEGER NOT NULL, MS INTEGER NOT NULL, PATH TEXT, TITLE TEXT, ARTIST TEXT, ALBUM TEXT, AARTIST TEXT);"
                    "CREATE INDEX PLAY_LOG_AT ON PLAY_LOG(AT);BEGIN;", 0, 0, 0);
     if (getenv("STATS_EMPTY")) {
+        sqlite3_close(d);
+        return;
+    }
+    if (getenv("STATS_SQL")) {                          /* a test's own rows: a file */
+        static char sql[1 << 20];
+        FILE *f = fopen(getenv("STATS_SQL"), "r");
+        assert(f);
+        sql[fread(sql, 1, sizeof sql - 1, f)] = 0;
+        fclose(f);
+        assert(sqlite3_exec(d, sql, 0, 0, 0) == SQLITE_OK);
+        sqlite3_exec(d, "COMMIT;", 0, 0, 0);
+        sqlite3_close(d);
+        return;
+    }
+    if (getenv("STATS_HARD")) {
+        stats_seed_hard(d);
+        sqlite3_exec(d, "COMMIT;", 0, 0, 0);
         sqlite3_close(d);
         return;
     }
@@ -2888,6 +2952,13 @@ int main(int argc, char **argv) {
     }
     if (!strncmp(argv[3], "statsapp", 8)) {           /* Listening Stats (stats.c) on a seeded PLAY_LOG; statsapp-land = its landing page */
         stats_seed_demo();
+        if (!strcmp(argv[3], "statsapp-numbers")) {
+            void stats_test_numbers(int, int, char *, size_t);
+            static char out[16384];
+            stats_test_numbers(getenv("STATS_TYPE") ? atoi(getenv("STATS_TYPE")) : 1, getenv("STATS_BACK") ? atoi(getenv("STATS_BACK")) : 0, out, sizeof out);
+            fputs(out, stdout);
+            return 0;
+        }
         screen_set_anim(0);
         screens_init();
         if (!strcmp(argv[3], "statsapp-land")) stats_landing();
