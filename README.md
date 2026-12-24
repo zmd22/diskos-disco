@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.1"><img alt="Disco! 5.0.1" src="https://img.shields.io/badge/Disco!-5.0.1-B36BFF?style=flat-square"></a>
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.2"><img alt="Disco! 5.0.2" src="https://img.shields.io/badge/Disco!-5.0.2-B36BFF?style=flat-square"></a>
   <a href="https://github.com/olegantonyan/discfw"><img alt="Runs on discfw 1.0.2" src="https://img.shields.io/badge/runs_on-discfw_1.0.2-4AD8FF?style=flat-square"></a>
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.1"><b>Download</b></a> ·
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.2"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
   <a href="docs/INSTALL.md#update">Update</a> ·
   <a href="docs/DISCO_TOUR.md">Tour</a> ·
@@ -60,7 +60,7 @@ Disc is a face with the cover in its eyes.
 </p>
 
 **And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
-Release notes: [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
+Release notes: [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
 
 ## What you get
 
@@ -77,7 +77,7 @@ Take the [tour](docs/DISCO_TOUR.md) for more.
 
 You need a Disc with FiiO's V2.57 firmware (Disco 4 on top is fine), a USB-C data cable and a computer with Windows, macOS or Linux.
 
-1. Download the Disco image, **[discfw-disco-5.0.1.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.1/discfw-disco-5.0.1.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.1)).
+1. Download the Disco image, **[discfw-disco-5.0.2.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.2/discfw-disco-5.0.2.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.2)).
 2. Download [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest). Start it, choose **Install** and **Use an image file**, and pick the image.
 3. Turn the Disc off, hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
 4. When the flasher says it's done, unplug the cable and hold **Power** for about 6 seconds.
