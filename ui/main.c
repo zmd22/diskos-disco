@@ -5097,6 +5097,7 @@ int main(int argc, char **argv) {
                         bl_state = 0;
                     }
                     screen_back();
+                    lv_indev_wait_release(g_touch);   /* nor does it tap what the screensaver covered */
                     woke = 1;
                 } else {
                     sx = p.x;
@@ -5544,8 +5545,9 @@ int main(int argc, char **argv) {
                 ui_backlight(ui_effective_brightness());
                 bl_state = 0;
                 player_blanked = 0;   /* touch woke it; don't let the PW-10 poll re-restore */
-                if (screen_current() == SCR_SAVER) screen_back();
-                if (touch_gate_on) touch_gate_wake = lifted ? 0 : lv_tick_get() | 1;   /* the waking touch never acts: wait for the lift */
+                int saver = screen_current() == SCR_SAVER;   /* LVGL may still get this press: it would land on the screen below */
+                if (saver) screen_back();
+                if (touch_gate_on || saver) touch_gate_wake = lifted ? 0 : (lv_tick_get() - 1) | 1;   /* the waking touch never acts: wait for the lift (never 0, never ahead of now) */
                 onboarding_woke_by_touch();                  /* once: the power button is the pocket lock */
             } else if (touch_gate_wake && lifted) touch_gate_wake = 0;
         }
