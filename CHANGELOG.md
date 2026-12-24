@@ -16,6 +16,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 - **Listening stats** count better: copies of a song in several folders are one song, songs inside one CUE file are counted separately, and plays
   keep counting while an app has the screen. Your history so far stays.
 - **Start:** Disco does less before its first picture, and the memory card is read while the other services start.
+- **Dunkel:** the Search button is gone from the Music screen, so title and artist have the full width. Search is in the menu.
 
 ## 5.0.3
 
