@@ -26,10 +26,12 @@
 #ifndef SAVER_DIR
 #define SAVER_DIR "assets/saver"
 #endif
-/* the mirror ball, carried inside mq_ui (drawn by tools/gen_disco_gif.py) */
+/* the mirror ball, carried inside mq_ui (drawn by tools/gen_disco_gif.py). The names must be .global: C reaches them as
+ * extern, and for a name that is local after all the Disc's processor gets only the start of its 64 KB page, silently. */
 __asm__(
     ".section .rodata\n"
     ".balign 4\n"
+    ".global gif_saver_ball, gif_saver_ball_end\n"
     "gif_saver_ball: .incbin \"" SAVER_DIR "/disco-ball.gif\"\n"
     "gif_saver_ball_end:\n"
     ".previous\n");
@@ -133,11 +135,24 @@ const char *gif_saver_set(int i) {
 }
 
 /* ---- showing ---- */
+/* Why the theme's own screensaver shows instead: to the boot log, once for each reason. */
+static void not_shown(const char *why) {
+    static char last[200];
+    char now[sizeof last];
+    snprintf(now, sizeof now, "%s: %s", chosen(), why);
+    if (!strcmp(now, last)) return;
+    memcpy(last, now, sizeof last);
+    fprintf(stderr, "saver gif: not shown, %s\n", now);
+}
 static uint8_t *load(size_t *size) {
-    if (!sd_io_begin()) return NULL;
+    if (!sd_io_begin()) {
+        not_shown("no card");
+        return NULL;
+    }
     int fd;
     uint8_t *b = NULL;
-    if (!open_gif(chosen(), &fd, size)) {
+    const char *why = open_gif(chosen(), &fd, size);
+    if (!why) {
         b = malloc(*size);
         size_t got = 0;
         while (b && got < *size) {
@@ -150,8 +165,10 @@ static uint8_t *load(size_t *size) {
             free(b);
             b = NULL;
         }
+        if (!b) why = "reading it failed";
     }
     sd_io_end();
+    if (why) not_shown(why);
     return b;
 }
 int gif_saver_on(void) {
@@ -167,6 +184,7 @@ void gif_saver_clock(const char *t) {
     snprintf(g_now, sizeof g_now, "%s", t ? t : "");
     if (!g_box) return;
     if (lv_gif_get_status(g_gif) < 0) {              /* damaged further in: the theme's screensaver takes over */
+        not_shown("damaged");
         gif_saver_hide();
         return;
     }
@@ -194,6 +212,9 @@ void gif_saver_show(lv_obj_t *root) {
     g_gif = lv_gif_create(g_box);
     lv_gif_set_src(g_gif, &g_src);
     if (!lv_gif_is_loaded(g_gif) || lv_gif_get_status(g_gif) < 0) {
+        char why[64];
+        snprintf(why, sizeof why, "%s, %u bytes", lv_gif_is_loaded(g_gif) ? "damaged" : "couldn't be opened", (unsigned)size);
+        not_shown(why);
         gif_saver_hide();
         return;
     }
