@@ -3,6 +3,7 @@
 #
 #   test     builds the version from its commit and offers it in the pre-release discfw-dev, to Discs that take test versions.
 #            It stops unless the interface comes out exactly as the one that was checked before (its SHA-256).
+#            A version that isn't released yet can be offered again from a later commit; it replaces the earlier test build.
 #   release  takes the image that was tested from discfw-dev, as it is, and makes it the release everyone on Disco 5 is offered.
 #
 # How to use it: docs/DISCFW.md, "Build".
@@ -98,9 +99,14 @@ jobs:
           cd "$RUNNER_TEMP/out"
           cp "$IMAGE.txt" ota.txt
           gh release download discfw-dev -p ota.txt -O was.txt
-          if grep -q "name=$IMAGE " was.txt; then echo "::error::$VERSION is already offered in discfw-dev"; exit 1; fi
+          if grep -q "name=$IMAGE " was.txt; then      # the same version again, with more in it: replaces the earlier test build
+            OLD=$(tr ' ' '\n' < was.txt | sed -n 's/^commit=//p')
+            [[ "$OLD" =~ ^[0-9a-f]{7,40}$ ]]
+            [[ "$COMMIT" != "$OLD"* ]] || { echo "::error::This build of $VERSION is already offered in discfw-dev"; exit 1; }
+            git -C "$GITHUB_WORKSPACE" merge-base --is-ancestor "$OLD" "$COMMIT" || { echo "::error::The $VERSION in discfw-dev ($OLD) is not older than this commit"; exit 1; }
+          fi
           [ "$(gh release view discfw-dev --json isPrerelease -q .isPrerelease)" = true ]
-          gh release upload discfw-dev "$IMAGE" "$IMAGE.txt" --clobber    # left over only if an earlier run broke off
+          gh release upload discfw-dev "$IMAGE" "$IMAGE.txt" --clobber    # until ota.txt follows, Discs refuse it (other SHA-256)
           gh release view discfw-dev --json body -q .body > notes.md
           sed -i "s|^Newest build:.*|Newest build: **$VERSION** (\`${COMMIT:0:7}\`). [What is new](https://github.com/$GH_REPO/blob/$COMMIT/docs/releases/v$VERSION.md)|" notes.md
           gh release edit discfw-dev --notes-file notes.md
