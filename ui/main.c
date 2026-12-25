@@ -4437,6 +4437,7 @@ static int start_screen(int argc, char **argv) {
         else if (!strcmp(argv[1], "upnext")) start = SCR_UPNEXT;
         else if (!strcmp(argv[1], "datetime")) start = SCR_DATETIME;
         else if (!strcmp(argv[1], "battery")) start = SCR_USAGE;
+        else if (!strcmp(argv[1], "roulette")) start = SCR_ROULETTE;
     }
     return start;
 }
