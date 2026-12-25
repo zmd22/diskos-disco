@@ -70,6 +70,9 @@ jobs:
           git merge-base --is-ancestor "$COMMIT" origin/dev-discfw || { echo "::error::The commit isn't in dev-discfw"; exit 1; }
           grep -q "^#define DISCO_VERSION *\"$VERSION\"" ui/version.h || { echo "::error::The commit isn't version $VERSION"; exit 1; }
           test -f "docs/releases/v$VERSION.md"
+          if [ "$KIND" = release ]; then      # a build that calls itself a test on the Disc never goes to everyone
+            grep -q '^#define DISCO_TEST_LABEL ""' ui/version.h || { echo "::error::This is a test build: empty DISCO_TEST_LABEL and offer that build first"; exit 1; }
+          fi
 
       - name: Build and check the interface
         if: inputs.kind == 'test'

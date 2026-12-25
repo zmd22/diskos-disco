@@ -2,15 +2,6 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased
-
-- **Album Roulette** is new inside, and the wheel is now made of your own album covers. The ball runs against the wheel, slows down and drops into
-  a pocket, that cover lights up, turns to the top and becomes your album. **Play** or a tap on the cover starts it from the first song, the arrows
-  or a hold on the cover spin again, and swiping back leaves. It uses the fonts and colours of every theme and much less memory.
-- Albums without an album artist show their artist in Album Roulette instead of "Unknown artist".
-- **DAC Filter** (**Settings › Audio**): every option now sets the filter it names. Until now only **Fast LL** did, also with the default, **Slow LL**,
-  so the sound can change a little after this update.
-
 ## 5.0.6
 
 **A clearer Immersive, new Wi-Fi, Bluetooth and Shade screens, gestures in Dunkel.** [Release notes](docs/releases/v5.0.6.md)
@@ -28,6 +19,12 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 - **Shade** (Quick Settings style) is new: three quarters of the screen, larger cover, title and buttons, and a moving tab that shows you can pull
   further for Quick Settings. It opens while you swipe and moves smoothly. A tap on the cover or title opens the album.
 - **Accented letters:** Œ and œ are right in Tide, which showed a C with a dot instead, and the Shade shows accents in every theme.
+- **Album Roulette** is new inside, and the wheel is now made of your own album covers. The ball runs against the wheel, slows down and drops into
+  a pocket, that cover lights up, turns to the top and becomes your album. **Play** or a tap on the cover starts it from the first song, the arrows
+  or a hold on the cover spin again, and swiping back leaves. It uses the fonts and colours of every theme and much less memory.
+- Albums without an album artist show their artist in Album Roulette instead of "Unknown artist".
+- **DAC Filter** (**Settings › Audio**): every option now sets the filter it names. Until now only **Fast LL** did, also with the default, **Slow LL**,
+  so the sound can change a little after this update.
 
 ## 5.0.5
 
