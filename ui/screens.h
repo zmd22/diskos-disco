@@ -461,6 +461,7 @@ void ui_reveal_title(lv_obj_t *label);
 void ui_music_scroll(lv_obj_t *label);
 void ui_library_list_watch(lv_obj_t *list);
 void ui_library_row(lv_obj_t *row);
+void disco_font(lv_font_t *out, int px, const lv_font_t *symbols);   /* the Disco theme's own type at a Montserrat size */
 const lv_font_t *ui_np_font(int size);    /* optional Now Playing face, with the same fallbacks */
 int  ui_take_art_applied(void);           /* 1 once after art (re)applied -> re-push surfaces */
 int  ui_np_seek_press(int x, int y);

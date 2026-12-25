@@ -5,6 +5,10 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 ## Unreleased
 
 - **Device Info** (**Settings › System › About**) shows the model, the discfw version and the FiiO version underneath, instead of "--".
+- **Disco theme:** its own typeface, rounder and stronger over covers, and accented letters look like the rest of the word. Running times no longer
+  shake, the standby clock is sharp, and long names in the navigation circle stay clear of its dots.
+- **Disco theme, motion:** a new cover dissolves in, title and artist glide in from the side you skip to, and buttons light up in the accent under your
+  finger. The navigation circle grows out of its tab, and icon, name and dot move along with your swipe.
 
 ## 5.1.0
 

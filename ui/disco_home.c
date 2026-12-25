@@ -140,8 +140,30 @@ static lv_obj_t *glass_circle(lv_obj_t *root, int cx, int cy, int d, const char 
     lv_obj_center(l);
     return b;
 }
+/* Disco: the glass buttons fill with the accent under the finger and clear again, instead of a hardly visible change */
+static void button_press_style(lv_obj_t *b, lv_obj_t *glyph) {
+    static const lv_style_prop_t props[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_BORDER_OPA, 0 };
+    static lv_style_transition_dsc_t in, out;
+    static int ready;
+    if (!ready) {
+        lv_style_transition_dsc_init(&in, props, lv_anim_path_ease_out, 70, 0, NULL);
+        lv_style_transition_dsc_init(&out, props, lv_anim_path_ease_out, 260, 0, NULL);
+        ready = 1;
+    }
+    lv_obj_set_style_transition(b, &out, 0);
+    lv_obj_set_style_transition(b, &in, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, 120, LV_STATE_PRESSED);
+    lv_obj_set_style_border_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_pivot_x(glyph, lv_pct(50), 0);
+    lv_obj_set_style_transform_pivot_y(glyph, lv_pct(50), 0);
+}
+static uint32_t g_pp_at;                                            /* when play / pause was last pressed */
+static int g_text_from = 1;                                          /* a new title comes in from the right (1: next) or the left (-1) */
 static void transport_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    const char *cmd = lv_event_get_user_data(e);
+    if (!strcmp(cmd, "0201000C0002")) g_text_from = -1;
+    if (!strcmp(cmd, "0201000C0000")) g_pp_at = lv_tick_get();
     ui_transport_command((const char *)lv_event_get_user_data(e));
 }
 static void disco_progress_arc_create(lv_obj_t *root);
@@ -315,6 +337,7 @@ static void gz_cb(lv_event_t *e) {
             gz_flash(LV_SYMBOL_NEXT);
         }
         else      {
+            g_text_from = -1;
             ui_transport_command("0201000C0002");
             gz_flash(LV_SYMBOL_PREV);
         }
@@ -1421,7 +1444,7 @@ void dhome_create(lv_obj_t *root) {
     dl_make(g_pill, &L_STAT, TF(UI_16), -1, 0, LV_ALIGN_TOP_MID, 0, 2, 1);
     g_time = dl_make(g_pill, &L_TIME, TF(UI_48), -1, 0, LV_ALIGN_TOP_MID, 0, 20, 0);
     dl_text(&L_TIME, "--:--");
-    g_wfont = *theme_font_original(20);
+    g_wfont = th_disco() ? *TF(UI_20) : *theme_font_original(20);
     g_wfont.fallback = &font_weather20;
     g_wx = dl_make(g_pill, &L_WX, &g_wfont, -1, 0, LV_ALIGN_TOP_MID, 0, 80, 1);
     g_top_hit = lv_obj_create(root);
@@ -1465,6 +1488,7 @@ void dhome_create(lv_obj_t *root) {
         lv_obj_set_style_bg_opa(g_btn[k], 51, 0);                         /* 80% see-through */
         lv_obj_set_style_text_font(lv_obj_get_child(g_btn[k], 0), k == 1 ? TF(UI_24) : TF(UI_20), 0);
         g_btn_lbl[k] = lv_obj_get_child(g_btn[k], 0);
+        if (th_disco()) button_press_style(g_btn[k], g_btn_lbl[k]);
         lv_obj_add_event_cb(g_btn[k], transport_cb, LV_EVENT_CLICKED, (void *)CMD[k]);
     }
     /* the play mode: a small icon, no background, above play/pause; a tap cycles the modes (with a toast) */
@@ -1544,6 +1568,36 @@ void dhome_clockinfo_apply(void) {
         else lv_obj_add_flag(w[i], LV_OBJ_FLAG_HIDDEN);
     }
 }
+/* Disco: a new title and artist glide into place, and the play / pause glyph swells in */
+static void text_in_cb(void *o, int32_t v) {                            /* v: 256 away .. 0 in place */
+    lv_obj_set_style_translate_x(o, g_text_from * 26 * v / 256, 0);
+    lv_obj_set_style_opa(o, (lv_opa_t)(255 - 255 * v / 256), 0);
+}
+static void text_in_done(lv_anim_t *a) {
+    (void)a;
+    g_text_from = 1;
+}
+static void glyph_in_cb(void *o, int32_t v) {
+    lv_obj_set_style_transform_scale(o, 256 - 72 * v / 256, 0);
+    lv_obj_set_style_opa(o, (lv_opa_t)(255 - 200 * v / 256), 0);
+}
+static void ease_in_place(lv_obj_t *o, lv_anim_exec_xcb_t cb, int ms, lv_anim_completed_cb_t done) {
+    lv_anim_delete(o, cb);
+    if (!th_disco() || !screen_get_anim() || screen_current() != SCR_HOME || ui_display_is_off()) {
+        cb(o, 0);
+        if (done) done(NULL);
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, cb);
+    lv_anim_set_values(&a, 256, 0);
+    lv_anim_set_duration(&a, ms);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_completed_cb(&a, done);
+    lv_anim_start(&a);
+}
 void dhome_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing) {
     g_have = title != NULL;
     if (own_theme()) {
@@ -1556,6 +1610,7 @@ void dhome_set_now_playing(const char *title, const char *artist, lv_color_t acc
         ui_music_scroll(L_ARTIST.fg);
         ui_music_scroll(L_ARTIST.sh);
     }
+    if (th_disco() && title && L_TITLE.cur[0] && strcmp(L_TITLE.cur, title)) ease_in_place(g_trk, text_in_cb, 300, text_in_done);
     if (!(g_idle && !title)) {
         dl_text(&L_TITLE, title ? title : "Not Playing");
         dl_text(&L_ARTIST, artist ? artist : "");
@@ -1565,6 +1620,7 @@ void dhome_set_now_playing(const char *title, const char *artist, lv_color_t acc
     if (g_btn_lbl[1] && last_play != (int)playing) {
         last_play = playing;
         lv_label_set_text(g_btn_lbl[1], playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+        if (th_disco() && g_pp_at && lv_tick_elaps(g_pp_at) < 1500) ease_in_place(g_btn_lbl[1], glyph_in_cb, 180, NULL);
     }
     if (!title && g_ul_fill) {
         ul_set(0);
@@ -1633,6 +1689,7 @@ static void acc_paint(void) {
         lv_obj_set_style_border_color(g_btn[k], g_acc, 0);
         lv_obj_set_style_border_opa(g_btn[k], 140, 0);
         if (g_btn_lbl[k]) lv_obj_set_style_text_color(g_btn_lbl[k], g_acc, 0);
+        if (th_disco()) lv_obj_set_style_bg_color(g_btn[k], g_acc, LV_STATE_PRESSED);
     }
     if (L_MODE.fg) lv_obj_set_style_text_color(L_MODE.fg, g_acc, 0);
     if (g_gz_fx) lv_obj_set_style_text_color(g_gz_fx, g_acc, 0);
@@ -1764,6 +1821,11 @@ static void imm_back_done(lv_anim_t *a) {
 }
 static int g_imm_tag;
 void dhome_imm_leave(void (*done)(void)) {
+    if (g_trk) {                                                        /* a title still on its way in: there at once */
+        lv_anim_delete(g_trk, text_in_cb);
+        text_in_cb(g_trk, 0);
+        g_text_from = 1;
+    }
     g_imm_done = done;
     lv_anim_delete(&g_imm_tag, NULL);
     lv_anim_t a;
