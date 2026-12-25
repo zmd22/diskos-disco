@@ -51,6 +51,8 @@ int th_tide(void);
 uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
 void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THEME_TIDE_PAIRS-1) */
 #define THEME_TIDE_PAIRS 14
+#define THEME_TIDE_MIXES 12                      /* the fixed ones offered in settings: pair THEME_TIDE_PAIRS + n */
+int theme_tide_mix_changed(void);                /* tide_colours was set: 1 if the two colours are others now */
 #define THEME_PRESET_BLINK 18    /* a face whose skin follows the cover: Dunkel's structure, its own look (blink.c) */
 int th_blink(void);
 void theme_blink_skin(uint32_t *skin, uint32_t *lid);

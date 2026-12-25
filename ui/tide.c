@@ -530,9 +530,9 @@ static void tide_home_create(lv_obj_t *root) {
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     ui_on(hit, title_cb, LV_EVENT_ALL, NULL, "np.title", UI_CORE);
     h_title = ot_text(h_root, "", &font_tide_52);
-    h_artist = ot_text(h_root, "", TF(MUSIC_ARTIST));
+    h_artist = ot_text(h_root, "", TF(UI_24));
     lv_label_set_long_mode(h_artist, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(h_artist, 212, lv_font_get_line_height(TF(MUSIC_ARTIST)));
+    lv_obj_set_size(h_artist, 212, lv_font_get_line_height(TF(UI_24)));
     lv_obj_set_pos(h_artist, 35, 208);
     for (int k = 0; k < 3; k++) {
         const lv_font_t *f = k == 1 ? &font_dunkel_icons_52 : &font_dunkel_icons_26;
