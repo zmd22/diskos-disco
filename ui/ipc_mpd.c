@@ -196,7 +196,7 @@ static int mpd_open(void) {
 }
 
 typedef struct {
-    int state, songid, pos, len, rate, error, random, repeat, single, xfade;
+    int state, songid, pos, len, rate, error, random, repeat, single;
     long elapsed, duration;
 } mpd_status_t;
 static void status_kv(const char *k, const char *v, void *ctx) {
@@ -210,7 +210,6 @@ static void status_kv(const char *k, const char *v, void *ctx) {
     else if (!strcmp(k, "random")) s->random = atoi(v);
     else if (!strcmp(k, "repeat")) s->repeat = atoi(v);
     else if (!strcmp(k, "single")) s->single = strcmp(v, "0") != 0;
-    else if (!strcmp(k, "xfade")) s->xfade = atoi(v);
     else if (!strcmp(k, "audio")) s->rate = atoi(v);
     else if (!strcmp(k, "error")) {
         s->error = 1;
@@ -401,7 +400,7 @@ static int order_read(void) {
 
 typedef struct {
     char path[1024], title[160], artist[160], album[160];
-    int cue, dsd, loved, disc, track;
+    int cue, dsd, loved;
     long offset, dur;
 } song_t;
 static int song_read(int base_id, song_t *s) {
@@ -411,7 +410,7 @@ static int song_read(int base_id, song_t *s) {
     int ok = 0;
     if (sqlite3_prepare_v2(g_db, "SELECT PATH,IFNULL(NULLIF(TITLE,''),IFNULL(NAME,'')),IFNULL(ARTIST,''),IFNULL(ALBUM,''),IFNULL(IS_CUE,0),"
                                  "IFNULL(IS_DSD,0),IFNULL(OFFSET,0),IFNULL(DURATION,0),"
-                                 "EXISTS(SELECT 1 FROM MY_LOVE M WHERE M.PATH=L.PATH AND IFNULL(M.TRACK,0)=IFNULL(L.TRACK,0)),IFNULL(DISC,0),IFNULL(TRACK,0) "
+                                 "EXISTS(SELECT 1 FROM MY_LOVE M WHERE M.PATH=L.PATH AND IFNULL(M.TRACK,0)=IFNULL(L.TRACK,0)) "
                                  "FROM LIST_SONG_0 L WHERE ID=?;", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_int(st, 1, base_id);
         if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0)) {
@@ -424,8 +423,6 @@ static int song_read(int base_id, song_t *s) {
             s->offset = (long)sqlite3_column_int64(st, 6);
             s->dur = (long)sqlite3_column_int64(st, 7);
             s->loved = sqlite3_column_int(st, 8);
-            s->disc = sqlite3_column_int(st, 9);
-            s->track = sqlite3_column_int(st, 10);
             ok = 1;
         }
     }
@@ -445,7 +442,7 @@ static void song_read_queued(const ipc_qsong_t *q, song_t *s) {
     if (db_open() == 0 &&
         sqlite3_prepare_v2(g_db, "SELECT IFNULL(NULLIF(TITLE,''),IFNULL(NAME,'')),IFNULL(ARTIST,''),IFNULL(ALBUM,''),IFNULL(IS_CUE,0),"
                                  "IFNULL(IS_DSD,0),IFNULL(OFFSET,0),IFNULL(DURATION,0),"
-                                 "EXISTS(SELECT 1 FROM MY_LOVE M WHERE M.PATH=S.PATH AND IFNULL(M.TRACK,0)=IFNULL(S.TRACK,0)),IFNULL(DISC,0),IFNULL(TRACK,0) "
+                                 "EXISTS(SELECT 1 FROM MY_LOVE M WHERE M.PATH=S.PATH AND IFNULL(M.TRACK,0)=IFNULL(S.TRACK,0)) "
                                  "FROM SONG S WHERE PATH=?1 AND (?2<0 OR (IFNULL(TRACK,0)=?2 AND IFNULL(IS_CUE,0)=?3 AND IFNULL(IS_ISO,0)=?4)) "
                                  "ORDER BY ID LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, q->path, -1, SQLITE_STATIC);
@@ -461,8 +458,6 @@ static void song_read_queued(const ipc_qsong_t *q, song_t *s) {
             s->offset = (long)sqlite3_column_int64(st, 5);
             s->dur = (long)sqlite3_column_int64(st, 6);
             s->loved = sqlite3_column_int(st, 7);
-            s->disc = sqlite3_column_int(st, 8);
-            s->track = sqlite3_column_int(st, 9);
         }
     }
     sqlite3_finalize(st);
@@ -671,54 +666,11 @@ static void window_fill(int i) {
         if (id >= 0) window_put(0, (win_t){ id, at, at, { 0 } });
     }
 }
-/* ---- what comes after this song: crossfade, and the sleep timer's "End of song" / "End of album" */
-static int g_xfade;                                        /* seconds, 0 = off */
-static int g_xfade_now;                                    /* for the song playing: 0 where an album runs on */
-static int g_stop;                                         /* IPC_STOP_* */
-static int g_album_ends;                                   /* the song playing is the last of its album */
-static _Atomic int g_stopped;                              /* told to the UI once */
-
-static int win_song(const win_t *w, song_t *s) {
-    if (w->q.uid) song_read_queued(&w->q, s);
-    else if (w->at < 0 || w->at >= g_n || song_read(g_base[g_order[w->at]], s) != 0) return -1;
-    return 0;
-}
-/* does b carry on where a ends on the same album? Unknown track numbers: the list's own order has to do */
-static int album_runs_on(const song_t *a, const song_t *b) {
-    if (!a->album[0] || strcmp(a->album, b->album)) return 0;
-    if (!a->track && !b->track) return g_mode != MODE_SHUFFLE;
-    if (a->disc == b->disc) return b->track == a->track + 1;
-    return b->disc == a->disc + 1 && b->track <= 1;
-}
-/* entry i of the window plays: look at it and the one after it, once for each pair */
-static void next_look(int i) {
-    static int id[2] = { -1, -1 }, mode = -1, runs_on;
-    int next = i + 1 < g_wn ? g_win[i + 1].id : -1;
-    if (g_win[i].id != id[0] || next != id[1] || g_mode != mode) {
-        song_t a, b;
-        id[0] = g_win[i].id;
-        id[1] = next;
-        mode = g_mode;
-        runs_on = 0;
-        g_album_ends = 1;
-        if (next >= 0 && win_song(&g_win[i], &a) == 0 && win_song(&g_win[i + 1], &b) == 0) {
-            int wraps = !g_win[i].q.uid && !g_win[i + 1].q.uid && g_win[i + 1].at <= g_win[i].at;
-            int back = mode != MODE_SHUFFLE && a.track && b.track && (b.disc < a.disc || (b.disc == a.disc && b.track <= a.track));
-            runs_on = album_runs_on(&a, &b);
-            g_album_ends = wraps || back || !a.album[0] || strcmp(a.album, b.album) || mode == MODE_REPEAT_ONE || mode == MODE_SINGLE;
-        }
-    }
-    g_xfade_now = runs_on ? 0 : g_xfade;
-}
-static int stops_here(void) {                              /* playback ends with the song playing */
-    return g_stop == IPC_STOP_SONG || (g_stop == IPC_STOP_ALBUM && g_album_ends);
-}
 static int mode_single(void) {
-    if (stops_here()) return 1;
     return (g_mode == MODE_REPEAT_ONE || g_mode == MODE_SINGLE) && !g_playq.uid && !q_waiting();
 }
 static int mode_repeat(void) {                             /* MPD's repeat and single wait while queued songs play */
-    return g_mode == MODE_REPEAT_ONE && mode_single() && !stops_here();
+    return g_mode == MODE_REPEAT_ONE && mode_single();
 }
 static void mode_to_mpd(void) {
     mpd_cmd(NULL, NULL, "random 0");
@@ -846,14 +798,6 @@ static void refresh(void) {
         mpd_cmd(NULL, NULL, "stop");                       /* the song ended: MPD then waits, paused, at the next one */
         s.state = ST_STOP;
     }
-    if (stops_here() && was == ST_PLAY && (s.state == ST_STOP || (s.state == ST_PAUSE && i >= 0 && g_win[i].id != last_id && s.elapsed < 1000))) {
-        if (g_mode == MODE_REPEAT_ONE && s.state == ST_PAUSE && !g_playq.uid) {
-            mpd_cmd(NULL, NULL, "stop");                   /* the song that repeats stays the one that's shown */
-            s.state = ST_STOP;
-        }
-        g_stop = IPC_STOP_OFF;
-        atomic_store(&g_stopped, 1);
-    }
     g_play_state = s.state;
     g_pos = s.elapsed;
     g_pos_at = mono_ms();
@@ -873,11 +817,9 @@ static void refresh(void) {
         last_id = g_win[i].id;
         publish_song(s.duration, s.rate);
         window_fill(i);
-        next_look(i);
     }
     /* discsys sets its own order when it (re)connects to MPD; Disco's queue is the one that counts */
     if (s.random || s.repeat != mode_repeat() || s.single != mode_single()) mode_to_mpd();
-    if (s.xfade != g_xfade_now) mpd_cmd(NULL, NULL, "crossfade %d", g_xfade_now);
     publish_pos();
 }
 
@@ -1087,8 +1029,6 @@ static void run_frame(const char *f) {
         ma_yield();
         if (i >= 0) play_queued(i);
     }
-    else if (!strcmp(tag, "0Q02")) g_stop = v;             /* the refresh after this tells MPD */
-    else if (!strcmp(tag, "0Q03")) g_xfade = v;
     else if (!strcmp(tag, "0202")) return;                 /* "what's playing?": the refresh after every command answers */
     else if (!strcmp(tag, "0715")) do_volume(v);
     else if (!strcmp(tag, "0711")) {
@@ -1247,20 +1187,6 @@ int ipc_queue_play(int uid) {
     char f[20];
     snprintf(f, sizeof f, "0Q010010%08X", (unsigned)uid);
     return ipc_send_cmd(f);
-}
-void ipc_stop_after(int what) {
-    char f[20];
-    atomic_store(&g_stopped, 0);
-    snprintf(f, sizeof f, "0Q02000C%04X", (unsigned)what);
-    send_frame(f);
-}
-int ipc_take_stopped(void) {
-    return atomic_exchange(&g_stopped, 0);
-}
-void ipc_set_crossfade(int seconds) {
-    char f[20];
-    snprintf(f, sizeof f, "0Q03000C%04X", (unsigned)seconds);
-    send_frame(f);
 }
 int ipc_queue_took(void) {
     return atomic_load(&g_took);

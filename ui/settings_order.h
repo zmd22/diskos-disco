@@ -13,7 +13,7 @@ static int settings_hidden(const setting_t *s) {
         for (unsigned i = 0; i < sizeof FIIO / sizeof *FIIO; i++) if (!strcmp(k, FIIO[i])) return 1;
         if (!strcmp(s->label, "DSD Output")) return 1;         /* no DSD */
     }
-    if (!ON_DISCFW && (!strcmp(k, DISCFW_CFG_MPD_NET) || !strcmp(k, "crossfade"))) return 1;   /* FiiO's player is not MPD */
+    if (!ON_DISCFW && !strcmp(k, DISCFW_CFG_MPD_NET)) return 1;   /* FiiO's player is not MPD */
     /* discfw has aptX built in, always quietens Wi-Fi, and picks the codec for each headphone */
     if (ON_DISCFW ? !strcmp(k, "bt_codec") || !strcmp(k, "bt_aptx") || !strcmp(k, "bt_wifi_quiet") : !strcmp(k, "bt_codec_dfw")) return 1;
     if (!strcmp(k, "outdoor") && th_zune()) return 1;                         /* theme.c: Zune never enters it */

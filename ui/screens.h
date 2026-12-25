@@ -373,10 +373,7 @@ void ui_set_sleep_timer(int minutes);   /* 0 = off; pauses playback when it elap
 void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end);  /* pause when that book's position reaches target_ms (end of chapter); at_book_end=1 if the target is the file end (last/chapterless chapter) so a rollover can fulfil it */
 void ui_disarm_book_eoc(void);  /* disarm any end-of-chapter sleep; call on explicit track navigation */
 int  ui_book_active(void);      /* 1 if an audiobook is the active playback context (suppress play-mode changes) */
-enum { SLEEP_OFF, SLEEP_TIME, SLEEP_CHAPTER, SLEEP_SONG, SLEEP_ALBUM };
-int  ui_set_sleep_stop(int what);       /* SLEEP_SONG / SLEEP_ALBUM: stop when it ends (discfw only). 0 = not possible now, said so */
-int  ui_sleep_state(int *secs_left);    /* SLEEP_*; SLEEP_TIME fills secs_left */
-void ui_set_crossfade(int seconds);
+int  ui_sleep_state(int *secs_left);    /* 0 off, 1 duration (fills secs_left), 2 end-of-chapter */
 void ui_np_close_overlays(void);        /* dismiss the Now Playing sleep-timer popover (on screen change) */
 int  ui_np_overlay_active(void);        /* 1 while the sleep popover is up (suppress ring seek/nav) */
 long ui_smart_rewind_ms(long idle_seconds);  /* how far to back up on resume, by idle time */

@@ -205,14 +205,9 @@ static void apply_time(int v) {
     (void)v;
     ui_clock_refresh();
 }
-static void detail_refresh_async(void *u);
 static void apply_sleep(int idx) {
     static const int M[] = {0, 15, 30, 45, 60, 90};
-    if (idx >= 6 && !ui_set_sleep_stop(idx == 6 ? SLEEP_SONG : SLEEP_ALBUM)) lv_async_call(detail_refresh_async, NULL);
-    else if (idx < 6) ui_set_sleep_timer(idx >= 0 ? M[idx] : 0);
-}
-static void apply_crossfade(int v) {
-    ui_set_crossfade(v * 2);
+    ui_set_sleep_timer((idx >= 0 && idx < 6) ? M[idx] : 0);
 }
 static void apply_np_style(int v) {
     ui_set_np_style(v);
@@ -1030,9 +1025,7 @@ static const char *const OPT_MODE[] = { "Sequential", "Shuffle", "Repeat One", "
  * Index here maps 1:1 to STYLE_PRESET, so the cycler value is exactly what ui_apply_eq() selects. */
 static const char *const OPT_EQ[]   = { "Off", "Jazz", "Rock", "R&B", "Hip-Hop", "Pop", "Dance", "Classical", "Retro", "Sibilance 1", "Sibilance 2",
                                         "USER1", "USER2", "USER3", "USER4", "USER5", "USER6", "USER7", "USER8", "USER9", "USER10" };
-static const char *const OPT_SLEEP[] = { "Off", "15 min", "30 min", "45 min", "60 min", "90 min", "End of song", "End of album" };
-#define SLEEP_N (ON_DISCFW ? 8 : 6)                        /* FiiO's player can't stop after a song */
-static const char *const OPT_XFADE[] = { "Off", "2 sec", "4 sec", "6 sec", "8 sec", "10 sec", "12 sec" };
+static const char *const OPT_SLEEP[] = { "Off", "15 min", "30 min", "45 min", "60 min", "90 min" };
 static const char *const OPT_SLEEP_ACT[] = { "Pause", "Shut down" };
 static const char *const OPT_IDLE_OFF[POWER_IDLE_N] = { "Off", "5 min", "10 min", "30 min", "60 min", "90 min", "120 min" };
 static const char *const OPT_POWER[] = { "Off", "30 sec", "1 min", "2 min", "5 min" };  /* idx->TMAP secs in main.c */
@@ -1320,11 +1313,8 @@ static const setting_t TABLE[] = {
       "Start first-use tips again. Your other settings stay as they are.", NULL },
     { "About", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_about, 0,
       "Version, device information and temperature.", NULL },
-    { "Sleep Timer", ST_CYCLER, "sleep_idx", 0, 0, 0, OPT_SLEEP, SLEEP_N, NULL, apply_sleep, 0,
-      ON_DISCFW ? "Pause or shut down after a while, or when the song or album ends. Resets on restart."
-                : "Pause or shut down when the timer ends, as chosen below. Timer resets on restart.", NULL },
-    { "Crossfade", ST_CYCLER, "crossfade", 0, 0, 0, OPT_XFADE, 7, NULL, apply_crossfade, 0,
-      "Songs fade into each other. Songs of an album still follow without a gap.", NULL },
+    { "Sleep Timer", ST_CYCLER, "sleep_idx", 0, 0, 0, OPT_SLEEP, 6, NULL, apply_sleep, 0,
+      "Pause or shut down when the timer ends, as chosen below. Timer resets on restart.", NULL },
     { "When Sleep Ends", ST_CYCLER, "sleep_action", 0, 0, 0, OPT_SLEEP_ACT, 2, NULL, NULL, POWER_SLEEP_PAUSE,
       "At timer end: pause or shut down. Shutdown safely closes the card first.", NULL },
     { "Idle Power-off", ST_CYCLER, "idle_off_idx", 0, 0, 0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0,

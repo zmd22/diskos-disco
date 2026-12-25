@@ -399,7 +399,7 @@ static void zune_playmode(lv_obj_t *box) {
  * top - with the minutes huge in the middle, when it stops, what happens then (pause / power off) and "start". While
  * it runs the arc shrinks with the time left, with "+15 min" and "cancel timer". ---- */
 LV_FONT_DECLARE(font_zune_light_96)
-static lv_obj_t *g_zs_arc, *g_zs_big, *g_zs_sub, *g_zs_then[3], *g_zs_under, *g_zs_go, *g_zs_plus, *g_zs_cancel, *g_zs_end;
+static lv_obj_t *g_zs_arc, *g_zs_big, *g_zs_sub, *g_zs_then[3], *g_zs_under, *g_zs_go, *g_zs_plus, *g_zs_cancel;
 static lv_timer_t *g_zs_tm;
 static int g_zs_min = 45, g_zs_drag;
 static void zs_stops(char *b, size_t n, int secs, const char *lead) {
@@ -421,7 +421,7 @@ static void zs_then_paint(void) {
     lv_obj_set_pos(g_zs_under, a.x1 - pa.x1, a.y2 - pa.y1 + 3);
 }
 static void zs_paint(void) {
-    int secs = 0, st = ui_sleep_state(&secs), run = st != SLEEP_OFF;
+    int secs = 0, run = ui_sleep_state(&secs) == 1;
     char b[64];
     for (int k = 0; k < 3; k++) if (g_zs_then[k]) {
         if (run) lv_obj_add_flag(g_zs_then[k], LV_OBJ_FLAG_HIDDEN);
@@ -430,26 +430,15 @@ static void zs_paint(void) {
     if (run) {
         lv_obj_add_flag(g_zs_under, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zs_go, LV_OBJ_FLAG_HIDDEN);
-        if (g_zs_end) lv_obj_add_flag(g_zs_end, LV_OBJ_FLAG_HIDDEN);
-        if (st == SLEEP_TIME) lv_obj_remove_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_zs_cancel, LV_OBJ_FLAG_HIDDEN);
     }
     else   {
         lv_obj_remove_flag(g_zs_under, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_zs_go, LV_OBJ_FLAG_HIDDEN);
-        if (g_zs_end) lv_obj_remove_flag(g_zs_end, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zs_plus, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zs_cancel, LV_OBJ_FLAG_HIDDEN);
     }
-    if (st > SLEEP_TIME) {                                      /* it ends with what is playing, not with the clock */
-        lv_arc_set_value(g_zs_arc, 7200);
-        lv_label_set_text(g_zs_big, st == SLEEP_SONG ? "song" : st == SLEEP_ALBUM ? "album" : "chapter");
-        lv_obj_set_style_text_font(g_zs_big, st == SLEEP_CHAPTER ? zune_font(&font_zune_light_40) : zune_font(&font_zune_light_50), 0);
-        lv_label_set_text(g_zs_sub, "stops when it ends");
-        return;
-    }
-    lv_obj_set_style_text_font(g_zs_big, &font_zune_light_96, 0);
     int min = run ? (secs + 59) / 60 : g_zs_min;
     lv_arc_set_value(g_zs_arc, run ? (secs > 7200 ? 7200 : secs) : g_zs_min * 60);
     snprintf(b, sizeof b, "%d", min);
@@ -475,7 +464,7 @@ static void zs_set_from(lv_point_t p) {
     }
 }
 static void zs_touch_cb(lv_event_t *e) {
-    if (ui_sleep_state(NULL) != SLEEP_OFF) return;              /* running: the dial only shows the time left */
+    if (ui_sleep_state(NULL) == 1) return;                      /* running: the dial only shows the time left */
     lv_event_code_t c = lv_event_get_code(e);
     lv_indev_t *in = lv_indev_active();
     if (!in) return;
@@ -504,13 +493,6 @@ static void zs_start_cb(lv_event_t *e) {
     char t[48];
     snprintf(t, sizeof t, "Sleep in %d min", g_zs_min);
     ui_toast(t);
-}
-static void zs_end_cb(lv_event_t *e) {
-    int what = (int)(intptr_t)lv_event_get_user_data(e);
-    if (!ui_set_sleep_stop(what)) return;
-    simple_cfg_set_int("sleep_idx", what == SLEEP_SONG ? 6 : 7);
-    zune_status_refresh();
-    zs_paint();
 }
 static void zs_plus_cb(lv_event_t *e) {
     (void)e;
@@ -634,21 +616,6 @@ static void zune_sleep(lv_obj_t *box) {
     g_zs_go = zs_text(box, "start", TF(UI_16), TC(ACCENT_PRIMARY), 264, zs_start_cb, NULL, "npmenu.zune.sleep.start");
     g_zs_plus = zs_text(box, "+15 min", TF(UI_16), TC(ACCENT_PRIMARY), 224, zs_plus_cb, NULL, "npmenu.zune.sleep.plus");
     g_zs_cancel = zs_text(box, "cancel timer", TF(UI_14), TC(TEXT_MUTED), 256, zs_cancel_cb, NULL, "npmenu.zune.sleep.cancel");
-    g_zs_end = NULL;
-    if (ON_DISCFW) {                                            /* or at the end of  song  album */
-        g_zs_end = lv_obj_create(box);
-        lv_obj_remove_style_all(g_zs_end);
-        kit_keep(g_zs_end);
-        lv_obj_set_size(g_zs_end, 230, 24);
-        lv_obj_align(g_zs_end, LV_ALIGN_TOP_MID, 0, 294);
-        lv_obj_set_flex_flow(g_zs_end, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(g_zs_end, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-        lv_obj_set_style_pad_column(g_zs_end, 14, 0);
-        lv_obj_remove_flag(g_zs_end, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        zs_text(g_zs_end, "at end of", TF(UI_12), TC(TEXT_MUTED), 0, NULL, NULL, NULL);
-        zs_text(g_zs_end, "song", TF(UI_14), TC(ACCENT_PRIMARY), 0, zs_end_cb, (void *)(intptr_t)SLEEP_SONG, "npmenu.zune.sleep.song");
-        zs_text(g_zs_end, "album", TF(UI_14), TC(ACCENT_PRIMARY), 0, zs_end_cb, (void *)(intptr_t)SLEEP_ALBUM, "npmenu.zune.sleep.album");
-    }
     g_zs_tm = lv_timer_create(zs_tick, 1000, NULL);
     zs_paint();
 }

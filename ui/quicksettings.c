@@ -81,7 +81,7 @@ int quicksettings_equalizer_item(void) {
 }
 int quicksettings_item_active(int id) {
     int p = simple_cfg_get_int("eq_preset", 0);
-    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) != SLEEP_OFF : 0;
+    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
 }
 static const char *playback_glyph(void) {
     static const char *const g[] = {LV_SYMBOL_RIGHT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP "1", LV_SYMBOL_LOOP, LV_SYMBOL_RIGHT "1"};
