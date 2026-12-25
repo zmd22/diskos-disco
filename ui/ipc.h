@@ -64,6 +64,10 @@ typedef struct {
 void ipc_queue_set(const ipc_qsong_t *q, int n);           /* all waiting songs, in play order */
 int  ipc_queue_play(int uid);                              /* this one now; those before it are skipped. 0=sent */
 int  ipc_queue_took(void);                                 /* the last waiting song that was started or passed over */
+enum { IPC_STOP_OFF, IPC_STOP_SONG, IPC_STOP_ALBUM };
+void ipc_stop_after(int what);                             /* sleep timer: playback pauses by itself when the song / album ends */
+int  ipc_take_stopped(void);                               /* 1 once, after it did */
+void ipc_set_crossfade(int seconds);                       /* 0 = off; the songs of an album always run on without one */
 #endif
 unsigned ipc_generation(void);         /* bumps on each /ui reattach (player restart) - v2.40 one-shot re-arm */
 #endif

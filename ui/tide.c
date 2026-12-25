@@ -812,7 +812,10 @@ static void tide_qs_refresh(void) {
         bubble_t *b = &q_b[i];
         if (is_sleep(b->id)) {
             if (!lv_obj_has_state(b->tile, LV_STATE_PRESSED)) sleep_paint(b, timer == 1 ? (left + 59) / 60 : 0);
-            if (timer == 2) bubble_level(b, 256);
+            if (timer > SLEEP_TIME) {
+                bubble_level(b, 256);
+                if (timer != SLEEP_CHAPTER) bubble_text(b, timer == SLEEP_SONG ? "Song end" : "Album end");
+            }
         } else {
             int on = b->id == 0 ? wifi : b->id == 1 ? bt : quicksettings_item_active(b->id);
             bubble_level(b, on == 1 ? 256 : on == BT_TURNING_ON ? 128 : 0);

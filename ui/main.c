@@ -1285,6 +1285,7 @@ static void reapply_sends(void) {
      * (modes.c, never persisted), so there is no output route to restore here. */
     ui_set_dac_filter(simple_cfg_get_int("audio_filter", 1));
     ui_set_replay_gain(simple_cfg_get_int("replay_gain", 0));
+    if (ON_DISCFW) ui_set_crossfade(simple_cfg_get_int("crossfade", 0) * 2);
     /* The rest of the managed settings, reapplied so a player restart/reconnect can't leave the
      * player out of sync with what Settings shows. Each is sent only when
      * a real value is stored - the setters have inconsistent unmanaged handling, so guard here
@@ -2456,9 +2457,34 @@ void ui_disarm_book_eoc(void) {
     g_sleep_eoc_lastpos = -1;
     g_sleep_eoc_atend = 0;
 }
+static int g_sleep_stop;                 /* SLEEP_SONG / SLEEP_ALBUM: the player link pauses there by itself */
+static void sleep_stop_set(int what) {
+#ifdef DISKOS_DISCFW
+    if (what || g_sleep_stop) ipc_stop_after(what == SLEEP_SONG ? IPC_STOP_SONG : what == SLEEP_ALBUM ? IPC_STOP_ALBUM : IPC_STOP_OFF);
+#endif
+    g_sleep_stop = what;
+}
+int ui_set_sleep_stop(int what) {
+    ui_set_sleep_timer(0);
+    if (ipc_external_active()) {
+        simple_cfg_set_int("sleep_idx", 0);
+        ui_toast("Only for songs on the card");
+        return 0;
+    }
+    sleep_stop_set(what);
+    return 1;
+}
+void ui_set_crossfade(int seconds) {
+#ifdef DISKOS_DISCFW
+    ipc_set_crossfade(seconds);
+#else
+    (void)seconds;
+#endif
+}
 /* g_sleep_seek_guard is declared up near the book-session statics (used by ui_book_user_seeked). */
 void ui_set_sleep_timer(int minutes) {
     ui_disarm_book_eoc();
+    sleep_stop_set(0);
     if (minutes > 0) {
         g_sleep_start = lv_tick_get();
         g_sleep_ms = (uint32_t)minutes*60000u;
@@ -2476,6 +2502,7 @@ long ui_smart_rewind_ms(long idle_seconds) {
 
 /* Arm end-of-chapter sleep for a specific book: pause when that book's position reaches target_ms. */
 void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end) {
+    sleep_stop_set(0);
     g_sleep_ms = 0;
     g_sleep_eoc_lastpos = -1;
     if (target_ms > 0 && path && path[0]) {
@@ -2488,7 +2515,7 @@ void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end) {
         g_sleep_eoc_atend = 0;
     }
 }
-/* Sleep state for the UI: 0 = off, 1 = duration (fills *secs_left), 2 = end-of-chapter. */
+/* Sleep state for the UI: SLEEP_*, SLEEP_TIME fills *secs_left. */
 int ui_sleep_state(int *secs_left) {
     if (g_sleep_ms) {
         if (secs_left) {
@@ -2497,7 +2524,7 @@ int ui_sleep_state(int *secs_left) {
         }
         return 1;
     }
-    return g_sleep_eoc >= 0 ? 2 : 0;
+    return g_sleep_eoc >= 0 ? SLEEP_CHAPTER : g_sleep_stop;
 }
 
 /* apps: tapping an app row sets a pending exec; the main loop runs it between
@@ -5406,6 +5433,13 @@ int main(int argc, char **argv) {
             case PW_SLEEP_WAIT:
                 break;
         }
+#ifdef DISKOS_DISCFW
+        if (ipc_take_stopped() && g_sleep_stop) {          /* the song or album ended and playback paused */
+            g_sleep_stop = 0;
+            simple_cfg_set_int("sleep_idx", 0);
+            if (simple_cfg_get_int("sleep_action", POWER_SLEEP_PAUSE) == POWER_SLEEP_SHUTDOWN) power_shutdown_request();
+        }
+#endif
         /* end-of-chapter sleep: pause once this book reaches the target position; disarm if the track
          * changed (the target is a position in a specific book, meaningless against another track). */
         if (g_sleep_eoc >= 0) {

@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 void ma_yield(void) {                                      /* Sendspin (ma.c) is not part of this */
@@ -98,6 +100,22 @@ static void qset(const char *a, const char *b, const char *c) {
 static void seek_end(void) {
     usleep(300000);
     ipc_send_cmd("0103001000001B58");
+}
+
+/* a number of MPD's own status, 0 if it isn't there */
+static int mpd_says(const char *key) {
+    char buf[4096], want[40];
+    size_t n = 0;
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", getenv("DISCO_MPD_SOCK"));
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (connect(fd, (struct sockaddr *)&a, sizeof a) != 0 || write(fd, "status\nclose\n", 13) != 13) return -1;
+    for (ssize_t r; n < sizeof buf - 1 && (r = read(fd, buf + n, sizeof buf - 1 - n)) > 0;) n += (size_t)r;
+    close(fd);
+    buf[n] = 0;
+    snprintf(want, sizeof want, "\n%s: ", key);
+    char *at = strstr(buf, want);
+    return at ? atoi(at + strlen(want)) : 0;
 }
 
 int main(int argc, char **argv) {
@@ -329,6 +347,96 @@ int main(int argc, char **argv) {
     qset(NULL, NULL, NULL);
     ipc_send_cmd("0201000C0001");
     check(plays("A2", 3000), "queue: and then the album");
+
+    /* ---- crossfade: not inside an album */
+    ipc_set_crossfade(4);
+    play(0, 3, "Alpha");
+    plays("A1", 3000);
+    check(mpd_says("xfade") == 0, "crossfade: off between two songs of an album");
+    qset("Many 0007", NULL, NULL);
+    usleep(300000);
+    check(mpd_says("xfade") == 4, "crossfade: on before another song");
+    qset(NULL, NULL, NULL);
+    usleep(300000);
+    check(mpd_says("xfade") == 0, "crossfade: off again");
+    play(1, 5, "");
+    plays("A1", 3000);
+    check(mpd_says("xfade") == 4, "crossfade: on in a playlist");
+    play(0, 3, "Cue");
+    plays("C1", 3000);
+    check(mpd_says("xfade") == 0, "crossfade: off inside a CUE file");
+    play(5, 2, "Many");
+    plays("Many 0005", 3000);
+    check(mpd_says("xfade") == 0, "crossfade: off on an album without track numbers");
+    ipc_send_cmd("0102000C0001");
+    usleep(400000);
+    check(mpd_says("xfade") == 4, "crossfade: but on when it is shuffled");
+    ipc_send_cmd("0102000C0000");
+    ipc_set_crossfade(0);
+    usleep(300000);
+    check(mpd_says("xfade") == 0, "crossfade: switched off");
+
+    /* ---- the sleep timer's end of song and end of album */
+    play(0, 3, "Alpha");
+    plays("A1", 3000);
+    ipc_stop_after(IPC_STOP_SONG);
+    usleep(300000);
+    check(mpd_says("single") == 1 && !ipc_take_stopped(), "sleep: set for the end of the song");
+    ipc_send_cmd("0201000C0001");
+    check(plays("A2", 3000) && !ipc_take_stopped(), "sleep: a skip leaves it set");
+    ipc_send_cmd("0201000C0000");
+    usleep(400000);
+    check(still(500) && !ipc_take_stopped(), "sleep: so does a pause");
+    ipc_send_cmd("0201000C0000");
+    plays("A2", 2000);
+    seek_end();
+    sleep(2);
+    check(still(700) && !strcmp(st.title, "A3") && st.position_ms < 300 && ipc_take_stopped() && !ipc_take_stopped() && !mpd_says("single"),
+          "sleep: the song ended, the next one waits at its start");
+    ipc_send_cmd("0201000C0000");
+    check(plays("A3", 3000), "sleep: Play goes on with it");
+    seek_end();
+    sleep(2);
+    check(still(500) && !ipc_take_stopped(), "sleep: and nothing is left of it");
+    play(1, 3, "Alpha");
+    plays("A2", 3000);
+    ipc_send_cmd("0102000C0003");
+    ipc_stop_after(IPC_STOP_ALBUM);
+    seek_end();
+    check(plays("A3", 3500) && !ipc_take_stopped(), "sleep: end of album plays on to its last song");
+    seek_end();
+    sleep(2);
+    check(still(700) && ipc_take_stopped(), "sleep: and stops there with Repeat All");
+    play(0, 3, "Alpha");
+    plays("A1", 3000);
+    ipc_stop_after(IPC_STOP_ALBUM);
+    qset("Many 0007", NULL, NULL);
+    seek_end();
+    sleep(2);
+    check(still(700) && !strcmp(st.title, "Many 0007") && ipc_take_stopped(), "sleep: the album ends where a queued song comes in");
+    qset(NULL, NULL, NULL);
+    ipc_send_cmd("0102000C0002");
+    play(0, 3, "Alpha");
+    plays("A1", 3000);
+    ipc_stop_after(IPC_STOP_SONG);
+    seek_end();
+    sleep(2);
+    check(still(700) && !strcmp(st.title, "A1") && ipc_take_stopped(), "sleep: with Repeat One it stays on the song");
+    ipc_send_cmd("0201000C0000");
+    check(plays("A1", 3000), "sleep: Play starts it again");
+    ipc_send_cmd("0102000C0000");
+    play(2, 3, "Alpha");
+    plays("A3", 3000);
+    ipc_stop_after(IPC_STOP_SONG);
+    seek_end();
+    sleep(2);
+    check(still(700) && !strcmp(st.title, "A3") && ipc_take_stopped(), "sleep: at the end of the list");
+    ipc_stop_after(IPC_STOP_SONG);
+    ipc_stop_after(IPC_STOP_OFF);
+    play(0, 3, "Alpha");
+    plays("A1", 3000);
+    seek_end();
+    check(plays("A2", 3500), "sleep: switched off");
 
     play(4, 2, "Many");
     plays("Many 0004", 3000);
