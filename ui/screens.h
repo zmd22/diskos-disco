@@ -324,6 +324,7 @@ void setlist_create(lv_obj_t *root);       /* SCR_SETLIST: one category's rows (
 void setlist_open(const char *group);      /* open one category ("Playback", "Audio", ...) */
 void setlist_refresh(void);
 void settings_apply_startup(void);
+void settings_charge_tick(void);      /* takes over discfw's charging settings when they were read or changed */
 
 /* accent plumbing: the live accent + per-screen repaint so no surface shows a stale colour */
 lv_color_t ui_current_accent(void);

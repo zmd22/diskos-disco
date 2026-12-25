@@ -12,7 +12,7 @@ find fast.
 | **Audio** | Equalizer, Max Volume, Balance, ReplayGain, DAC Filter, DRE, Working Mode. |
 | **Library** | Rescan Library, Import Playlists, Hide Duplicates, Artists, Library seek, Album track numbers, Artwork cache, Album View. |
 | **Connectivity** | Wi-Fi, Sendspin, MPD Remote Control, Online services, Bluetooth and its codec. See [Bluetooth](BLUETOOTH.md). |
-| **Battery & power** | Battery details, Battery percentage, Charging Limit, Idle Power-off, Restart, Shut down. |
+| **Battery & power** | Battery details, Battery percentage, Charging (limit, skip it once, speed, heat limit), Idle Power-off, Restart, Shut down. |
 | **System** | Update Disco, Language, Date & Time, Volume Keys, Help, Debug Mode, Reset Disco Settings, About. |
 
 ## Display

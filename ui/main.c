@@ -1917,6 +1917,63 @@ void ui_shutdown_hide(void) {
         g_sd_ov = NULL;
     }
 }
+/* The battery is empty: discfw switches off in `left` seconds unless a cable comes. 0 = not (any more) */
+#define LOWBAT_S 30
+static void lowbat_show(int left) {
+    static lv_obj_t *ov, *arc, *num, *txt;
+    static int shown;
+    if (left == shown) return;
+    shown = left;
+    if (left <= 0) {
+        lv_obj_delete(ov);
+        ov = NULL;
+        return;
+    }
+    if (!ov) {
+        int br = th_braun();
+        ov = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(ov);
+        kit_keep(ov);                                      /* solid, not the see-through of a sheet */
+        lv_obj_set_size(ov, 360, 360);
+        lv_obj_set_style_bg_color(ov, TC(CANVAS), 0);
+        lv_obj_set_style_bg_opa(ov, LV_OPA_COVER, 0);
+        lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
+        if (br) br_face(ov);
+        arc = lv_arc_create(ov);
+        lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
+        lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_size(arc, 124, 124);
+        lv_obj_align(arc, LV_ALIGN_CENTER, 0, -46);
+        lv_arc_set_rotation(arc, 270);
+        lv_arc_set_bg_angles(arc, 0, 360);
+        lv_arc_set_range(arc, 0, LOWBAT_S);
+        lv_obj_set_style_arc_width(arc, 6, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(arc, 6, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(arc, TC(CONTROL_TRACK), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(arc, br ? TC(ACCENT_PRIMARY) : TC(STATUS_DANGER), LV_PART_INDICATOR);
+        num = lv_label_create(ov);
+        lv_obj_set_style_text_font(num, TF(UI_38), 0);
+        lv_obj_set_style_text_color(num, TC(TEXT_PRIMARY), 0);
+        lv_obj_align(num, LV_ALIGN_CENTER, 0, -46);
+        lv_obj_t *t = lv_label_create(ov);
+        lv_label_set_text(t, "Battery empty");
+        lv_obj_set_style_text_font(t, br ? br_font(22, 1) : TH_F_TITLE, 0);
+        lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
+        lv_obj_align(t, LV_ALIGN_CENTER, 0, 46);
+        txt = lv_label_create(ov);
+        lv_label_set_text(txt, "Switching off soon.\nPlug in to go on.");
+        lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(txt, br ? br_font(14, 0) : TH_F_DETAIL, 0);
+        lv_obj_set_style_text_color(txt, TC(TEXT_SECONDARY), 0);
+        lv_obj_align(txt, LV_ALIGN_CENTER, 0, 86);
+        if (br) br_keep_tree(ov);
+    }
+    lv_arc_set_value(arc, left);
+    lv_label_set_text_fmt(num, "%d", left);
+    lv_obj_move_foreground(ov);
+    ui_request_wake();                                     /* lit until it's over */
+}
 long ui_playing_playlist(void) {
     return g_active_pid;
 }
@@ -4615,6 +4672,7 @@ static void discfw_alive(void) {
     first = 0;
 }
 /* What discsys has to say: its messages, its working mode, and that the Disc is going down. */
+static void lowbat_show(int left);
 static void discfw_tick(void) {
     static char shown[16] = "player";
     static int down;
@@ -4623,6 +4681,8 @@ static void discfw_tick(void) {
     discfw_get_state(&d);
     discfw_alive();
     if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
+    settings_charge_tick();
+    lowbat_show(d.shutting_down ? 0 : d.lowbat_s);
     for (int k; (k = discfw_take_key());)
         ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
 #ifdef DISKOS_DISCFW

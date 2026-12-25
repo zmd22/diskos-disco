@@ -29,14 +29,15 @@ ORDER={
  'Connectivity':['Wi-Fi','Sendspin','MPD Remote Control','Online services','Quiet Wi-Fi for Bluetooth','aptX (experimental)','Bluetooth Codec','Bluetooth'],
  'Sendspin':['Sendspin','Server','Player Name','Sync Delay','Pair with a Code','Pairing Token','Allow Unpaired','Forget Servers'],
  'Online services':['Online album art','Online lyrics','Auto-tag','Weather'],
- 'Battery & power':['Battery details','Battery percentage','Charging Limit','Idle Power-off','Restart','Shut down'],
+ 'Battery & power':['Battery details','Battery percentage','Charging Limit','Charging','Idle Power-off','Restart','Shut down'],
+ 'Charging':['Charging Limit','Skip Limit Once','Charging Speed','Heat Limit'],
  'System':['Update Disco','Update from SD Card','Language','Date & Time','Volume Keys','Default UI','Help','How to','Debug Mode','Reset Disco Settings','About'],
  'Help':['How to','Interaction hints','Show hints again'],
  'Date & Time':['Automatic Time','Time Zone','Set Date & Time','24-Hour Time'],
  'Volume Keys':['Press','Double Press','Long Press'],
  'About':['Version','Temperature','Device Info'],
 }
-OPTIONAL={'Theme settings','Gestures','Colours','Music screen','Show on screen','Help'}
+OPTIONAL={'Theme settings','Gestures','Colours','Music screen','Show on screen','Help','Charging'}
 all_cases=[]
 with tempfile.TemporaryDirectory(prefix='settings-alignment-') as tmp:
  p=Path(tmp);art=p/'art.png';art.write_bytes(png(64,64,(110,50,160)))

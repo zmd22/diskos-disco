@@ -14,6 +14,8 @@ static int settings_hidden(const setting_t *s) {
         if (!strcmp(s->label, "DSD Output")) return 1;         /* no DSD */
     }
     if (!ON_DISCFW && !strcmp(k, DISCFW_CFG_MPD_NET)) return 1;   /* FiiO's player is not MPD */
+    /* FiiO's player only has the 80 % switch; discfw has a page of charging settings */
+    if (ON_DISCFW ? !strcmp(k, "charge_protect") : s->apply == apply_grp_charging || !strncmp(k, "charge_", 7) && strcmp(k, "charge_protect")) return 1;
     /* discfw has aptX built in, always quietens Wi-Fi, and picks the codec for each headphone */
     if (ON_DISCFW ? !strcmp(k, "bt_codec") || !strcmp(k, "bt_aptx") || !strcmp(k, "bt_wifi_quiet") : !strcmp(k, "bt_codec_dfw")) return 1;
     if (!strcmp(k, "outdoor") && th_zune()) return 1;                         /* theme.c: Zune never enters it */

@@ -163,9 +163,15 @@ static const display_entry_t LAYOUT[] = {
     {NULL, apply_battery, NULL, "Battery & power", NULL},
     {"clock_batt_pct", NULL, NULL, "Battery & power", NULL},
     {"charge_protect", NULL, NULL, "Battery & power", NULL},
+    {NULL, apply_grp_charging, NULL, "Battery & power", NULL},
     {"idle_off_idx", NULL, NULL, "Battery & power", NULL},
     {NULL, apply_restart, NULL, "Battery & power", NULL},
     {NULL, apply_shutdown, NULL, "Battery & power", NULL},
+
+    {"charge_limit", NULL, NULL, "Charging", NULL},
+    {CHARGE_ONCE, NULL, NULL, "Charging", NULL},
+    {"charge_gentle", NULL, NULL, "Charging", NULL},
+    {"charge_heat", NULL, NULL, "Charging", NULL},
 
 #ifdef DISKOS_DISCFW
     {NULL, system_discfw_update_open, NULL, "System", NULL},

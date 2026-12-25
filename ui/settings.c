@@ -383,6 +383,56 @@ static void apply_charge_protect(int v) {
         lv_async_call(detail_refresh_async, NULL);
     }
 }
+/* discfw's charging settings (Battery & power > Charging). discfw keeps them, so a change made elsewhere shows here too:
+ * settings_charge_tick copies its values into the config, which is what the rows read. */
+#define CHARGE_ONCE "charge_once"                      /* never saved: discfw forgets it when the cable comes out */
+static const int CHARGE_HEAT[] = { 0, 40, 45, 50 };    /* degrees C, in the order of OPT_CHEAT */
+#define N_CHEAT ((int)(sizeof CHARGE_HEAT / sizeof *CHARGE_HEAT))
+static void charge_sent(const char *key, int rc) {
+    if (rc == 0) return;
+    simple_cfg_set_int(key, g_set_prev);
+    ui_toast("Couldn't change it - try again");
+    lv_async_call(detail_refresh_async, NULL);
+}
+static void apply_charge_limit(int v) {
+    int rc = discfw_set("battery.limit", v);
+    if (rc == 0) power_apply_charge(v < 100);          /* FiiO's switch, for a Disc that goes back to its firmware */
+    charge_sent("charge_limit", rc);
+}
+static void apply_charge_gentle(int v) {
+    charge_sent("charge_gentle", discfw_send("set battery.current %s", v ? "reduced" : "normal"));
+}
+static void apply_charge_heat(int v) {
+    charge_sent("charge_heat", discfw_set("battery.temp_max", v > 0 && v < N_CHEAT ? CHARGE_HEAT[v] : 0));
+}
+static int is_charge_once(const setting_t *s);
+static int charge_once_get(void) {
+    discfw_battery_t b;
+    return discfw_battery(&b) && b.powered && b.skip;
+}
+static void charge_once_set(int on) {
+    discfw_battery_t b;
+    if (simple_cfg_get_int("charge_limit", 100) >= 100) ui_toast("Already charges to 100%");
+    else if (!discfw_battery(&b) || !b.powered) ui_toast("Plug in the charger first");
+    else if (discfw_charge_once(on) != 0) ui_toast("Couldn't change it - try again");
+}
+void settings_charge_tick(void) {
+    discfw_charge_t c;
+    if (!discfw_take_charge(&c)) return;
+    /* The first start with these settings. A limit switched on under FiiO's firmware never reached discfw. */
+    if (simple_cfg_get_int("charge_limit", -1) < 0 && c.limit >= 100 && simple_cfg_get_int("charge_protect", 0)) {
+        if (discfw_set("battery.limit", 80) != 0) return;   /* asked again when the link is back */
+        c.limit = 80;
+    }
+    int heat = 0;
+    if (c.temp_max > 0) for (heat = 1; heat < N_CHEAT - 1 && CHARGE_HEAT[heat] < c.temp_max; heat++) {
+        }
+    cfg_begin();
+    if (simple_cfg_get_int("charge_limit", -1) != c.limit) simple_cfg_set_int("charge_limit", c.limit);
+    if (simple_cfg_get_int("charge_gentle", -1) != c.gentle) simple_cfg_set_int("charge_gentle", c.gentle);
+    if (simple_cfg_get_int("charge_heat", -1) != heat) simple_cfg_set_int("charge_heat", heat);
+    if (cfg_commit()) fprintf(stderr, "settings: charging settings not saved\n");
+}
 static void apply_hide_dups(int v) {
     mdb_set_hide_dups(v);
     library_refresh();
@@ -1062,6 +1112,9 @@ static const char *const OPT_REPLAYGAIN[] = { "Off", "Track", "Album" };
 static const char *const OPT_GAIN[]   = { "Low", "High" };
 static const char *const OPT_DFILTER[] = { "Fast LL", "Slow LL", "Slow PC", "Fast PC", "NOS", "Wideband" };
 static const char *const OPT_MEMORY[] = { "Off", "Position", "Song" };
+static const char *const OPT_CSPEED[] = { "Normal", "Gentle" };
+static const char *const OPT_CSPEED_D[] = { "Up to 1.3 A.", "Up to 0.6 A: takes longer, stays cooler." };
+static const char *const OPT_CHEAT[] = { "Off", "40\xC2\xB0""C", "45\xC2\xB0""C", "50\xC2\xB0""C" };
 static const char *const OPT_ARTISTCLASS[] = { "By Artist", "By Album Artist" };
 static const char *const OPT_ROTATION[] = { "Normal", "Turn 90", "Turn 180", "Turn 270" };   /* stock values 0..3 */
 static const char *const OPT_VOLKEY[] = { "Switch Track", "Adjust Volume" };
@@ -1091,6 +1144,7 @@ static void apply_battery(int v) {
 }
 
 static void apply_shared_navigation(int v);
+static void apply_grp_charging(int v);
 static const setting_t TABLE[] = {
     {"Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shared_navigation, 0, "Shared navigation preferences", NULL},
     {"Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
@@ -1321,6 +1375,15 @@ static const setting_t TABLE[] = {
       "Shut down after no playback or input. Disabled on external power, in other working modes, or during Disc Shelf work. Closes the card safely.", NULL },
     { "Charging Limit", ST_TOGGLE, "charge_protect", 0, 1, 1, NULL, 0, NULL, apply_charge_protect, 0,
       "The player's Charging optimization: stops charging at about 80% to slow battery wear.", NULL },
+    { "Charging", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_charging, 0,
+      "Charging limit, speed and temperature.", NULL },
+    { "Charging Limit", ST_SLIDER, "charge_limit", 50, 100, 5, NULL, 0, NULL, NULL, 100,      /* applied when the finger lifts */
+      "Charging stops here. Lower is easier on the battery.", NULL },
+    { "Skip Limit Once", ST_TOGGLE, CHARGE_ONCE, 0, 1, 1, NULL, 0, NULL, NULL, 0,
+      "Charges to 100% until you unplug.", NULL },
+    { "Charging Speed", ST_CYCLER, "charge_gentle", 0, 0, 0, OPT_CSPEED, 2, NULL, apply_charge_gentle, 0, NULL, OPT_CSPEED_D },
+    { "Heat Limit", ST_CYCLER, "charge_heat", 0, 0, 0, OPT_CHEAT, N_CHEAT, NULL, apply_charge_heat, 0,
+      "Pauses charging while the battery is warmer than this.", NULL },
     { "Shut down", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
       "Switch the player off.", NULL },
     { "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
@@ -1408,6 +1471,9 @@ static const setting_t TABLE[] = {
 static int is_gif(const setting_t *s) {                /* saved as the file's name, not as a number */
     return s->cfg_key && !strcmp(s->cfg_key, "saver_gif");
 }
+static int is_charge_once(const setting_t *s) {
+    return s->cfg_key && !strcmp(s->cfg_key, CHARGE_ONCE);
+}
 static int shown_opts(const setting_t *s) {
     if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return bt_codec_choices();
     if (is_gif(s)) return gif_saver_count();
@@ -1422,6 +1488,7 @@ static const char *setting_key(const setting_t *s) {
 }
 static int get_val(const setting_t *s) {
     if (is_gif(s)) return gif_saver_get();
+    if (is_charge_once(s)) return charge_once_get();
     const char *key = setting_key(s);
     return key ? simple_cfg_get_int(key, th_simple() && s->cfg_key && !strcmp(s->cfg_key, "np_font") ? 2 : s->def) : 0;
 }
@@ -1431,6 +1498,10 @@ static void set_val(const setting_t *s, int v) {
     if (is_gif(s)) {
         const char *why = gif_saver_set(v);
         if (why) ui_toast(tr(why));
+        return;
+    }
+    if (is_charge_once(s)) {
+        charge_once_set(v);
         return;
     }
     g_set_prev = get_val(s);
@@ -1492,9 +1563,13 @@ static void read_batt_temp(char *buf, int n) {
 }
 /* Format a slider value WITH its unit - shared by val_text (committed value) and the live drag
  * callback (uncommitted value) so brightness shows "%" and swipe-thresh "px" while dragging too. */
+static int is_charge_limit(const setting_t *s) {
+    return s && s->cfg_key && !strcmp(s->cfg_key, "charge_limit");
+}
 static void fmt_slider(const setting_t *s, int v, char *buf, int n) {
     if (s->cfg_key && !strcmp(s->cfg_key, "swipe_thresh"))    snprintf(buf, n, "%d px", v);
     else if (s->cfg_key && !strcmp(s->cfg_key, "brightness")) snprintf(buf, n, "%d%%", v*100/40);  /* 4..40 -> 10..100% */
+    else if (is_charge_limit(s)) snprintf(buf, n, "%d%%", v);
     else if (s->cfg_key && !strcmp(s->cfg_key, "ma_delay_ms")) snprintf(buf, n, v ? "%+d ms" : "0 ms", v);
     else                                                    snprintf(buf, n, "%d", v);
 }
@@ -1660,6 +1735,11 @@ static void apply_volkeys_group(int v) {
     g_active_group = "Volume Keys";
     setlist_refresh();
 }
+static void apply_grp_charging(int v) {
+    (void)v;
+    g_active_group = "Charging";
+    setlist_refresh();
+}
 static void apply_ma_group(int v) {
     (void)v;
     ma_settings_load();
@@ -1713,6 +1793,7 @@ static const struct {
     { "Sleep timer", "Playback" },
     { "Sendspin", "Connectivity" },
     { "Online services", "Connectivity" },
+    { "Charging", "Battery & power" },
     { "Date & Time", "System" },
     { "Volume Keys", "System" },
     { "Help", "System" },
@@ -1755,17 +1836,28 @@ static int is_sync_delay(const setting_t *s) {
 static int snap_step(const setting_t *s, int v) {
     return s->step > 1 ? s->min + (v - s->min + s->step / 2) / s->step * s->step : v;
 }
+static int slider_snaps(const setting_t *s) {
+    return is_sync_delay(s) || is_charge_limit(s);
+}
+/* A slider let go at v: saved, and passed on where dragging didn't already do it */
+static void slider_commit(const setting_t *s, int v) {
+    if (!s->cfg_key) return;
+    g_set_prev = get_val(s);
+    simple_cfg_set_int(s->cfg_key, v);
+    if (is_sync_delay(s)) ma_delay_changed();          /* restart with the saved value */
+    if (is_charge_limit(s) && v != g_set_prev) apply_charge_limit(v);
+}
 static void detail_slider_cb(lv_event_t *e) {
     if (!g_active || display_blocked(g_active)) return;
     lv_obj_t *sl = lv_event_get_target(e);
     int v = lv_slider_get_value(sl);
-    if (is_sync_delay(g_active)) {
+    if (slider_snaps(g_active)) {
         int sv = snap_step(g_active, v);
         if (sv != v) {
             v = sv;
             lv_slider_set_value(sl, v, LV_ANIM_OFF);
         }
-    }   /* 10 ms steps */
+    }   /* 10 ms or 5 % steps */
     if (g_active->apply) g_active->apply(v);
     lv_obj_t *vl = lv_event_get_user_data(e);
     if (vl) {
@@ -1782,12 +1874,11 @@ static void detail_slider_release_cb(lv_event_t *e) {
     lv_obj_t *sl = lv_event_get_target(e);
     if (outdoor_holds(g_active)) return;                 /* Outdoor keeps the user's own level untouched */
     int v = lv_slider_get_value(sl);
-    if (is_sync_delay(g_active)) {
+    if (slider_snaps(g_active)) {
         v = snap_step(g_active, v);
         lv_slider_set_value(sl, v, LV_ANIM_OFF);
     }
-    if (g_active->cfg_key) simple_cfg_set_int(g_active->cfg_key, v);
-    if (is_sync_delay(g_active)) ma_delay_changed();   /* restart with the saved value */
+    slider_commit(g_active, v);
 }
 /* Sync Delay: a double tap on the slider puts it back to 0 ms (LVGL 9.2 has no double-click event: two short clicks
  * on the same slider within 400 ms) */
@@ -2226,10 +2317,7 @@ static void zarc_cb(lv_event_t *e) {
         if (s->apply) s->apply(v);
         zslider_show(s, v);
     }
-    else if (lv_event_get_code(e) == LV_EVENT_RELEASED && !outdoor_holds(s) && s->cfg_key) {
-        simple_cfg_set_int(s->cfg_key, v);
-        if (!strcmp(s->cfg_key, "ma_delay_ms")) ma_delay_changed();
-    }
+    else if (lv_event_get_code(e) == LV_EVENT_RELEASED && !outdoor_holds(s)) slider_commit(s, v);
 }
 static int zdetail(lv_obj_t *root) {
     const setting_t *s = g_active;

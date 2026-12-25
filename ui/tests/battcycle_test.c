@@ -95,17 +95,17 @@ static void synthetic(void) {
     /* 7. Charging Limit: held at 80 % on the charger, then unplugged */
     reset();
     for (int p = 50; p <= 80; p++) {
-        bc_reading_t q = { now, p, 1, 4100, 1 };
+        bc_reading_t q = { now, p, 1, 4100, 80 };
         events |= bc_step(&c, &q);
         now += 60;
     }
     for (int i = 0; i < 30; i++) {
-        bc_reading_t q = { now, 80, 0, 4080, 1 };
+        bc_reading_t q = { now, 80, 0, 4080, 80 };
         events |= bc_step(&c, &q);
         now += 60;
     }
     {
-        bc_reading_t q = { now, 79, 0, 4000, 1 };
+        bc_reading_t q = { now, 79, 0, 4000, 80 };
         events |= bc_step(&c, &q);
     }
     assert(events & BC_EV_END_FULL);

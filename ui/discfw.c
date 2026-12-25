@@ -48,6 +48,8 @@ static int g_bt_result;
 static int g_wifi = -1;                                    /* wifi.enabled as last reported and not taken yet */
 static _Atomic int g_mpd_net;                              /* MPD Remote Control, for the link thread */
 static char g_toast[160];
+static discfw_charge_t g_charge = { .limit = -1, .gentle = -1, .temp_max = -1 };   /* -1 = not reported yet */
+static int g_charge_new;
 static int g_keys[8], g_key_n;
 static time_t g_ota_asked;
 static void (*g_vol_cb)(int);
@@ -105,6 +107,16 @@ int discfw_take_toast(char *out, int cap) {
     int have = g_toast[0] != 0;
     snprintf(out, (size_t)cap, "%s", g_toast);
     g_toast[0] = 0;
+    pthread_mutex_unlock(&g_mu);
+    return have;
+}
+int discfw_take_charge(discfw_charge_t *out) {
+    pthread_mutex_lock(&g_mu);
+    int have = g_charge_new && g_charge.limit >= 0 && g_charge.gentle >= 0 && g_charge.temp_max >= 0;
+    if (have) {
+        *out = g_charge;
+        g_charge_new = 0;
+    }
     pthread_mutex_unlock(&g_mu);
     return have;
 }
@@ -229,6 +241,15 @@ static void ota_line(const char *line) {                   /* caller holds g_mu 
     g_st.ota.done = discfw_field(line, "otadone", v, sizeof v) ? atoi(v) : 0;
     g_st.ota.blocks = discfw_field(line, "otablocks", v, sizeof v) ? atoi(v) : 0;
 }
+static void charge_line(const char *line) {                /* caller holds g_mu; one setting, asked for or changed by anyone */
+    char k[32], v[16];
+    if (!discfw_field(line, "key", k, sizeof k) || strncmp(k, "battery.", 8) || !discfw_field(line, "val", v, sizeof v)) return;
+    if (!strcmp(k, "battery.limit")) g_charge.limit = atoi(v);
+    else if (!strcmp(k, "battery.current")) g_charge.gentle = !strcmp(v, "reduced");
+    else if (!strcmp(k, "battery.temp_max")) g_charge.temp_max = atoi(v);
+    else return;
+    g_charge_new = 1;
+}
 static void on_line(const char *line) {
     char tag[16] = "", v[160];
     sscanf(line, "%15s", tag);
@@ -260,6 +281,8 @@ static void on_line(const char *line) {
     bt_line(tag, line);
     if ((!strcmp(tag, "!set") || !strcmp(tag, "ok")) && discfw_field(line, "key", v, sizeof v) && !strcmp(v, "wifi.enabled"))
         g_wifi = field_int(line, "val", -1);
+    if (!strcmp(tag, "!set") || !strcmp(tag, "ok")) charge_line(line);
+    if (!strcmp(tag, "!power")) g_st.lowbat_s = field_int(line, "lowbat", 0);
     if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
     if (!strcmp(tag, "!toast") && discfw_field(line, "text", v, sizeof v) && !bt_toast(v)) snprintf(g_toast, sizeof g_toast, "%s", v);
     if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) {
@@ -353,6 +376,9 @@ static void *link_thread(void *arg) {
         discfw_set("net.mpd", g_mpd_net);                  /* discfw has it on; only a change restarts MPD */
         discfw_send("hello ui");
         discfw_send("get wifi.enabled");
+        discfw_send("get battery.limit");
+        discfw_send("get battery.current");
+        discfw_send("get battery.temp_max");
         discfw_send("bt list");
         size_t n = 0;
         ssize_t r;
@@ -371,6 +397,7 @@ static void *link_thread(void *arg) {
             if (n == sizeof buf - 1) n = 0;                /* a line longer than the buffer: not one of ours */
         }
         pthread_mutex_lock(&g_mu);
+        g_st.lowbat_s = 0;
         g_fd = -1;
         pthread_mutex_unlock(&g_mu);
         close(fd);
@@ -399,7 +426,8 @@ static void battery_line(const char *line) {               /* "ok cap=..." or "!
     b.mv = field_int(line, "mv", 0);
     b.ma = field_int(line, "ma", 0);
     b.temp = field_int(line, "temp", 0);
-    b.limit = field_int(line, "skip", 0) ? 100 : field_int(line, "limit", 100);
+    b.skip = field_int(line, "skip", 0) != 0;
+    b.limit = b.skip ? 100 : field_int(line, "limit", 100);
     b.powered = strcmp(b.state, "battery") != 0;
     b.ms = mono_ms();
     pthread_mutex_lock(&g_mu);
@@ -408,6 +436,13 @@ static void battery_line(const char *line) {               /* "ok cap=..." or "!
     g_bat = b;
     pthread_mutex_unlock(&g_mu);
     if (changed) ui_loop_wake();
+}
+int discfw_charge_once(int on) {
+    if (discfw_send("charge %s", on ? "full" : "limit") != 0) return -1;
+    pthread_mutex_lock(&g_mu);
+    g_bat.skip = on != 0;                                  /* until the next reading says it */
+    pthread_mutex_unlock(&g_mu);
+    return 0;
 }
 int discfw_battery(discfw_battery_t *out) {
     pthread_mutex_lock(&g_mu);
