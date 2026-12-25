@@ -51,7 +51,24 @@ int th_tide(void);
 uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
 void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THEME_TIDE_PAIRS-1) */
 #define THEME_TIDE_PAIRS 14
-#define THEME_TIDE_MIXES 12                      /* the fixed ones offered in settings: pair THEME_TIDE_PAIRS + n */
+/* Tide's fixed mixes, one line each: name, colour above the water, water. Change a colour here and nowhere else; keep the two
+ * at 4.5:1 contrast or better. The order is what tide_colours saves, so add new ones at the end. Black and white are one step
+ * off, so that theme_tide_map can tell them from the fixed black and white, which stay as they are. */
+#define TIDE_MIXES(X) \
+    X("Peach & Blue",      0xFFC2B0, 0x0B3F9E) \
+    X("Sky & Red",         0xBFE4FF, 0xA3230F) \
+    X("Orange & Plum",     0xFF9F45, 0x43164F) \
+    X("Yellow & Black",    0xFFD52E, 0x1C1B18) \
+    X("Lime & Violet",     0xD4F25A, 0x4C2390) \
+    X("Mint & Magenta",    0xB8F5DC, 0x931650) \
+    X("Pink & Forest",     0xFFB3CF, 0x0C4F3B) \
+    X("Turquoise & Brown", 0x78E3D5, 0x5A2414) \
+    X("Lilac & Petrol",    0xDCC8FF, 0x0A5264) \
+    X("Coral & Midnight",  0xFF8370, 0x161A3D) \
+    X("White & Black",     0xFEFEFE, 0x010101) \
+    X("Black & White",     0x010101, 0xFEFEFE)
+#define TIDE_MIX_ONE(name, air, water) + 1
+#define THEME_TIDE_MIXES (0 TIDE_MIXES(TIDE_MIX_ONE))   /* they are pairs THEME_TIDE_PAIRS and up */
 int theme_tide_mix_changed(void);                /* tide_colours was set: 1 if the two colours are others now */
 #define THEME_PRESET_BLINK 18    /* a face whose skin follows the cover: Dunkel's structure, its own look (blink.c) */
 int th_blink(void);

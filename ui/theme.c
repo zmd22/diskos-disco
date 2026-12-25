@@ -943,19 +943,9 @@ static const struct {
     { 300, 0xFFD2B8, 0x6C1D78 },
     { 335, 0xC7F2E3, 0x931650 },
     { -1,  0xECE5D6, 0x252A33 },
-    /* chosen by name (tide_colours, OPT_TIDE_MIX in settings.c), whatever the cover is */
-    { -1,  0xFFC2B0, 0x0B3F9E },                    /* Peach & Blue */
-    { -1,  0xBFE4FF, 0xA3230F },                    /* Sky & Red */
-    { -1,  0xFF9F45, 0x43164F },                    /* Orange & Plum */
-    { -1,  0xFFD52E, 0x1C1B18 },                    /* Yellow & Black */
-    { -1,  0xD4F25A, 0x4C2390 },                    /* Lime & Violet */
-    { -1,  0xB8F5DC, 0x931650 },                    /* Mint & Magenta */
-    { -1,  0xFFB3CF, 0x0C4F3B },                    /* Pink & Forest */
-    { -1,  0x78E3D5, 0x5A2414 },                    /* Turquoise & Brown */
-    { -1,  0xDCC8FF, 0x0A5264 },                    /* Lilac & Petrol */
-    { -1,  0xFF8370, 0x161A3D },                    /* Coral & Midnight */
-    { -1,  0xFEFEFE, 0x010101 },                    /* White & Black: not quite, so that theme_tide_map can tell them from the */
-    { -1,  0x010101, 0xFEFEFE },                    /* Black & White  fixed black and white, which stay as they are */
+    #define MIX(name, air, water) { -1, air, water },
+    TIDE_MIXES(MIX)                                 /* chosen in settings (tide_colours), whatever the cover is */
+    #undef MIX
 };
 static uint32_t g_tide_old[THEME_CLR_COUNT], g_tide_old_air, g_tide_old_water;
 static int g_tide_pair, g_tide_cover;                  /* the one that shows; the one the cover asks for */
@@ -1010,6 +1000,7 @@ static void tide_palettes_init(void) {
         uint32_t *p = FORK_TIDE[v];
         uint32_t deep = mix_rgb(0, water, 77), low = mix_rgb(0, water, 40);   /* an empty bubble; a press */
         if (brightest(water) < 0x24) deep = mix_rgb(air, water, 38), low = mix_rgb(air, water, 60);   /* black gets no darker */
+        if (brightest(air) < 0x24) deep = mix_rgb(0, water, 40), low = mix_rgb(0, water, 66);           /* white greys soon enough */
         memcpy(p, DEFAULT_DARK, sizeof FORK_TIDE[v]);
         p[THEME_CLR_SCRIM] = p[THEME_CLR_IMAGE_TINT] = 0x000000;
         p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = water;

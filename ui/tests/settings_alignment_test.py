@@ -18,7 +18,7 @@ ORDER={
  'Screensaver & lock':['Screensaver delay','Screensaver style','Lock Screen','Clock Accent','Screensaver GIF','Clock on GIF','Lock on timeout','Screen-off delay'],
  'Menus & gestures':['Menu items','Quick Settings items','Quick Settings style','Quick Settings layout','Shortcuts','Navigation side','Menu timeout','Gestures','Back-swipe distance'],
  'Gestures':['Main icon','Main icon double-tap','Main icon hold','Menu double tap','Menu hold','Title hold','Back-swipe distance'],
- 'Theme settings':['Colours','Music screen','Playback buttons','Waves','Blinking','Cover in the eyes','Controls','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
+ 'Theme settings':['Colours','Music screen','Controls','Waves','Blinking','Cover in the eyes','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
  'Colours':['Accent colour','Progress colour','Volume colours','Equalizer colours','Rim sheen','Colour scheme','Menu colours'],
  'Music screen':['Controls','Background','Track font','Text alignment','Progress shape','Show on screen'],
  'Show on screen':['Clock','Weather','Track times','Track number','Album','Playback state','Playback mode'],

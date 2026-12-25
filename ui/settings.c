@@ -620,9 +620,8 @@ static void apply_own_music(int v) {
     (void)v;
     own_theme()->home_apply();
 }
-/* in the order of the mixes in theme.c: what is above the water, then the water */
-static const char *OPT_TIDE_MIX[1 + THEME_TIDE_MIXES] = {"From the cover", "Peach & Blue", "Sky & Red", "Orange & Plum", "Yellow & Black",
-    "Lime & Violet", "Mint & Magenta", "Pink & Forest", "Turquoise & Brown", "Lilac & Petrol", "Coral & Midnight", "White & Black", "Black & White"};
+#define MIX_NAME(name, air, water) , name
+static const char *OPT_TIDE_MIX[1 + THEME_TIDE_MIXES] = { "From the cover" TIDE_MIXES(MIX_NAME) };
 static void apply_tide_mix(int v) {
     (void)v;
     if (theme_tide_mix_changed()) simple_accent_changed(0, 0);
@@ -664,6 +663,7 @@ static lv_obj_t *tide_mix_tile(lv_obj_t *row, int mix) {
     lv_obj_set_style_radius(rim, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(rim, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(rim, LV_OPA_COVER, 0);
+    kit_bare(rim);
     lv_obj_t *frame = lv_obj_create(rim);
     lv_obj_remove_style_all(frame);
     lv_obj_remove_flag(frame, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
@@ -1100,7 +1100,8 @@ void settings_apply_startup(void) {
         simple_cfg_set_int("accent_red_v1", 1);
     }
     if (cfg_commit()) fprintf(stderr, "settings: fork defaults save failed\n");
-    ui_set_accent_config(simple_cfg_get_int("accent_mode", 1), simple_cfg_get_int("accent_color", UI_RED));
+    /* Tide and Blink take their colours from the cover and have no accent setting: one fixed for the other themes is not theirs */
+    ui_set_accent_config(own_theme() ? 0 : simple_cfg_get_int("accent_mode", 1), simple_cfg_get_int("accent_color", UI_RED));
     apply_artcache(simple_cfg_get_int("artcache", 0));          /* prewarm off by default */
 }
 
@@ -2022,9 +2023,16 @@ static void detail_toggle_cb(lv_event_t *e) {
 }
 static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
+static lv_obj_t *g_choice_list;                         /* the open choice's rows */
 static void detail_choice_async(void *u) {
     (void)u;
+    int y = g_choice_list && lv_obj_is_valid(g_choice_list) ? lv_obj_get_scroll_y(g_choice_list) : 0;
+    g_choice_list = NULL;
     setting_detail_refresh();
+    if (y > 0 && g_choice_list) {                       /* stay where the tapped row is */
+        lv_obj_update_layout(g_choice_list);
+        lv_obj_scroll_to_y(g_choice_list, y, LV_ANIM_OFF);
+    }
 }
 static void detail_choice_cb(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -2534,7 +2542,8 @@ void setting_detail_refresh(void) {
         /* every option as a row; the current one ticked. Themes also show three colour dots (background, surface,
          * accent) in the current Dark/Light variant, so each can be judged before picking. */
         lv_obj_t *list = make_list(g_detail_root);
-        lv_obj_set_height(list, 210);
+        lv_obj_set_height(list, s->opts == OPT_TIDE_MIX ? 250 : 210);
+        g_choice_list = list;
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
         int nrows = is_theme ? N_THEME_SHOWN : shown_opts(s);
         for (int r = 0; r < nrows; r++) {

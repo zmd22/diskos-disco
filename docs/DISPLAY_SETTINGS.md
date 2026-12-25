@@ -63,7 +63,7 @@ names; before, only **Fast LL** did. The default is **Slow LL**.
 | Theme | Its own options |
 |---|---|
 | **Dunkel** | Buttons or Gestures; progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
-| **Tide** | Playback buttons and Waves, each on or off; track times and clock. The cover picks its two colours. [More](themes/tide.md) |
+| **Tide** | Colours: from the cover, or one of twelve fixed mixes. Controls: Buttons or Gestures. Waves on or off; track times and clock. [More](themes/tide.md) |
 | **Blink** | Blinking and Cover in the eyes, each on or off; clock. The cover picks its skin. [More](themes/blink.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |

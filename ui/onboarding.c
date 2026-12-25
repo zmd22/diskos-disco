@@ -37,6 +37,7 @@ const char *onboarding_gesture_text(int id) {
     if (th_tide()) {
         if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
         if (id == HINT_BRIGHTNESS) return "Drag the middle bubble up or down for brightness.";
+        if (id == HINT_MUSIC_GESTURES && cfg_get_int("tide_controls", 0) == 1) return "Swipe the title right for next, left for previous. Double-tap it to play or pause.";
         if (id == HINT_MUSIC_GESTURES || id == HINT_SEEK) return "Drag the cover up or down to move in the song. Swipe it to skip.";
         if (id == HINT_CLOCK) return "Tap the clock for the weather.";
     }
