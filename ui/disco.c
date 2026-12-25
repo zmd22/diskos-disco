@@ -414,11 +414,23 @@ static void sheen_create(void) {
     }
     lv_obj_add_flag(g_sheen, LV_OBJ_FLAG_HIDDEN);
 }
+/* The next frame dissolves out of the one on screen. Not under a finger, a scrolling list or a screen that is sliding. */
+static void disco_dissolve(int ms) {
+    if (!th_disco() || !screen_get_anim() || ui_display_is_off()) return;
+    for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in))
+        if (lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED || lv_indev_get_scroll_obj(in)) return;
+    fbpan_glide(FBPAN_FADE, 0, 0, ms);
+}
+/* a new cover is about to replace the old one in place: Music and every backdrop dissolve into it */
+void disco_art_changing(void) {
+    if (g_parent) disco_dissolve(420);
+}
 /* show it only once the slide into Music has finished (it must never draw over the screen that is leaving) */
 static lv_timer_t *g_sh_tm;
 static void sheen_show_cb(lv_timer_t *t) {
     (void)t;
     g_sh_tm = NULL;
+    if (g_sheen && lv_obj_has_flag(g_sheen, LV_OBJ_FLAG_HIDDEN)) disco_dissolve(260);   /* it lights up */
     disco_sheen_apply();
 }
 
@@ -433,6 +445,7 @@ int disco_mirror(void) {
 #define PK_W 230                                                     /* open: a stadium whose right end the rim cuts off */
 #define PK_X 196                                                     /* popped in at 90 degrees too: it touches the right rim */
 #define PK_Y 90
+#define PK_NAME_W 106                                                /* room for the name between the dots and the arrow */
 static lv_obj_t *g_pk, *g_pk_icon, *g_pk_glow, *g_pk_name, *g_pk_dot[MAXM];
 /* The circle pops in and out: closed, it is a small oval tab with the section icon on the right edge (the left edge
  * stays free for the back swipe); a tap on the tab opens the circle (80% opaque) over the screen; a tap anywhere else
@@ -547,8 +560,71 @@ static int picker_wanted(int which) {
             return 0;
     }
 }
+static int g_dots_at = -1;                                           /* the current dot, times 256 */
+static int g_step;                                                  /* the next picker_paint goes one on (1) or back (-1) */
+static void dots_place(int at);
+static void dots_cb(void *var, int32_t v) {
+    (void)var;
+    g_dots_at = v;
+    dots_place(v);
+}
+/* the icon and the name of the section: `v` 256 away .. 0 in place */
+static int g_in_x, g_in_y;                                          /* where they come from */
+static void inner_cb(void *var, int32_t v) {
+    (void)var;
+    lv_obj_t *o[3] = { g_pk_glow, g_pk_icon, g_pk_name };
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_translate_x(o[i], (i < 2 ? g_in_x : g_in_x / 3) * v / 256, 0);
+        lv_obj_set_style_translate_y(o[i], g_in_y * v / 256, 0);
+        lv_obj_set_style_opa(o[i], (lv_opa_t)(255 - (i < 2 ? 150 : 255) * v / 256), 0);
+    }
+    if (g_in_x || !v)                                                /* opening: the dots light up too */
+        for (int i = 0; i < MAXM; i++) if (g_pk_dot[i]) lv_obj_set_style_opa(g_pk_dot[i], (lv_opa_t)(255 - 255 * v / 256), 0);
+}
+static void inner_play(int x, int y, int ms) {
+    lv_anim_delete(g_pk_name, inner_cb);
+    g_in_x = x;
+    g_in_y = y;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, g_pk_name);
+    lv_anim_set_exec_cb(&a, inner_cb);
+    lv_anim_set_values(&a, 256, 0);
+    lv_anim_set_duration(&a, ms);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+}
+/* the name stays between the dots and the arrow at the rim: a long one takes a smaller size */
+static void name_fit(const char *t) {
+    static const theme_font_role_t R[] = { THEME_FONT_UI_20, THEME_FONT_UI_18, THEME_FONT_UI_16, THEME_FONT_UI_14 };
+    lv_point_t p;
+    int i = 0;
+    for (;; i++) {
+        lv_text_get_size(&p, t, theme_font(R[i]), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (p.x <= PK_NAME_W || i == 3) break;
+    }
+    lv_obj_set_style_text_font(g_pk_name, theme_font(R[i]), 0);
+    lv_label_set_text(g_pk_name, t);
+}
 static void picker_paint(void) {
     if (!g_pk || g_nmenu <= 0) return;
+    lv_anim_t *run = lv_anim_get(g_pk_dot, dots_cb);
+    int to = g_cur * 256;
+    if (g_step && g_open && screen_get_anim() && g_dots_at >= 0) {
+        inner_play(0, g_step > 0 ? 22 : -22, 200);                   /* up for the next one, as the finger swipes */
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, g_pk_dot);
+        lv_anim_set_exec_cb(&a, dots_cb);
+        lv_anim_set_values(&a, g_dots_at, to);
+        lv_anim_set_duration(&a, 220);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_start(&a);
+    } else if (!run || run->end_value != to) {
+        lv_anim_delete(g_pk_dot, dots_cb);
+        g_dots_at = to;
+    }
+    g_step = 0;
     const dsec_t section = menu_section(g_menu[g_cur]);
     const dsec_t *s = &section;
     lv_color_t acc = ui_current_accent();
@@ -558,13 +634,18 @@ static void picker_paint(void) {
     lv_obj_set_style_outline_color(g_pk_glow, acc, 0);
     lv_obj_set_style_border_color(g_pk_glow, acc, 0);   /* the glow follows the accent */
     lv_obj_set_style_bg_color(g_pk_glow, acc, 0);
-    lv_label_set_text(g_pk_name, s->name);
+    name_fit(s->name);
     if (g_tab_icon) {
         lv_label_set_text(g_tab_icon, s->icon);
         lv_obj_set_style_text_font(g_tab_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
         disco_vec_icon(g_tab_icon, s->icon, 18);
         lv_obj_set_style_border_color(g_tab, acc, 0);
     }
+    dots_place(g_dots_at);
+}
+/* the dots along the circle's edge; `at` is the current one, times 256: between two of them while it moves on */
+static void dots_place(int at) {
+    lv_color_t acc = ui_current_accent();
     for (int i = 0; i < MAXM; i++) {
         if (!g_pk_dot[i]) continue;
         if (i >= g_nmenu) {
@@ -574,16 +655,19 @@ static void picker_paint(void) {
         lv_obj_remove_flag(g_pk_dot[i], LV_OBJ_FLAG_HIDDEN);
         float span = g_nmenu > 1 ? 64.0f : 0.0f;                         /* curved along the circle's left edge */
         float a = (180.0f + span / 2 - (g_nmenu > 1 ? span * i / (g_nmenu - 1) : 0)) * 0.0174533f;   /* first item (Music) at the top */
-        int on = i == g_cur, sz = on ? 10 : 7, r = PK_D / 2 - 16;
+        int on = 256 - abs(at - i * 256);
+        if (on < 0) on = 0;
+        int sz = 7 + (3 * on + 128) / 256, r = PK_D / 2 - 16;
         lv_obj_set_size(g_pk_dot[i], sz, sz);
         int dx = PK_D / 2 + (int)lroundf(r * cosf(a)) - sz / 2;
         lv_obj_set_pos(g_pk_dot[i], disco_mirror() ? PK_W - dx - sz : dx, PK_D / 2 + (int)lroundf(r * sinf(a)) - sz / 2);
-        lv_obj_set_style_bg_color(g_pk_dot[i], on ? acc : TC(TEXT_MUTED), 0);
+        lv_obj_set_style_bg_color(g_pk_dot[i], on >= 255 ? acc : on ? theme_color_mix(acc, TC(TEXT_MUTED), (uint8_t)on) : TC(TEXT_MUTED), 0);
     }
 }
 static void go_section(int idx, int dir) {
     if (g_nmenu <= 0) return;
     idx = (idx % g_nmenu + g_nmenu) % g_nmenu;
+    if (idx != g_cur) g_step = dir;
     g_cur = idx;
     picker_paint();
     const dsec_t section = menu_section(g_menu[idx]);
@@ -706,10 +790,10 @@ static void nav_draw_cb(lv_event_t *e) {
     fbpan_top_beneath(layer, &a);
 }
 /* open / close: the oval slides out of the right edge and back in (a plain move, no scaling: cheap to draw) */
-#define PK_OPEN_MS 180
-#define PK_CLOSE_MS 140
+#define PK_OPEN_MS 200
+#define PK_CLOSE_MS 150
 #define PK_OPEN_X disco_mx(PK_X, PK_W)                                  /* open / parked off-screen, on the hub's side */
-#define PK_OFF_X  (disco_mirror() ? -PK_W : 360)
+#define PK_OFF_X  disco_mx(TAB_X, PK_W)                                /* closed it lies where the tab is: the tab itself seems to move */
 static void slide_cb(void *o, int32_t v) {
     lv_obj_set_x((lv_obj_t *)o, v);
 }
@@ -735,11 +819,13 @@ void disco_nav_set_open(int open) {
     lv_anim_set_var(&a, g_pk);
     lv_anim_set_exec_cb(&a, slide_cb);
     int end = g_open ? PK_OPEN_X : PK_OFF_X;
-    int duration = (g_open ? PK_OPEN_MS : PK_CLOSE_MS) * abs(end - start) / (360 - PK_X);
+    int duration = (g_open ? PK_OPEN_MS : PK_CLOSE_MS) * abs(end - start) / (TAB_X - PK_X);
     if (duration < 60) duration = 60;
     lv_anim_set_duration(&a, duration);
     if (g_open) {
         nav_show();
+        lv_obj_set_x(g_pk, start);
+        if (!visible) inner_play(disco_mirror() ? 56 : -56, 0, PK_OPEN_MS + 60);   /* the icon comes from where the tab had it */
         lv_anim_set_values(&a, start, PK_OPEN_X);
         lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
         lv_anim_start(&a);
@@ -803,7 +889,7 @@ static void picker_create(void) {
     g_pk_name = lv_label_create(g_pk);
     lv_obj_set_style_text_color(g_pk_name, white, 0);
     lv_obj_set_style_text_font(g_pk_name, TF(UI_20), 0);
-    lv_obj_align(g_pk_name, LV_ALIGN_CENTER, -38 * m, 26);
+    lv_obj_align(g_pk_name, LV_ALIGN_CENTER, -34 * m, 26);
     lv_obj_t *u = lv_label_create(g_pk);
     lv_label_set_text(u, LV_SYMBOL_UP);
     lv_obj_set_style_text_font(u, TF(UI_16), 0);
@@ -1011,7 +1097,7 @@ void disco_screen_entered(int which, lv_obj_t *root) {
     if (g_sheen) {
         lv_obj_add_flag(g_sheen, LV_OBJ_FLAG_HIDDEN);
         if ((which == SCR_HOME || which == SCR_PLVIEW) && simple_cfg_get_int("disco_sheen", 1) && !g_sh_tm) {
-            g_sh_tm = lv_timer_create(sheen_show_cb, 260, NULL);
+            g_sh_tm = lv_timer_create(sheen_show_cb, 340, NULL);
             if (g_sh_tm) lv_timer_set_repeat_count(g_sh_tm, 1);
         }
     }
@@ -1040,6 +1126,7 @@ void disco_art_changed(void) {
     lv_color_t accent = ui_current_accent();
     if (seen && revision == last_revision && canvas == last_canvas &&
        variant == last_variant && idle == last_idle && lv_color_eq(accent, last_accent)) return;
+    if (seen && idle != last_idle) disco_dissolve(420);                  /* to and from the idle CD (a new cover: disco_art_changing) */
     seen = 1;
     last_revision = revision;
     last_canvas = canvas;

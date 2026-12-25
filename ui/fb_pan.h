@@ -29,7 +29,8 @@ enum {
     FBPAN_SHEET_UP,    /* a sheet rises from the bottom to `edge`; what is above it ends at brightness `dim` (of 256) */
     FBPAN_SHADE_DOWN,  /* a sheet comes down from the top to `edge`; what is below it ends at brightness `dim` */
     FBPAN_SHADE_UP,    /* ... and leaves again */
-    FBPAN_SHADE_ON     /* ... or goes on down off the screen, the new screen following it from above */
+    FBPAN_SHADE_ON,    /* ... or goes on down off the screen, the new screen following it from above */
+    FBPAN_FADE         /* the picture that was showing dissolves into the next one, in place; not while something else moves (0) */
 };
 void fbpan_glide_enable(int on);                           /* allocates / frees the two frames (1 MB) */
 /* Call it just before changing the screen. 1: the change will be animated here, so show the end state at once.

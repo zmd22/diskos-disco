@@ -100,7 +100,7 @@ void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg)
         tf.fallback = br_font(14, 0);
         tf_init = 1;
     }
-    lv_obj_set_style_text_font(l, br ? br_font(14, 0) : own_theme() ? TF(UI_16) : &tf, 0);   /* some toasts embed a filename/name */
+    lv_obj_set_style_text_font(l, br ? br_font(14, 0) : own_theme() ? TF(UI_16) : th_disco() ? ui_font_cjk(14) : &tf, 0);   /* some toasts embed a filename/name */
     lv_obj_set_style_text_color(l, br ? TC(TEXT_PRIMARY) : TC(TEXT_PRIMARY), 0);
 
     g_toast_timer = lv_timer_create(toast_hide_cb, 2400, NULL);

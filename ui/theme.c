@@ -385,7 +385,32 @@ static int role_px(int role) {
         [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_26] = 26, [THEME_FONT_UI_30] = 30, [THEME_FONT_UI_34] = 34, [THEME_FONT_UI_38] = 38, [THEME_FONT_UI_42] = 42, [THEME_FONT_UI_44] = 44, [THEME_FONT_UI_46] = 46, [THEME_FONT_UI_48] = 48 };
     return PX[role];
 }
+/* Disco: every text role in its own face at the size it had in Montserrat, which stays behind it for the symbols */
+static void disco_fonts_install(void) {
+    static const unsigned char PX[THEME_FONT_COUNT] = {
+        [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_10] = 10, [THEME_FONT_UI_12] = 12, [THEME_FONT_UI_14] = 14, [THEME_FONT_UI_16] = 16,
+        [THEME_FONT_UI_18] = 18, [THEME_FONT_UI_20] = 20, [THEME_FONT_UI_22] = 22, [THEME_FONT_UI_24] = 24, [THEME_FONT_UI_26] = 26,
+        [THEME_FONT_UI_28] = 28, [THEME_FONT_UI_30] = 30, [THEME_FONT_UI_32] = 32, [THEME_FONT_UI_34] = 34, [THEME_FONT_UI_36] = 36,
+        [THEME_FONT_UI_38] = 38, [THEME_FONT_UI_40] = 40, [THEME_FONT_UI_42] = 42, [THEME_FONT_UI_44] = 44, [THEME_FONT_UI_46] = 46,
+        [THEME_FONT_UI_48] = 48, [THEME_FONT_USER_14] = 14, [THEME_FONT_USER_16] = 16, [THEME_FONT_USER_18] = 18, [THEME_FONT_USER_20] = 20,
+        [THEME_FONT_HEADER] = 18, [THEME_FONT_HEADER_SM] = 16, [THEME_FONT_CLOCK] = 28, [THEME_FONT_SAVER_CLOCK] = 40, [THEME_FONT_DATE] = 14,
+        [THEME_FONT_MUSIC_TITLE] = 28, [THEME_FONT_MUSIC_ARTIST] = 20, [THEME_FONT_MUSIC_ALBUM] = 16,
+        [THEME_FONT_QS_BOLD_16] = 16, [THEME_FONT_QS_BOLD_18] = 18, [THEME_FONT_QS_BOLD_22] = 22 };
+    static lv_font_t symbols[THEME_FONT_COUNT];
+    for (int r = 0; r < THEME_FONT_COUNT; r++) {
+        g_tfp[r] = NULL;
+        if (!PX[r]) continue;                                              /* icon faces */
+        symbols[r] = *theme_font_original(PX[r]);
+        symbols[r].fallback = ui_font_cjk(PX[r] > 20 ? 20 : PX[r]);
+        disco_font(&g_tf[r], PX[r], &symbols[r]);
+        g_tfp[r] = &g_tf[r];
+    }
+}
 static void theme_fonts_install(void) {
+    if (th_disco()) {
+        disco_fonts_install();
+        return;
+    }
     for (int r = 0; r < THEME_FONT_COUNT; r++) {
         g_tfp[r] = NULL;
         if (!g_def || !g_def->font[r]) continue;
@@ -473,6 +498,14 @@ const lv_font_t *theme_font_substitute(const lv_font_t *f) {
         if (f == ui_font_cjk(22)) return theme_font(THEME_FONT_UI_22);
         if (f == ui_font_cjk(24)) return theme_font(THEME_FONT_UI_24);
         if (f == ui_font_cjk(28)) return theme_font(THEME_FONT_UI_28);
+    }
+    if (th_disco()) {                                                      /* each size has its own face: nothing shrinks */
+        static const struct {
+            const lv_font_t *m;
+            theme_font_role_t r;
+        } D[] = { { &lv_font_montserrat_10, THEME_FONT_UI_10 }, { &lv_font_montserrat_22, THEME_FONT_UI_22 }, { &lv_font_montserrat_28, THEME_FONT_UI_28 },
+                  { &lv_font_montserrat_32, THEME_FONT_UI_32 }, { &lv_font_montserrat_36, THEME_FONT_UI_36 }, { &lv_font_montserrat_40, THEME_FONT_UI_40 } };
+        for (unsigned i = 0; i < sizeof D / sizeof D[0]; i++) if (D[i].m == f) return g_tfp[D[i].r];
     }
     for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++)
         if (T[i].m == f && g_tfp[T[i].r]) return g_tfp[T[i].r];
