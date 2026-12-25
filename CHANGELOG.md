@@ -2,6 +2,10 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Unreleased
+
+- **Device Info** (**Settings › System › About**) shows the model, the discfw version and the FiiO version underneath, instead of "--".
+
 ## 5.0.6
 
 **A clearer Immersive, new Wi-Fi, Bluetooth and Shade screens, gestures in Dunkel.** [Release notes](docs/releases/v5.0.6.md)
