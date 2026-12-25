@@ -398,7 +398,7 @@ static void zune_playmode(lv_obj_t *box) {
 /* ---- Zune sleep timer (Figma 17 + 66): a dial of minutes - drag round it to set 5 to 120, ticks every 15, 0 at the
  * top - with the minutes huge in the middle, when it stops, what happens then (pause / power off) and "start". While
  * it runs the arc shrinks with the time left, with "+15 min" and "cancel timer". ---- */
-LV_FONT_DECLARE(font_zune_light_96)
+LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_light_50) LV_FONT_DECLARE(font_zune_light_40)
 static lv_obj_t *g_zs_arc, *g_zs_big, *g_zs_sub, *g_zs_then[3], *g_zs_under, *g_zs_go, *g_zs_plus, *g_zs_cancel, *g_zs_end;
 static lv_timer_t *g_zs_tm;
 static int g_zs_min = 45, g_zs_drag;
