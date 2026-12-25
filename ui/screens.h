@@ -304,6 +304,9 @@ void sphere_ui_create(lv_obj_t *root);
 void sphere_ui_landing(void);
 void sphere_ui_open(void);
 void sphere_ui_tag(int kind, const char *key, const char *name);
+void sphere_ui_tag_many(int kind, char *const *keys, int n);   /* several at once: one mood for all */
+void sphere_ui_entering(void);               /* its screen is about to be seen again */
+lv_color_t sphere_ui_mood_ink(float x, float y, lv_color_t bg);   /* a mood's colour, readable as text on bg */
 int  sphere_ui_enabled(void);                /* Settings > Playback > SongSphere */
 int  sphere_ui_back_consumed(void);
 int  sphere_ui_owns_point(int x, int y);

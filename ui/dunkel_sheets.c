@@ -241,8 +241,9 @@ void dunkel_test_addpl(void) {
 }
 
 /* ---- the track menu (A) ------------------------------------------------------------------------------------- */
-#define TM_TOP 40
-enum { TM_ADD, TM_ALBUM, TM_ARTIST, TM_LYRICS, TM_INFO };
+#define TM_TOP 40                                               /* with the Mood row: TM_TOP_MOOD, its rows a little closer */
+#define TM_TOP_MOOD 22
+enum { TM_ADD, TM_MOOD, TM_ALBUM, TM_ARTIST, TM_LYRICS, TM_INFO };
 static void pair_paint(lv_obj_t **pair) {                       /* Shuffle, Repeat: on = the accent and a dot */
     int wm = simple_cfg_get_int("work_mode", 0);                /* 0 in order, 1 shuffle, 3 repeat all, 2 repeat one */
     int on[2] = { wm == 1, wm == 2 || wm == 3 };
@@ -319,6 +320,7 @@ static void tm_cb(lv_event_t *e) {
     dunkel_sheet_close_all();
     track_state_t st;
     switch (a) {
+        case TM_MOOD: ipc_get_state(&st); sphere_ui_tag(0, st.path, st.title); break;
         case TM_ALBUM: ui_np_open_album(); break;
         case TM_ARTIST: ui_np_open_artist(); break;
         case TM_LYRICS: lyrics_open(); break;
@@ -340,7 +342,8 @@ void dunkel_track_menu(void) {
     }
     snprintf(g_song, sizeof g_song, "%s", st.path);
     dunkel_sheet_close_all();
-    lv_obj_t *p = sheet_new(TM_TOP);
+    int mood = sphere_ui_enabled(), top = mood ? TM_TOP_MOOD : TM_TOP;
+    lv_obj_t *p = sheet_new(top);
     /* the song: its cover, title and artist, the heart */
     lv_obj_t *art = lv_image_create(p);
     const char *th = ui_current_thumb_src();
@@ -367,17 +370,29 @@ void dunkel_track_menu(void) {
     ui_on(g_hdr_fav, fav_cb, LV_EVENT_CLICKED, NULL, "npmenu.fav", UI_REACHABLE);
     fav_paint();
     rule(p, 80);
-    static const char *const N[5] = { "Add to playlist", "Go to album", "Go to artist", "Lyrics", "Song info" };
-    static const char *const G[5] = { LV_SYMBOL_PLUS, "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
-    static const char *const A[5] = { "npmenu.addpl", "npmenu.album", "npmenu.artist", "npmenu.lyrics", "npmenu.info" };
+    static const char *const N[6] = { "Add to playlist", "Mood", "Go to album", "Go to artist", "Lyrics", "Song info" };
+    static const char *const G[6] = { LV_SYMBOL_PLUS, "@sphere", "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
+    static const char *const A[6] = { "npmenu.addpl", "npmenu.mood", "npmenu.album", "npmenu.artist", "npmenu.lyrics", "npmenu.info" };
     g_row_right = 290;                                          /* the list between Shuffle (left) and Repeat (right) */
-    for (int k = 0; k < 5; k++) {
-        lv_obj_t *r = row(p, 86 + k * ROW_H, 82, G[k], NULL, N[k], TC(TEXT_PRIMARY), NULL, NULL);
+    for (int k = 0, y = 86; k < 6; k++) {
+        if (k == TM_MOOD && !mood) continue;
+        const char *name = N[k];
+        char named[40];
+        lv_color_t ink = TC(TEXT_PRIMARY);
+        float mx, my;
+        if (k == TM_MOOD && sphere_ui_song_spot(st.path, NULL, NULL, &mx, &my)) {   /* the mood it has, in its colour */
+            snprintf(named, sizeof named, "Mood: %s", sphere_ui_mood_name(mx, my));
+            name = named;
+            ink = sphere_ui_mood_ink(mx, my, TC(SURFACE));
+        }
+        lv_obj_t *r = row(p, y, 82, G[k], NULL, name, ink, NULL, NULL);
+        if (mood) lv_obj_set_height(r, 39);
+        y += mood ? 39 : ROW_H;
         ui_on(r, tm_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, A[k], UI_REACHABLE);
     }
     g_row_right = 300;
     for (int k = 0; k < 2; k++) {                               /* play mode, beside the list: shuffle left, repeat right */
-        lv_obj_t *b = g_tm_mode[k] = icon_cell(p, k ? 294 : 0, 180 - TM_TOP - 34, 66, 72,   /* where the glass is widest */
+        lv_obj_t *b = g_tm_mode[k] = icon_cell(p, k ? 294 : 0, 180 - top - 34, 66, 72,   /* where the glass is widest */
                                                k ? LV_SYMBOL_LOOP : LV_SYMBOL_SHUFFLE, k ? "Repeat" : "Shuffle", TF(UI_12), 40, 60);
         ui_on(b, tm_mode_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, k ? "npmenu.repeat" : "npmenu.shuffle", UI_REACHABLE);
     }

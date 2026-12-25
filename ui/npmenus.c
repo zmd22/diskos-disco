@@ -619,16 +619,35 @@ static void zune_sleep(lv_obj_t *box) {
     g_zs_tm = lv_timer_create(zs_tick, 1000, NULL);
     zs_paint();
 }
-enum { ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS, ZA_ADDQ, ZA_IMM, ZA_N };
+enum { ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS, ZA_ADDQ, ZA_IMM, ZA_MOOD, ZA_N };
 /* The track actions in the one order every list theme uses (Zune's dial, Graphite's rows). */
-static const int SHEET_ORDER[] = {ZA_ADDQ, ZA_PLAYLIST, ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_LYRICS, ZA_IMM, ZA_INFO, ZA_TAGS, ZA_MODE, ZA_EQ, ZA_SLEEP, ZA_QUEUE};
+static const int SHEET_ORDER[] = {ZA_ADDQ, ZA_PLAYLIST, ZA_FAV, ZA_MOOD, ZA_ALBUM, ZA_ARTIST, ZA_LYRICS, ZA_IMM, ZA_INFO, ZA_TAGS, ZA_MODE, ZA_EQ, ZA_SLEEP, ZA_QUEUE};
 #define SHEET_N ((int)(sizeof SHEET_ORDER/sizeof SHEET_ORDER[0]))
 _Static_assert(SHEET_N == ZA_N, "every action has a place");
-static const char *const ZA_LABEL[ZA_N] = { "add to queue", "add to playlist", "favourite", "go to album", "go to artist", "lyrics",
+static const char *const ZA_LABEL[ZA_N] = { "add to queue", "add to playlist", "favourite", "mood", "go to album", "go to artist", "lyrics",
                                             "immersive", "song info", "tags", "play mode", "equalizer", "sleep timer", "view queue" };   /* in SHEET_ORDER */
-static void zune_fav_paint(void) {
+/* SongSphere: this song's mood, "mood: euphoric" once it has one (in the case of `what`); NULL = none yet */
+static const char *mood_label(const track_state_t *st, const char *what, int low) {
+    static char b[48];
+    float x, y;
+    if (!st || !st->have_track || !sphere_ui_song_spot(st->path, NULL, NULL, &x, &y)) return NULL;
+    char m[24];
+    snprintf(b, sizeof b, "%s: %s", what, low ? theme_lower(m, sizeof m, sphere_ui_mood_name(x, y)) : sphere_ui_mood_name(x, y));
+    return b;
+}
+static void ctx_mood_cb(lv_event_t *e) {
+    (void)e;
+    track_state_t st;
+    ipc_get_state(&st);
+    if (st.have_track) sphere_ui_tag(0, st.path, st.title);
+}
+static int zune_row(int act) {
     int row = 0;
-    while (SHEET_ORDER[row] != ZA_FAV) row++;
+    while (SHEET_ORDER[row] != act) row++;
+    return row;
+}
+static void zune_fav_paint(void) {
+    int row = zune_row(ZA_FAV);
     zdial_set_text(row, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
     zdial_set_color(row, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
 }
@@ -639,6 +658,10 @@ static void zune_act_pick(int i) {
             break;
         case ZA_IMM:
             shortcut_run("immersive");
+            break;
+        case ZA_MOOD:
+            if (sphere_ui_enabled()) zune_run(ctx_mood_cb);
+            else ui_toast("SongSphere is off: Settings > Playback");
             break;
         case ZA_FAV:
             zune_run(ctx_fav_cb);
@@ -686,6 +709,8 @@ static void zune_actions(lv_obj_t *box, const track_state_t *st) {
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
     zdial_build(box, ZA_LABEL, SHEET_N, 1, zune_dial_pick, 56, "npmenu.zune");
     zune_fav_paint();
+    const char *ml = mood_label(st, "mood", 1);
+    if (ml) zdial_set_text(zune_row(ZA_MOOD), ml);
     char t[200];
     if (st && st->have_track) snprintf(t, sizeof t, "%.90s%s%.90s", st->title, st->artist[0] ? " \xC2\xB7 " : "", st->artist);
     else snprintf(t, sizeof t, "nothing playing");
@@ -713,8 +738,8 @@ static void sheet_pick(lv_event_t *e) {
 __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
     npmenu_set(st, 1, NULL);
-    static const char *const names[] = {"Add to queue", "Add to playlist", "Favourite", "Go to album", "Go to artist", "Lyrics", "Immersive", "Song info", "Tags", "Play mode", "Equalizer", "Sleep timer", "View queue"};
-    static const char *const icons[] = {LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_SETTINGS, LV_SYMBOL_POWER, LV_SYMBOL_LIST};
+    static const char *const names[] = {"Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Lyrics", "Immersive", "Song info", "Tags", "Play mode", "Equalizer", "Sleep timer", "View queue"};
+    static const char *const icons[] = {LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, TH_IC_HEART, "@sphere", LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_SETTINGS, LV_SYMBOL_POWER, LV_SYMBOL_LIST};
     _Static_assert(sizeof names/sizeof names[0] == SHEET_N && sizeof icons/sizeof icons[0] == SHEET_N, "sheet tables");
     track_sheet_build(box, st->title, st->artist, ui_current_cover_dsc(), names, icons, SHEET_N, sheet_pick, close_cb);
 }
@@ -750,10 +775,12 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
         }
         return;
     }
-    static const char *const names[] = {"Add to Queue", "Add to Playlist", "Favourite", "Go to Album", "Go to Artist", "Lyrics", "Immersive", "Song Info", "Tags", "Play Mode", "Equalizer", "Sleep Timer", "View Queue"};
+    static const char *const names[] = {"Add to Queue", "Add to Playlist", "Favourite", "Mood", "Go to Album", "Go to Artist", "Lyrics", "Immersive", "Song Info", "Tags", "Play Mode", "Equalizer", "Sleep Timer", "View Queue"};
     _Static_assert(sizeof names / sizeof names[0] == SHEET_N, "classic action names");
     for (int k = 0; k < SHEET_N; k++) {
-        lv_obj_t *r = classic_row(list, names[k], SHEET_ORDER[k] != ZA_FAV && SHEET_ORDER[k] != ZA_ADDQ);
+        if (SHEET_ORDER[k] == ZA_MOOD && !sphere_ui_enabled()) continue;
+        const char *ml = SHEET_ORDER[k] == ZA_MOOD ? mood_label(st, "Mood", 0) : NULL;
+        lv_obj_t *r = classic_row(list, ml ? ml : names[k], SHEET_ORDER[k] != ZA_FAV && SHEET_ORDER[k] != ZA_ADDQ);
         if (SHEET_ORDER[k] == ZA_FAV) {
             lv_obj_t *v = lv_label_create(r);
             lv_label_set_text(v, st->is_favorite ? "On" : "Off");
@@ -836,19 +863,24 @@ static void build_menu(lv_obj_t *box) {
             { TH_IC_HEART, "Favourite" }, { LV_SYMBOL_AUDIO, "Lyrics" }, { LV_SYMBOL_IMAGE, "Album" }, { LV_SYMBOL_HOME, "Artist" },
             { LV_SYMBOL_BARS, "View queue" }, { LV_SYMBOL_FILE, "Info" }, { LV_SYMBOL_LIST, "+Queue" }, { LV_SYMBOL_PLUS, "+Playlist" } };
         static lv_event_cb_t const CB[8] = { ctx_fav_cb, ctx_lyrics_cb, ctx_album_cb, ctx_artist_cb, ctx_queue_open_cb, ctx_info_cb, ctx_queue_add_cb, ctx_addpl_cb };
+        int mood = sphere_ui_enabled();                     /* SongSphere on: Mood, where +Queue was (this song is already playing) */
         static const orbit_item_t nit[8] = {   /* Null: its wide face takes short words; the open-queue button an arrow */
             { TH_IC_HEART, "Fav" }, { LV_SYMBOL_AUDIO, "Lyrics" }, { LV_SYMBOL_IMAGE, "Album" }, { LV_SYMBOL_HOME, "Artist" },
             { LV_SYMBOL_RIGHT, "Queue" }, { LV_SYMBOL_FILE, "Info" }, { LV_SYMBOL_LIST, "+Queue" }, { LV_SYMBOL_PLUS, "+List" } };
         if (ring) orbit_full_ring();
-        orbit_create(&g_orb, box, th_null() ? nit : it, 8, -90, NULL);
+        orbit_item_t use[8];
+        memcpy(use, th_null() ? nit : it, sizeof use);
+        if (mood) use[6] = (orbit_item_t){ LV_SYMBOL_GPS, "Mood" };
+        orbit_create(&g_orb, box, use, 8, -90, NULL);
         lv_obj_set_style_text_font(g_orb.icon[0], &font_theme_20, 0);
-        for (int i = 0; i < 8; i++) lv_obj_add_event_cb(g_orb.btn[i], CB[i], LV_EVENT_CLICKED, NULL);
+        for (int i = 0; i < 8; i++) lv_obj_add_event_cb(g_orb.btn[i], mood && i == 6 ? ctx_mood_cb : CB[i], LV_EVENT_CLICKED, NULL);
     }
     if (ring) orbit_spread();
     orbit_popup_polish(&g_orb);
     if (g_orb.n == 8) {                                         /* the track's menu: a record and a microphone, as in the song menus */
         disco_vec_icon(g_orb.icon[2], "@vinyl", 24);
         disco_vec_icon(g_orb.icon[3], "@mic", 24);
+        if (sphere_ui_enabled()) disco_vec_icon(g_orb.icon[6], "@sphere", 24);
     }
     if (ring && g_menu_title) lv_obj_add_flag(g_menu_title, LV_OBJ_FLAG_HIDDEN);   /* the wider ring reaches the top: the cover says which song */
     orbit_hub_create(&g_orb, box, close_cb, "", "");            /* the hub: the cover inside its progress ring */

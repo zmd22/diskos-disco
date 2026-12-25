@@ -4,6 +4,7 @@
 #include "screens.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "disco.h"
 #include "null_theme.h"
 #include "musicdb.h"
 #include "onboarding.h"
@@ -62,6 +63,7 @@ static void style_row(mp_host_t *h, lv_obj_t *r, int i) {
         b = lv_obj_create(r);
         lv_obj_remove_style_all(b);
         lv_obj_set_user_data(b, (void *)&g_tick_tag);
+        kit_keep(b);                                                          /* else a theme pass clears the first tick's disc */
         lv_obj_set_size(b, 24, 24);
         lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -101,12 +103,14 @@ static void set_title(mp_host_t *h) {
     snprintf(b, sizeof b, th_null() ? "%d picked" : h->cnt == 1 ? "1 selected" : "%d selected", h->cnt);   /* Null's pixel title is narrow */
     lv_label_set_text(h->title, b);
 }
+static void bar_layout(mp_host_t *h);
 static void bar_show(mp_host_t *h, int on) {
     static int32_t pad0 = -1;
     if (!h->bar) return;
     if (pad0 < 0) pad0 = lv_obj_get_style_pad_bottom(h->list, 0);
     if (on) {
         if (h->az) h->az(0);
+        bar_layout(h);
         lv_obj_remove_flag(h->bar, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(h->bar);
         lv_color_t bg = TC(CANVAS);                                          /* the screen's own colour */
@@ -312,6 +316,27 @@ static void act_favourite(mp_host_t *h) {
     ui_toast(done ? b : "Couldn't add favourites");
     if (done == n) mp_exit(h);                                               /* on failure the selection stays for a retry */
 }
+/* SongSphere: one mood for everything ticked - albums and artists as such, else song by song */
+static void act_mood(mp_host_t *h) {
+    char **keys = NULL;
+    int n = 0, kind = h->groups ? h->groups(h->sel, h->cap, &keys) : 0;
+    if (kind) while (keys && keys[n]) n++;
+    else {
+        int *ids = NULL, m = songs_of(h, &ids);
+        if (m <= 0) return;
+        keys = calloc((size_t)m + 1, sizeof *keys);
+        char p[600];
+        for (int k = 0; keys && k < m; k++) if (mdb_song_path(ids[k], p, sizeof p) == 1 && (keys[n] = strdup(p))) n++;
+        free(ids);
+    }
+    if (n > 0) {
+        mp_exit(h);
+        sphere_ui_tag_many(kind, keys, n);
+    }
+    else ui_toast("Couldn't read those - try again");
+    for (int k = 0; k < n; k++) free(keys[k]);
+    free(keys);
+}
 static mp_host_t *g_pop_host;
 static void more_item_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
@@ -386,6 +411,19 @@ static void play_cb(lv_event_t *e) {
 static void queue_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) act_queue(lv_event_get_user_data(e));
 }
+static void mood_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) act_mood(lv_event_get_user_data(e));
+}
+/* Play, Queue, Mood, More - and without SongSphere the three wider ones */
+static void bar_layout(mp_host_t *h) {
+    int mood = sphere_ui_enabled();
+    lv_obj_update_flag(h->btn[2], LV_OBJ_FLAG_HIDDEN, !mood);
+    lv_label_set_text(lv_obj_get_child(h->btn[0], 0), mood ? LV_SYMBOL_PLAY : LV_SYMBOL_PLAY " Play");
+    lv_obj_set_width(h->btn[0], mood ? 44 : 80);
+    lv_obj_set_x(h->btn[1], 70 + (mood ? 50 : 86));
+    lv_obj_set_x(h->btn[2], 70 + 144);
+    lv_obj_set_x(h->more, 70 + (mood ? 190 : 180));
+}
 static lv_obj_t *bar_btn(mp_host_t *h, int x, int w, const char *txt, lv_event_cb_t cb) {
     lv_obj_t *b = lv_obj_create(h->bar);
     lv_obj_remove_style_all(b);
@@ -423,8 +461,10 @@ void mp_attach(mp_host_t *h) {
     lv_obj_remove_flag(h->bar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(h->bar, LV_OBJ_FLAG_HIDDEN);
     kit_keep(h->bar);                                                     /* the themes restyle its buttons, never the strip */
-    bar_btn(h, 0, 80, LV_SYMBOL_PLAY " Play", play_cb);
-    bar_btn(h, 86, 88, LV_SYMBOL_PLUS " Queue", queue_cb);
+    h->btn[0] = bar_btn(h, 0, 80, LV_SYMBOL_PLAY " Play", play_cb);
+    h->btn[1] = bar_btn(h, 86, 88, LV_SYMBOL_PLUS " Queue", queue_cb);
+    h->btn[2] = bar_btn(h, 144, 40, "", mood_cb);
+    disco_vec_icon(lv_obj_get_child(h->btn[2], 0), "@sphere", 22);
     h->more = bar_btn(h, 180, 40, LV_SYMBOL_LIST, more_open_cb);
 }
 void mp_demo(mp_host_t *h, const char *csv) {

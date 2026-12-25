@@ -85,7 +85,7 @@ Want something livelier? **Settings › Display › Screensaver & lock › Scree
 |---|---|
 | **Weather** | Now and the next few hours. |
 | **Listening Stats** | Your week, month and year in music. |
-| **SongSphere** | Place songs by mood, pick a spot and get a mix. |
+| **SongSphere** | Push a cover towards a mood, or tap the mood, and it's tagged. Pick a mood and play it. Mood is in every song, album and artist menu, also for several at once, and Moods is in the Library. |
 | **Album Roulette** | Spin a wheel made of your album covers and let chance pick the next album. |
 | **Disc Shelf** | Downloads music from Navidrome or an SMB3 share ([setup](DISC_SHELF_INSTALL.md)). |
 | **Boomshine** | A chain-reaction game. |

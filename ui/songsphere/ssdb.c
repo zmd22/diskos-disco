@@ -120,6 +120,22 @@ int ssdb_get(int kind, const char *key, float *x, float *y) {
     sqlite3_finalize(st);
     return ok;
 }
+int ssdb_top(int want, void (*cb)(const char *album, const char *owner, int id, void *ud), void *ud) {
+    sqlite3_stmt *st;
+    int n = 0;
+    if (!g_lib || !g_has_stats) return 0;
+    if (sqlite3_prepare_v2(g_lib, "SELECT S.ALBUM, MIN(" OWNER "), MAX(" OWNER "), MIN(S.ID), SUM(P.PLAYS) FROM PLAY_STATS P JOIN SONG S ON S.PATH=P.PATH "
+                                  "WHERE IFNULL(S.ALBUM,'')<>'' AND S.PATH NOT LIKE '%.m4b' "
+                                  "AND NOT EXISTS (SELECT 1 FROM ss.PLACE X WHERE X.KIND=1 AND X.KEY=S.ALBUM) GROUP BY S.ALBUM ORDER BY 5 DESC LIMIT ?1;",
+                           -1, &st, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int(st, 1, want);
+    for (; sqlite3_step(st) == SQLITE_ROW; n++) cb(col(st, 0), strcmp(col(st, 1), col(st, 2)) ? "Various Artists" : col(st, 1), sqlite3_column_int(st, 3), ud);
+    sqlite3_finalize(st);
+    return n;
+}
+void ssdb_batch(int begin) {
+    if (g_ss) sqlite3_exec(g_ss, begin ? "BEGIN;" : "COMMIT;", 0, 0, 0);
+}
 int ssdb_put(int kind, const char *key, float x, float y) {
     sqlite3_stmt *st;
     int ok = 0;
@@ -201,7 +217,7 @@ static float frand(void) {
     return (float)((rnd_state >> 8) & 0xFFFFFF) / 16777216.0f;
 }
 
-int ssdb_pick(float x, float y, int want, int **ids, float *radius_out) {
+int ssdb_pick(float x, float y, int want, int (*keep)(float x, float y), int **ids, float *radius_out) {
     *ids = NULL;
     if (radius_out) *radius_out = 0;
     if (!g_lib || want <= 0) return 0;
@@ -228,6 +244,7 @@ int ssdb_pick(float x, float y, int want, int **ids, float *radius_out) {
             }
             c = nc;
         }
+        if (keep && !keep((float)sqlite3_column_double(st, 3), (float)sqlite3_column_double(st, 4))) continue;
         float dx = (float)sqlite3_column_double(st, 3) - x, dy = (float)sqlite3_column_double(st, 4) - y;
         c[n].id = sqlite3_column_int(st, 0);
         c[n].d = sqrtf(dx * dx + dy * dy);
