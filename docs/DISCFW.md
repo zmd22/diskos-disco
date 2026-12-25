@@ -61,11 +61,13 @@ checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/
 
 The [Publish job](https://github.com/zmd22/diskos-disco/actions/workflows/publish.yml) on GitHub does it. It runs only when a maintainer
 starts it for one version (Run workflow), never on a push or merge. Set the version everywhere, write `docs/releases/vX.Y.Z.md` and merge
-into `dev-discfw` first. The job uses the workflow file on `main`.
+into `dev-discfw` first. Start the job from `dev-discfw`: it has the newest version of these checks.
 
 1. **`test`:** give the version, the full commit and the SHA-256 of the `ui/mq_ui` you built from that commit and checked. The job builds it
    again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
    Until the version is released, a later commit can go in under the same number: it replaces the earlier test build.
+   Test builds don't get a number of their own. `DISCO_TEST_LABEL` in `ui/version.h` is `"test"`, so About shows "5.0.6 test". For a
+   version for everyone, empty it, check that build and offer it here once more; the `release` step refuses a build with a label.
 2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
    same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
 
