@@ -3,276 +3,211 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Disco! 5 for the Snowsky Disc</title>
-<meta name="description" content="Disco! 5 moves the touch interface for the FiiO Snowsky Disc to discfw, an open-source system. New player, Bluetooth and Wi-Fi updates underneath, and two new themes: Tide and Blink.">
-<meta name="theme-color" content="#ffc2b0">
-<meta property="og:title" content="Disco! 5, now on discfw">
-<meta property="og:description" content="The touch interface for the FiiO Snowsky Disc now runs on an open-source system. Updates over Wi-Fi, a new player, and two new themes.">
+<title>Disco! for the Snowsky Disc</title>
+<meta name="description" content="Disco! is free, open-source software for the FiiO Snowsky Disc: twelve themes, your whole music library, an equalizer and updates over Wi-Fi.">
+<meta name="theme-color" content="#0b0b0c">
+<meta property="og:title" content="Disco! for the Snowsky Disc">
+<meta property="og:description" content="Free, open-source software for a little round music player. Twelve themes, one music library. Happy listening!">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://zmd22.github.io/diskos-disco/">
-<meta property="og:image" content="https://zmd22.github.io/diskos-disco/site/disco-500.jpg">
+<meta property="og:image" content="https://zmd22.github.io/diskos-disco/site/share.jpg">
 <meta property="og:image:width" content="1600">
 <meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="site/tide/gabarito.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site/site.css?v=5.0.4-1">
-<script defer src="site/site.js?v=5.0.4-1"></script>
+<link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="site/Monoton-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="site/site.css?v=5.0.5-2">
+<script defer src="site/site.js?v=5.0.5-2"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="hero">
-  <header class="header">
-    <a class="brand" href="#top"><span class="disco-word">Disco!</span></a>
-    <nav aria-label="Main navigation"><a href="#discfw">discfw</a><a href="#themes">Themes</a><a href="#features">Features</a><a href="#docs">Docs</a></nav>
+  <canvas class="room" aria-hidden="true"></canvas>
+  <header>
+    <nav aria-label="Main navigation"><a href="#themes">Themes</a><a href="#features">Features</a><a href="#discfw">Under the hood</a><a href="#faq">Questions</a></nav>
     <a class="button" href="#get">Install</a>
   </header>
   <section class="intro" aria-labelledby="intro-title">
-    <h1 id="intro-title">Disco! 5</h1>
-    <a class="device" href="site/tide/blue.webp" data-caption="Tide, Now Playing"><img src="site/tide/blue.webp" width="360" height="360" alt="The Disc running Tide: the song fills the screen like water, up to the same line as the water on this page" fetchpriority="high"></a>
-    <div class="intro-copy">
-      <p class="lead">Now on discfw, an open-source system for the FiiO Snowsky Disc.</p>
-      <p>Disco is the touch interface for the Disc’s round screen. Your themes, library and apps stay on top. The player, Bluetooth, Wi-Fi and updates underneath are new.</p>
-      <p class="actions"><a class="button light" href="#get">Install Disco! 5</a><a href="#switch">Coming from Disco 4?</a></p>
+    <div class="copy">
+      <h1 id="intro-title" class="logo">Disco!</h1>
+      <div class="words"><p class="lead">New software for a little round music player, the FiiO Snowsky Disc.</p>
+      <p>Twelve looks, your whole music library, and updates over Wi-Fi. Free, open source and made with love.</p>
+      <p class="actions"><a class="button" href="#get">Install Disco</a><a href="#what">What is it?</a></p></div>
+    </div>
+    <div class="stage">
+      <div class="disc ball" id="ball"><img src="site/themes/null.webp" width="720" height="720" alt="Now Playing in the Null theme" fetchpriority="high"><canvas aria-hidden="true"></canvas></div>
+      <div class="controls" hidden>
+        <button type="button" data-turn="-1" aria-label="Previous theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <p id="ball-name" aria-live="off">Null</p>
+        <button type="button" data-turn="1" aria-label="Next theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button type="button" id="ball-pause" aria-label="Stop turning"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M9 6v12M15 6v12"/><path class="p2" d="M9 6l9 6-9 6z"/></svg></button>
+      </div>
     </div>
   </section>
 </div>
 
 <main id="main">
 
-<section class="switch" id="switch" aria-labelledby="switch-title">
-  <div class="wrap split">
+<section id="what" aria-labelledby="what-title">
+  <div class="wrap what">
+    <h2 id="what-title">The Disc is a lovely little player. Disco gives it a new soul.</h2>
     <div>
-      <h2 id="switch-title">On Disco 4? Switch now</h2>
-      <p>Disco 4.0.0 keeps working, but it’s no longer supported. New versions and fixes are for Disco 5 only.</p>
-    </div>
-    <dl>
-      <div><dt>One last cable</dt><dd>Flash Disco 5 once over USB, 1 to 2 minutes of writing. The SD card update and the Disco 4 apps can’t install it. After that, updates come over Wi-Fi.</dd></div>
-      <div><dt>What stays</dt><dd>Your music, library, favourites, playlists, theme and settings. You don’t have to go back to FiiO’s firmware first.</dd></div>
-      <div><dt>What to do again</dt><dd>Enter the Wi-Fi password and pair your headphones. With Music Assistant, you may have to pair the Disc again.</dd></div>
-      <div><dt><a href="#get">Install steps</a></dt><dd>Check <a href="#before">what you give up</a> first.</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="deep" id="discfw" aria-labelledby="discfw-title">
-  <div class="wrap head">
-    <h2 id="discfw-title">What changed under the surface</h2>
-    <p>Disco 4 sat on top of FiiO’s own firmware and sent commands to a closed player. Nobody but FiiO could fix that player. In Disco 5 the player and the services around it come from source code, so problems there can be fixed.</p>
-  </div>
-  <div class="layers" role="table" aria-label="Disco 4 and Disco 5, layer by layer">
-    <div class="layer top" role="row"><span role="columnheader">Layer</span><span role="columnheader">Disco 4</span><span role="columnheader">Disco 5</span></div>
-    <div class="layer" role="row"><b role="rowheader">Themes, library, apps</b><span role="cell">Disco</span><strong role="cell">Disco</strong></div>
-    <div class="layer" role="row"><b role="rowheader">Player</b><span role="cell">FiiO’s, closed source</span><strong role="cell">MPD</strong></div>
-    <div class="layer" role="row"><b role="rowheader">Bluetooth</b><span role="cell">FiiO’s, plus an add-on for aptX</span><strong role="cell">BlueZ and BlueALSA, aptX included</strong></div>
-    <div class="layer" role="row"><b role="rowheader">Buttons, Wi-Fi, power</b><span role="cell">FiiO’s player and scripts</span><strong role="cell">discfw</strong></div>
-    <div class="layer" role="row"><b role="rowheader">Updates</b><span role="cell">Six signed files on the SD card</span><strong role="cell">Over Wi-Fi, on the Disc</strong></div>
-    <div class="layer" role="row"><b role="rowheader">Boot loader and kernel</b><span role="cell">FiiO’s</span><strong role="cell">Still FiiO’s</strong></div>
-  </div>
-  <p class="wrap bed">So it isn’t fully open source yet. FiiO’s Linux 4.4 kernel stays, and discfw loads four kernel modules and the Wi-Fi and Bluetooth chip’s firmware from the Disc’s own recovery partition.</p>
-</section>
-
-<section class="surface" aria-labelledby="why-title">
-  <div class="wrap">
-    <h2 id="why-title">What you get from it</h2>
-    <div class="facts">
-      <article><h3>Update on the Disc</h3><p>Open <b>Update Disco</b> and it downloads the new version over Wi-Fi. The new version has to start and run before it is written over the old one. If it doesn’t, the Disc goes back by itself.</p></article>
-      <article><h3>Install in minutes</h3><p>Writing takes 1 to 2 minutes, from Windows, macOS or Linux. Disco 4 took 20 to 30, because it first built its image on your computer from FiiO’s firmware file.</p></article>
-      <article><h3>Gapless, aptX and USB DACs</h3><p>Gapless playback is always on. aptX and aptX HD are built in. Plug in a USB DAC and the sound moves to it, with no mode to switch.</p></article>
-    </div>
-    <div class="power">
-      <div>
-        <h3>Less battery current</h3>
-        <p>discfw’s author measured both systems on one Disc, with the screen and Wi-Fi off.</p>
-        <p class="caveat">Measured with discfw’s own interface. Battery life with Disco hasn’t been measured yet.</p>
-      </div>
-      <div class="bars">
-        <div class="bar-set"><h4>Playing an MP3 album <b>11% less</b></h4>
-          <p style="--w:100%"><span>FiiO V2.57</span><i>112 mA</i></p><p class="new" style="--w:89.3%"><span>discfw</span><i>100 mA</i></p></div>
-        <div class="bar-set"><h4>Paused, DAC on <b>30% less</b></h4>
-          <p style="--w:94.6%"><span>FiiO V2.57</span><i>106 mA</i></p><p class="new" style="--w:66.1%"><span>discfw</span><i>74 mA</i></p></div>
-        <div class="bar-set"><h4>Paused, DAC off <b>21% less</b></h4>
-          <p style="--w:75%"><span>FiiO V2.57</span><i>84 mA</i></p><p class="new" style="--w:58.9%"><span>discfw</span><i>66 mA</i></p></div>
-      </div>
+      <p>The Snowsky Disc plays music from a memory card and has a round touchscreen. Disco replaces the software on it: everything you see and touch, and the player underneath.</p>
+      <p>You install it once from a computer. After that, updates come over Wi-Fi. If you change your mind, you can put FiiO’s software back.</p>
+      <p>It works offline. No accounts, no tracking.</p>
     </div>
   </div>
 </section>
 
-<section class="plain" id="before" aria-labelledby="before-title">
-  <div class="wrap split">
-    <div>
-      <h2 id="before-title">What you give up</h2>
-      <p>These came with FiiO’s player. If you depend on one of them, <a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Disco 4.0.0</a> stays available to download, without support.</p>
-      <p><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/SWITCH_TO_DISCFW.md#what-you-lose">The full list</a></p>
-    </div>
-    <ul class="losses">
-      <li><b>DSD, SACD and DTS files</b> FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Ogg Vorbis, Opus and WMA play.</li>
-      <li><b>AirPlay, DLNA, Roon Ready and QPlay</b> Music Assistant (Sendspin) works.</li>
-      <li><b>FiiO’s phone app</b></li>
-      <li><b>The gain switch</b></li>
-      <li><b>Updates from the SD card</b> Without Wi-Fi, flash the new image over USB.</li>
-      <li><b>FiiO’s interface as a second choice</b> Going back to FiiO means flashing.</li>
-    </ul>
-  </div>
-</section>
-
-<section class="tide" id="themes" aria-labelledby="tide">
+<section id="themes" aria-labelledby="themes-title">
   <span id="looks" class="anchor"></span>
-  <div class="wrap theme-row">
-    <a class="device" href="site/tide/green.webp" data-caption="Tide, Now Playing"><img src="site/tide/green.webp" width="360" height="360" alt="Tide, Now Playing, with a green cover" loading="lazy"></a>
-    <div>
-      <h2 id="tide">Tide</h2>
-      <p class="lead">New theme. Every amount is water.</p>
-      <p>The song, the volume, the brightness and the battery fill the screen from below. The cover floats on the surface: drag it to move in the song, swipe it to skip.</p>
-      <p>The cover also picks the two colours, from fourteen pairs. Try four:</p>
-      <div class="covers" role="group" aria-label="Cover colour">
-        <button type="button" data-pair="blue" data-air="#ffc2b0" data-water="#0b3f9e" style="--c:#233fe8" aria-pressed="false">Blue</button>
-        <button type="button" data-pair="green" data-air="#cfefc0" data-water="#0f5b45" style="--c:#22e63c" aria-pressed="true">Green</button>
-        <button type="button" data-pair="pink" data-air="#c7f2e3" data-water="#931650" style="--c:#e61f73" aria-pressed="false">Pink</button>
-        <button type="button" data-pair="grey" data-air="#ece5d6" data-water="#252a33" style="--c:#949494" aria-pressed="false">Grey</button>
-      </div>
-      <p><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/themes/tide.md">Tide’s gestures and settings</a></p>
-    </div>
-  </div>
-  <div class="wrap screens">
-    <figure><a href="site/tide/volume.webp" data-caption="Tide, volume"><img src="site/tide/volume.webp" width="360" height="360" alt="Volume 74, the water about two thirds up" loading="lazy"></a><figcaption>Volume</figcaption></figure>
-    <figure><a href="site/tide/quick.webp" data-caption="Tide, Quick Settings"><img src="site/tide/quick.webp" width="360" height="360" alt="Six bubbles around the brightness" loading="lazy"></a><figcaption>Quick Settings</figcaption></figure>
-    <figure><a href="site/tide/albums.webp" data-caption="Tide, albums"><img src="site/tide/albums.webp" width="360" height="360" alt="A list of albums with covers" loading="lazy"></a><figcaption>Albums</figcaption></figure>
-    <figure><a href="site/tide/menu.webp" data-caption="Tide, menu"><img src="site/tide/menu.webp" width="360" height="360" alt="The main menu" loading="lazy"></a><figcaption>Menu</figcaption></figure>
-  </div>
-</section>
-
-<section class="blink" aria-labelledby="blink">
-  <div class="eyes" aria-hidden="true"><i><b></b></i><i><b></b></i></div>
-  <div class="mouth">
-    <div class="wrap theme-row">
-      <div>
-        <h2 id="blink">Blink</h2>
-        <p class="lead">New theme. The Disc is a face.</p>
-        <p>It looks at you through the cover, holds the song title in its mouth and sticks its tongue out as far as the song has played. Tap the mouth to pause. Tap an eye to skip, and it winks.</p>
-        <p>The cover colours the skin. Pause the music and the eyelids hang.</p>
-        <p><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/themes/blink.md">Blink’s gestures and settings</a></p>
-      </div>
-      <a class="device" href="site/blink/music.webp" data-caption="Blink, Now Playing"><img src="site/blink/music.webp" width="720" height="720" alt="Blink, Now Playing: the cover in both eyes, the title in the mouth" loading="lazy"></a>
-    </div>
-    <div class="wrap screens">
-      <figure><a href="site/blink/idle.webp" data-caption="Blink, nothing playing"><img src="site/blink/idle.webp" width="720" height="720" alt="A green face with half-closed eyes" loading="lazy"></a><figcaption>Nothing playing</figcaption></figure>
-      <figure><a href="site/blink/volume.webp" data-caption="Blink, volume"><img src="site/blink/volume.webp" width="720" height="720" alt="A wide open mouth with the volume, 74" loading="lazy"></a><figcaption>Volume</figcaption></figure>
-      <figure><a href="site/blink/quick.webp" data-caption="Blink, Quick Settings"><img src="site/blink/quick.webp" width="720" height="720" alt="Quick Settings as eight teeth" loading="lazy"></a><figcaption>Quick Settings</figcaption></figure>
-      <figure><a href="site/blink/menu.webp" data-caption="Blink, menu"><img src="site/blink/menu.webp" width="720" height="720" alt="The menu in the mouth, the eyes looking down at it" loading="lazy"></a><figcaption>Menu</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section class="more" aria-labelledby="more-title">
   <div class="wrap">
-    <div class="head"><h2 id="more-title">And ten you may know</h2>
-    <p>All of them run on discfw, with faster screen changes and the same menus everywhere. Choose one in Settings › Display › Theme.</p></div>
-    <div class="screens seven">
-      <figure id="dunkel"><a href="site/screens/dunkel5-music.webp" data-caption="Dunkel"><img src="site/screens/dunkel5-music.webp" width="360" height="360" alt="Dunkel, Now Playing" loading="lazy"></a><figcaption>Dunkel</figcaption></figure>
-      <figure id="disco"><a href="site/screens/disco-music.webp" data-caption="Disco"><img src="site/screens/disco-music.webp" width="360" height="360" alt="Disco, Now Playing" loading="lazy"></a><figcaption>Disco</figcaption></figure>
-      <figure id="zune"><a href="site/zune/magenta-music.webp" data-caption="Zune"><img src="site/zune/magenta-music.webp" width="360" height="360" alt="Zune, Now Playing" loading="lazy"></a><figcaption>Zune</figcaption></figure>
-      <figure id="graphite"><a href="site/graphite/white-music.webp" data-caption="Graphite"><img src="site/graphite/white-music.webp" width="360" height="360" alt="Graphite, Now Playing" loading="lazy"></a><figcaption>Graphite</figcaption></figure>
-      <figure id="braun2"><a href="site/screens/braun2-music.webp" data-caption="Braun 2.0"><img src="site/screens/braun2-music.webp" width="360" height="360" alt="Braun 2.0, Now Playing" loading="lazy"></a><figcaption>Braun 2.0</figcaption></figure>
-      <figure id="null"><a href="site/screens/null-music.webp" data-caption="Null"><img src="site/screens/null-music.webp" width="360" height="360" alt="Null, Now Playing" loading="lazy"></a><figcaption>Null</figcaption></figure>
-      <figure id="squash"><a href="site/screens/squash-music.webp" data-caption="Squash"><img src="site/screens/squash-music.webp" width="360" height="360" alt="Squash, Now Playing" loading="lazy"></a><figcaption>Squash</figcaption></figure>
-    </div>
-    <p class="small">Plus the classic Ring, Braun and Stone. Zune’s design is by <a href="https://github.com/namastecoconut-imagined/diskos-disco-zune">namastecoconut-imagined</a>, an unofficial fan theme not affiliated with Microsoft. Graphite is by <a href="https://github.com/zmd22/diskos-disco/pull/31">ericklv</a>. Screens on this page are rendered on a computer with sample music and illustrated sleeves; Dunkel is from 5.0.4, the other six are from Disco 4.0 and earlier.</p>
+    <div class="head"><h2 id="themes-title">Twelve looks for one Disc</h2>
+    <p>Each theme has its own idea of a music player. They share the same library, menus and options, so you can switch whenever you like in Settings › Display › Theme.</p></div>
+    <ul class="grid">
+      <li id="blink"><a class="disc" href="site/themes/blink.webp" data-caption="Blink"><img src="site/themes/blink.webp" width="720" height="720" alt="A smiling face with the cover in both eyes and the title in its mouth" loading="lazy"></a><h3>Blink</h3><p>A face. The cover is in its eyes, and the tongue shows how far the song is.</p></li>
+      <li id="braun"><a class="disc" href="site/themes/braun.webp" data-caption="Braun"><img src="site/themes/braun.webp" width="720" height="720" alt="A round cover on a cream speaker grille with an orange play button" loading="lazy"></a><h3>Braun</h3><p>Cream, grey and one orange button, after the classic hi-fi.</p></li>
+      <li id="braun2"><a class="disc" href="site/themes/braun2.webp" data-caption="Braun 2.0"><img src="site/themes/braun2.webp" width="720" height="720" alt="A cover beside the title, above a radio dial" loading="lazy"></a><h3>Braun 2.0</h3><p>You find your place in the song on a radio dial.</p></li>
+      <li id="disco"><a class="disc" href="site/themes/disco.webp" data-caption="Disco"><img src="site/themes/disco.webp" width="720" height="720" alt="The clock and the song over a dimmed cover that fills the screen" loading="lazy"></a><h3>Disco</h3><p>The cover fills the screen and sets the colours.</p></li>
+      <li id="dunkel"><a class="disc" href="site/themes/dunkel.webp" data-caption="Dunkel"><img src="site/themes/dunkel.webp" width="720" height="720" alt="A cover at the top, with the title and large controls below" loading="lazy"></a><h3>Dunkel</h3><p>Dark, clean and quick. A new install starts here.</p></li>
+      <li id="graphite"><a class="disc" href="site/themes/graphite.webp" data-caption="Graphite"><img src="site/themes/graphite.webp" width="720" height="720" alt="Black pixel type on an amber LCD" loading="lazy"></a><h3>Graphite</h3><p>An old LCD with a backlight in white, grey or amber.</p></li>
+      <li id="null"><a class="disc" href="site/themes/null.webp" data-caption="Null"><img src="site/themes/null.webp" width="720" height="720" alt="Yellow and blue pixel type on black" loading="lazy"></a><h3>Null</h3><p>Pixel type in electric colours, always on black.</p></li>
+      <li id="ring"><a class="disc" href="site/themes/ring.webp" data-caption="Ring"><img src="site/themes/ring.webp" width="720" height="720" alt="A round cover with a progress ring" loading="lazy"></a><h3>Ring</h3><p>The song runs in a ring around the cover.</p></li>
+      <li id="squash"><a class="disc" href="site/themes/squash.webp" data-caption="Squash"><img src="site/themes/squash.webp" width="720" height="720" alt="Large centred type with an orange progress bar" loading="lazy"></a><h3>Squash</h3><p>Big type and easy touches.</p></li>
+      <li id="stone"><a class="disc" href="site/themes/stone.webp" data-caption="Stone"><img src="site/themes/stone.webp" width="720" height="720" alt="A cover as a record, with a wide progress arc" loading="lazy"></a><h3>Stone</h3><p>The cover is a record inside a wide progress arc.</p></li>
+      <li id="tide"><a class="disc" href="site/themes/tide.webp" data-caption="Tide"><img src="site/themes/tide.webp" width="720" height="720" alt="Water fills the lower part of the screen, with the cover floating on it" loading="lazy"></a><h3>Tide</h3><p>Song, volume and battery fill the screen like water.</p></li>
+      <li id="zune"><a class="disc" href="site/themes/zune.webp" data-caption="Zune"><img src="site/themes/zune.webp" width="720" height="720" alt="A cropped cover beside large, light type" loading="lazy"></a><h3>Zune</h3><p>Large flowing type and an accent colour you choose.</p></li>
+    </ul>
+    <p class="small">Zune’s design is by <a href="https://github.com/namastecoconut-imagined/diskos-disco-zune">namastecoconut-imagined</a>, an unofficial fan theme not affiliated with Microsoft. Graphite is by <a href="https://github.com/zmd22/diskos-disco/pull/31">ericklv</a>. All screens on this page come from the real interface, rendered on a computer with made-up music.</p>
   </div>
 </section>
 
-<section class="plain" id="features" aria-labelledby="features-title">
+<section class="grey" id="features" aria-labelledby="features-title">
   <span id="collection" class="anchor"></span>
   <div class="wrap">
-    <h2 id="features-title">Also new in 5</h2>
-    <dl class="news">
-      <div><dt>A better queue</dt><dd>Queued songs play right after the current one, then your album, playlist or shuffle goes on. Play next puts a song at the front.</dd></div>
-      <div><dt>Room for large libraries</dt><dd>The interface needs 13 to 17 MB of memory instead of 35 to 39 MB, with 28,000 songs on the card.</dd></div>
-      <div><dt>A new equalizer</dt><dd>Five simple faders, or PEQ with up to ten bands you drag on the graph. Ten presets of your own, with names.</dd></div>
-      <div><dt>A better search</dt><dd>Accents and punctuation don’t matter: “beyonce” finds Beyoncé, “acdc” finds AC/DC. The songs that fit best come first.</dd></div>
-      <div><dt>One menu for every theme</dt><dd>The same options, names and order, each in its own look. What you need most is first and last.</dd></div>
-      <div><dt>Music Assistant in Working mode</dt><dd>Choose Sendspin and the Disc becomes a receiver.</dd></div>
+    <div class="head"><h2 id="features-title">Everything your music needs</h2></div>
+    <ul class="feats">
+      <li><a class="disc" href="site/zune/cyan-wall.webp" data-caption="Album wall"><img src="site/zune/cyan-wall.webp" width="360" height="360" alt="A wall of album covers" loading="lazy"></a><div><h3>Browse by cover</h3><p>A wall, Coverflow or a list, with a quick jump from A to Z.</p></div></li>
+      <li><a class="disc" href="site/screens/disco-immersive.webp" data-caption="Immersive"><img src="site/screens/disco-immersive.webp" width="360" height="360" alt="A spinning record fills the screen" loading="lazy"></a><div><h3>Immersive</h3><p>A record, CD or cover fills the screen. Turn it to seek. Lyrics light up word by word.</p></div></li>
+      <li><a class="disc" href="site/screens/eq-simple.webp" data-caption="Equalizer"><img src="site/screens/eq-simple.webp" width="360" height="360" alt="Five faders: Bass, Warmth, Voice, Detail and Air" loading="lazy"></a><div><h3>Equalizer</h3><p>Five simple faders, or up to ten precise bands (PEQ). Save ten presets of your own.</p></div></li>
+      <li><a class="disc" href="site/screens/dunkel5-search.webp" data-caption="Search"><img src="site/screens/dunkel5-search.webp" width="360" height="360" alt="The search field and its keyboard" loading="lazy"></a><div><h3>Search</h3><p>Accents and punctuation don’t matter: “beyonce” finds Beyoncé, “acdc” finds AC/DC.</p></div></li>
+      <li><a class="disc" href="site/screens/stats-albums.webp" data-caption="Listening Stats"><img src="site/screens/stats-albums.webp" width="360" height="360" alt="Listening Stats, top albums" loading="lazy"></a><div><h3>Listening Stats</h3><p>What you played most this week, month or year.</p></div></li>
+      <li><a class="disc" href="site/screens/mood.webp" data-caption="SongSphere"><img src="site/screens/mood.webp" width="360" height="360" alt="SongSphere, choosing a mood" loading="lazy"></a><div><h3>Apps</h3><p>SongSphere mixes by mood. Also Weather, Album Roulette, Disc Shelf and two games.</p></div></li>
+    </ul>
+    <dl class="cols">
+      <div><dt>A queue that behaves</dt><dd>Queued songs play next, then your album, playlist or shuffle goes on where it was.</dd></div>
+      <div><dt>Gapless, aptX and LDAC</dt><dd>Albums play without gaps. Bluetooth has aptX, aptX HD, LDAC, AAC and SBC.</dd></div>
+      <div><dt>USB DACs</dt><dd>Plug one in and the sound moves to it. There is no mode to switch.</dd></div>
+      <div><dt>Music Assistant</dt><dd>The Disc can be a player in your home system over Wi-Fi. This is still experimental.</dd></div>
+      <div><dt>Large libraries</dt><dd>With 28,000 songs on the card, the interface needs 13 to 17 MB of memory.</dd></div>
+      <div><dt>Your files</dt><dd>FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Ogg Vorbis, Opus and WMA.</dd></div>
     </dl>
-    <div class="screens">
-      <figure><a href="site/screens/eq-page.webp" data-caption="Equalizer"><img src="site/screens/eq-page.webp" width="360" height="360" alt="The equalizer page with the curve of a preset" loading="lazy"></a><figcaption><b>Equalizer</b> The curve of the preset you hear.</figcaption></figure>
-      <figure><a href="site/screens/eq-simple.webp" data-caption="Equalizer, Simple"><img src="site/screens/eq-simple.webp" width="360" height="360" alt="Five faders: Bass, Warmth, Voice, Detail and Air" loading="lazy"></a><figcaption><b>Simple</b> Bass, Warmth, Voice, Detail and Air.</figcaption></figure>
-      <figure><a href="site/screens/eq-peq.webp" data-caption="Equalizer, PEQ"><img src="site/screens/eq-peq.webp" width="360" height="360" alt="Eight bands on a graph, the first one selected" loading="lazy"></a><figcaption><b>PEQ</b> Frequency, gain, Q and shape for each band.</figcaption></figure>
-      <figure><a href="site/screens/dunkel5-search.webp" data-caption="Search"><img src="site/screens/dunkel5-search.webp" width="360" height="360" alt="The search field and its keyboard" loading="lazy"></a><figcaption><b>Search</b> Titles, artists and albums, in any mix of words.</figcaption></figure>
+    <p class="small"><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCO_TOUR.md">Take the full tour</a></p>
+  </div>
+</section>
+
+<section id="discfw" aria-labelledby="discfw-title">
+  <div class="wrap">
+    <div class="head"><h2 id="discfw-title">Open under the hood</h2>
+    <p>Disco 5 runs on <a href="https://github.com/olegantonyan/discfw">discfw</a>, an open-source system for the Disc by Oleg Antonyan. FiiO’s own player is closed, so only FiiO can fix it. Here, the player and the services around it come from source code, so problems can be fixed.</p></div>
+    <div class="hood">
+      <table>
+        <caption>Who makes what</caption>
+        <tr><th scope="row">Themes, library, apps</th><td>Disco</td></tr>
+        <tr><th scope="row">Player</th><td>MPD</td></tr>
+        <tr><th scope="row">Bluetooth</th><td>BlueZ and BlueALSA</td></tr>
+        <tr><th scope="row">Buttons, Wi-Fi, power</th><td>discfw</td></tr>
+        <tr><th scope="row">Boot loader and kernel</th><td>Still FiiO’s</td></tr>
+      </table>
+      <div class="bars" role="group" aria-labelledby="bars-title">
+        <h3 id="bars-title">Current drawn, screen and Wi-Fi off</h3>
+        <div><h4>Playing an MP3 album <b>11% less</b></h4><p style="--w:100%"><span>FiiO V2.57</span><i>112 mA</i></p><p class="new" style="--w:89.3%"><span>discfw</span><i>100 mA</i></p></div>
+        <div><h4>Paused, DAC on <b>30% less</b></h4><p style="--w:94.6%"><span>FiiO V2.57</span><i>106 mA</i></p><p class="new" style="--w:66.1%"><span>discfw</span><i>74 mA</i></p></div>
+        <div><h4>Paused, DAC off <b>21% less</b></h4><p style="--w:75%"><span>FiiO V2.57</span><i>84 mA</i></p><p class="new" style="--w:58.9%"><span>discfw</span><i>66 mA</i></p></div>
+      </div>
     </div>
-    <h2 class="second">New to Disco?</h2>
-    <div class="screens">
-      <figure><a href="site/zune/cyan-wall.webp" data-caption="Album wall"><img src="site/zune/cyan-wall.webp" width="360" height="360" alt="A wall of album covers" loading="lazy"></a><figcaption><b>Browse by cover</b> A wall, Coverflow or a list, with an A–Z jump.</figcaption></figure>
-      <figure><a href="site/screens/disco-immersive.webp" data-caption="Immersive"><img src="site/screens/disco-immersive.webp" width="360" height="360" alt="A spinning record fills the screen" loading="lazy"></a><figcaption><b>Immersive</b> A record, CD or cover fills the screen. Turn it to seek; synced lyrics go on top.</figcaption></figure>
-      <figure><a href="site/screens/stats-albums.webp" data-caption="Listening Stats"><img src="site/screens/stats-albums.webp" width="360" height="360" alt="Listening Stats, top albums" loading="lazy"></a><figcaption><b>Listening Stats</b> What you played most this week, month or year.</figcaption></figure>
-      <figure><a href="site/screens/mood.webp" data-caption="SongSphere"><img src="site/screens/mood.webp" width="360" height="360" alt="SongSphere, choosing a mood" loading="lazy"></a><figcaption><b>Apps</b> SongSphere mixes by mood. Also Weather, Album Roulette, Disc Shelf and two games.</figcaption></figure>
-    </div>
-    <p class="small">Works offline. No accounts, no tracking. <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCO_TOUR.md">Take the tour</a></p>
+    <p class="small">Measured by discfw’s author on one Disc, with discfw’s own interface. Battery life with Disco hasn’t been measured yet. It isn’t fully open source either: FiiO’s Linux 4.4 kernel stays, and discfw loads four kernel modules and the Wi-Fi and Bluetooth chip’s firmware from the Disc’s own recovery partition. <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/SWITCH_TO_DISCFW.md">Why Disco moved to discfw</a></p>
   </div>
 </section>
 
 <section class="get" id="get" aria-labelledby="get-title">
   <div class="wrap">
-    <div class="head"><h2 id="get-title">Install Disco! 5</h2>
-    <p>You need a Disc on FiiO V2.57 or V2.73, or with Disco 4 on it, a USB-C data cable and a computer with Windows, macOS or Linux.</p></div>
-    <div class="downloads">
-      <a href="https://github.com/zmd22/diskos-disco/releases/download/v5.0.6/discfw-disco-5.0.6.squashfs"><b>1. Disco! 5 image</b><span>One file: discfw-disco-5.0.6.squashfs</span></a>
-      <a href="https://github.com/olegantonyan/discfw#install"><b>2. discfw’s flasher</b><span>Writes it to the Disc. For Windows, macOS and Linux</span></a>
+    <div class="head"><h2 id="get-title">Install Disco</h2>
+    <p>You need a Disc on FiiO V2.57, a USB-C data cable and a computer with Windows, macOS or Linux. Writing takes 1 to 2 minutes.</p></div>
+    <div class="give" id="before">
+      <h3>What you give up</h3>
+      <p>These came with FiiO’s player and don’t work in Disco 5:</p>
+      <ul><li>DSD, SACD and DTS files</li><li>AirPlay, DLNA, Roon Ready and QPlay</li><li>FiiO’s phone app</li><li>The gain switch</li><li>Updates from the SD card</li><li>FiiO’s interface as a second choice</li></ul>
+      <p><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/SWITCH_TO_DISCFW.md#what-you-lose">The full list</a></p>
     </div>
     <ol class="steps">
-      <li>Start <b>discfw-flasher</b>, choose <b>Install</b> and <b>Use an image file</b>, and pick the Disco image.</li>
-      <li>Turn the Disc off. Hold <b>Volume Down</b>, connect the cable and let go after 3 seconds. The screen stays black.</li>
-      <li>Wait until the flasher says it is done, 1 to 2 minutes. Don’t disconnect the cable before that.</li>
-      <li>Disconnect the cable and hold <b>Power</b> for about 6 seconds.</li>
+      <li><h3>Download two things</h3>
+        <p class="dl"><a class="button" href="https://github.com/zmd22/diskos-disco/releases/download/v5.1.0/discfw-disco-5.1.0.squashfs">Disco 5.1.0</a><a class="button line" href="https://github.com/olegantonyan/discfw#install">discfw’s flasher</a></p>
+        <p>The first is Disco itself, one file. The second is the program that writes it to the Disc.</p></li>
+      <li><h3>Pick the file</h3><p>Start <b>discfw-flasher</b>, choose <b>Install</b>, then <b>Use an image file</b>, and pick the Disco file. The download option there installs discfw’s own interface instead.</p></li>
+      <li><h3>Connect the Disc</h3><p>Turn it off. Hold <b>Volume Down</b>, connect the cable and let go after 3 seconds. The screen stays black, and that’s normal.</p></li>
+      <li><h3>Wait for “done”</h3><p>Keep the cable connected until the flasher says it is done, 1 to 2 minutes.</p></li>
+      <li><h3>Turn it on</h3><p>Disconnect the cable and hold <b>Power</b> for about 6 seconds. Then set up Wi-Fi and Bluetooth in Settings › Connectivity.</p></li>
     </ol>
-    <div class="after">
-      <article><h3>First start</h3><p>Set up Wi-Fi under Settings › Connectivity, then pair your headphones. Coming from Disco 4, <a href="#switch">the rest stays</a>.</p></article>
-      <article><h3>Later updates</h3><p>Settings › System › <b>Update Disco</b>, over Wi-Fi. On 5.0.3 or older it’s in Settings › System › Maintenance. The Disc needs more than 40% battery or a cable.</p></article>
-      <article><h3>Going back to FiiO</h3><p>Choose <b>Restore stock firmware</b> in the flasher and repeat steps 2 to 4. It downloads FiiO’s own file, so you need no backup. It also works if the screen stays black.</p></article>
-    </div>
-    <p class="guide"><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/INSTALL.md">Install guide with troubleshooting</a></p>
     <div class="limits">
       <h3>Know before you flash</h3>
       <ul>
         <li>This is a hobby project, provided as-is with no warranty, and not affiliated with FiiO or Snowsky. Back up your music.</li>
-        <li>Disco 5 has been tested on one real Disc, on V2.57. V2.73, a USB DAC and the sound of each Bluetooth codec haven’t been confirmed there yet.</li>
+        <li>Disco 5 has been tested on one real Disc, on V2.57. The flasher also accepts V2.73, but V2.73, a USB DAC and the sound of each Bluetooth codec haven’t been confirmed there yet.</li>
         <li>The images are not signed. Wi-Fi updates are protected by HTTPS and a SHA-256 checksum.</li>
         <li>A skip, seek or pause sometimes reacts up to 1.5 seconds late. The bug is in MPD.</li>
       </ul>
     </div>
+    <p><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/INSTALL.md">Full install guide with troubleshooting</a></p>
   </div>
 </section>
 
-<section class="thanks" id="thanks" aria-labelledby="thanks-title">
-  <div class="wrap split">
-    <h2 id="thanks-title">Thank you, Oleg Antonyan</h2>
+<section id="faq" aria-labelledby="faq-title">
+  <div class="wrap faq">
+    <h2 id="faq-title">Questions</h2>
     <div>
-      <p class="lead">discfw is the work of Oleg and its contributors: the system, the player setup, Bluetooth, power management, the flasher and the updater that goes back by itself.</p>
-      <p>It is a complete firmware in its own right, with its own interface. <a href="https://github.com/olegantonyan/discfw">See discfw on GitHub</a> and give it a star. Report problems with Disco <a href="https://github.com/zmd22/diskos-disco/issues">here</a>, not there.</p>
-      <p>Disco began as a version of <a href="https://github.com/b0hemia/diskos">b0hemia’s diskOS</a>, and its interface is still built on it. <a href="https://github.com/zmd22/diskos-disco/blob/main/NOTICE.md">All credits and licences</a></p>
+      <details><summary>Can I go back to FiiO’s software?</summary><p>Yes. Choose <b>Restore stock firmware</b> in the flasher and connect the Disc the same way. It downloads FiiO’s own file, so you don’t need a backup of the system. Your music stays.</p></details>
+      <details><summary>Will I lose my music?</summary><p>No. Your music is on the memory card, and installing doesn’t touch it. Your library, favourites and playlists stay too. A backup of your music is still a good idea.</p></details>
+      <details><summary>The screen is black. Did I break it?</summary><p>Most likely not. Hold <b>Power</b> for about 6 seconds. If it stays black, install again: the USB mode is built into the chip and works whatever is on the Disc.</p></details>
+      <details><summary>How do updates work?</summary><p>Open Settings › System › <b>Update Disco</b> on the Disc. It needs Wi-Fi, and more than 40% battery or a cable. The new version has to start and run before it replaces the old one. If it doesn’t, the Disc goes back by itself. On 5.0.3 or older, look in Settings › System › Maintenance.</p></details>
+      <details><summary>Do I need Wi-Fi or an account?</summary><p>No. Music plays offline. Wi-Fi is for updates, weather, online covers and lyrics, Music Assistant, Disc Shelf and Last.fm. <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/PRIVACY.md">What goes where</a></p></details>
+      <details id="switch"><summary>I’m on Disco 4. Should I switch?</summary><p>Yes, please. Disco 4.0.0 keeps working, but it’s no longer supported. Follow the <a href="#get">install steps</a> once over USB. The SD card update and the Disco 4 apps can’t install Disco 5, and you don’t have to go back to FiiO’s firmware first.</p><p>Your music, library, favourites, playlists, theme and settings stay. Enter the Wi-Fi password and pair your headphones again. With Music Assistant, you may have to pair the Disc again.</p></details>
+      <details><summary>Can it play DSD, or use AirPlay?</summary><p>No. Those came with FiiO’s player. If you depend on one of them, <a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Disco 4.0.0</a> stays available to download, without support.</p></details>
+      <details><summary>Is it really vibecoded?</summary><p>Yes, with love. Disco is written together with AI and tested on a real Disc. The code is open, so you can <a href="https://github.com/zmd22/diskos-disco">read all of it</a>.</p></details>
+      <details><summary>Something doesn’t work. Where do I ask?</summary><p><a href="https://github.com/zmd22/diskos-disco/issues">Open an issue on GitHub</a> with the version from Settings › System › About. Please report problems with Disco there, not to discfw.</p></details>
     </div>
   </div>
 </section>
 
-<section class="docs" id="docs" aria-labelledby="docs-title">
-  <div class="wrap split">
-    <h2 id="docs-title">Docs</h2>
-    <ul>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/SWITCH_TO_DISCFW.md">Why Disco moved to discfw</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/INSTALL.md">Install, update, go back</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCFW.md">How it’s built</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCO_TOUR.md">Tour</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/HOWTO.md">How-to</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISPLAY_SETTINGS.md">Settings</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/PRIVACY.md">Privacy and network use</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.6">Release notes</a></li>
-      <li><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/README.md">All docs</a></li>
-    </ul>
+<section class="grey" id="thanks" aria-labelledby="thanks-title">
+  <div class="wrap thanks">
+    <div>
+      <h2 id="thanks-title">Thank you, Oleg Antonyan</h2>
+      <p>discfw is the work of Oleg and its contributors: the system, the player setup, Bluetooth, power management, the flasher and the updater that goes back by itself. It is a complete firmware in its own right, with its own interface. <a href="https://github.com/olegantonyan/discfw">See discfw on GitHub</a> and give it a star.</p>
+      <p>Disco began as a version of <a href="https://github.com/b0hemia/diskos">b0hemia’s diskOS</a>, and its interface is still built on it. <a href="https://github.com/zmd22/diskos-disco/blob/main/NOTICE.md">All credits and licences</a></p>
+    </div>
+    <nav id="docs" aria-label="Docs">
+      <h3>Read more</h3>
+      <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/INSTALL.md">Install, update, go back</a>
+      <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/HOWTO.md">How-to</a>
+      <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISPLAY_SETTINGS.md">Settings</a>
+      <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCFW.md">How it’s built</a>
+      <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.1.0">Release notes</a>
+      <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/README.md">All docs</a>
+    </nav>
   </div>
-  <footer class="wrap"><span class="disco-word">Disco!</span><p>Version 5.0.6. Free and open source.</p><nav aria-label="Project links"><a href="https://github.com/zmd22/diskos-disco">GitHub</a><a href="https://github.com/zmd22/diskos-disco/issues">Feedback</a><a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Disco 4</a></nav></footer>
 </section>
 
 </main>
 
-<dialog class="screen-dialog" aria-labelledby="screen-title"><button class="dialog-close" type="button">Close</button><img src="data:," width="360" height="360" alt=""><p id="screen-title"></p></dialog>
+<footer class="end">
+  <canvas class="room" aria-hidden="true"></canvas>
+  <p class="logo">Happy listening!</p>
+  <p class="love">Vibecoded with love</p>
+  <div class="foot"><p>Disco! 5.1.0. Free and open source.</p><nav aria-label="Project links"><a href="https://github.com/zmd22/diskos-disco">GitHub</a><a href="https://github.com/zmd22/diskos-disco/issues">Feedback</a><a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Disco 4</a><a href="#top">Back to top</a></nav></div>
+</footer>
+
+<dialog class="screen-dialog" aria-labelledby="screen-title"><button class="button" type="button">Close</button><div class="disc"><img src="data:," width="720" height="720" alt=""></div><p id="screen-title"></p></dialog>
 </body>
 </html>
