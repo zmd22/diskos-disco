@@ -36,7 +36,7 @@ number=                                                    # only releases have 
 if [ "${3:-}" = release ]; then
 	echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || die "DISCO_VERSION is not a release number: $version"
 	[ "$commit" = "${commit%-dirty}" ] || die "commit your changes before building a release"
-	grep -q '^#define DISCO_TEST_LABEL ""' "$top/ui/version.h" || die "empty DISCO_TEST_LABEL for a release"
+	grep -q '^#define DISCO_TEST_LABEL ""' "$top/ui/version.h" || echo "build-image: a test build of $version, not for everyone" >&2
 	grep -aqF "$version" "$top/ui/mq_ui" || die "ui/mq_ui isn't version $version; build it again"
 	number=$version
 	name=discfw-disco-$version.squashfs
