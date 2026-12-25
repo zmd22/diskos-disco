@@ -14,6 +14,7 @@ int disco_editor_back(void);
 void disco_nav_refresh(void);
 void disco_sheen_apply(void);
 const char *disco_catalog_icon(int);
+void disco_art_changing(void);
 void disco_backdrop_prepared(const uint8_t *, uint32_t, int);
 void disco_button_shade(lv_obj_t *);
 

@@ -5272,6 +5272,7 @@ static int poster_load_raw(const char *path) {
 static void apply_art(const art_req_t *job)
 {
     unsigned applied_at = art_clock_ms();
+    disco_art_changing();                                               /* before the first pixel of the new cover can be drawn */
     snprintf(cover_src,    sizeof cover_src,    "A:/tmp/cover%d.bmp",    job->idx);
     snprintf(thumb_src,    sizeof thumb_src,    "A:/tmp/thumb%d.bmp",    job->idx);
     snprintf(backdrop_src, sizeof backdrop_src, "A:/tmp/backdrop%d.bmp", job->idx);
@@ -6283,6 +6284,15 @@ static void ui_fonts_init(void)
     s_font16.fallback = &p16;
     s_font14 = *theme_font_original(14);
     s_font14.fallback = &p14;
+    if (th_disco()) {                /* likewise in Disco's */
+        static lv_font_t chain[7];
+        lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
+        static const int px[7] = {28, 24, 22, 20, 18, 16, 14};
+        for (int i = 0; i < 7; i++) {
+            chain[i] = *head[i];
+            disco_font(head[i], px[i], &chain[i]);
+        }
+    }
     if (th_tide() || th_blink()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         LV_FONT_DECLARE(font_tide_27)
         LV_FONT_DECLARE(font_tide_22)
