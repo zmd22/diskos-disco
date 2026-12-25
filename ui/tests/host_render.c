@@ -2914,13 +2914,18 @@ int main(int argc, char **argv) {
         screens_init();
         if (!strcmp(argv[3], "roulette-land")) screen_show(SCR_ROULETTE);
         else {
+            sd_io_init(media_local);
+            assert(sd_io_resume());
+            mdb_load();
             roulette_spin_open();
             int ms = atoi(argv[3]+9);
             for (int t = 0; t < ms; t += 10) {
                 lv_tick_inc(10);
                 lv_timer_handler();
-                if (t%200 == 0) usleep(2000);
+                usleep(1500);
             }
+            lv_refr_now(NULL);
+            goto render;
         }
         for (int i = 0; i < 35; i++) {
             lv_tick_inc(10);
@@ -6912,92 +6917,45 @@ int main(int argc, char **argv) {
         puts("PASS: Album Wall queued work survives repeated enter/drag/leave, hidden trim and reopen");
         return 0;
     }
-    if (getenv("REVIEW_ROULETTE_MEMORY")) {
-        assert(mdb_load() == 40);
+    if (getenv("REVIEW_ROULETTE")) {                   /* any library with albums in song.db */
+        sd_io_init(media_local);
+        assert(sd_io_resume());
+        assert(mdb_load() > 0);
+        lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN), *play;
         screen_set_anim(1);
-        for (int cycle = 0; cycle < 6; cycle++) {
+#define UNTIL_WINNER do { play = NULL; for (int i = 0; i < 6000 && !(play = find_visible_text(root, th_null() ? "PLAY" : "Play")); i++) { nav_wait(10); usleep(2000); } assert(play); nav_wait(1000); } while (0)
+        for (int cycle = 0; cycle < 3; cycle++) {
             screen_show(SCR_ROULETTE);
             roulette_spin_open();
-            lv_obj_t *again = NULL;
-            for (int i = 0; i < 5000; i++) {
-                nav_wait(10);
-                if (i%10 == 0) usleep(3000);
-                again = find_visible_text(screen_get_root(SCR_ROULETTE_SPIN), "Again");
-                if (again) break;
+            assert(atomic_load(&roulette_visits) == 1);
+            UNTIL_WINNER;
+            lv_obj_t *again = find_visible_text(root, LV_SYMBOL_REFRESH);
+            assert(again);
+            lv_obj_send_event(lv_obj_get_parent(again), LV_EVENT_CLICKED, NULL);
+            nav_wait(200);
+            assert(!find_visible_text(root, LV_SYMBOL_REFRESH));
+            UNTIL_WINNER;
+            screen_back();
+            assert(screen_current() == SCR_ROULETTE);
+            for (int i = 0; i < 500 && atomic_load(&roulette_visits); i++) {
+                nav_wait(20);
+                usleep(5000);
             }
-            assert(again && album_count == 10);
-            lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN), *landing = lv_obj_get_child(root, 0), *spin = lv_obj_get_child(root, 1);
-            assert(lv_image_get_src(lv_obj_get_child(landing, 0)) == NULL);
-            for (int i = 0; i < 3; i++) {
-                const lv_image_dsc_t *image = lv_image_get_src(lv_obj_get_child(spin, i));
-                assert(image && image->header.w == 224 && image->data_size == 224*224*4);
-            }
-            lv_obj_t *exit = find_visible_text(root, "Exit");
-            assert(exit);
-            lv_obj_send_event(lv_obj_get_parent(exit), LV_EVENT_CLICKED, NULL);
-            nav_wait(30);
-            if (lv_obj_is_visible(root)) assert(album_count == 10);
-            nav_wait(1500);
-            assert(album_count == 0);
-            for (int i = 0; i < POOL; i++) assert(!albums[i].pixels);
-            for (int i = 0; i < 3; i++) assert(lv_image_get_src(lv_obj_get_child(spin, i)) == NULL);
+            assert(!atomic_load(&roulette_visits));
         }
-        for (int cycle = 0; cycle < 6; cycle++) {
+        for (int cycle = 0; cycle < 12; cycle++) {     /* leave at any moment and come straight back */
             screen_show(SCR_ROULETTE);
             roulette_spin_open();
-            nav_wait(10);
-            screen_home();
-            nav_wait(10);
-            screen_show(SCR_ROULETTE);
-            roulette_spin_open();
-            nav_wait(3000);
-            screen_home();
-            for (int i = 0; i < 1000 && album_count; i++) {
-                nav_wait(10);
-                usleep(1000);
-            }
-            nav_wait(1500);
-            assert(album_count == 0);
+            nav_wait(cycle * 700 + 10);
+            screen_back();
+            if (cycle & 1) nav_wait(400);
         }
-        puts("PASS: Roulette releases hidden wheel, 224px covers and mappings after animated exits; repeated close/reopen and cancellation recover");
-        return 0;
-    }
-    if (getenv("REVIEW_ROULETTE_ACTIONS")) {
-        assert(mdb_load() == 40);
-        screen_set_anim(0);
-        roulette_spin_open();
-        lv_obj_t *again = NULL;
-        for (int i = 0; i < 3000; i++) {
-            nav_wait(10);
-            if (i%10 == 0) usleep(2000);
-            again = find_visible_text(screen_get_root(SCR_ROULETTE_SPIN), "Again");
-            if (again) break;
+        for (int i = 0; i < 1000 && atomic_load(&roulette_visits); i++) {
+            nav_wait(20);
+            usleep(5000);
         }
-        assert(again);
-        lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN);
-        lv_obj_t *exit = find_visible_text(root, "Exit");
-        assert(exit);
-        assert(!find_visible_text(root, "Back"));
-        lv_obj_t *ab = lv_obj_get_parent(again), *eb = lv_obj_get_parent(exit);
-        assert(lv_obj_get_y(ab) == lv_obj_get_y(eb));
-        assert(lv_obj_get_style_radius(ab, 0) >= lv_obj_get_height(ab)/2);
-        assert(lv_obj_get_style_radius(eb, 0) >= lv_obj_get_height(eb)/2);
-        lv_obj_send_event(ab, LV_EVENT_CLICKED, NULL);
-        nav_wait(300);
-        assert(!find_visible_text(root, "Again"));
-        for (int i = 0; i < 1500; i++) {
-            nav_wait(10);
-            if (i%10 == 0) usleep(1000);
-            again = find_visible_text(root, "Again");
-            if (again) break;
-        }
-        assert(again);
-        exit = find_visible_text(root, "Exit");
-        assert(exit);
-        lv_obj_send_event(lv_obj_get_parent(exit), LV_EVENT_CLICKED, NULL);
-        nav_wait(100);
-        assert(screen_current() == SCR_HOME);
-        puts("PASS: Roulette themed pill row, Again rerolls prepared pool, Exit leaves app, no Back button");
+        assert(!atomic_load(&roulette_visits));
+        puts("PASS: Roulette spins, spins again, and frees everything however it is left");
         return 0;
     }
     if (getenv("REVIEW_LETTER_WHEEL")) {
