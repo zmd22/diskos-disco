@@ -13,6 +13,9 @@ Tide is new in Disco 5.0. Pick it in **Settings › Display › Theme**.
 - **Or one mix that stays**, whatever the cover is: Peach & Blue, Sky & Red, Orange & Plum, Yellow & Black, Lime & Violet, Mint & Magenta,
   Pink & Forest, Turquoise & Brown, Lilac & Petrol, Coral & Midnight, White & Black or Black & White. The first colour is above the water, the
   second is the water, which menus and lists are in too. Pick one in **Tide settings › Colours**.
+
+  ![Lime & Violet](../site/screens/tide52-lime.webp)
+
 - **One line of water** crosses each screen. What is above it shows the two colours the other way round, so text stays readable
   while the line passes through it.
 - **Round, bold type** in Gabarito. Titles on Now Playing are as large as they fit, over up to three lines.

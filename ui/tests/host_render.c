@@ -2864,9 +2864,19 @@ int main(int argc, char **argv) {
     if (!strncmp(argv[3], "ssphere-", 8)) {            /* SongSphere built in: ssphere-0 as opened, -1 the pile, -3 the play page; ssphere-tag = one album's card */
         screen_set_anim(0);
         screens_init();
+        int site = getenv("SITE_CAPTURE") != NULL;         /* a picture for the website waits for its covers */
+        if (site) {
+            sd_io_init(media_local);
+            assert(sd_io_resume());
+            mdb_load();
+        }
         if (!strcmp(argv[3], "ssphere-tag")) sphere_ui_tag(1, getenv("SS_KEY") ? getenv("SS_KEY") : "Atlas", getenv("SS_KEY") ? getenv("SS_KEY") : "Atlas");
         else sphere_ui_test(atoi(argv[3]+8), getenv("SS_X") ? (float)atof(getenv("SS_X")) : 0.4f, getenv("SS_Y") ? (float)atof(getenv("SS_Y")) : 0.5f);
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < (site ? 300 : 30); i++) {
+            if (site) {
+                usleep(5000);
+                zthumb_tick();
+            }
             lv_tick_inc(10);
             lv_timer_handler();
         }

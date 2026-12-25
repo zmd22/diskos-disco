@@ -60,6 +60,8 @@ names; before, only **Fast LL** did. The default is **Slow LL**.
 
 ## Charging
 
+![The Charging Limit slider](site/screens/disco52-charging.webp)
+
 **Battery & power › Charging:**
 
 - **Charging Limit:** 50 to 100 %, in steps of 5. Charging stops there. The Battery screen counts towards your limit.
