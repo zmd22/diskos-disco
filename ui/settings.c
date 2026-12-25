@@ -651,6 +651,7 @@ static const char *OPT_DCTRL[] = { "Buttons", "Auto-hide", "Gestures" };
 static void apply_disco_controls(int v) {
     (void)v;
     dhome_controls_apply();
+    if (th_dunkel()) dhome_title_apply();                               /* Dunkel: Gestures has its own layout */
 }
 static const char *OPT_B2CTRL[] = { "Buttons", "Gestures" };
 static const char *OPT_B2LAYOUT[] = { "Art left", "Art on top" };
@@ -1357,7 +1358,7 @@ static const setting_t TABLE[] = {
     { "Version",     ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@about", NULL, 0,
       "The Disco version and its build.", NULL },
     { "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
-      ON_DISCFW ? "Model, Disco build, MAC addresses, storage and battery." : "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
+      ON_DISCFW ? "Model, firmware, Disco build, MAC addresses, storage and battery." : "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
     { "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
       "Battery/board temperature from the fuel gauge (this SoC exposes no core sensor).", NULL },
     { "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,

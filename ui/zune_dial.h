@@ -39,8 +39,6 @@ void zune_status_entering(int scr);   /* before a screen is shown: its clock and
 /* a yes / no question on the whole glass (Figma 07): cancel | <yes>, the yes half in the accent; on_yes runs after it closes */
 void zune_confirm(const char *title, const char *body, const char *no, const char *yes, void (*on_yes)(void));
 int  zune_confirm_open(void);
-void zune_radio_skin(lv_obj_t *root, const char *title, const char *onlabel, const char *scanlabel, lv_obj_t *ring, lv_obj_t *glyph,
-                     lv_obj_t *name, lv_obj_t *sub, lv_obj_t *sw, lv_obj_t *rb, lv_obj_t *list);
 void zune_radio_row(lv_obj_t *r, lv_obj_t *name, const char *line, int on);
 lv_obj_t *zune_info_page(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);
 void zune_retype(lv_obj_t *root);

@@ -26,7 +26,10 @@ enum {
     FBPAN_POP_LEFT,    /* ... and the old one leaves to the left */
     FBPAN_DISC_UP,     /* Squash's launcher: a disc as wide as two screens rises until its top is at `edge`; the rest ends at `dim` */
     FBPAN_DISC_DOWN,   /* ... and sinks again */
-    FBPAN_SHEET_UP     /* a sheet rises from the bottom to `edge`; what is above it ends at brightness `dim` (of 256) */
+    FBPAN_SHEET_UP,    /* a sheet rises from the bottom to `edge`; what is above it ends at brightness `dim` (of 256) */
+    FBPAN_SHADE_DOWN,  /* a sheet comes down from the top to `edge`; what is below it ends at brightness `dim` */
+    FBPAN_SHADE_UP,    /* ... and leaves again */
+    FBPAN_SHADE_ON     /* ... or goes on down off the screen, the new screen following it from above */
 };
 void fbpan_glide_enable(int on);                           /* allocates / frees the two frames (1 MB) */
 /* Call it just before changing the screen. 1: the change will be animated here, so show the end state at once.

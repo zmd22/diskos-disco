@@ -7,6 +7,10 @@ Disco, Null, Squash and Zune. Set it up in **Settings › Display › Lyrics & I
   own.
 - **Swipe in from the left edge** to leave.
 
+The text uses your theme's font. **Settings › Display › Font Size** also sets the size of the lyrics, the time and the
+format here. When you pause, the record slows down and stops; it spins up again when you play. With animations off,
+it stops and starts at once, and the controls appear without a fade.
+
 ## Styles
 
 **Vinyl**, **CD** or **Cover** (the plain artwork). All three spin, and all can show lyrics.

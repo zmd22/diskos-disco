@@ -53,6 +53,7 @@ const char *onboarding_gesture_text(int id) {
         if (id == HINT_NAV) return "Scroll the list; tap to open. Swipe down from the top of the sheet to close.";
         if (id == HINT_VOLUME) return "Drag the slider for volume. Tap beside it to close.";
         if (id == HINT_SHORTCUTS) return "Swipe in from the right edge for Next up.";
+        if (id == HINT_MUSIC_GESTURES && simple_cfg_get_int("disco_controls", 0) == 2) return "Swipe the title right for next, left for previous. Double-tap it to play or pause.";
         if (id == HINT_MUSIC_GESTURES) return "Swipe the cover for next / previous. Double-tap it to play or pause.";
         if (id == HINT_MUSIC) return simple_cfg_get_int("disco_title_hold", 0) == 0 ? "Tap the title for track options. Hold it for full screen."
                                                                                        : "Tap the title for track options, shuffle and repeat.";

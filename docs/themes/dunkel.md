@@ -34,6 +34,11 @@ The progress shows as a **Linear** bar under the title or an **Arc** around the 
 (**Settings › Display › Dunkel settings › Music screen › Progress shape**). With the Arc, the times sit at its two ends and the buttons
 move up into the space between.
 
+**Gestures instead of buttons:** set **Settings › Display › Dunkel settings › Music screen › Controls** to **Gestures**. The buttons
+go and the text takes their room: titles get two lines, artist and album are larger. Swipe the text right for next or left for
+previous, double-tap it to play or pause. A tap still opens the song menu and a hold does what you chose under Title hold. The icon on
+the cover confirms each gesture, and a small sign between the times shows whether the music plays.
+
 ![Dunkel with the Arc and the clock](../site/screens/dunkel5-clock.webp)
 
 ## Menus slide up from the bottom

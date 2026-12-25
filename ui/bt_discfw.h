@@ -206,10 +206,13 @@ static void dfw_draw_list(const discfw_bt_t *b) {
         snprintf(r->name, sizeof r->name, "%s", d->name[0] ? d->name : d->mac);
         snprintf(r->codec, sizeof r->codec, "%s", bt_codec_display(d->codec));
         r->connected = d->connected;
+        r->saved = d->paired;
+        r->battery = d->battery > 0 ? d->battery / 10 * 10 : 0;   /* tens: no redraw for every percent */
         for (const char *p = r->mac; *p; p++) sum = sum * 33 + (unsigned char)*p;
         for (const char *p = r->name; *p; p++) sum = sum * 33 + (unsigned char)*p;
         for (const char *p = r->codec; *p; p++) sum = sum * 33 + (unsigned char)*p;
         sum = sum * 33 + (unsigned)d->connected;
+        sum = sum * 33 + (unsigned)(r->battery * 2 + r->saved);
     }
     g_scan_n = n;
     pthread_mutex_unlock(&g_scan_mu);
@@ -231,12 +234,12 @@ static void dfw_draw(const discfw_bt_t *b) {
         if (g_sw && st != BT_OFF) lv_obj_add_state(g_sw, LV_STATE_CHECKED);
         else if (g_sw) lv_obj_clear_state(g_sw, LV_STATE_CHECKED);
         if (st == BT_ON) {
-            hdr_set(BT_ON, "Bluetooth is on", "");
+            hdr_set(BT_ON, "");
             if (b->mac[0]) D.drawn = 0;                    /* no search while they play: it would interrupt the sound */
             else start_scan();
         } else {
             list_msg(st == BT_OFF ? "Switch it on to find devices" : "Please wait...");
-            hdr_set(st, st == BT_OFF ? "Bluetooth is off" : "Turning on...", st == BT_OFF && D.failed ? "Couldn't turn it on" : "");
+            hdr_set(st, st == BT_OFF && D.failed ? "Couldn't turn it on" : "");
         }
     }
     if (st == BT_ON && b->lists && !D.connecting) dfw_draw_list(b);
@@ -293,7 +296,7 @@ static void dfw_info(void) {                               /* the rows of the de
     discfw_bt_t b;
     discfw_bt_get(&b);
     const discfw_btdev_t *d = dfw_dev(&b, g_sel_mac);
-    if (d) info_row("Name", d->name);
+    info_title(d ? d->name : "");
     info_row("Address", g_sel_mac);
     if (!d) return;
     info_row("Connected", d->connected ? "Yes" : "No");

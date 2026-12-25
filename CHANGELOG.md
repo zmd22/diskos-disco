@@ -2,6 +2,34 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Unreleased
+
+- **Device Info** (**Settings › System › About**) shows the model, the discfw version and the FiiO version underneath, instead of "--".
+
+## 5.0.6
+
+**A clearer Immersive, new Wi-Fi, Bluetooth and Shade screens, gestures in Dunkel.** [Release notes](docs/releases/v5.0.6.md)
+
+- **Immersive** is easier to read, in every theme. Time, format and artist are larger and follow **Font Size**, long titles get two lines, and
+  lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
+- **Immersive lyrics** stay inside the round screen, the upcoming words are easier to see, and the shade behind them no longer jumps with every line.
+- **Immersive** controls fade in and out, and the record slows down when you pause and spins up again when you play.
+- **Dunkel: gesture control.** With **Music screen › Controls** set to **Gestures**, title and artist are the gesture field. They take the room
+  of the buttons, with larger text and two lines for the title. Swipe for next or previous, double-tap to play or pause; an icon on the cover
+  confirms it and the text slides with your finger.
+- **Wi-Fi** and **Bluetooth** have one new look in every theme, in your accent colour: the top of the screen is the switch, rows run from edge to
+  edge with larger names, and the bottom scans again. Bluetooth shows the codec and the battery of your headphones, and which devices are saved.
+  The details of a network or device look the same way.
+- **Shade** (Quick Settings style) is new: three quarters of the screen, larger cover, title and buttons, and a moving tab that shows you can pull
+  further for Quick Settings. It opens while you swipe and moves smoothly. A tap on the cover or title opens the album.
+- **Accented letters:** Œ and œ are right in Tide, which showed a C with a dot instead, and the Shade shows accents in every theme.
+- **Album Roulette** is new inside, and the wheel is now made of your own album covers. The ball runs against the wheel, slows down and drops into
+  a pocket, that cover lights up, turns to the top and becomes your album. **Play** or a tap on the cover starts it from the first song, the arrows
+  or a hold on the cover spin again, and swiping back leaves. It uses the fonts and colours of every theme and much less memory.
+- Albums without an album artist show their artist in Album Roulette instead of "Unknown artist".
+- **DAC Filter** (**Settings › Audio**): every option now sets the filter it names. Until now only **Fast LL** did, also with the default, **Slow LL**,
+  so the sound can change a little after this update.
+
 ## 5.0.5
 
 **Deleted songs leave the library.** [Release notes](docs/releases/v5.0.5.md)
