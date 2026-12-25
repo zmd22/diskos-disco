@@ -19,7 +19,7 @@ find fast.
 
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
   Dunkel and Null are always dark. Tide has its own two colours, Blink its own skin.
-- **Text & layout:** text size, screen transitions, list motion and screen rotation.
+- **Text & layout:** text size (in Dunkel, Tide, Blink and Disco it also sets how close the settings rows are), screen transitions, list motion and screen rotation.
 - **Lyrics & Immersive:** **Progressive lyrics** (lines glide, words light up), **Estimate word timing** (word highlights for lyrics that only
   have line timings), and Immersive's style (Vinyl, CD or Cover), lyrics and circular control (Duration or Volume). See
   [Immersive](IMMERSIVE_CONTROLS.md).
@@ -58,6 +58,17 @@ bottom turns the equalizer on or off.
 **Audio › DAC Filter** chooses the digital filter of the Disc's sound chip. The differences are small; you may not hear any. Since 5.1.0 every option sets the filter it
 names; before, only **Fast LL** did. The default is **Slow LL**.
 
+## Charging
+
+**Battery & power › Charging:**
+
+- **Charging Limit:** 50 to 100 %, in steps of 5. Charging stops there. The Battery screen counts towards your limit.
+- **Skip Limit Once:** charges to 100 % this time. The limit is back as soon as you unplug.
+- **Charging Speed:** Normal is 1.3 A, Gentle is 0.6 A: slower, with less heat.
+- **Heat Limit:** pauses charging while the battery is warmer than 40, 45 or 50 °C. It can be off.
+
+When the battery runs empty, a 30 second countdown shows before the Disc switches off. Plug it in and it goes on.
+
 ## What each theme adds
 
 | Theme | Its own options |
@@ -86,4 +97,4 @@ names; before, only **Fast LL** did. The default is **Slow LL**.
 - **Connectivity › MPD Remote Control** (off by default): lets MPD apps on your network control the player, without a password.
 - **System › Update Disco:** see [Update](INSTALL.md#update).
 - **System › Date & Time:** date, time and the 24-hour clock.
-- **System › About:** version and build ID.
+- **System › About:** version and build ID. **Device Info** there shows the model, the discfw version and the FiiO version underneath.

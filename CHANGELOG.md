@@ -2,7 +2,10 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased
+## 5.2.0
+
+**One new Braun, your own colours and gestures in Tide, finer control over charging, a livelier Disco theme, tagging by mood with one push, tighter menus.**
+[Release notes](docs/releases/v5.2.0.md)
 
 - **Tighter menus in Dunkel, Tide, Blink and Disco.** The settings rows sit closer together, so more fit on the screen, and they follow
   **Text size**: Small shows about six instead of four. Disco's menu text is a size larger, and a long name no longer runs under its arrow.
