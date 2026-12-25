@@ -41,6 +41,7 @@ bundles. See `../NOTICE.md` for the component->license mapping and the static-li
 | Gabarito (converted as `font_tide`, Tide theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Gabarito.txt`](OFL-1.1-Gabarito.txt) |
 | Baloo 2 (converted as `font_blink`, Blink theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Baloo2.txt`](OFL-1.1-Baloo2.txt) |
 | Monoton by Vernon Adams (converted as `diskos_splash_disco_72`, the boot splash's "Disco!", in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Monoton.txt`](OFL-1.1-Monoton.txt) |
+| Instrument Sans (website text, `docs/site/instrument-sans.woff2`; not on the Disc) | OFL-1.1 | [`OFL-1.1-InstrumentSans.txt`](OFL-1.1-InstrumentSans.txt) |
 | DSEG7 Classic (converted as `diskos_hifi_seg`, hi-fi theme clock and time counters, in `mq_ui`) | OFL-1.1 (Reserved Font Name "DSEG") | [`OFL-1.1-DSEG.txt`](OFL-1.1-DSEG.txt) |
 | JetBrains Mono (converted as `diskos_term`, terminal theme text and clock, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-JetBrainsMono.txt`](OFL-1.1-JetBrainsMono.txt) |
 | Space Grotesk (converted as `diskos_bauh`, bauhaus theme text, titles and clock, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-SpaceGrotesk.txt`](OFL-1.1-SpaceGrotesk.txt) |
