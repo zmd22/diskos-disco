@@ -42,11 +42,12 @@ a little; when it's paused, the water is still.
 |---|---|
 | Next song | **Swipe the text to the right.** |
 | Previous song | **Swipe it to the left.** |
-| Play or pause | **Double-tap the text.** A small sign below shows whether it plays. |
+| Play or pause | **Double-tap the text.** The waves show whether it plays. |
 | Open the track menu | Tap the text. It opens after a moment, in case a second tap follows. |
 | Do what **Title hold** is set to | Hold the text. |
 
-The text goes with your finger, and the cover shows what the gesture did.
+The text goes with your finger, and a large sign swims through the water at the bottom in the direction you swiped, with small bubbles
+behind it. Play and pause rise from the bottom. Gestures on the cover show the same.
 
 ## Other screens
 

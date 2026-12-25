@@ -34,9 +34,9 @@ LV_FONT_DECLARE(font_tide_40)
 LV_FONT_DECLARE(font_tide_52)
 LV_FONT_DECLARE(font_tide_112)
 LV_FONT_DECLARE(font_tide_170)
-LV_FONT_DECLARE(font_dunkel_icons_22)
 LV_FONT_DECLARE(font_dunkel_icons_26)
 LV_FONT_DECLARE(font_dunkel_icons_52)
+LV_FONT_DECLARE(font_tide_icons_66)
 extern const lv_font_t font_weather16;
 
 /* ---- the water ---------------------------------------------------------------------------------------------------- */
@@ -243,7 +243,7 @@ static void water_move(lv_obj_t *o, water_t *w, int level, int amp, int phase) {
 #define ART_TOP 49                                  /* as high as the cover floats: clear of the clock and the round edge */
 #define AMP (6 * 256)
 #define WAVE_MS 66                                  /* 15 frames a second, and only while something moves */
-static lv_obj_t *h_root, *h_title, *h_artist, *h_clock, *h_water, *h_art, *h_img, *h_note, *h_time, *h_btn[3], *h_lbl[3], *h_idle, *h_fx, *h_hit, *h_field, *h_state;
+static lv_obj_t *h_root, *h_title, *h_artist, *h_clock, *h_water, *h_art, *h_img, *h_note, *h_time, *h_btn[3], *h_lbl[3], *h_idle, *h_fx, *h_sign, *h_bub[5], *h_hit, *h_field;
 static water_t h_w = { SEA_LOW * 256, 0, 0, NULL };
 static lv_timer_t *h_wave, *h_tick;
 static int h_target = SEA_LOW * 256, h_have, h_isidle, h_playing, h_drag, h_batt = 100, h_chg;
@@ -441,7 +441,6 @@ static void home_parts(void) {
     for (int k = 0; k < 3; k++) ot_show(h_btn[k], !h_isidle && !gestures());
     ot_show(h_field, field);
     ot_show(h_hit, !field);
-    ot_show(h_state, field);
     ot_show(h_art, !h_isidle);
     ot_show(h_time, !h_isidle && simple_cfg_get_int("disco_times", 1));
     ot_show(h_clock, simple_cfg_get_int("disco_clock", 1));
@@ -467,7 +466,6 @@ static void tide_home_track(const char *title, const char *artist, int have, int
     if (h_playing != playing) {
         h_playing = playing;
         lv_label_set_text(h_lbl[1], playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-        lv_label_set_text(h_state, playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);   /* a sign, not a button: what it does now */
     }
     int another = strcmp(h_ttl, title) != 0;
     if (another || strcmp(h_who, artist) || parts) {
@@ -498,31 +496,67 @@ static void tide_home_art(void) {
     lv_image_set_src(h_img, NULL);                  /* same buffer, new pixels */
     lv_image_set_src(h_img, &h_dsc);
 }
-static void fx_opa(void *o, int32_t v) {
-    lv_obj_set_style_opa(o, (lv_opa_t)v, 0);
+/* what a gesture did, in the free water at the foot: the sign swims through the way it was swiped, small bubbles behind it.
+ * Play and pause rise from the bottom and sink again. Buttons, where there are any, stay out of sight for as long. */
+#define FX_W 260
+#define FX_Y 276
+#define FX_H (W - FX_Y)
+#define FX_MID (316 - FX_Y)                         /* the sign's middle */
+#define FX_IN 260                                   /* ms: in, there, out */
+#define FX_STAY 420
+#define FX_OUT 300
+static const struct { int8_t x, y, d; } SWIM[5] = {{50, 8, 14}, {68, -8, 10}, {82, 6, 7}, {94, -3, 5}, {0, 0, 0}},
+    RISE[5] = {{-48, 14, 12}, {-60, -4, 8}, {50, 8, 10}, {60, -12, 7}, {44, -25, 5}};
+static int h_way;                                   /* 1 to the right, -1 to the left, 0 up */
+static void fx_end(void) {
+    ot_show(h_fx, 0);
+    for (int k = 0; k < 3; k++) lv_obj_set_style_opa(h_btn[k], 255, 0);
 }
-static void fx(const char *g) {                     /* what a gesture on the cover did, on the cover */
-    lv_label_set_text(h_fx, g);
-    uint32_t air = theme_rgb(THEME_CLR_TEXT_PRIMARY);
-    lv_obj_set_style_text_color(h_fx, (air & 0xC0C0C0) ? TC(TEXT_PRIMARY) : TC(FIXED_MEDIA_WHITE), 0);   /* black would drown in a dark cover */
-    lv_obj_center(h_fx);
+static void fx_at(void *o, int32_t ms) {
+    int in = FX_IN - ms, out = ms - FX_IN - FX_STAY, x = 0, y = 0;
+    if (h_way) {                                    /* fast in, a slow drift, faster out: the bubbles have to leave too */
+        x = in > 0 ? -6 - 210 * in / FX_IN * in / FX_IN : out > 0 ? 6 + 240 * out / FX_OUT * out / FX_OUT : -6 + 12 * (int)(ms - FX_IN) / FX_STAY;
+    } else y = in > 0 ? FX_H * in / FX_IN * in / FX_IN : out > 0 ? FX_H * out / FX_OUT * out / FX_OUT : 0;
+    lv_obj_set_pos(o, 180 - FX_W / 2 + x * h_way, FX_Y + y);
+    for (int i = 0; i < 5; i++) if (h_way ? SWIM[i].d : RISE[i].d) {   /* each bobs in its own time */
+        int by = h_way ? SWIM[i].y : RISE[i].y, d = h_way ? SWIM[i].d : RISE[i].d;
+        lv_obj_set_y(h_bub[i], FX_MID + by - d / 2 + 3 * lv_trigo_sin((int16_t)((ms / 2 + i * 80) % 360)) / 32767);
+    }
+}
+static void fx_done(lv_anim_t *a) {
+    (void)a;
+    fx_end();
+}
+static void fx(const char *g, int way) {
+    lv_label_set_text(h_sign, g);
+    lv_obj_align(h_sign, LV_ALIGN_TOP_MID, 0, FX_MID - lv_font_get_line_height(&font_tide_icons_66) / 2);
+    h_way = way;
+    for (int i = 0; i < 5; i++) {
+        int d = way ? SWIM[i].d : RISE[i].d, x = way ? -way * SWIM[i].x : RISE[i].x;
+        ot_show(h_bub[i], d);
+        lv_obj_set_size(h_bub[i], d, d);
+        lv_obj_set_x(h_bub[i], FX_W / 2 + x - d / 2);
+    }
+    for (int k = 0; k < 3; k++) lv_obj_set_style_opa(h_btn[k], 0, 0);
+    int moves = screen_get_anim(), end = FX_IN + FX_STAY + (moves ? FX_OUT : 0), from = moves ? 0 : FX_IN + FX_STAY / 2;
+    fx_at(h_fx, from);
+    ot_show(h_fx, 1);
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, h_fx);
-    lv_anim_set_exec_cb(&a, fx_opa);
-    lv_anim_set_values(&a, 255, 0);
-    lv_anim_set_delay(&a, 450);
-    lv_anim_set_duration(&a, 300);
-    fx_opa(h_fx, 255);
+    lv_anim_set_exec_cb(&a, fx_at);
+    lv_anim_set_values(&a, from, moves ? end : from);
+    lv_anim_set_duration(&a, (uint32_t)(moves ? end : 700));
+    lv_anim_set_completed_cb(&a, fx_done);
     lv_anim_start(&a);
 }
 static void skip(int dir) {
     ui_transport_command(dir > 0 ? "0201000C0001" : "0201000C0002");
-    fx(dir > 0 ? LV_SYMBOL_NEXT : LV_SYMBOL_PREV);
+    fx(dir > 0 ? LV_SYMBOL_NEXT : LV_SYMBOL_PREV, dir);
     if (gestures()) text_out(dir);
 }
 static void play_pause(void) {
-    fx(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    fx(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY, 0);
     ui_transport_command("0201000C0000");
 }
 /* the cover: drag it up or down to seek, swipe it for the next or previous song, tap twice to play or pause */
@@ -694,8 +728,6 @@ static void tide_home_create(lv_obj_t *root) {
         lv_obj_center(h_lbl[k]);
         ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
     }
-    h_state = ot_text(h_root, LV_SYMBOL_PAUSE, &font_dunkel_icons_22);
-    lv_obj_align(h_state, LV_ALIGN_TOP_MID, 0, 312 - lv_font_get_line_height(&font_dunkel_icons_22) / 2);
     h_water = water_new(h_root, &h_w);
     h_time = ot_text(h_root, "0:00", &font_tide_20);
     lv_obj_set_width(h_time, 80);
@@ -721,9 +753,16 @@ static void tide_home_create(lv_obj_t *root) {
     h_dsc.data_size = ART * ART * 4;
     h_px = lv_malloc(ART * ART * 4);
     h_dsc.data = h_px;
-    h_fx = ot_text(h_art, LV_SYMBOL_NEXT, &font_dunkel_icons_52);
-    lv_obj_set_style_text_color(h_fx, TC(FIXED_MEDIA_WHITE), 0);
-    lv_obj_set_style_opa(h_fx, 0, 0);
+    h_fx = ot_plain(h_root, 0, FX_Y, FX_W, FX_H);
+    lv_obj_add_flag(h_fx, LV_OBJ_FLAG_HIDDEN);
+    h_sign = ot_text(h_fx, LV_SYMBOL_NEXT, &font_tide_icons_66);
+    for (int i = 0; i < 5; i++) {
+        h_bub[i] = ot_plain(h_fx, 0, 0, 10, 10);
+        lv_obj_set_style_radius(h_bub[i], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(h_bub[i], TC(TEXT_PRIMARY), 0);
+        lv_obj_set_style_bg_opa(h_bub[i], LV_OPA_COVER, 0);
+        kit_bare(h_bub[i]);
+    }
     snprintf(h_ttl, sizeof h_ttl, "%s", "Not Playing");
     title_fit();
     clock_paint();
