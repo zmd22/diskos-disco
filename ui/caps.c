@@ -4,11 +4,20 @@
 #include "curvelist.h"
 #include "disco.h"
 #include "disco_home.h"
+#include "braun.h"
 #include "main.h"
 #include "screens.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include <string.h>
+
+/* Braun: caps in the body colour, rows and the switched-off page on its white panel; on, the cap turns dark like its keys */
+static lv_color_t cap_col(void) {
+    return th_braun() ? TC(CANVAS) : TC(SURFACE_RAISED);
+}
+static lv_color_t row_col(void) {
+    return th_braun() ? TC(SURFACE_STRONG) : TC(SURFACE);
+}
 
 #define TOP_H    77
 #define LIST_Y   80
@@ -127,12 +136,17 @@ static void padlock(lv_obj_t *p, int right, int y, lv_color_t c) {   /* the font
 }
 lv_obj_t *caps_row(caps_t *c, const char *glyph, const char *name, const char *sub, int on, int bars, int lock, const char *note) {
     lv_color_t acc = ui_current_accent(), tx = TC(TEXT_PRIMARY), mu = TC(TEXT_SECONDARY);
-    lv_color_t bg = on ? theme_color_mix(acc, TC(SURFACE_RAISED), 46) : TC(SURFACE);
+    lv_color_t bg = on ? theme_color_mix(acc, cap_col(), 46) : row_col();
     int h = sub ? ROW_H2 : ROW_H, up = sub ? -13 : 0, x = glyph ? 34 : 0, need = x;
     lv_obj_set_flex_align(c->list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_t *r = band(c->list, 0, 0, 360, h, bg);
     lv_obj_set_style_bg_color(r, theme_color_mix(tx, bg, 40), LV_STATE_PRESSED);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1 | LV_OBJ_FLAG_CLICKABLE);
+    if (th_braun()) {                                      /* its lists have a hairline between the rows */
+        lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(r, 1, 0);
+        lv_obj_set_style_border_color(r, TC(BORDER), 0);
+    }
     lv_obj_t *in = plain(r, 0, 0, 360, h);
     const lv_font_t *f = name_font(0);
     lv_obj_t *n = text(in, f, tx, name);
@@ -212,11 +226,11 @@ void caps_busy(caps_t *c, int on) {
 }
 void caps_colours(caps_t *c) {
     if (!c->root) return;
-    lv_color_t acc = ui_current_accent(), bg = c->state == CAPS_ON ? acc : TC(SURFACE_RAISED);
-    lv_color_t ink = c->state == CAPS_ON ? theme_on_color(acc) : TC(TEXT_PRIMARY);
+    lv_color_t acc = ui_current_accent(), bg = c->state == CAPS_ON ? (th_braun() ? TC(CONTROL_FILL) : acc) : cap_col();
+    lv_color_t ink = c->state == CAPS_ON ? (th_braun() ? TC(CANVAS) : theme_on_color(acc)) : TC(TEXT_PRIMARY);
     lv_obj_set_style_bg_color(c->top, bg, 0);
     lv_obj_set_style_bg_color(c->top, theme_color_mix(ink, bg, 50), LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(c->icon, c->state == CAPS_ON ? ink : TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_color(c->icon, c->state == CAPS_ON ? (th_braun() ? acc : ink) : TC(TEXT_SECONDARY), 0);
     lv_obj_set_style_text_color(c->title, ink, 0);
     lv_obj_set_style_bg_color(c->line, acc, 0);
     lv_obj_set_style_bg_color(c->off_disc, acc, 0);
@@ -235,9 +249,9 @@ void caps_state(caps_t *c, int state, const char *title, const char *note) {
 void caps_foot(caps_t *c, int half, const char *glyph, const char *label, lv_color_t ink, lv_event_cb_t cb, const char *action) {
     int i = half > 0, x = i ? 182 : 0, w = half < 0 ? 360 : 178;
     /* a hair off the surface colour: Disco turns cards of exactly that colour into rounded glass, and this is a band */
-    lv_color_t bg = theme_color_mix(TC(TEXT_PRIMARY), TC(SURFACE_RAISED), 4);
+    lv_color_t bg = theme_color_mix(TC(TEXT_PRIMARY), cap_col(), 4);
     lv_obj_t *f = band(c->root, x, FOOT_Y, w, 360 - FOOT_Y, bg);
-    lv_obj_set_style_bg_color(f, theme_color_mix(TC(TEXT_PRIMARY), TC(SURFACE_RAISED), 50), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(f, theme_color_mix(TC(TEXT_PRIMARY), cap_col(), 50), LV_STATE_PRESSED);
     tappable(f, cb, NULL, action);
     if (half < 0) lv_obj_align(text(f, theme_font_default(THEME_FONT_UI_20), ink, glyph), LV_ALIGN_TOP_MID, 0, 8);
     lv_obj_t *l = text(f, small_font(), half < 0 ? TC(TEXT_PRIMARY) : ink, label);
@@ -253,9 +267,9 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *p = c->root = band(root, 0, 0, 360, 360, TC(CANVAS));   /* over a theme's backdrop: names read better */
+    lv_obj_t *p = c->root = band(root, 0, 0, 360, 360, th_braun() ? row_col() : TC(CANVAS));   /* over a theme's backdrop: names read better */
     kit_bare(p);                                           /* hand-coloured: the theme's styling pass leaves it alone */
-    c->top = band(p, 0, 0, 360, TOP_H, TC(SURFACE_RAISED));
+    c->top = band(p, 0, 0, 360, TOP_H, cap_col());
     tappable(c->top, cb, NULL, action);
     c->icon = text(c->top, theme_font_default(THEME_FONT_UI_28), TC(TEXT_PRIMARY), glyph);
     lv_obj_align(c->icon, LV_ALIGN_TOP_MID, 0, 9);
@@ -268,14 +282,14 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_add_flag(c->list, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_set_scroll_dir(c->list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(c->list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_style_pad_row(c->list, 3, 0);
+    lv_obj_set_style_pad_row(c->list, th_braun() ? 0 : 3, 0);
     lv_obj_set_flex_flow(c->list, LV_FLEX_FLOW_COLUMN);
     lv_obj_add_event_cb(c->list, scrolled, LV_EVENT_SCROLL, c);
 
     c->line = band(p, 0, FOOT_Y - 4, 90, 4, TC(ACCENT_PRIMARY));
     lv_obj_add_flag(c->line, LV_OBJ_FLAG_HIDDEN);
 
-    c->off = band(p, 0, LIST_Y, 360, 360 - LIST_Y, TC(SURFACE));   /* switched off: one large button */
+    c->off = band(p, 0, LIST_Y, 360, 360 - LIST_Y, row_col());   /* switched off: one large button */
     lv_obj_add_flag(c->off, LV_OBJ_FLAG_HIDDEN);
     if (power) tappable(c->off, cb, NULL, "caps.turn_on");
     c->off_disc = band(c->off, 122, 32, 116, 116, TC(ACCENT_PRIMARY));

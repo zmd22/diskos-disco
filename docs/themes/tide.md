@@ -10,10 +10,16 @@ Tide is new in Disco 5.0. Pick it in **Settings › Display › Theme**.
 
 - **Two colours, chosen by the cover.** There are fourteen pairs, and the main colour of the cover picks one. A grey cover gets a
   quiet grey pair. Text and water are never closer than 5.6:1 in contrast.
+- **Or one mix that stays**, whatever the cover is: Peach & Blue, Sky & Red, Orange & Plum, Yellow & Black, Lime & Violet, Mint & Magenta,
+  Pink & Forest, Turquoise & Brown, Lilac & Petrol, Coral & Midnight, White & Black or Black & White. The first colour is above the water, the
+  second is the water, which menus and lists are in too. Pick one in **Tide settings › Colours**.
+
+  ![Lime & Violet](../site/screens/tide52-lime.webp)
+
 - **One line of water** crosses each screen. What is above it shows the two colours the other way round, so text stays readable
   while the line passes through it.
 - **Round, bold type** in Gabarito. Titles on Now Playing are as large as they fit, over up to three lines.
-- No light or dark, no accent colour to choose, no progress bar and no blurred background.
+- No light or dark, no single accent colour, no progress bar and no blurred background.
 
 ## Now Playing
 
@@ -31,6 +37,21 @@ a little; when it's paused, the water is still.
 | Quick Settings | **Pull down** from the top. |
 | Weather | Tap the **clock**. |
 
+### With gestures
+
+**Tide settings › Controls › Gestures** hides the buttons. Title and artist stand a little lower and are the gesture field; the cover works as before.
+
+| To… | Do this |
+|---|---|
+| Next song | **Swipe the text to the right.** |
+| Previous song | **Swipe it to the left.** |
+| Play or pause | **Double-tap the text.** The waves show whether it plays. |
+| Open the track menu | Tap the text. It opens after a moment, in case a second tap follows. |
+| Do what **Title hold** is set to | Hold the text. |
+
+The text goes with your finger, and a large sign swims through the water at the bottom in the direction you swiped, with small bubbles
+behind it. Play and pause rise from the bottom. Gestures on the cover show the same.
+
 ## Other screens
 
 - **Lists:** the water sinks as you scroll, so its height shows how far down you are. Albums have their covers.
@@ -41,8 +62,8 @@ a little; when it's paused, the water is still.
 
 ## Its own settings
 
-**Settings › Display › Tide settings** has **Playback buttons** (off: only gestures) and **Waves** (off: the water
-stays flat, which saves a little battery). Options for bars, arcs, backgrounds and accents are hidden, because Tide has none of them.
+**Settings › Display › Tide settings** has **Colours** (from the cover, or a fixed mix), **Controls** (Buttons or Gestures) and **Waves**
+(off: the water stays flat, which saves a little battery). Options for bars, arcs, backgrounds and accents are hidden, because Tide has none of them.
 
 In the settings files Tide is preset 17 and its keys start with `tide_`. The code is in `ui/tide.c`; the colour pairs are
-`TIDE_PAIRS` in `ui/theme.c`.
+`TIDE_PAIRS` in `ui/theme.c`. The fixed mixes are `TIDE_MIXES` in `ui/theme.h`, one line each with name and both colours.

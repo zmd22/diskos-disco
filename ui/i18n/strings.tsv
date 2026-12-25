@@ -74,6 +74,11 @@ Language	语言	語言	言語	언어	Idioma	Idioma	Lingua	Sprache	Langue	Язы�
 When Sleep Ends	睡眠结束时	睡眠結束時	スリープ終了時	수면 종료 시	Al terminar	No fim do temporizador	Al termine	Nach Ablauf	À la fin	По окончании
 Idle Power-off	空闲关机	閒置關機	待機で電源オフ	유휴 시 전원 끄기	Apagado por inactividad		Spegnimento inattivo	Auto-Ausschalten	Arrêt si inactif	Автовыключение
 Charging Limit	充电限制	充電限制	充電制限	충전 제한	Límite de carga	Limite de carga	Limite di carica	Ladelimit	Limite de charge	Лимит зарядки
+Charging	充电	充電	充電	충전	Carga	Carregamento	Ricarica	Laden	Charge	Зарядка
+Skip Limit Once					Omitir límite una vez	Ignorar limite uma vez	Ignora limite una volta	Limit einmal aussetzen	Ignorer la limite 1 fois	Без лимита один раз
+Charging Speed					Velocidad de carga	Velocidade de carga	Velocità di ricarica	Ladetempo	Vitesse de charge	Скорость зарядки
+Gentle					Suave	Suave	Lenta	Schonend	Douce	Щадящая
+Heat Limit					Límite de calor	Limite de calor	Limite di calore	Wärmelimit	Limite de chaleur	Лимит нагрева
 Rescan Library	重新扫描音乐库	重新掃描音樂庫	ライブラリを再スキャン	라이브러리 다시 검색	Reescanear biblioteca	Reanalisar biblioteca	Riesegui scansione	Bibliothek neu scannen	Réanalyser la bibliothèque	Пересканировать
 Import Playlists	导入播放列表	匯入播放清單	プレイリストを取り込む	재생목록 가져오기	Importar listas	Importar listas	Importa playlist	Playlists importieren	Importer des playlists	Импорт плейлистов
 Hide Duplicates	隐藏重复歌曲	隱藏重複歌曲	重複を隠す	중복 곡 숨기기	Ocultar duplicados	Ocultar duplicados	Nascondi duplicati	Duplikate ausblenden	Masquer les doublons	Скрывать дубликаты

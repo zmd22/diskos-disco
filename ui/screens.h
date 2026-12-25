@@ -304,6 +304,9 @@ void sphere_ui_create(lv_obj_t *root);
 void sphere_ui_landing(void);
 void sphere_ui_open(void);
 void sphere_ui_tag(int kind, const char *key, const char *name);
+void sphere_ui_tag_many(int kind, char *const *keys, int n);   /* several at once: one mood for all */
+void sphere_ui_entering(void);               /* its screen is about to be seen again */
+lv_color_t sphere_ui_mood_ink(float x, float y, lv_color_t bg);   /* a mood's colour, readable as text on bg */
 int  sphere_ui_enabled(void);                /* Settings > Playback > SongSphere */
 int  sphere_ui_back_consumed(void);
 int  sphere_ui_owns_point(int x, int y);
@@ -321,6 +324,7 @@ void setlist_create(lv_obj_t *root);       /* SCR_SETLIST: one category's rows (
 void setlist_open(const char *group);      /* open one category ("Playback", "Audio", ...) */
 void setlist_refresh(void);
 void settings_apply_startup(void);
+void settings_charge_tick(void);      /* takes over discfw's charging settings when they were read or changed */
 
 /* accent plumbing: the live accent + per-screen repaint so no surface shows a stale colour */
 lv_color_t ui_current_accent(void);
@@ -458,6 +462,7 @@ void ui_reveal_title(lv_obj_t *label);
 void ui_music_scroll(lv_obj_t *label);
 void ui_library_list_watch(lv_obj_t *list);
 void ui_library_row(lv_obj_t *row);
+void disco_font(lv_font_t *out, int px, const lv_font_t *symbols);   /* the Disco theme's own type at a Montserrat size */
 const lv_font_t *ui_np_font(int size);    /* optional Now Playing face, with the same fallbacks */
 int  ui_take_art_applied(void);           /* 1 once after art (re)applied -> re-push surfaces */
 int  ui_np_seek_press(int x, int y);

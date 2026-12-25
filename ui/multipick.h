@@ -19,11 +19,13 @@ typedef struct mp_host {
     int  (*collect)(const uint8_t *sel, int n, int **ids);   /* the ticked items as exact songs (SONG.IDs, malloc'd):
                                                                 the one list Play, Queue, Playlist and Favourites all use;
                                                                 -1 when it couldn't be built completely */
+    int  (*groups)(const uint8_t *sel, int n, char ***names);   /* SongSphere: the ticked albums (1) or artists (2) by name (malloc'd);
+                                                                   0 = this list's items are songs. NULL: always songs */
     void (*az)(int show);                    /* the list's A-Z pill: hidden while picking, back after */
     /* state (owned by multipick.c) */
     int on, cnt, cap;
     uint8_t *sel;
-    lv_obj_t *bar, *more, *pop;
+    lv_obj_t *bar, *more, *pop, *btn[3];     /* btn: Play, Queue, Mood */
     char saved_title[64];
 } mp_host_t;
 

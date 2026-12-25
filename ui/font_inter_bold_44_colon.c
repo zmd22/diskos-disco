@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: OFL-1.1 (Inter) */
-/* The colon for font_inter_bold_44 (Braun 2.0's big times, e.g. 1:32): Inter Bold 44 px, 4 bpp, one glyph.
+/* The colon for font_inter_bold_44 (Braun's big times, e.g. 1:32): Inter Bold 44 px, 4 bpp, one glyph.
  * The digits-only font has no ':' and fell back to a 20 px font; br_font() chains this one first.
  * Generated from Inter Bold with the same metrics (advance 235/16 px, baseline 0, line height 32). */
 #include "lvgl/lvgl.h"

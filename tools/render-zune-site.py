@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix='disco-site-') as temp:
         ('wheel-artists',10,'preview-library',{'ZUNE_LIBRARY_FIXTURE':'1','DISCO_SCROLL':'3','SITE_ARTIST':'The Midnight','PREVIEW_SETTLE':'3200'},0),
         ('library-list',13,'preview-albums',{'ZUNE_LIBRARY_FIXTURE':'1','ALBUM_VIEW':'0','PREVIEW_SETTLE':'3200'},0),
         ('stats-overview',13,'statsapp',{},0),('stats-albums',13,'statsapp',{'STATS_WRAP':'1'},0),('stats-artists',13,'statsapp',{'STATS_WRAP':'0','STATS_PAGE':'1'},0),
-        ('braun2-home',14,'preview-home',{},0),('braun2-music',14,'preview-np',{},1),('braun2-quick',14,'preview-quick',{},1),
+        ('braun-home',9,'preview-home',{},1),('braun-music',9,'preview-np',{},1),('braun-quick',9,'preview-quick',{},0),
         ('help-howto',10,'preview-howto',{},0),
         # dunkel5-*: since 5.0.4; the older dunkel-* pictures stay for the 4.0.0 release notes
         # Dunkel (16): the art-led default; its sheets open over Music (DK_SHEET 1 track menu, 3 main menu)
@@ -121,8 +121,10 @@ with tempfile.TemporaryDirectory(prefix='disco-site-') as temp:
         ('eq-page',16,'preview-eq',{'SITE_EQ':EQ_PEQ,'CFG_STR':'eq_name11=My in-ears'},0),
         ('eq-simple',16,'preview-eq',{'SITE_EQ':EQ_SIMPLE,'CFG_STR':'eq_name11=Warm evenings','TAPS':'eq.edit'},0),
         ('eq-peq',16,'preview-eq',{'SITE_EQ':EQ_PEQ,'CFG_STR':'eq_name11=My in-ears','TAPS':'eq.edit'},0),
-        # Screens as they look since 5.1.0; the older disco-immersive and roulette pictures stay for earlier release notes
-        ('disco51-controls',10,'preview-immersive',{'SITE_IMM_CONTROLS':'1'},0),('disco51-roulette',10,'roulette-4000',{},0)]:
+        # As it looks since 5.1.0; the older roulette picture stays for earlier release notes
+        ('disco51-roulette',10,'roulette-4000',{},0),
+        # Since 5.2.0: the Disco theme's own typeface and SongSphere's cards; the older disco-immersive picture stays for earlier release notes
+        ('disco52-controls',10,'preview-immersive',{'SITE_IMM_CONTROLS':'1'},0),('disco52-songsphere',10,'ssphere-0',{},0)]:
         capture(f'screens/{name}',theme,mode,extra,light)
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     if a.only:

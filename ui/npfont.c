@@ -7,6 +7,28 @@ LV_FONT_DECLARE(font_np_inter_30)
 LV_FONT_DECLARE(font_np_inter_22)
 LV_FONT_DECLARE(font_np_nunito_30)
 LV_FONT_DECLARE(font_np_nunito_22)
+LV_FONT_DECLARE(font_disco_13) LV_FONT_DECLARE(font_disco_15) LV_FONT_DECLARE(font_disco_17) LV_FONT_DECLARE(font_disco_19)
+LV_FONT_DECLARE(font_disco_21) LV_FONT_DECLARE(font_disco_23) LV_FONT_DECLARE(font_disco_25) LV_FONT_DECLARE(font_disco_30)
+LV_FONT_DECLARE(font_disco_35) LV_FONT_DECLARE(font_disco_40) LV_FONT_DECLARE(font_disco_52)
+/* The Disco theme's type: Outfit, round like the record, a pixel or two larger than the Montserrat size it stands for
+ * (its letters are smaller) and SemiBold from 24 px up. The line keeps Montserrat's height wherever the letters fit, so
+ * every layout stays as it was; `symbols` (Montserrat of that size and the other alphabets) comes behind it. */
+void disco_font(lv_font_t *out, int px, const lv_font_t *symbols) {
+    static const struct {
+        int px, size;
+        const lv_font_t *face;
+    } F[] = { { 12, 13, &font_disco_13 }, { 14, 15, &font_disco_15 }, { 16, 17, &font_disco_17 }, { 18, 19, &font_disco_19 },
+              { 20, 21, &font_disco_21 }, { 22, 23, &font_disco_23 }, { 26, 25, &font_disco_25 }, { 30, 30, &font_disco_30 },
+              { 34, 35, &font_disco_35 }, { 40, 40, &font_disco_40 }, { 1000, 52, &font_disco_52 } };
+    int i = 0;
+    while (px > F[i].px) i++;
+    int below = symbols->base_line, above = symbols->line_height - below;
+    int need_below = (F[i].size * 21 + 50) / 100, need_above = (F[i].size * 95 + 99) / 100;   /* g, and an accent on a capital */
+    *out = *F[i].face;
+    out->base_line = need_below > below ? need_below : below;
+    out->line_height = out->base_line + (need_above > above ? need_above : above);
+    out->fallback = symbols;
+}
 /* Rasterized once at build time; international/CJK fallbacks remain available. */
 const lv_font_t *ui_np_font(int size) {
     int choice = cfg_get_int("np_font", 0);
@@ -58,10 +80,10 @@ void ui_music_scroll(lv_obj_t *label) {
     static lv_anim_t motion;
     static int ready;
     if (!label) return;
-    if (th_braun2()) {
+    if (th_braun()) {
         lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
         return;
-    }   /* Braun 2.0 wraps or truncates; nothing scrolls */
+    }   /* Braun wraps or truncates; nothing scrolls */
     /* Restore the saved alignment for a new title; short text remains centred. */
     if (th_dunkel()) lv_obj_set_style_text_align(label, simple_cfg_get_int("disco_title_al", 1) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
     else if (th_simple()) lv_obj_set_style_text_align(label, cfg_get_int("simple_title_al", 0) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);

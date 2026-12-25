@@ -2,9 +2,38 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased
+## 5.2.0
 
+**One new Braun, your own colours and gestures in Tide, finer control over charging, a livelier Disco theme, tagging by mood with one push, tighter menus.**
+[Release notes](docs/releases/v5.2.0.md)
+
+- **Tighter menus in Dunkel, Tide, Blink and Disco.** The settings rows sit closer together, so more fit on the screen, and they follow
+  **Text size**: Small shows about six instead of four. Disco's menu text is a size larger, and a long name no longer runs under its arrow.
+- **Tide: your own colours.** **Tide settings › Colours** has twelve fixed mixes for those who don't want the cover's, from Peach & Blue to
+  Black & White. [More](docs/themes/tide.md)
+- **Tide: gesture control.** With **Tide settings › Controls** set to **Gestures**, title and artist are the gesture field, as in Dunkel: swipe right for
+  next, left for previous, double-tap to play or pause. It replaces **Playback buttons**; a Disc that had them off gets Gestures.
+- **Tide: gestures you can see.** A large sign with small bubbles swims through the water at the bottom the way you swiped; play and pause rise
+  from below. The small icon on the cover and the play/pause sign are gone.
+- **Tide:** the artist on Now Playing is larger, and a long name gets a second line.
+- **Tide and Blink** take their colours from the cover even if you had picked a fixed accent colour in another theme.
+- **Charging** (**Settings › Battery & power**) is a page of its own. **Charging Limit** goes from 50 to 100 % in steps of 5, **Skip Limit Once**
+  charges to 100 % until you unplug, **Charging Speed › Gentle** charges at 0.6 A instead of 1.3 A, and **Heat Limit** pauses charging while the battery is
+  warmer than 40, 45 or 50 °C. The Battery screen counts towards your own limit.
+- **Charging Limit** switched on under FiiO's firmware now really limits: Disco showed it as on, but discfw charged to 100 %.
+- **Empty battery:** a 30 second countdown shows before the Disc switches off. Plug it in and it goes on.
+- **Braun, new:** Braun and Braun 2.0 are now one theme with the best of both. A wall clock with a printed battery scale, your cover as a record
+  on the loudspeaker grille above a radio dial, round keys that light a small lamp when they are on, plain lists on a white panel, and orange only
+  where it means something. Light and dark, two music layouts (**Record** and **Radio**), buttons or gestures. A Disc set to either old theme shows it
+  after the update and keeps its Quick Settings. [More](docs/themes/braun.md)
 - **Device Info** (**Settings › System › About**) shows the model, the discfw version and the FiiO version underneath, instead of "--".
+- **Disco theme:** its own typeface, rounder and stronger over covers, and accented letters look like the rest of the word. Running times no longer
+  shake, the standby clock is sharp, and long names in the navigation circle stay clear of its dots.
+- **Disco theme, motion:** a new cover dissolves in, title and artist glide in from the side you skip to, and buttons light up in the accent under your
+  finger. The navigation circle grows out of its tab, and icon, name and dot move along with your swipe.
+- **SongSphere:** tagging is one push now. The cover is a card: push or flick it towards one of eight moods on the rim, or tap the mood, and
+  you're back where you were. **Mood** is in the playing song's menu and in every held song, album and artist, in every theme, and for several
+  picked at once. **Moods** is in the Library, where a coloured dot marks tagged albums and artists. Your existing tags stay.
 
 ## 5.1.0
 

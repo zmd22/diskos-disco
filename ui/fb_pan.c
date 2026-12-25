@@ -79,9 +79,25 @@ static void row_dim(uint32_t *d, const uint32_t *s, int n, int k) {
         d[i] = (((p & 0xFF00FFu) * (uint32_t)k >> 8) & 0xFF00FFu) | (((p & 0xFF00u) * (uint32_t)k >> 8) & 0xFF00u);
     }
 }
+/* two pictures mixed, k (0..256) of the new one; rows that are the same in both are only copied */
+static void row_mix(uint32_t *d, const uint32_t *o, const uint32_t *n, int w, int k) {
+    if (!memcmp(o, n, (size_t)w * 4)) {
+        memcpy(d, n, (size_t)w * 4);
+        return;
+    }
+    uint32_t b = (uint32_t)k, a = 256 - b;
+    for (int i = 0; i < w; i++) {
+        uint32_t p = o[i], q = n[i];
+        d[i] = ((((p & 0xFF00FFu) * a + (q & 0xFF00FFu) * b) >> 8) & 0xFF00FFu) | ((((p & 0xFF00u) * a + (q & 0xFF00u) * b) >> 8) & 0xFF00u);
+    }
+}
 static int glide_pos(void) {                               /* 0..256, cubic ease-out: most of the way in the first frames */
     uint32_t t = tick_cb() - G.t0;
     if (t >= (uint32_t)G.ms) return 256;
+    if (G.kind == FBPAN_FADE) {                            /* a dissolve goes evenly, soft at both ends */
+        int s = (int)(t * 256u / (uint32_t)G.ms);
+        return s * s / 256 * (768 - 2 * s) / 256;
+    }
     int r = 256 - (int)(t * 256u / (uint32_t)G.ms);
     return 256 - (r * r / 256 * r) / 256;
 }
@@ -210,6 +226,9 @@ static void glide_row(uint32_t *d, int y, int p) {
             else memcpy(d, o + (size_t)(y - off) * w - (size_t)y * w, (size_t)w * 4);
             break;
         }
+        case FBPAN_FADE:
+            row_mix(d, o, n, w, p);
+            break;
     }
     if (top) top_row(d, y);
 }
@@ -295,6 +314,7 @@ void fbpan_top_shown(int on) {
 }
 int fbpan_glide(int kind, int edge, int dim, int ms) {
     if (!G.cur || ms <= 0) return 0;
+    if (kind == FBPAN_FADE && G.state != G_IDLE) return 0;
     /* still waiting for the first picture: the same change goes on. Moving: that move is over, start from its end. */
     if (G.state != G_WAIT) {
         memcpy(G.old, G.cur, (size_t)G.w * G.h * 4);
@@ -302,7 +322,7 @@ int fbpan_glide(int kind, int edge, int dim, int ms) {
         if (T.on && kind <= FBPAN_POP_LEFT && !(T.gone && (kind == FBPAN_PUSH || kind == FBPAN_PUSH_LEFT)))
             for (int y = 0; y < G.h; y++) top_lift(G.old + (size_t)y * G.w, y);
     }
-    T.on = T.gone = 0;                                     /* the new screen says whether it has it, as it is drawn */
+    if (kind != FBPAN_FADE) T.on = T.gone = 0;             /* the new screen says whether it has it, as it is drawn */
     if (edge < 0) edge = 0;
     if (edge > G.h) edge = G.h;
     G.kind = kind;

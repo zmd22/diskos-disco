@@ -15,7 +15,7 @@
 #include <string.h>
 #include <stdio.h>
 
-extern const lv_font_t font_weather16;
+extern const lv_font_t font_weather16, font_weather20, font_disco_76;
 static const void *saver_art(void) {
     if (!th_simple()) return ui_current_sharp_img();
     int bg = simple_cfg_get_int("simple_background", 0);
@@ -132,14 +132,13 @@ void dsaver_create(lv_obj_t *root) {
     lv_arc_set_angles(g_tr, 0, 360);
     for (int i = 0; i < NSEG; i++) g_seg[i] = rim_arc(root, theme_color_from_rgb(IRI[i]), 3, 200);
     LV_FONT_DECLARE(font_simple_nunito_38)
-    pair(root, g_t, th_simple() ? &font_simple_nunito_38 : TF(UI_48), -1, 68, 0);   /* Squash: its own bold face, */
-    lv_obj_set_style_transform_scale(g_t[0], th_simple() ? 377 : 380, 0);
-    lv_obj_set_style_transform_scale(g_t[1], th_simple() ? 377 : 380, 0);   /* twice its old 28 px */
+    pair(root, g_t, th_simple() ? &font_simple_nunito_38 : th_disco() ? &font_disco_76 : TF(UI_48), -1, 68, 0);   /* Squash: its own bold face, */
+    if (!th_disco()) for (int k = 0; k < 2; k++) lv_obj_set_style_transform_scale(g_t[k], th_simple() ? 377 : 380, 0);   /* twice its old 28 px; Disco: a face of that size */
     ptext(g_t, "--:--");
-    g_wf = *theme_font_original(th_simple() ? 18 : 24);
-    g_wf.fallback = &font_weather16;
+    g_wf = th_disco() ? *TF(UI_28) : *theme_font_original(th_simple() ? 18 : 24);
+    g_wf.fallback = th_disco() ? &font_weather20 : &font_weather16;
     pair(root, g_wx, &g_wf, -1, 142, 0);
-    for (int k = 0; k < 2; k++) {
+    if (!th_disco()) for (int k = 0; k < 2; k++) {
         lv_obj_set_style_transform_scale(g_wx[k], th_simple() ? 256 : 300, 0);
         lv_obj_set_style_transform_pivot_x(g_wx[k], lv_pct(50), 0);
         lv_obj_set_style_transform_pivot_y(g_wx[k], lv_pct(50), 0);

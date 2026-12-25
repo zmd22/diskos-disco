@@ -737,15 +737,6 @@
       "release": "v5.0.4"
     },
     {
-      "file": "screens/dunkel5-settings.webp",
-      "theme": 16,
-      "variant": 0,
-      "scene": "preview-settings",
-      "options": {},
-      "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
-      "release": "v5.0.4"
-    },
-    {
       "file": "screens/eq-page.webp",
       "theme": 16,
       "variant": 0,
@@ -784,17 +775,6 @@
       "release": "v5.0.4"
     },
     {
-      "file": "screens/disco51-controls.webp",
-      "theme": 10,
-      "variant": 0,
-      "scene": "preview-immersive",
-      "options": {
-        "SITE_IMM_CONTROLS": "1"
-      },
-      "source_commit": "d47dfb2ceb3a4c5f7a1948f3b47297956e4a4f93",
-      "release": "v5.1.0"
-    },
-    {
       "file": "screens/disco51-roulette.webp",
       "theme": 10,
       "variant": 0,
@@ -802,6 +782,59 @@
       "options": {},
       "source_commit": "d47dfb2ceb3a4c5f7a1948f3b47297956e4a4f93",
       "release": "v5.1.0"
+    },
+    {
+      "file": "screens/braun-home.webp",
+      "theme": 9,
+      "variant": 1,
+      "scene": "preview-home",
+      "options": {},
+      "release": "v5.2.0"
+    },
+    {
+      "file": "screens/braun-music.webp",
+      "theme": 9,
+      "variant": 1,
+      "scene": "preview-np",
+      "options": {},
+      "release": "v5.2.0"
+    },
+    {
+      "file": "screens/braun-quick.webp",
+      "theme": 9,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {},
+      "release": "v5.2.0"
+    },
+    {
+      "file": "screens/disco52-controls.webp",
+      "theme": 10,
+      "variant": 0,
+      "scene": "preview-immersive",
+      "options": {
+        "SITE_IMM_CONTROLS": "1"
+      },
+      "source_commit": "ec0b9002deca540128f574fe6f238d9076e45ee7",
+      "release": "v5.2.0"
+    },
+    {
+      "file": "screens/dunkel5-settings.webp",
+      "theme": 16,
+      "variant": 0,
+      "scene": "preview-settings",
+      "options": {},
+      "source_commit": "ec0b9002deca540128f574fe6f238d9076e45ee7",
+      "release": "v5.2.0"
+    },
+    {
+      "file": "screens/disco52-songsphere.webp",
+      "theme": 10,
+      "variant": 0,
+      "scene": "ssphere-0",
+      "options": {},
+      "source_commit": "ec0b9002deca540128f574fe6f238d9076e45ee7",
+      "release": "v5.2.0"
     }
   ]
 }

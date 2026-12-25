@@ -12,14 +12,14 @@ find fast.
 | **Audio** | Equalizer, Max Volume, Balance, ReplayGain, DAC Filter, DRE, Working Mode. |
 | **Library** | Rescan Library, Import Playlists, Hide Duplicates, Artists, Library seek, Album track numbers, Artwork cache, Album View. |
 | **Connectivity** | Wi-Fi, Sendspin, MPD Remote Control, Online services, Bluetooth and its codec. See [Bluetooth](BLUETOOTH.md). |
-| **Battery & power** | Battery details, Battery percentage, Charging Limit, Idle Power-off, Restart, Shut down. |
+| **Battery & power** | Battery details, Battery percentage, Charging (limit, skip it once, speed, heat limit), Idle Power-off, Restart, Shut down. |
 | **System** | Update Disco, Language, Date & Time, Volume Keys, Help, Debug Mode, Reset Disco Settings, About. |
 
 ## Display
 
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
   Dunkel and Null are always dark. Tide has its own two colours, Blink its own skin.
-- **Text & layout:** text size, screen transitions, list motion and screen rotation.
+- **Text & layout:** text size (in Dunkel, Tide, Blink and Disco it also sets how close the settings rows are), screen transitions, list motion and screen rotation.
 - **Lyrics & Immersive:** **Progressive lyrics** (lines glide, words light up), **Estimate word timing** (word highlights for lyrics that only
   have line timings), and Immersive's style (Vinyl, CD or Cover), lyrics and circular control (Duration or Volume). See
   [Immersive](IMMERSIVE_CONTROLS.md).
@@ -34,7 +34,7 @@ find fast.
   Shade. With Shade, the first pull from the top shows what's playing (except on Now Playing itself) on three quarters of the screen; tap the cover or title
   to open the album. A second pull or the tab at its edge opens Quick Settings.
 - ***Your theme* settings:** the theme's own options, such as its colours and what the music screen shows.
-- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun, Null, Squash, Ring or Stone.
 
 **List motion** (Text & layout; Dunkel, Disco, Null and Squash) has four styles: Classic, Straight,
 Disco and Wheel. Wheel enlarges and tints the rows around the centre while headers and buttons such as Play and
@@ -58,20 +58,33 @@ bottom turns the equalizer on or off.
 **Audio › DAC Filter** chooses the digital filter of the Disc's sound chip. The differences are small; you may not hear any. Since 5.1.0 every option sets the filter it
 names; before, only **Fast LL** did. The default is **Slow LL**.
 
+## Charging
+
+![The Charging Limit slider](site/screens/disco52-charging.webp)
+
+**Battery & power › Charging:**
+
+- **Charging Limit:** 50 to 100 %, in steps of 5. Charging stops there. The Battery screen counts towards your limit.
+- **Skip Limit Once:** charges to 100 % this time. The limit is back as soon as you unplug.
+- **Charging Speed:** Normal is 1.3 A, Gentle is 0.6 A: slower, with less heat.
+- **Heat Limit:** pauses charging while the battery is warmer than 40, 45 or 50 °C. It can be off.
+
+When the battery runs empty, a 30 second countdown shows before the Disc switches off. Plug it in and it goes on.
+
 ## What each theme adds
 
 | Theme | Its own options |
 |---|---|
 | **Dunkel** | Buttons or Gestures; progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
-| **Tide** | Playback buttons and Waves, each on or off; track times and clock. The cover picks its two colours. [More](themes/tide.md) |
+| **Tide** | Colours: from the cover, or one of twelve fixed mixes. Controls: Buttons or Gestures. Waves on or off; track times and clock. [More](themes/tide.md) |
 | **Blink** | Blinking and Cover in the eyes, each on or off; clock. The cover picks its skin. [More](themes/blink.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
 | **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |
-| **Braun 2.0** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Art left or Art on top); its own eight Quick Settings keys. The orange accent is fixed. |
+| **Braun** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Record or Radio); its own eight Quick Settings keys. The orange accent is fixed. |
 | **Null** | Three palettes (Cyan/Yellow, Red/Lime, Matrix); its own Now Playing background, font and alignment; menu options; Text or Icons Quick Settings. Always dark, no custom accent. |
 | **Squash** | Plain, Blur or Cover background; its own Now Playing font; playback state and mode indicators. No custom accent. |
-| **Ring, Braun, Stone** | Their own appearance, Now Playing and screensaver options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
+| **Ring, Stone** | Their own appearance, Now Playing and screensaver options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
 
 ## Elsewhere
 
@@ -86,4 +99,4 @@ names; before, only **Fast LL** did. The default is **Slow LL**.
 - **Connectivity › MPD Remote Control** (off by default): lets MPD apps on your network control the player, without a password.
 - **System › Update Disco:** see [Update](INSTALL.md#update).
 - **System › Date & Time:** date, time and the 24-hour clock.
-- **System › About:** version and build ID.
+- **System › About:** version and build ID. **Device Info** there shows the model, the discfw version and the FiiO version underneath.

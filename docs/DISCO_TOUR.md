@@ -12,7 +12,7 @@ Two gestures work in every theme:
   quarters of the screen, and pulling further opens Quick Settings.
 
 Each theme reaches the main menu its own way: Dunkel's sheet that slides up from Now Playing, Disco's edge shard and
-navigation circle, Null's side menu, Squash's launcher, Zune's main menu, Graphite's single list and Braun 2.0's Home
+navigation circle, Null's side menu, Squash's launcher, Zune's main menu, Graphite's single list and Braun's Home
 keys.
 
 ## Themes
@@ -23,15 +23,15 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | Theme | |
 |---|---|
 | **Dunkel** | Modern, efficient design: near-black, clean type and one accent from the cover. Now Playing is home and menus slide up from the bottom. The default. [More](themes/dunkel.md) |
-| **Tide** | Every amount is water: the song, the volume, the battery. Two colours chosen by the cover. New in 5.0. [More](themes/tide.md) |
+| **Tide** | Every amount is water: the song, the volume, the battery. Two colours, chosen by the cover or by you. New in 5.0. [More](themes/tide.md) |
 | **Blink** | The Disc is a face: the cover in its eyes, the title in its mouth, the tongue is the progress. Its skin follows the cover. New in 5.0. [More](themes/blink.md) |
 | **Disco** | Colour and artwork from the album you're playing, with a navigation circle on the edge. |
 | **Zune** | Big flowing type and an accent colour of your choice. By namastecoconut-imagined. [More](themes/zune.md) |
 | **Graphite** | A monochrome LCD look in the ChicagoFLF font. In Light, pick a White, Grey or Amber backlight. By ericklv. |
-| **Braun 2.0** | Inspired by Dieter Rams: a wall-clock Home, a radio-dial seek scale and one orange accent. [More](themes/BRAUN2.md) |
+| **Braun** | Inspired by Dieter Rams: a wall-clock Home, a radio dial for the song, round keys with lamps and one orange accent. [More](themes/braun.md) |
 | **Null** | Pixel type and electric palettes, always dark. [More](themes/null.md) |
 | **Squash** | Big type and easy touches. [More](themes/squash.md) |
-| **Ring, Braun, Stone** | The original themes, still available. |
+| **Ring, Stone** | The original themes, still available. |
 
 ## Now playing
 
@@ -72,7 +72,8 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 
 Set the screensaver and screen-off delays in **Settings › Display › Screensaver & lock**. **Lock on timeout** there stops
 pocket touches from waking a screen that turned itself off. **Idle Power-off** is in **Settings › Battery & power**; it never kicks in while
-music is playing or the Disc is charging. The **Sleep timer** in **Settings › Playback** pauses or switches off after a set time.
+music is playing or the Disc is charging. **Charging**, on the same page, has a limit from 50 to 100 %, gentler charging and a
+heat limit ([more](DISPLAY_SETTINGS.md#charging)). The **Sleep timer** in **Settings › Playback** pauses or switches off after a set time.
 
 In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
 
@@ -85,7 +86,7 @@ Want something livelier? **Settings › Display › Screensaver & lock › Scree
 |---|---|
 | **Weather** | Now and the next few hours. |
 | **Listening Stats** | Your week, month and year in music. |
-| **SongSphere** | Place songs by mood, pick a spot and get a mix. |
+| **SongSphere** | Push a cover towards a mood, or tap the mood, and it's tagged. Pick a mood and play it. Mood is in every song, album and artist menu, also for several at once, and Moods is in the Library. |
 | **Album Roulette** | Spin a wheel made of your album covers and let chance pick the next album. |
 | **Disc Shelf** | Downloads music from Navidrome or an SMB3 share ([setup](DISC_SHELF_INSTALL.md)). |
 | **Boomshine** | A chain-reaction game. |

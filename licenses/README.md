@@ -38,6 +38,7 @@ bundles. See `../NOTICE.md` for the component->license mapping and the static-li
 | IBM Plex Mono (converted as `diskos_mono`, "something" theme, in `mq_ui`) | OFL-1.1 (Reserved Font Name "Plex") | [`OFL-1.1-IBMPlexMono.txt`](OFL-1.1-IBMPlexMono.txt) |
 | Doto (converted as `diskos_dot`, "something" theme, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Doto.txt`](OFL-1.1-Doto.txt) |
 | Inter (converted as `diskos_hifi_ui`, hi-fi theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Inter.txt`](OFL-1.1-Inter.txt) |
+| Outfit (converted as `font_disco`, Disco theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Outfit.txt`](OFL-1.1-Outfit.txt) |
 | Gabarito (converted as `font_tide`, Tide theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Gabarito.txt`](OFL-1.1-Gabarito.txt) |
 | Baloo 2 (converted as `font_blink`, Blink theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Baloo2.txt`](OFL-1.1-Baloo2.txt) |
 | Monoton by Vernon Adams (converted as `diskos_splash_disco_72`, the boot splash's "Disco!", in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Monoton.txt`](OFL-1.1-Monoton.txt) |
@@ -65,6 +66,6 @@ contributors`. See [`../LICENSE`](../LICENSE). The **diskOS UI source** (`ui/`, 
 `payload/mq_ui`) is licensed **GPL-3.0-or-later** (`GPL-3.0.txt`, `../ui/COPYING`; (c) diskOS
 contributors) - deliberately separate from the MIT tooling so UI forks stay open. Its embedded
 third-party notices - LVGL (MIT), SQLite (public domain), JSMN (MIT), md5 (public domain), and
-Montserrat / Source Han Sans / Font Awesome / IBM Plex Mono / Doto, Monoton (the boot splash) and the theme fonts (Inter, DSEG7 Classic, JetBrains Mono, Space Grotesk, IBM Plex Sans, Nunito, Courier Prime, Rubik Glitch, Gabarito, Baloo 2) (OFL-1.1), and the built-in Boomshine game (MIT, `MIT-Boomshine.txt`) with its
+Montserrat / Source Han Sans / Font Awesome / IBM Plex Mono / Doto, Monoton (the boot splash) and the theme fonts (Inter, DSEG7 Classic, JetBrains Mono, Space Grotesk, IBM Plex Sans, Nunito, Courier Prime, Rubik Glitch, Gabarito, Baloo 2, Outfit) (OFL-1.1), and the built-in Boomshine game (MIT, `MIT-Boomshine.txt`) with its
 DejaVu Sans glyphs (`LICENSE-DejaVu.txt`) - ship in this directory and in
 `../ui/licenses/`.

@@ -3,14 +3,14 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 25 December 2026, for the code of 5.1.0.
+Last updated 25 December 2026, for the code of 5.2.0.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
 
 ## Where it stands
 
-Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed` have been in use on a real Disc.
+Disco runs on discfw 1.0.2 with eleven themes. The test versions up to `b994aed` have been in use on a real Disc.
 
 "Real Disc" below means one Disc, used by the maintainer. "Simulator" means the real interface with a real MPD and discfw's
 `discsys` on a computer, without the Disc's processor, screen, radios or sound chip.
@@ -35,12 +35,16 @@ Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed`
 | Blink works | `b994aed` |
 | Album Roulette with a wheel of your own covers works, and updating from one test version of the same number to the next | `5f0fbdb` |
 | The corrected DAC filters: music plays with each of them, with no difference to be heard. Not measured; a processor emulator shows the right value for all six | `5f0fbdb` |
+| Tide with fixed colours, gestures and larger artist: liked | `42fb744` |
+| Charging Limit: tried, no problem reported. Not measured | `42fb744` or later |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
 
 ### Only seen in the simulator, or not tried at all
 
 | What | State |
 |---|---|
+| Skip Limit Once, Gentle charging, Heat Limit and the countdown on an empty battery (5.2.0) | Simulator only, with a made-up battery. |
+| The new Braun, SongSphere's cards, the Disco theme's motion, tighter menus, Device Info (5.2.0) | The test versions with them run on a real Disc, without a word on these screens yet. |
 | Immersive, Wi-Fi, Bluetooth, Shade and Dunkel's gestures (5.1.0) | The test version with them runs on a real Disc, without a word on these screens yet. |
 | Album Roulette in ten of the twelve themes (5.1.0) | Rendered on a computer. The Disc's own program was tried in Dunkel and Disco. |
 | The new equalizer and the reworked search (5.0.4) | Simulator only, no result from a real Disc recorded. |
@@ -85,6 +89,10 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | **5.0.4** | 24 Dec, 16:26 and 19:00 | release | One menu order in every theme, Listening stats that fit every theme and Scroll setting, less work before the first picture. The second build adds the equalizer with PEQ, a search that ignores accents, and Dunkel's Music screen without the Search button. The first build ran on a real Disc: works so far. The second was checked by running the Disc's own program in the simulator, then went out unchanged as the release. |
 | **5.0.5** | 24 Dec, 19:38 | release | 5.0.4 with a rescan that also removes deleted songs when the card has hidden folders. Scanner tests with 28,000 songs, and the Disc's own program in the simulator, then offered to one real Disc before the release. |
 | **5.1.0** | 25 Dec, 02:00 and 02:30 | release | Immersive with larger text, lyrics that stay inside the round screen and controls that fade; one new look for Wi-Fi and Bluetooth in every theme; the Shade over three quarters of the screen; gesture control in Dunkel. The second build adds Album Roulette with a wheel of your own covers and the corrected DAC filters. Both were called 5.0.6 and ran on a real Disc: Album Roulette and the DAC filters work. The release is the second build with its new number, run once more in the simulator. |
+| 5.1.0 test | 25 Dec, 13:20 | yes | Device Info with the model and versions, the Disco theme's own typeface and livelier motion, SongSphere as a stack of cards with Mood in every song menu, and one new Braun instead of Braun and Braun 2.0. Checked by running the Disc's own program in the simulator. |
+| 5.1.0 test | 25 Dec, 22:50 | yes | The one before plus tighter settings menus in Dunkel, Tide, Blink and Disco, fixed colour mixes and gestures in Tide, and a Charging page with limit, speed and heat limit. Checked by running the Disc's own program in the simulator. Charging itself can only be tested on a Disc. |
+| 5.1.0 test | 25 Dec, 23:20 | yes | The one before plus Tide's gesture feedback: the water answers a swipe or a double-tap. Checked by running the Disc's own program in the simulator. |
+| **5.2.0** | 25 and 26 Dec | release | The third 5.1.0 test with its new number, nothing else changed in the program. On a real Disc with these tests, Tide is liked and the Charging Limit was tried without a problem reported. The release was run once more in the simulator. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.

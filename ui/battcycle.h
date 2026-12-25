@@ -36,7 +36,7 @@ typedef struct {
     int pct;             /* 0..100 */
     int charging;        /* current_now > 0 */
     int mv;              /* battery voltage, mV (0 = unknown) */
-    int limit;           /* Charging Limit (80 %) on */
+    int limit;           /* Charging Limit in percent, 0 = none */
 } bc_reading_t;
 
 enum { BC_EV_NONE = 0, BC_EV_START = 1, BC_EV_FULL = 2, BC_EV_END = 4, BC_EV_END_FULL = 8 };
@@ -53,9 +53,9 @@ void bc_init(bcycle_t *c);
 /* 1: a full record; 2: a short one from older firmware or one from other rules (the totals are kept, the session is
  * cleared: the caller rebuilds it from the recorded history with bc_feed); 0: none */
 int  bc_load(bcycle_t *c, const void *buf, unsigned len);
-int  bc_full_level(int limit);                               /* 95, or 79 with Charging Limit */
+int  bc_full_level(int limit);                               /* 95, or just under the Charging Limit */
 /* on external power right now: in a session with recent evidence. With Charging Limit the charger parks the battery
- * at 80 % at a voltage not measured yet, so a full session there counts as on power until it ends. */
+ * at the limit at a voltage not measured yet, so a full session there counts as on power until it ends. */
 int  bc_on_power(const bcycle_t *c, uint32_t now, int limit);
 int  bc_power_evidence(const bcycle_t *c, const bc_reading_t *r);   /* this reading shows external power */
 int  bc_step(bcycle_t *c, const bc_reading_t *r);           /* BC_EV_* bits; the caller saves on any event */

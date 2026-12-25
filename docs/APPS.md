@@ -121,9 +121,9 @@ Skip keys you don't know, and have your own colours ready for when the file is m
     python3 ui/tests/apps_landing_test.py --out DIR  # and keep the pictures
 
 The test fails if an app has no icon, if its landing screen starts something, or if a text doesn't fit. Look at the pictures too, above
-all Null (widest letters), Graphite and Zune light, Braun 2.0 and Dunkel. One screen:
+all Null (widest letters), Graphite and Zune light, Braun and Dunkel. One screen:
 
     ui/tests/host_build/host-render 16 0 app-builtin:cat-dash 0 out.ppm
 
-The first number is the theme (6 Stone, 8 Ring, 9 Braun, 10 Disco, 11 Null, 12 Squash, 13 Zune, 14 Braun 2.0, 15 Graphite,
+The first number is the theme (6 Stone, 8 Ring, 9 Braun, 10 Disco, 11 Null, 12 Squash, 13 Zune, 15 Graphite,
 16 Dunkel, 17 Tide, 18 Blink), the second 0 dark or 1 light. `app-shortcuts`, `app-all`, `app-all2`, `appshelf` and `appshelf-pick` show the lists.

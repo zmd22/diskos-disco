@@ -58,14 +58,17 @@ Themes keep their own look and way of moving about; the options, names and order
   Apps, Settings. Now Playing, Apps and Settings are fixed: the editor can move them but not take them out, and a saved menu without Apps
   gets it just before Settings. Tables: `SEC[]` in `disco.c` (Disco, Squash, Null: eleven by default and at most, the rest in the editor), `MENU[]` in
   `dunkel_sheets.c`, `zune_home.c`, `ITEMS[]` in `classic.c`, and `MAIN[]` in `apps.c` for the themes without a main menu (Ring, Braun,
-  Braun 2.0, Stone), which reach it through Shortcuts > Menu. There Apps
+  Stone), which reach it through Shortcuts > Menu. There Apps
   stands in place of Shortcuts, and Menu is always on the Shortcuts page, also when none of the slots has it. `SEC[]` is append-only: saved menus store its letters.
 - **Quick Settings, default:** Wi-Fi, Bluetooth, Equalizer, Modes, Shuffle, Sleep, Search, Settings. With seven places Search is left
   out, with six Sleep too. A saved arrangement is never changed.
-- **Track and song menus:** the rings have Favourite, Lyrics, Album, Artist, View queue, Info, +Queue, +Playlist (Tags is Auto-tag in
-  Song info). A song held in the Library has Play next in place of View queue. The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`:
-  Add to queue, Add to playlist, Favourite, Album, Artist, Lyrics, Immersive, Song info, Tags, Play mode, Equalizer, Sleep timer, View queue.
+- **Track and song menus:** the rings have Favourite, Lyrics, Album, Artist, View queue, Info, Mood, +Playlist (Tags is Auto-tag in
+  Song info; without SongSphere, +Queue stands where Mood is). A song held in the Library has Play next in place of View queue, +Queue,
+  and Mood in place of Lyrics (the playing song: in place of Play next). The lists (Zune, Graphite) follow `SHEET_ORDER` in `npmenus.c`:
+  Add to queue, Add to playlist, Favourite, Mood, Album, Artist, Lyrics, Immersive, Song info, Tags, Play mode, Equalizer, Sleep timer, View queue.
   The held song's list (`songmenu.c`) starts with Play next and otherwise goes the same way.
+- **Mood** is in every menu for a song, album or artist, and in the bar while picking several, as long as SongSphere is on. In the Library
+  menu, Moods follows Genres. Albums and artists with a mood of their own carry a dot in its colour.
 - **Shortcuts** is the name of that page in every theme; "All apps" is the list behind it.
 
 ## Verification before merging
@@ -90,7 +93,8 @@ info and scrolling. This doesn't replace on-device audio testing or a target bui
 | Audio | Equalizer; Max Volume; Gain; Balance; ReplayGain; Gapless; DAC Filter; DRE; DSD Output (read-only); SPDIF; Working Mode |
 | Library | Rescan Library; Import Playlists; Hide Duplicates; Artists; Library seek; Album track numbers; Artwork cache; Album View |
 | Connectivity | Wi-Fi; Sendspin; MPD Remote Control; Online services; Quiet Wi-Fi for Bluetooth; aptX; Bluetooth Codec; Bluetooth |
-| Battery & power | Battery details; Battery percentage; Charging Limit; Idle Power-off; Restart; Shut down |
+| Battery & power | Battery details; Battery percentage; Charging (FiiO's firmware: Charging Limit); Idle Power-off; Restart; Shut down |
+| Charging | Charging Limit; Skip Limit Once; Charging Speed; Heat Limit |
 | System | Update; Language; Date & Time; Volume Keys; Default UI; Help; Debug Mode; Reset Disco Settings; About |
 | Screensaver & lock | Screensaver delay; style or lock screen; Screensaver GIF; Clock on GIF; Lock on timeout; Screen-off delay |
 | Menus & gestures | Menu items; Quick Settings items, style and layout; Shortcuts; Navigation side; Menu timeout; Gestures |

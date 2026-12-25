@@ -8,7 +8,7 @@ import json,os,subprocess,tempfile
 from artdec_test import png
 ui=Path(__file__).resolve().parents[1]
 roots=['Display','Playback','Audio','Library','Connectivity','Battery & power','System']
-THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',14:'Braun 2.0',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink'}
+THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink'}
 DARK_ONLY=[11,16,17,18]
 MENU=[10,11,12,16,17,18]                    # themes with an editable main menu and hints
 ORDER={
@@ -18,7 +18,7 @@ ORDER={
  'Screensaver & lock':['Screensaver delay','Screensaver style','Lock Screen','Clock Accent','Screensaver GIF','Clock on GIF','Lock on timeout','Screen-off delay'],
  'Menus & gestures':['Menu items','Quick Settings items','Quick Settings style','Quick Settings layout','Shortcuts','Navigation side','Menu timeout','Gestures','Back-swipe distance'],
  'Gestures':['Main icon','Main icon double-tap','Main icon hold','Menu double tap','Menu hold','Title hold','Back-swipe distance'],
- 'Theme settings':['Colours','Music screen','Playback buttons','Waves','Blinking','Cover in the eyes','Controls','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
+ 'Theme settings':['Colours','Music screen','Controls','Waves','Blinking','Cover in the eyes','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
  'Colours':['Accent colour','Progress colour','Volume colours','Equalizer colours','Rim sheen','Colour scheme','Menu colours'],
  'Music screen':['Controls','Background','Track font','Text alignment','Progress shape','Show on screen'],
  'Show on screen':['Clock','Weather','Track times','Track number','Album','Playback state','Playback mode'],
@@ -29,14 +29,15 @@ ORDER={
  'Connectivity':['Wi-Fi','Sendspin','MPD Remote Control','Online services','Quiet Wi-Fi for Bluetooth','aptX (experimental)','Bluetooth Codec','Bluetooth'],
  'Sendspin':['Sendspin','Server','Player Name','Sync Delay','Pair with a Code','Pairing Token','Allow Unpaired','Forget Servers'],
  'Online services':['Online album art','Online lyrics','Auto-tag','Weather'],
- 'Battery & power':['Battery details','Battery percentage','Charging Limit','Idle Power-off','Restart','Shut down'],
+ 'Battery & power':['Battery details','Battery percentage','Charging Limit','Charging','Idle Power-off','Restart','Shut down'],
+ 'Charging':['Charging Limit','Skip Limit Once','Charging Speed','Heat Limit'],
  'System':['Update Disco','Update from SD Card','Language','Date & Time','Volume Keys','Default UI','Help','How to','Debug Mode','Reset Disco Settings','About'],
  'Help':['How to','Interaction hints','Show hints again'],
  'Date & Time':['Automatic Time','Time Zone','Set Date & Time','24-Hour Time'],
  'Volume Keys':['Press','Double Press','Long Press'],
  'About':['Version','Temperature','Device Info'],
 }
-OPTIONAL={'Theme settings','Gestures','Colours','Music screen','Show on screen','Help'}
+OPTIONAL={'Theme settings','Gestures','Colours','Music screen','Show on screen','Help','Charging'}
 all_cases=[]
 with tempfile.TemporaryDirectory(prefix='settings-alignment-') as tmp:
  p=Path(tmp);art=p/'art.png';art.write_bytes(png(64,64,(110,50,160)))
@@ -62,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='settings-alignment-') as tmp:
    has=lambda page,label:label in [x['label'] for x in pages.get(page,[])]
    assert has('Display','Light / dark')==(theme not in DARK_ONLY),theme
    assert has('Display','Outdoor mode')==(theme!=13),(theme,'Outdoor mode must be there to turn off')
-   assert has('Playback','Up Next')==(theme in [6,8,9,15]),theme
+   assert has('Playback','Up Next')==(theme in [6,8,15]),theme
    assert ('Help' in pages)==(theme in MENU)!=has('System','How to'),theme
    assert has('Screensaver & lock','Screensaver style')==(theme in [6,8]),theme
    all_cases.append({'theme':theme,'variant':variant,'roots':actual_roots,'pages':pages})

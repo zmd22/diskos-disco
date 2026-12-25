@@ -6,6 +6,8 @@
 #include "own_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "braun.h"
+#include "curvelist.h"
 #include "config.h"
 #include "musicdb.h"
 #include "ipc.h"
@@ -202,7 +204,7 @@ static void un_add_row(int i) {
     lv_obj_set_pos(s, 20, 35);
     lv_obj_set_size(s, 196, 21);
     lv_obj_set_style_text_font(s, cur ? TF(UI_16) : ui_font_user(16), 0);
-    lv_obj_set_style_text_color(s, (cur ? TC(STATUS_INFO) : TC(TEXT_MUTED)), 0);
+    lv_obj_set_style_text_color(s, (cur && !th_braun() ? TC(STATUS_INFO) : TC(TEXT_MUTED)), 0);
 
     char dur[12];
     un_fmt_dur(q->dur_ms, dur, sizeof dur);
@@ -362,6 +364,15 @@ void upnext_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_un_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_un_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_un_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    if (th_braun()) {                                               /* Braun: the list on the white panel */
+        br_face(root);
+        lv_obj_move_to_index(br_segment(root, 72), 0);
+        lv_obj_set_pos(g_un_list, 30, 76);
+        lv_obj_set_size(g_un_list, 300, 284);
+        lv_obj_set_style_pad_row(g_un_list, 0, 0);
+        kit_keep(g_un_list);
+        curvelist_braun_watch(g_un_list);
+    }
     if (th_dunkel()) {                                              /* the whole width, and Shuffle, Browse, Repeat on the rim */
         lv_obj_set_pos(g_un_list, 0, 66);
         lv_obj_set_size(g_un_list, 360, UN_BAR_Y - 66);

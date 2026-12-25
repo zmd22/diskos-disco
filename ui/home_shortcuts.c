@@ -134,7 +134,7 @@ static void upnext_cb(lv_event_t *e) {
 }
 static lv_obj_t *shortcut(lv_obj_t *root, int cy, const char *glyph, const lv_font_t *font) {
     lv_obj_t *b;
-    if (th_braun_family()) b = br_button(root, 328, cy, 20, glyph, font, 0);
+    if (th_braun()) b = br_button(root, 328, cy, 20, glyph, font, 0);
     else {
         b = lv_button_create(root);
         lv_obj_remove_style_all(b);
@@ -157,10 +157,10 @@ static lv_obj_t *shortcut(lv_obj_t *root, int cy, const char *glyph, const lv_fo
 }
 void home_shortcuts_refresh(void) {
     if (!g_upnext) return;
-    if (th_braun2()) {
+    if (th_braun()) {
         lv_obj_add_flag(g_upnext, LV_OBJ_FLAG_HIDDEN);
         return;
-    }   /* Braun 2.0: Up Next lives in the queue, not on Home */
+    }   /* Braun: Up Next lives in the queue, not on Home */
     if (th_zune()) {
         int a = main_choice("zune_main", ZMAIN_UPNEXT);
         for (int i = 0; i < 4; i++) if (g_main_tiles[i]) {

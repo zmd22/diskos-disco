@@ -119,7 +119,7 @@ static int scrub_last_volume;
 int __real_ui_seek_to(long ms);
 int __real_ui_set_volume(int v);
 int __wrap_ui_seek_to(long ms) {
-    if (getenv("REVIEW_SCRUB") || getenv("REVIEW_BRAUN2") || getenv("REVIEW_LYRICS_MOTION")) {
+    if (getenv("REVIEW_SCRUB") || getenv("REVIEW_BRAUN") || getenv("REVIEW_LYRICS_MOTION")) {
         scrub_seek_calls++;
         scrub_last_seek = ms;
         return scrub_send_fail ? -1 : 0;
@@ -232,13 +232,13 @@ static int fixture, send_result, send_count;
 static char last_sent[32];
 int __real_ui_local_playback_allowed(void);
 int __wrap_ui_local_playback_allowed(void) {
-    return (getenv("REVIEW_BRAUN2") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_LYRICS_MOTION")) ? 1 : __real_ui_local_playback_allowed();
+    return (getenv("REVIEW_BRAUN") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_LYRICS_MOTION")) ? 1 : __real_ui_local_playback_allowed();
 }
 static int null_transport_calls;
 static char null_last_command[24];
 int __real_ui_transport_command(const char *);
 int __wrap_ui_transport_command(const char *cmd) {
-    if (getenv("REVIEW_BRAUN2") || getenv("REVIEW_ZQS_BANNER") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_SHELF_PLAYER") || getenv("REVIEW_NULL") || getenv("REVIEW_NULL_GESTURES") || getenv("REVIEW_SQUASH_HOLD") || getenv("REVIEW_SIMPLE_PERF") || getenv("REVIEW_SIMPLE")) {
+    if (getenv("REVIEW_BRAUN") || getenv("REVIEW_ZQS_BANNER") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_SHELF_PLAYER") || getenv("REVIEW_NULL") || getenv("REVIEW_NULL_GESTURES") || getenv("REVIEW_SQUASH_HOLD") || getenv("REVIEW_SIMPLE_PERF") || getenv("REVIEW_SIMPLE")) {
         null_transport_calls++;
         snprintf(null_last_command, sizeof null_last_command, "%s", cmd);
         return 0;
@@ -2852,19 +2852,31 @@ int main(int argc, char **argv) {
             assert(lv_obj_get_height(l) <= lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
         }
         if (getenv("REVIEW_GUARD")) {
-            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
+            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), "Open");
+            if (!label) label = find_visible_text(screen_get_root(SCR_APPLAND), "OPEN");
+            assert(label);
             lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
             assert(guard_db_opens == 1);
             puts("PASS: SongSphere static guard on catalog/app launch; only Open initializes DB; other previews restored");
         }
         goto render;
     }
-    if (!strncmp(argv[3], "ssphere-", 8)) {            /* SongSphere built in: ssphere-0 first page, -1 list, -3 play; ssphere-tag = an album's tag page */
+    if (!strncmp(argv[3], "ssphere-", 8)) {            /* SongSphere built in: ssphere-0 as opened, -1 the pile, -3 the play page; ssphere-tag = one album's card */
         screen_set_anim(0);
         screens_init();
+        int site = getenv("SITE_CAPTURE") != NULL;         /* a picture for the website waits for its covers */
+        if (site) {
+            sd_io_init(media_local);
+            assert(sd_io_resume());
+            mdb_load();
+        }
         if (!strcmp(argv[3], "ssphere-tag")) sphere_ui_tag(1, getenv("SS_KEY") ? getenv("SS_KEY") : "Atlas", getenv("SS_KEY") ? getenv("SS_KEY") : "Atlas");
         else sphere_ui_test(atoi(argv[3]+8), getenv("SS_X") ? (float)atof(getenv("SS_X")) : 0.4f, getenv("SS_Y") ? (float)atof(getenv("SS_Y")) : 0.5f);
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < (site ? 300 : 30); i++) {
+            if (site) {
+                usleep(5000);
+                zthumb_tick();
+            }
             lv_tick_inc(10);
             lv_timer_handler();
         }
@@ -3420,7 +3432,7 @@ int main(int argc, char **argv) {
         cfg_set_int_deferred("eq_preset", 11);
         cfg_set_int_deferred("eq_last", 11);
         cfg_set_str("eq_name11", "Warm analogue");
-        if (getenv("QS_ITEMS")) simple_cfg_set_str_deferred(th_braun2() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items", getenv("QS_ITEMS"));
+        if (getenv("QS_ITEMS")) simple_cfg_set_str_deferred(th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items", getenv("QS_ITEMS"));
         if (getenv("ALBUM_VIEW")) cfg_set_int_deferred("album_view", atoi(getenv("ALBUM_VIEW")));
         if (getenv("DISCO_QS")) cfg_set_int_deferred("disco_qs_style", atoi(getenv("DISCO_QS")));
         if (getenv("DISCO_PROG")) cfg_set_int_deferred("disco_progress", atoi(getenv("DISCO_PROG")));
@@ -4827,8 +4839,8 @@ int main(int argc, char **argv) {
             review_hints();
             return 0;
         }
-        if (getenv("REVIEW_BRAUN2")) {
-            assert(th_braun2() && theme_preset() == THEME_PRESET_BRAUN2);
+        if (getenv("REVIEW_BRAUN")) {
+            assert(th_braun() && theme_preset() == THEME_PRESET_BRAUN);
             qs_wifi = qs_bt = 0;
             int items[QS_MAX_ITEMS];
             assert(quicksettings_items_load(items) == 8);
@@ -4852,7 +4864,7 @@ int main(int argc, char **argv) {
             int mid = lv_arc_get_value(bright);
             nav_touch((lv_point_t){294, 294}, 300);
             int high = lv_arc_get_value(bright);
-            fprintf(stderr, "BRAUN2 brightness endpoints: %d < %d < %d\n", low, mid, high);
+            fprintf(stderr, "BRAUN brightness endpoints: %d < %d < %d\n", low, mid, high);
             assert(low <= 6 && mid >= 20 && mid <= 24 && high >= 38);
             assert_visible_icon_glyphs(screen_get_root(SCR_QUICK));
             /* Radio tap and hold still use shared actions. */
@@ -4868,9 +4880,9 @@ int main(int argc, char **argv) {
             assert(send_count == before+1);
             assert(!strcmp(last_sent, "0201000C0002"));
             before = scrub_seek_calls;
-            assert(ui_np_seek_press(120, 222));
-            assert(ui_np_seek_move(238, 222));
-            assert(ui_np_seek_release(238, 222));
+            assert(ui_np_seek_press(120, 201));
+            assert(ui_np_seek_move(238, 201));
+            assert(ui_np_seek_release(238, 201));
             assert(scrub_seek_calls == before+1);
             assert(scrub_last_seek > 150000 && scrub_last_seek < 210000);
             int original[8];
@@ -4900,7 +4912,7 @@ int main(int argc, char **argv) {
             assert(!quicksettings_test_button(0));
             assert(!strcmp(cfg_get_str("qs_items", "untouched"), "untouched"));
             lv_indev_delete(in);
-            puts("PASS Braun 2.0: reverse brightness touch geometry, eight keys, radio tap/hold, transport, dial seek, editor persistence and empty state");
+            puts("PASS Braun: reverse brightness touch geometry, eight keys, radio tap/hold, transport, dial seek, editor persistence and empty state");
             return 0;
         }
         if (getenv("REVIEW_QS_PARITY")) {
@@ -6183,7 +6195,7 @@ int main(int argc, char **argv) {
                 usage_note_battery(pct[j], charging);
                 usage_refresh();
                 assert(lv_arc_get_value(arc) == pct[j]);
-                lv_color_t want = charging ? TC(STATUS_SUCCESS) : pct[j] <= 15 ? TC(STATUS_DANGER) : th_braun() ? TC(ACCENT_PRIMARY) : ui_current_accent();
+                lv_color_t want = charging ? (th_braun() ? TC(ACCENT_PRIMARY) : TC(STATUS_SUCCESS)) : pct[j] <= 15 ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : ui_current_accent();
                 assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), want));
             }
             puts("PASS: Battery geometry, mirrored sweep, centred title, pill layering and charge states");
@@ -6629,8 +6641,8 @@ int main(int argc, char **argv) {
             theme_upper(saver_title, sizeof saver_title, st.title);
             lv_obj_t *title = find_text(screen_get_root(scr), th_null() ? saver_title : st.title), *artist = find_text(screen_get_root(scr), st.artist);
             assert(title && artist);
-            assert(lv_label_get_long_mode(title) == ((th_simple() || th_braun2()) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
-            assert(lv_label_get_long_mode(artist) == ((th_simple() || th_braun2()) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
+            assert(lv_label_get_long_mode(title) == ((th_simple() || th_braun()) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
+            assert(lv_label_get_long_mode(artist) == ((th_simple() || th_braun()) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
             int extra = atoi(page+5);
             for (int i = 0; i < extra/10; i++) {
                 lv_tick_inc(10);

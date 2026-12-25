@@ -126,10 +126,19 @@ void usage_save(void) {
 /* First start after an update from firmware that kept no charge sessions: replay the recorded history (the last
  * 25 h) through the same rules, so a full charge made just before the update still restarts the totals - now if it
  * already ended, or when it ends (a charge still on, or unplugged at the top, carries on as the live session). */
+/* The Charging Limit in percent, 0 = none. FiiO's player only knows 80 %. */
+static int limit_saved(void) {
+    if (!ON_DISCFW) return simple_cfg_get_int("charge_protect", 0) ? 80 : 0;
+    int v = simple_cfg_get_int("charge_limit", 100);
+    return v < 100 ? v : 0;
+}
+static int limit_now(void) {                               /* 0 also while it is skipped once */
+    return !g_rep_ok ? limit_saved() : g_rep.limit < 100 ? g_rep.limit : 0;
+}
 static void restart_totals_at(uint32_t from);
 static void draw(void);
 static void rebuild_sessions(void) {
-    int lim = simple_cfg_get_int("charge_protect", 0);
+    int lim = limit_saved();
     uint32_t prev_t = 0;
     int prev_pct = -1;
     for (int i = 0; i < g_n; i++) {
@@ -221,7 +230,7 @@ int usage_plugged_in(void) {
     int r = plugged_listed();
     if (r == 1) return 1;
     /* on a charger right now (battcycle.h), or on a computer's USB */
-    if (bc_on_power(&g_cy, (uint32_t)time(NULL), simple_cfg_get_int("charge_protect", 0)) || usb_to_computer()) return 1;
+    if (bc_on_power(&g_cy, (uint32_t)time(NULL), limit_saved()) || usb_to_computer()) return 1;
     return r;
 }
 static int plugged_listed(void) {
@@ -263,9 +272,6 @@ static int plugged_listed(void) {
 /* The status poll that feeds usage_note_battery stops while the screen is off, so on its own the level and the
  * charger state froze there: a charge made with the screen off was never seen (the since-full totals never reset)
  * and screen-off minutes were logged at a stale level. So the recorder reads the gauge itself, once a minute. */
-static int limit_on(void) {
-    return g_rep_ok ? g_rep.limit < 100 : simple_cfg_get_int("charge_protect", 0);
-}
 static void report_apply(void) {
     g_batt = g_rep.pct;
     g_chg = !strcmp(g_rep.state, "charging");
@@ -323,10 +329,10 @@ static void cycle_events(int ev) {
 }                                                          /* the interface in between must not forget it */
 static void cycle_step(uint32_t now, int resume) {
     if (g_batt < 0) return;
-    bc_reading_t r = { now, g_batt, g_chg, g_mv, simple_cfg_get_int("charge_protect", 0) };
+    bc_reading_t r = { now, g_batt, g_chg, g_mv, limit_saved() };
     int was = g_cy.last_pct == BC_NONE ? -1 : (int)g_cy.last_pct, ev;
     if (g_rep_ok) {
-        r.limit = limit_on();
+        r.limit = limit_now();
         ev = bc_step_known(&g_cy, &r, g_rep.powered, !strcmp(g_rep.state, "full") || !strcmp(g_rep.state, "held"),
                            resume, g_n ? at(g_n - 1)->pct : -1);
     } else if (resume) ev = bc_resume(&g_cy, &r, g_n ? at(g_n - 1)->pct : -1, g_n ? (at(g_n - 1)->fl & (FL_CHG | FL_PWR)) != 0 : 0);
@@ -475,7 +481,7 @@ static int measured_minutes(int play, float *ma) {
     return (int)(bm_left_mah(&g_bm, pct) / p * 60.0f);
 }
 /* minutes until full while charging, from the rise over the last unbroken charging stretch (-1 = not enough yet).
- * "Full" is the Charging Limit's 80% when it's on, else 100%. */
+ * "Full" is the Charging Limit when there is one, else 100%. */
 static int full_minutes(int target) {
     if (g_rep_ok && g_rep.ma > 0) return bm_minutes_to(&g_bm, g_rep.pct, target, g_rep.ma);
     if (g_n < 2 || !(at(g_n - 1)->fl & (FL_CHG | FL_PWR))) return -1;
@@ -527,9 +533,9 @@ static int power_state(void) {
     if (g_rep_ok) return !g_rep.powered ? PS_BATTERY : !strcmp(g_rep.state, "charging") ? PS_CHARGING : !strcmp(g_rep.state, "full") ? PS_CHARGED :
                          !strcmp(g_rep.state, "held") ? PS_HELD : !strcmp(g_rep.state, "hot") ? PS_HOT : PS_PLUGGED;
     uint32_t now = (uint32_t)time(NULL);
-    if (!bc_on_power(&g_cy, now, simple_cfg_get_int("charge_protect", 0))) return g_chg ? PS_CHARGING : PS_BATTERY;
+    if (!bc_on_power(&g_cy, now, limit_saved())) return g_chg ? PS_CHARGING : PS_BATTERY;
     int rising = g_chg || (g_rise_at && now - g_rise_at < 10 * 60);
-    if (g_cy.full_seen) return simple_cfg_get_int("charge_protect", 0) ? PS_HELD : PS_CHARGED;
+    if (g_cy.full_seen) return limit_saved() ? PS_HELD : PS_CHARGED;
     return rising ? PS_CHARGING : PS_PLUGGED;
 }
 /* the last 24 hours as 48 half-hour bars: the level at the end of each half hour, green where it was on power,
@@ -582,6 +588,11 @@ static void last_day(uint32_t from, uint32_t to, int *play, int *scr) {   /* min
     *play = p / 60;
     *scr = s / 60;
 }
+/* The charge starts again a few points under the limit; a battery that was fuller when the cable came stays as it is. */
+static void held_text(char *b, size_t n, const char *held, int pct, int lim) {
+    if (pct > lim) snprintf(b, n, "%s at %d%%", held, pct);
+    else snprintf(b, n, pct >= 0 && pct < lim - 1 ? "%s near %d%%" : "%s at %d%%", held, lim);
+}
 static void draw(void) {
     if (g_zu) {
         zu_draw();
@@ -589,7 +600,7 @@ static void draw(void) {
     }
     if (!g_pct) return;
     int pct = g_batt >= 0 ? g_batt : (g_n ? at(g_n - 1)->pct : -1), ps = power_state();
-    int lim = limit_on();
+    int lim = limit_now();
     char b[64], b2[64];
     b2[0] = 0;
     if (pct >= 0) snprintf(b, sizeof b, "%d%%", pct);
@@ -597,15 +608,15 @@ static void draw(void) {
     lv_label_set_text(g_pct, b);
     lv_arc_set_value(g_ring, pct >= 0 ? pct : 0);
     int on_power = ps != PS_BATTERY;
-    lv_color_t acc = th_braun_family() ? TC(ACCENT_PRIMARY) : ui_current_accent();
-    lv_color_t c = on_power ? TC(STATUS_SUCCESS) : (pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : acc;
+    lv_color_t acc = th_braun() ? TC(ACCENT_PRIMARY) : ui_current_accent();
+    lv_color_t c = on_power ? (th_braun() ? acc : TC(STATUS_SUCCESS)) : (pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : acc;
     lv_obj_set_style_arc_color(g_ring, c, LV_PART_INDICATOR);
     if (on_power) lv_obj_remove_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_text_color(g_chg_ic, c, 0);
     char t[24], d[24];
     if (ps == PS_CHARGING) {
-        int target = lim ? 80 : 100, m = full_minutes(target);
+        int target = lim ? lim : 100, m = full_minutes(target);
         if (m < 0) {
             snprintf(b, sizeof b, "Charging");
             snprintf(b2, sizeof b2, "Estimating time to full...");
@@ -613,15 +624,16 @@ static void draw(void) {
         else {
             fmt_clock(t, sizeof t, time(NULL) + (time_t)m * 60);
             fmt_dur(d, sizeof d, m < 1 ? 1 : m);
-            snprintf(b, sizeof b, "%s at %s", lim ? "80%" : "Full", t);
+            if (lim) snprintf(b, sizeof b, "%d%% at %s", lim, t);
+            else snprintf(b, sizeof b, "Full at %s", t);
             snprintf(b2, sizeof b2, "Charging, %s to go", d);
         }
     } else if (ps == PS_CHARGED) {
         snprintf(b, sizeof b, "Charged");
         snprintf(b2, sizeof b2, !g_rep_ok && g_rise_at && time(NULL) - g_rise_at < 600 ? "Topping up" : "On the charger");
     } else if (ps == PS_HELD) {
-        snprintf(b, sizeof b, pct >= 0 && pct < 79 ? "Held near 80%%" : "Held at 80%%");
-        snprintf(b2, sizeof b2, "Charging Limit is on");
+        held_text(b, sizeof b, "Held", pct, lim);
+        snprintf(b2, sizeof b2, "Charging Limit is %d%%", lim);
     }
     else if (ps == PS_HOT) {
         snprintf(b, sizeof b, "Too warm to charge");
@@ -721,7 +733,7 @@ static void us_tick_cb(lv_timer_t *t) {
 }
 LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_12)
 LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_semibold_11)
-static lv_obj_t *g_zu_cap, *g_zu_l1, *g_zu_l2, *g_zu_l3, *g_zu_lim, *g_zu_tick, *g_zu_tlab;
+static lv_obj_t *g_zu_cap, *g_zu_l1, *g_zu_l2, *g_zu_l3, *g_zu_lim, *g_zu_tick;
 static void zdur(char *b, size_t n, int m) {
     if (m < 60) snprintf(b, n, "%dm", m);
     else if (m % 60 == 0 || m >= 600) snprintf(b, n, "%dh", (m + 30) / 60);
@@ -738,17 +750,23 @@ static lv_obj_t *zu_lab(lv_obj_t *root, const lv_font_t *f, lv_color_t c, int y)
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
     return l;
 }
+static void zu_limit(int lim) {
+    float a = (270.0f + 3.6f * lim) * 3.14159265f / 180.0f;
+    lv_obj_set_pos(g_zu_tick, 180 + (int)lroundf(cosf(a) * 170.5f) - 4, 180 + (int)lroundf(sinf(a) * 170.5f) - 4);
+    lv_label_set_text_fmt(g_zu_lim, "charge limit %d%%", lim);
+}
 static void zu_draw(void) {
     int pct = g_batt >= 0 ? g_batt : (g_n ? at(g_n - 1)->pct : -1);
-    int lim = limit_on();
+    int lim = limit_now();
     char b[80], d[24];
     if (pct >= 0) snprintf(b, sizeof b, "%d%%", pct);
     else snprintf(b, sizeof b, "-");
     lv_label_set_text(g_pct, b);
     lv_arc_set_value(g_ring, pct >= 0 ? pct : 0);
-    lv_color_t c = (power_state() == PS_BATTERY && pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : TC(ACCENT_PRIMARY);
+    lv_color_t c = (power_state() == PS_BATTERY && pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY);
     lv_obj_set_style_arc_color(g_ring, c, LV_PART_INDICATOR);
     if (lim) {
+        zu_limit(lim);
         lv_obj_remove_flag(g_zu_tick, LV_OBJ_FLAG_HIDDEN);
     } else lv_obj_add_flag(g_zu_tick, LV_OBJ_FLAG_HIDDEN);
     int ps = power_state();
@@ -757,19 +775,19 @@ static void zu_draw(void) {
         lv_obj_remove_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zu_l2, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zu_l3, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g_zu_tlab, LV_OBJ_FLAG_HIDDEN);   /* the limit reads at the bottom: a side label crowded the figure */
         if (lim) lv_obj_remove_flag(g_zu_lim, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_zu_lim, LV_OBJ_FLAG_HIDDEN);
         lv_obj_align(g_pct, LV_ALIGN_TOP_MID, 0, 96);
-        int target = lim ? 80 : 100, m = full_minutes(target);
-        if (ps == PS_HELD) snprintf(b, sizeof b, pct >= 0 && pct < 79 ? "plugged in · held near 80%%" : "plugged in · held at 80%%");
+        int target = lim ? lim : 100, m = full_minutes(target);
+        if (ps == PS_HELD) held_text(b, sizeof b, "plugged in · held", pct, lim);
         else if (ps == PS_HOT) snprintf(b, sizeof b, "too warm to charge");
         else if (ps == PS_CHARGED) snprintf(b, sizeof b, !g_rep_ok && g_rise_at && time(NULL) - g_rise_at < 600 ? "charged · topping up" : "plugged in · charged");
         else if (ps == PS_PLUGGED) snprintf(b, sizeof b, "plugged in · not charging");
         else if (m < 0) snprintf(b, sizeof b, "charging · estimating");
         else {
             zdur(d, sizeof d, m < 1 ? 1 : m);
-            snprintf(b, sizeof b, "charging · %s in %s", lim ? "80%" : "full", d);
+            if (lim) snprintf(b, sizeof b, "charging · %d%% in %s", lim, d);
+            else snprintf(b, sizeof b, "charging · full in %s", d);
         }
         lv_label_set_text(g_zu_l1, b);
         lv_obj_align(g_zu_l1, LV_ALIGN_TOP_MID, 0, 204);
@@ -777,7 +795,6 @@ static void zu_draw(void) {
     }
     lv_obj_remove_flag(g_zu_cap, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(g_zu_tlab, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(g_zu_l2, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(g_zu_l3, LV_OBJ_FLAG_HIDDEN);
     if (lim) lv_obj_remove_flag(g_zu_lim, LV_OBJ_FLAG_HIDDEN);
@@ -837,21 +854,14 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_set_style_arc_rounded(g_ring, false, LV_PART_MAIN);
     lv_obj_set_style_arc_rounded(g_ring, true, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(g_ring, TC(CONTROL_TRACK), LV_PART_MAIN);
-    /* the Charging Limit mark at 80% on the ring and its label just inside */
-    float a = (270.0f + 288.0f) * 3.14159265f / 180.0f;
+    /* the Charging Limit mark on the ring (zu_limit puts it in place) */
     g_zu_tick = lv_obj_create(root);
     lv_obj_remove_style_all(g_zu_tick);
     lv_obj_set_size(g_zu_tick, 8, 8);
     lv_obj_set_style_radius(g_zu_tick, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(g_zu_tick, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g_zu_tick, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(g_zu_tick, 180 + (int)lroundf(cosf(a) * 170.5f) - 4, 180 + (int)lroundf(sinf(a) * 170.5f) - 4);
     lv_obj_clear_flag(g_zu_tick, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    g_zu_tlab = lv_label_create(root);
-    lv_label_set_text(g_zu_tlab, "limit 80%");
-    lv_obj_set_style_text_font(g_zu_tlab, zune_font(&font_zune_regular_16), 0);
-    lv_obj_set_style_text_color(g_zu_tlab, TC(TEXT_MUTED), 0);
-    lv_obj_set_pos(g_zu_tlab, 180 + (int)lroundf(cosf(a) * 152), 180 + (int)lroundf(sinf(a) * 152) - 26);
     g_zu_cap = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 70);
     lv_label_set_text(g_zu_cap, "BATTERY");
     lv_obj_set_style_text_letter_space(g_zu_cap, 2, 0);
@@ -870,7 +880,6 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_add_event_cb(g_zu_l2, zu_cap_hold_cb, LV_EVENT_LONG_PRESSED, NULL);
     g_zu_l3 = zu_lab(root, &font_zune_regular_16, TC(TEXT_PRIMARY), 244);
     g_zu_lim = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 276);
-    lv_label_set_text(g_zu_lim, "charge limit 80%");
     /* keep the stock statics non-NULL so shared code paths stay safe */
     g_sub = g_sub2 = g_zu_l1;
     g_cap = g_zu_l2;
@@ -901,7 +910,7 @@ void usage_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun_family()) br_face(root);
+    if (th_braun()) br_face(root);
     int centered = th_simple() || th_null();
     int left = centered ? 0 : disco_mirror(), dx = centered ? 0 : (left ? 30 : -30);
     g_start = centered ? 130 : (left ? 220 : 40);
@@ -1028,7 +1037,7 @@ void usage_demo(int charging) {
         g_batt = 80;
         g_cy.pwr = 1;
         g_cy.full_seen = 1;
-        simple_cfg_set_int("charge_protect", 1);
+        simple_cfg_set_int(ON_DISCFW ? "charge_limit" : "charge_protect", ON_DISCFW ? 80 : 1);
     }
     if (!strcmp(st, "plugged")) {
         g_batt = 74;

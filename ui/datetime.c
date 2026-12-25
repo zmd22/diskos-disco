@@ -387,7 +387,7 @@ void datetime_refresh(void) {
     if (y >= YEARS) y = YEARS - 1;
     /* rows laid out from the rollers' real height (it depends on the theme's font) */
     int y0 = th_simple() ? 62 : 66;
-    lv_obj_update_layout(g_root);                       /* below the header, however tall the theme draws it (Braun 2.0's panel) */
+    lv_obj_update_layout(g_root);                       /* below the header, however tall the theme draws it (Braun's panel) */
     for (uint32_t k = 0; k < lv_obj_get_child_count(g_root); k++) {
         lv_obj_t *c = lv_obj_get_child(g_root, (int32_t)k);
         if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) || lv_obj_get_y(c) > 60) continue;

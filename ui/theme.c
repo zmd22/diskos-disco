@@ -343,12 +343,11 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_BRAUN2[2][THEME_CLR_COUNT], FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_TIDE[2][THEME_CLR_COUNT], FORK_BLINK[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_TIDE[2][THEME_CLR_COUNT], FORK_BLINK[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
     THEME_PRESETS_GENERATED
     [THEME_PRESET_RING] = { "Ring", FORK_RING[0], FORK_RING[1] },
-    [THEME_PRESET_BRAUN2] = { "Braun 2.0", FORK_BRAUN2[0], FORK_BRAUN2[1] },
     [THEME_PRESET_BRAUN] = { "Braun", FORK_BRAUN[0], FORK_BRAUN[1] },
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
@@ -361,7 +360,7 @@ static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *const theme_preset_names[THEME_PRESET_COUNT] = { THEME_PRESET_NAMES_GENERATED,
- [THEME_PRESET_RING] = "Ring", [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_BRAUN2] = "Braun 2.0", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_TIDE] = "Tide", [THEME_PRESET_BLINK] = "Blink", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
+ [THEME_PRESET_RING] = "Ring", [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_TIDE] = "Tide", [THEME_PRESET_BLINK] = "Blink", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && PRESETS[preset].name != NULL;
 }
@@ -385,7 +384,32 @@ static int role_px(int role) {
         [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_26] = 26, [THEME_FONT_UI_30] = 30, [THEME_FONT_UI_34] = 34, [THEME_FONT_UI_38] = 38, [THEME_FONT_UI_42] = 42, [THEME_FONT_UI_44] = 44, [THEME_FONT_UI_46] = 46, [THEME_FONT_UI_48] = 48 };
     return PX[role];
 }
+/* Disco: every text role in its own face at the size it had in Montserrat, which stays behind it for the symbols */
+static void disco_fonts_install(void) {
+    static const unsigned char PX[THEME_FONT_COUNT] = {
+        [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_10] = 10, [THEME_FONT_UI_12] = 12, [THEME_FONT_UI_14] = 14, [THEME_FONT_UI_16] = 16,
+        [THEME_FONT_UI_18] = 18, [THEME_FONT_UI_20] = 20, [THEME_FONT_UI_22] = 22, [THEME_FONT_UI_24] = 24, [THEME_FONT_UI_26] = 26,
+        [THEME_FONT_UI_28] = 28, [THEME_FONT_UI_30] = 30, [THEME_FONT_UI_32] = 32, [THEME_FONT_UI_34] = 34, [THEME_FONT_UI_36] = 36,
+        [THEME_FONT_UI_38] = 38, [THEME_FONT_UI_40] = 40, [THEME_FONT_UI_42] = 42, [THEME_FONT_UI_44] = 44, [THEME_FONT_UI_46] = 46,
+        [THEME_FONT_UI_48] = 48, [THEME_FONT_USER_14] = 14, [THEME_FONT_USER_16] = 16, [THEME_FONT_USER_18] = 18, [THEME_FONT_USER_20] = 20,
+        [THEME_FONT_HEADER] = 18, [THEME_FONT_HEADER_SM] = 16, [THEME_FONT_CLOCK] = 28, [THEME_FONT_SAVER_CLOCK] = 40, [THEME_FONT_DATE] = 14,
+        [THEME_FONT_MUSIC_TITLE] = 28, [THEME_FONT_MUSIC_ARTIST] = 20, [THEME_FONT_MUSIC_ALBUM] = 16,
+        [THEME_FONT_QS_BOLD_16] = 16, [THEME_FONT_QS_BOLD_18] = 18, [THEME_FONT_QS_BOLD_22] = 22 };
+    static lv_font_t symbols[THEME_FONT_COUNT];
+    for (int r = 0; r < THEME_FONT_COUNT; r++) {
+        g_tfp[r] = NULL;
+        if (!PX[r]) continue;                                              /* icon faces */
+        symbols[r] = *theme_font_original(PX[r]);
+        symbols[r].fallback = ui_font_cjk(PX[r] > 20 ? 20 : PX[r]);
+        disco_font(&g_tf[r], PX[r], &symbols[r]);
+        g_tfp[r] = &g_tf[r];
+    }
+}
 static void theme_fonts_install(void) {
+    if (th_disco()) {
+        disco_fonts_install();
+        return;
+    }
     for (int r = 0; r < THEME_FONT_COUNT; r++) {
         g_tfp[r] = NULL;
         if (!g_def || !g_def->font[r]) continue;
@@ -414,8 +438,8 @@ static void theme_fonts_install(void) {
         g_tf[r] = *face;
         /* the chain of the role's size (the largest chain is 20 px); 12 px and under: Montserrat 12 (symbols) */
         g_tf[r].fallback = px <= 12 ? &lv_font_montserrat_12 : ui_font_cjk(px > 20 ? 20 : px);
-        if (th_zune() || th_braun2()) {
-            /* Open Sans (Zune) and Inter (Braun 2.0) lack the shared magnifier and several app symbols.
+        if (th_zune() || th_braun()) {
+            /* Open Sans (Zune) and Inter (Braun) lack the shared magnifier and several app symbols.
              * Reuse Squash's icon faces before the existing language fallback. */
             static lv_font_t symbols[THEME_FONT_COUNT];
             extern const lv_font_t font_theme_20, font_theme_24;
@@ -473,6 +497,14 @@ const lv_font_t *theme_font_substitute(const lv_font_t *f) {
         if (f == ui_font_cjk(22)) return theme_font(THEME_FONT_UI_22);
         if (f == ui_font_cjk(24)) return theme_font(THEME_FONT_UI_24);
         if (f == ui_font_cjk(28)) return theme_font(THEME_FONT_UI_28);
+    }
+    if (th_disco()) {                                                      /* each size has its own face: nothing shrinks */
+        static const struct {
+            const lv_font_t *m;
+            theme_font_role_t r;
+        } D[] = { { &lv_font_montserrat_10, THEME_FONT_UI_10 }, { &lv_font_montserrat_22, THEME_FONT_UI_22 }, { &lv_font_montserrat_28, THEME_FONT_UI_28 },
+                  { &lv_font_montserrat_32, THEME_FONT_UI_32 }, { &lv_font_montserrat_36, THEME_FONT_UI_36 }, { &lv_font_montserrat_40, THEME_FONT_UI_40 } };
+        for (unsigned i = 0; i < sizeof D / sizeof D[0]; i++) if (D[i].m == f) return g_tfp[D[i].r];
     }
     for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++)
         if (T[i].m == f && g_tfp[T[i].r]) return g_tfp[T[i].r];
@@ -564,7 +596,7 @@ static void fork_palettes_init(void) {
         FORK_BRAUN[v][THEME_CLR_USAGE_FAINT] = v ? 0xE4DED4 : 0x2A2926;
         FORK_BRAUN[v][THEME_CLR_PRIMARY_PRESSED] = v ? 0xC84C12 : 0xC84C12;
         FORK_BRAUN[v][THEME_CLR_SWITCH_SELECTED] = v ? 0xF3C7AE : 0x6A3518;
-        FORK_BRAUN[v][THEME_CLR_ART_PLACEHOLDER] = 0x1C1C1E;
+        FORK_BRAUN[v][THEME_CLR_ART_PLACEHOLDER] = v ? 0xDCD6CB : 0x33322E;
         FORK_BRAUN[v][THEME_CLR_USAGE_CHARGE_BAND] = v ? 0xC6DEC9 : 0x22352A;
         FORK_BRAUN[v][THEME_CLR_USAGE_BAND] = v ? 0xD2CCC2 : 0x3E3D39;
         /* Braun component colours are palette roles too: the renderer never owns a second palette. */
@@ -572,15 +604,33 @@ static void fork_palettes_init(void) {
             theme_color_role_t role;
             uint32_t light, dark;
         } parts[] = {
-            {THEME_CLR_SURFACE_STRONG, 0xF5F2EC, 0x2A2926},
-            {THEME_CLR_DOT_GRID, 0xC4BEB4, 0x3A3935},
-            {THEME_CLR_BORDER, 0xD6D0C6, 0x3A3935},
-            {THEME_CLR_CONTROL_KNOB, 0x3A3936, 0xC9C5BD},
-            {THEME_CLR_CONTROL_FILL, 0x54524E, 0xE2DED6},
-            {THEME_CLR_ON_CONTROL, 0xFFFFFF, 0x1C1B19},
+            {THEME_CLR_CANVAS, 0xE9E5DB, 0x1B1A18},                  /* the matte body */
+            {THEME_CLR_SURFACE_STRONG, 0xF9F6EF, 0x272623},          /* the panel, dials, cards */
+            {THEME_CLR_SURFACE, 0xDFD9CD, 0x3A3833},                 /* flat keys on the panel, wells */
+            {THEME_CLR_SURFACE_RAISED, 0xD3CCBF, 0x45433D},
+            {THEME_CLR_SURFACE_PRESSED, 0xD3CCBF, 0x4A4842},
+            {THEME_CLR_SURFACE_SELECTED, 0xDFD9CD, 0x3A3833},
+            {THEME_CLR_LIST_PRESSED, 0xDFD9CD, 0x3A3833},
+            {THEME_CLR_CONTROL_TRACK, 0xCFC8BA, 0x4A4842},
+            {THEME_CLR_BORDER, 0xCDC6B8, 0x3F3D38},
+            {THEME_CLR_DOT_GRID, 0xBDB6A8, 0x0D0C0B},                /* the grille's holes */
+            {THEME_CLR_TEXT_PRIMARY, 0x1C1B19, 0xEDE9E0},
+            {THEME_CLR_TEXT_SECONDARY, 0x5F5B54, 0xACA79D},
+            {THEME_CLR_TEXT_MUTED, 0x6B675F, 0x9A958B},
+            {THEME_CLR_TEXT_DISABLED, 0xA8A296, 0x67635C},           /* unlit ticks, off */
+            {THEME_CLR_CONTROL_KNOB, 0xF6F2E9, 0x35332F},            /* a key's cap, and its glyph */
+            {THEME_CLR_ON_CONTROL, 0x1C1B19, 0xEDE9E0},
+            {THEME_CLR_CONTROL_FILL, 0x2E2D2A, 0xE4DFD5},            /* the cap of a key that is on */
             {THEME_CLR_GRABBER, 0xC8C4BC, 0x5E5C57},
-            {THEME_CLR_SURFACE_PRESSED, 0xCFC8BC, 0x46453F},
-            {THEME_CLR_ACTION_SHADOW, 0xA8A296, 0x000000}
+            {THEME_CLR_ACTION_SHADOW, 0x8F897C, 0x000000},
+            {THEME_CLR_ACCENT_PRIMARY, 0xE85A16, 0xEF6A24},
+            {THEME_CLR_ACCENT_EMPHASIS, 0xE85A16, 0xEF6A24},
+            {THEME_CLR_ACCENT_IDLE, 0xE85A16, 0xEF6A24},
+            {THEME_CLR_SWITCH_ON, 0xE85A16, 0xEF6A24},
+            {THEME_CLR_STATUS_SUCCESS, 0xE85A16, 0xEF6A24},
+            {THEME_CLR_STATUS_DANGER, 0xE85A16, 0xEF6A24},
+            {THEME_CLR_PRIMARY_PRESSED, 0xC84C12, 0xD85A18},
+            {THEME_CLR_ORBIT_HUB, 0xF9F6EF, 0x272623}
         };
         for (unsigned i = 0; i < sizeof parts/sizeof *parts; i++)
             FORK_BRAUN[v][parts[i].role] = v ? parts[i].light : parts[i].dark;
@@ -588,27 +638,6 @@ static void fork_palettes_init(void) {
 }
 /* Disco: the Ring palette re-tuned for text over the album cover (dark: white on a darkened cover; light: dark grey
  * on a lightened one). Surfaces are drawn translucent over the cover by disco.c; the accent defaults to cyan. */
-static void braun2_palettes_init(void) {
-    for (int v = 0; v < 2; v++) {
-        uint32_t *p = FORK_BRAUN2[v];
-        memcpy(p, FORK_BRAUN[v], sizeof FORK_BRAUN2[v]);
-        p[THEME_CLR_CANVAS] = v ? 0xEEEAE2 : 0x1E1D1B;
-        p[THEME_CLR_SURFACE] = p[THEME_CLR_SURFACE_STRONG] = v ? 0xE2DCD1 : 0x2B2A27;
-        p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_CONTROL_TRACK] = v ? 0xD6CFC3 : 0x363531;
-        p[THEME_CLR_BORDER] = v ? 0xC9C2B6 : 0x45433F;
-        p[THEME_CLR_DOT_GRID] = v ? 0xD3CDC2 : 0x2A2926;
-        p[THEME_CLR_TEXT_PRIMARY] = v ? 0x1C1B19 : 0xEEEAE2;
-        p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = v ? 0x66625B : 0xA8A39A;
-        p[THEME_CLR_TEXT_DISABLED] = v ? 0x9A958C : 0x726E67;
-        p[THEME_CLR_CONTROL_KNOB] = v ? 0x2B2A27 : 0xE6E1D8;
-        p[THEME_CLR_ON_CONTROL] = v ? 0xF2EFE8 : 0x1E1D1B;
-        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = p[THEME_CLR_SWITCH_ON] = v ? 0xE85A16 : 0xEF6A24;
-        p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-        p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = p[THEME_CLR_SURFACE_STRONG];
-        p[THEME_CLR_PRIMARY_PRESSED] = v ? 0xC84C12 : 0xD85A18;
-        p[THEME_CLR_STATUS_SUCCESS] = p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_ACCENT_PRIMARY];
-    }
-}
 static void disco_palettes_init(void) {
     for (int v = 0; v < 2; v++) {
         memcpy(FORK_DISCO[v], FORK_RING[v], sizeof FORK_DISCO[v]);
@@ -899,7 +928,7 @@ static void dunkel_palettes_init(void) {
 static const struct {
     int hue;                                        /* the cover hue it stands for, degrees; -1 = a cover without colour */
     uint32_t air, water;
-} TIDE_PAIRS[THEME_TIDE_PAIRS] = {
+} TIDE_PAIRS[THEME_TIDE_PAIRS + THEME_TIDE_MIXES] = {
     { 225, 0xFFC2B0, 0x0B3F9E },                    /* first: also what shows with no song */
     { 4,   0xBFE4FF, 0xA3230F },
     { 24,  0xFFE3B3, 0x8A3410 },
@@ -914,9 +943,12 @@ static const struct {
     { 300, 0xFFD2B8, 0x6C1D78 },
     { 335, 0xC7F2E3, 0x931650 },
     { -1,  0xECE5D6, 0x252A33 },
+    #define MIX(name, air, water) { -1, air, water },
+    TIDE_MIXES(MIX)                                 /* chosen in settings (tide_colours), whatever the cover is */
+    #undef MIX
 };
 static uint32_t g_tide_old[THEME_CLR_COUNT], g_tide_old_air, g_tide_old_water;
-static int g_tide_pair;
+static int g_tide_pair, g_tide_cover;                  /* the one that shows; the one the cover asks for */
 static uint32_t mix_rgb(uint32_t a, uint32_t b, int t) {   /* t/256 of a over b */
     uint32_t o = 0;
     for (int s = 0; s <= 16; s += 8) {
@@ -926,7 +958,7 @@ static uint32_t mix_rgb(uint32_t a, uint32_t b, int t) {   /* t/256 of a over b 
     return o;
 }
 void theme_tide_pair(int i, uint32_t *air, uint32_t *water) {
-    if (i < 0 || i >= THEME_TIDE_PAIRS) i = 0;
+    if (i < 0 || i >= THEME_TIDE_PAIRS + THEME_TIDE_MIXES) i = 0;
     *air = TIDE_PAIRS[i].air;
     *water = TIDE_PAIRS[i].water;
 }
@@ -951,13 +983,24 @@ static int tide_pair_for(uint32_t rgb) {
     }
     return best;
 }
+static int tide_pair_wanted(void) {                 /* 0 = the cover's, else a mix */
+    int m = cfg_get_int("tide_colours", 0);
+    return m > 0 && m <= THEME_TIDE_MIXES ? THEME_TIDE_PAIRS + m - 1 : g_tide_cover;
+}
+static int brightest(uint32_t c) {
+    int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255), m = r > g ? r : g;
+    return m > b ? m : b;
+}
 static void tide_palettes_init(void) {
     uint32_t air, water;
+    g_tide_pair = tide_pair_wanted();
     theme_tide_pair(g_tide_pair, &air, &water);
     memcpy(g_tide_old, FORK_TIDE[0], sizeof g_tide_old);
     for (int v = 0; v < 2; v++) {
         uint32_t *p = FORK_TIDE[v];
         uint32_t deep = mix_rgb(0, water, 77), low = mix_rgb(0, water, 40);   /* an empty bubble; a press */
+        if (brightest(water) < 0x24) deep = mix_rgb(air, water, 38), low = mix_rgb(air, water, 60);   /* black gets no darker */
+        if (brightest(air) < 0x24) deep = mix_rgb(0, water, 40), low = mix_rgb(0, water, 66);           /* white greys soon enough */
         memcpy(p, DEFAULT_DARK, sizeof FORK_TIDE[v]);
         p[THEME_CLR_SCRIM] = p[THEME_CLR_IMAGE_TINT] = 0x000000;
         p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = water;
@@ -1005,18 +1048,28 @@ static void tide_palettes_init(void) {
         p[THEME_CLR_STATUS_SUCCESS] = 0xA6F0B8;
         p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xFFB3A6;
         p[THEME_CLR_STATUS_WARNING] = 0xFFD98A;
+        if (brightest(air) < 0x24) {                /* white water: dark enough for it */
+            p[THEME_CLR_STATUS_SUCCESS] = 0x14672F;
+            p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xA3230F;
+            p[THEME_CLR_STATUS_WARNING] = 0x7A4B00;
+        }
     }
 }
-/* the pair the cover asks for; 1 if it is another one than now (theme_tide_map then carries built colours over) */
+/* the pair the cover asks for, unless a mix is set; 1 if it is another one than now (theme_tide_map then carries built colours over) */
 static int tide_live_accent(uint32_t rgb) {
-    int want = rgb == FORK_TIDE[0][THEME_CLR_ACCENT_PRIMARY] ? g_tide_pair : tide_pair_for(rgb);
-    for (int i = 0; i < THEME_TIDE_PAIRS; i++) if (rgb == TIDE_PAIRS[i].air) want = 0;   /* no song: the first pair */
+    if (rgb != FORK_TIDE[0][THEME_CLR_ACCENT_PRIMARY]) {
+        g_tide_cover = tide_pair_for(rgb);
+        for (int i = 0; i < THEME_TIDE_PAIRS; i++) if (rgb == TIDE_PAIRS[i].air) g_tide_cover = 0;   /* no song: the first pair */
+    }
+    int want = tide_pair_wanted();
     if (want == g_tide_pair) return 0;
     theme_tide_pair(g_tide_pair, &g_tide_old_air, &g_tide_old_water);
-    g_tide_pair = want;
     tide_palettes_init();
     lvgl_colours();
     return 1;
+}
+int theme_tide_mix_changed(void) {
+    return th_tide() && tide_live_accent(FORK_TIDE[0][THEME_CLR_ACCENT_PRIMARY]);
 }
 /* Where c sits between two ends, in 1/64: its distance off that line must stay within a few steps of rounding */
 static int on_line(uint32_t c, uint32_t from, uint32_t to) {
@@ -1154,7 +1207,6 @@ static void fork_config_migrate(void) {
 
 void theme_init(void) {
     fork_palettes_init();
-    braun2_palettes_init();
     disco_palettes_init();
     null_palettes_init();
     simple_palettes_init();
@@ -1164,6 +1216,7 @@ void theme_init(void) {
     zune_palettes_init();
     classic_palettes_init();
     fork_config_migrate();
+    if (cfg_get_int("theme_preset", -1) == THEME_PRESET_BRAUN2) cfg_set_int("theme_preset", THEME_PRESET_BRAUN);   /* the two became one */
     /* Import the retired toggle once; the three-way setting owns all new changes. */
     if (cfg_get_int("theme_auto", 0)) {
         if (cfg_set_int("theme_variant", 2) == 0) cfg_set_int("theme_auto", 0);

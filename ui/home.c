@@ -293,7 +293,7 @@ void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t w
 void home_set_clock(const char *time_text, const char *sub_text)
 {
     snprintf(g_st_time, sizeof g_st_time, "%s", time_text ? time_text : "");
-    if (th_braun_family()) {
+    if (th_braun()) {
         bhome_set_clock(time_text, sub_text);
         return;
     }
@@ -335,7 +335,7 @@ void home_set_weather(const char *text)
     char s[96];
     wx_short(text, s, sizeof s);
     snprintf(g_st_wx, sizeof g_st_wx, "%s", s);
-    if (th_braun_family()) {
+    if (th_braun()) {
         const char *p = s;
         while (*p == ' ') p++;
         bhome_set_weather(p);
@@ -425,7 +425,7 @@ void home_set_status(int batt, int charging, int wifi, int bt)
 {
     g_st_batt = batt;
     g_st_chg = charging;
-    if (th_braun_family()) {
+    if (th_braun()) {
         bhome_set_status(batt, charging, wifi, bt);
         return;
     }
@@ -474,7 +474,7 @@ static lv_obj_t *g_hb_lib, *g_hb_srch;   /* Library / Search, recoloured with th
 void home_set_now_playing(const char *title, const char *artist,
                           lv_color_t accent, bool playing)
 {
-    if (th_braun_family()) {
+    if (th_braun()) {
         bhome_set_now_playing(title, artist, playing);
         return;
     }
@@ -528,7 +528,7 @@ void home_set_accent(lv_color_t accent)
         home_shortcuts_refresh();
         return;
     }
-    if (th_braun_family()) return;                                  /* Braun: orange only */
+    if (th_braun()) return;                                  /* Braun: orange only */
     if (th_disco_family()) {
         dhome_set_accent(accent);
         return;
@@ -553,7 +553,7 @@ void home_set_backdrop_enabled(int on) {
 }
 void home_set_backdrop(const void *src)
 {
-    if (th_braun_family() || th_zune() || th_disco_family() || th_null()) return;
+    if (th_braun() || th_zune() || th_disco_family() || th_null()) return;
     if (!g_home_bg_on) src = NULL;
     if (g_home_bg) lv_image_set_src(g_home_bg, NULL);   /* same RAM buffer, new pixels: force a redraw */
     if (!g_home_bg || !g_home_scrim) return;
@@ -569,7 +569,7 @@ void home_set_backdrop(const void *src)
 
 void home_set_art_src(const void *src)
 {
-    if (th_braun_family() || th_zune() || th_disco_family() || th_null()) return;
+    if (th_braun() || th_zune() || th_disco_family() || th_null()) return;
     if (!g_np_art_img || !g_np_thumb_glyph) return;
 
     if (src && g_art_on) {
