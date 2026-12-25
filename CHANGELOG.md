@@ -4,6 +4,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+- **Tighter menus in Dunkel, Tide, Blink and Disco.** The settings rows sit closer together, so more fit on the screen, and they follow
+  **Text size**: Small shows about six instead of four. Disco's menu text is a size larger, and a long name no longer runs under its arrow.
 - **Tide: your own colours.** **Tide settings › Colours** has twelve fixed mixes for those who don't want the cover's, from Peach & Blue to
   Black & White. [More](docs/themes/tide.md)
 - **Tide: gesture control.** With **Tide settings › Controls** set to **Gestures**, title and artist are the gesture field, as in Dunkel: swipe right for
