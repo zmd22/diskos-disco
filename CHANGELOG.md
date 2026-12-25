@@ -8,6 +8,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   a pocket, that cover lights up, turns to the top and becomes your album. **Play** or a tap on the cover starts it from the first song, the arrows
   or a hold on the cover spin again, and swiping back leaves. It uses the fonts and colours of every theme and much less memory.
 - Albums without an album artist show their artist in Album Roulette instead of "Unknown artist".
+- **DAC Filter** (**Settings › Audio**): every option now sets the filter it names. Until now only **Fast LL** did, also with the default, **Slow LL**,
+  so the sound can change a little after this update.
 
 ## 5.0.6
 
