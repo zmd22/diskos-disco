@@ -72,7 +72,8 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 
 Set the screensaver and screen-off delays in **Settings › Display › Screensaver & lock**. **Lock on timeout** there stops
 pocket touches from waking a screen that turned itself off. **Idle Power-off** is in **Settings › Battery & power**; it never kicks in while
-music is playing or the Disc is charging. The **Sleep timer** in **Settings › Playback** pauses or switches off after a set time.
+music is playing or the Disc is charging. **Charging**, on the same page, has a limit from 50 to 100 %, gentler charging and a
+heat limit ([more](DISPLAY_SETTINGS.md#charging)). The **Sleep timer** in **Settings › Playback** pauses or switches off after a set time.
 
 In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
 

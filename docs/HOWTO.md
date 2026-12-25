@@ -1,6 +1,6 @@
 # How-to
 
-Where to find things. Every path starts in **Settings** and is for 5.1.0 or later. Options that don't apply to your theme are
+Where to find things. Every path starts in **Settings** and is for 5.2.0 or later. Options that don't apply to your theme are
 hidden.
 
 | To… | Go to |
@@ -12,6 +12,8 @@ hidden.
 | Change the Now Playing look | Display › *your theme* settings › Music screen |
 | Change the sound with simple faders or PEQ | Audio › Equalizer |
 | Swap Dunkel's buttons for gestures | Display › Dunkel settings › Music screen › Controls › Gestures |
+| Swap Tide's buttons for gestures | Display › Tide settings › Controls › Gestures |
+| Give Tide fixed colours | Display › Tide settings › Colours |
 | Choose a DAC filter | Audio › DAC Filter |
 | Set up Immersive | Display › Lyrics & Immersive |
 | Use the Shade for Quick Settings | Display › Menus & gestures › Quick Settings style › Shade |
@@ -25,6 +27,9 @@ hidden.
 | Set screensaver and screen-off delays | Display › Screensaver & lock |
 | Lock the screen when it turns off | Display › Screensaver & lock › Lock on timeout |
 | Set a sleep timer | Playback › Sleep timer |
+| Stop charging at 80 % (or any limit from 50 %) | Battery & power › Charging › Charging Limit |
+| Charge to 100 % just this once | Battery & power › Charging › Skip Limit Once |
+| Charge more gently, or pause when warm | Battery & power › Charging › Charging Speed, Heat Limit |
 | Turn online covers, lyrics or weather on or off | Connectivity › Online services |
 | Use the 24-hour clock | System › Date & Time |
 | Look for new music on the card | Library › Rescan Library |
@@ -44,6 +49,7 @@ A few gestures:
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 
 - **Search:** leave out accents and punctuation if you like; "acdc" finds AC/DC. Words can come from the title, the artist and the album.
+- **Tag music by mood:** hold a song, album or artist, choose **Mood**, and push the cover towards one of the eight moods, or tap the mood. To play one: Library › Moods.
 - **Let chance pick an album:** Apps › Album Roulette. [More](ALBUM_ROULETTE_INSTALL.md)
 - **Play a song next:** hold it in the library, then **Play next**. It works for albums, artists, genres and folders too.
 
