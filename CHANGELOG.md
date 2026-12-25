@@ -2,7 +2,9 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased
+## 5.0.6
+
+**A clearer Immersive, new Wi-Fi, Bluetooth and Shade screens, gestures in Dunkel.** [Release notes](docs/releases/v5.0.6.md)
 
 - **Immersive** is easier to read, in every theme. Time, format and artist are larger and follow **Font Size**, long titles get two lines, and
   lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
@@ -16,6 +18,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   The details of a network or device look the same way.
 - **Shade** (Quick Settings style) is new: three quarters of the screen, larger cover, title and buttons, and a moving tab that shows you can pull
   further for Quick Settings. It opens while you swipe and moves smoothly. A tap on the cover or title opens the album.
+- **Accented letters:** Œ and œ are right in Tide, which showed a C with a dot instead, and the Shade shows accents in every theme.
 
 ## 5.0.5
 
