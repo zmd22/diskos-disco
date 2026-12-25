@@ -2,7 +2,9 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased
+## 5.0.6
+
+**A clearer Immersive, new Wi-Fi, Bluetooth and Shade screens, gestures in Dunkel.** [Release notes](docs/releases/v5.0.6.md)
 
 - **Immersive** is easier to read, in every theme. Time, format and artist are larger and follow **Font Size**, long titles get two lines, and
   lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
