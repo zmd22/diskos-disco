@@ -5,7 +5,7 @@
 #     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR            a test version, known by its commit
 #     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR release    a release, known by DISCO_VERSION
 #
-# Needs squashfs-tools with LZO, patch, and both programs built for the Disc from a committed tree:
+# Needs squashfs-tools with LZO, patch, python3, and both programs built for the Disc from a committed tree:
 #     make -C ui clean && make -C ui CROSS=... DISCFW=1 mq_ui && make -C ui CROSS=... diskos-artdec
 # Must run as root, so that the files in the image keep their owners. It contains none of FiiO's files: discfw takes those from the
 # player's own recovery partition at startup.
@@ -48,6 +48,7 @@ trap 'rm -rf "$tmp"' EXIT
 r=$tmp/root
 unsquashfs -no-progress -d "$r" "$base" > /dev/null
 patch -s -p1 -d "$r" < "$here/rootfs.patch"
+python3 "$here/fix-dac-filter.py" "$r/usr/sbin/discd"
 find "$r" -name '*.orig' -exec rm {} +
 cp -R --no-preserve=ownership "$here/overlay/." "$r/"
 install -D -m 0755 "$top/ui/mq_ui" "$r/usr/bin/discui"     # discfw starts, watches and updates its interface by this name
