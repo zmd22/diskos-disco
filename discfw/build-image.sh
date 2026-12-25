@@ -3,7 +3,7 @@
 # Makes the Disco image: discfw's released root filesystem with Disco as its interface.
 #
 #     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR            a test version, known by its commit
-#     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR release    a release, known by DISCO_VERSION
+#     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR release    a release, known by DISCO_VERSION (and DISCO_TEST_LABEL)
 #
 # Needs squashfs-tools with LZO, patch, python3, and both programs built for the Disc from a committed tree:
 #     make -C ui clean && make -C ui CROSS=... DISCFW=1 mq_ui && make -C ui CROSS=... diskos-artdec
@@ -36,10 +36,11 @@ number=                                                    # only releases have 
 if [ "${3:-}" = release ]; then
 	echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || die "DISCO_VERSION is not a release number: $version"
 	[ "$commit" = "${commit%-dirty}" ] || die "commit your changes before building a release"
-	grep -q '^#define DISCO_TEST_LABEL ""' "$top/ui/version.h" || echo "build-image: a test build of $version, not for everyone" >&2
+	label=$(sed -n 's/^#define DISCO_TEST_LABEL *"\(.*\)".*/\1/p' "$top/ui/version.h")
+	echo "$label" | grep -qE '^[a-z]*$' || die "DISCO_TEST_LABEL must be plain small letters: $label"
 	grep -aqF "$version" "$top/ui/mq_ui" || die "ui/mq_ui isn't version $version; build it again"
-	number=$version
-	name=discfw-disco-$version.squashfs
+	number=$version${label:+-$label}                       # 5.1.0-test: a test build after 5.1.0, not for everyone
+	name=discfw-disco-$number.squashfs
 fi
 
 mkdir -p "$out"
