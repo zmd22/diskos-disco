@@ -9,6 +9,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   shake, the standby clock is sharp, and long names in the navigation circle stay clear of its dots.
 - **Disco theme, motion:** a new cover dissolves in, title and artist glide in from the side you skip to, and buttons light up in the accent under your
   finger. The navigation circle grows out of its tab, and icon, name and dot move along with your swipe.
+- **SongSphere:** tagging is one push now. The cover is a card: push or flick it towards one of eight moods on the rim, or tap the mood, and
+  you're back where you were. **Mood** is in the playing song's menu and in every held song, album and artist, in every theme, and for several
+  picked at once. **Moods** is in the Library, where a coloured dot marks tagged albums and artists. Your existing tags stay.
 
 ## 5.1.0
 
