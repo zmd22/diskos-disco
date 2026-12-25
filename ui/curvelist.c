@@ -379,7 +379,15 @@ static int label_text_x(lv_obj_t *l, int x, int w) {
 static void curve(curvelist_t *c) {
     if (c->own_rows) return;
     if (curvelist_wheel() && !wheel_excluded(c->list)) {
-        curvelist_wheel_list(c->list, 48);
+        int rh = 48;                                                       /* shorter rows (the settings menus): their own height */
+        for (uint32_t i = 0; i < lv_obj_get_child_count(c->list); i++) {
+            lv_obj_t *r = lv_obj_get_child(c->list, i);
+            if (!lv_obj_has_flag(r, LV_OBJ_FLAG_USER_1)) continue;
+            int h = lv_obj_get_height(r);
+            if (h > 0 && h < rh) rh = h;
+            break;
+        }
+        curvelist_wheel_list(c->list, rh);
         for (uint32_t i = 0; i < lv_obj_get_child_count(c->list); i++) {
             lv_obj_t *r = lv_obj_get_child(c->list, i);
             if (lv_obj_has_flag(r, LV_OBJ_FLAG_USER_1)) curvelist_wheel_row(r, c->list);

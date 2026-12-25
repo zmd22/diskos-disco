@@ -2023,6 +2023,29 @@ static void detail_toggle_cb(lv_event_t *e) {
 }
 static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
+/* Dunkel, Tide, Blink and Disco: menu rows follow Settings > Text size, close to the Library's spacing */
+static int menu_tight(void) {
+    return th_dunkel() || th_disco();
+}
+static int menu_row_h(void) {
+    return th_null() ? 64 : !menu_tight() ? TH_ROW_H : theme_font_size() == 0 ? 40 : 46;
+}
+/* a menu row's name: Disco's is one size up (18 / 20 / 22 px) */
+static const lv_font_t *menu_face(void) {
+    if (th_disco()) return theme_font_size() == 2 ? TF(UI_22) : TF(UI_20);
+    return th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST;
+}
+/* one-line rows: every label on the row's middle line, whatever its height */
+static void menu_row_centre(lv_obj_t *row) {
+    if (!menu_tight()) return;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(row); i++) {
+        lv_obj_t *l = lv_obj_get_child(row, i);
+        if (!lv_obj_check_type(l, &lv_label_class) || lv_obj_get_style_align(l, 0) != LV_ALIGN_DEFAULT) continue;
+        int h = lv_font_get_line_height(lv_obj_get_style_text_font(l, 0));
+        lv_obj_set_height(l, h);
+        lv_obj_set_y(l, (menu_row_h() - h) / 2);
+    }
+}
 static lv_obj_t *g_choice_list;                         /* the open choice's rows */
 static void detail_choice_async(void *u) {
     (void)u;
@@ -2542,7 +2565,7 @@ void setting_detail_refresh(void) {
         /* every option as a row; the current one ticked. Themes also show three colour dots (background, surface,
          * accent) in the current Dark/Light variant, so each can be judged before picking. */
         lv_obj_t *list = make_list(g_detail_root);
-        lv_obj_set_height(list, s->opts == OPT_TIDE_MIX ? 250 : 210);
+        lv_obj_set_height(list, s->opts == OPT_TIDE_MIX || (menu_tight() && !strcmp(s->cfg_key, "theme_preset")) ? 250 : 210);
         g_choice_list = list;
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
         int nrows = is_theme ? N_THEME_SHOWN : shown_opts(s);
@@ -2585,7 +2608,7 @@ void setting_detail_refresh(void) {
                 lv_obj_set_size(lbl, 200, lv_font_get_line_height(TF(USER_16)));
             }
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
-            lv_obj_set_style_text_font(lbl, is_gif(s) || s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
+            lv_obj_set_style_text_font(lbl, is_gif(s) || s->opts == i18n_lang_names ? TF(USER_16) : th_disco() ? menu_face() : TF(UI_16), 0);   /* native names: any script */
             lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
             if (cur) {
                 lv_obj_t *ck = lv_label_create(row);
@@ -2799,7 +2822,7 @@ static lv_obj_t *make_list(lv_obj_t *root) {
     lv_obj_set_pos(list, 30, 70);
     lv_obj_set_size(list, 300, 250);
     lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_pad_row(list, 8, 0);       /* small gap between cards (matches the design) */
+    lv_obj_set_style_pad_row(list, menu_tight() ? 4 : 8, 0);       /* small gap between cards (matches the design) */
     lv_obj_set_style_pad_bottom(list, 44, 0);   /* round bottom bezel: last row must scroll fully clear */
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   /* rows on the centre line */
@@ -2813,7 +2836,7 @@ static lv_obj_t *make_list(lv_obj_t *root) {
 static lv_obj_t *setting_card(lv_obj_t *list) {
     lv_obj_t *row = lv_button_create(list);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, 288, th_null() ? 64 : TH_ROW_H);
+    lv_obj_set_size(row, 288, menu_row_h());
     lv_obj_set_style_radius(row, th_disco_family() ? LV_RADIUS_CIRCLE : TH_R_ROW, 0);   /* Disco: rounded line containers */
     lv_obj_set_style_bg_color(row, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(row, LV_OPA_70, 0);
@@ -2877,12 +2900,12 @@ static void settings_disco_list(lv_obj_t *root) {          /* styled like the su
         lv_obj_add_event_cb(r, disco_cat_cb, LV_EVENT_CLICKED, (void *)(intptr_t)g);
         lv_obj_t *ic = lv_label_create(r);
         lv_label_set_text(ic, GROUP_ICONS[g]);
-        lv_obj_set_style_text_font(ic, th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_font(ic, th_disco() ? TH_F_LIST : menu_face(), 0);   /* Disco: a wide icon stays clear of the name */
         lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
         lv_obj_set_pos(ic, 18, 16);
         lv_obj_t *n = lv_label_create(r);
         lv_label_set_text(n, GROUPS[g]);
-        lv_obj_set_style_text_font(n, th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_font(n, menu_face(), 0);
         lv_obj_set_style_text_color(n, TC(TEXT_PRIMARY), 0);
         lv_obj_set_pos(n, th_simple() ? 52 : 50, th_simple() ? 14 : 16);
         if (th_simple()) lv_obj_set_y(ic, 14);
@@ -2896,6 +2919,7 @@ static void settings_disco_list(lv_obj_t *root) {          /* styled like the su
         lv_obj_set_pos(c, 150, 18);
         lv_obj_set_style_text_align(c, LV_TEXT_ALIGN_RIGHT, 0);
         theme_list_row(r);
+        menu_row_centre(r);
     }
     curvelist_update(&cl);
     g_settings_motion = curvelist_disco_scroll();
@@ -3170,7 +3194,7 @@ void setlist_refresh(void) {
         lv_obj_set_pos(lbl, 18, th_simple() ? 14 : 16);
         lv_obj_set_width(lbl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 116 : 202);
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_style_text_font(lbl, th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST, 0);
+        lv_obj_set_style_text_font(lbl, menu_face(), 0);
         lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
 
         char b[40];
@@ -3204,6 +3228,21 @@ void setlist_refresh(void) {
             int disabled = display_disabled_reason(s) != NULL;
             lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : th_dunkel() || th_braun() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
             lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
+            if (menu_tight()) {                                        /* one line: a long name steps down first, and gives way to the arrow in a narrow row */
+                const char *nm = display_label(s);                     /* the label may already hold a shortened copy */
+                int room = disabled ? 180 : th_dunkel() ? 222 : 202;
+                const lv_font_t *f = th_dunkel() ? TF(USER_20) : lv_obj_get_style_text_font(lbl, 0);   /* the kit's row face */
+                const char *val = lv_label_get_text(vl);
+                int upto = 270 - lv_text_get_width(val, strlen(val), lv_obj_get_style_text_font(vl, 0), 0) - 6 - 18;
+                if (!disabled && room > upto) room = upto;
+                if (lv_text_get_width(nm, strlen(nm), f, 0) > room) {
+                    lv_obj_set_style_text_font(lbl, TF(UI_18), 0);
+                    kit_keep(lbl);
+                    lv_obj_add_flag(lbl, THEME_TITLE_STEPPED);          /* Dunkel's pass leaves this face alone */
+                }
+                if (s->apply != apply_rescan) lv_label_set_text(lbl, nm);   /* Rescan keeps its live progress */
+                lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
+            }
             if (th_braun()) {                                          /* Braun: one line between two rules; a long name steps down first */
                 lv_point_t sz;
                 lv_text_get_size(&sz, lv_label_get_text(lbl), br_font(20, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);   /* the kit's row face */
@@ -3212,7 +3251,7 @@ void setlist_refresh(void) {
                     kit_keep(lbl);
                 }
             }
-            lv_obj_set_height(lbl, LV_SIZE_CONTENT);
+            lv_obj_set_height(lbl, menu_tight() ? lv_font_get_line_height(lv_obj_get_style_text_font(lbl, 0)) : LV_SIZE_CONTENT);
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 18, 0);
             if (th_braun()) lv_obj_align(vl, LV_ALIGN_LEFT_MID, 228, 0);
             if (disabled) {
@@ -3237,6 +3276,7 @@ void setlist_refresh(void) {
          * columns clipped long names at the curved screen edge. */
         if (s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s)) {
             lv_obj_set_align(lbl, LV_ALIGN_TOP_LEFT);          /* centred above */
+            if (menu_tight()) lv_obj_set_height(row, TH_ROW_H);   /* two lines need the full height */
             lv_obj_set_pos(lbl, 18, 4);
             lv_obj_set_width(lbl, lv_pct(88));
             lv_obj_set_height(lbl, lv_font_get_line_height(TH_F_LIST));
@@ -3249,7 +3289,7 @@ void setlist_refresh(void) {
             lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
             kit_keep(lbl);
             kit_keep(vl);
-        }
+        } else menu_row_centre(row);
     }
     curvelist_update(&cl);
 }

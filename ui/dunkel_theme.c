@@ -40,7 +40,7 @@ static void text_control(lv_obj_t *o, int text_button) {
 /* list text in Inter, whatever face the screen picked (its CJK / symbol fallbacks come with the role); glyph labels
  * keep their own icon face */
 static void row_face(lv_obj_t *o, int big) {
-    if (!lv_obj_check_type(o, &lv_label_class)) return;
+    if (!lv_obj_check_type(o, &lv_label_class) || lv_obj_has_flag(o, THEME_TITLE_STEPPED)) return;   /* a long menu name, stepped down by its screen */
     const char *t = lv_label_get_text(o);
     if (!t || (unsigned char)t[0] == 0xEF) return;
     const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
