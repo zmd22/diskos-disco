@@ -10,6 +10,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   Black & White. [More](docs/themes/tide.md)
 - **Tide: gesture control.** With **Tide settings › Controls** set to **Gestures**, title and artist are the gesture field, as in Dunkel: swipe right for
   next, left for previous, double-tap to play or pause. It replaces **Playback buttons**; a Disc that had them off gets Gestures.
+- **Tide: gestures you can see.** A large sign with small bubbles swims through the water at the bottom the way you swiped; play and pause rise
+  from below. The small icon on the cover and the play/pause sign are gone.
 - **Tide:** the artist on Now Playing is larger, and a long name gets a second line.
 - **Tide and Blink** take their colours from the cover even if you had picked a fixed accent colour in another theme.
 - **Charging** (**Settings › Battery & power**) is a page of its own. **Charging Limit** goes from 50 to 100 % in steps of 5, **Skip Limit Once**
