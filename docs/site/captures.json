@@ -782,6 +782,26 @@
       },
       "source_commit": "da1ab4464d13b22b9102bd44d7172b78fde42193",
       "release": "v5.0.4"
+    },
+    {
+      "file": "screens/disco51-controls.webp",
+      "theme": 10,
+      "variant": 0,
+      "scene": "preview-immersive",
+      "options": {
+        "SITE_IMM_CONTROLS": "1"
+      },
+      "source_commit": "d47dfb2ceb3a4c5f7a1948f3b47297956e4a4f93",
+      "release": "v5.1.0"
+    },
+    {
+      "file": "screens/disco51-roulette.webp",
+      "theme": 10,
+      "variant": 0,
+      "scene": "roulette-4000",
+      "options": {},
+      "source_commit": "d47dfb2ceb3a4c5f7a1948f3b47297956e4a4f93",
+      "release": "v5.1.0"
     }
   ]
 }
