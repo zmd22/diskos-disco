@@ -191,6 +191,25 @@ static void glide_row(uint32_t *d, int y, int p) {
             else row_dim(d, o, w, 256 - ((256 - G.dim) * p >> 8));
             break;
         }
+        case FBPAN_SHADE_DOWN: {
+            int off = G.edge * q >> 8;                     /* the part still above the screen */
+            if (y < G.edge - off) memcpy(d, n + (size_t)off * w, (size_t)w * 4);
+            else if (y >= G.edge && p > 232) memcpy(d, n, (size_t)w * 4);   /* what hangs below the edge */
+            else row_dim(d, o, w, 256 - ((256 - G.dim) * p >> 8));
+            break;
+        }
+        case FBPAN_SHADE_UP: {
+            int off = G.edge * p >> 8;
+            if (y < G.edge - off) memcpy(d, o + (size_t)off * w, (size_t)w * 4);
+            else row_dim(d, n, w, 256 - ((256 - G.dim) * q >> 8));
+            break;
+        }
+        case FBPAN_SHADE_ON: {
+            int off = h * p >> 8;
+            if (y < off) memcpy(d, n + (size_t)(h - off) * w, (size_t)w * 4);
+            else memcpy(d, o + (size_t)(y - off) * w - (size_t)y * w, (size_t)w * 4);
+            break;
+        }
     }
     if (top) top_row(d, y);
 }
@@ -280,7 +299,7 @@ int fbpan_glide(int kind, int edge, int dim, int ms) {
     if (G.state != G_WAIT) {
         memcpy(G.old, G.cur, (size_t)G.w * G.h * 4);
         /* the control is drawn once, over both pictures. A screen without it slides over the old one's instead. */
-        if (T.on && !(T.gone && (kind == FBPAN_PUSH || kind == FBPAN_PUSH_LEFT)))
+        if (T.on && kind <= FBPAN_POP_LEFT && !(T.gone && (kind == FBPAN_PUSH || kind == FBPAN_PUSH_LEFT)))
             for (int y = 0; y < G.h; y++) top_lift(G.old + (size_t)y * G.w, y);
     }
     T.on = T.gone = 0;                                     /* the new screen says whether it has it, as it is drawn */

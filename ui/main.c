@@ -5223,6 +5223,22 @@ int main(int argc, char **argv) {
                     } else dk_fired = 0;
                     if (dk_fired && g_touch) lv_indev_wait_release(g_touch);
                 }
+                /* the Shade in every theme: it comes, goes on to Quick settings and leaves as soon as the swipe counts, not on lift */
+                if (npshade_style() && !dk_fired && !woke && !fsart_touch && !sleep_touch && (shade_touch || !seek_touch)
+                   && lv_tick_elaps(sms) < 900 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
+                    int down = p.y > sy, cur = screen_current();
+                    dk_fired = 1;
+                    if (npshade_active() && shade_touch) {
+                        if (down) npshade_grow();
+                        else if (sy <= 320) npshade_close();
+                        else dk_fired = 0;                          /* from the bottom edge: Home, on lift */
+                    } else if (!shade_touch && down && sy < 40 && rim_state == RIM_IDLE && !dunkel_sheet_active() && !npshade_active()
+                              && cur != SCR_HOME && cur != SCR_NOWPLAYING && cur != SCR_QUICK && cur != SCR_SAVER) {
+                        onboarding_discovered(HINT_QUICK);
+                        npshade_open();
+                    } else dk_fired = 0;
+                    if (dk_fired && g_touch) lv_indev_wait_release(g_touch);
+                }
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
                    && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);

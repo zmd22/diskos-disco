@@ -698,64 +698,6 @@ void zune_confirm_close(void) {
 /* ---- Wi-Fi / Bluetooth (Figma 44 / 46): the pivot header, "<radio> on" with its switch, the list below hugging the
  * glass, a quiet accent "scan" link at the foot; the stock status ring and big name step aside ---- */
 LV_FONT_DECLARE(font_zune_regular_12)
-void zune_radio_skin(lv_obj_t *root, const char *title, const char *onlabel, const char *scanlabel, lv_obj_t *ring, lv_obj_t *glyph,
-                     lv_obj_t *name, lv_obj_t *sub, lv_obj_t *sw, lv_obj_t *rb, lv_obj_t *list) {
-    lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(glyph, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(name, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(sub, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(list, 0, 136);
-    lv_obj_set_size(list, 360, 176);
-    lv_obj_set_style_pad_bottom(list, 48, 0);   /* ends above the scan link: no row runs under it */
-    for (int k = 0; k < 2; k++) {
-        lv_obj_t *f = lv_obj_create(root);
-        lv_obj_remove_style_all(f);
-        kit_keep(f);
-        lv_obj_set_size(f, 360, k ? 96 : 140);
-        lv_obj_align(f, k ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_TOP_MID, 0, 0);
-        lv_obj_set_style_bg_color(f, TC(CANVAS), 0);
-        lv_obj_set_style_bg_grad_color(f, TC(CANVAS), 0);
-        lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
-        lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_main_opa(f, k ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_grad_opa(f, k ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_main_stop(f, k ? 0 : 200, 0);
-        lv_obj_set_style_bg_grad_stop(f, k ? 150 : 255, 0);
-        lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE);
-    }
-    zune_pivot(root, title, NULL);
-    zune_status(root, -1);
-    lv_obj_t *l = lv_label_create(root);
-    kit_keep(l);
-    lv_label_set_text(l, onlabel);
-    lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_14), 0);
-    lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(l, 56, 106);
-    lv_obj_move_foreground(sw);
-    kit_keep(sw);
-    lv_obj_set_size(sw, 40, 22);
-    lv_obj_align_to(sw, l, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
-    lv_obj_set_style_bg_color(sw, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sw, TC(ACCENT_PRIMARY), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(sw, TC(FIXED_MEDIA_WHITE), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(sw, -3, LV_PART_KNOB);
-    lv_obj_set_style_border_width(sw, 0, LV_PART_MAIN);
-    lv_obj_move_foreground(rb);
-    kit_keep(rb);
-    lv_obj_set_style_bg_opa(rb, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_bg_opa(rb, LV_OPA_TRANSP, LV_STATE_PRESSED);
-    lv_obj_set_size(rb, 160, 28);
-    lv_obj_align(rb, LV_ALIGN_TOP_MID, 0, 314);
-    lv_obj_t *rl = lv_obj_get_child(rb, 0);
-    if (rl) {
-        kit_keep(rl);
-        lv_label_set_text(rl, scanlabel);
-        lv_obj_set_style_text_font(rl, zune_font(&font_zune_regular_14), 0);
-        lv_obj_set_style_text_color(rl, TC(ACCENT_PRIMARY), 0);
-        lv_obj_center(rl);
-    }
-}
 /* one list row: transparent, the name in Regular 19 and its line under it (accent when connected) */
 void zune_radio_row(lv_obj_t *r, lv_obj_t *name, const char *line, int on) {
     lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);

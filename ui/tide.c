@@ -595,7 +595,7 @@ static void sea_gone(lv_event_t *e) {
 }
 /* where the water of an unscrolled list stands: under the title, or under what else a screen keeps above its list */
 static int list_full(lv_obj_t *root) {
-    static const struct { uint8_t scr, y; } deep[] = {{SCR_QUEUE, 78}, {SCR_APPPICK, 78}, {SCR_STATS, 84}, {SCR_BT, 91}, {SCR_WIFI, 91}};
+    static const struct { uint8_t scr, y; } deep[] = {{SCR_QUEUE, 78}, {SCR_APPPICK, 78}, {SCR_STATS, 84}};
     for (unsigned i = 0; i < sizeof deep / sizeof deep[0]; i++) if (screen_get_root(deep[i].scr) == root) return deep[i].y;
     return LIST_FULL;
 }

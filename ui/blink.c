@@ -669,13 +669,12 @@ static int strip_foot(int scr) {
         case SCR_LIBRARY: case SCR_SETTINGS: case SCR_SETTING_DETAIL: case SCR_SONGINFO: case SCR_APPS: case SCR_PLPICK:
         case SCR_PLVIEW: case SCR_WEATHER: case SCR_LASTFM: case SCR_FOLDER: case SCR_BOOKS: case SCR_CHAPTERS:
         case SCR_SETLIST: case SCR_QSCONFIG: case SCR_USAGE: case SCR_SCCONFIG: case SCR_MODEINFO: case SCR_UPNEXT: case SCR_DATETIME:
-        case SCR_EQ: case SCR_EQ_BAND: case SCR_EQ_LIST: case SCR_MA: case SCR_APPSHELF: case SCR_WIFI_INFO: case SCR_BT_INFO: case SCR_DEBUG: return 64;
+        case SCR_EQ: case SCR_EQ_BAND: case SCR_EQ_LIST: case SCR_MA: case SCR_APPSHELF: case SCR_DEBUG: return 64;
         case SCR_EQ_EDITOR: return ON_DISCFW ? 64 : 72;
         case SCR_SEARCH: return 74;
         case SCR_WORKMODE: return 58;
         case SCR_QUEUE: case SCR_APPPICK: return 80;
         case SCR_STATS: return 86;
-        case SCR_BT: case SCR_WIFI: return 93;
         default: return 0;
     }
 }
