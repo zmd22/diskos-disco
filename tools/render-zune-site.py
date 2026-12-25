@@ -121,8 +121,10 @@ with tempfile.TemporaryDirectory(prefix='disco-site-') as temp:
         ('eq-page',16,'preview-eq',{'SITE_EQ':EQ_PEQ,'CFG_STR':'eq_name11=My in-ears'},0),
         ('eq-simple',16,'preview-eq',{'SITE_EQ':EQ_SIMPLE,'CFG_STR':'eq_name11=Warm evenings','TAPS':'eq.edit'},0),
         ('eq-peq',16,'preview-eq',{'SITE_EQ':EQ_PEQ,'CFG_STR':'eq_name11=My in-ears','TAPS':'eq.edit'},0),
-        # Screens as they look since 5.1.0; the older disco-immersive and roulette pictures stay for earlier release notes
-        ('disco51-controls',10,'preview-immersive',{'SITE_IMM_CONTROLS':'1'},0),('disco51-roulette',10,'roulette-4000',{},0)]:
+        # As it looks since 5.1.0; the older roulette picture stays for earlier release notes
+        ('disco51-roulette',10,'roulette-4000',{},0),
+        # Since 5.2.0: the Disco theme's own typeface and SongSphere's cards; the older disco-immersive picture stays for earlier release notes
+        ('disco52-controls',10,'preview-immersive',{'SITE_IMM_CONTROLS':'1'},0),('disco52-songsphere',10,'ssphere-0',{},0)]:
         capture(f'screens/{name}',theme,mode,extra,light)
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     if a.only:
