@@ -835,7 +835,7 @@ static void blink_qs_refresh(void) {
             char t[24];
             on = timer != 0;
             if (timer == 1) snprintf(t, sizeof t, "%d min", (left + 59) / 60);
-            else snprintf(t, sizeof t, "%s", it->name);
+            else snprintf(t, sizeof t, "%s", timer == SLEEP_SONG ? "Song end" : timer == SLEEP_ALBUM ? "Album end" : it->name);
             ot_put(b->name, t);
         }
         if (on != b->on) {

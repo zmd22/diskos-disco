@@ -479,10 +479,11 @@ static void zst_paint(int k) {
             lv_obj_set_style_border_color(lv_obj_get_parent(g_zst[k].fill), c, 0);
         }
     }
-    int secs = 0, on = ui_sleep_state(&secs) == 1;                 /* a running sleep timer: moon + "38m" in the accent */
+    int secs = 0, st = ui_sleep_state(&secs), on = st != SLEEP_OFF;   /* a running sleep timer: moon + "38m" in the accent */
     if (on) {
         char m[16];
-        snprintf(m, sizeof m, "%dm", (secs + 59) / 60);
+        if (st == SLEEP_TIME) snprintf(m, sizeof m, "%dm", (secs + 59) / 60);
+        else m[0] = 0;                                             /* until the song, album or chapter ends: only the moon */
         if (strcmp(lv_label_get_text(g_zst[k].sleep), m)) lv_label_set_text(g_zst[k].sleep, m);
     }
     show_if(g_zst[k].sleep, on);

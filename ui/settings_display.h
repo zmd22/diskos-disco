@@ -109,6 +109,7 @@ static const display_entry_t LAYOUT[] = {
     {"work_mode", NULL, NULL, "Playback", NULL},
     {"memory_play", NULL, NULL, "Playback", NULL},
     {"folder_jump", NULL, NULL, "Playback", NULL},
+    {"crossfade", NULL, NULL, "Playback", NULL},
     {"up_next", NULL, NULL, "Playback", NULL},
     {"songsphere", NULL, NULL, "Playback", NULL},
     {NULL, apply_sleep_settings, NULL, "Playback", NULL},
