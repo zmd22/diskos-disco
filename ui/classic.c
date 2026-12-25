@@ -368,66 +368,6 @@ void chome_set_now_playing(const char *title, const char *artist, int playing) {
     state_paint(playing);
 }
 
-/* ---- Bluetooth / Wi-Fi: the theme's header, a power row (scan, switch), the status line and a menu list ---- */
-void classic_radio_skin(lv_obj_t *root, const char *title, lv_obj_t *ring, lv_obj_t *glyph, lv_obj_t *name, lv_obj_t *sub,
-                        lv_obj_t *sw, lv_obj_t *scan, lv_obj_t *list) {
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(glyph, LV_OBJ_FLAG_HIDDEN);
-    classic_header(root, title, NULL);
-    lv_obj_t *pl = lv_label_create(root);
-    kit_keep(pl);
-    lv_label_set_text(pl, "Power");
-    lv_obj_set_style_text_font(pl, TF(UI_20), 0);
-    lv_obj_set_style_text_color(pl, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(pl, 60, 84);
-    lv_obj_set_align(scan, LV_ALIGN_DEFAULT);
-    lv_obj_set_size(scan, 70, 28);
-    lv_obj_set_pos(scan, 166, 82);
-    lv_obj_set_ext_click_area(scan, 8);
-    lv_obj_set_style_radius(scan, 14, 0);
-    lv_obj_set_style_bg_opa(scan, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(scan, 2, 0);
-    lv_obj_set_style_border_color(scan, TC(TEXT_PRIMARY), 0);
-    lv_obj_t *cap = lv_obj_get_child(scan, 0);
-    if (cap) {
-        lv_label_set_text(cap, "Scan");
-        lv_obj_set_style_text_font(cap, TF(UI_16), 0);
-        lv_obj_set_style_text_color(cap, TC(TEXT_PRIMARY), 0);
-        lv_obj_center(cap);
-        kit_keep(cap);
-    }
-    invert_on_press(scan);
-    kit_keep(scan);
-    lv_obj_set_align(sw, LV_ALIGN_DEFAULT);
-    lv_obj_set_size(sw, 48, 26);
-    lv_obj_set_pos(sw, 252, 83);
-    lv_obj_set_ext_click_area(sw, 12);
-    lv_obj_set_style_bg_color(sw, TC(CANVAS), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(sw, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_color(sw, TC(TEXT_PRIMARY), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sw, TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(sw, TC(TEXT_PRIMARY), LV_PART_KNOB);
-    lv_obj_set_style_bg_color(sw, TC(CANVAS), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
-    kit_keep(sw);
-    lv_obj_set_style_text_font(name, TF(UI_16), 0);
-    lv_obj_set_style_text_color(name, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_width(name, 250);
-    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 116);
-    lv_obj_set_style_text_font(sub, TF(UI_14), 0);
-    lv_obj_set_style_text_color(sub, TC(TEXT_SECONDARY), 0);
-    lv_obj_set_width(sub, 250);
-    lv_obj_align(sub, LV_ALIGN_TOP_MID, 0, 136);
-    rule(root, 172);
-    int ly = CLASSIC_LIST_END - 4 * CL_ROW_H;   /* the menu box: power row, status, then whole rows to its end */
-    lv_obj_set_align(list, LV_ALIGN_DEFAULT);
-    lv_obj_set_pos(list, CL_COL_X, ly);
-    lv_obj_set_size(list, CL_COL_W, CLASSIC_LIST_END - ly);
-    lv_obj_set_style_pad_row(list, 0, 0);
-    lv_obj_set_style_pad_bottom(list, CL_ROW_H, 0);
-}
 
 /* ---- Now Playing chrome: title bar, "n of N", lyrics, decorative bars ---- */
 #define CL_BARS 16

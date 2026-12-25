@@ -5,14 +5,10 @@
 #include <fcntl.h>
 #include "fwcaps.h"
 #include "screens.h"
-#include "zune_dial.h"
-#include "braun.h"
-#include "classic.h"
-#include "own_theme.h"
 #include "theme.h"
 #include "null_theme.h"
 #include "simple_theme.h"
-#include "curvelist.h"
+#include "caps.h"
 #include "theme_kit.h"
 #include "config.h"       /* cfg_get_int/cfg_set_int: persist the BT on/off intent */
 #include "discfw.h"
@@ -54,8 +50,7 @@
  * through to details). */
 
 static lv_obj_t *g_sw, *g_list, *g_info_list;
-static lv_obj_t *g_hring, *g_hglyph, *g_hname, *g_hsub, *g_hknob;   /* g_hknob: Braun's status knob */   /* the state ring + name + line at the top */
-static curvelist_t g_bcl;                                  /* curved device rows */
+static caps_t g_caps, g_info;                              /* the bands of the screen / of the details (caps.h) */
 static lv_timer_t *g_scan_timer;
 static lv_timer_t *g_scanwait_timer;   /* bt_open's non-destructive "wait for adapter then scan" poll */
 static uint32_t    g_scanwait_start;
@@ -98,30 +93,8 @@ static void scan_proc_stop(void) {                 /* end our device search: its
     }
 }
 
-/* The refresh glyph INSIDE the "Scanning" message spins while a scan runs. It lives
- * in g_list, so it must be stopped before g_list is cleaned (else the anim references
- * a freed object). scan_stop() is called at the top of every g_list-clearing path. */
-static lv_obj_t *g_scan_icon;
-static void spin_anim_cb(void *o, int32_t v) {
-    lv_obj_set_style_transform_rotation((lv_obj_t *)o, v, 0);
-}
-/* Squash and Disco ("B2" header): the icon on a disc, its shade says on (the theme's ink) or off (grey); the ring
- * around the disc is a faint track that spins an ink arc while Bluetooth turns on or scans. No state text. */
-static int g_b2, g_b2_scanning, g_hstate;
-static lv_obj_t *g_cdisc;
-static void b2_ring(void);
-static lv_color_t b2_accent(void) {
-    return th_simple() ? TC(ACCENT_PRIMARY) : ui_current_accent();
-}   /* Squash orange / Disco's accent */
 static void scan_stop(void) {
-    if (g_scan_icon) {
-        lv_anim_delete(g_scan_icon, spin_anim_cb);
-        g_scan_icon = NULL;
-    }
-    if (g_b2 && g_b2_scanning) {
-        g_b2_scanning = 0;
-        b2_ring();
-    }
+    caps_busy(&g_caps, 0);
 }
 
 /* ---- header helpers (local copies) -------------------------------------- */
@@ -230,62 +203,10 @@ static int run_cap(const char *cmd, char *out, int cap) {
     return n < 0 ? 0 : n;
 }
 
-/* ---- the state header: the ring says it at a glance - grey = off, a short spinning arc = turning on, a full
- * accent ring = on - with the connected device (or the state) under it ---------------------------------- */
-static void b2_ring(void) {
-    if (!g_b2 || !g_hring) return;
-    int spin = g_hstate == BT_TURNING_ON || g_b2_scanning;
-    lv_anim_delete(g_hring, anim_arc_rotation_exec);
-    lv_obj_set_style_arc_color(g_hring, b2_accent(), LV_PART_INDICATOR);
-    lv_arc_set_rotation(g_hring, 270);
-    lv_arc_set_value(g_hring, spin ? 220 : 0);
-    if (spin) {
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, g_hring);
-        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
-        lv_anim_set_values(&a, 270, 270 + 360);
-        lv_anim_set_duration(&a, 1100);
-        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-        lv_anim_start(&a);
-    }
-}
-static void hdr_set(int state, const char *name, const char *sub) {
-    if (!g_hring) return;
-    g_hstate = state;
-    if (g_b2) {
-        lv_obj_set_style_text_color(g_hglyph, state == BT_ON ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), 0);
-        if (g_cdisc) lv_obj_set_style_bg_color(g_cdisc, state == BT_OFF ? TC(SURFACE) : TC(SURFACE_RAISED), 0);
-        lv_label_set_text(g_hname, "");
-        lv_label_set_text(g_hsub, (sub && state == BT_OFF) ? sub : "");   /* only an error line */
-        b2_ring();
-        return;
-    }
-    if (g_hknob) {                                                   /* Braun: the knob's pointer + lamp say it */
-        br_knob_set_on(g_hknob, state == BT_ON);
-        lv_label_set_text(g_hname, name ? name : "");
-        lv_label_set_text(g_hsub, sub ? sub : "");
-        lv_obj_set_style_text_color(g_hname, state == BT_OFF ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY), 0);
-        return;
-    }
-    lv_anim_delete(g_hring, anim_arc_rotation_exec);
-    lv_arc_set_rotation(g_hring, 270);
-    lv_arc_set_value(g_hring, state == BT_ON ? 1000 : state == BT_TURNING_ON ? 260 : 0);
-    lv_obj_set_style_arc_color(g_hring, ui_current_accent(), LV_PART_INDICATOR);
-    if (state == BT_TURNING_ON) {
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, g_hring);
-        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
-        lv_anim_set_values(&a, 270, 270 + 360);
-        lv_anim_set_duration(&a, 1000);
-        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-        lv_anim_start(&a);
-    }
-    lv_obj_set_style_text_color(g_hglyph, state == BT_OFF ? TC(TEXT_DISABLED) : TC(TEXT_PRIMARY), 0);
-    lv_label_set_text(g_hname, name ? name : "");
-    lv_obj_set_style_text_color(g_hname, state == BT_OFF ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY), 0);
-    lv_label_set_text(g_hsub, sub ? sub : "");
+static void hdr_set(int state, const char *sub) {        /* the top cap says on or off and is the switch */
+    if (!g_sw) return;
+    caps_state(&g_caps, state == BT_OFF ? CAPS_OFF : state == BT_TURNING_ON ? CAPS_TURNING : CAPS_ON,
+               state == BT_OFF ? "Bluetooth is off" : state == BT_TURNING_ON ? "Turning on..." : "Bluetooth on", sub);
 }
 
 /* Main-thread probes share the posix_spawn runner used by device enumeration.
@@ -307,61 +228,13 @@ int ui_run_cap_bounded(const char *cmd, char *out, int cap, int timeout_ms) {
 static void list_msg(const char *m) {
     if (!g_list) return;
     scan_stop();
-    lv_obj_clean(g_list);
-    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *e = lv_label_create(g_list);
-    lv_label_set_text(e, m);
-    lv_obj_set_style_text_color(e, TC(TEXT_MUTED), 0);
-    lv_obj_set_style_text_font(e, g_b2 ? TF(UI_18) : TF(UI_14), 0);
-    if (g_b2) {
-        lv_label_set_long_mode(e, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(e, 240);
-        lv_obj_set_style_text_align(e, LV_TEXT_ALIGN_CENTER, 0);
-    }
+    caps_message(&g_caps, m);
 }
-/* "Scanning" + a spinning refresh glyph, centered in the list area */
+/* "Scanning" in the middle, a line running along the bottom cap */
 static void list_msg_scanning(void) {
     if (!g_list) return;
-    scan_stop();
-    lv_obj_clean(g_list);
-    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    if (g_b2) {                                                   /* the ring spins; one large word in the middle */
-        lv_obj_t *t = lv_label_create(g_list);
-        lv_label_set_text(t, "Scanning...");
-        lv_obj_set_style_text_color(t, TC(TEXT_SECONDARY), 0);
-        lv_obj_set_style_text_font(t, TF(UI_28), 0);
-        g_b2_scanning = 1;
-        b2_ring();
-        return;
-    }
-    lv_obj_t *row = lv_obj_create(g_list);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 8, 0);
-    lv_obj_t *t = lv_label_create(row);
-    lv_label_set_text(t, "Scanning");
-    lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
-    lv_obj_set_style_text_font(t, TF(UI_14), 0);
-    lv_obj_t *ic = lv_label_create(row);
-    lv_label_set_text(ic, LV_SYMBOL_REFRESH);
-    lv_obj_set_size(ic, 24, 24);
-    lv_obj_set_style_text_align(ic, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_color(ic, TC(TEXT_MUTED), 0);
-    lv_obj_set_style_text_font(ic, TF(UI_14), 0);
-    g_scan_icon = ic;
-    lv_obj_set_style_transform_pivot_x(ic, lv_pct(50), 0);
-    lv_obj_set_style_transform_pivot_y(ic, lv_pct(50), 0);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, ic);
-    lv_anim_set_exec_cb(&a, spin_anim_cb);
-    lv_anim_set_values(&a, 0, 3600);
-    lv_anim_set_time(&a, 900);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_start(&a);
+    caps_message(&g_caps, "Scanning...");
+    caps_busy(&g_caps, 1);
 }
 
 /* A bring-up in flight leaves /tmp/bt_enabling; one older than this is a dead bring-up (its subshell
@@ -2206,26 +2079,10 @@ int bt_peer_song(bt_track_t *t) {                              /* the last song 
 
 /* ---- details screen (SCR_BT_INFO) --------------------------------------- */
 static void info_row(const char *key, const char *val) {
-    lv_obj_t *r = lv_obj_create(g_info_list);
-    lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, 250, 40);
-    lv_obj_set_style_radius(r, 8, 0);
-    lv_obj_set_style_bg_color(r, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_50, 0);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *k = lv_label_create(r);
-    lv_label_set_text(k, key);
-    lv_obj_set_pos(k, 12, 11);
-    lv_obj_set_style_text_font(k, TF(UI_14), 0);
-    lv_obj_set_style_text_color(k, TC(TEXT_MUTED), 0);
-    lv_obj_t *v = lv_label_create(r);
-    lv_label_set_text(v, val && val[0] ? val : "-");
-    lv_label_set_long_mode(v, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_pos(v, 96, 11);
-    lv_obj_set_size(v, 142, 18);
-    lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(v, ui_font_cjk(14), 0);   /* "Name" value = device name: Cyrillic/CJK-capable (issue #3) */
-    lv_obj_set_style_text_color(v, TC(TEXT_PRIMARY), 0);
+    caps_pair(&g_info, key, val);
+}
+static void info_title(const char *name) {
+    caps_state(&g_info, CAPS_ON, name && name[0] ? name : "Device", "");
 }
 /* Forget (unpair + untrust) the selected device, then return to the list + rescan (C13). */
 static void info_forget_cb(lv_event_t *e) {
@@ -2257,22 +2114,6 @@ static void info_forget_cb(lv_event_t *e) {
     g_scan_timer = lv_timer_create(scan_timer_cb, 3000, NULL);
     lv_timer_set_repeat_count(g_scan_timer, 1);
 }
-static void info_action_row(const char *label, lv_event_cb_t cb) {
-    lv_obj_t *r = lv_button_create(g_info_list);
-    lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, 250, 44);
-    lv_obj_set_style_radius(r, 8, 0);
-    lv_obj_set_style_bg_color(r, TC(DANGER_SURFACE), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(r, TC(DANGER_SURFACE_PRESSED), LV_STATE_PRESSED);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-    ui_on(r, cb, LV_EVENT_CLICKED, NULL, "bt.cb", UI_CORE);
-    lv_obj_t *t = lv_label_create(r);
-    lv_label_set_text(t, label);
-    lv_obj_center(t);
-    lv_obj_set_style_text_font(t, TF(UI_14), 0);
-    lv_obj_set_style_text_color(t, TC(STATUS_DANGER), 0);
-}
 static void info_disc_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     bt_disconnect(g_sel_mac);
@@ -2288,42 +2129,19 @@ static void info_back_cb(lv_event_t *e) {
 }
 
 void bt_info_create(lv_obj_t *root) {
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    ui_header_cb(root, "Device", info_back_cb);   /* shared header */
-    g_info_list = lv_obj_create(root);
-    lv_obj_remove_style_all(g_info_list);
-    lv_obj_set_pos(g_info_list, 55, 78);
-    lv_obj_set_size(g_info_list, 250, 190);
-    lv_obj_set_style_bg_opa(g_info_list, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_pad_row(g_info_list, 8, 0);
-    lv_obj_set_flex_flow(g_info_list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(g_info_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_scroll_dir(g_info_list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(g_info_list, LV_SCROLLBAR_MODE_OFF);
-
-    /* Disconnect button under the info rows */
-    lv_obj_t *db = lv_button_create(root);
-    lv_obj_remove_style_all(db);
-    lv_obj_set_pos(db, 110, 286);
-    lv_obj_set_size(db, 140, 38);
-    lv_obj_set_style_radius(db, 12, 0);
-    lv_obj_set_style_bg_color(db, TC(DANGER_PANEL_SURFACE), 0);
-    lv_obj_set_style_bg_opa(db, LV_OPA_COVER, 0);
-    ui_on(db, info_disc_cb, LV_EVENT_CLICKED, NULL, "bt.info_disc", UI_CORE);
-    lv_obj_t *dl = lv_label_create(db);
-    lv_label_set_text(dl, "Disconnect");
-    lv_obj_center(dl);
-    lv_obj_set_style_text_font(dl, TF(UI_16), 0);
-    lv_obj_set_style_text_color(dl, TC(STATUS_DANGER_STRONG), 0);
+    caps_create(&g_info, root, LV_SYMBOL_BLUETOOTH, "Device", 0, info_back_cb, "nav.back");
+    caps_foot(&g_info, 0, NULL, "Disconnect", TC(TEXT_PRIMARY), info_disc_cb, "bt.info_disc");
+    caps_foot(&g_info, 1, NULL, "Forget", TC(STATUS_DANGER), info_forget_cb, "bt.cb");
+    g_info_list = g_info.list;
 }
 
 void bt_info_open(void) {
+    screen_need(SCR_BT_INFO);
     if (!g_info_list || !bt_mac_valid(g_sel_mac)) return;
-    lv_obj_clean(g_info_list);
+    caps_clear(&g_info);
     if (ON_DISCFW) {
         dfw_info();
-        info_action_row("Forget This Device", info_forget_cb);
+        caps_place(&g_info);
         screen_show(SCR_BT_INFO);
         return;
     }
@@ -2332,9 +2150,9 @@ void bt_info_open(void) {
     run_cap(cmd, buf, sizeof buf);
     char *p = strstr(buf, "Name: ");
     if (p) {
-        sscanf(p+6, "%95[^\n]", val);
-        info_row("Name", val);
+        if (sscanf(p+6, "%95[^\n]", val) != 1) p = NULL;
     }
+    info_title(p ? val : "");
     info_row("Address", g_sel_mac);
     {
         char v[96];   /* line-anchored property reads: a device NAME can't spoof Connected/Icon */
@@ -2343,7 +2161,7 @@ void bt_info_open(void) {
         if (bt_info_prop(buf, "Icon:", v, sizeof v)) info_row("Type", v);
     }
     info_row("Audio", "On (beta)");   /* routing works; SBC over this CPU can be rough. short: value label is 142px */
-    info_action_row("Forget This Device", info_forget_cb);   /* unpair + untrust */
+    caps_place(&g_info);
     screen_show(SCR_BT_INFO);
 }
 
@@ -2369,8 +2187,8 @@ static void dev_cb(lv_event_t *e) {
         bt_info_open();
     } else {
         bt_connect(mac);
-        list_msg("Connecting " LV_SYMBOL_BLUETOOTH);
-        if (g_hsub) lv_label_set_text(g_hsub, "Connecting...");
+        list_msg("Connecting...");
+        caps_busy(&g_caps, 1);
         /* re-list shortly so the new connection picks up its ✓ */
         if (g_scan_timer) lv_timer_del(g_scan_timer);
         g_scan_timer = lv_timer_create(scan_timer_cb, 4000, NULL);
@@ -2378,74 +2196,25 @@ static void dev_cb(lv_event_t *e) {
     }
 }
 
-#define BROW_W 268
-static void add_dev_row(const char *mac, const char *name, int connected, const char *codec) {
-    lv_obj_t *r = lv_button_create(g_list);
-    lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, g_b2 ? 280 : BROW_W, g_b2 ? 66 : 64);                       /* taller rows */
-    lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                 /* curves with the circle */
-    lv_obj_set_style_radius(r, TH_R_ROW, 0);
-    lv_obj_set_style_bg_color(r, connected ? TC(SURFACE_RAISED) : TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(r, TC(SURFACE_RAISED), LV_STATE_PRESSED);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+typedef struct {
+    char mac[20];
+    char name[128];
+    int connected;
+    char codec[16];
+    int saved, battery;            /* paired before; percent, 0 = unknown */
+} bt_scan_dev_t;
+static void add_dev_row(const bt_scan_dev_t *d) {
+    char st[64];                                           /* "LDAC - 70% battery"; the tint and the place say connected */
+    snprintf(st, sizeof st, "%s", d->codec[0] ? d->codec : "Connected");
+    if (d->battery > 0) snprintf(st + strlen(st), sizeof st - strlen(st), " - %d%%%s", d->battery, th_null() ? "" : " battery");
+    lv_obj_t *r = caps_row(&g_caps, LV_SYMBOL_AUDIO, d->name, d->connected ? st : NULL, d->connected, -1, 0, !d->connected && d->saved ? "Saved" : NULL);
     devrow_t *dr = malloc(sizeof *dr);
     if (dr) {
-        dr->connected = connected;
-        snprintf(dr->mac, sizeof dr->mac, "%s", mac);
+        dr->connected = d->connected;
+        snprintf(dr->mac, sizeof dr->mac, "%s", d->mac);
     }
     lv_obj_add_event_cb(r, dev_cb, LV_EVENT_CLICKED, dr);
     lv_obj_add_event_cb(r, row_free_cb, LV_EVENT_DELETE, dr);
-
-    lv_obj_t *ic = lv_label_create(r);                       /* headphones: accent when connected */
-    lv_label_set_text(ic, LV_SYMBOL_AUDIO);
-    lv_obj_set_pos(ic, 14, 22);
-    lv_obj_set_style_text_font(ic, TF(UI_16), 0);
-    lv_obj_set_style_text_color(ic, connected ? (th_null() ? TC(TEXT_PRIMARY) : g_b2 ? b2_accent() : ui_current_accent()) : TC(TEXT_SECONDARY), 0);
-    lv_obj_t *t = lv_label_create(r);
-    lv_label_set_text(t, name);
-    lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_pos(t, 42, 7);
-    lv_obj_set_size(t, BROW_W - 42 - (connected ? 40 : 16), 28);
-    lv_obj_set_style_text_font(t, th_simple() ? TF(UI_22) : th_null() ? TF(UI_20) : ui_font_cjk(20), 0);       /* BT device names are user data: Cyrillic/CJK-capable (issue #3) */
-    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
-    lv_obj_t *sl = lv_label_create(r);
-    char st[40];
-    snprintf(st, sizeof st, "Connected%s%s", (codec && codec[0]) ? " - " : "", (codec && codec[0]) ? codec : "");
-    lv_label_set_text(sl, connected ? st : "Tap to connect");
-    lv_obj_set_pos(sl, 42, 37);
-    lv_obj_set_style_text_font(sl, TF(UI_18), 0);           /* the hint line, a bit larger (was 16) */
-    lv_obj_set_style_text_color(sl, connected ? (th_null() ? TC(TEXT_PRIMARY) : g_b2 ? b2_accent() : ui_current_accent()) : TC(TEXT_SECONDARY), 0);
-    if (g_b2) {
-        lv_obj_set_pos(ic, 14, 23);
-        lv_obj_set_pos(t, 42, 6);
-        lv_obj_set_width(t, 280 - 42 - (connected ? 40 : 16));
-        lv_obj_set_pos(sl, 42, 36);
-    }
-    if (connected) {
-        lv_obj_t *ch = lv_label_create(r);
-        lv_label_set_text(ch, LV_SYMBOL_RIGHT);   /* opens its details */
-        lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -16, 0);
-        lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-        if (th_classic()) {
-            lv_obj_set_style_text_font(ch, TF(UI_14), 0);
-            lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
-            lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
-        }
-    }
-    if (th_classic()) {   /* Graphite: a 34 px menu row - the name, and the codec (or "On") when connected */
-        lv_obj_set_size(r, 260, 34);
-        lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
-        lv_obj_add_flag(ic, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(sl, connected ? ((codec && codec[0]) ? codec : "On") : "");
-        lv_obj_set_style_text_font(sl, TF(UI_16), 0);
-        lv_obj_set_style_text_color(sl, TC(TEXT_SECONDARY), 0);
-        lv_obj_align(sl, LV_ALIGN_RIGHT_MID, connected ? -28 : -10, 0);
-        lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(t, connected ? 150 : 236, lv_font_get_line_height(ui_font_cjk(20)));
-        lv_obj_align(t, LV_ALIGN_LEFT_MID, 10, 0);
-        classic_row_style(r);
-    }
 }
 
 /* Show only real AUDIO devices (bluez Icon = audio-card / audio-headset / ...),
@@ -2480,12 +2249,6 @@ static void bt_codec_of(const char *mac, char *out, int cap) {
     }
     out[k] = 0;
 }
-typedef struct {
-    char mac[20];
-    char name[128];
-    int connected;
-    char codec[16];
-} bt_scan_dev_t;
 static pthread_mutex_t g_scan_mu = PTHREAD_MUTEX_INITIALIZER;
 static bt_scan_dev_t   g_scan_res[40];
 static int             g_scan_n = 0;         /* [g_scan_mu] result count */
@@ -2549,6 +2312,8 @@ static void *scan_worker(void *arg) {
                     snprintf(res[n].name, sizeof res[n].name, "%s", name);
                     res[n].connected = (bt_info_prop(info, "Connected:", cv, sizeof cv) && !strcmp(cv, "yes"));
                     res[n].codec[0] = 0;
+                    res[n].saved = bt_info_prop(info, "Paired:", cv, sizeof cv) && !strcmp(cv, "yes");
+                    res[n].battery = 0;
                     if (res[n].connected) bt_codec_of(mac, res[n].codec, sizeof res[n].codec);
                     n++;
                 }
@@ -2574,8 +2339,7 @@ static void *scan_worker(void *arg) {
 static void scan_render(void) {
     if (!g_list) return;
     scan_stop();
-    lv_obj_clean(g_list);
-    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);  /* rows top-aligned */
+    caps_clear(&g_caps);
     static bt_scan_dev_t local[40];
     int n;
     pthread_mutex_lock(&g_scan_mu);
@@ -2583,24 +2347,11 @@ static void scan_render(void) {
     if (n > 40) n = 40;
     memcpy(local, g_scan_res, (size_t)n * sizeof(bt_scan_dev_t));
     pthread_mutex_unlock(&g_scan_mu);
-    for (int i = 0; i < n; i++) if (local[i].connected)  add_dev_row(local[i].mac, local[i].name, 1, local[i].codec);  /* connected first */
-    for (int i = 0; i < n; i++) if (!local[i].connected) add_dev_row(local[i].mac, local[i].name, 0, NULL);
+    for (int i = 0; i < n; i++) if (local[i].connected)  add_dev_row(&local[i]);  /* connected first */
+    for (int i = 0; i < n; i++) if (!local[i].connected) add_dev_row(&local[i]);
     if (n == 0) list_msg("No audio devices found");
-    else {
-        lv_obj_update_layout(g_list);
-        curvelist_update(&g_bcl);
-    }
-    {
-        const char *cn = NULL, *cc = NULL;
-        for (int i = 0; i < n; i++) if (local[i].connected) {
-            cn = local[i].name;
-            cc = local[i].codec;
-            break;
-        }
-        char hs[200];   /* one line, scrolling when too long: "Connected to FiiO EH11 - LDAC" */
-        if (cn) snprintf(hs, sizeof hs, "Connected to %s%s%s", cn, (cc && cc[0]) ? " - " : "", (cc && cc[0]) ? cc : "");
-        hdr_set(BT_ON, cn ? hs : "Bluetooth is on", cn ? "" : "Connect a speaker to play audio (beta)");
-    }
+    else caps_place(&g_caps);
+    hdr_set(BT_ON, "");
     /* NOTE: audio output routing to the BT sink is intentionally DISABLED.
      * bluez+bluealsa does SBC encoding in software, which is too heavy for this
      * MIPS CPU (laggy audio + watchdog reboots), and the 0666 output-mux command
@@ -2795,7 +2546,7 @@ static void radio_on_poll_cb(lv_timer_t *t) {
         if (g_sw) lv_obj_clear_state(g_sw, LV_STATE_CHECKED);
         bt_disable();
         list_msg("Couldn't turn on Bluetooth");
-        hdr_set(BT_OFF, "Bluetooth is off", "Couldn't turn it on");
+        hdr_set(BT_OFF, "Couldn't turn it on");
     }
 }
 static void sw_cb(lv_event_t *e) {
@@ -2806,7 +2557,7 @@ static void sw_cb(lv_event_t *e) {
         bt_enable();
         if (ON_DISCFW) return;     /* the screen follows discsys (bt_discfw.h) */
         list_msg("Please wait...");
-        hdr_set(BT_TURNING_ON, "Turning on...", "");
+        hdr_set(BT_TURNING_ON, "");
         g_radio_start = lv_tick_get();
         if (g_scanwait_timer) {
             lv_timer_del(g_scanwait_timer);
@@ -2828,7 +2579,7 @@ static void sw_cb(lv_event_t *e) {
         ui_route_analog();     /* return audio to the DAC before killing the BT stack */
         bt_disable();
         list_msg("Switch it on to find devices");
-        hdr_set(BT_OFF, "Bluetooth is off", "");
+        hdr_set(BT_OFF, "");
     }
 }
 
@@ -2859,9 +2610,9 @@ int bt_toggle(void) {
         ui_route_analog();     /* return audio to the DAC before killing the BT stack */
         bt_disable();
     }
-    if (g_hring) {
-        if (on) hdr_set(BT_TURNING_ON, "Turning on...", "");
-        else hdr_set(BT_OFF, "Bluetooth is off", "");
+    if (g_sw) {
+        if (on) hdr_set(BT_TURNING_ON, "");
+        else hdr_set(BT_OFF, "");
     }
     /* keep the BT screen's switch in sync so it reflects reality when opened later */
     if (g_sw) {
@@ -3046,208 +2797,27 @@ void bt_boot_restore(void) {
 }
 
 static void rescan_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) start_scan();
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && g_caps.state == CAPS_ON) start_scan();
 }
 __attribute__((unused)) static void back_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) screen_back();
 }
 
+/* the top cap or "Turn on": flips the switch, which carries the state for everything else */
+static void power_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    if (lv_obj_has_state(g_sw, LV_STATE_CHECKED)) lv_obj_remove_state(g_sw, LV_STATE_CHECKED);
+    else lv_obj_add_state(g_sw, LV_STATE_CHECKED);
+    lv_obj_send_event(g_sw, LV_EVENT_VALUE_CHANGED, NULL);
+}
 void bt_create(lv_obj_t *root) {
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-
-    g_hring = lv_arc_create(root);
-    lv_obj_remove_style(g_hring, NULL, LV_PART_KNOB);
-    lv_obj_clear_flag(g_hring, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(g_hring, 84, 84);
-    lv_obj_align(g_hring, LV_ALIGN_TOP_MID, 0, 34);
-    lv_arc_set_rotation(g_hring, 270);
-    lv_arc_set_bg_angles(g_hring, 0, 360);
-    lv_arc_set_range(g_hring, 0, 1000);
-    lv_arc_set_value(g_hring, 0);
-    lv_obj_set_style_arc_width(g_hring, 4, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(g_hring, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(g_hring, 4, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(g_hring, true, LV_PART_INDICATOR);
-    g_hglyph = lv_label_create(root);
-    lv_label_set_text(g_hglyph, LV_SYMBOL_BLUETOOTH);
-    lv_obj_set_style_text_font(g_hglyph, TF(UI_28), 0);
-    lv_obj_align(g_hglyph, LV_ALIGN_TOP_MID, 0, 62);
-    g_hname = lv_label_create(root);
-    lv_label_set_long_mode(g_hname, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(g_hname, 230);
-    lv_obj_set_style_text_align(g_hname, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(g_hname, ui_font_cjk(18), 0);
-    lv_obj_align(g_hname, LV_ALIGN_TOP_MID, 0, 128);
-    g_hsub = lv_label_create(root);
-    lv_label_set_long_mode(g_hsub, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(g_hsub, 250);
-    lv_obj_set_style_text_align(g_hsub, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(g_hsub, ui_font_cjk(14), 0);
-    lv_obj_set_style_text_color(g_hsub, TC(TEXT_SECONDARY), 0);
-    lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 152);
-
-    g_sw = lv_switch_create(root);
-    lv_obj_set_size(g_sw, 46, 24);
-    lv_obj_set_ext_click_area(g_sw, 12);
-    lv_obj_align(g_sw, LV_ALIGN_TOP_MID, 106, 64);
-    lv_obj_set_style_bg_color(g_sw, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(g_sw, ui_current_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    caps_create(&g_caps, root, LV_SYMBOL_BLUETOOTH, "Bluetooth on", 1, power_cb, "bt.power");
+    caps_foot(&g_caps, -1, LV_SYMBOL_REFRESH, "Scan again", ui_current_accent(), rescan_cb, "bt.scan");
+    g_list = g_caps.list;
+    g_sw = lv_switch_create(g_caps.root);                  /* never seen: the state */
+    lv_obj_add_flag(g_sw, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(g_sw, sw_cb, LV_EVENT_VALUE_CHANGED, NULL);
-
-    lv_obj_t *rb = lv_button_create(root);
-    lv_obj_remove_style_all(rb);
-    lv_obj_set_size(rb, 34, 34);
-    lv_obj_align(rb, LV_ALIGN_TOP_MID, -106, 59);
-    lv_obj_set_ext_click_area(rb, 8);
-    lv_obj_set_style_radius(rb, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(rb, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(rb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(rb, TC(SURFACE_RAISED), LV_STATE_PRESSED);
-    lv_obj_add_event_cb(rb, rescan_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *rl = lv_label_create(rb);
-    lv_label_set_text(rl, LV_SYMBOL_REFRESH);
-    lv_obj_set_style_text_font(rl, TF(UI_14), 0);
-    lv_obj_set_style_text_color(rl, TC(TEXT_SECONDARY), 0);
-    lv_obj_center(rl);
-
-    g_list = lv_obj_create(root);
-    lv_obj_remove_style_all(g_list);
-    lv_obj_set_pos(g_list, (360 - BROW_W) / 2, 182);
-    lv_obj_set_size(g_list, BROW_W, 170);
-    lv_obj_set_style_pad_bottom(g_list, 30, 0);
-    lv_obj_set_style_bg_opa(g_list, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_pad_row(g_list, 4, 0);
-    lv_obj_set_flex_flow(g_list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(g_list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_flag(g_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    curvelist_attach(&g_bcl, g_list, root, BROW_W);
-    hdr_set(BT_OFF, "Bluetooth", "");
-    /* less empty space at the top, one legible "Connected to ..." line, a larger hint, a taller list.
-     * Shared layout (Disco, Ring, Stone) here; Squash, Null and Braun after their skins below. */
-    lv_obj_align(g_hring, LV_ALIGN_TOP_MID, 0, 20);
-    lv_obj_align(g_hglyph, LV_ALIGN_TOP_MID, 0, 48);
-    lv_obj_align(g_sw, LV_ALIGN_TOP_MID, 106, 50);
-    lv_obj_align(rb, LV_ALIGN_TOP_MID, -106, 45);
-    lv_obj_set_width(g_hname, 296);
-    lv_obj_set_style_text_font(g_hname, ui_font_cjk(18), 0);   /* fits a typical name; longer ones scroll */
-    lv_obj_align(g_hname, LV_ALIGN_TOP_MID, 0, 110);
-    lv_obj_set_style_text_font(g_hsub, ui_font_cjk(16), 0);
-    lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 138);
-    lv_obj_set_pos(g_list, (360 - BROW_W) / 2, 162);
-    lv_obj_set_size(g_list, BROW_W, 190);
-    if (th_simple()) simple_radio_skin(g_hring, g_hglyph, g_hname, g_hsub, g_sw, rb, g_list);
-    if (th_simple()) {                                    /* Squash: the same, in its proportions */
-        lv_obj_align(g_hring, LV_ALIGN_TOP_MID, 0, 26);
-        lv_obj_align(g_hglyph, LV_ALIGN_TOP_MID, 0, 38);
-        lv_obj_align(rb, LV_ALIGN_TOP_MID, -86, 44);
-        lv_obj_align(g_sw, LV_ALIGN_TOP_MID, 92, 52);
-        lv_obj_set_size(g_hname, 308, 28);
-        lv_obj_set_style_text_font(g_hname, TF(UI_20), 0);
-        lv_obj_align(g_hname, LV_ALIGN_TOP_MID, 0, 116);
-        lv_obj_set_style_text_font(g_hsub, TF(UI_20), 0);
-        lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 146);
-        lv_obj_set_pos(g_list, 30, 170);
-        lv_obj_set_size(g_list, 300, 176);
-        lv_label_set_long_mode(g_hname, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    }
-    if (th_null()) {
-        null_radio_skin(root, "BLUETOOTH", g_hring, g_hglyph, g_hname, g_hsub, g_sw, rb, g_list);
-        lv_obj_set_style_text_font(g_hsub, TF(UI_18), 0);              /* Null keeps its layout; the hint a bit larger */
-        lv_label_set_long_mode(g_hname, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    }
-    if (th_zune()) zune_radio_skin(root, "bluetooth", "bluetooth on", "scan for devices", g_hring, g_hglyph, g_hname, g_hsub, g_sw, rb, g_list);
-    if (th_classic()) classic_radio_skin(root, "Bluetooth", g_hring, g_hglyph, g_hname, g_hsub, g_sw, rb, g_list);
-    g_b2 = th_simple() || th_disco();
-    if (g_b2) {                                                  /* Squash / Disco: the B2 header (see b2_ring) */
-        const int cy = 52;                                       /* the control row's centre */
-        lv_obj_add_flag(g_hname, LV_OBJ_FLAG_HIDDEN);
-        g_cdisc = lv_obj_create(root);
-        lv_obj_remove_style_all(g_cdisc);
-        kit_keep(g_cdisc);
-        lv_obj_set_size(g_cdisc, 72, 72);
-        lv_obj_set_style_radius(g_cdisc, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(g_cdisc, LV_OPA_COVER, 0);
-        lv_obj_remove_flag(g_cdisc, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_align(g_cdisc, LV_ALIGN_TOP_MID, 0, cy - 36);
-        lv_obj_move_to_index(g_cdisc, 0);
-        lv_obj_set_size(g_hring, 86, 86);
-        lv_obj_align(g_hring, LV_ALIGN_TOP_MID, 0, cy - 43);
-        lv_obj_set_style_arc_width(g_hring, 3, LV_PART_MAIN);
-        lv_obj_set_style_arc_width(g_hring, 3, LV_PART_INDICATOR);
-        lv_obj_set_style_arc_color(g_hring, TC(SURFACE_RAISED), LV_PART_MAIN);
-        lv_obj_set_style_text_font(g_hglyph, TF(UI_40), 0);
-        lv_obj_set_size(g_hglyph, 60, LV_SIZE_CONTENT);
-        lv_obj_set_style_pad_top(g_hglyph, 0, 0);
-        lv_obj_set_style_text_align(g_hglyph, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_update_layout(g_hglyph);
-        lv_obj_align(g_hglyph, LV_ALIGN_TOP_MID, 0, cy - lv_obj_get_height(g_hglyph) / 2);
-        /* refresh: a bare grey icon. A plain object, not a button, so the theme kit doesn't dress it up again */
-        lv_obj_add_flag(rb, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_t *rx = lv_obj_create(root);
-        lv_obj_remove_style_all(rx);
-        kit_bare(rx);
-        lv_obj_set_size(rx, 40, 40);
-        lv_obj_align(rx, LV_ALIGN_TOP_MID, -88, cy - 20);
-        lv_obj_add_flag(rx, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_ext_click_area(rx, 10);
-        lv_obj_remove_flag(rx, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_radius(rx, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(rx, TC(SURFACE), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(rx, LV_OPA_COVER, LV_STATE_PRESSED);
-        lv_obj_add_event_cb(rx, rescan_cb, LV_EVENT_CLICKED, NULL);
-        lv_obj_t *rxl = lv_label_create(rx);
-        kit_keep(rxl);
-        lv_label_set_text(rxl, LV_SYMBOL_REFRESH);
-        lv_obj_set_style_text_font(rxl, TF(UI_18), 0);
-        lv_obj_set_style_text_color(rxl, TC(TEXT_DISABLED), 0);
-        lv_obj_center(rxl);
-        /* the switch: smaller, a soft track; on = the theme's accent */
-        lv_obj_set_size(g_sw, 42, 22);
-        lv_obj_align(g_sw, LV_ALIGN_TOP_MID, 88, cy - 11);
-        lv_obj_set_ext_click_area(g_sw, 14);
-        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(BORDER_STRONG) : TC(SURFACE_RAISED), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(g_sw, b2_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), LV_PART_KNOB);
-        lv_obj_set_style_bg_color(g_sw, th_blink() ? TC(ON_ACCENT) : own_theme() ? TC(SWITCH_KNOB) : TC(TEXT_PRIMARY), (lv_style_selector_t)LV_PART_KNOB | LV_STATE_CHECKED);
-        kit_keep(g_sw);
-        lv_obj_set_style_text_font(g_hsub, TF(UI_16), 0);
-        lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 102);
-        lv_obj_set_pos(g_list, (360 - 280) / 2, 94);
-        lv_obj_set_size(g_list, 280, 254);
-        lv_obj_set_style_pad_bottom(g_list, 24, 0);
-        lv_obj_set_style_pad_row(g_list, 6, 0);
-        hdr_set(BT_OFF, "", "");
-    }
-    if (th_braun_family()) {
-        lv_obj_add_flag(g_hring, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g_hglyph, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_t *pd = br_disc(root, 180, 80, 44, BR_PANEL);
-        (void)pd;
-        g_hknob = br_knob(root, 180, 76, 30, LV_SYMBOL_BLUETOOTH, TF(UI_20));
-        br_style_switch(g_sw);
-        lv_obj_set_style_text_color(g_hname, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_font(g_hname, br_font(18, 1), 0);
-        lv_obj_set_style_text_color(g_hsub, TC(TEXT_SECONDARY), 0);
-        lv_obj_set_style_text_font(g_hsub, br_font(14, 0), 0);
-        lv_obj_set_width(g_hname, 276);
-        lv_obj_align(g_hname, LV_ALIGN_TOP_MID, 0, 120);
-        lv_obj_align(g_hsub, LV_ALIGN_TOP_MID, 0, 146);   /* Braun: knob stays */
-        lv_obj_set_pos(g_list, (360 - BROW_W) / 2, 168);
-        lv_obj_set_size(g_list, BROW_W, 184);
-        for (uint32_t k = 0; k < lv_obj_get_child_count(root); k++) {      /* the rescan button: a flat disc */
-            lv_obj_t *o = lv_obj_get_child(root, k);
-            if (lv_obj_check_type(o, &lv_button_class) && lv_obj_get_width(o) == 34) {
-                lv_obj_set_style_bg_color(o, TC(SURFACE), 0);
-                lv_obj_t *l = lv_obj_get_child(o, 0);
-                if (l) lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-            }
-        }
-        hdr_set(BT_OFF, "Bluetooth", "");
-    }
+    hdr_set(BT_OFF, "");
 }
 
 /* Non-destructive "wait for the adapter, then scan" poll used when the BT screen is opened while the
@@ -3272,14 +2842,13 @@ static void scanwait_poll_cb(lv_timer_t *t) {
         lv_timer_del(g_scanwait_timer);
         g_scanwait_timer = NULL;
         list_msg(bt_radio_on() ? "Bluetooth is starting up" : "Bluetooth is off");
-        if (bt_radio_on()) hdr_set(BT_ON, "Bluetooth is on", "Starting up...");
-        else hdr_set(BT_OFF, "Bluetooth is off", "");
+        if (bt_radio_on()) hdr_set(BT_ON, "Starting up...");
+        else hdr_set(BT_OFF, "");
     }
 }
 
 void bt_open(void) {
     screen_need(SCR_BT);
-    if (g_sw) lv_obj_set_style_bg_color(g_sw, g_b2 ? b2_accent() : ui_current_accent(), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);   /* follow an accent change */
     /* "should BT be on" = the intent OR the live radio. Intent is the reliable signal right after a QS
      * toggle, because bt_enable() rfkill-blocks-then-unblocks, so bt_radio_on() reads 0 for a moment. */
     int want = cfg_get_int("bt_on", 0) || bt_radio_on();
@@ -3305,7 +2874,7 @@ void bt_open(void) {
         g_scanwait_timer = NULL;
     }
     if (bt_on()) {                                   /* fully up -> scan immediately */
-        hdr_set(BT_ON, "Bluetooth is on", "");
+        hdr_set(BT_ON, "");
         bt_ensure_services();
         bt_autoroute_start();
         search_or_list();
@@ -3315,13 +2884,13 @@ void bt_open(void) {
                                                      * timeout, so observing an externally-enabled radio (or a
                                                      * flaky bt_on() probe) can't kill a working controller. */
         list_msg_scanning();
-        hdr_set(BT_TURNING_ON, "Turning on...", "");
+        hdr_set(BT_TURNING_ON, "");
         g_scanwait_start = lv_tick_get();
         if (g_scanwait_timer) lv_timer_del(g_scanwait_timer);
         g_scanwait_timer = lv_timer_create(scanwait_poll_cb, 1000, NULL);
     } else {
         list_msg("Switch it on to find devices");
-        hdr_set(BT_OFF, "Bluetooth is off", "");
+        hdr_set(BT_OFF, "");
     }
 }
 
@@ -3330,22 +2899,19 @@ void bt_open(void) {
 /* Host preview fixture: not called by device code. */
 void bt_preview_null(void) {
     if (getenv("BT_PREVIEW_OFF")) {
-        hdr_set(BT_OFF, "Bluetooth is off", "");
-        lv_obj_clear_state(g_sw, LV_STATE_CHECKED);
-        list_msg("Switch it on to find devices");
+        hdr_set(BT_OFF, "");
         return;
     }
+    hdr_set(BT_ON, "");
+    lv_obj_add_state(g_sw, LV_STATE_CHECKED);
     if (getenv("BT_PREVIEW_SCAN")) {
-        hdr_set(BT_ON, "Bluetooth is on", "");
-        lv_obj_add_state(g_sw, LV_STATE_CHECKED);
         list_msg_scanning();
         return;
     }
-    lv_obj_clean(g_list);
-    hdr_set(BT_ON, getenv("BT_PREVIEW_HDR") ? getenv("BT_PREVIEW_HDR") : "Connected to FiiO EH11 - LDAC", "");
-    lv_obj_add_state(g_sw, LV_STATE_CHECKED);
-    add_dev_row("00:11:22:33:44:55", "FiiO EH11", 1, "LDAC");
-    add_dev_row("00:11:22:33:44:66", "Living room", 0, "");
-    add_dev_row("00:11:22:33:44:77", "Studio headphones", 0, "");
-    curvelist_update(&g_bcl);
+    static const bt_scan_dev_t d[] = {
+        { "00:11:22:33:44:55", "FiiO EH11", 1, "LDAC", 1, 70 }, { "00:11:22:33:44:66", "Living room", 0, "", 1, 0 },
+        { "00:11:22:33:44:77", "Studio headphones", 0, "", 0, 0 }, { "00:11:22:33:44:88", "JBL Flip 6", 0, "", 0, 0 } };
+    caps_clear(&g_caps);
+    for (size_t i = 0; i < sizeof d / sizeof *d; i++) add_dev_row(&d[i]);
+    caps_place(&g_caps);
 }

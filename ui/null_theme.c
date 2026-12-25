@@ -1771,42 +1771,6 @@ void null_volume_show(int value)
     lv_timer_resume(volume_timer);
 }
 
-/* Shared radio layout. Widgets retain the original scan/toggle/list dispatchers. */
-void null_radio_skin(lv_obj_t *root, const char *name, lv_obj_t *ring, lv_obj_t *glyph, lv_obj_t *device, lv_obj_t *status, lv_obj_t *toggle, lv_obj_t *scan, lv_obj_t *list) {
-    if (!th_null()) return;
-    lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(glyph, LV_OBJ_FLAG_HIDDEN);
-    text(root, name, 46, 28, 268, TF(HEADER), TC(TEXT_PRIMARY));
-    lv_obj_set_style_text_font(device, TF(UI_20), 0);
-    lv_obj_set_width(device, 268);
-    lv_obj_align(device, LV_ALIGN_TOP_MID, 0, 81);
-    lv_obj_set_style_text_font(status, TF(UI_16), 0);
-    lv_obj_set_width(status, 268);
-    lv_obj_align(status, LV_ALIGN_TOP_MID, 0, 111);
-    lv_obj_t *rule = box(root, 48, 140, 264, 2);
-    lv_obj_set_style_bg_color(rule, TC(TEXT_SECONDARY), 0);
-    lv_obj_set_size(scan, 112, 46);
-    lv_obj_align(scan, LV_ALIGN_TOP_MID, -68, 151);
-    lv_obj_set_style_radius(scan, 0, 0);
-    lv_obj_set_style_bg_opa(scan, 0, 0);
-    lv_obj_set_style_border_width(scan, 1, 0);
-    lv_obj_set_style_border_color(scan, TC(TEXT_SECONDARY), 0);
-    lv_obj_t *caption = lv_obj_get_child(scan, 0);
-    lv_label_set_text(caption, "SCAN");
-    lv_obj_set_style_text_font(caption, TF(UI_18), 0);
-    lv_obj_set_style_text_color(caption, TC(TEXT_SECONDARY), 0);
-    lv_obj_center(caption);
-    lv_obj_set_size(toggle, 54, 28);
-    lv_obj_align(toggle, LV_ALIGN_TOP_MID, 84, 160);
-    lv_obj_set_ext_click_area(toggle, 10);
-    lv_obj_set_style_bg_color(toggle, TC(TEXT_SECONDARY), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(toggle, TC(TEXT_PRIMARY), LV_PART_INDICATOR|LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(toggle, TC(TEXT_PRIMARY), LV_PART_KNOB);
-    lv_obj_set_pos(list, 46, 210);
-    lv_obj_set_size(list, 268, 134);
-    lv_obj_set_style_pad_row(list, 2, 0);
-    keep_tree(root);
-}
 
 int null_volume_visible(void) {
     return volume_panel && !lv_obj_has_flag(volume_panel, LV_OBJ_FLAG_HIDDEN);

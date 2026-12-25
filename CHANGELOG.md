@@ -8,6 +8,11 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
 - **Immersive lyrics** stay inside the round screen, the upcoming words are easier to see, and the shade behind them no longer jumps with every line.
 - **Immersive** controls fade in and out, and the record slows down when you pause and spins up again when you play.
+- **Wi-Fi** and **Bluetooth** have one new look in every theme, in your accent colour: the top of the screen is the switch, rows run from edge to
+  edge with larger names, and the bottom scans again. Bluetooth shows the codec and the battery of your headphones, and which devices are saved.
+  The details of a network or device look the same way.
+- **Shade** (Quick Settings style) is new: three quarters of the screen, larger cover, title and buttons, and a moving tab that shows you can pull
+  further for Quick Settings. It opens while you swipe and moves smoothly. A tap on the cover or title opens the album.
 
 ## 5.0.5
 

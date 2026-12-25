@@ -26,7 +26,7 @@ enum { SCR_HOME, SCR_BT, SCR_BT_INFO };
 enum { LV_STATE_CHECKED, LV_ANIM_OFF };
 typedef struct { void (*cb)(void *); } lv_timer_t;
 typedef int lv_obj_t;
-typedef struct { char mac[20], name[128]; int connected; char codec[16]; } bt_scan_dev_t;
+typedef struct { char mac[20], name[128]; int connected; char codec[16]; int saved, battery; } bt_scan_dev_t;
 static pthread_mutex_t g_scan_mu = PTHREAD_MUTEX_INITIALIZER;
 static bt_scan_dev_t g_scan_res[40];
 static int g_scan_n, g_screen, g_switch, g_obj, g_hdr = -1;
@@ -46,7 +46,8 @@ static void lv_obj_add_state(lv_obj_t *o, int s) { (void)o; (void)s; g_switch = 
 static void lv_obj_clear_state(lv_obj_t *o, int s) { (void)o; (void)s; g_switch = 0; }
 static int32_t lv_obj_get_scroll_y(lv_obj_t *o) { (void)o; return 0; }
 static void lv_obj_scroll_to_y(lv_obj_t *o, int32_t y, int a) { (void)o; (void)y; (void)a; }
-static void hdr_set(int st, const char *a, const char *b) { (void)a; (void)b; g_hdr = st; }
+static void hdr_set(int st, const char *a) { (void)a; g_hdr = st; }
+static void info_title(const char *n) { (void)n; }
 static void list_msg(const char *m) { snprintf(g_msg, sizeof g_msg, "%s", m); }
 static void scan_render(void) { snprintf(g_msg, sizeof g_msg, "%d devices", g_scan_n); }
 static void info_row(const char *k, const char *v) { printf("info %s=%s\n", k, v); }

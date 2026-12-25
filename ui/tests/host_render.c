@@ -3681,7 +3681,9 @@ int main(int argc, char **argv) {
             system_update_sd_open(0);
         } else if (!strcmp(page, "wifiinfo")) {
             void wifi_info_open(void);
+            void wifi_info_preview(void);
             wifi_info_open();
+            wifi_info_preview();
             scr = SCR_WIFI_INFO;
         } else if (!strcmp(page, "stats")) {
             void stats_open(void);
@@ -4431,38 +4433,6 @@ int main(int argc, char **argv) {
         if (!strcmp(page, "wifi")) {
             extern void wifi_preview_null(void);
             wifi_preview_null();
-        }
-        if (th_simple() && getenv("REVIEW_SQUASH_RADIO")) {
-            nav_wait(350); /* Measure the settled screen, after the entry slide. */
-            lv_obj_t *root = screen_get_root(scr), *ring = NULL, *toggle = NULL;
-            for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
-                lv_obj_t *o = lv_obj_get_child(root, i);
-                if (lv_obj_check_type(o, &lv_arc_class)) ring = o;
-                if (lv_obj_check_type(o, &lv_switch_class)) toggle = o;
-            }
-            lv_obj_t *glyph = find_text(root, !strcmp(page, "wifi") ? LV_SYMBOL_WIFI : LV_SYMBOL_BLUETOOTH), *scan_icon = find_text(root, LV_SYMBOL_REFRESH);
-            assert(ring && toggle && glyph && scan_icon);
-            lv_obj_update_layout(root);
-            lv_area_t r, g;
-            lv_obj_get_coords(ring, &r);
-            lv_obj_get_coords(glyph, &g);
-            assert(r.x1+r.x2 == g.x1+g.x2 && r.y1+r.y2 == g.y1+g.y2);
-            assert(lv_obj_get_style_text_font(glyph, 0) == TF(UI_40));
-            lv_obj_t *scan = lv_obj_get_parent(scan_icon);
-            assert(lv_obj_get_width(scan) == 48 && lv_obj_get_height(scan) == 48);
-            assert(lv_obj_get_width(toggle) == 56 && lv_obj_get_height(toggle) == 32);
-            lv_obj_t *controls[] = {scan, toggle};
-            for (int i = 0; i < 2; i++) {
-                lv_area_t a;
-                lv_obj_get_coords(controls[i], &a);
-                fprintf(stderr, "RADIO control %d rect %d %d %d %d ring %d %d %d %d\n", i, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, (int)r.x1, (int)r.y1, (int)r.x2, (int)r.y2);
-                assert(a.x2 < r.x1 || a.x1 > r.x2);
-                for (int x = a.x1-6; x <= a.x2+6; x += a.x2-a.x1+12) for (int y = a.y1-6; y <= a.y2+6; y += a.y2-a.y1+12) {
-                    int dx = x-180, dy = y-180;
-                    assert(dx*dx+dy*dy < 180*180);
-                }
-            }
-            puts("PASS: Squash radio logo centred, larger controls separated and touch corners inside round display");
         }
         if (!strncmp(page, "immersive", 9)) {
             if (th_disco() || th_null()) disco_open_np_immersive();
