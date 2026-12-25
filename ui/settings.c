@@ -620,6 +620,61 @@ static void apply_own_music(int v) {
     (void)v;
     own_theme()->home_apply();
 }
+#define MIX_NAME(name, air, water) , name
+static const char *OPT_TIDE_MIX[1 + THEME_TIDE_MIXES] = { "From the cover" TIDE_MIXES(MIX_NAME) };
+static void apply_tide_mix(int v) {
+    (void)v;
+    if (theme_tide_mix_changed()) simple_accent_changed(0, 0);
+}
+/* a small tile with a mix's two colours, or stripes of several for the cover's. A picture in a round frame: the
+ * water leaves those as they are, and a new pair does not repaint them. */
+#define MIX_W 42
+#define MIX_H 24
+static lv_obj_t *tide_mix_tile(lv_obj_t *row, int mix) {
+    static uint8_t px[1 + THEME_TIDE_MIXES][MIX_W * MIX_H * 4];
+    static lv_image_dsc_t dsc[1 + THEME_TIDE_MIXES];
+    static const uint8_t covers[] = {1, 3, 5, 8, 10, 12};
+    lv_image_dsc_t *d = &dsc[mix];
+    if (!d->data) {
+        d->header.magic = LV_IMAGE_HEADER_MAGIC;
+        d->header.cf = LV_COLOR_FORMAT_XRGB8888;
+        d->header.w = MIX_W;
+        d->header.h = MIX_H;
+        d->header.stride = MIX_W * 4;
+        d->data_size = sizeof px[mix];
+        for (int y = 0; y < MIX_H; y++) for (int x = 0; x < MIX_W; x++) {
+            uint32_t air, water;
+            int n = (int)sizeof covers;
+            theme_tide_pair(mix ? THEME_TIDE_PAIRS + mix - 1 : covers[x * n / MIX_W], &air, &water);
+            uint32_t c = mix ? (x < MIX_W / 2 ? air : water) : x * n / MIX_W % 2 ? water : air;
+            uint8_t *p = px[mix] + (y * MIX_W + x) * 4;
+            p[0] = (uint8_t)c;
+            p[1] = (uint8_t)(c >> 8);
+            p[2] = (uint8_t)(c >> 16);
+            p[3] = 255;
+        }
+        d->data = px[mix];
+    }
+    lv_obj_t *rim = lv_obj_create(row);                                 /* so a half in the row's own colour has an edge */
+    lv_obj_remove_style_all(rim);
+    lv_obj_remove_flag(rim, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(rim, MIX_W + 4, MIX_H + 4);
+    lv_obj_align(rim, LV_ALIGN_LEFT_MID, 16, 0);
+    lv_obj_set_style_radius(rim, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(rim, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_style_bg_opa(rim, LV_OPA_COVER, 0);
+    kit_bare(rim);
+    lv_obj_t *frame = lv_obj_create(rim);
+    lv_obj_remove_style_all(frame);
+    lv_obj_remove_flag(frame, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(frame, MIX_W, MIX_H);
+    lv_obj_center(frame);
+    lv_obj_set_style_radius(frame, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_clip_corner(frame, true, 0);
+    lv_obj_t *img = lv_image_create(frame);
+    lv_image_set_src(img, d);
+    return rim;
+}
 static void apply_clockinfo(int v) {
     (void)v;
     void null_clockinfo_apply(void);
@@ -1045,7 +1100,8 @@ void settings_apply_startup(void) {
         simple_cfg_set_int("accent_red_v1", 1);
     }
     if (cfg_commit()) fprintf(stderr, "settings: fork defaults save failed\n");
-    ui_set_accent_config(simple_cfg_get_int("accent_mode", 1), simple_cfg_get_int("accent_color", UI_RED));
+    /* Tide and Blink take their colours from the cover and have no accent setting: one fixed for the other themes is not theirs */
+    ui_set_accent_config(own_theme() ? 0 : simple_cfg_get_int("accent_mode", 1), simple_cfg_get_int("accent_color", UI_RED));
     apply_artcache(simple_cfg_get_int("artcache", 0));          /* prewarm off by default */
 }
 
@@ -1323,8 +1379,10 @@ static const setting_t TABLE[] = {
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
     { "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
-    { "Playback buttons", ST_TOGGLE, "tide_buttons", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
-      "Previous, play and next on Music. Off: swipe the cover for next and previous, double-tap it to play or pause.", NULL },
+    { "Colours", ST_CHOICE, "tide_colours", 0, 0, 0, OPT_TIDE_MIX, 1 + THEME_TIDE_MIXES, NULL, apply_tide_mix, 0,
+      "The two colours of Tide: from the cover of each song, or one mix that stays.", NULL },
+    { "Controls", ST_CYCLER, "tide_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_own_music, 0,
+      "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
     { "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
     { "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
@@ -1941,7 +1999,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide takes its two colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide has its own two colours" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1965,9 +2023,16 @@ static void detail_toggle_cb(lv_event_t *e) {
 }
 static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
+static lv_obj_t *g_choice_list;                         /* the open choice's rows */
 static void detail_choice_async(void *u) {
     (void)u;
+    int y = g_choice_list && lv_obj_is_valid(g_choice_list) ? lv_obj_get_scroll_y(g_choice_list) : 0;
+    g_choice_list = NULL;
     setting_detail_refresh();
+    if (y > 0 && g_choice_list) {                       /* stay where the tapped row is */
+        lv_obj_update_layout(g_choice_list);
+        lv_obj_scroll_to_y(g_choice_list, y, LV_ANIM_OFF);
+    }
 }
 static void detail_choice_cb(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -2477,7 +2542,8 @@ void setting_detail_refresh(void) {
         /* every option as a row; the current one ticked. Themes also show three colour dots (background, surface,
          * accent) in the current Dark/Light variant, so each can be judged before picking. */
         lv_obj_t *list = make_list(g_detail_root);
-        lv_obj_set_height(list, 210);
+        lv_obj_set_height(list, s->opts == OPT_TIDE_MIX ? 250 : 210);
+        g_choice_list = list;
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
         int nrows = is_theme ? N_THEME_SHOWN : shown_opts(s);
         for (int r = 0; r < nrows; r++) {
@@ -2502,6 +2568,9 @@ void setting_detail_refresh(void) {
                     lv_obj_set_style_border_color(dot, TC(BORDER_STRONG), 0);
                 }
                 x += 3 * 12 + 14;
+            } else if (s->opts == OPT_TIDE_MIX) {
+                tide_mix_tile(row, i);
+                x = 74;
             }
             lv_obj_t *lbl = lv_label_create(row);
             if (is_theme) {
@@ -2601,7 +2670,7 @@ void setting_detail_refresh(void) {
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide takes its two colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",

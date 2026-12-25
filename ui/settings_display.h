@@ -67,7 +67,8 @@ static const display_entry_t LAYOUT[] = {
 
     {NULL, apply_grp_discocolours, NULL, "Theme settings", "Colours"},
     {NULL, apply_grp_musicscreen, NULL, "Theme settings", "Music screen"},
-    {"tide_buttons", NULL, NULL, "Theme settings", NULL},
+    {"tide_colours", NULL, NULL, "Theme settings", NULL},
+    {"tide_controls", NULL, NULL, "Theme settings", NULL},
     {"tide_waves", NULL, NULL, "Theme settings", NULL},
     {"blink_blinks", NULL, NULL, "Theme settings", NULL},
     {"blink_cover", NULL, NULL, "Theme settings", NULL},

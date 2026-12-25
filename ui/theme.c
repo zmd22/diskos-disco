@@ -928,7 +928,7 @@ static void dunkel_palettes_init(void) {
 static const struct {
     int hue;                                        /* the cover hue it stands for, degrees; -1 = a cover without colour */
     uint32_t air, water;
-} TIDE_PAIRS[THEME_TIDE_PAIRS] = {
+} TIDE_PAIRS[THEME_TIDE_PAIRS + THEME_TIDE_MIXES] = {
     { 225, 0xFFC2B0, 0x0B3F9E },                    /* first: also what shows with no song */
     { 4,   0xBFE4FF, 0xA3230F },
     { 24,  0xFFE3B3, 0x8A3410 },
@@ -943,9 +943,12 @@ static const struct {
     { 300, 0xFFD2B8, 0x6C1D78 },
     { 335, 0xC7F2E3, 0x931650 },
     { -1,  0xECE5D6, 0x252A33 },
+    #define MIX(name, air, water) { -1, air, water },
+    TIDE_MIXES(MIX)                                 /* chosen in settings (tide_colours), whatever the cover is */
+    #undef MIX
 };
 static uint32_t g_tide_old[THEME_CLR_COUNT], g_tide_old_air, g_tide_old_water;
-static int g_tide_pair;
+static int g_tide_pair, g_tide_cover;                  /* the one that shows; the one the cover asks for */
 static uint32_t mix_rgb(uint32_t a, uint32_t b, int t) {   /* t/256 of a over b */
     uint32_t o = 0;
     for (int s = 0; s <= 16; s += 8) {
@@ -955,7 +958,7 @@ static uint32_t mix_rgb(uint32_t a, uint32_t b, int t) {   /* t/256 of a over b 
     return o;
 }
 void theme_tide_pair(int i, uint32_t *air, uint32_t *water) {
-    if (i < 0 || i >= THEME_TIDE_PAIRS) i = 0;
+    if (i < 0 || i >= THEME_TIDE_PAIRS + THEME_TIDE_MIXES) i = 0;
     *air = TIDE_PAIRS[i].air;
     *water = TIDE_PAIRS[i].water;
 }
@@ -980,13 +983,24 @@ static int tide_pair_for(uint32_t rgb) {
     }
     return best;
 }
+static int tide_pair_wanted(void) {                 /* 0 = the cover's, else a mix */
+    int m = cfg_get_int("tide_colours", 0);
+    return m > 0 && m <= THEME_TIDE_MIXES ? THEME_TIDE_PAIRS + m - 1 : g_tide_cover;
+}
+static int brightest(uint32_t c) {
+    int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255), m = r > g ? r : g;
+    return m > b ? m : b;
+}
 static void tide_palettes_init(void) {
     uint32_t air, water;
+    g_tide_pair = tide_pair_wanted();
     theme_tide_pair(g_tide_pair, &air, &water);
     memcpy(g_tide_old, FORK_TIDE[0], sizeof g_tide_old);
     for (int v = 0; v < 2; v++) {
         uint32_t *p = FORK_TIDE[v];
         uint32_t deep = mix_rgb(0, water, 77), low = mix_rgb(0, water, 40);   /* an empty bubble; a press */
+        if (brightest(water) < 0x24) deep = mix_rgb(air, water, 38), low = mix_rgb(air, water, 60);   /* black gets no darker */
+        if (brightest(air) < 0x24) deep = mix_rgb(0, water, 40), low = mix_rgb(0, water, 66);           /* white greys soon enough */
         memcpy(p, DEFAULT_DARK, sizeof FORK_TIDE[v]);
         p[THEME_CLR_SCRIM] = p[THEME_CLR_IMAGE_TINT] = 0x000000;
         p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = water;
@@ -1034,18 +1048,28 @@ static void tide_palettes_init(void) {
         p[THEME_CLR_STATUS_SUCCESS] = 0xA6F0B8;
         p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xFFB3A6;
         p[THEME_CLR_STATUS_WARNING] = 0xFFD98A;
+        if (brightest(air) < 0x24) {                /* white water: dark enough for it */
+            p[THEME_CLR_STATUS_SUCCESS] = 0x14672F;
+            p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xA3230F;
+            p[THEME_CLR_STATUS_WARNING] = 0x7A4B00;
+        }
     }
 }
-/* the pair the cover asks for; 1 if it is another one than now (theme_tide_map then carries built colours over) */
+/* the pair the cover asks for, unless a mix is set; 1 if it is another one than now (theme_tide_map then carries built colours over) */
 static int tide_live_accent(uint32_t rgb) {
-    int want = rgb == FORK_TIDE[0][THEME_CLR_ACCENT_PRIMARY] ? g_tide_pair : tide_pair_for(rgb);
-    for (int i = 0; i < THEME_TIDE_PAIRS; i++) if (rgb == TIDE_PAIRS[i].air) want = 0;   /* no song: the first pair */
+    if (rgb != FORK_TIDE[0][THEME_CLR_ACCENT_PRIMARY]) {
+        g_tide_cover = tide_pair_for(rgb);
+        for (int i = 0; i < THEME_TIDE_PAIRS; i++) if (rgb == TIDE_PAIRS[i].air) g_tide_cover = 0;   /* no song: the first pair */
+    }
+    int want = tide_pair_wanted();
     if (want == g_tide_pair) return 0;
     theme_tide_pair(g_tide_pair, &g_tide_old_air, &g_tide_old_water);
-    g_tide_pair = want;
     tide_palettes_init();
     lvgl_colours();
     return 1;
+}
+int theme_tide_mix_changed(void) {
+    return th_tide() && tide_live_accent(FORK_TIDE[0][THEME_CLR_ACCENT_PRIMARY]);
 }
 /* Where c sits between two ends, in 1/64: its distance off that line must stay within a few steps of rounding */
 static int on_line(uint32_t c, uint32_t from, uint32_t to) {

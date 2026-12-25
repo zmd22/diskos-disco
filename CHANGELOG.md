@@ -4,6 +4,12 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+- **Tide: your own colours.** **Tide settings › Colours** has twelve fixed mixes for those who don't want the cover's, from Peach & Blue to
+  Black & White. [More](docs/themes/tide.md)
+- **Tide: gesture control.** With **Tide settings › Controls** set to **Gestures**, title and artist are the gesture field, as in Dunkel: swipe right for
+  next, left for previous, double-tap to play or pause. It replaces **Playback buttons**; a Disc that had them off gets Gestures.
+- **Tide:** the artist on Now Playing is larger, and a long name gets a second line.
+- **Tide and Blink** take their colours from the cover even if you had picked a fixed accent colour in another theme.
 - **Charging** (**Settings › Battery & power**) is a page of its own. **Charging Limit** goes from 50 to 100 % in steps of 5, **Skip Limit Once**
   charges to 100 % until you unplug, **Charging Speed › Gentle** charges at 0.6 A instead of 1.3 A, and **Heat Limit** pauses charging while the battery is
   warmer than 40, 45 or 50 °C. The Battery screen counts towards your own limit.

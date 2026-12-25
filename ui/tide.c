@@ -34,6 +34,7 @@ LV_FONT_DECLARE(font_tide_40)
 LV_FONT_DECLARE(font_tide_52)
 LV_FONT_DECLARE(font_tide_112)
 LV_FONT_DECLARE(font_tide_170)
+LV_FONT_DECLARE(font_dunkel_icons_22)
 LV_FONT_DECLARE(font_dunkel_icons_26)
 LV_FONT_DECLARE(font_dunkel_icons_52)
 extern const lv_font_t font_weather16;
@@ -242,11 +243,12 @@ static void water_move(lv_obj_t *o, water_t *w, int level, int amp, int phase) {
 #define ART_TOP 49                                  /* as high as the cover floats: clear of the clock and the round edge */
 #define AMP (6 * 256)
 #define WAVE_MS 66                                  /* 15 frames a second, and only while something moves */
-static lv_obj_t *h_root, *h_title, *h_artist, *h_clock, *h_water, *h_art, *h_img, *h_note, *h_time, *h_btn[3], *h_lbl[3], *h_idle, *h_fx;
+static lv_obj_t *h_root, *h_title, *h_artist, *h_clock, *h_water, *h_art, *h_img, *h_note, *h_time, *h_btn[3], *h_lbl[3], *h_idle, *h_fx, *h_hit, *h_field, *h_state;
 static water_t h_w = { SEA_LOW * 256, 0, 0, NULL };
 static lv_timer_t *h_wave, *h_tick;
 static int h_target = SEA_LOW * 256, h_have, h_isidle, h_playing, h_drag, h_batt = 100, h_chg;
-static char h_t[16] = "--:--", h_wx[24], h_ttl[256];
+static char h_t[16] = "--:--", h_wx[24], h_ttl[256], h_who[256];
+static int h_low;                                   /* title and artist stand lower: no buttons under them */
 static uint8_t *h_px;                               /* the cover at its drawn size, corners cut: ART^2 ARGB8888 */
 static lv_image_dsc_t h_dsc;
 static uint32_t h_sum;
@@ -315,7 +317,78 @@ static void tide_screen(int scr) {
         lv_timer_ready(h_tick);
     } else lv_timer_pause(h_tick);
 }
+/* ---- Controls: Gestures. No buttons: title and artist stand lower, with room for a third line, and are the field, as in
+ * Dunkel: swipe right next, left previous, tap twice to play or pause, tap for the track menu, hold as the title. The
+ * text goes a little way with the finger, leaves the way it was swiped, and the new song's comes in from the other side. */
 #define TITLE_W 196
+#define TEXT_OUT 72
+static int h_dir;                                   /* 1 / -1: skipped, the text is out until the next song's title */
+static lv_timer_t *h_back, *h_tap;
+static int gestures(void) {
+    return cfg_get_int("tide_controls", 0) == 1;
+}
+static void text_x(void *o, int32_t v) {
+    lv_obj_t *l[2] = { o, h_artist };
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_translate_x(l[i], v, 0);
+        lv_obj_set_style_opa(l[i], (lv_opa_t)(255 - 255 * abs((int)v) / TEXT_OUT), 0);
+    }
+}
+static void text_run(int from, int to, int ms) {
+    lv_anim_delete(h_title, text_x);
+    if (!screen_get_anim()) {
+        text_x(h_title, to);
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, h_title);
+    lv_anim_set_exec_cb(&a, text_x);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, (uint32_t)ms);
+    lv_anim_set_path_cb(&a, to ? lv_anim_path_ease_in : lv_anim_path_ease_out);
+    lv_anim_start(&a);
+}
+static void text_in(void) {
+    if (h_back) lv_timer_delete(h_back);
+    h_back = NULL;
+    int dir = h_dir;
+    h_dir = 0;
+    if (dir) text_run(-dir * TEXT_OUT, 0, 200);
+}
+static void text_back(lv_timer_t *t) {              /* no new title came: previous went to the song's start */
+    (void)t;
+    text_in();
+}
+static void text_out(int dir) {
+    h_dir = dir;
+    text_run(dir * 24, dir * TEXT_OUT, 110);
+    if (h_back) lv_timer_delete(h_back);
+    h_back = lv_timer_create(text_back, 600, NULL);
+}
+static void text_follow(int dx) {
+    if (h_dir) return;
+    int d = dx / 3, now = lv_obj_get_style_translate_x(h_title, 0);
+    d = d > 36 ? 36 : d < -36 ? -36 : d;
+    if (now == d) return;
+    if (d) {
+        lv_anim_delete(h_title, text_x);
+        text_x(h_title, d);
+    } else if (!lv_anim_get(h_title, text_x)) text_run(now, 0, 120);
+}
+#define ARTIST_PITCH 29
+static void artist_fit(void) {                      /* a long name takes a second line */
+    const lv_font_t *f = TF(UI_24);
+    const char *s = h_who;
+    int lh = lv_font_get_line_height(f), w = h_isidle ? 296 : 212;
+    lv_point_t p;
+    lv_text_get_size(&p, s, f, 0, 0, w, LV_TEXT_FLAG_NONE);
+    int two = !h_isidle && p.y > lh, x = lv_obj_get_x_aligned(h_title) + 1;
+    lv_obj_set_style_text_line_space(h_artist, ARTIST_PITCH - lh, 0);
+    lv_obj_set_size(h_artist, w, two ? lh + ARTIST_PITCH : lh);
+    lv_obj_set_pos(h_artist, two && x < 35 ? 35 : x, h_low ? 221 : 208);   /* the second line: clear of the round edge */
+    ot_put(h_artist, s);
+}
 static void title_fit(void) {
     static const struct {
         const lv_font_t *f;
@@ -324,10 +397,11 @@ static void title_fit(void) {
     static lv_font_t face[3];                       /* with the other alphabets behind them */
     char b[320];
     int widest = 0, k;
+    h_low = gestures() && !h_isidle;
     for (k = 0; k < 3; k++) {
         face[k] = *S[k].f;
         face[k].fallback = ui_font_cjk(20);
-        if (ot_break_lines(h_ttl, &face[k], TITLE_W, S[k].lines, b, sizeof b, &widest)) break;
+        if (ot_break_lines(h_ttl, &face[k], TITLE_W, h_low ? 3 : S[k].lines, b, sizeof b, &widest)) break;
     }
     int cut = k == 3;                               /* still too long: three lines of the smallest, cut with "..." */
     if (cut) k = 2;
@@ -340,9 +414,10 @@ static void title_fit(void) {
     if (cut) n = 3;
     else for (const char *p = b; *p; p++) if (*p == '\n') n++;
     int h = lh + (n - 1) * S[k].pitch, x = 24 + (!cut && widest < TITLE_W - 10 ? 10 : 0);
+    if (h_low && n == 3 && x < 34) x = 30;          /* its first line is higher, where the glass is narrower */
     lv_obj_set_size(h_title, TITLE_W + 4, h);
-    lv_obj_set_pos(h_title, x, 198 - (h - f->base_line));    /* the last line stands on y 198 */
-    lv_obj_set_x(h_artist, x + 1);
+    lv_obj_set_pos(h_title, x, (h_low ? 211 : 198) - (h - f->base_line));    /* the last line stands here */
+    artist_fit();
 }
 static void clock_paint(void) {
     ot_music_clock(h_clock, h_t, h_wx, h_batt, h_chg);
@@ -362,8 +437,11 @@ static void tide_home_status(int batt, int charging) {
     if (h_clock) clock_paint();
 }
 static void home_parts(void) {
-    int buttons = cfg_get_int("tide_buttons", 1);
-    for (int k = 0; k < 3; k++) ot_show(h_btn[k], !h_isidle && buttons);
+    int field = gestures() && !h_isidle;
+    for (int k = 0; k < 3; k++) ot_show(h_btn[k], !h_isidle && !gestures());
+    ot_show(h_field, field);
+    ot_show(h_hit, !field);
+    ot_show(h_state, field);
     ot_show(h_art, !h_isidle);
     ot_show(h_time, !h_isidle && simple_cfg_get_int("disco_times", 1));
     ot_show(h_clock, simple_cfg_get_int("disco_clock", 1));
@@ -376,6 +454,7 @@ static void home_parts(void) {
 }
 static void tide_home_apply(void) {
     if (!h_root) return;
+    title_fit();
     home_parts();
     clock_paint();
     wave_wake();
@@ -388,14 +467,16 @@ static void tide_home_track(const char *title, const char *artist, int have, int
     if (h_playing != playing) {
         h_playing = playing;
         lv_label_set_text(h_lbl[1], playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+        lv_label_set_text(h_state, playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);   /* a sign, not a button: what it does now */
     }
-    if (strcmp(h_ttl, title)) {
+    int another = strcmp(h_ttl, title) != 0;
+    if (another || strcmp(h_who, artist) || parts) {
         snprintf(h_ttl, sizeof h_ttl, "%s", title);
+        snprintf(h_who, sizeof h_who, "%s", artist);
         title_fit();
-        if (!have) h_target = SEA_LOW * 256;
+        if (another && !have) h_target = SEA_LOW * 256;
+        if (another) text_in();
     }
-    if (parts) lv_obj_set_width(h_artist, idle ? 296 : 212);   /* no cover beside it: the whole width */
-    ot_put(h_artist, artist);
     if (parts) home_parts();
     wave_wake();
 }
@@ -422,6 +503,8 @@ static void fx_opa(void *o, int32_t v) {
 }
 static void fx(const char *g) {                     /* what a gesture on the cover did, on the cover */
     lv_label_set_text(h_fx, g);
+    uint32_t air = theme_rgb(THEME_CLR_TEXT_PRIMARY);
+    lv_obj_set_style_text_color(h_fx, (air & 0xC0C0C0) ? TC(TEXT_PRIMARY) : TC(FIXED_MEDIA_WHITE), 0);   /* black would drown in a dark cover */
     lv_obj_center(h_fx);
     lv_anim_t a;
     lv_anim_init(&a);
@@ -432,6 +515,15 @@ static void fx(const char *g) {                     /* what a gesture on the cov
     lv_anim_set_duration(&a, 300);
     fx_opa(h_fx, 255);
     lv_anim_start(&a);
+}
+static void skip(int dir) {
+    ui_transport_command(dir > 0 ? "0201000C0001" : "0201000C0002");
+    fx(dir > 0 ? LV_SYMBOL_NEXT : LV_SYMBOL_PREV);
+    if (gestures()) text_out(dir);
+}
+static void play_pause(void) {
+    fx(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    ui_transport_command("0201000C0000");
 }
 /* the cover: drag it up or down to seek, swipe it for the next or previous song, tap twice to play or pause */
 static void art_cb(lv_event_t *e) {
@@ -473,35 +565,88 @@ static void art_cb(lv_event_t *e) {
     uint32_t now = lv_tick_get();
     if (side && abs(dx) >= 40 && now - t0 < 700) {
         tap = 0;
-        ui_transport_command(dx > 0 ? "0201000C0001" : "0201000C0002");
-        fx(dx > 0 ? LV_SYMBOL_NEXT : LV_SYMBOL_PREV);
+        skip(dx > 0 ? 1 : -1);
     } else if (abs(dx) < 14 && abs(dy) < 14 && now - t0 < 400) {
         if (tap && now - tap < 400) {
             tap = 0;
-            fx(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-            ui_transport_command("0201000C0000");
+            play_pause();
         } else tap = now;
     }
 }
 static int tide_home_owns(int x, int y) {
     if (!h_art || lv_obj_has_flag(h_art, LV_OBJ_FLAG_HIDDEN)) return 0;
     lv_area_t a;
+    if (!lv_obj_has_flag(h_field, LV_OBJ_FLAG_HIDDEN)) {   /* only the back strip: from the rest a swipe up opens the menu */
+        lv_obj_get_coords(h_field, &a);
+        if (x < 64 && y >= a.y1 && y <= a.y2) return 1;
+    }
     lv_obj_get_coords(h_art, &a);
     return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
 }
 static void press_cb(lv_event_t *e) {
     ui_transport_command(lv_event_get_user_data(e));
 }
+static void title_hold(void) {
+    int h = simple_cfg_get_int("disco_title_hold", 0);
+    if (h == 0) disco_open_np_immersive();
+    else if (h == 1) ui_np_fav_toggle();
+}
 static void title_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     if (c == LV_EVENT_SHORT_CLICKED) {
         if (h_isidle) screen_show(SCR_LIBRARY);
         else dunkel_track_menu();
-    } else if (c == LV_EVENT_LONG_PRESSED && h_have) {
-        int h = simple_cfg_get_int("disco_title_hold", 0);
-        if (h == 0) disco_open_np_immersive();
-        else if (h == 1) ui_np_fav_toggle();
+    } else if (c == LV_EVENT_LONG_PRESSED && h_have) title_hold();
+}
+static void tap_cancel(void) {
+    if (h_tap) lv_timer_delete(h_tap);
+    h_tap = NULL;
+}
+static void tap_done(lv_timer_t *t) {               /* no second tap came */
+    (void)t;
+    tap_cancel();
+    if (screen_current() == SCR_HOME && !dunkel_sheet_active()) dunkel_track_menu();
+}
+static void field_cb(lv_event_t *e) {
+    static int x0, y0, moved, held;
+    static uint32_t t0;
+    lv_event_code_t c = lv_event_get_code(e);
+    lv_point_t p = { 0, 0 };
+    lv_indev_t *in = lv_indev_active();
+    if (in) lv_indev_get_point(in, &p);
+    if (c == LV_EVENT_PRESSED) {
+        x0 = p.x;
+        y0 = p.y;
+        t0 = lv_tick_get();
+        moved = held = 0;
+        return;
     }
+    int dx = p.x - x0, dy = p.y - y0, edge_in = dx < 0 && x0 >= 296;   /* in from the right edge: Next up (main.c) */
+    if (c == LV_EVENT_PRESSING) {
+        if (abs(dx) > 18 || abs(dy) > 18) moved = 1;
+        text_follow(!held && !edge_in && abs(dx) > 10 && abs(dx) > abs(dy) ? dx : 0);
+        return;
+    }
+    if (c == LV_EVENT_LONG_PRESSED) {
+        if (moved || !h_have) return;
+        held = 1;
+        tap_cancel();
+        title_hold();
+        return;
+    }
+    if (c != LV_EVENT_RELEASED && c != LV_EVENT_PRESS_LOST) return;
+    uint32_t took = lv_tick_elaps(t0);
+    if (c == LV_EVENT_RELEASED && h_have && !held && !edge_in && abs(dx) >= 40 && abs(dx) > 2 * abs(dy) && took < 700) {
+        tap_cancel();
+        skip(dx > 0 ? 1 : -1);
+        return;
+    }
+    text_follow(0);
+    if (c == LV_EVENT_PRESS_LOST || !h_have || held || moved || abs(dx) > 18 || abs(dy) > 18 || took > 400) return;
+    if (h_tap) {
+        tap_cancel();
+        play_pause();
+    } else h_tap = lv_timer_create(tap_done, 410, NULL);
 }
 static void clock_cb(lv_event_t *e) {
     (void)e;
@@ -526,14 +671,20 @@ static void tide_home_create(lv_obj_t *root) {
     clock_face.fallback = &weather_face;
     h_clock = ot_text(h_root, "", &clock_face);
     lv_obj_align(h_clock, LV_ALIGN_TOP_MID, 0, 25);
-    hit = ot_plain(h_root, 20, 92, 224, 148);          /* title and artist: the track menu */
+    if (!cfg_get_int("tide_buttons", 1)) {              /* what Controls was up to 5.1: Playback buttons, off */
+        cfg_set_int("tide_controls", 1);
+        cfg_set_int("tide_buttons", 1);
+    }
+    h_field = ot_plain(h_root, 10, 76, 340, 232);       /* Controls: Gestures */
+    lv_obj_add_flag(h_field, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(h_field, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    ui_on(h_field, field_cb, LV_EVENT_ALL, NULL, "np.field", UI_CORE);
+    h_hit = hit = ot_plain(h_root, 20, 92, 224, 148);  /* title and artist: the track menu */
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     ui_on(hit, title_cb, LV_EVENT_ALL, NULL, "np.title", UI_CORE);
     h_title = ot_text(h_root, "", &font_tide_52);
-    h_artist = ot_text(h_root, "", TF(MUSIC_ARTIST));
+    h_artist = ot_text(h_root, "", TF(UI_24));
     lv_label_set_long_mode(h_artist, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(h_artist, 212, lv_font_get_line_height(TF(MUSIC_ARTIST)));
-    lv_obj_set_pos(h_artist, 35, 208);
     for (int k = 0; k < 3; k++) {
         const lv_font_t *f = k == 1 ? &font_dunkel_icons_52 : &font_dunkel_icons_26;
         lv_obj_t *b = h_btn[k] = ot_plain(h_root, 180 + (k - 1) * 66 - 33, 264, 66, 68);
@@ -543,6 +694,8 @@ static void tide_home_create(lv_obj_t *root) {
         lv_obj_center(h_lbl[k]);
         ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
     }
+    h_state = ot_text(h_root, LV_SYMBOL_PAUSE, &font_dunkel_icons_22);
+    lv_obj_align(h_state, LV_ALIGN_TOP_MID, 0, 312 - lv_font_get_line_height(&font_dunkel_icons_22) / 2);
     h_water = water_new(h_root, &h_w);
     h_time = ot_text(h_root, "0:00", &font_tide_20);
     lv_obj_set_width(h_time, 80);
