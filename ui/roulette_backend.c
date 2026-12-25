@@ -145,7 +145,7 @@ static int cache_open(void) {
     sd_write_end();
     return ok;
 }
-/* Room for one more visit: the oldest files go. The files of Disco up to 5.0.6 (.argb, twice the size) all go. */
+/* Room for one more visit: the oldest files go. The files of Disco before 5.1.0 (.argb, twice the size) all go. */
 static void cache_trim(void) {
     typedef struct {
         time_t t;

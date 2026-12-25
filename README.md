@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.6"><img alt="Disco! 5.0.6" src="https://img.shields.io/badge/Disco!-5.0.6-B36BFF?style=flat-square"></a>
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.1.0"><img alt="Disco! 5.1.0" src="https://img.shields.io/badge/Disco!-5.1.0-B36BFF?style=flat-square"></a>
   <a href="https://github.com/olegantonyan/discfw"><img alt="Runs on discfw 1.0.2" src="https://img.shields.io/badge/runs_on-discfw_1.0.2-4AD8FF?style=flat-square"></a>
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.0.6"><b>Download</b></a> ·
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.1.0"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
   <a href="docs/INSTALL.md#update">Update</a> ·
   <a href="docs/DISCO_TOUR.md">Tour</a> ·
@@ -60,7 +60,7 @@ Disc is a face with the cover in its eyes.
 </p>
 
 **And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
-Release notes: [5.0.6](docs/releases/v5.0.6.md) (clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
+Release notes: [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
 
 ## What you get
 
@@ -69,7 +69,8 @@ Release notes: [5.0.6](docs/releases/v5.0.6.md) (clearer Immersive, new Wi-Fi, B
 - **Search** that doesn't mind missing accents or punctuation: "beyonce" finds Beyoncé.
 - **An equalizer** with five simple faders or up to ten parametric bands (PEQ), and ten presets of your own.
 - **Immersive mode:** a spinning record, CD or cover, with lyrics that light up word by word.
-- **Built-in apps:** Listening Stats, SongSphere, Album Roulette, Disc Shelf, Boomshine and Cat Dash. Weather is built in too.
+- **Gestures:** Dunkel can swap its buttons for larger text that you swipe and tap.
+- **Built-in apps:** Listening Stats, SongSphere, Album Roulette (a wheel made of your own covers), Disc Shelf, Boomshine and Cat Dash. Weather is built in too.
 - **[Music Assistant](https://www.music-assistant.io/)** plays through the Disc over Wi-Fi (Sendspin, experimental).
 - **Formats:** FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Ogg Vorbis, Opus and WMA.
 
@@ -79,7 +80,7 @@ Take the [tour](docs/DISCO_TOUR.md) for more.
 
 You need a Disc with FiiO's V2.57 firmware (Disco 4 on top is fine), a USB-C data cable and a computer with Windows, macOS or Linux.
 
-1. Download the Disco image, **[discfw-disco-5.0.6.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.0.6/discfw-disco-5.0.6.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.0.6)).
+1. Download the Disco image, **[discfw-disco-5.1.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.1.0/discfw-disco-5.1.0.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.1.0)).
 2. Download [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest). Start it, choose **Install** and **Use an image file**, and pick the image.
 3. Turn the Disc off, hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
 4. When the flasher says it's done, unplug the cable and hold **Power** for about 6 seconds.
