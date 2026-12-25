@@ -10,6 +10,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 - Albums without an album artist show their artist in Album Roulette instead of "Unknown artist".
 - **DAC Filter** (**Settings › Audio**): every option now sets the filter it names. Until now only **Fast LL** did, also with the default, **Slow LL**,
   so the sound can change a little after this update.
+- **Device Info** (**Settings › System**) shows the model, the discfw version and the FiiO version underneath again, instead of "--".
 
 ## 5.0.6
 
