@@ -4775,6 +4775,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "bt"))   bt_open();     /* deep-link: open Bluetooth + scan */
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
     if (argc > 1 && !strcmp(argv[1], "stats"))  stats_open();  /* deep-link: Listening Stats */
+    if (argc > 1 && !strcmp(argv[1], "songsphere")) sphere_ui_open();   /* deep-link: SongSphere */
     printf("diskOS up (screen %d)\n", start);
     fflush(stdout);
 

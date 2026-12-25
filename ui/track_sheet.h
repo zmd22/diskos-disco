@@ -77,7 +77,12 @@ static void track_sheet_build(lv_obj_t *root, const char *title, const char *art
         lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);   /* USER_1: follows List motion */
         lv_obj_set_style_bg_color(row, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_event_cb(row, action, LV_EVENT_CLICKED, (void *)(intptr_t)k);
-        track_sheet_text(row, icons[k], 11, 12, 27, k == 0 ? &font_theme_20 : TF(UI_18), TC(ACCENT_PRIMARY));
+        track_sheet_text(row, icons[k][0] == '@' ? "" : icons[k], 11, 12, 27, k == 0 ? &font_theme_20 : TF(UI_18), TC(ACCENT_PRIMARY));
+        if (icons[k][0] == '@') {
+            lv_obj_t *ic = lv_obj_get_child(row, -1);
+            lv_obj_set_y(ic, 11);
+            disco_vec_icon(ic, icons[k], 20);
+        }
         {
             const lv_font_t *rf = track_sheet_row_font();
             track_sheet_text(row, names[k], 43, (43-lv_font_get_line_height(rf))/2, 187, rf, TC(TEXT_PRIMARY));

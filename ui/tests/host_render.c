@@ -2852,14 +2852,16 @@ int main(int argc, char **argv) {
             assert(lv_obj_get_height(l) <= lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
         }
         if (getenv("REVIEW_GUARD")) {
-            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
+            lv_obj_t *label = find_visible_text(screen_get_root(SCR_APPLAND), "Open");
+            if (!label) label = find_visible_text(screen_get_root(SCR_APPLAND), "OPEN");
+            assert(label);
             lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
             assert(guard_db_opens == 1);
             puts("PASS: SongSphere static guard on catalog/app launch; only Open initializes DB; other previews restored");
         }
         goto render;
     }
-    if (!strncmp(argv[3], "ssphere-", 8)) {            /* SongSphere built in: ssphere-0 first page, -1 list, -3 play; ssphere-tag = an album's tag page */
+    if (!strncmp(argv[3], "ssphere-", 8)) {            /* SongSphere built in: ssphere-0 as opened, -1 the pile, -3 the play page; ssphere-tag = one album's card */
         screen_set_anim(0);
         screens_init();
         if (!strcmp(argv[3], "ssphere-tag")) sphere_ui_tag(1, getenv("SS_KEY") ? getenv("SS_KEY") : "Atlas", getenv("SS_KEY") ? getenv("SS_KEY") : "Atlas");

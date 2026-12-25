@@ -216,6 +216,12 @@ static void store(int id, int px, uint8_t *buf) {
     free(g_cache[v].buf);
     g_cache[v] = (zt_entry_t){ .id = id, .px = px, .none = !buf, .buf = buf, .used = ++g_use };
 }
+void zthumb_trim(int px) {
+    for (int k = 0; k < ZT_CACHE; k++) if (g_cache[k].buf && g_cache[k].px > px) {
+        free(g_cache[k].buf);
+        memset(&g_cache[k], 0, sizeof g_cache[k]);
+    }
+}
 static int g_force;   /* a menu needs a cover now, whatever the screen (track menu hub) */
 void zthumb_force(int on) {
     g_force = on;

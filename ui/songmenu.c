@@ -161,6 +161,10 @@ static void pick(int i) {
             if (g_sel) g_sel();
             break;
         case A_MOOD:
+            if (!g_gcol[0]) {
+                sphere_ui_tag(0, g_path, g_have_song && g_song.title[0] ? g_song.title : g_name);
+                break;
+            }
             sphere_ui_tag(!strcmp(g_gcol, "ALBUM") ? 1 : 2, g_gval, g_gval);
             break;   /* SongSphere: where it sits */
     }
@@ -240,7 +244,7 @@ static void dunkel_menu(const char *title, const int *acts, int n) {
     static const char *const GLYPH[A_N] = { [A_QUEUE] = LV_SYMBOL_PLUS, [A_PLAYLIST] = LV_SYMBOL_PLUS, [A_FAV] = "\xEF\x82\x8A",
         [A_ALBUM] = "@vinyl", [A_ARTIST] = "@mic", [A_INFO] = LV_SYMBOL_FILE, [A_TAGS] = LV_SYMBOL_DOWNLOAD,
         [A_RENAME] = LV_SYMBOL_EDIT, [A_COPYMOVE] = LV_SYMBOL_COPY, [A_DELETE] = LV_SYMBOL_TRASH, [A_PLAY] = LV_SYMBOL_PLAY,
-        [A_SHUFFLE] = LV_SYMBOL_SHUFFLE, [A_MOOD] = LV_SYMBOL_GPS, [A_SELECT] = LV_SYMBOL_OK, [A_LYRICS] = LV_SYMBOL_AUDIO,
+        [A_SHUFFLE] = LV_SYMBOL_SHUFFLE, [A_MOOD] = "@sphere", [A_SELECT] = LV_SYMBOL_OK, [A_LYRICS] = LV_SYMBOL_AUDIO,
         [A_VQUEUE] = LV_SYMBOL_BARS, [A_NEXT] = LV_SYMBOL_NEXT };
     const char *names[12], *glyphs[12];
     int hot[12];
@@ -280,12 +284,12 @@ static void open_menu(const char *title, const int *acts, int n) {
         return;
     }
     if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || th_null())) {
-        static const int order[] = {A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
-        static const char *const names[] = {"Play next", "Add to queue", "Add to playlist", "Favourite", "Go to album", "Go to artist", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
-        static const char *const icons[] = {LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_PLUS, TH_IC_HEART, LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
-        const char *labels[11], *glyphs[11];
+        static const int order[] = {A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
+        static const char *const names[] = {"Play next", "Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
+        static const char *const icons[] = {LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_PLUS, TH_IC_HEART, "@sphere", LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
+        const char *labels[12], *glyphs[12];
         g_nact = 0;
-        for (int k = 0; k < 11; k++) for (int j = 0; j < n; j++) if (acts[j] == order[k] && g_nact < 11) {
+        for (int k = 0; k < 12; k++) for (int j = 0; j < n; j++) if (acts[j] == order[k] && g_nact < 12) {
             g_act[g_nact] = order[k];
             labels[g_nact] = names[k];
             glyphs[g_nact++] = icons[k];
@@ -379,6 +383,7 @@ static void open_menu(const char *title, const int *acts, int n) {
             if (g_act[i] == A_ARTIST) disco_vec_icon(g_orb.icon[i], "@mic", 24);
         }
     }
+    for (int i = 0; i < g_nact; i++) if (g_act[i] == A_MOOD) disco_vec_icon(g_orb.icon[i], "@sphere", 24);
     if (g_fav) for (int i = 0; i < g_nact; i++) if (g_act[i] == A_FAV) orbit_set_on(&g_orb, i, 1, ui_current_accent());
     if (screen_current() == SCR_LIBRARY) onboarding_discovered(HINT_LIBRARY);
     disco_menu_glass(&g_orb, g_ov);                                   /* Disco: glass over the cover backdrop */
@@ -401,10 +406,14 @@ void songmenu_open_song(const char *path) {                   /* Library */
     load_song(path);
     const char *sl = strrchr(path, '/');
     snprintf(g_name, sizeof g_name, "%s", sl ? sl + 1 : path);
-    static const int A[10] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_LYRICS, A_INFO, A_TAGS, A_VQUEUE };   /* the lists have room for Tags; in the rings it is in Song info */
-    static const int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_NEXT, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12, with Play next for View queue */
+    int mood = sphere_ui_enabled();
+    static const int M[11] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_ALBUM, A_ARTIST, A_LYRICS, A_INFO, A_TAGS, A_VQUEUE };   /* the lists have room for Tags; in the rings it is in Song info */
+    int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_NEXT, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12, with Play next for View queue */
+    int A[11], n = 0;
+    for (int i = 0; i < 11; i++) if (mood || M[i] != A_MOOD) A[n++] = M[i];
+    if (mood) R[is_current(path) ? 4 : 1] = A_MOOD;                                /* for the one that says nothing here: the playing song next, or another song's lyrics */
     g_song_ring = !th_zune() && !th_dunkel();
-    open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : 10);
+    open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : n);
     g_song_ring = 0;
 }
 void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {   /* folder browser: a song */
@@ -416,8 +425,11 @@ void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {
     load_song(p);
     snprintf(g_dir, sizeof g_dir, "%s", dir);
     snprintf(g_name, sizeof g_name, "%s", name);
-    static const int A[9] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
-    open_menu(name, A, 9);
+    static const int M[10] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
+    int A[10], n = 0;
+    int list = th_zune() || th_dunkel() || th_disco() || th_simple() || th_null();   /* a ring of eight has no room for Mood */
+    for (int i = 0; i < 10; i++) if ((list && sphere_ui_enabled()) || M[i] != A_MOOD) A[n++] = M[i];
+    open_menu(name, A, n);
 }
 void songmenu_open_folder(const char *dir, const char *name, void (*done)(void)) { /* folder browser: a folder */
     snprintf(g_path, sizeof g_path, "%s/%s", dir, name);

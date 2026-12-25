@@ -12,6 +12,7 @@
 #include "curvelist.h"
 #include "theme_kit.h"
 #include "multipick.h"
+#include "moodtag.h"
 #include "folderbrowser.h"
 #include "books.h"
 #include "musicdb.h"
@@ -36,6 +37,7 @@
 #include "library.h"
 
 enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_ARTIST_ALBUMS, VIEW_COUNT };
+#define CAT_MOODS 1002     /* menu sentinel: opens SongSphere */
 #define CAT_FOLDERS 1000   /* menu sentinel: opens the folder browser (a screen, not a library view) */
 #define CAT_BOOKS   1001   /* menu sentinel: opens the Books (audiobook) screen */
 
@@ -995,6 +997,10 @@ static void menu_go(int v) {
         folderbrowser_open();
         return;
     }   /* opens a screen, not a library view */
+    if (v == CAT_MOODS) {
+        sphere_ui_open();
+        return;
+    }             /* SongSphere: a screen, not a library view */
     if (v == CAT_BOOKS) {
         books_open();
         return;
@@ -1373,6 +1379,35 @@ static int lib_pick_collect(const uint8_t *sel, int cap, int **out) {
     *out = a.ids;
     return a.n;
 }
+static int lib_pick_groups(const uint8_t *sel, int cap, char ***out) {      /* albums / artists by name, for SongSphere */
+    int kind = g_view == VIEW_ALBUMS ? 1 : g_view == VIEW_ARTISTS ? 2 : 0, n = 0;
+    if (!kind) return 0;
+    char **k = calloc((size_t)(g_count > 0 ? g_count : 0) + 1, sizeof *k);
+    for (int i = 0; k && i < g_count && i < cap; i++) if (sel[i] && (k[n] = strdup(g_gnames[i]))) n++;
+    *out = k;
+    return kind;
+}
+/* SongSphere: an album's or artist's own mood as a dot before its name (covers: on their corner; Zune: on the right) */
+static void mood_dot(lv_obj_t *r, int i) {
+    float x, y;
+    int kind = g_view == VIEW_ARTISTS ? 2 : 1, cover = g_view == VIEW_ALBUMS && own_theme() != NULL;
+    if (!sphere_ui_enabled() || !mood_get(kind, g_gnames[i], &x, &y)) return;
+    lv_obj_t *d = lv_obj_create(r);
+    lv_obj_remove_style_all(d);
+    kit_keep(d);
+    lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    int px = cover ? 12 : th_classic() ? 6 : 7;
+    lv_obj_set_size(d, px, px);
+    lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(d, sphere_ui_mood_colour(x, y), 0);
+    lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+    if (cover) {
+        lv_obj_set_style_border_width(d, 2, 0);
+        lv_obj_set_style_border_color(d, TC(CANVAS), 0);
+        lv_obj_set_pos(d, 43, (ROW_H + 48) / 2 - 9);
+    } else if (th_zune()) lv_obj_align(d, LV_ALIGN_RIGHT_MID, -1, kind == 1 ? 16 : 0);   /* its names start at the row's very edge: under the number */
+    else lv_obj_align(d, LV_ALIGN_LEFT_MID, th_classic() ? 0 : 1, 0);
+}
 static void lib_pick_az(int show) {
     az_show(show ? g_count >= 20 : 0);
     if (g_category_next) {
@@ -1526,6 +1561,7 @@ static void add_row(int i) {
             row_two(r, g_favs[i].title[0] ? g_favs[i].title : "Untitled", g_favs[i].artist, dur);
             break;
     }
+    if (g_view == VIEW_ALBUMS || g_view == VIEW_ARTISTS || (g_view == VIEW_ARTIST_ALBUMS && i > 0)) mood_dot(r, i);
     if (focus_me) focus_mark(r);
 }
 static void fill_stop(void) {
@@ -2943,9 +2979,10 @@ int library_pivot_swipe(int dir) {
 }
 
 /* the Music dial (Figma 29:53) */
-static const int ZCATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, VIEW_PLAYLISTS, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
-static const char *const ZCATS[] = { "songs", "albums", "artists", "genres", "playlists", "favourites", "folders", "books", "history" };
-static int g_zmap[9], g_zmap_n;
+static const int ZCATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, CAT_MOODS, VIEW_PLAYLISTS, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
+static const char *const ZCATS[] = { "songs", "albums", "artists", "genres", "moods", "playlists", "favourites", "folders", "books", "history" };
+#define ZCAT_N ((int)(sizeof ZCATV / sizeof ZCATV[0]))
+static int g_zmap[ZCAT_N], g_zmap_n;
 static void zmenu_go(void *p) {
     menu_go((int)(intptr_t)p);
 }
@@ -2970,10 +3007,11 @@ static void zmenu_build(void) {
     lv_obj_set_size(g_zmenu, 360, 360);
     lv_obj_remove_flag(g_zmenu, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_move_to_index(g_zmenu, lv_obj_get_index(g_list) + 1);
-    const char *lb[9];
+    const char *lb[ZCAT_N];
     g_zmap_n = 0;
-    for (int k = 0; k < 9; k++) {
+    for (int k = 0; k < ZCAT_N; k++) {
         if (!DISKOS_AUDIOBOOKS && ZCATV[k] == CAT_BOOKS) continue;
+        if (ZCATV[k] == CAT_MOODS && !sphere_ui_enabled()) continue;
         g_zmap[g_zmap_n] = k;
         lb[g_zmap_n++] = ZCATS[k];
     }
@@ -3169,9 +3207,10 @@ static void library_reload_inner(void) {
     }
     if (g_view == VIEW_MENU) {
         /* "Most Played" + "Recently Played" are play STATS, not catalog axes -> grouped under History */
-        static const char *CATS[] = { "Songs", "Albums", "Artists", "Genres", "Playlists", "Favourites", "Folders", "Books", "History" };
-        static const int   CATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, VIEW_PLAYLISTS, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
+        static const char *CATS[] = { "Songs", "Albums", "Artists", "Genres", "Moods", "Playlists", "Favourites", "Folders", "Books", "History" };
+        static const int   CATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, CAT_MOODS, VIEW_PLAYLISTS, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
         for (int i = 0; i < (int)(sizeof CATS/sizeof CATS[0]); i++) {
+            if (CATV[i] == CAT_MOODS && !sphere_ui_enabled()) continue;
             if (!DISKOS_AUDIOBOOKS && CATV[i] == CAT_BOOKS) continue;   /* compile-time gate (DISKOS_AUDIOBOOKS, currently 1): hides the Books row when the audiobook feature is built out */
             lv_obj_t *r = base_row();
             ui_on(r, menu_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)CATV[i], "library.menu", UI_CORE);
@@ -3754,7 +3793,7 @@ void library_create(lv_obj_t *root) {
 
     /* the "A - Z" pill and its letter grid (azjump.c, shared with Folders) */
     azjump_create(&g_az, root, jump_to_letter, "library");
-    g_mp = (mp_host_t){ .root = root, .list = g_list, .title = g_title, .count = lib_pick_count, .can_pick = lib_pick_ok,
+    g_mp = (mp_host_t){ .root = root, .list = g_list, .title = g_title, .count = lib_pick_count, .can_pick = lib_pick_ok, .groups = lib_pick_groups,
                         .collect = lib_pick_collect, .az = lib_pick_az };
     mp_attach(&g_mp);                             /* Play / Queue / More while picking (hidden otherwise) */
 

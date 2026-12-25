@@ -632,7 +632,7 @@ static void play_cb(lv_event_t *e) {
     sphere_get(&g_play_x, &g_play_y);
     free(g_pick);
     g_pick = NULL;
-    g_npick = ssdb_pick(g_play_x, g_play_y, 40, &g_pick, &g_pick_r);
+    g_npick = ssdb_pick(g_play_x, g_play_y, 40, NULL, &g_pick, &g_pick_r);
     if (g_npick <= 0) {
         toast("Place some music first");
         return;
@@ -953,7 +953,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 10; i++) {
             free(ids);
             ids = NULL;
-            got = ssdb_pick(0.3f, -0.4f, 40, &ids, &r);
+            got = ssdb_pick(0.3f, -0.4f, 40, NULL, &ids, &r);
         }
         double pick = (now_ms() - t0) / 10;
         free(ids);
