@@ -2036,7 +2036,7 @@ static void review_lyrics_motion(const char *out) {
     assert(scrub_seek_calls == seeks+1 && scrub_last_seek == 4000);
     test_track_state.state = 1;
     ui_update(&test_track_state);
-    nav_wait(300);
+    nav_wait(1200);   /* the record behind the words runs down for 0.9 s first */
     assert(!strcmp(lv_label_get_text(current), motion_second));
     motion_label_hash(current, a);
     nav_wait(300);
@@ -4222,7 +4222,7 @@ int main(int argc, char **argv) {
             if (th_disco_family() || th_null()) {
                 disco_open_np_immersive();
                 nav_wait(900);
-            }
+            } else screen_show(SCR_NOWPLAYING);
             ui_zune_imm_preview(atoi(getenv("ZUNE_IMM")), 550);
             nav_wait(300);
             if (getenv("IMM_PULL_TEST")) {   /* real touches on Immersive: edge pulls, handle taps, a rim drag that must stay a drag */
@@ -5357,7 +5357,7 @@ int main(int argc, char **argv) {
             test_track_override = 1;
             test_track_state = paused;
             ui_update(&paused);
-            nav_wait(500);
+            nav_wait(1200);   /* the record runs down for 0.9 s, then stands still */
             md5_hex(im->data, im->data_size, before);
             nav_wait(600);
             md5_hex(im->data, im->data_size, after);
@@ -5369,20 +5369,21 @@ int main(int argc, char **argv) {
             assert(t && a);
             if (th_null()) {
                 assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_DOT && lv_label_get_long_mode(a) == LV_LABEL_LONG_DOT);
-                assert(lv_obj_get_height(t) == 2*lv_font_get_line_height(lv_obj_get_style_text_font(t, 0)));
-                assert(lv_obj_get_height(a) == 2*lv_font_get_line_height(lv_obj_get_style_text_font(a, 0)));
+                int line = lv_font_get_line_height(lv_obj_get_style_text_font(t, 0));
+                assert(lv_obj_get_height(t) == line || lv_obj_get_height(t) == 2*line);   /* one line, or two for a long title */
+                assert(lv_obj_get_height(a) == lv_font_get_line_height(lv_obj_get_style_text_font(a, 0)));
                 lv_area_t ta, aa;
                 lv_obj_get_coords(t, &ta);
                 lv_obj_get_coords(a, &aa);
                 assert(ta.y2 < aa.y1 && aa.y2 < 180);
             }
-            assert(find_visible_text(fs, "1:32  /  4:00"));
+            assert(find_visible_text(fs, "1:32 / 4:00"));
             paused.position_ms = 123000;
             paused.duration_ms = 300000;
             test_track_state = paused;
             ui_update(&paused);
             nav_wait(600);
-            assert(find_visible_text(fs, "2:03  /  5:00"));
+            assert(find_visible_text(fs, "2:03 / 5:00"));
             paused.state = 2;
             test_track_state = paused;
             ui_update(&paused);
@@ -5403,7 +5404,7 @@ int main(int argc, char **argv) {
             nav_wait(500);
             assert(!ui_np_fsart_active());
             test_track_override = 0;
-            puts("PASS Immersive: sharp live frame rotates, freezes paused, resumes, metadata time updates and Null two-line labels");
+            puts("PASS Immersive: sharp live frame rotates, freezes paused, resumes, metadata time updates and Null label heights");
         }
         if (getenv("REVIEW_ZUNE_WRAP")) {
             assert(th_zune());
@@ -5452,7 +5453,7 @@ int main(int argc, char **argv) {
             void ui_zune_imm_preview(int, int);
             ui_zune_imm_preview(2, 0);
             nav_wait(200);
-            assert(find_visible_text(ui_action_find("imm.control"), "FLAC / 1088 kbps / 96 kHz"));
+            assert(find_visible_text(ui_action_find("imm.control"), "FLAC \xC2\xB7 1088 kbps \xC2\xB7 96 kHz"));
             int queries = test_rate_queries;
             for (int i = 0; i < 4; i++) {
                 ui_zune_imm_preview(2, 0);
@@ -5571,7 +5572,7 @@ int main(int argc, char **argv) {
             nav_wait(th_null() ? 4000 : 12500);
             assert(lv_obj_has_flag(ctl, LV_OBJ_FLAG_HIDDEN));
             if (!th_null()) {
-                assert(lv_label_get_long_mode(lv_obj_get_child(ctl, 1)) == LV_LABEL_LONG_CLIP && lv_label_get_long_mode(lv_obj_get_child(ctl, 2)) == LV_LABEL_LONG_CLIP);
+                assert(lv_label_get_long_mode(lv_obj_get_child(ctl, 1)) == LV_LABEL_LONG_CLIP);   /* the artist is the only name that scrolls */
             }
             puts("PASS Immersive auto-hide: long names do not reset timeout; hidden text animation stops");
         }

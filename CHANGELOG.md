@@ -2,6 +2,13 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Unreleased
+
+- **Immersive** is easier to read, in every theme. Time, format and artist are larger and follow **Font Size**, long titles get two lines, and
+  lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
+- **Immersive lyrics** stay inside the round screen, the upcoming words are easier to see, and the shade behind them no longer jumps with every line.
+- **Immersive** controls fade in and out, and the record slows down when you pause and spins up again when you play.
+
 ## 5.0.5
 
 **Deleted songs leave the library.** [Release notes](docs/releases/v5.0.5.md)
