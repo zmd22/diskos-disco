@@ -8,6 +8,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
 - **Immersive lyrics** stay inside the round screen, the upcoming words are easier to see, and the shade behind them no longer jumps with every line.
 - **Immersive** controls fade in and out, and the record slows down when you pause and spins up again when you play.
+- **Dunkel: gesture control.** With **Music screen › Controls** set to **Gestures**, title and artist are the gesture field. They take the room
+  of the buttons, with larger text and two lines for the title. Swipe for next or previous, double-tap to play or pause; an icon on the cover
+  confirms it and the text slides with your finger.
 - **Wi-Fi** and **Bluetooth** have one new look in every theme, in your accent colour: the top of the screen is the switch, rows run from edge to
   edge with larger names, and the bottom scans again. Bluetooth shows the codec and the battery of your headphones, and which devices are saved.
   The details of a network or device look the same way.
