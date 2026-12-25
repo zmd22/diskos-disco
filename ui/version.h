@@ -7,5 +7,5 @@
 #define DISCO_NAME     "diskOS Disco!"
 #define DISCO_VERSION  "5.2.0"    /* this fork's own release, shown in Settings > About */
 /* Test builds only: shown after the version in About ("Disco! 5.2.0 test"). Must be "" for a release to everyone. */
-#define DISCO_TEST_LABEL ""
+#define DISCO_TEST_LABEL "test"
 #endif
