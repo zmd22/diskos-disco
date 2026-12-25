@@ -1873,10 +1873,12 @@ void ui_shutdown_screen(void) {
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);                  /* taps do nothing now */
     lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun_family()) {
+    if (th_braun()) {
         br_face(o);
-        lv_obj_t *k = br_knob(o, 180, 140, 52, LV_SYMBOL_POWER, TF(UI_38));
-        br_knob_set_on(k, 1);
+        lv_obj_t *k = br_button(o, 180, 140, 52, LV_SYMBOL_POWER, TF(UI_38), 0);
+        br_key(k);
+        br_key_on(k, lv_obj_get_child(k, 0), br_lamp(k, 14), 1);
+        br_keep_tree(k);
         lv_obj_t *t = br_label(o, "Shutting down", br_font(22, 1), BR_TXT);
         lv_obj_align(t, LV_ALIGN_CENTER, 0, 58);
         lv_obj_t *s = br_label(o, "Saving...", br_font(14, 0), BR_TXT2);

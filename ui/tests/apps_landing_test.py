@@ -11,7 +11,7 @@ from render_test import save_png
 ui = Path(__file__).resolve().parents[1]
 exe = ui / "tests/host_build/host-render"
 config = ui / "tests/host_build/diskos.conf"
-THEMES = {6: "stone", 8: "ring", 9: "braun", 10: "disco", 11: "null", 12: "squash", 13: "zune", 14: "braun2", 15: "graphite", 16: "dunkel", 17: "tide", 18: "blink"}
+THEMES = {6: "stone", 8: "ring", 9: "braun", 10: "disco", 11: "null", 12: "squash", 13: "zune", 15: "graphite", 16: "dunkel", 17: "tide", 18: "blink"}
 DARK_ONLY = (11, 16, 17, 18)
 
 

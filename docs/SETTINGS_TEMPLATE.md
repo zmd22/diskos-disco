@@ -58,7 +58,7 @@ Themes keep their own look and way of moving about; the options, names and order
   Apps, Settings. Now Playing, Apps and Settings are fixed: the editor can move them but not take them out, and a saved menu without Apps
   gets it just before Settings. Tables: `SEC[]` in `disco.c` (Disco, Squash, Null: eleven by default and at most, the rest in the editor), `MENU[]` in
   `dunkel_sheets.c`, `zune_home.c`, `ITEMS[]` in `classic.c`, and `MAIN[]` in `apps.c` for the themes without a main menu (Ring, Braun,
-  Braun 2.0, Stone), which reach it through Shortcuts > Menu. There Apps
+  Stone), which reach it through Shortcuts > Menu. There Apps
   stands in place of Shortcuts, and Menu is always on the Shortcuts page, also when none of the slots has it. `SEC[]` is append-only: saved menus store its letters.
 - **Quick Settings, default:** Wi-Fi, Bluetooth, Equalizer, Modes, Shuffle, Sleep, Search, Settings. With seven places Search is left
   out, with six Sleep too. A saved arrangement is never changed.

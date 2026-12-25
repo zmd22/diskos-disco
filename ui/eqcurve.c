@@ -67,10 +67,10 @@ static void look(void) {
     } else if (th_null()) {
         K.pix = K.sq = 1;
         K.fill = 0;
-    } else if (th_braun_family()) {
+    } else if (th_braun()) {
         K.knob = 1;
-        K.fill = th_braun2() ? 30 : 0;
-        K.lw = th_braun2() ? 4 : 2.5f;
+        K.fill = 30;
+        K.lw = 4;
         K.line = TC(EQ_ZERO);
     }
     K.invert = K.water || K.dither || K.pix;
@@ -197,7 +197,7 @@ static void plot_draw(plot_t *p, const float *in, const brush_t *b) {
     }
 }
 static brush_t brush(float zero) {
-    return (brush_t){ K.fill, K.water, zero, K.lw, K.hair && !th_braun_family() ? K.fg : th_braun() ? K.fg : K.acc, K.rain };
+    return (brush_t){ K.fill, K.water, zero, K.lw, K.hair || th_braun() ? K.fg : K.acc, K.rain };
 }
 
 /* ================================ the curve ================================ */
@@ -538,7 +538,7 @@ static lv_obj_t *fresh(int v, const char *title, lv_event_cb_t back) {
     if (v == V_LIST) for (int i = 0; i < ROWS; i++) plot_free(&g_mini[i]);
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun_family()) br_face(root);
+    if (th_braun()) br_face(root);
     lv_obj_t *box = g_box[v] = lv_obj_create(root);
     lv_obj_remove_style_all(box);
     kit_bare(box);
@@ -717,7 +717,7 @@ static void page_show(void) {
             lv_obj_set_style_border_color(t, K.mut, 0);
         } else {
             lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-            lv_obj_set_style_bg_color(t, th_braun_family() ? TC(SURFACE_STRONG) : K.surf, 0);
+            lv_obj_set_style_bg_color(t, th_braun() ? TC(SURFACE_STRONG) : K.surf, 0);
         }
     }
     segment(box, 127 + sh, 106, 238, 44, "Simple", !E.s.peq, 0);
@@ -1230,7 +1230,7 @@ static void pad_btn(int cx, int cy, int w, int h, const char *s, int strong, lv_
     lv_obj_set_style_radius(o, K.pix ? 0 : K.sq ? 6 : 14, 0);
     if (strong || !(K.hair || K.sq || K.water)) {
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(o, strong ? K.acc : th_braun_family() ? TC(SURFACE_STRONG) : K.surf, 0);
+        lv_obj_set_style_bg_color(o, strong ? K.acc : th_braun() ? TC(SURFACE_STRONG) : K.surf, 0);
     }
     lv_obj_set_style_opa(o, LV_OPA_60, LV_STATE_PRESSED);
     lv_obj_t *l = lv_label_create(o);
@@ -1404,7 +1404,7 @@ static void list_show(void) {
     snprintf(t, sizeof t, "Band %d", E.sel + 1);
     if (g_list_types && (!E.s.peq || E.sel >= E.s.nb)) g_list_types = 0;
     lv_obj_t *box = fresh(V_LIST, g_list_types ? t : "Presets", NULL);
-    int top = K.dither ? 78 : K.eyes || th_braun_family() ? 68 : 62;
+    int top = K.dither ? 78 : K.eyes || th_braun() ? 68 : 62;
     g_list = lv_obj_create(box);
     lv_obj_remove_style_all(g_list);
     lv_obj_set_size(g_list, 360, 360 - top);

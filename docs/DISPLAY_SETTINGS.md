@@ -34,7 +34,7 @@ find fast.
   Shade. With Shade, the first pull from the top shows what's playing (except on Now Playing itself) on three quarters of the screen; tap the cover or title
   to open the album. A second pull or the tab at its edge opens Quick Settings.
 - ***Your theme* settings:** the theme's own options, such as its colours and what the music screen shows.
-- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
+- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun, Null, Squash, Ring or Stone.
 
 **List motion** (Text & layout; Dunkel, Disco, Null and Squash) has four styles: Classic, Straight,
 Disco and Wheel. Wheel enlarges and tints the rows around the centre while headers and buttons such as Play and
@@ -68,10 +68,10 @@ names; before, only **Fast LL** did. The default is **Slow LL**.
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
 | **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |
-| **Braun 2.0** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Art left or Art on top); its own eight Quick Settings keys. The orange accent is fixed. |
+| **Braun** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Record or Radio); its own eight Quick Settings keys. The orange accent is fixed. |
 | **Null** | Three palettes (Cyan/Yellow, Red/Lime, Matrix); its own Now Playing background, font and alignment; menu options; Text or Icons Quick Settings. Always dark, no custom accent. |
 | **Squash** | Plain, Blur or Cover background; its own Now Playing font; playback state and mode indicators. No custom accent. |
-| **Ring, Braun, Stone** | Their own appearance, Now Playing and screensaver options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
+| **Ring, Stone** | Their own appearance, Now Playing and screensaver options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
 
 ## Elsewhere
 

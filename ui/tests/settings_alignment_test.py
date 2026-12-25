@@ -8,7 +8,7 @@ import json,os,subprocess,tempfile
 from artdec_test import png
 ui=Path(__file__).resolve().parents[1]
 roots=['Display','Playback','Audio','Library','Connectivity','Battery & power','System']
-THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',14:'Braun 2.0',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink'}
+THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink'}
 DARK_ONLY=[11,16,17,18]
 MENU=[10,11,12,16,17,18]                    # themes with an editable main menu and hints
 ORDER={
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='settings-alignment-') as tmp:
    has=lambda page,label:label in [x['label'] for x in pages.get(page,[])]
    assert has('Display','Light / dark')==(theme not in DARK_ONLY),theme
    assert has('Display','Outdoor mode')==(theme!=13),(theme,'Outdoor mode must be there to turn off')
-   assert has('Playback','Up Next')==(theme in [6,8,9,15]),theme
+   assert has('Playback','Up Next')==(theme in [6,8,15]),theme
    assert ('Help' in pages)==(theme in MENU)!=has('System','How to'),theme
    assert has('Screensaver & lock','Screensaver style')==(theme in [6,8]),theme
    all_cases.append({'theme':theme,'variant':variant,'roots':actual_roots,'pages':pages})

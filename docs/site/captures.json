@@ -802,6 +802,27 @@
       "options": {},
       "source_commit": "d47dfb2ceb3a4c5f7a1948f3b47297956e4a4f93",
       "release": "v5.1.0"
+    },
+    {
+      "file": "screens/braun-home.webp",
+      "theme": 9,
+      "variant": 1,
+      "scene": "preview-home",
+      "options": {}
+    },
+    {
+      "file": "screens/braun-music.webp",
+      "theme": 9,
+      "variant": 1,
+      "scene": "preview-np",
+      "options": {}
+    },
+    {
+      "file": "screens/braun-quick.webp",
+      "theme": 9,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {}
     }
   ]
 }

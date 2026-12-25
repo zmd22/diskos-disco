@@ -4,7 +4,7 @@
 #include <string.h>
 #include "fork_theme.h"
 #include "braun.h"
-#include "braun2.h"
+
 #include "theme_kit.h"
 #include "theme.h"
 #include "anim.h"
@@ -40,12 +40,6 @@ static float orbit_deg(const orbit_t *o, int i) {
     if (o->first_deg == DISCO_DEG) return o->n > 1 ? 45.0f + i * 270.0f / (o->n - 1) : 180.0f;
     return o->first_deg + i * 360.0f / o->n;
 }
-static void br2_lamp_cb(lv_event_t *e) {   /* Braun 2.0: the corner lamp glows while the key is held */
-    lv_event_code_t c = lv_event_get_code(e);
-    lv_obj_t *lamp = lv_event_get_user_data(e);
-    if (c == LV_EVENT_PRESSED) lv_obj_set_style_bg_color(lamp, TC(ACCENT_PRIMARY), 0);
-    else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) lv_obj_set_style_bg_color(lamp, TC(CONTROL_TRACK), 0);
-}
 void orbit_create(orbit_t *o, lv_obj_t *root, const orbit_item_t *it, int n, int first_deg, orbit_pick_cb pick) {
     if (n > 8) n = 8;
     if (disco_screen_menu(root)) first_deg = DISCO_DEG;
@@ -60,10 +54,6 @@ void orbit_create(orbit_t *o, lv_obj_t *root, const orbit_item_t *it, int n, int
         lv_obj_t *b = lv_button_create(root);
         o->btn[i] = b;
         lv_obj_remove_style_all(b);
-        if (th_braun_family() && !th_braun2()) {                          /* Braun: each knob on its own panel disc over the grille */
-            lv_obj_t *pd = br_disc(root, 180 + cx, 180 + cy + 8, ORBIT_BTN / 2 + 16, BR_PANEL);
-            lv_obj_move_to_index(pd, lv_obj_get_index(b));       /* just behind the button */
-        }
         lv_obj_set_size(b, ORBIT_BTN, ORBIT_BTN);
         lv_obj_align(b, LV_ALIGN_CENTER, cx, cy);
         lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
@@ -78,68 +68,12 @@ void orbit_create(orbit_t *o, lv_obj_t *root, const orbit_item_t *it, int n, int
         lv_label_set_text(o->icon[i], it[i].glyph);
         lv_obj_set_style_text_font(o->icon[i], TF(UI_18), 0);
         lv_obj_set_style_text_color(o->icon[i], TC(TEXT_PRIMARY), 0);
-        if (th_braun2()) {                                                /* Braun 2.0: a QS-style squircle key, a corner lamp lit while pressed,
-                                                                           * and a notch only for keys that show on / off (orbit_set_on) */
-            lv_obj_set_style_radius(b, 18, 0);
-            lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
-            lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-            br2_emboss(b, 1);
-            lv_obj_set_style_text_color(o->icon[i], TC(ACCENT_PRIMARY), 0);
-            br2_depth(b, 0);
-            lv_obj_t *lamp = lv_obj_create(b);
-            lv_obj_remove_style_all(lamp);
-            lv_obj_set_size(lamp, 8, 8);
-            lv_obj_align(lamp, LV_ALIGN_TOP_RIGHT, -7, 7);
-            lv_obj_set_style_radius(lamp, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(lamp, TC(CONTROL_TRACK), 0);
-            lv_obj_set_style_bg_opa(lamp, LV_OPA_COVER, 0);
-            lv_obj_clear_flag(lamp, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_t *p = lv_obj_create(b);
-            lv_obj_remove_style_all(p);              /* the on / off notch, hidden until used */
-            lv_obj_set_size(p, 16, 4);
-            lv_obj_align(p, LV_ALIGN_BOTTOM_MID, 0, -6);
-            lv_obj_set_style_radius(p, 2, 0);
-            lv_obj_set_style_bg_color(p, TC(CONTROL_TRACK), 0);
-            lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
-            lv_obj_clear_flag(p, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_event_cb(b, br2_lamp_cb, LV_EVENT_ALL, lamp);
-            o->lamp[i] = lamp;
-            o->ptr[i] = p;
-            kit_keep(b);
-            kit_keep(lamp);
-            kit_keep(p);
-            kit_keep(o->icon[i]);   /* the styler leaves the key as drawn */
-        } else if (th_braun_family()) {                                   /* the dark knob: turned edge, soft shadow, pointer, lamp */
-            lv_obj_set_style_bg_color(b, TC(CONTROL_KNOB), 0);
-            lv_obj_set_style_bg_color(b, TC(ORBIT_PRESSED), LV_STATE_PRESSED);
-            lv_obj_set_style_border_color(b, TC(CONTROL_FILL), 0);
-            lv_obj_set_style_border_width(b, 2, 0);
-            lv_obj_set_style_shadow_color(b, TC(ORBIT_SHADOW), 0);
-            lv_obj_set_style_shadow_width(b, 8, 0);
-            lv_obj_set_style_shadow_offset_y(b, 2, 0);
+        o->lamp[i] = NULL;
+        if (th_braun()) {                                                 /* Braun: a round key; its lamp lights when it is on */
+            br_key(b);
             lv_obj_set_style_text_color(o->icon[i], TC(ON_CONTROL), 0);
-            lv_obj_t *p = lv_obj_create(b);
-            lv_obj_remove_style_all(p);                 /* the pointer, at 1 o'clock */
-            lv_obj_set_size(p, 3, ORBIT_BTN / 6);
-            lv_obj_set_style_radius(p, 1, 0);
-            lv_obj_set_style_bg_color(p, TC(ORBIT_POINTER), 0);
-            lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
-            lv_obj_align(p, LV_ALIGN_TOP_MID, ORBIT_BTN / 6, 4);
-            lv_obj_set_style_transform_rotation(p, 300, 0);
-            lv_obj_clear_flag(p, LV_OBJ_FLAG_CLICKABLE);
-            br_pointer_set(p, ORBIT_BTN, 0);                     /* straight up in the icon colour, like an OFF switch (toggles turn it) */
-            lv_obj_t *lamp = lv_obj_create(root);
-            lv_obj_remove_style_all(lamp);        /* the lamp above the knob */
-            lv_obj_set_size(lamp, 6, 6);
-            lv_obj_set_pos(lamp, 180 + cx - 3, 180 + cy - ORBIT_BTN / 2 - 11);
-            lv_obj_set_style_radius(lamp, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(lamp, TC(ACCENT_PRIMARY), 0);
-            lv_obj_set_style_bg_opa(lamp, LV_OPA_COVER, 0);
-            lv_obj_clear_flag(lamp, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_flag(lamp, LV_OBJ_FLAG_HIDDEN);
-            o->lamp[i] = lamp;
-            o->ptr[i] = p;
+            o->lamp[i] = br_lamp(b, 8);
+            br_keep_tree(b);
         }
         lv_obj_center(o->icon[i]);
         ring_button_style(b);                                    /* Ring - accent ring, album-colour glyph */
@@ -148,8 +82,8 @@ void orbit_create(orbit_t *o, lv_obj_t *root, const orbit_item_t *it, int n, int
             o->cap[i] = lv_label_create(root);
             lv_label_set_text(o->cap[i], it[i].cap);
             lv_obj_set_style_text_font(o->cap[i], TH_F_CAPTION, 0);
-            lv_obj_set_style_text_color(o->cap[i], th_braun_family() ? TC(TEXT_SECONDARY) : TC(TEXT_SECONDARY), 0);
-            if (th_braun_family()) lv_obj_set_style_text_font(o->cap[i], br_font(12, 0), 0);
+            lv_obj_set_style_text_color(o->cap[i], TC(TEXT_SECONDARY), 0);
+            if (th_braun()) lv_obj_set_style_text_font(o->cap[i], br_font(12, 0), 0);
             lv_obj_align(o->cap[i], LV_ALIGN_CENTER, cx, cy + ORBIT_BTN / 2 + 11);
             lv_obj_clear_flag(o->cap[i], LV_OBJ_FLAG_CLICKABLE);
         }
@@ -160,7 +94,7 @@ void orbit_create(orbit_t *o, lv_obj_t *root, const orbit_item_t *it, int n, int
 void orbit_popup_polish(orbit_t *o) {
     for (int i = 0; i < o->n; i++) {
         float a = orbit_deg(o, i) * 3.14159265f / 180.0f;
-        int rad = g_spread ? ORBIT_SPREAD_R : th_braun2() ? 120 : 108;   /* Braun 2.0: keys spread towards the rim */
+        int rad = g_spread ? ORBIT_SPREAD_R : 108;
         int cx = (int)lroundf(rad * cosf(a)), cy = (int)lroundf(rad * sinf(a));
         lv_obj_set_size(o->btn[i], 56, 56);
         lv_obj_align(o->btn[i], LV_ALIGN_CENTER, cx, cy - 8);
@@ -196,22 +130,9 @@ void orbit_cap_width(orbit_t *o, int w, const lv_font_t *font) {
 }
 void orbit_set_on(orbit_t *o, int i, int on, lv_color_t accent) {
     if (i < 0 || i >= o->n) return;
-    if (th_braun2()) {                                                    /* on: the notch shows and turns orange */
-        if (o->ptr[i]) {
-            lv_obj_remove_flag(o->ptr[i], LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_style_bg_color(o->ptr[i], on ? TC(ACCENT_PRIMARY) : TC(CONTROL_TRACK), 0);
-        }
+    if (th_braun()) {
+        br_key_on(o->btn[i], o->icon[i], o->lamp[i], on);
         if (o->cap[i]) lv_obj_set_style_text_color(o->cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-        return;
-    }
-    if (th_braun_family()) {                                              /* on: the pointer turns orange, the lamp lights */
-        if (o->icon[i]) lv_obj_set_style_text_color(o->icon[i], TC(ON_CONTROL), 0);
-        br_pointer_set(o->ptr[i], ORBIT_BTN, on);                 /* OFF 0 deg icon colour, ON 45 deg orange */
-        if (o->lamp[i]) lv_obj_add_flag(o->lamp[i], LV_OBJ_FLAG_HIDDEN);   /* no lamp */
-        if (o->cap[i]) {
-            lv_obj_set_style_text_color(o->cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-            lv_obj_set_style_text_font(o->cap[i], br_font(12, 0), 0);
-        }
         return;
     }
     lv_obj_set_style_bg_color(o->btn[i], on ? accent : TC(SURFACE), 0);
@@ -226,14 +147,9 @@ void orbit_set_on(orbit_t *o, int i, int on, lv_color_t accent) {
 void orbit_set_pending(orbit_t *o, int p, lv_color_t accent) {
     for (int i = 0; i < o->n; i++) {
         int on = (i == p);
-        if (th_braun2()) {
-            lv_obj_set_style_border_color(o->btn[i], TC(ACCENT_PRIMARY), 0);
-            lv_obj_set_style_border_width(o->btn[i], on ? 2 : 0, 0);
-            continue;
-        }
-        if (th_braun_family()) {
-            lv_obj_set_style_border_color(o->btn[i], on ? TC(ACCENT_PRIMARY) : TC(CONTROL_FILL), 0);
-            lv_obj_set_style_border_width(o->btn[i], on ? 3 : 2, 0);
+        if (th_braun()) {
+            lv_obj_set_style_border_color(o->btn[i], on ? TC(ACCENT_PRIMARY) : TC(BORDER), 0);
+            lv_obj_set_style_border_width(o->btn[i], on ? 2 : 1, 0);
             continue;
         }
         lv_obj_set_style_border_width(o->btn[i], on ? 3 : 0, 0);
@@ -251,11 +167,6 @@ void orbit_set_pending(orbit_t *o, int p, lv_color_t accent) {
 void orbit_set_glyph(orbit_t *o, int i, const char *glyph) {
     if (i >= 0 && i < o->n) lv_label_set_text(o->icon[i], glyph);
 }
-void orbit_braun_icons(orbit_t *o) {
-    if (!th_braun_family() || th_braun2()) return;
-    for (int i = 0; i < o->n; i++) if (o->icon[i]) lv_obj_set_style_text_color(o->icon[i], TC(ON_CONTROL), 0);
-}
-
 void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const char *glyph, const char *cap) {
     o->ring = lv_arc_create(root);
     lv_obj_remove_style(o->ring, NULL, LV_PART_KNOB);
@@ -282,11 +193,13 @@ void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const ch
     lv_obj_align(o->hub_icon, LV_ALIGN_CENTER, 0, -9);
     o->hub_cap = lv_label_create(o->hub);
     lv_obj_set_style_text_font(o->hub_cap, TH_F_CAPTION, 0);
-    lv_obj_set_style_text_color(o->hub_cap, th_braun_family() ? TC(TEXT_SECONDARY) : TC(TEXT_SECONDARY), 0);
-    if (th_braun_family()) {
+    lv_obj_set_style_text_color(o->hub_cap, TC(TEXT_SECONDARY), 0);
+    if (th_braun()) {
+        br_key(o->hub);
+        kit_keep(o->hub);
         lv_obj_set_style_text_font(o->hub_cap, br_font(12, 0), 0);
         lv_obj_set_style_text_color(o->hub_icon, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_arc_color(o->ring, TC(SURFACE), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o->ring, TC(CONTROL_TRACK), LV_PART_MAIN);
     }
     lv_obj_align(o->hub_cap, LV_ALIGN_CENTER, 0, 20);
     orbit_hub_set(o, glyph, TC(TEXT_PRIMARY), cap);
@@ -297,7 +210,7 @@ void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const ch
     }
 }
 void orbit_hub_ring(orbit_t *o, int mode, lv_color_t col, int value) {
-    if (th_braun_family()) col = TC(ACCENT_PRIMARY);                 /* Braun: progress / active rings in orange */
+    if (th_braun()) col = TC(ACCENT_PRIMARY);                 /* Braun: progress / active rings in orange */
     if (!o->ring) return;
     lv_anim_delete(o->ring, anim_arc_rotation_exec);
     lv_arc_set_rotation(o->ring, 270);                                  /* 12 o'clock */
@@ -329,15 +242,15 @@ void orbit_hub_ring(orbit_t *o, int mode, lv_color_t col, int value) {
 void orbit_hub_set(orbit_t *o, const char *glyph, lv_color_t col, const char *cap) {
     if (!o->hub) return;
     lv_label_set_text(o->hub_icon, glyph ? glyph : "");
-    lv_obj_set_style_text_color(o->hub_icon, th_braun_family() ? TC(TEXT_PRIMARY) : col, 0);   /* Braun: no album colour */
+    lv_obj_set_style_text_color(o->hub_icon, th_braun() ? TC(TEXT_PRIMARY) : col, 0);   /* Braun: no album colour */
     lv_label_set_text(o->hub_cap, cap ? cap : "");
 }
 lv_obj_t *orbit_title(lv_obj_t *root, const char *text) {
     lv_obj_t *t = lv_label_create(root);
     lv_label_set_text(t, text);
     lv_obj_set_style_text_font(t, TH_F_CAPTION, 0);
-    lv_obj_set_style_text_color(t, th_braun_family() ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-    if (th_braun_family()) lv_obj_set_style_text_font(t, br_font(14, 0), 0);
+    lv_obj_set_style_text_color(t, th_braun() ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
+    if (th_braun()) lv_obj_set_style_text_font(t, br_font(14, 0), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 16);
     return t;
 }

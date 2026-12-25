@@ -72,7 +72,7 @@ static const display_entry_t LAYOUT[] = {
     {"blink_blinks", NULL, NULL, "Theme settings", NULL},
     {"blink_cover", NULL, NULL, "Theme settings", NULL},
     {"braun2_controls", NULL, NULL, "Theme settings", NULL},
-    {"braun2_layout", NULL, NULL, "Theme settings", NULL},
+    {"braun_layout", NULL, NULL, "Theme settings", NULL},
     {"classic_backlight", NULL, NULL, "Theme settings", NULL},
     {"classic_bars", NULL, NULL, "Theme settings", NULL},
 
@@ -237,9 +237,9 @@ static int display_variant_hidden(const setting_t *s) {
     if (own_theme() && own_hidden(s)) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
     if (s->cfg_key && ((!strncmp(s->cfg_key, "blink_", 6) && !th_blink()) || (th_blink() && (!strcmp(s->cfg_key, "disco_times") || !strcmp(s->cfg_key, "disco_title_hold"))))) return 1;
-    if (th_braun2() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
-    if (th_braun2() && s->apply == apply_open_colorpick) return 1;   /* Braun 2.0: a fixed orange accent, so no picker */
-    if (s->cfg_key && !strncmp(s->cfg_key, "braun2_", 7) && !th_braun2()) return 1;   /* Braun 2.0 Music options, only there */
+    if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
+    if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
+    if (s->cfg_key && (!strcmp(s->cfg_key, "braun2_controls") || !strcmp(s->cfg_key, "braun_layout")) && !th_braun()) return 1;   /* Braun Music options, only there */
     if (s->cfg_key && th_zune() && !strcmp(s->cfg_key, "saver_style")) return 1;
     if (s->cfg_key && !th_classic() && (!strcmp(s->cfg_key, "classic_backlight") || !strcmp(s->cfg_key, "classic_bars"))) return 1;
     if (th_classic() && (s->apply == apply_open_colorpick || s->apply == apply_grp_musicscreen)) return 1;   /* Classic: ink accent, one Music layout */
@@ -265,7 +265,7 @@ static const char *display_disabled_reason(const setting_t *s) {
     const char *k = s->cfg_key ? s->cfg_key : "";
     if (!strcmp(k, "zune_nav_hold") && !th_zune()) return "This action belongs to the Zune main menu.";
     if (!strcmp(k, "imm_scrub_action") && !simple_cfg_get_int("imm_scrub", 0)) return "Enable Circular control first.";
-    if (s->apply == apply_open_colorpick && (th_null() || th_braun2())) return accent_disabled_reason();
+    if (s->apply == apply_open_colorpick && (th_null() || th_braun())) return accent_disabled_reason();
     if (!strcmp(k, "disco_qs_style") && th_zune()) return "Zune uses six circular quick actions. Choose and reorder them in Items.";
     if (!strcmp(k, "theme_variant") && th_null()) return "Null uses a fixed dark appearance. Choose a colour scheme instead.";
     if (!strcmp(k, "null_side")) return "Null keeps its navigation on the right.";
@@ -323,7 +323,6 @@ static const char *settings_page_title(const char *page) {
     if (th_null()) return "Null settings";
     if (th_zune()) return "Zune settings";
     if (th_classic()) return "Graphite settings";
-    if (th_braun2()) return "Braun 2.0 settings";
     if (th_braun()) return "Braun settings";
     if (theme_preset() == THEME_PRESET_RING) return "Ring settings";
     return theme_custom_active() ? "Custom settings" : "Stone settings";

@@ -558,7 +558,7 @@ static int show_timed(const char *lrc)
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_font(l, th_zune() ? zune_font(&font_zune_light_32) :
-                                  th_braun_family() ? br_font(20, 0) : th_classic() ? TF(UI_24) : ui_font_cjk(20), 0);
+                                  th_braun() ? br_font(20, 0) : th_classic() ? TF(UI_24) : ui_font_cjk(20), 0);
         lv_obj_set_style_text_line_space(l, 6, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
         lv_obj_set_style_text_opa(l, 170, 0);
@@ -953,9 +953,10 @@ void lyrics_create(lv_obj_t *root)
     lv_obj_set_style_text_color(g_text, TC(TEXT_LYRICS), 0);
     lv_obj_set_style_text_line_space(g_text, 6, 0);
     lv_label_set_text(g_text, "");
-    if (th_braun_family()) {                                              /* Braun: the lyrics on the off-white segment, dark Inter */
+    if (th_braun()) {                                              /* Braun: the lyrics on the off-white segment, dark Inter */
         br_face(root);
-        lv_obj_move_to_index(br_segment(root, 68), 1);
+        kit_keep(g_scroll);                                        /* text on the panel, no box round it */
+        lv_obj_move_to_index(br_segment(root, 72), 0);
         lv_obj_set_style_text_font(g_text, br_font(20, 0), 0);
         lv_obj_set_style_text_color(g_text, TC(TEXT_PRIMARY), 0);
         lv_obj_set_style_text_line_space(g_text, 8, 0);

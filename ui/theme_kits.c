@@ -372,4 +372,3 @@ static void zune_style(lv_obj_t *o, kit_role_t role) {
     lv_obj_set_style_outline_width(o, 0, LV_STATE_ANY);
 }
 const theme_kit_t theme_kit_zune = { .id = "zune", .header = zune_pivot, .style = zune_style, .home_build = zhome_create, .fork_np_layout = kit_fork_np_zune };
-const theme_kit_t theme_kit_braun = { .id = "braun", .home_build = bhome_create, .fork_np_layout = kit_fork_np_braun };

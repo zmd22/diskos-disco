@@ -12,7 +12,7 @@ Two gestures work in every theme:
   quarters of the screen, and pulling further opens Quick Settings.
 
 Each theme reaches the main menu its own way: Dunkel's sheet that slides up from Now Playing, Disco's edge shard and
-navigation circle, Null's side menu, Squash's launcher, Zune's main menu, Graphite's single list and Braun 2.0's Home
+navigation circle, Null's side menu, Squash's launcher, Zune's main menu, Graphite's single list and Braun's Home
 keys.
 
 ## Themes
@@ -28,10 +28,10 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | **Disco** | Colour and artwork from the album you're playing, with a navigation circle on the edge. |
 | **Zune** | Big flowing type and an accent colour of your choice. By namastecoconut-imagined. [More](themes/zune.md) |
 | **Graphite** | A monochrome LCD look in the ChicagoFLF font. In Light, pick a White, Grey or Amber backlight. By ericklv. |
-| **Braun 2.0** | Inspired by Dieter Rams: a wall-clock Home, a radio-dial seek scale and one orange accent. [More](themes/BRAUN2.md) |
+| **Braun** | Inspired by Dieter Rams: a wall-clock Home, a radio dial for the song, round keys with lamps and one orange accent. [More](themes/braun.md) |
 | **Null** | Pixel type and electric palettes, always dark. [More](themes/null.md) |
 | **Squash** | Big type and easy touches. [More](themes/squash.md) |
-| **Ring, Braun, Stone** | The original themes, still available. |
+| **Ring, Stone** | The original themes, still available. |
 
 ## Now playing
 

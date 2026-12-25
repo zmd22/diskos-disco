@@ -11,7 +11,7 @@
 #include <time.h>
 #include <math.h>
 #include "braun.h"
-#include "braun2.h"
+
 #include "textutil.h"
 #include "zune_dial.h"
 #include <string.h>
@@ -441,7 +441,7 @@ void weather_poll(lv_timer_t *t)
 #define WD_SLOTS 8
 static lv_obj_t *g_wd_pill[WD_SLOTS];
 static lv_obj_t *g_wd_icon[WD_SLOTS], *g_wd_temp[WD_SLOTS], *g_wd_hour[WD_SLOTS];
-static lv_obj_t *g_wd_cicon, *g_wd_ctemp, *g_wd_cond, *g_wd_loc, *g_wd_hl, *g_wd_hint;
+static lv_obj_t *g_wd_cicon, *g_wd_ctemp, *g_wd_cond, *g_wd_loc, *g_wd_hl, *g_wd_hint, *g_wd_rules;   /* g_wd_rules: Braun's hairlines between the hours */
 void weather_app_open(void) {
     screen_need(SCR_WEATHER);
     forecast_fetch_async();
@@ -585,7 +585,7 @@ static void weather_app_refresh(void)
     }
     for (int k = 0; k < WD_SLOTS; k++) {
         int i = first >= 0 ? first + k : -1;
-        if ((th_simple() || th_zune() || th_braun2()) && k < (th_braun2() ? 6 : 4) && g_wd_pill[k]) {
+        if ((th_simple() || th_zune() || th_braun()) && k < (th_braun() ? 6 : 4) && g_wd_pill[k]) {
             if (i < 0 || i >= fc.n) lv_obj_add_flag(g_wd_pill[k], LV_OBJ_FLAG_HIDDEN);
             else lv_obj_remove_flag(g_wd_pill[k], LV_OBJ_FLAG_HIDDEN);
         }
@@ -602,8 +602,12 @@ static void weather_app_refresh(void)
         char b[16];
         snprintf(b, sizeof b, "%d\xC2\xB0", fc.s[i].t);
         set_if(g_wd_temp[k], b);
-        snprintf(b, sizeof b, (th_disco_family() || th_zune() || th_braun2()) ? "%02d:00" : "%02d", fc.s[i].hour);
+        snprintf(b, sizeof b, (th_disco_family() || th_zune() || th_braun()) ? "%02d:00" : "%02d", fc.s[i].hour);
         set_if(g_wd_hour[k], b);
+    }
+    if (g_wd_rules) {
+        if (first >= 0) lv_obj_remove_flag(g_wd_rules, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_wd_rules, LV_OBJ_FLAG_HIDDEN);
     }
     set_if(g_wd_hint, (have_fc && fc.ok) ? "" : (fc_state ? "Loading forecast..." : "Forecast unavailable"));
 }
@@ -685,11 +689,20 @@ static lv_obj_t *wlabel(lv_obj_t *root, const lv_font_t *f, lv_color_t col) {
     lv_obj_set_style_text_color(l, col, 0);
     return l;
 }
-/* Braun 2.0: a header, the next six forecast slots as Quick Settings keys either side of the centre line (hour, glyph,
- * temperature), and "now" on the lower panel - like Music's controls: glyph and temperature, then condition, place, H/L. */
-static void braun2_layout(lv_obj_t *root, lv_obj_t *ring, lv_obj_t *disc) {
+/* Braun: a header, the next six forecast hours as a printed table - three columns, two rows, hairlines between, no boxes -
+ * and "now" on the white panel: glyph and temperature, then the condition and the place. */
+static void br_weather_rule(lv_obj_t *root, int x, int y, int w, int h) {
+    lv_obj_t *r = lv_obj_create(root);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_pos(r, x, y);
+    lv_obj_set_size(r, w, h);
+    lv_obj_set_style_bg_color(r, TC(BORDER), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    kit_keep(r);
+}
+static void braun_layout(lv_obj_t *root, lv_obj_t *ring) {
     lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(disc, LV_OBJ_FLAG_HIDDEN);
     ui_header(root, "Weather");
     for (int k = 0; k < WD_SLOTS; k++) {
         if (k >= 6) {
@@ -701,27 +714,33 @@ static void braun2_layout(lv_obj_t *root, lv_obj_t *ring, lv_obj_t *disc) {
         lv_obj_t *c = lv_obj_create(root);
         lv_obj_remove_style_all(c);
         g_wd_pill[k] = c;
-        lv_obj_set_pos(c, 180 + (k % 3 - 1) * 96 - 44, k < 3 ? 106 : 184);
-        lv_obj_set_size(c, 88, 70);
-        lv_obj_set_style_radius(c, 22, 0);
-        lv_obj_set_style_bg_color(c, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
-        br2_emboss(c, 1);
+        lv_obj_set_pos(c, 180 + (k % 3 - 1) * 96 - 44, k < 3 ? 84 : 168);
+        lv_obj_set_size(c, 88, 78);
         lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_parent(g_wd_hour[k], c);
         lv_obj_set_parent(g_wd_icon[k], c);
         lv_obj_set_parent(g_wd_temp[k], c);
         lv_obj_set_style_text_font(g_wd_hour[k], br_font(12, 0), 0);
         lv_obj_set_style_text_color(g_wd_hour[k], TC(TEXT_SECONDARY), 0);
-        lv_obj_set_style_text_font(g_wd_temp[k], br_font(16, 1), 0);
+        lv_obj_set_style_text_font(g_wd_temp[k], br_font(18, 1), 0);
+        lv_obj_set_style_text_color(g_wd_temp[k], TC(TEXT_PRIMARY), 0);
         lv_obj_align(g_wd_hour[k], LV_ALIGN_TOP_MID, 0, 6);
         lv_obj_align(g_wd_icon[k], LV_ALIGN_CENTER, 0, 0);
-        lv_obj_align(g_wd_temp[k], LV_ALIGN_BOTTOM_MID, 0, -6);
-        br2_keep_tree(c);
+        lv_obj_align(g_wd_temp[k], LV_ALIGN_BOTTOM_MID, 0, -4);
+        br_keep_tree(c);
     }
-    lv_obj_t *seg = br_segment(root, 262);
-    br2_emboss(seg, 0);
-    lv_obj_move_to_index(seg, 1);   /* "now", on the lower panel */
+    g_wd_rules = lv_obj_create(root);
+    lv_obj_remove_style_all(g_wd_rules);
+    lv_obj_set_size(g_wd_rules, 360, 256);
+    lv_obj_remove_flag(g_wd_rules, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    kit_keep(g_wd_rules);
+    br_weather_rule(g_wd_rules, 44, 165, 272, 1);
+    for (int k = 0; k < 4; k++) br_weather_rule(g_wd_rules, k % 2 ? 228 : 132, k < 2 ? 92 : 176, 1, 62);
+    lv_obj_set_style_text_color(g_wd_ctemp, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_color(g_wd_cond, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_color(g_wd_loc, TC(TEXT_PRIMARY), 0);
+    lv_obj_t *seg = br_segment(root, 256);
+    lv_obj_move_to_index(seg, 0);   /* "now", on the white panel */
     LV_FONT_DECLARE(font_weather20)
     lv_obj_set_style_text_font(g_wd_cicon, &font_weather20, 0);
     lv_obj_update_layout(g_wd_cicon);   /* the glyph scaled to sit beside the 36 px figure */
@@ -1003,19 +1022,9 @@ void weather_app_create(lv_obj_t *root)
         lv_obj_t *labels[] = {g_wd_loc, g_wd_ctemp, g_wd_cicon, g_wd_cond, g_wd_hl, g_wd_hint};
         for (unsigned k = 0; k < sizeof labels/sizeof *labels; k++) kit_keep(labels[k]);
     }
-    if (th_braun_family()) {                                               /* Braun: the grille, a panel under the dial, dark type */
+    if (th_braun()) {
         br_face(root);
-        lv_obj_t *pd = br_disc(root, 180, 180, 104, BR_PANEL);
-        lv_obj_move_to_index(pd, 1);
-        lv_obj_set_style_text_color(g_wd_ctemp, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_color(g_wd_cond, TC(TEXT_SECONDARY), 0);
-        lv_obj_set_style_text_color(g_wd_loc, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_color(g_wd_hl, TC(TEXT_DISABLED), 0);
-        for (int k = 0; k < WD_SLOTS; k++) {
-            lv_obj_set_style_text_color(g_wd_temp[k], TC(TEXT_PRIMARY), 0);
-            lv_obj_set_style_text_color(g_wd_hour[k], TC(TEXT_DISABLED), 0);
-        }
-        if (th_braun2()) braun2_layout(root, ring, pd);
+        braun_layout(root, ring);
     }
     weather_app_refresh();
 }

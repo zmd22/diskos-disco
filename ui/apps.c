@@ -8,7 +8,7 @@
 #include "theme_kit.h"
 #include "anim.h"
 #include "braun.h"
-#include "braun2.h"
+
 #include "orbit.h"
 #include "config.h"
 #include "curvelist.h"
@@ -73,8 +73,8 @@ static void scan_apps(void) {
 #define PER_PAGE 6
 #define NSC 6                                   /* storage; shown: sc_count() */
 static int sc_count(void) {
-    return th_braun2() ? 6 : 5;
-}   /* Braun 2.0 keys fit a sixth slot (two rows of three) */
+    return th_braun() ? 6 : 5;
+}   /* Braun's keys fit a sixth slot (two rows of three) */
 extern const lv_font_t font_theme_20;
 typedef struct {
     const char *key, *name, *glyph;
@@ -96,7 +96,7 @@ static const scdef_t SC[] = {
     { "menu",     "Menu",       LV_SYMBOL_LIST, 0 },                                  /* the main menu, for themes without one */
 };
 #define NSCDEF ((int)(sizeof SC / sizeof SC[0]))
-/* Ring, Braun, Braun 2.0 and Stone have no main menu of their own: Shortcuts offers it as two pages, with the entries,
+/* Ring, Braun and Stone have no main menu of their own: Shortcuts offers it as two pages, with the entries,
  * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
 int apps_menu_entry(void) {
     return !(th_disco_family() || th_null() || th_zune() || th_classic());
@@ -354,18 +354,12 @@ static void zune_build(void) {
     }
     zdial_build(g_box, lb, n, 0, zapps_pick, 100, "apps.zune");
 }
-/* Braun 2.0: Quick Settings keys - three on the top row, the rest centred below, either side of the centre line - each
- * with its name, a corner lamp lit while pressed and the theme's emboss. All apps pages six at a time (tap the title). */
-static void b2_pick_cb(lv_event_t *e) {
+/* Braun: round keys, three a row either side of the centre line, each with its name under it. All apps pages six at a time
+ * (the key under the grid, or a tap on the title). */
+static void br_pick_cb(lv_event_t *e) {
     apps_pick((int)(intptr_t)lv_event_get_user_data(e));
 }
-static void b2_lamp_cb(lv_event_t *e) {
-    lv_event_code_t c = lv_event_get_code(e);
-    lv_obj_t *lamp = lv_event_get_user_data(e);
-    if (c == LV_EVENT_PRESSED) lv_obj_set_style_bg_color(lamp, TC(ACCENT_PRIMARY), 0);
-    else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) lv_obj_set_style_bg_color(lamp, TC(CONTROL_TRACK), 0);
-}
-static void b2_back_cb(lv_event_t *e) {
+static void br_back_cb(lv_event_t *e) {
     (void)e;
     if (g_all) {
         g_all = 0;
@@ -373,13 +367,13 @@ static void b2_back_cb(lv_event_t *e) {
         apps_reload();
     } else screen_back();
 }
-static void b2_more_cb(lv_event_t *e) {
+static void br_more_cb(lv_event_t *e) {
     (void)e;
     int pages = (g_nitems + PER_PAGE - 1) / PER_PAGE;
     g_page = pages > 1 ? (g_page + 1) % pages : 0;
     build_page();
 }
-static void b2_build(void) {
+static void br_build(void) {
     int per = PER_PAGE, pages = g_all ? (g_nitems + PER_PAGE - 1) / PER_PAGE : 1;
     if (pages < 1) pages = 1;
     if (g_page >= pages) g_page = 0;
@@ -389,11 +383,11 @@ static void b2_build(void) {
     char t[32];
     if (g_all && pages > 1) snprintf(t, sizeof t, "%s %d/%d", g_all == 2 ? "Menu" : "All apps", g_page + 1, pages);
     else snprintf(t, sizeof t, "%s", g_all ? "All apps" : "Shortcuts");
-    lv_obj_t *tl = ui_header_cb(g_box, t, b2_back_cb);
+    lv_obj_t *tl = ui_header_cb(g_box, t, br_back_cb);
     if (g_all && pages > 1) {
         lv_obj_add_flag(tl, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(tl, 12);
-        lv_obj_add_event_cb(tl, b2_more_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(tl, br_more_cb, LV_EVENT_CLICKED, NULL);
     }
     if (cnt < 1) {
         lv_obj_t *l = lv_label_create(g_box);
@@ -410,48 +404,33 @@ static void b2_build(void) {
         lv_obj_t *b = lv_button_create(g_box);
         lv_obj_remove_style_all(b);
         lv_obj_set_size(b, 88, 40);
-        lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 274);
+        lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 296);
         lv_obj_set_style_radius(b, 20, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        br2_emboss(b, 1);
+        br_key(b);
         lv_obj_set_ext_click_area(b, 6);
         lv_obj_t *l = br_label(b, g_page + 1 < pages ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT, TF(UI_18), BR_TXT2);
         lv_obj_center(l);
-        lv_obj_add_event_cb(b, b2_more_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(b, br_more_cb, LV_EVENT_CLICKED, NULL);
     }
     for (int i = 0; i < cnt; i++) {
         int row = i < top ? 0 : 1, n = row ? bottom : top, col = row ? i - top : i;
-        int x = 180 + (2 * col - (n - 1)) * 48 - 44, y = cnt > 3 ? (row ? 184 : 96) : 140;
+        int cx = 180 + (2 * col - (n - 1)) * 48, cy = cnt > 3 ? (row ? 226 : 126) : 170;
         int f = g_items[first + i].font;
-        lv_obj_t *b = lv_button_create(g_box);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_pos(b, x, y);
-        lv_obj_set_size(b, 88, 80);
-        lv_obj_set_style_radius(b, 22, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        br2_emboss(b, 1);
-        lv_obj_t *ic = br_label(b, g_items[first + i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_22), BR_TXT);
-        lv_obj_align(ic, LV_ALIGN_CENTER, 0, -10);
-        lv_obj_set_style_text_color(ic, TC(ACCENT_PRIMARY), 0);
-        br2_depth(b, 0);
-        if (g_items[first + i].icon[0] == '@') disco_vec_icon(ic, g_items[first + i].icon, 26);
-        lv_obj_t *lamp = br_disc(b, 74, 12, 4, BR_SURF);
-        lv_obj_set_style_bg_color(lamp, TC(CONTROL_TRACK), 0);
-        lv_obj_t *cap = br_label(b, g_items[first + i].name, br_font(14, 0), BR_TXT2);
+        lv_obj_t *b = br_button(g_box, cx, cy, 31, g_items[first + i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_22), 0);
+        br_key(b);
+        if (g_items[first + i].icon[0] == '@') disco_vec_icon(lv_obj_get_child(b, 0), g_items[first + i].icon, 26);
+        const lv_font_t *cf = br_font(14, 0);
         lv_point_t sz;
-        lv_text_get_size(&sz, g_items[first + i].name, br_font(14, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (sz.x > 86) lv_obj_set_style_text_font(cap, br_font(12, 0), 0);   /* one line, clear of the icon */
-        lv_obj_set_size(cap, 86, lv_font_get_line_height(lv_obj_get_style_text_font(cap, 0)));
+        lv_text_get_size(&sz, g_items[first + i].name, cf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x > 94) cf = br_font(12, 0);
+        lv_obj_t *cap = br_label(g_box, g_items[first + i].name, cf, BR_TXT2);
+        lv_obj_set_size(cap, 94, lv_font_get_line_height(cf));
         lv_label_set_long_mode(cap, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -8);
-        lv_obj_add_event_cb(b, b2_lamp_cb, LV_EVENT_ALL, lamp);
-        ui_on(b, b2_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
-        br2_keep_tree(b);
+        lv_obj_set_pos(cap, cx - 47, cy + 34);
+        ui_on(b, br_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
+        br_keep_tree(b);
+        kit_keep(cap);
     }
 }
 /* Graphite: Shortcuts / All apps as its menu, every entry on one scrolling list */
@@ -484,7 +463,7 @@ static void classic_build(void) {
     lv_obj_t *list = classic_list(g_box, CLASSIC_LIST_Y, CLASSIC_LIST_H);
     for (int i = 0; i < g_nitems; i++) {
         lv_obj_t *r = classic_row(list, g_items[i].name, 1);
-        ui_on(r, b2_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
+        ui_on(r, br_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
     }
 }
 static void build_page(void) {
@@ -499,8 +478,8 @@ static void build_page(void) {
         classic_build();
         return;
     }
-    if (th_braun2()) {
-        b2_build();
+    if (th_braun()) {
+        br_build();
         return;
     }
     if ((th_disco_family() || th_null())) {
@@ -535,7 +514,6 @@ static void build_page(void) {
         lv_obj_set_style_text_color(g_orb.icon[i], ui_current_accent(), 0);
     }
     orbit_cap_width(&g_orb, 96, ui_font_cjk(14));
-    orbit_braun_icons(&g_orb);
     for (int i = 0; i < cnt; i++) if (g_items[first + i].icon[0] == '@') disco_vec_icon(g_orb.icon[i], g_items[first + i].icon, 28);   /* in the colour set above */
     char pg[24];
     snprintf(pg, sizeof pg, "%d/%d", g_page + 1, pages);
@@ -574,7 +552,7 @@ void apps_reload(void) {
             g_nitems++;
         }
         /* The menu (with Apps and Settings) always stays: without a slot of its own it follows the others, and with all six taken
-         * (Braun 2.0) it takes the last place */
+         * (Braun) it takes the last place */
         int has_menu = !apps_menu_entry();
         for (int i = 0; i < g_nitems; i++) has_menu |= !strcmp(g_sckey[g_items[i].idx], "menu");
         if (!has_menu) {
@@ -617,7 +595,7 @@ void apps_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun_family()) br_face(root);
+    if (th_braun()) br_face(root);
     g_box = lv_obj_create(root);
     lv_obj_remove_style_all(g_box);
     lv_obj_set_size(g_box, 360, 360);
@@ -746,9 +724,9 @@ void shortcuts_config_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_cfg_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_cfg_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_cfg_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    if (th_braun_family()) {
+    if (th_braun()) {
         br_face(root);
-        lv_obj_move_to_index(br_segment(root, 64), 1);
+        lv_obj_move_to_index(br_segment(root, 74), 0);
         curvelist_braun_watch(g_cfg_list);
     }
     cfg_build();

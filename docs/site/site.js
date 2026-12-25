@@ -2,7 +2,7 @@
 /* The mirror ball, its light, and the larger screens. No tracking or external libraries.
    The page works without JavaScript: the ball is then a still picture. */
 {
-  const THEMES = [['blink', 'Blink'], ['braun', 'Braun'], ['braun2', 'Braun 2.0'], ['disco', 'Disco'], ['dunkel', 'Dunkel'],
+  const THEMES = [['blink', 'Blink'], ['braun', 'Braun'], ['disco', 'Disco'], ['dunkel', 'Dunkel'],
     ['graphite', 'Graphite'], ['null', 'Null'], ['ring', 'Ring'], ['squash', 'Squash'], ['stone', 'Stone'], ['tide', 'Tide'], ['zune', 'Zune']];
   const N = THEMES.length, PI = Math.PI;
   const mod = n => ((n % N) + N) % N;

@@ -22,7 +22,7 @@ static int settings_hidden(const setting_t *s) {
     if ((!strcmp(k, "clock_weather") || !strcmp(k, "clock_batt_pct")) && !has_hints()) return 1;
     if (!strcmp(k, "saver_style") && theme_preset() != THEME_PRESET_RING && theme_preset() != THEME_PRESET_STONE && !theme_custom_active()) return 1;
     /* Up Next: a button on these themes' Home, and holding Queue on their Now Playing */
-    if (!strcmp(k, "up_next") && (has_hints() || th_zune() || th_braun2())) return 1;
+    if (!strcmp(k, "up_next") && (has_hints() || th_zune() || th_braun())) return 1;
     if (s->apply == apply_theme_settings && th_zune()) return 1;                /* its one setting, the accent, is in Display */
     if (s->apply == apply_grp_discolayout && !has_gestures()) return 1;
     if (s->apply == apply_disco_menu && !has_hints()) return 1;
