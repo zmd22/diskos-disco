@@ -4,6 +4,15 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+- **Album Roulette** is new inside, and the wheel is now made of your own album covers. The ball runs against the wheel, slows down and drops into
+  a pocket, that cover lights up, turns to the top and becomes your album. **Play** or a tap on the cover starts it from the first song, the arrows
+  or a hold on the cover spin again, and swiping back leaves. It uses the fonts and colours of every theme and much less memory.
+- Albums without an album artist show their artist in Album Roulette instead of "Unknown artist".
+
+## 5.0.6
+
+**A clearer Immersive, new Wi-Fi, Bluetooth and Shade screens, gestures in Dunkel.** [Release notes](docs/releases/v5.0.6.md)
+
 - **Immersive** is easier to read, in every theme. Time, format and artist are larger and follow **Font Size**, long titles get two lines, and
   lyrics, buttons, progress ring and small text use the theme's own font and one accent colour.
 - **Immersive lyrics** stay inside the round screen, the upcoming words are easier to see, and the shade behind them no longer jumps with every line.
@@ -16,6 +25,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   The details of a network or device look the same way.
 - **Shade** (Quick Settings style) is new: three quarters of the screen, larger cover, title and buttons, and a moving tab that shows you can pull
   further for Quick Settings. It opens while you swipe and moves smoothly. A tap on the cover or title opens the album.
+- **Accented letters:** Œ and œ are right in Tide, which showed a C with a dot instead, and the Shade shows accents in every theme.
 
 ## 5.0.5
 

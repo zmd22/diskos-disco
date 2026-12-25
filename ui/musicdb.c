@@ -1974,6 +1974,7 @@ int mdb_artist_plan(const char *key, mdb_plan_t *plan) {
  * (mdb_artist_songs / mdb_genre_songs), so an album row's count matches the songs it opens. */
 static int scope_has(int kind, const mdb_row_t *s, const char *key) {
     if (kind == MDB_SCOPE_GENRE) return !strcasecmp(s->genre, key);
+    if (kind == MDB_SCOPE_OWNER) return !strcmp(s->artist_group, key);
     return g_artist_mode ? !strcmp(s->artist_group, key) : artist_credited(s->artist, key);
 }
 /* row i is a copy whose other copy is in the scope too (a copy filed under another genre or album artist stays) */
@@ -2024,7 +2025,7 @@ int mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char arti
 static int scope_album_rows(int kind, const char *key, const char *album, const mdb_row_t **out, int cap, int *exact) {
     mdb_load_wait();
     if (exact) *exact = 0;
-    if (!key || !key[0] || !album || !album[0]) return 0;
+    if (!key || (!key[0] && kind != MDB_SCOPE_OWNER) || !album || !album[0]) return 0;
     const mdb_row_t **cand = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *cand);
     if (!cand) return 0;
     int n = 0;
@@ -2075,7 +2076,7 @@ int mdb_scope_album_songs(int kind, const char *key, const char *album, const md
 int mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_t *plan) {
     if (!plan) return 0;
     memset(plan, 0, sizeof *plan);
-    if (!key || !key[0] || !album || !album[0]) return 0;
+    if (!key || (!key[0] && kind != MDB_SCOPE_OWNER) || !album || !album[0]) return 0;
     int n = scope_album_rows(kind, key, album, NULL, 0, NULL);
     if (n <= 0) return 0;
     const mdb_row_t **rows = malloc((size_t)n * sizeof *rows);
@@ -2090,7 +2091,7 @@ int mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_
     for (int i = 0; i < n; i++) a[i] = rows[i]->id;
     free(rows);
     plan->list_type = 5;
-    int quotable = !strchr(key, '"') && !strchr(album, '"') && strlen(key) < MDB_TYPE7_MAX && strlen(album) < MDB_TYPE7_MAX;
+    int quotable = key[0] && !strchr(key, '"') && !strchr(album, '"') && strlen(key) < MDB_TYPE7_MAX && strlen(album) < MDB_TYPE7_MAX;
     const char *where = NULL, *fmt = NULL;
     int lt = 0;
     if (kind == MDB_SCOPE_GENRE) {
@@ -2117,6 +2118,57 @@ int mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_
     plan->ids = a;
     plan->count = n;
     return 1;
+}
+
+/* A random handful of albums, straight from the song list in memory: no query, and one pass over the songs. An album is
+ * one artist (the album artist, else the artist) and one name; copies that Hide Duplicates hides don't count. Fills out
+ * with one song ID per album that has at least min_songs, in random order; below(n) returns 0..n-1. *total = how many
+ * albums there were to choose from. Returns how many were written. */
+int mdb_album_sample(int min_songs, uint32_t (*below)(uint32_t), int *out, int cap, int *total) {
+    mdb_load_wait();
+    if (total) *total = 0;
+    unsigned size = 64;
+    while (size <= (unsigned)g_n) size *= 2;
+    int *first = malloc(size * sizeof *first), seen = 0;         /* the album's first song + 1; 0 = free */
+    uint8_t *songs = calloc(size, 1);
+    if (!first || !songs) {
+        free(first);
+        free(songs);
+        return 0;
+    }
+    memset(first, 0, size * sizeof *first);
+    for (int i = 0; i < g_n; i++) {
+        const mdb_row_t *s = &g_songs[i];
+        if (!s->album[0] || scope_hides(MDB_SCOPE_OWNER, i, s->artist_group)) continue;
+        unsigned h = s->album_h & (size - 1);
+        for (; first[h]; h = (h + 1) & (size - 1)) {
+            const mdb_row_t *f = &g_songs[first[h] - 1];
+            if (f->album_h == s->album_h && (f->artist_group == s->artist_group || !strcmp(f->artist_group, s->artist_group))) break;
+        }
+        if (!first[h]) first[h] = i + 1;
+        if (songs[h] < 255) songs[h]++;
+    }
+    for (unsigned h = 0; h < size; h++) {                        /* a reservoir: every album has the same chance */
+        if (!first[h] || songs[h] < min_songs) continue;
+        int slot = seen < cap ? seen : (int)below((uint32_t)seen + 1);
+        seen++;
+        if (slot < cap) out[slot] = g_songs[first[h] - 1].id;
+    }
+    free(first);
+    free(songs);
+    if (total) *total = seen;
+    int n = seen < cap ? seen : cap;
+    for (int i = n - 1; i > 0; i--) {
+        int j = (int)below((uint32_t)i + 1), t = out[i];
+        out[i] = out[j];
+        out[j] = t;
+    }
+    return n;
+}
+const mdb_row_t *mdb_song_by_id(int id) {
+    mdb_load_wait();
+    for (int i = 0; i < g_n; i++) if (g_songs[i].id == id) return &g_songs[i];
+    return NULL;
 }
 
 /* The V2.57 favourites queue order: the same title-code ORDER BY as mdb_play_pos's ORDER_TAIL, on MY_LOVE

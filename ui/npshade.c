@@ -304,8 +304,12 @@ void npshade_open(void) {
     g_cover_path[0] = 0;
 
     g_title_s[0] = 0;
-    g_title = text(g_ov, th_null() ? TF(UI_20) : TF(UI_24), tx, "");
-    g_artist = text(g_ov, TF(UI_18), TC(TEXT_SECONDARY), "");
+    /* the default faces stop at ASCII: names need the chain behind them (a theme's own faces carry it) */
+    const lv_font_t *ft = TF(UI_24), *fa = TF(UI_18);
+    if (ft->dsc == theme_font_default(THEME_FONT_UI_24)->dsc) ft = ui_font_cjk(24);
+    if (fa->dsc == theme_font_default(THEME_FONT_UI_18)->dsc) fa = ui_font_cjk(18);
+    g_title = text(g_ov, th_null() ? TF(UI_20) : ft, tx, "");
+    g_artist = text(g_ov, fa, TC(TEXT_SECONDARY), "");
     place_text();
 
     /* the progress is the upper edge of the buttons */

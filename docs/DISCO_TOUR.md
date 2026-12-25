@@ -86,7 +86,7 @@ Want something livelier? **Settings › Display › Screensaver & lock › Scree
 | **Weather** | Now and the next few hours. |
 | **Listening Stats** | Your week, month and year in music. |
 | **SongSphere** | Place songs by mood, pick a spot and get a mix. |
-| **Album Roulette** | Lets chance pick your next album. |
+| **Album Roulette** | Spin a wheel made of your album covers and let chance pick the next album. |
 | **Disc Shelf** | Downloads music from Navidrome or an SMB3 share ([setup](DISC_SHELF_INSTALL.md)). |
 | **Boomshine** | A chain-reaction game. |
 | **Cat Dash** | An endless runner: tap to jump, swipe down to duck. |
