@@ -1,13 +1,13 @@
 # Immersive
 
 Immersive fills the screen with a spinning record, CD or the album cover, with lyrics on top. It works the same in
-Disco, Null, Squash and Zune. Set it up in **Settings › Display › Lyrics & Immersive**.
+every theme. Set it up in **Settings › Display › Lyrics & Immersive**.
 
 - **Tap the artwork** to show the title, artist, time and Previous / Play-Pause / Next. They hide again on their
   own.
 - **Swipe in from the left edge** to leave.
 
-The text uses your theme's font. **Settings › Display › Font Size** also sets the size of the lyrics, the time and the
+The text uses your theme's font and one accent colour. Long titles get two lines, and lyrics stay inside the round screen. **Settings › Display › Font Size** also sets the size of the lyrics, the time and the
 format here. When you pause, the record slows down and stops; it spins up again when you play. With animations off,
 it stops and starts at once, and the controls appear without a fade.
 

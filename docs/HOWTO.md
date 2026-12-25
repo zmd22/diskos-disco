@@ -1,6 +1,6 @@
 # How-to
 
-Where to find things. Every path starts in **Settings** and is for 5.0.4 or later. Options that don't apply to your theme are
+Where to find things. Every path starts in **Settings** and is for 5.1.0 or later. Options that don't apply to your theme are
 hidden.
 
 | To… | Go to |
@@ -11,6 +11,8 @@ hidden.
 | Turn on Wheel scrolling | Display › Text & layout › List motion |
 | Change the Now Playing look | Display › *your theme* settings › Music screen |
 | Change the sound with simple faders or PEQ | Audio › Equalizer |
+| Swap Dunkel's buttons for gestures | Display › Dunkel settings › Music screen › Controls › Gestures |
+| Choose a DAC filter | Audio › DAC Filter |
 | Set up Immersive | Display › Lyrics & Immersive |
 | Use the Shade for Quick Settings | Display › Menus & gestures › Quick Settings style › Shade |
 | Choose Quick Settings items and Shortcuts | Display › Menus & gestures |
@@ -35,12 +37,14 @@ A few gestures:
 - **Track actions:** tap the song title on Now Playing (Dunkel, Disco, Null, Squash).
 - **In Dunkel:** swipe up on Now Playing for the menu, in from the right edge for Next up. Swipe the cover to skip,
   double-tap it to play or pause, hold it to show the clock. [More](themes/dunkel.md)
+- **In Dunkel with Gestures:** swipe the title to skip, double-tap it to play or pause, tap it once for the track menu.
 - **In Tide:** drag the cover up or down to move in the song; the rest works as in Dunkel. [More](themes/tide.md)
 - **In Blink:** tap the mouth to play or pause, an eye to skip, and drag the tongue to move in the song. [More](themes/blink.md)
 - **More options for a song, album or artist:** hold it in the library.
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 
 - **Search:** leave out accents and punctuation if you like; "acdc" finds AC/DC. Words can come from the title, the artist and the album.
+- **Let chance pick an album:** Apps › Album Roulette. [More](ALBUM_ROULETTE_INSTALL.md)
 - **Play a song next:** hold it in the library, then **Play next**. It works for albums, artists, genres and folders too.
 
 **Queue** holds songs you added yourself. **Up Next** shows them first, then what the player plays anyway.

@@ -6,7 +6,8 @@ For Disco 4, see [its Bluetooth page](https://github.com/zmd22/diskos-disco/blob
 
 ## Headphones and speakers
 
-Pair them in **Settings › Connectivity › Bluetooth**. When they connect, the sound moves to them. When they disconnect, playback pauses instead of carrying
+Pair them in **Settings › Connectivity › Bluetooth**. The top of that screen switches Bluetooth on and off, the bottom scans again. The list shows
+which devices are saved, and the codec and battery of connected headphones if they report it. When they connect, the sound moves to them. When they disconnect, playback pauses instead of carrying
 on through the headphone jack. Headphones paired under FiiO's firmware or Disco 4 have to be paired once more.
 
 discfw does the Bluetooth work, with BlueZ and BlueALSA. Every codec is built in; there's nothing to switch on.
