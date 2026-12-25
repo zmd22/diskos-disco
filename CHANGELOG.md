@@ -18,6 +18,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   The details of a network or device look the same way.
 - **Shade** (Quick Settings style) is new: three quarters of the screen, larger cover, title and buttons, and a moving tab that shows you can pull
   further for Quick Settings. It opens while you swipe and moves smoothly. A tap on the cover or title opens the album.
+- **Accented letters:** Œ and œ are right in Tide, which showed a C with a dot instead, and the Shade shows accents in every theme.
 
 ## 5.0.5
 
