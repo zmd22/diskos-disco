@@ -237,7 +237,7 @@ void eqpreset_refresh(void) {
         theme_upper(up, sizeof up, b);
         lv_label_set_text(name_label, up);
     } else lv_label_set_text(name_label, b);
-    if ((library_lift() || th_braun2()) && !th_null()) {   /* a name wider than its space steps down a size before it has to scroll */
+    if ((library_lift() || th_braun()) && !th_null()) {   /* a name wider than its space steps down a size before it has to scroll */
         const lv_font_t *steps[3] = {th_simple() ? TF(UI_28) : TF(UI_24), th_simple() ? TF(UI_24) : TF(UI_20), th_simple() ? TF(UI_20) : TF(UI_18)}, *f = steps[0];
         int room = lv_obj_get_style_width(name_label, 0);
         for (int k = 0; k < 3; k++) {
@@ -256,7 +256,6 @@ void eqpreset_refresh(void) {
     }
     else profile_paint(p, 0, 0, NULL);
     lv_label_set_text(switch_label, p ? "On" : "Off");
-    if (switch_pointer && th_braun_family()) br_pointer_set(switch_pointer, 58, p);
     if (switch_pointer) lv_obj_set_style_bg_color(switch_pointer, p ? theme_on_color(ui_current_accent()) : TC(TEXT_MUTED), 0);
     lv_obj_set_style_bg_color(switch_button, p ? ui_current_accent() : TC(SURFACE), 0);
     lv_obj_set_style_text_color(switch_label, p ? theme_on_color(ui_current_accent()) : TC(TEXT_PRIMARY), 0);
@@ -463,7 +462,7 @@ void eqpreset_create(lv_obj_t *root) {
         lv_obj_align(switch_button, LV_ALIGN_TOP_MID, 0, 256);
         lv_obj_set_style_text_font(switch_label, TF(UI_24), 0);
     }
-    if (th_braun2()) {   /* Braun 2.0: the name fits (steps down, then ends in ...); On is the orange primary key */
+    if (th_braun()) {   /* Braun: the name fits (steps down, then ends in ...); On is the orange primary key */
         lv_obj_set_width(name_label, 200);
         lv_label_set_long_mode(name_label, LV_LABEL_LONG_DOT);
         kit_keep(name_label);

@@ -271,7 +271,7 @@ void kit_accent_changed(void) {
 /* sizes decide roles (a row is wide): lay out first, or content built this frame still measures 0 */
 void kit_pass(lv_obj_t *root) {
     if (!root || !theme_kit()->style) return;
-    if (th_braun2() && !on_top_layer(root)) br_face(root);
+    if (th_braun() && !on_top_layer(root)) br_face(root);
     int force = 0;
     if (th_ringlike()) for (int i = 0; i < SCR_COUNT; i++) if (root == screen_get_root(i)) {
         force = screen_epoch[i] != accent_epoch;

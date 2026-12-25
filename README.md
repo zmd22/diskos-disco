@@ -64,7 +64,7 @@ Release notes: [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own co
 
 ## What you get
 
-- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun and Stone.
+- **Eleven themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, Ring and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
 - **Search** that doesn't mind missing accents or punctuation: "beyonce" finds Beyoncé.
 - **An equalizer** with five simple faders or up to ten parametric bands (PEQ), and ten presets of your own.
@@ -121,7 +121,7 @@ Disco 4, no longer supported, is still there: [release 4.0.0](https://github.com
   **[ingvarr777](https://github.com/ingvarr777)** for Ogg Opus support.
 - **[MPD](https://www.musicpd.org/)**, BlueZ, BlueALSA, **[LVGL](https://lvgl.io)**, SQLite, jsmn, musl, Inter, Montserrat, Font Awesome and everything in
   [NOTICE.md](NOTICE.md).
-- **Dieter Rams** and the Braun SK4, the inspiration for the Braun themes.
+- **Dieter Rams** and the Braun SK4, the inspiration for the Braun theme.
 - FiiO / Snowsky for the hardware (no affiliation).
 
 Early commits by "disco" are the maintainer ([zmd22](https://github.com/zmd22)) under a misconfigured email.

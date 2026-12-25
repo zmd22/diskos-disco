@@ -6,7 +6,7 @@
 #include "fwcaps.h"
 #include "screens.h"
 #include "braun.h"
-#include "braun2.h"
+
 #include "onboarding.h"
 #include "anim.h"
 #include "zune_dial.h"
@@ -37,15 +37,15 @@ static void vol_hide_cb(lv_timer_t *t) {
 /* Throttle volume commits to <=1 per 120ms while dragging (the arc fires
  * VALUE_CHANGED every step - sending each one hammers the player). The on-screen
  * number tracks live; the final value is always committed on RELEASED. */
-#define VOL2_CX 193   /* Braun 2.0: the gain switch, centred under the number box */
+#define VOL2_CX 193   /* Braun: the gain switch, centred under the number box */
 static lv_obj_t *g_vol2_seg[2], *g_vol2_led;
 static void vol2_gain_paint(void) {
     if (!g_vol2_led) return;
     int high = simple_cfg_get_int("audio_gain", 0) != 0;
     for (int k = 0; k < 2; k++) {
         int on = k == high;
-        lv_obj_set_style_bg_color(g_vol2_seg[k], on ? TC(CONTROL_KNOB) : TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_text_color(lv_obj_get_child(g_vol2_seg[k], 0), on ? TC(ON_CONTROL) : TC(TEXT_SECONDARY), 0);
+        lv_obj_set_style_bg_color(g_vol2_seg[k], on ? TC(CONTROL_FILL) : TC(CONTROL_KNOB), 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(g_vol2_seg[k], 0), on ? TC(CANVAS) : TC(TEXT_SECONDARY), 0);
     }
     lv_obj_set_style_bg_opa(g_vol2_led, high ? LV_OPA_COVER : 80, 0);   /* dull orange on low, bright on high */
     lv_obj_set_style_shadow_opa(g_vol2_led, high ? 200 : 0, 0);
@@ -69,7 +69,7 @@ static void vol2_gain_build(lv_obj_t *panel) {
         lv_obj_set_style_radius(b, 14, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        br2_emboss(b, 1);
+        br_emboss(b, 1);
         lv_obj_t *l = br_label(b, L[k], br_font(16, 1), BR_TXT);
         lv_obj_center(l);
         lv_obj_add_event_cb(b, vol2_gain_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k);
@@ -351,18 +351,18 @@ void ui_show_volume(int vol)
         lv_obj_add_flag(mid, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST);
         lv_obj_add_event_cb(mid, vol_tap_close_cb, LV_EVENT_CLICKED, NULL);
         lv_obj_move_to_index(mid, 0);                             /* under the arc and the badge */
-        if (th_braun_family()) {
+        if (th_braun()) {
             /* Braun: a dark scale band along the right rim with light markings, an orange needle, and a
              * bigger dark number box. Same arc underneath, so dragging / auto-hide / tap-to-close are unchanged. */
             lv_obj_set_style_bg_color(g_vol_panel, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(g_vol_panel, th_braun2() ? 220 : 150, 0);   /* Braun 2.0: the gain switch needs a quieter background */
+            lv_obj_set_style_bg_opa(g_vol_panel, 214, 0);   /* Braun: the gain switch needs a quieter background */
             lv_obj_set_size(g_vol_arc, 340, 340);
             lv_obj_center(g_vol_arc);
             lv_arc_set_bg_angles(g_vol_arc, 312, 48);                 /* exactly the scale: the needle lands on the marks */
             lv_obj_set_style_arc_width(g_vol_arc, 40, LV_PART_MAIN);
             lv_obj_set_style_arc_rounded(g_vol_arc, false, LV_PART_MAIN);
             int bdark = theme_variant() == 0;                        /* Braun Dark - a charcoal band like the body, not aluminium */
-            lv_obj_set_style_arc_color(g_vol_arc, bdark ? TC(SURFACE_RAISED) : TC(CONTROL_KNOB), LV_PART_MAIN);
+            lv_obj_set_style_arc_color(g_vol_arc, bdark ? TC(SURFACE) : TC(CONTROL_FILL), LV_PART_MAIN);
             lv_obj_set_style_arc_opa(g_vol_arc, LV_OPA_TRANSP, LV_PART_INDICATOR);   /* no fill: a needle reads the level */
             lv_obj_set_style_bg_color(g_vol_arc, TC(ACCENT_PRIMARY), LV_PART_KNOB);
             lv_obj_set_style_border_color(g_vol_arc, TC(ACCENT_PRIMARY), LV_PART_KNOB);
@@ -395,9 +395,9 @@ void ui_show_volume(int vol)
             lv_obj_t *badge = lv_obj_get_parent(g_vol_num);
             lv_obj_set_flex_flow(badge, LV_FLEX_FLOW_COLUMN);
             lv_obj_set_size(badge, 118, 88);
-            lv_obj_set_style_radius(badge, 20, 0);
-            lv_obj_set_style_bg_color(badge, bdark ? TC(SURFACE_RAISED) : TC(CONTROL_KNOB), 0);
-            lv_obj_set_style_border_color(badge, TC(CONTROL_FILL), 0);
+            lv_obj_set_style_radius(badge, 14, 0);
+            lv_obj_set_style_bg_color(badge, bdark ? TC(SURFACE) : TC(CONTROL_FILL), 0);
+            lv_obj_set_style_border_color(badge, bdark ? TC(BORDER) : TC(CONTROL_FILL), 0);
             lv_obj_set_style_border_width(badge, 1, 0);
             lv_obj_set_style_pad_all(badge, 0, 0);
             lv_obj_set_style_pad_row(badge, 0, 0);
@@ -417,11 +417,11 @@ void ui_show_volume(int vol)
             lv_obj_set_style_line_color(g_vol_needle, TC(ACCENT_PRIMARY), 0);
             lv_obj_clear_flag(g_vol_needle, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_move_foreground(g_vol_needle);                      /* over the band and its marks (the number box is clear of it) */
-            if (th_braun2() && fw_gain_tag()) {
+            if (fw_gain_tag()) {
                 vol2_gain_build(g_vol_panel);
                 lv_timer_set_period(g_vol_timer, 2500);
-            }   /* Braun 2.0: + gain, under the box */
-            if (th_braun2()) br2_keep_tree(g_vol_panel);
+            }   /* Braun: + gain, under the box */
+            br_keep_tree(g_vol_panel);
         }
         if (th_disco_family()) {
             lv_obj_add_flag(g_vol_panel, LV_OBJ_FLAG_CLICKABLE);               /* over everything; a tap off the arc closes it */
@@ -543,14 +543,14 @@ void ui_show_volume(int vol)
             kit_keep(g_cvol_bar);
         }
     }
-    if (th_braun2()) vol2_gain_paint();             /* gain may have changed in Settings or QS */
+    if (th_braun()) vol2_gain_paint();             /* gain may have changed in Settings or QS */
     if (th_zune() && !g_zvol_cap) zvol_build();
     int zvol_opening = th_zune() && lv_obj_has_flag(g_vol_panel, LV_OBJ_FLAG_HIDDEN);
     if (th_zune()) {
         zvol_paint();
         lv_obj_set_style_bg_color(g_zvol_mark, ui_current_accent(), 0);
     }
-    if (!th_braun_family() && !th_classic()) {
+    if (!th_braun() && !th_classic()) {
         lv_color_t acc = ui_current_accent();       /* follow an accent change (Braun: always orange) */
         lv_obj_set_style_arc_color(g_vol_arc, acc, LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(g_vol_arc, acc, LV_PART_KNOB);

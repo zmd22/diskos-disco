@@ -57,9 +57,7 @@ void theme_blink_skin(uint32_t *skin, uint32_t *lid);
 #define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */
-#define THEME_PRESET_BRAUN2 14
-int th_braun2(void);
-int th_braun_family(void);
+#define THEME_PRESET_BRAUN2 14   /* retired: became Braun (theme_init) */
 #define THEME_PRESET_ZUNE 13   /* Zune HD / Metro-inspired round theme */
 int th_zune(void);
 #define THEME_PRESET_STONE 6
@@ -82,6 +80,7 @@ int th_null(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_BRAUN 9
+int th_braun(void);
 #define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */
 int th_disco(void);        /* the Disco theme is active */
 int th_ringlike(void);     /* Ring or Disco: the Ring interface (buttons, Now Playing ring, accent rules) */

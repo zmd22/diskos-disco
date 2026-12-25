@@ -27,7 +27,7 @@
 #include <sys/stat.h>
 #include "theme_kit.h"
 #include "braun.h"
-#include "braun2.h"
+
 #include "theme.h"
 #include "classic.h"
 #include "onboarding.h"
@@ -73,7 +73,7 @@ LV_FONT_DECLARE(font_icons_28)
 #define COVER_D      148
 
 static lv_obj_t *backdrop;
-static lv_obj_t *g_np_scr, *g_br_seg, *g_br_disc;   /* Braun: the Now Playing root, its lower segment, the cover's panel */
+static lv_obj_t *g_np_scr, *g_br_seg, *g_br_disc, *g_br_scale;   /* Braun: the Now Playing root, its white panel, the ring around the cover, the tuning scale */
 static lv_obj_t *ring;
 static lv_obj_t *cover;
 static lv_obj_t *cover_img;
@@ -325,15 +325,15 @@ void ui_seek_preview(long position, long duration, int on) {
     lv_text_get_size(&whole_size, total, TF(UI_14), 0, 0, LV_COORD_MAX, 0);
     lv_obj_set_size(seek_preview, fsart_on ? (size.x > whole_size.x ? size.x : whole_size.x)+20 : 232, fsart_on ? size.y+whole_size.y+18 : 92);
     lv_obj_center(seek_preview);
-    if (th_braun2()) {   /* Braun 2.0: a raised panel tile, Inter time with its real colon */
+    if (th_braun()) {   /* Braun: a raised panel tile, Inter time with its real colon */
         lv_obj_set_style_text_font(seek_preview_time, br_font(44, 1), 0);
         lv_obj_set_style_text_font(seek_preview_total, br_font(14, 0), 0);
-        lv_obj_set_style_radius(seek_preview, 26, 0);
+        lv_obj_set_style_radius(seek_preview, 14, 0);
         lv_obj_set_style_bg_color(seek_preview, TC(SURFACE_STRONG), 0);
         lv_obj_set_style_bg_opa(seek_preview, LV_OPA_COVER, 0);
-        br2_emboss(seek_preview, 1);
-        lv_obj_set_size(seek_preview, 196, 96);
-        lv_obj_center(seek_preview);
+        br_emboss(seek_preview, 1);
+        lv_obj_set_size(seek_preview, 160, 84);
+        lv_obj_align(seek_preview, LV_ALIGN_CENTER, 0, fsart_on ? 0 : -83);        /* over the cover: the scale stays in sight */
     }
     lv_obj_align(seek_preview_time, LV_ALIGN_TOP_MID, 0, 6);
     lv_obj_align(seek_preview_total, LV_ALIGN_BOTTOM_MID, 0, -6);
@@ -356,24 +356,11 @@ int ui_seek_preview_active(void) {
 static int g_ring_cx = 180, g_ring_cy = 180, g_ring_r = ARC_D / 2;   /* Ring style: around the cover */
 static int g_tol_grab = 34, g_tol_wander = 48;                       /* band half-widths (px) */
 
-static lv_obj_t *g_seek_bar, *g_br2_ticks[41], *g_br2_cneedle;   /* Braun 2.0: the active scale's ticks; the circular needle */
-static lv_point_precise_t g_br2_cneedle_pts[2];
-static int g_br2_tick_progress = -1, g_br2_circular;
+static lv_obj_t *g_seek_bar;
+static int g_br_radio;                           /* Braun, Layout: 0 Record, 1 Radio */
 static int g_np_backdrop_on = 1, g_pp_filled;
 static void seek_show(int32_t v) {
-    if (th_braun2() && g_br2_ticks[0]) {
-        int k = v*40/1000;
-        if (k != g_br2_tick_progress) {
-            for (int i = 0; i <= 40; i++) lv_obj_set_style_line_color(g_br2_ticks[i], i <= k ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), 0);
-            g_br2_tick_progress = k;
-        }
-    }
-    if (th_braun2() && g_br2_circular && g_br2_cneedle) {
-        float a = (135+270*v/1000.0f)*0.0174533f;   /* lower-left -> over the top -> lower-right */
-        g_br2_cneedle_pts[0] = (lv_point_precise_t){180+146*cosf(a), 180+146*sinf(a)};
-        g_br2_cneedle_pts[1] = (lv_point_precise_t){180+174*cosf(a), 180+174*sinf(a)};
-        lv_line_set_points(g_br2_cneedle, g_br2_cneedle_pts, 2);
-    }
+    if (th_braun()) br_scale_set(g_br_scale, v, 0);      /* the hidden ring and bar below keep the value a release reads */
     if (ring) lv_arc_set_value(ring, v);
     if (g_seek_bar) {
         if (lv_obj_check_type(g_seek_bar, &lv_slider_class)) lv_slider_set_value(g_seek_bar, v, LV_ANIM_OFF);
@@ -444,7 +431,6 @@ int ui_np_seek_press(int x, int y) {
     if (ui_volume_overlay_visible()) return 0;       /* the volume dial owns the rim */
     if (y < 40 && !(th_zune() && zune_near_knob(x, y))) return 0;   /* top drawer zone (Zune: unless the press is on the dot) */
     if (g_track_dur <= 0) return 0;                /* nothing to seek */
-    if (th_braun2() && g_br2_circular && x < 64) return 0;   /* Braun 2.0 circular: the left edge belongs to the back swipe */
     if (!seek_on_band(x, y, g_tol_grab)) return 0;  /* not on the ring (grab band) */
     if (!g_seek_bar && seek_rel_angle(x, y) > g_arc_sweep) return 0;/* in the bottom gap (transport buttons), not the arc */
     g_seek_sx = x;
@@ -465,7 +451,7 @@ int ui_np_seek_move(int x, int y) {
             g_seek_on = 0;
             g_scrubbing = 0;
             seek_show(shown_progress);
-            if (th_braun2()) ui_seek_preview(0, 0, 0);
+            if (th_braun()) ui_seek_preview(0, 0, 0);
         }
         g_seek_cand = 0;
         return 0;
@@ -513,7 +499,7 @@ int ui_np_seek_move(int x, int y) {
             char rr[14];
             snprintf(rr, sizeof rr, "-%s", r);
             set_label_text_changed(t_remain, rr);
-            if (th_braun2()) ui_seek_preview(rel, span, 1);   /* scrubbing: the big time, as the other themes */
+            if (th_braun()) ui_seek_preview(rel, span, 1);   /* scrubbing: the big time, as the other themes */
         }
     }
     return 1;
@@ -523,7 +509,7 @@ int ui_np_seek_release(int x, int y) {
     (void)x;
     (void)y;
     int consumed = 0;
-    if (th_braun2()) ui_seek_preview(0, 0, 0);
+    if (th_braun()) ui_seek_preview(0, 0, 0);
     /* If the track changed while the finger was down, the drag was computed against the old track's
      * window - applying it to the new track would scramble its position and cancel its resume. Compare
      * against a FRESH player-state read (g_np_curpath is only a per-tick UI snapshot and can lag the
@@ -986,7 +972,7 @@ static const lv_font_t *imm_face(int max_height, const char *text, int width) {
         &font_inter_medium_16, &font_inter_medium_14};
     enum { NROLE = sizeof ROLE / sizeof ROLE[0], NINTER = sizeof INTER / sizeof INTER[0] };
     int own = theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc;
-    int inter = th_braun_family() || th_squash();                     /* their small text is Inter */
+    int inter = th_braun() || th_squash();                     /* their small text is Inter */
     if (!own && !inter) max_height -= 2;                              /* Montserrat's lines are tighter than the other faces' */
     const lv_font_t *best = NULL, *least = NULL;
     int best_slot = 0, least_slot = 0;
@@ -1016,7 +1002,7 @@ static const lv_font_t *imm_face(int max_height, const char *text, int width) {
 }
 /* Montserrat's own faces stop at ASCII, and the accented letters behind them at 20 px: 22 px is the largest that matches */
 static int imm_accent_cap(const char *text) {
-    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || th_braun_family() || th_squash()) return 0;
+    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || th_braun() || th_squash()) return 0;
     for (const unsigned char *c = (const unsigned char *)text; c && *c; c++) if (*c >= 0xC3 && *c <= 0xC9) return 26;          /* height as imm_face() takes it */
     return 0;
 }
@@ -1029,7 +1015,7 @@ static int imm_step(int small, int medium, int large) {
 static lv_color_t imm_accent(void) {
     if (th_classic()) return TC(FIXED_MEDIA_WHITE);
     lv_color_t c = ui_media_accent();
-    if (th_zune() || th_braun_family()) return c;
+    if (th_zune() || th_braun()) return c;
     for (int k = 0; k < 12 && ((c.red*77+c.green*150+c.blue*29)>>8) < 150; k++)
         c = theme_color_from_rgb((uint32_t)((c.red+(255-c.red)/6)<<16 | (c.green+(255-c.green)/6)<<8 | (c.blue+(255-c.blue)/6)));
     return c;
@@ -2658,15 +2644,16 @@ static void imm_btn_cb(lv_event_t *e) {
 static int zune_on_rim(int x, int y);
 static lv_point_t g_zmid_press;
 static int g_zmid_rim, g_zmid_moved;
-static void br2_np_hold(void) {   /* Braun 2.0 Music: a hold does what Title hold says (0 Immersive, 1 Favourite) */
+static void br_np_hold(void) {   /* Braun Music: a hold does what Title hold says (0 Immersive, 1 Favourite) */
     track_state_t st;
     ipc_get_state(&st);
     if (!st.have_track) return;
     if (simple_cfg_get_int("disco_title_hold", 0) == 1) ui_np_fav_toggle();
     else disco_open_np_immersive();
 }
-static void br2_np_root_hold(lv_event_t *e) {
-    if (lv_event_get_target(e) == lv_event_get_current_target(e)) br2_np_hold();
+static void br_np_root_hold(lv_event_t *e) {
+    if (ui_np_seek_pending()) return;                    /* a finger on the scale is looking for a place in the song */
+    if (lv_event_get_target(e) == lv_event_get_current_target(e)) br_np_hold();
 }   /* a hold on the screen itself */
 static void np_mid_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -2695,7 +2682,7 @@ static void np_mid_cb(lv_event_t *e) {
             return;
         }
         if (code != LV_EVENT_CLICKED || held) return;
-    } else if (th_braun2()) {                                  /* hold: Title hold (Immersive by default), as the other themes */
+    } else if (th_braun()) {                                  /* hold: Title hold (Immersive by default), as the other themes */
         static int held;
         if (code == LV_EVENT_PRESSED) {
             held = 0;
@@ -2703,7 +2690,7 @@ static void np_mid_cb(lv_event_t *e) {
         }
         if (code == LV_EVENT_LONG_PRESSED) {
             held = 1;
-            br2_np_hold();
+            br_np_hold();
             return;
         }
         if (code != LV_EVENT_CLICKED || held) return;
@@ -2718,10 +2705,10 @@ static void np_mid_cb(lv_event_t *e) {
         screen_show(SCR_NPMENU);
         return;
     }
-    if (th_braun2()) {
+    if (th_braun()) {
         songmenu_open_song(st.path[0] ? st.path : g_np_curpath);
         return;
-    }   /* Braun 2.0: the track popup, as the other themes */
+    }   /* Braun: the track popup, as the other themes */
     if (st.album[0]) library_open_album_focus(st.album, st.artist, g_np_curpath);
     else if (st.artist[0]) library_open_artist(st.artist);
     screen_show(SCR_LIBRARY);
@@ -2824,13 +2811,13 @@ void ui_zune_art_sync(void) {
 }
 static lv_color_t np_col(void) {
     if (th_zune()) return (g_zart && np_acc_set) ? np_acc : TC(ACCENT_PRIMARY);
-    if (th_braun_family() || th_classic()) return TC(ACCENT_PRIMARY);
+    if (th_braun() || th_classic()) return TC(ACCENT_PRIMARY);
     return ((g_np_poster || g_np_ring) && np_acc_set && !ui_accent_is_static()) ? np_acc : accent;
 }
 lv_color_t ui_media_accent(void) {
     if (th_zune()) return (g_zart && np_acc_set) ? np_acc : TC(ACCENT_PRIMARY);
     if (th_simple() || th_classic()) return TC(ACCENT_PRIMARY);
-    if (th_braun_family()) return TC(ACCENT_PRIMARY);
+    if (th_braun()) return TC(ACCENT_PRIMARY);
     return (np_acc_set && !ui_accent_is_static()) ? np_acc : accent;
 }   /* theme.h: media surfaces (Braun: orange) */
 static void apply_accent(void)
@@ -2856,14 +2843,14 @@ static void apply_accent(void)
     zi_paint();
 
     if (cover_note) {
-        lv_obj_set_style_text_color(cover_note, TC(FIXED_MEDIA_WHITE), LV_PART_MAIN);
+        lv_obj_set_style_text_color(cover_note, th_braun() ? TC(TEXT_SECONDARY) : TC(FIXED_MEDIA_WHITE), LV_PART_MAIN);
     }
 
     if (btn_pp && g_pp_filled) {
         lv_obj_set_style_bg_color(btn_pp, np_col(), 0);
         lv_obj_set_style_text_color(btn_pp, theme_on_color(np_col()), 0);
     } else if (btn_pp) {
-        lv_obj_set_style_text_color(btn_pp, th_braun_family() ? TC(ON_ACCENT) : th_zune() ? TC(TEXT_PRIMARY) : np_col(), LV_PART_MAIN);   /* Braun: white on the orange button */
+        lv_obj_set_style_text_color(btn_pp, th_braun() ? TC(ON_ACCENT) : th_zune() ? TC(TEXT_PRIMARY) : np_col(), LV_PART_MAIN);   /* Braun: white on the orange button */
     }
 
     if (fav_icon && g_np_fav) {
@@ -2904,7 +2891,7 @@ lv_color_t ui_disco_fit_accent(lv_color_t c) {
 }
 lv_color_t ui_current_accent(void) {
     if (th_simple() || th_null() || th_zune() || th_classic()) return TC(ACCENT_PRIMARY);
-    return th_braun_family() ? TC(ACCENT_PRIMARY) : ui_disco_fit_accent(accent);
+    return th_braun() ? TC(ACCENT_PRIMARY) : ui_disco_fit_accent(accent);
 }   /* Braun: orange everywhere */
 
 /* ---- shared standard header (back chevron + centred title) ------------------------------------- */
@@ -3022,7 +3009,7 @@ lv_obj_t *kit_default_header(lv_obj_t *root, const char *title, lv_event_cb_t ba
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_style_text_font(t, ui_font_cjk(18), 0);   /* headers show folder/album/playlist names: chain (issue #3) */
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
-    if (th_braun_family()) {                                           /* Braun: dark title, grey arrow, on the grille */
+    if (th_braun()) {                                           /* Braun: dark title, grey arrow, on the grille */
         lv_obj_set_style_text_color(ic, TC(TEXT_SECONDARY), 0);
         lv_obj_set_style_bg_color(back, TC(SURFACE), LV_STATE_PRESSED);
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
@@ -3051,7 +3038,7 @@ static void fav_refresh(int on, int have)
     if (have && !th_zune() && !th_classic()) lv_obj_remove_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);   /* Zune: Favourite lives in the hub */
     else     lv_obj_add_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(fav_icon, HEART_FILLED);                     /* theme: solid, colour carries the state */
-    lv_obj_set_style_text_color(fav_icon, on ? np_col() : th_braun_family() ? TC(TEXT_SECONDARY) : (g_np_poster || g_np_ring) ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), LV_PART_MAIN);
+    lv_obj_set_style_text_color(fav_icon, on ? np_col() : th_braun() ? TC(TEXT_SECONDARY) : (g_np_poster || g_np_ring) ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), LV_PART_MAIN);
 }
 
 static void fav_click_cb(lv_event_t *e)
@@ -3103,7 +3090,7 @@ static void mode_refresh(int wm)
                      : (wm == 2 || wm == 3) ? LV_SYMBOL_LOOP
                      : MODE_ARROW;                       /* 0 and 4 use the arrow */
     lv_label_set_text(mode_icon, icon);
-    lv_obj_set_style_text_color(mode_icon, wm ? (th_braun_family() ? TC(ACCENT_PRIMARY) : accent) : th_braun_family() ? TC(TEXT_SECONDARY) : TC(TEXT_MUTED), LV_PART_MAIN);
+    lv_obj_set_style_text_color(mode_icon, wm ? (th_braun() ? TC(ACCENT_PRIMARY) : accent) : th_braun() ? TC(TEXT_SECONDARY) : TC(TEXT_MUTED), LV_PART_MAIN);
     if (wm == 2 || wm == 4) lv_obj_remove_flag(mode_one, LV_OBJ_FLAG_HIDDEN);
     else                   lv_obj_add_flag(mode_one, LV_OBJ_FLAG_HIDDEN);
 }
@@ -3200,13 +3187,13 @@ static void queue_long_cb(lv_event_t *e) {
     else queue_open();
 }
 static void np_queue_place(void) {
-    if (th_braun2()) return;
+    if (th_braun()) return;
     if (btn_queue && btn_mode) lv_obj_align_to(btn_queue, btn_mode, th_zune() ? LV_ALIGN_OUT_RIGHT_MID : LV_ALIGN_OUT_BOTTOM_MID, 0, 0);
 }
 void ui_queue_changed(void) {                                  /* the badge: the queue's size, hidden when empty */
     if (!queue_badge) return;
     int n = queue_count();
-    if (n <= 0 || th_braun2()) {
+    if (n <= 0 || th_braun()) {
         lv_obj_add_flag(queue_badge, LV_OBJ_FLAG_HIDDEN);
         return;
     }
@@ -3224,7 +3211,7 @@ void ui_np_tags_changed(void) {
 }   /* immersive re-reads the new lyrics */
 void ui_np_rescroll(void) {
     ui_queue_changed();                                       /* Now Playing shown: the queue's count */
-    if (th_zune() || th_braun2()) return;                  /* bounded two-line metadata (Braun 2.0: wrapped, see br2_np_relayout) */
+    if (th_zune() || th_braun()) return;                  /* bounded two-line metadata (Braun: wrapped, see br_np_relayout) */
     if (!title || g_np_poster) return;                     /* the Poster wraps its title instead */
     lv_label_set_long_mode(title, LV_LABEL_LONG_SCROLL_CIRCULAR);
     if (g_np_ring && artist) lv_label_set_long_mode(artist, LV_LABEL_LONG_SCROLL_CIRCULAR);
@@ -3251,7 +3238,7 @@ void ui_set_np_style(int style)
         ui_vinyl_spin(0);                                  /* stop the spin */
         if (cover_img) lv_image_set_rotation(cover_img, 0); /* Cover must sit upright */
     }
-    if (th_braun_family()) {
+    if (th_braun()) {
         g_np_poster = 0;
         g_np_ring = 1;
         g_np_vinyl = 0;
@@ -3352,142 +3339,25 @@ static void np_layout_ring(int on) {
     }
     SHOW(t_sep, 0);
 }
-/* Braun Now Playing: the grille face, the cover on its own panel disc inside an orange progress ring, and
- * the lower segment holding the title, artist, times and controls (Previous / Next as flat discs, play in
- * orange). Everything else keeps its Ring position; colours follow the Braun palette. */
-void kit_fork_np_braun(void) {
-    if (!th_braun_family() || !g_np_scr) return;
-    if (!g_br_seg) {
-        br_face(g_np_scr);
-        if (backdrop) lv_obj_add_flag(backdrop, LV_OBJ_FLAG_HIDDEN);
-        g_br_disc = br_disc(g_np_scr, 180, RING_Y, RING_RR + 8, BR_PANEL);
-        g_br_seg = br_segment(g_np_scr, 214);
-        lv_obj_move_to_index(g_br_disc, 1);
-        lv_obj_move_to_index(g_br_seg, 2);   /* above the grille, below everything else */
-    }
-    if (ring) {
-        lv_obj_set_style_arc_color(ring, TC(SURFACE), LV_PART_MAIN);
-        lv_obj_set_style_arc_width(ring, 5, LV_PART_MAIN);
-        lv_obj_set_style_arc_width(ring, 5, LV_PART_INDICATOR);
-    }
-    if (title) {
-        lv_obj_set_style_text_font(title, br_font(24, 1), 0);
-        lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_width(title, 260);
-        lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 216);
-    }
-    if (artist) {
-        lv_obj_set_style_text_font(artist, br_font(20, 0), 0);
-        lv_obj_set_style_text_color(artist, TC(TEXT_SECONDARY), 0);
-        lv_obj_set_width(artist, 240);
-        lv_obj_align(artist, LV_ALIGN_TOP_MID, 0, 247);
-    }
-    if (np_mid_btn) {
-        lv_obj_set_size(np_mid_btn, 260, 64);
-        lv_obj_align(np_mid_btn, LV_ALIGN_TOP_MID, 0, 212);
-    }
-    lv_obj_t *side[2] = { btn_prev, btn_next };
-    for (int i = 0; i < 2; i++) if (side[i]) {
-        lv_obj_set_style_text_color(side[i], TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_font(side[i], TF(UI_16), 0);
-        lv_obj_set_style_bg_color(side[i], TC(SURFACE), 0);
-        lv_obj_set_style_bg_opa(side[i], LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(side[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_pad_all(side[i], 8, 0);
-        lv_obj_align(side[i], LV_ALIGN_TOP_MID, i ? 54 : -54, 284);
-    }
-    if (btn_pp) {
-        lv_obj_set_style_text_font(btn_pp, TF(UI_24), 0);
-        lv_obj_set_style_text_color(btn_pp, TC(ON_ACCENT), 0);
-        lv_obj_set_style_bg_color(btn_pp, TC(ACCENT_PRIMARY), 0);
-        lv_obj_set_style_bg_opa(btn_pp, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(btn_pp, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_pad_all(btn_pp, 0, 0);
-        lv_obj_set_size(btn_pp, 50, 50);
-        lv_obj_set_style_text_align(btn_pp, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_pad_top(btn_pp, (50 - lv_font_get_line_height(TF(UI_24))) / 2, 0);   /* a round button, glyph centred */
-        lv_obj_align(btn_pp, LV_ALIGN_TOP_MID, 0, 276);
-    }
-    lv_color_t tc = TC(TEXT_SECONDARY);
-    if (t_elapsed) {
-        lv_obj_set_style_text_font(t_elapsed, br_font(12, 0), 0);
-        lv_obj_set_style_text_color(t_elapsed, tc, 0);
-        lv_obj_align(t_elapsed, LV_ALIGN_TOP_MID, -104, 294);
-    }
-    if (t_remain) {
-        lv_obj_set_style_text_font(t_remain,  br_font(12, 0), 0);
-        lv_obj_set_style_text_color(t_remain,  tc, 0);
-        lv_obj_align(t_remain,  LV_ALIGN_TOP_MID,  104, 294);
-    }
-    for (int i = 0; i < 2; i++) if (np_dots[i]) {
-        lv_obj_set_style_bg_color(np_dots[i], i == 0 ? TC(TEXT_PRIMARY) : TC(TEXT_DISABLED), 0);
-        lv_obj_set_style_bg_opa(np_dots[i], LV_OPA_COVER, 0);
-    }   /* dark page dots */
-    if (btn_sleep) {
-        lv_obj_t *sl = lv_obj_get_child(btn_sleep, 0);
-        if (sl) lv_obj_set_style_text_color(sl, TC(TEXT_SECONDARY), 0);
-    }
-    if (fav_icon && !g_np_fav) lv_obj_set_style_text_color(fav_icon, TC(TEXT_SECONDARY), 0);
-    if (mode_icon && g_np_mode == 0) lv_obj_set_style_text_color(mode_icon, TC(TEXT_SECONDARY), 0);
-    if (btn_queue) {
-        for (uint32_t k = 0; k < lv_obj_get_child_count(btn_queue); k++) {
-            lv_obj_t *c = lv_obj_get_child(btn_queue, k);
-            if (lv_obj_check_type(c, &lv_label_class) && lv_obj_get_child_count(c) == 0 && k == 0) lv_obj_set_style_text_color(c, TC(TEXT_SECONDARY), 0);
-        }
-    }
-}
-/* Type-first Music C uses the same transport, track popup and seek controller. */
-#define BR2_SCALE_Y 222   /* the tuning scale; the elapsed time sits under it */
-#define BR2_INFO_W (g_br2_circular ? 216 : 248)   /* the info lines' width: inside the circle, or inside the circular scale */
-#define BR2_ART_TOP (g_br2_circular ? 46 : 24)    /* the squircle artwork fills the room above the text, within these */
-#define BR2_ART_MIN (g_br2_circular ? 60 : 72)
-#define BR2_ART_MAX (g_br2_circular ? 96 : 128)
-#define BR2_INFO_TOP (BR2_ART_TOP + BR2_ART_MIN + 8)   /* the highest the info block may climb: the artwork keeps its minimum */
-static lv_obj_t *g_br2_led;
-static void br2_art_place(int top_of_text) {   /* the artwork takes what the text leaves, up to its maximum */
-    if (!cover) return;
-    int sz = top_of_text - 8 - BR2_ART_TOP;
-    if (sz > BR2_ART_MAX) sz = BR2_ART_MAX;
-    if (sz < BR2_ART_MIN) sz = BR2_ART_MIN;
-    lv_obj_set_size(cover, sz, sz);
-    lv_obj_set_style_radius(cover, sz * 22 / 100, 0);
-    lv_obj_align(cover, LV_ALIGN_TOP_MID, 0, top_of_text - 8 - sz);
-    if (cover_img) {
-        lv_obj_set_size(cover_img, COVER_D, COVER_D);
-        lv_obj_center(cover_img);
-        lv_image_set_scale(cover_img, (uint32_t)(256 * sz / COVER_D) + 1);
-    }
-    if (g_br2_led) {
-        lv_obj_align_to(g_br2_led, cover, LV_ALIGN_TOP_RIGHT, -7, 7);
-        lv_obj_move_foreground(g_br2_led);
-    }
-}
-/* One info line: up to two wrapped lines in font f, ending in ... beyond that; returns its height (0 if empty). */
-static char g_br2_src[3][256];   /* the text last laid out (labels in "..." mode rewrite theirs) */
-/* One info line: wrapped to two lines; returns its height and sets *scroll when even two lines are not enough. */
-static int br2_text_h(const char *t, const lv_font_t *f, int *scroll) {
-    *scroll = 0;
-    if (!t || !t[0]) return 0;
-    lv_point_t sz;
-    lv_text_get_size(&sz, t, f, 0, 0, BR2_INFO_W, LV_TEXT_FLAG_NONE);
-    int lh = lv_font_get_line_height(f), lines = (sz.y + lh - 1) / lh;
-    if (lines > 2) {
-        *scroll = 1;
-        return lh;
-    }   /* too long: one line that scrolls */
-    return (lines < 1 ? 1 : lines) * lh;
-}
-/* Braun 2.0 Music info: title, artist, album stacked upward from the scale. Lines wrap to two; text that still does
- * not fit scrolls on one line five times after a song change, then rests. The block climbs as it needs, and the fonts
- * step down only if it would pass BR2_INFO_TOP. Runs only when the text (or the scale) changes. */
-/* Layout "Art left": the artwork at the 40 px safe edge, the text left-aligned beside it, both resting on the straight
- * scale and kept below y 76, where the upper-left corner would leave the circle. Lines wrap (title three, artist and
+/* Braun Now Playing. The body with the grille above, the white panel below; on the panel a tuning scale with an orange
+ * needle (drag it to seek) and the keys, play in orange. Two layouts:
+ *   Record - the cover round, in a white ring on the grille, with favourite and play mode either side; title and artist
+ *            centred under the scale;
+ *   Radio  - the cover square, title, artist and album beside it; no grille behind the text.
+ * Everything else (cover, labels, buttons, their handlers) is the shared screen's. */
+#define BR_REC_Y 97                       /* Record: the cover's centre, the seam, the scale */
+#define BR_REC_SEAM 184
+#define BR_REC_SCALE 201
+#define BR_RADIO_SEAM 206                 /* Radio */
+#define BR_RADIO_SCALE 223
+#define BR_RADIO_ART 118
+static char g_br_src[3][256];   /* the text last laid out (labels in "..." mode rewrite theirs) */
+/* Layout "Radio": the artwork at the 40 px safe edge, the text left-aligned beside it, both standing on the white panel
+ * and kept below y 70, where the upper-left corner would leave the circle. Lines wrap (title three, artist and
  * album two); longer text scrolls on one line; fonts step down before anything is dropped to one line. */
-static void br2_left_layout(const char *src[3], lv_obj_t *o[3]) {
-    const int AX = 40, TOP = 76, BOT = BR2_SCALE_Y - 16, gap = 4, maxl[3] = { 3, 2, 2 };
-    int A = 110;
-    if (A > BOT - TOP) A = BOT - TOP;
-    int tx = AX + A + 12, tw = 320 - tx;
+static void br_left_layout(const char *src[3], lv_obj_t *o[3]) {
+    const int TOP = 70, BOT = BR_RADIO_SEAM - 10, gap = 4, maxl[3] = { 3, 2, 2 };
+    int tx = 40 + BR_RADIO_ART + 14, tw = 324 - tx;
     const lv_font_t *F[3][3] = { { br_font(24, 1), br_font(22, 1), br_font(18, 1) },
                                  { br_font(20, 0), br_font(16, 0), br_font(16, 0) },
                                  { br_font(16, 0), br_font(14, 0), br_font(14, 0) } };
@@ -3552,29 +3422,35 @@ static void br2_left_layout(const char *src[3], lv_obj_t *o[3]) {
         }
         else lv_label_set_long_mode(o[k], LV_LABEL_LONG_DOT);
     }
-    if (cover) {
-        lv_obj_set_size(cover, A, A);
-        lv_obj_set_style_radius(cover, A * 22 / 100, 0);
-        lv_obj_set_align(cover, LV_ALIGN_TOP_LEFT);
-        lv_obj_set_pos(cover, AX, BOT - A);
-        if (cover_img) {
-            lv_obj_set_size(cover_img, COVER_D, COVER_D);
-            lv_obj_center(cover_img);
-            lv_image_set_scale(cover_img, (uint32_t)(256 * A / COVER_D) + 1);
-        }
-        if (g_br2_led) {
-            lv_obj_align_to(g_br2_led, cover, LV_ALIGN_TOP_RIGHT, -7, 7);
-            lv_obj_move_foreground(g_br2_led);
-        }
-    }
     if (np_mid_btn) {
         int h = hh[0] + hh[1] + gap;
         lv_obj_set_size(np_mid_btn, tw, h > 44 ? h : 44);
         lv_obj_align_to(np_mid_btn, title, LV_ALIGN_TOP_LEFT, 0, 0);
     }
 }
-static void br2_np_relayout_src(const char *t, const char *a, const char *al) {
-    if (!th_braun2() || !title || !artist || !album) return;
+/* one centred line: stepped down once before it scrolls (five times after a song change, then it rests) */
+static void br_line(lv_obj_t *o, const char *t, const lv_font_t *f, const lv_font_t *smaller, int w, int y) {
+    lv_point_t sz;
+    lv_text_get_size(&sz, t, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    int h = lv_font_get_line_height(f);
+    if (sz.x > w) {
+        lv_text_get_size(&sz, t, smaller, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        f = smaller;
+        y += (h - lv_font_get_line_height(f)) / 2;
+    }
+    lv_label_set_long_mode(o, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_font(o, f, 0);
+    lv_obj_set_style_text_align(o, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_size(o, w, lv_font_get_line_height(f));
+    lv_obj_align(o, LV_ALIGN_TOP_MID, 0, y);
+    if (sz.x > w) {
+        lv_obj_set_style_anim(o, disco_scroll5(), 0);
+        lv_label_set_long_mode(o, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    }
+}
+/* the text for this track; NULL = what the labels show. Runs only when it changed (or ui_braun_np_apply() forgot it). */
+static void br_np_relayout_src(const char *t, const char *a, const char *al) {
+    if (!th_braun() || !title || !artist || !album) return;
     lv_obj_t *o[3] = { title, artist, album };
     char cur[3][256];
     const char *src[3] = { t, a, al };
@@ -3584,158 +3460,96 @@ static void br2_np_relayout_src(const char *t, const char *a, const char *al) {
         src[k] = cur[k];
     }
     int same = 1;
-    for (int k = 0; k < 3; k++) if (strncmp(g_br2_src[k], src[k], sizeof g_br2_src[k] - 1)) same = 0;
+    for (int k = 0; k < 3; k++) if (strncmp(g_br_src[k], src[k], sizeof g_br_src[k] - 1)) same = 0;
     if (same) return;
-    for (int k = 0; k < 3; k++) snprintf(g_br2_src[k], sizeof g_br2_src[k], "%s", src[k]);
-    if (!g_br2_circular) {
-        br2_left_layout(src, o);
+    for (int k = 0; k < 3; k++) snprintf(g_br_src[k], sizeof g_br_src[k], "%s", src[k]);
+    if (g_br_radio) {
+        br_left_layout(src, o);
         return;
     }
-    const lv_font_t *F[3][3] = { { TF(MUSIC_TITLE), br_font(24, 1), br_font(22, 1) },   /* as large as the room allows */
-                                 { TF(UI_24),       TF(UI_22),      br_font(20, 0) },
-                                 { br_font(20, 0),  br_font(16, 0), br_font(16, 0) } };
-    const int gap[3] = { 0, 4, 4 };
-    int hh[3] = { 0 }, sc[3] = { 0 }, step = 0, total = 0, bottom = g_br2_circular ? BR2_SCALE_Y + 4 : BR2_SCALE_Y - 16;   /* circular: no straight scale above the time */
-    const lv_font_t *use[3];
-    for (; step < 3; step++) {
-        total = 0;
-        for (int k = 0; k < 3; k++) {
-            use[k] = F[k][step];
-            hh[k] = br2_text_h(src[k], use[k], &sc[k]);
-            if (sc[k] && step < 2) {
-                int s2;
-                int h2 = br2_text_h(src[k], F[k][step + 1], &s2);
-                if (!s2) {
-                    use[k] = F[k][step + 1];
-                    hh[k] = h2;
-                    sc[k] = 0;
-                }
-            }   /* one size down before it scrolls */
-            if (hh[k]) total += hh[k] + (total ? gap[k] : 0);
-        }
-        if (bottom - total >= BR2_INFO_TOP) break;
-    }
-    if (step == 3) {   /* still too tall at the smallest step: album, then artist, then title to one line ("...") */
-        step = 2;
-        for (int k = 2; k >= 0 && bottom - total < BR2_INFO_TOP; k--) {
-            int lh = lv_font_get_line_height(use[k]);
-            if (hh[k] > lh) {
-                total -= hh[k] - lh;
-                hh[k] = lh;
-                sc[k] = 1;
-            }   /* one line, scrolling when it is wider */
-        }
-    }
-    int y = bottom - total;
-    if (y < BR2_INFO_TOP) y = BR2_INFO_TOP;
-    for (int k = 0; k < 3; k++) {
-        lv_label_set_long_mode(o[k], LV_LABEL_LONG_WRAP);   /* the full text back before restyling */
-        lv_obj_set_style_text_font(o[k], use[k], 0);
-        if (!hh[k]) {
-            lv_obj_set_height(o[k], 0);
-            continue;
-        }
-        lv_obj_set_style_text_align(o[k], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_size(o[k], BR2_INFO_W, hh[k]);
-        lv_obj_align(o[k], LV_ALIGN_TOP_MID, 0, y);
-        y += hh[k] + (k < 2 ? gap[k + 1] : 0);
-        if (sc[k]) {
-            lv_obj_set_style_anim(o[k], disco_scroll5(), 0);
-            lv_label_set_long_mode(o[k], LV_LABEL_LONG_SCROLL_CIRCULAR);
-        }
-        else lv_label_set_long_mode(o[k], LV_LABEL_LONG_DOT);
-    }
+    br_line(title, src[0], br_font(24, 1), br_font(20, 1), 256, 223);
+    br_line(artist, src[1], br_font(18, 0), br_font(16, 0), 236, 250);
     if (np_mid_btn) {
-        lv_obj_set_size(np_mid_btn, BR2_INFO_W, (hh[0] + hh[1] + 4) > 44 ? hh[0] + hh[1] + 4 : 44);
-        lv_obj_align_to(np_mid_btn, title, LV_ALIGN_TOP_MID, 0, 0);
+        lv_obj_set_size(np_mid_btn, 230, 50);
+        lv_obj_align(np_mid_btn, LV_ALIGN_TOP_MID, 0, 226);
     }
-    br2_art_place(bottom - total < BR2_INFO_TOP ? BR2_INFO_TOP : bottom - total);
 }
-static void br2_np_relayout(void) {
-    br2_np_relayout_src(NULL, NULL, NULL);
-}
-/* Braun 2.0 Music, Controls = Gestures: the lower panel is a touch zone instead of the buttons - double tap play/pause,
+/* Braun Music, Controls = Gestures: the lower panel is a touch zone instead of the buttons - double tap play/pause,
  * swipe right next, left previous - with faint hints and a glyph that flashes for what was done (as Disco's). */
-static lv_obj_t *g_br2_gz, *g_br2_gz_hint[3], *g_br2_gz_fx, *g_br2_gz_dot[2];
-static int g_br2_gz_px, g_br2_gz_py;
-static uint32_t g_br2_gz_t0, g_br2_gz_last;
-static void br2_fx_opa(void *o, int32_t v) {
+static lv_obj_t *g_br_gz, *g_br_gz_hint[3], *g_br_gz_fx, *g_br_gz_dot[2];
+static int g_br_gz_px, g_br_gz_py;
+static uint32_t g_br_gz_t0, g_br_gz_last;
+static void br_fx_opa(void *o, int32_t v) {
     lv_obj_set_style_opa(o, (lv_opa_t)v, 0);
 }
-static void br2_led_opa(void *o, int32_t v) {   /* only redraws while Music is on a lit screen; otherwise the timer just ticks */
-    if (screen_current() != SCR_NOWPLAYING || ui_display_is_off()) return;
-    if (!ui_is_playing()) v = 255;   /* paused: a steady light */
-    lv_opa_t q = (lv_opa_t)(v&~7);
-    if (lv_obj_get_style_opa(o, 0) != q) lv_obj_set_style_opa(o, q, 0);   /* 8-step quantised: ~48 redraws per breath, not one per frame */
-}
-static void br2_gz_flash(const char *glyph) {
-    if (!g_br2_gz_fx) return;
-    lv_label_set_text(g_br2_gz_fx, glyph);
-    lv_obj_remove_flag(g_br2_gz_fx, LV_OBJ_FLAG_HIDDEN);
-    lv_anim_delete(g_br2_gz_fx, br2_fx_opa);
+static void br_gz_flash(const char *glyph) {
+    if (!g_br_gz_fx) return;
+    lv_label_set_text(g_br_gz_fx, glyph);
+    lv_obj_remove_flag(g_br_gz_fx, LV_OBJ_FLAG_HIDDEN);
+    lv_anim_delete(g_br_gz_fx, br_fx_opa);
     lv_anim_t a;
     lv_anim_init(&a);
-    lv_anim_set_var(&a, g_br2_gz_fx);
-    lv_anim_set_exec_cb(&a, br2_fx_opa);
+    lv_anim_set_var(&a, g_br_gz_fx);
+    lv_anim_set_exec_cb(&a, br_fx_opa);
     lv_anim_set_values(&a, 255, 0);
     lv_anim_set_delay(&a, 250);
     lv_anim_set_duration(&a, 450);
     lv_anim_start(&a);
 }
-static void br2_gz_cb(lv_event_t *e) {
+static void br_gz_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     lv_indev_t *in = lv_indev_active();
     lv_point_t p = {0, 0};
     if (in) lv_indev_get_point(in, &p);
     if (c == LV_EVENT_PRESSED) {
-        g_br2_gz_px = p.x;
-        g_br2_gz_py = p.y;
-        g_br2_gz_t0 = lv_tick_get();
+        g_br_gz_px = p.x;
+        g_br_gz_py = p.y;
+        g_br_gz_t0 = lv_tick_get();
         return;
     }
     if (c != LV_EVENT_RELEASED) return;
-    int dx = p.x-g_br2_gz_px, dy = p.y-g_br2_gz_py, adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+    int dx = p.x-g_br_gz_px, dy = p.y-g_br_gz_py, adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
     uint32_t now = lv_tick_get();
-    if (adx >= 40 && adx > 2*ady && now-g_br2_gz_t0 < 700) {
-        g_br2_gz_last = 0;   /* a swipe: right = next, left = previous */
+    if (adx >= 40 && adx > 2*ady && now-g_br_gz_t0 < 700) {
+        g_br_gz_last = 0;   /* a swipe: right = next, left = previous */
         if (dx > 0) {
             ui_transport_command("0201000C0001");
-            br2_gz_flash(LV_SYMBOL_NEXT);
+            br_gz_flash(LV_SYMBOL_NEXT);
         } else {
             ui_transport_command("0201000C0002");
-            br2_gz_flash(LV_SYMBOL_PREV);
+            br_gz_flash(LV_SYMBOL_PREV);
         }
         return;
     }
-    if (adx > 18 || ady > 18 || now-g_br2_gz_t0 > 400) return;   /* not a tap */
-    if (g_br2_gz_last && now-g_br2_gz_last < 400) {
-        g_br2_gz_last = 0;
-        br2_gz_flash(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    if (adx > 18 || ady > 18 || now-g_br_gz_t0 > 400) return;   /* not a tap */
+    if (g_br_gz_last && now-g_br_gz_last < 400) {
+        g_br_gz_last = 0;
+        br_gz_flash(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
         ui_transport_command("0201000C0000");
     }
-    else g_br2_gz_last = now;
+    else g_br_gz_last = now;
 }
 /* main.c asks at the press: is this the gesture zone's? (its swipes are skips, not back / hub) */
 int ui_np_gz_owns(int x, int y) {
-    if (!g_br2_gz || !th_braun2() || screen_current() != SCR_NOWPLAYING || lv_obj_has_flag(g_br2_gz, LV_OBJ_FLAG_HIDDEN)) return 0;
+    if (!g_br_gz || !th_braun() || screen_current() != SCR_NOWPLAYING || lv_obj_has_flag(g_br_gz, LV_OBJ_FLAG_HIDDEN)) return 0;
     lv_area_t a;
-    lv_obj_get_coords(g_br2_gz, &a);
+    lv_obj_get_coords(g_br_gz, &a);
     return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
 }
-static void br2_np_gestures(int on) {
-    if (on && !g_br2_gz) {
-        g_br2_gz = lv_obj_create(g_np_scr);
-        lv_obj_remove_style_all(g_br2_gz);
-        lv_obj_set_pos(g_br2_gz, 64, 278);
-        lv_obj_set_size(g_br2_gz, 232, 76);
-        lv_obj_add_flag(g_br2_gz, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(g_br2_gz, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
-        lv_obj_add_event_cb(g_br2_gz, br2_gz_cb, LV_EVENT_ALL, NULL);
-        kit_keep(g_br2_gz);
+static void br_np_gestures(int on) {
+    if (on && !g_br_gz) {
+        g_br_gz = lv_obj_create(g_np_scr);
+        lv_obj_remove_style_all(g_br_gz);
+        lv_obj_set_pos(g_br_gz, 64, 278);
+        lv_obj_set_size(g_br_gz, 232, 76);
+        lv_obj_add_flag(g_br_gz, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(g_br_gz, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
+        lv_obj_add_event_cb(g_br_gz, br_gz_cb, LV_EVENT_ALL, NULL);
+        kit_keep(g_br_gz);
         static const char *const H[3] = {LV_SYMBOL_LEFT "  " LV_SYMBOL_PREV, LV_SYMBOL_PAUSE, LV_SYMBOL_NEXT "  " LV_SYMBOL_RIGHT};
         static const int HX[3] = {104, 180, 256}, HY[3] = {306, 302, 306};
         for (int k = 0; k < 3; k++) {
-            lv_obj_t *l = g_br2_gz_hint[k] = lv_label_create(g_np_scr);
+            lv_obj_t *l = g_br_gz_hint[k] = lv_label_create(g_np_scr);
             lv_label_set_text(l, H[k]);
             lv_obj_set_style_text_font(l, theme_font_original(16), 0);
             lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
@@ -3755,20 +3569,20 @@ static void br2_np_gestures(int on) {
             lv_obj_set_style_bg_opa(d, 150, 0);
             lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
             kit_keep(d);
-            g_br2_gz_dot[k] = d;
+            g_br_gz_dot[k] = d;
         }
-        g_br2_gz_fx = lv_label_create(g_np_scr);
-        lv_obj_set_style_text_font(g_br2_gz_fx, theme_font_original(28), 0);
-        lv_obj_set_style_text_color(g_br2_gz_fx, TC(ACCENT_PRIMARY), 0);
-        lv_obj_set_width(g_br2_gz_fx, 80);
-        lv_obj_set_style_text_align(g_br2_gz_fx, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(g_br2_gz_fx, 140, 330);
-        lv_obj_clear_flag(g_br2_gz_fx, LV_OBJ_FLAG_CLICKABLE);
-        kit_keep(g_br2_gz_fx);
-        lv_obj_add_flag(g_br2_gz_fx, LV_OBJ_FLAG_HIDDEN);
+        g_br_gz_fx = lv_label_create(g_np_scr);
+        lv_obj_set_style_text_font(g_br_gz_fx, theme_font_original(28), 0);
+        lv_obj_set_style_text_color(g_br_gz_fx, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_width(g_br_gz_fx, 80);
+        lv_obj_set_style_text_align(g_br_gz_fx, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(g_br_gz_fx, 140, 330);
+        lv_obj_clear_flag(g_br_gz_fx, LV_OBJ_FLAG_CLICKABLE);
+        kit_keep(g_br_gz_fx);
+        lv_obj_add_flag(g_br_gz_fx, LV_OBJ_FLAG_HIDDEN);
     }
-    if (g_br2_gz) {
-        lv_obj_t *o[6] = {g_br2_gz, g_br2_gz_hint[0], g_br2_gz_hint[1], g_br2_gz_hint[2], g_br2_gz_dot[0], g_br2_gz_dot[1]};
+    if (g_br_gz) {
+        lv_obj_t *o[6] = {g_br_gz, g_br_gz_hint[0], g_br_gz_hint[1], g_br_gz_hint[2], g_br_gz_dot[0], g_br_gz_dot[1]};
         for (int i = 0; i < 6; i++) {
             if (on) lv_obj_remove_flag(o[i], LV_OBJ_FLAG_HIDDEN);
             else lv_obj_add_flag(o[i], LV_OBJ_FLAG_HIDDEN);
@@ -3780,209 +3594,157 @@ static void br2_np_gestures(int on) {
         else lv_obj_remove_flag(t[i], LV_OBJ_FLAG_HIDDEN);
     }
 }
-void ui_braun2_np_apply(void) {
-    if (!th_braun2() || !g_np_scr) return;
-    memset(g_br2_src, 0, sizeof g_br2_src);
-    kit_fork_np_braun2();
-}   /* Settings changed a Music option */
-void kit_fork_np_braun2(void) {
-    if (!th_braun2() || !g_np_scr) return;
+void ui_braun_np_apply(void) {   /* Settings changed a Music option */
+    if (!th_braun() || !g_np_scr) return;
+    memset(g_br_src, 0, sizeof g_br_src);
     kit_fork_np_braun();
-    static lv_obj_t *scale, *lin[41], *circ[41];
-    g_br2_circular = simple_cfg_get_int("braun2_layout", simple_cfg_get_int("braun2_progress", 0)) == 1;   /* 0 art left + straight scale, 1 art on top + circular (test builds stored the old key) */
-    int gestures = simple_cfg_get_int("braun2_controls", 0) == 1;
-    if (!scale) {
-        scale = lv_slider_create(g_np_scr);
-        lv_obj_remove_style_all(scale);
-        lv_obj_set_pos(scale, 40, BR2_SCALE_Y-3);
-        lv_obj_set_size(scale, 280, 6);   /* 40 px from either edge */
-        lv_obj_set_style_bg_opa(scale, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(scale, LV_OPA_TRANSP, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(scale, TC(ACCENT_PRIMARY), LV_PART_KNOB);
-        lv_obj_set_style_bg_opa(scale, LV_OPA_COVER, LV_PART_KNOB);
-        lv_obj_set_style_pad_left(scale, 0, LV_PART_KNOB);
-        lv_obj_set_style_pad_right(scale, 0, LV_PART_KNOB);
-        lv_obj_set_style_pad_top(scale, 14, LV_PART_KNOB);
-        lv_obj_set_style_pad_bottom(scale, 14, LV_PART_KNOB);
-        lv_obj_set_style_pad_left(scale, 1, LV_PART_KNOB);
-        lv_obj_set_style_pad_right(scale, 1, LV_PART_KNOB);
-        lv_obj_set_style_radius(scale, 3, LV_PART_KNOB);
-        lv_obj_set_ext_click_area(scale, 24);
-        static lv_point_precise_t pts[41][2];
-        for (int i = 0; i <= 40; i++) {
-            int h = i%5 ? 11 : 20;
-            pts[i][0] = (lv_point_precise_t){40+i*7, BR2_SCALE_Y-h/2};
-            pts[i][1] = (lv_point_precise_t){40+i*7, BR2_SCALE_Y+h/2};
-            lv_obj_t *l = lv_line_create(g_np_scr);
-            lin[i] = l;
-            lv_line_set_points(l, pts[i], 2);
-            lv_obj_set_style_line_color(l, TC(TEXT_SECONDARY), 0);
-            lv_obj_set_style_line_width(l, i%5 ? 2 : 3, 0);
-            kit_keep(l);
+    if (g_np_idle == 1) np_idle_apply(1, 1);
+}
+/* a label that is a key itself: its glyph (or "-15") centred by padding, on what is drawn rather than on the text line */
+static void br_key_glyph(lv_obj_t *b, const lv_font_t *f) {
+    lv_obj_set_style_text_font(b, f, 0);
+    if (!lv_obj_check_type(b, &lv_label_class)) return;
+    const unsigned char *u = (const unsigned char *)lv_label_get_text(b);
+    uint32_t ch = u[0] < 0xE0 ? (u[0] && u[1] ? u[1] : u[0]) : (u[0] & 15u) << 12 | (u[1] & 63u) << 6 | (u[2] & 63u);   /* symbols: 3 bytes */
+    lv_font_glyph_dsc_t g;
+    int mid = lv_font_get_line_height(f) / 2;
+    if (lv_font_get_glyph_dsc(f, &g, ch, 0)) mid = lv_font_get_line_height(f) - f->base_line - g.ofs_y - g.box_h / 2;
+    lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_pad_top(b, lv_obj_get_style_height(b, 0) / 2 - mid, 0);
+}
+void kit_fork_np_braun(void) {
+    if (!th_braun() || !g_np_scr) return;
+    static lv_obj_t *band;                        /* Radio: the loudspeaker grille across the top */
+    static lv_obj_t *track[2], *scale[2];         /* per layout: the scale, and the bar the seek recognizer measures */
+    g_br_radio = simple_cfg_get_int("braun_layout", 0) == 1;
+    int R = g_br_radio, seam = R ? BR_RADIO_SEAM : BR_REC_SEAM, sy = R ? BR_RADIO_SCALE : BR_REC_SCALE;
+    if (!g_br_seg) {
+        g_br_disc = br_disc(g_np_scr, 180, BR_REC_Y, 82, BR_PANEL);
+        lv_obj_set_style_border_width(g_br_disc, 1, 0);
+        lv_obj_set_style_border_color(g_br_disc, TC(BORDER), 0);
+        g_br_seg = br_segment(g_np_scr, seam);
+        band = lv_obj_create(g_np_scr);
+        lv_obj_remove_style_all(band);
+        lv_obj_set_size(band, 360, 65);
+        lv_obj_remove_flag(band, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        br_grille(band);
+        lv_obj_set_style_border_side(band, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(band, 1, 0);
+        lv_obj_set_style_border_color(band, TC(BORDER), 0);
+        kit_keep(band);
+        lv_obj_move_to_index(band, 0);
+        lv_obj_move_to_index(g_br_disc, 0);
+        lv_obj_move_to_index(g_br_seg, 1);        /* the body, below everything else */
+        for (int k = 0; k < 2; k++) {
+            int y = k ? BR_RADIO_SCALE : BR_REC_SCALE;
+            scale[k] = br_scale_line(g_np_scr, 40, 320, y, 41, 5);
+            lv_obj_t *b = track[k] = lv_bar_create(g_np_scr);   /* unpainted: the scale is what shows */
+            lv_obj_remove_style_all(b);
+            lv_obj_set_pos(b, 40, y - 3);
+            lv_obj_set_size(b, 281, 6);
+            lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+            kit_keep(b);
         }
-        static lv_point_precise_t cp[41][2];   /* the circular scale: the same 41 ticks along the rim, 135 deg -> 45 deg clockwise */
-        for (int i = 0; i <= 40; i++) {
-            float a = (135+i*270/40.0f)*0.0174533f;
-            int r0 = i%5 ? 162 : 154;
-            cp[i][0] = (lv_point_precise_t){180+r0*cosf(a), 180+r0*sinf(a)};
-            cp[i][1] = (lv_point_precise_t){180+172*cosf(a), 180+172*sinf(a)};
-            lv_obj_t *l = lv_line_create(g_np_scr);
-            circ[i] = l;
-            lv_line_set_points(l, cp[i], 2);
-            lv_obj_set_style_line_color(l, TC(TEXT_SECONDARY), 0);
-            lv_obj_set_style_line_width(l, i%5 ? 2 : 3, 0);
-            lv_obj_set_style_line_rounded(l, true, 0);
-            kit_keep(l);
-        }
-        g_br2_cneedle = lv_line_create(g_np_scr);
-        lv_obj_set_style_line_color(g_br2_cneedle, TC(ACCENT_PRIMARY), 0);
-        lv_obj_set_style_line_width(g_br2_cneedle, 6, 0);
-        lv_obj_set_style_line_rounded(g_br2_cneedle, true, 0);
-        kit_keep(g_br2_cneedle);
-        lv_obj_move_to_index(scale, -1);
-        kit_keep(scale);
+        kit_keep(g_br_disc);
+        kit_keep(g_br_seg);
+        lv_obj_add_flag(g_np_scr, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(g_np_scr, br_np_root_hold, LV_EVENT_LONG_PRESSED, NULL);
     }
-    for (int i = 0; i <= 40; i++) {   /* show the chosen scale; the seek recognizer follows it */
-        if (g_br2_circular) {
-            lv_obj_add_flag(lin[i], LV_OBJ_FLAG_HIDDEN);
-            lv_obj_remove_flag(circ[i], LV_OBJ_FLAG_HIDDEN);
-            g_br2_ticks[i] = circ[i];
-        }
-        else {
-            lv_obj_add_flag(circ[i], LV_OBJ_FLAG_HIDDEN);
-            lv_obj_remove_flag(lin[i], LV_OBJ_FLAG_HIDDEN);
-            g_br2_ticks[i] = lin[i];
-        }
+    if (R) lv_obj_set_style_bg_image_src(g_np_scr, NULL, 0);
+    else br_grille(g_np_scr);
+    lv_obj_set_y(g_br_seg, seam);
+    lv_obj_set_height(g_br_seg, 360 - seam);
+    SHOW(g_br_disc, !R);
+    SHOW(band, R);
+    SHOW(scale[R], 1);
+    SHOW(scale[!R], 0);
+    g_br_scale = scale[R];
+    br_scale_set(g_br_scale, ring ? lv_arc_get_value(ring) : 0, 0);
+    ui_np_seek_line(track[R]);
+    g_tol_grab = 20;                               /* clear of the title below and the cover above */
+    g_tol_wander = 60;
+    lv_obj_t *gone[] = {ring, backdrop, np_dots[0], np_dots[1], t_sep, btn_sleep, btn_queue, queue_badge};
+    for (unsigned i = 0; i < sizeof gone/sizeof *gone; i++) if (gone[i]) {
+        lv_obj_add_flag(gone[i], LV_OBJ_FLAG_HIDDEN);   /* the queue is a swipe away (hub), sleep in Quick Settings */
+        kit_keep(gone[i]);
     }
-    g_br2_tick_progress = -1;
-    if (g_br2_circular) {
-        lv_obj_add_flag(scale, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(g_br2_cneedle, LV_OBJ_FLAG_HIDDEN);
-        g_ring_cx = 180;
-        g_ring_cy = 180;
-        g_ring_r = 164;
-        g_tol_grab = 22;
-        g_tol_wander = 40;
-        g_arc_rot = 135;
-        g_arc_sweep = 270;
-        g_arc_rev = 0;
-        if (ring) lv_arc_set_range(ring, 0, 1000);
-        ui_np_seek_line(NULL);
-    } else {
-        lv_obj_remove_flag(scale, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g_br2_cneedle, LV_OBJ_FLAG_HIDDEN);
-        ui_np_seek_line(scale);
-    }
-    br2_np_gestures(gestures);
-    if (cover) {   /* the artwork as a squircle tile above the text (tap: Song Info, as before) */
+    if (cover) {
+        int d = R ? BR_RADIO_ART : COVER_D;
         lv_obj_remove_flag(cover, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_size(cover, d, d);
         lv_obj_set_style_clip_corner(cover, true, 0);
-        br2_emboss(cover, 1);
-        kit_keep(cover);   /* sized by br2_art_place() */
-        static lv_obj_t *led;   /* a tiny orange LED in the tile's upper-right corner: breathing at ~0.5 Hz while playing, steady when paused; no glow */
-        if (!led) {
-            led = lv_obj_create(g_np_scr);
-            lv_obj_remove_style_all(led);
-            lv_obj_set_size(led, 7, 7);
-            lv_obj_set_style_radius(led, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(led, TC(ACCENT_PRIMARY), 0);
-            lv_obj_set_style_bg_opa(led, LV_OPA_COVER, 0);
-            lv_obj_clear_flag(led, LV_OBJ_FLAG_CLICKABLE);
-            kit_keep(led);
-            g_br2_led = led;
-            lv_anim_t a;
-            lv_anim_init(&a);
-            lv_anim_set_var(&a, led);
-            lv_anim_set_exec_cb(&a, br2_led_opa);
-            lv_anim_set_values(&a, 70, 255);
-            lv_anim_set_duration(&a, 1000);
-            lv_anim_set_playback_duration(&a, 1000);
-            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-            lv_anim_start(&a);
+        lv_obj_set_style_radius(cover, R ? 6 : LV_RADIUS_CIRCLE, 0);
+        if (R) lv_obj_align(cover, LV_ALIGN_TOP_LEFT, 40, BR_RADIO_SEAM - 10 - d);
+        else lv_obj_align(cover, LV_ALIGN_TOP_MID, 0, BR_REC_Y - d / 2);
+        if (cover_img) {
+            lv_obj_set_size(cover_img, COVER_D, COVER_D);
+            lv_obj_center(cover_img);
+            lv_image_set_scale(cover_img, R ? (uint32_t)(256 * d / COVER_D) + 1 : 256);
         }
+        if (cover_note) lv_obj_set_style_text_color(cover_note, TC(TEXT_SECONDARY), 0);
+        kit_keep(cover);
     }
-    lv_obj_t *hidden[] = {ring, g_br_disc, backdrop, np_dots[0], np_dots[1]};
-    for (unsigned i = 0; i < sizeof hidden/sizeof *hidden; i++) if (hidden[i]) lv_obj_add_flag(hidden[i], LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_y(g_br_seg, 276);
-    lv_obj_set_height(g_br_seg, 84);
-    br2_emboss(g_br_seg, 0);
-    lv_obj_t *info[3] = {title, artist, album};   /* wrapped, centred; br2_np_relayout() places them */
+    lv_obj_t *info[3] = {title, artist, album};    /* br_np_relayout_src() places them */
     for (int k = 0; k < 3; k++) if (info[k]) {
-        lv_obj_remove_flag(info[k], LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_long_mode(info[k], LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_align(info[k], LV_TEXT_ALIGN_CENTER, 0);
+        SHOW(info[k], R || k < 2);
+        lv_obj_set_style_text_color(info[k], k ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY), 0);
         kit_keep(info[k]);
     }
-    if (artist) lv_obj_set_style_text_color(artist, TC(TEXT_SECONDARY), 0);
-    if (album) lv_obj_set_style_text_color(album, TC(TEXT_SECONDARY), 0);
     if (np_mid_btn) kit_keep(np_mid_btn);
-    if (t_elapsed) {
-        lv_obj_set_width(t_elapsed, 160);
-        lv_obj_set_style_text_align(t_elapsed, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(t_elapsed, br_font(24, 1), 0);
-        lv_obj_set_style_text_color(t_elapsed, TC(TEXT_PRIMARY), 0);
-        lv_obj_align(t_elapsed, LV_ALIGN_TOP_MID, 0, BR2_SCALE_Y+16);
-        kit_keep(t_elapsed);
+    g_br_src[0][0] = 1;                            /* place the text again */
+    br_np_relayout_src(NULL, NULL, NULL);
+    lv_obj_t *tm[2] = {t_elapsed, t_remain};       /* under the ends of the scale */
+    for (int k = 0; k < 2; k++) if (tm[k]) {
+        lv_obj_remove_flag(tm[k], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_width(tm[k], 72);
+        lv_obj_set_style_text_align(tm[k], k ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_font(tm[k], br_font(12, 0), 0);
+        lv_obj_set_style_text_color(tm[k], TC(TEXT_SECONDARY), 0);
+        lv_obj_align(tm[k], k ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_TOP_LEFT, k ? -40 : 40, sy + 13);
+        kit_keep(tm[k]);
     }
-    if (t_remain) {
-        lv_obj_add_flag(t_remain, LV_OBJ_FLAG_HIDDEN);
-        kit_keep(t_remain);
-    }   /* no time remaining */
-    if (t_sep) lv_obj_add_flag(t_sep, LV_OBJ_FLAG_HIDDEN);
-    static int hold_cb;
-    if (!hold_cb) {
-        lv_obj_add_flag(g_np_scr, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(g_np_scr, br2_np_root_hold, LV_EVENT_LONG_PRESSED, NULL);
-        hold_cb = 1;
-    }
-    br2_np_relayout();
+    int ky = R ? 300 : 313;                        /* the keys' centre line */
     lv_obj_t *controls[] = {btn_prev, btn_pp, btn_next};
     for (int i = 0; i < 3; i++) if (controls[i]) {
         lv_obj_t *b = controls[i];
-        int d = i == 1 ? 58 : 46;
+        int d = i == 1 ? 56 : 46;
+        const lv_font_t *gf = theme_font_original(i == 1 ? 24 : 20);
         lv_obj_set_size(b, d, d);
         lv_obj_set_style_pad_all(b, 0, 0);
+        lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+        lv_obj_set_style_border_width(b, 0, 0);
         for (uint32_t k = 0; k < lv_obj_get_child_count(b); k++) {
-            lv_obj_t *c = lv_obj_get_child(b, k);   /* icon-only glyphs, centred in their knobs */
-            if (lv_obj_check_type(c, &lv_label_class)) lv_obj_set_style_text_font(c, theme_font_original(24), 0);
+            lv_obj_t *c = lv_obj_get_child(b, k);
+            if (lv_obj_check_type(c, &lv_label_class)) lv_obj_set_style_text_font(c, gf, 0);
             lv_obj_center(c);
         }
-        if (i == 1 && lv_obj_check_type(b, &lv_label_class)) {   /* play / pause: centre its glyph by padding */
-            const lv_font_t *gf = theme_font_original(24);
-            lv_obj_set_style_text_font(b, gf, 0);
-            lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_set_style_pad_top(b, (d-lv_font_get_line_height(gf))/2, 0);
-        }
-        lv_obj_set_style_text_font(b, i == 1 ? theme_font_original(24) : TF(UI_24), 0);
-        lv_obj_set_style_bg_color(b, i == 1 ? TC(ACCENT_PRIMARY) : TC(CONTROL_KNOB), 0);
-        lv_obj_set_style_text_color(b, i == 1 ? TC(ON_ACCENT) : TC(ON_CONTROL), 0);
+        lv_obj_set_style_text_font(b, gf, 0);
+        br_key_glyph(b, gf);
+        lv_obj_set_style_bg_color(b, i == 1 ? TC(ACCENT_PRIMARY) : TC(SURFACE), 0);
+        lv_obj_set_style_bg_color(b, i == 1 ? TC(PRIMARY_PRESSED) : TC(SURFACE_PRESSED), LV_STATE_PRESSED);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        br2_depth(b, i != 1);
-        lv_obj_align(b, LV_ALIGN_TOP_MID, (i-1)*64, i == 1 ? 284 : 290);
-        br2_keep_tree(b);
+        lv_obj_set_style_text_color(b, i == 1 ? TC(ON_ACCENT) : TC(TEXT_PRIMARY), 0);
+        lv_obj_align(b, LV_ALIGN_TOP_MID, (i - 1) * 64, ky - d / 2);
+        br_keep_tree(b);
     }
-    /* Play mode left and favourite right of the elapsed time, small and flat; their shared handlers are unchanged.
-     * The queue lives in the hub (swipe) and sleep in Quick Settings. */
-    lv_obj_t *beside[2] = {btn_mode, btn_fav};
+    br_np_gestures(simple_cfg_get_int("braun2_controls", 0) == 1);
+    lv_obj_t *beside[2] = {btn_fav, btn_mode};     /* their shared handlers are unchanged */
     for (int k = 0; k < 2; k++) if (beside[k]) {
         lv_obj_t *b = beside[k];
+        lv_obj_set_size(b, 44, 44);
         lv_obj_set_align(b, LV_ALIGN_TOP_LEFT);
-        lv_obj_set_size(b, 36, 36);
-        lv_obj_set_pos(b, k ? 214 : 110, BR2_SCALE_Y+10);
+        if (R) lv_obj_set_pos(b, k ? 280 : 36, ky - 36);
+        else lv_obj_set_pos(b, k ? 283 : 33, BR_REC_Y - 6);
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(b, 0, 0);
         lv_obj_set_style_shadow_width(b, 0, 0);
         lv_obj_set_style_pad_all(b, 0, 0);
-        lv_obj_set_ext_click_area(b, 8);
-        br2_keep_tree(b);
+        lv_obj_set_ext_click_area(b, 4);
+        br_keep_tree(b);
     }
     if (mode_icon) lv_obj_center(mode_icon);
     if (fav_icon) lv_obj_center(fav_icon);
-    lv_obj_t *gone[] = {btn_sleep, btn_queue, queue_badge};
-    for (unsigned i = 0; i < sizeof gone/sizeof *gone; i++) if (gone[i]) {
-        lv_obj_add_flag(gone[i], LV_OBJ_FLAG_HIDDEN);
-        kit_keep(gone[i]);
-    }
 }
 /* Zune Now Playing: the cover as a square bleeding off the left edge, the track as a left-aligned column beside it
  * (SemiBold title, artist, album, times), the progress as a thin ring hugging the whole rim from 12 o'clock with a
@@ -4195,7 +3957,7 @@ static lv_obj_t *idle_pill(lv_obj_t *row, const char *icon, const char *text, in
         lv_obj_set_style_pad_hor(b, 12, 0);
     }
     lv_obj_set_ext_click_area(b, 6);
-    const lv_font_t *f = th_braun_family() ? br_font(16, 0) : th_null() ? TF(UI_14) : TF(UI_16);
+    const lv_font_t *f = th_braun() ? br_font(16, 0) : th_null() ? TF(UI_14) : TF(UI_16);
     if (icon) {
         lv_obj_t *i = lv_label_create(b);
         lv_label_set_text(i, icon);
@@ -4217,6 +3979,7 @@ lv_obj_t *ui_idle_actions(lv_obj_t *parent) {
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(row, 8, 0);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    if (th_braun()) lv_obj_set_height(row, 50);                /* room for the keys' short shadow */
     idle_pill(row, LV_SYMBOL_SHUFFLE, th_null() ? "SHUFFLE ALL" : "Shuffle all", 1, idle_shuffle_cb, "np.idle.shuffle_all");
     idle_pill(row, NULL, th_null() ? "BROWSE" : "Browse", 0, zune_browse_cb, "np.idle.browse");
     lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
@@ -4230,15 +3993,15 @@ void ui_idle_actions_show(lv_obj_t *row, int show) {   /* with no music on the c
         SHOW(lv_obj_get_child(row, 0), g_idle_songs > 0);
     }
 }
-/* Now Playing in Ring, Braun and Braun 2.0: the count under "Nothing playing", the pills in place of the transport */
+/* Now Playing in Ring and Braun: the count under "Nothing playing", the pills in place of the transport */
 static lv_obj_t *g_np_idle_row;
 static void np_idle_apply(int idle, int force) {
     if (th_zune() || th_disco_family() || th_null() || !g_np_scr || !btn_pp) return;
     if (idle == g_np_idle && !force) return;
     g_np_idle = idle;
     if (!g_np_idle_row) g_np_idle_row = ui_idle_actions(g_np_scr);
-    lv_obj_t *gone[] = { btn_prev, btn_pp, btn_next, t_elapsed, t_remain };
-    static unsigned hid;                                     /* only what this hid comes back: a layout may keep one hidden (Braun 2.0's remaining time) */
+    lv_obj_t *gone[] = { btn_prev, btn_pp, btn_next, t_elapsed, t_remain, th_braun() ? btn_mode : NULL };
+    static unsigned hid;                                     /* only what this hid comes back: a layout may keep one hidden (Braun's remaining time) */
     for (unsigned i = 0; i < sizeof gone / sizeof gone[0]; i++) {
         if (!gone[i]) continue;
         if (idle) {
@@ -4253,12 +4016,13 @@ static void np_idle_apply(int idle, int force) {
     if (idle) {
         const char *cnt = ui_idle_count_text();
         set_label_text_changed(artist, cnt);
-        br2_np_relayout_src("Nothing playing", cnt, "");
+        br_np_relayout_src("Nothing playing", cnt, "");
     }
     ui_idle_actions_show(g_np_idle_row, idle);
     if (idle) {
+        if (th_braun()) br_scale_set(g_br_scale, -1, 0);   /* no song, no needle */
         lv_obj_update_layout(g_np_scr);                /* the row's width is known once it is laid out */
-        lv_obj_align_to(g_np_idle_row, btn_pp, LV_ALIGN_CENTER, 0, th_braun2() ? -18 : 0);   /* Braun 2.0: its keys sit on the rim, where the pair would not fit */
+        lv_obj_align_to(g_np_idle_row, btn_pp, LV_ALIGN_CENTER, 0, th_braun() ? -2 : 0);
         lv_obj_move_foreground(g_np_idle_row);
     }
 }
@@ -5318,7 +5082,7 @@ static void apply_art(const art_req_t *job)
         lv_image_set_src(backdrop, backdrop_src);
         lv_obj_remove_flag(backdrop, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_background(backdrop);
-        if (g_np_poster || th_braun_family() || th_zune() || !g_np_backdrop_on) lv_obj_add_flag(backdrop, LV_OBJ_FLAG_HIDDEN);   /* the sharp poster replaces it; Braun: the grille */
+        if (g_np_poster || th_braun() || th_zune() || !g_np_backdrop_on) lv_obj_add_flag(backdrop, LV_OBJ_FLAG_HIDDEN);   /* the sharp poster replaces it; Braun: the grille */
     }
     if (job->pixels) {
         g_sharp_valid = job->pixels->sharp_ok;
@@ -5577,6 +5341,11 @@ static void np_transport_glyphs(int book)
     lv_obj_set_style_text_font(btn_next, th_zune() ? TF(UI_20) : book ? TF(UI_22) : TF(UI_28), LV_PART_MAIN);   /* Zune: its transport row is sized for UI_20 */
     lv_label_set_text(btn_prev, book ? "-15" : LV_SYMBOL_PREV);
     lv_label_set_text(btn_next, book ? "+30" : LV_SYMBOL_NEXT);
+    if (th_braun()) {
+        const lv_font_t *f = book ? br_font(16, 1) : theme_font_original(20);
+        br_key_glyph(btn_prev, f);
+        br_key_glyph(btn_next, f);
+    }
 }
 
 /* ---- audiobook sleep timer (moon on Now Playing) --------------------------------------------- */
@@ -6942,7 +6711,7 @@ void ui_update(const track_state_t *st)
             set_label_text_changed(title, "Nothing playing");
             set_label_text_changed(artist, "");
             set_label_text_changed(album, "");
-            br2_np_relayout_src("Nothing playing", "", "");
+            br_np_relayout_src("Nothing playing", "", "");
             np_idle_apply(1, 0);
         }
         set_label_text_changed(t_elapsed, "0:00");
@@ -7013,11 +6782,11 @@ void ui_update(const track_state_t *st)
                 imm_tech_text(st, ft, sizeof ft);
                 classic_np_format(ft);
             }
-            if (alb[0] && st->playing_num[0] && !th_braun2() && !th_classic())   /* Braun 2.0, Classic: the album alone */
+            if (alb[0] && st->playing_num[0] && !th_braun() && !th_classic())   /* Braun, Classic: the album alone */
                 snprintf(ab, sizeof ab, "%s  \xC2\xB7  %s", alb, st->playing_num);          /* Album · 3/19 */
             else if (alb[0])
                 snprintf(ab, sizeof ab, "%s", alb);                                         /* Album */
-            else if (st->playing_num[0] && !th_braun2() && !th_classic()) {
+            else if (st->playing_num[0] && !th_braun() && !th_classic()) {
                 const char *sl = strchr(st->playing_num, '/');
                 if (sl && sl[1]) snprintf(ab, sizeof ab, "%.*s / %s", (int)(sl - st->playing_num), st->playing_num, sl + 1);  /* 3 / 19 */
                 else            snprintf(ab, sizeof ab, "%s", st->playing_num);
@@ -7031,7 +6800,7 @@ void ui_update(const track_state_t *st)
                 zune_album_fit(za);
             }
         } else set_label_text_changed(album, ab);
-        br2_np_relayout_src(st->title[0] ? st->title : "Untitled", st->artist, ab);   /* Braun 2.0: refit when the track's text changes */
+        br_np_relayout_src(st->title[0] ? st->title : "Untitled", st->artist, ab);   /* Braun: refit when the track's text changes */
     }
     /* honour an optimistic-favourite hold so a1 position frames don't bounce the heart back */
     snprintf(g_np_curpath, sizeof g_np_curpath, "%s", st->path);
@@ -7052,7 +6821,7 @@ void ui_update(const track_state_t *st)
         if (is_book) {
             lv_obj_add_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(btn_mode, LV_OBJ_FLAG_HIDDEN);
-            if (!th_braun2() && !th_classic()) lv_obj_remove_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);   /* moon replaces the heart for books (Braun 2.0: the track menu) */
+            if (!th_braun() && !th_classic()) lv_obj_remove_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);   /* moon replaces the heart for books (Braun: the track menu) */
             int armed = ui_sleep_state(NULL);                   /* accent the moon while a timer is set */
             lv_obj_set_style_text_color(sleep_icon, armed ? accent : TC(TEXT_MUTED), LV_PART_MAIN);
         } else {

@@ -137,12 +137,12 @@ typedef struct setting_s {            /* which page a row is on, and where: LAYO
 /* apply hooks (decode seams live in main.c) */
 
 static const char *accent_disabled_reason(void) {
-    if (th_braun2()) return "Braun 2.0 uses a fixed orange accent for active controls.";
+    if (th_braun()) return "Braun keeps its orange: it marks what is on.";
     return "Null uses fixed colour schemes. Choose a colour scheme in Colours instead of a custom accent.";
 }
 static void apply_open_colorpick(int v) {
     (void)v;
-    if (th_null() || th_braun2()) {
+    if (th_null() || th_braun()) {
         ui_toast(accent_disabled_reason());
         return;
     }
@@ -653,12 +653,12 @@ static void apply_disco_controls(int v) {
     dhome_controls_apply();
     if (th_dunkel()) dhome_title_apply();                               /* Dunkel: Gestures has its own layout */
 }
-static const char *OPT_B2CTRL[] = { "Buttons", "Gestures" };
-static const char *OPT_B2LAYOUT[] = { "Art left", "Art on top" };
-static void apply_braun2_np(int v) {
+static const char *OPT_BRCTRL[] = { "Buttons", "Gestures" };
+static const char *OPT_BRLAYOUT[] = { "Record", "Radio" };
+static void apply_braun_np(int v) {
     (void)v;
-    ui_braun2_np_apply();
-}   /* Braun 2.0 Music: rebuilt live */
+    ui_braun_np_apply();
+}   /* Braun Music: rebuilt live */
 static void apply_disco_title(int v) {
     (void)v;
     dhome_title_apply();
@@ -1277,10 +1277,10 @@ static const setting_t TABLE[] = {
       "The eyes blink and look around while music plays. Off: they stay still and use a little less battery.", NULL },
     { "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "Both pupils show the cover. Off: plain dark pupils.", NULL },
-    { "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_B2CTRL, 2, NULL, apply_braun2_np, 0,
+    { "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_braun_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
-    { "Layout", ST_CYCLER, "braun2_layout", 0, 0, 0, OPT_B2LAYOUT, 2, NULL, apply_braun2_np, 0,
-      "Art left: the artwork beside the text, over a long straight scale. Art on top: the artwork above the text, inside a circular scale along the rim. Drag either scale to scrub.", NULL },
+    { "Layout", ST_CYCLER, "braun_layout", 0, 0, 0, OPT_BRLAYOUT, 2, NULL, apply_braun_np, 0,
+      "Record: the cover is round, with the title below. Radio: the whole cover, with title, artist and album beside it. Drag the scale to seek in both.", NULL },
     { "Controls", ST_CYCLER, "disco_controls", 0, 0, 0, OPT_DCTRL, 3, NULL, apply_disco_controls, 0,
       "Buttons, Auto-fade after 5 s (tap to reveal), or Gestures: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Rim Sheen", ST_TOGGLE, "disco_sheen", 0, 1, 1, NULL, 0, NULL, apply_disco_sheen, 1,
@@ -1912,7 +1912,7 @@ static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
 /* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_BRAUN2, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
+static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
@@ -2746,7 +2746,7 @@ static void settings_disco_list(lv_obj_t *root) {          /* styled like the su
 void settings_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    if (th_braun2()) {
+    if (th_braun()) {
         ui_header(root, "Settings");
         lv_obj_t *list = make_list(root);
         static curvelist_t cl;
@@ -2786,7 +2786,7 @@ void settings_create(lv_obj_t *root) {
         it[g].cap = GROUPS[g];
     }
     orbit_create(&g_set_orb, root, it, N_GROUPS, -60, cat_pick);
-    orbit_cap_width(&g_set_orb, 96, th_braun_family() ? br_font(12, 0) : TH_F_CAPTION);
+    orbit_cap_width(&g_set_orb, 96, TH_F_CAPTION);
     for (int g = 0; g < N_GROUPS; g++) if (g_set_orb.cap[g]) {
         lv_label_set_long_mode(g_set_orb.cap[g], LV_LABEL_LONG_WRAP);
         lv_obj_set_height(g_set_orb.cap[g], LV_SIZE_CONTENT);
@@ -2795,10 +2795,6 @@ void settings_create(lv_obj_t *root) {
     for (int g = 0; g < N_GROUPS; g++)
         lv_obj_set_style_text_color(g_set_orb.icon[g], TC(ACCENT_PRIMARY), 0);
     orbit_hub_create(&g_set_orb, root, hub_cb, LV_SYMBOL_SETTINGS, "Back");
-    if (th_braun_family()) {
-        br_face(root);
-        orbit_braun_icons(&g_set_orb);
-    }   /* Braun: the grille face; knob icons white */
 }
 
 /* Most themes cache the category list. Wheel changes geometry, transforms and snap settings,
@@ -3049,10 +3045,19 @@ void setlist_refresh(void) {
         theme_list_row(row);
         {
             int disabled = display_disabled_reason(s) != NULL;
-            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : th_dunkel() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
+            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : th_dunkel() || th_braun() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
             lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
+            if (th_braun()) {                                          /* Braun: one line between two rules; a long name steps down first */
+                lv_point_t sz;
+                lv_text_get_size(&sz, lv_label_get_text(lbl), br_font(20, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);   /* the kit's row face */
+                if (sz.x > (disabled ? 180 : 222)) {
+                    lv_obj_set_style_text_font(lbl, br_font(16, 1), 0);
+                    kit_keep(lbl);
+                }
+            }
             lv_obj_set_height(lbl, LV_SIZE_CONTENT);
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 18, 0);
+            if (th_braun()) lv_obj_align(vl, LV_ALIGN_LEFT_MID, 228, 0);
             if (disabled) {
                 lv_obj_set_x(vl, th_null() ? 194 : 204);
                 lv_obj_set_width(vl, th_null() ? 86 : 76);

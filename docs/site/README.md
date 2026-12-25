@@ -12,7 +12,7 @@ ball starts on a random one.
    sphere is flat and the exact screen is shown. The flecks of light turn with it and take their tint from the screen. With reduced
    motion or without WebGL or JavaScript it is a still picture.
 2. **What Disco is,** for people who have never heard of it.
-3. **Twelve themes, features, discfw underneath** with the battery measurements.
+3. **Eleven themes, features, discfw underneath** with the battery measurements.
 4. **Install,** with what is lost and the known limits. **Questions,** including Disco 4 owners (`#switch`). **Thanks and docs.**
 5. **Happy listening!**
 
@@ -23,7 +23,7 @@ and `site.js`. Link to a release by its tag: Disco 4 and 5 install differently.
 
 ## Pictures
 
-- `themes/` has Now Playing in all twelve themes, rendered from 5.0.5 with `host-render` and enlarged to 720 pixels.
+- `themes/` has Now Playing in all eleven themes, rendered from 5.0.5 (Braun from the version after 5.1.0) with `host-render` and enlarged to 720 pixels.
 - `tide/` and `blink/` are cut from renders of the real interface (test versions `f5fb452` and `b994aed`), not from the concept drawings.
 - `share.jpg` is the preview picture for links: the ball while it turns, at 1600 × 900.
 - Zune and library captures are from 3.2.2; their settings and revision are in `captures.json`. Graphite is from 3.6.1. `dunkel5-*` and `eq-*` are from 5.0.4, `disco51-*` from 5.1.0;

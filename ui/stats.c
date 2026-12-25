@@ -759,7 +759,7 @@ static lv_obj_t *row(lv_obj_t *list) {
     lv_obj_set_style_radius(r, 14, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(r, LV_OPA_70, LV_STATE_PRESSED);
-    if (th_braun_family() && !th_braun2()) {                                                          /* Braun's thin rule */
+    if (th_braun()) {                                                          /* Braun's thin rule */
         lv_obj_set_style_radius(r, 0, 0);
         lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(r, 1, 0);
@@ -800,7 +800,7 @@ static void rank(lv_obj_t *r, int n) {
 static void row_span(int y1, int y2, int *l, int *r) {
     int up = abs(y1 + 10 - 180), dn = abs(y2 - 10 - 180), far = up > dn ? up : dn;
     int half = far < 176 ? curvelist_circle_half(180, far) - 8 : 0;             /* the glass at the row's outer corner */
-    int straight = th_braun_family() || th_classic(), mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
+    int straight = th_braun() || th_classic(), mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
     if (half < 112) half = 112;                                                  /* on its way out: never narrower */
     if (mode == 1) {
         *l = 180 - ROW_W / 2 + (straight || th_dunkel() ? 0 : 6);               /* room for the position dots */

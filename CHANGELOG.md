@@ -4,6 +4,10 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+- **Braun, new:** Braun and Braun 2.0 are now one theme with the best of both. A wall clock with a printed battery scale, your cover as a record
+  on the loudspeaker grille above a radio dial, round keys that light a small lamp when they are on, plain lists on a white panel, and orange only
+  where it means something. Light and dark, two music layouts (**Record** and **Radio**), buttons or gestures. A Disc set to either old theme shows it
+  after the update and keeps its Quick Settings. [More](docs/themes/braun.md)
 - **Device Info** (**Settings › System › About**) shows the model, the discfw version and the FiiO version underneath, instead of "--".
 - **Disco theme:** its own typeface, rounder and stronger over covers, and accented letters look like the rest of the word. Running times no longer
   shake, the standby clock is sharp, and long names in the navigation circle stay clear of its dots.

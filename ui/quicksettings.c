@@ -14,7 +14,7 @@ LV_FONT_DECLARE(font_weather20)                            /* has the moon (Slee
 #include "screens.h"
 #include "modes.h"
 #include "braun.h"
-#include "braun2.h"
+
 #include "orbit.h"
 #include "ipc.h"
 #include "config.h"
@@ -61,7 +61,7 @@ static const qs_item_t CATALOG[Q_COUNT] = {
     {"g", "Gain", LV_SYMBOL_CHARGE}, {"j", "Shuffle", LV_SYMBOL_SHUFFLE}, {"t", "Sleep", "\xEF\x86\x86"}
 };
 static const char *qs_config_key(void) {
-    return th_braun2() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
@@ -71,7 +71,7 @@ int quicksettings_item_available(int id) {
     return id != Q_GAIN || fw_gain_tag() != NULL;
 }
 int quicksettings_item_limit(void) {
-    return th_tide() ? 6 : (th_null() || th_simple() || th_braun2()) ? 8 : th_disco() ? 7 : 6;
+    return th_tide() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -173,19 +173,19 @@ const char *quicksettings_item_glyph(int id) {
     const qs_item_t *item = quicksettings_item(id);
     return id == Q_PLAYBACK ? playback_glyph() : id == T_MODE ? mode_glyph() : item ? item->icon : LV_SYMBOL_SETTINGS;
 }
-static void br2qs_paint(void);
-static void br2qs_build(void);
-static void br2qs_create(lv_obj_t *);
-static lv_obj_t *g_br2qs_btn[QS_MAX_ITEMS], *g_br2qs_status;
-static int g_br2qs_pct = -1, g_br2qs_chg;
+static void brqs_paint(void);
+static void brqs_build(void);
+static void brqs_create(lv_obj_t *);
+static lv_obj_t *g_brqs_btn[QS_MAX_ITEMS], *g_brqs_status;
+static int g_brqs_pct = -1, g_brqs_chg;
 static void zqs_paint(void);
 static void zqs_track(const char *, const char *, int);
 static void cqs_paint(void);
 static void cqs_items_build(void);
 static void cqs_create(lv_obj_t *root);
 static void paint_radios(void) {
-    if (th_braun2()) {
-        br2qs_paint();
+    if (th_braun()) {
+        brqs_paint();
         return;
     }
     if (th_zune()) {
@@ -371,7 +371,7 @@ static void prog_tick(lv_timer_t *t) {
 }
 /* rescan: while the library scan runs, the Rescan icon turns red and spins (1 turn/s) */
 static void rescan_show(int on) {
-    if (th_disco_family() || th_null() || th_zune() || th_braun2()) {
+    if (th_disco_family() || th_null() || th_zune() || th_braun()) {
         g_scanning = on;
         return;
     }
@@ -384,7 +384,7 @@ static void rescan_show(int on) {
     g_scanning = on;
     lv_obj_t *ic = g_orb.icon[sl];
     lv_anim_delete(ic, anim_obj_rotation_exec);
-    lv_obj_set_style_text_color(ic, on ? TC(ACCENT_PRIMARY) : (th_braun_family() ? TC(ON_CONTROL) : TC(TEXT_PRIMARY)), 0);
+    lv_obj_set_style_text_color(ic, on ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
     if (g_orb.cap[sl]) {
         lv_label_set_text(g_orb.cap[sl], on ? "Scanning" : "Rescan");
         lv_obj_set_style_text_color(g_orb.cap[sl], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
@@ -665,8 +665,8 @@ static lv_obj_t *zqs_test_button(int slot);
 void quicksettings_create(lv_obj_t *root)
 {
     g_root = root;
-    if (th_braun2()) {
-        br2qs_create(root);
+    if (th_braun()) {
+        brqs_create(root);
         return;
     }
     if (th_zune()) {
@@ -712,10 +712,10 @@ void quicksettings_create(lv_obj_t *root)
     lv_arc_set_range(g_bright, 4, 40);
     lv_arc_set_value(g_bright, ui_get_brightness());
     lv_obj_set_style_arc_width(g_bright, QS_ARC_W, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(g_bright, th_braun_family() ? TC(SURFACE) : TC(CONTROL_TRACK_STRONG), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(g_bright, TC(CONTROL_TRACK_STRONG), LV_PART_MAIN);
     lv_obj_set_style_arc_rounded(g_bright, true, LV_PART_MAIN);
     lv_obj_set_style_arc_width(g_bright, QS_ARC_W, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(g_bright, th_braun_family() ? TC(TEXT_PRIMARY) : TC(TEXT_PRIMARY), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(g_bright, TC(TEXT_PRIMARY), LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(g_bright, true, LV_PART_INDICATOR);
     lv_obj_add_event_cb(g_bright, bright_change_cb, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_RELEASED, NULL);
@@ -766,10 +766,10 @@ void quicksettings_create(lv_obj_t *root)
     lv_arc_set_bg_angles(g_prog, 0, 360);
     lv_arc_set_range(g_prog, 0, 1000);
     lv_obj_set_style_arc_width(g_prog, TH_ARC_IND, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(g_prog, th_braun_family() ? TC(SURFACE) : TC(CONTROL_TRACK_STRONG), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(g_prog, TC(CONTROL_TRACK_STRONG), LV_PART_MAIN);
     lv_obj_set_style_arc_width(g_prog, TH_ARC_IND, LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(g_prog, true, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(g_prog, th_braun_family() ? TC(ACCENT_PRIMARY) : ui_media_accent(), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
     g_cover_clip = lv_button_create(root);
     lv_obj_remove_style_all(g_cover_clip);
     lv_obj_set_size(g_cover_clip, ORBIT_HUB, ORBIT_HUB);
@@ -808,15 +808,6 @@ void quicksettings_create(lv_obj_t *root)
 
     if (!g_prog_timer) g_prog_timer = lv_timer_create(prog_tick, 1000, NULL);
     if (th_disco_family()) disco_layout(root);
-    if (th_braun_family()) {
-        br_face(root);
-        if (g_dim) lv_obj_add_flag(g_dim, LV_OBJ_FLAG_HIDDEN);   /* Braun: the grille face, no dimming veil */
-        lv_obj_set_style_text_color(g_batt_icon, TC(TEXT_SECONDARY), 0);
-        for (uint32_t k = 0; k < lv_obj_get_child_count(root); k++) {
-            lv_obj_t *o = lv_obj_get_child(root, k);   /* the sun marker */
-            if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_style_text_font(o, 0) == TF(ICON_28)) lv_obj_set_style_text_color(o, TC(TEXT_SECONDARY), 0);
-        }
-    }
 }
 
 /* the cover (RAM decode, scaled into the hub) and the blurred backdrop; called on track / art changes */
@@ -841,21 +832,21 @@ void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
         lv_obj_remove_flag(g_cover_note, LV_OBJ_FLAG_HIDDEN);
     }
     lv_image_set_src(g_bg, NULL);
-    if (backdrop_src && !th_braun_family()) {
+    if (backdrop_src) {
         lv_image_set_src(g_bg, backdrop_src);
         lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-    }   /* Braun: the grille, no album wash */
+    }
     else lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_bg_color(g_cover_clip, ui_media_accent(), 0);
-    lv_obj_set_style_arc_color(g_prog, th_braun_family() ? TC(ACCENT_PRIMARY) : ui_media_accent(), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
 }
 void quicksettings_set_battery(int pct, int charging)
 {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun2()) {
-        if (pct >= 0) g_br2qs_pct = pct > 100 ? 100 : pct;
-        g_br2qs_chg = charging;
-        br2qs_paint();
+    if (th_braun()) {
+        if (pct >= 0) g_brqs_pct = pct > 100 ? 100 : pct;
+        g_brqs_chg = charging;
+        brqs_paint();
         return;
     }
     if (th_simple()) {
@@ -892,7 +883,7 @@ void quicksettings_set_now_playing(const char *title, const char *artist, int pl
     (void)title;
     (void)artist;
     if (g_pp_glyph) lv_label_set_text(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    if (g_prog) lv_obj_set_style_arc_color(g_prog, th_braun_family() ? TC(ACCENT_PRIMARY) : ui_media_accent(), LV_PART_INDICATOR);
+    if (g_prog) lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
 }
 void quicksettings_set_volume(int vol) {
     (void)vol;
@@ -900,8 +891,8 @@ void quicksettings_set_volume(int vol) {
 void quicksettings_refresh(int playing)
 {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun2()) {
-        br2qs_paint();
+    if (th_braun()) {
+        brqs_paint();
         return;
     }
     if (th_simple()) {
@@ -935,8 +926,8 @@ void quicksettings_refresh(int playing)
  * and the manager rebuilds the panel when that changes. Disco rebuilds only its configurable controls; other themes retain the fixed panel. */
 void quicksettings_build(void) {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun2()) {
-        br2qs_build();
+    if (th_braun()) {
+        brqs_build();
         return;
     }
     if (th_simple()) {
@@ -1013,7 +1004,7 @@ lv_obj_t *quicksettings_test_button(int slot) {
         extern lv_obj_t *cqs_test_button(int);
         return cqs_test_button(slot);
     }
-    if (th_braun2()) return slot >= 0 && slot < g_nitems ? g_br2qs_btn[slot] : NULL;
+    if (th_braun()) return slot >= 0 && slot < g_nitems ? g_brqs_btn[slot] : NULL;
     return slot >= 0 && slot < g_nitems ? (th_disco() ? g_dq_row[slot] : g_orb.btn[slot]) : NULL;
 }
 lv_obj_t *quicksettings_test_disc(void) {
@@ -1262,164 +1253,116 @@ static lv_obj_t *zqs_test_button(int slot) {
     return slot >= 0 && slot < g_nitems ? g_zq_hit[slot] : NULL;
 }
 
-/* Braun 2.0 eight-key panel (two rows of four either side of the centre line). Selection and all actions use the shared QS catalogue/editor. */
-static lv_obj_t *g_br2qs_items, *g_br2qs_lamp[QS_MAX_ITEMS], *g_br2qs_ic[QS_MAX_ITEMS], *g_br2qs_num, *g_br2qs_needle;
-static lv_point_precise_t g_br2qs_needle_pts[2], g_br2qs_bneedle_pts[2];
-static lv_obj_t *g_br2qs_bneedle, *g_br2qs_bglyph, *g_br2qs_clock;
-static int g_br2qs_bneedle_value = -2;
-static int g_br2qs_needle_value = -1;
-static void br2qs_brightness_label(void) {
-    if (!g_br2qs_num || !g_bright) return;
+/* Braun: eight round keys with their names, two rows of four either side of the centre line; a key that is on turns dark
+ * (light in the dark variant) and lights its lamp. The battery is a printed scale on the top rim, brightness the same
+ * scale on the bottom rim with a needle to drag. Selection and actions are the shared QS catalogue's. */
+static lv_obj_t *g_brqs_items, *g_brqs_lamp[QS_MAX_ITEMS], *g_brqs_ic[QS_MAX_ITEMS], *g_brqs_cap[QS_MAX_ITEMS];
+static lv_obj_t *g_brqs_clock, *g_brqs_bscale, *g_brqs_lscale, *g_brqs_num;
+static int g_brqs_on[QS_MAX_ITEMS];
+static void brqs_text(lv_obj_t *l, const char *t) {
+    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
+}
+static void brqs_brightness_label(void) {
+    if (!g_brqs_num || !g_bright) return;
+    int v = lv_arc_get_value(g_bright);
     char b[24];
-    snprintf(b, sizeof b, "%d%%", (lv_arc_get_value(g_bright)-4)*100/36);
-    if (strcmp(lv_label_get_text(g_br2qs_num), b)) lv_label_set_text(g_br2qs_num, b);
-    int value = lv_arc_get_value(g_bright);
-    if (g_br2qs_needle && value != g_br2qs_needle_value) {
-        float a = (135-(value-4)*90.f/36)*0.017453293f;
-        g_br2qs_needle_pts[0] = (lv_point_precise_t){180+151*cosf(a), 180+151*sinf(a)};
-        g_br2qs_needle_pts[1] = (lv_point_precise_t){180+173*cosf(a), 180+173*sinf(a)};
-        lv_line_set_points(g_br2qs_needle, g_br2qs_needle_pts, 2);
-        g_br2qs_needle_value = value;
-    }
+    snprintf(b, sizeof b, "%d%%", (v - 4) * 100 / 36);
+    brqs_text(g_brqs_num, b);
+    br_scale_set(g_brqs_lscale, (v - 4) * 1000 / 36, 0);
 }
-static void br2qs_brightness(lv_event_t *e) {
+static void brqs_brightness(lv_event_t *e) {
     bright_change_cb(e);
-    br2qs_brightness_label();
+    brqs_brightness_label();
 }
-static void br2qs_tap(lv_event_t *e) {
+static void brqs_tap(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i >= 0 && i < g_nitems) {
         quicksettings_null_action(g_items[i], 0);
-        br2qs_paint();
+        brqs_paint();
     }
 }
-static void br2qs_hold(lv_event_t *e) {
+static void brqs_hold(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i >= 0 && i < g_nitems) quicksettings_null_action(g_items[i], 1);
 }
-static void br2qs_paint(void) {
-    if (!g_br2qs_items) return;
-    if (g_br2qs_status) {
-        time_t now = time(NULL);
-        struct tm tm;
-        localtime_r(&now, &tm);
-        char b[16], c[16];
-        if (g_br2qs_pct >= 0) snprintf(b, sizeof b, "%d%%", g_br2qs_pct);
-        else snprintf(b, sizeof b, "--%%");
-        if (strcmp(lv_label_get_text(g_br2qs_status), b)) lv_label_set_text(g_br2qs_status, b);
-        snprintf(c, sizeof c, "%02d:%02d", tm.tm_hour, tm.tm_min);
-        if (g_br2qs_clock && strcmp(lv_label_get_text(g_br2qs_clock), c)) lv_label_set_text(g_br2qs_clock, c);
-    }
-    if (g_br2qs_bglyph) {
-        int p = g_br2qs_pct < 0 ? 0 : g_br2qs_pct;
-        const char *gl = g_br2qs_chg ? LV_SYMBOL_CHARGE : p >= 85 ? LV_SYMBOL_BATTERY_FULL : p >= 60 ? LV_SYMBOL_BATTERY_3 : p >= 35 ? LV_SYMBOL_BATTERY_2 : p >= 12 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-        if (strcmp(lv_label_get_text(g_br2qs_bglyph), gl)) lv_label_set_text(g_br2qs_bglyph, gl);
-        lv_obj_set_style_text_color(g_br2qs_bglyph, g_br2qs_chg ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
-    }
-    if (g_br2qs_bneedle && g_br2qs_pct != g_br2qs_bneedle_value) {   /* the battery scale mirrors brightness on the top rim: 0 upper-left, 100 upper-right */
-        int p = g_br2qs_pct < 0 ? 0 : g_br2qs_pct;
-        float a = (225+p*0.9f)*0.017453293f;
-        g_br2qs_bneedle_pts[0] = (lv_point_precise_t){180+151*cosf(a), 180+151*sinf(a)};
-        g_br2qs_bneedle_pts[1] = (lv_point_precise_t){180+173*cosf(a), 180+173*sinf(a)};
-        lv_line_set_points(g_br2qs_bneedle, g_br2qs_bneedle_pts, 2);
-        if (g_br2qs_pct < 0) lv_obj_add_flag(g_br2qs_bneedle, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_remove_flag(g_br2qs_bneedle, LV_OBJ_FLAG_HIDDEN);
-        g_br2qs_bneedle_value = g_br2qs_pct;
-    }
+static void brqs_paint(void) {
+    if (!g_brqs_items) return;
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    char b[24];
+    snprintf(b, sizeof b, "%02d:%02d", tm.tm_hour, tm.tm_min);
+    brqs_text(g_brqs_clock, b);
+    if (g_brqs_pct >= 0) snprintf(b, sizeof b, "%s%d%%", g_brqs_chg ? LV_SYMBOL_CHARGE " " : "", g_brqs_pct);
+    else snprintf(b, sizeof b, "--%%");
+    brqs_text(g_brqs_status, b);
+    br_scale_set(g_brqs_bscale, g_brqs_pct < 0 ? -1 : g_brqs_pct * 10, g_brqs_chg || (g_brqs_pct >= 0 && g_brqs_pct <= 15));
     for (int i = 0; i < g_nitems; i++) {
-        int on = quicksettings_item_active(g_items[i]);
-        lv_obj_set_style_bg_color(g_br2qs_lamp[i], on ? TC(ACCENT_PRIMARY) : TC(CONTROL_TRACK), 0);
-        lv_label_set_text(g_br2qs_ic[i], quicksettings_item_glyph(g_items[i]));
+        int on = quicksettings_item_active(g_items[i]) != 0;
+        brqs_text(g_brqs_ic[i], quicksettings_item_glyph(g_items[i]));
+        if (on == g_brqs_on[i]) continue;
+        g_brqs_on[i] = on;
+        br_key_on(g_brqs_btn[i], g_brqs_ic[i], g_brqs_lamp[i], on);
+        lv_obj_set_style_text_color(g_brqs_cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
     }
     if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED)) lv_arc_set_value(g_bright, ui_get_brightness());
-    br2qs_brightness_label();
+    brqs_brightness_label();
 }
-static void br2qs_timer(lv_timer_t *t) {
+static void brqs_timer(lv_timer_t *t) {
     (void)t;
-    if (screen_current() == SCR_QUICK) br2qs_paint();
+    if (screen_current() == SCR_QUICK) brqs_paint();
 }
-static void br2qs_build(void) {
-    if (!g_br2qs_items) return;
-    lv_obj_clean(g_br2qs_items);
-    memset(g_br2qs_btn, 0, sizeof g_br2qs_btn);
+static const lv_font_t *brqs_font(int id) {   /* the face that has this item's glyph */
+    return id == Q_SEARCH ? &font_theme_20 : id == Q_SLEEP ? &font_weather20 : id == Q_WEATHER || id == Q_FAVS ? TF(ICON_20) : id == Q_EQ ? br_font(16, 1) : TF(UI_20);
+}
+static void brqs_build(void) {
+    if (!g_brqs_items) return;
+    lv_obj_clean(g_brqs_items);
+    memset(g_brqs_btn, 0, sizeof g_brqs_btn);
     g_nitems = quicksettings_items_load(g_items);
+    int rows = g_nitems > 4 ? 2 : 1;
+    const lv_font_t *cf = br_font(12, 0);
     for (int i = 0; i < g_nitems; i++) {
-        int x = 40+(i%4)*72, y = i < 4 ? 112 : 186;   /* rows meet 4 px either side of y 180 */
-        lv_obj_t *b = lv_button_create(g_br2qs_items);
-        g_br2qs_btn[i] = b;
+        int row = i / 4, n = row ? g_nitems - 4 : g_nitems < 4 ? g_nitems : 4;      /* a short row is centred */
+        int cx = 180 + (2 * (i % 4) - (n - 1)) * 37, cy = rows == 1 ? 170 : row ? 212 : 130;
+        lv_obj_t *b = g_brqs_btn[i] = lv_button_create(g_brqs_items);
         lv_obj_remove_style_all(b);
-        lv_obj_set_pos(b, x, y);
-        lv_obj_set_size(b, 64, 62);
-        lv_obj_set_style_radius(b, 20, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_STRONG), 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        br2_emboss(b, 1);
-        g_br2qs_ic[i] = br_label(b, quicksettings_item_glyph(g_items[i]), TF(QS_ICON_28), BR_TXT);
-        lv_obj_center(g_br2qs_ic[i]);
-        lv_obj_set_style_text_color(g_br2qs_ic[i], TC(ACCENT_PRIMARY), 0);
-        br2_depth(b, 0);
-        g_br2qs_lamp[i] = br_disc(b, 52, 10, 4, BR_SURF);
-        ui_on(b, br2qs_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.item", UI_CORE);
-        ui_on(b, br2qs_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i, "qs.detail", UI_REACHABLE);
-        br2_keep_tree(b);
+        lv_obj_set_pos(b, cx - 27, cy - 27);
+        lv_obj_set_size(b, 54, 54);
+        lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_ext_click_area(b, 8);
+        br_key(b);
+        g_brqs_ic[i] = br_label(b, quicksettings_item_glyph(g_items[i]), brqs_font(g_items[i]), BR_TXT);
+        lv_obj_center(g_brqs_ic[i]);
+        g_brqs_lamp[i] = br_lamp(b, 8);
+        g_brqs_cap[i] = br_label(g_brqs_items, CATALOG[g_items[i]].name, cf, BR_TXT2);
+        lv_obj_set_size(g_brqs_cap[i], 72, lv_font_get_line_height(cf));
+        lv_label_set_long_mode(g_brqs_cap[i], LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(g_brqs_cap[i], LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(g_brqs_cap[i], cx - 36, cy + 30);
+        g_brqs_on[i] = -1;
+        ui_on(b, brqs_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.item", UI_CORE);
+        ui_on(b, brqs_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i, "qs.detail", UI_REACHABLE);
+        br_keep_tree(b);
+        kit_keep(g_brqs_cap[i]);
     }
-    br2qs_paint();
+    brqs_paint();
 }
-static void br2qs_create(lv_obj_t *root) {
+static void brqs_create(lv_obj_t *root) {
     br_face(root);
-    /* the battery: a tick scale on the top rim, the mirror of brightness below, its glyph and level under it */
-    static lv_point_precise_t bticks[31][2];
-    for (int i = 0; i <= 30; i++) {
-        float a = (225+i*3)*0.017453293f;
-        int r = i%5 ? 163 : 158;
-        bticks[i][0] = (lv_point_precise_t){180+r*cosf(a), 180+r*sinf(a)};
-        bticks[i][1] = (lv_point_precise_t){180+170*cosf(a), 180+170*sinf(a)};
-        lv_obj_t *l = lv_line_create(root);
-        lv_line_set_points(l, bticks[i], 2);
-        lv_obj_set_style_line_width(l, i%5 ? 1 : 2, 0);
-        lv_obj_set_style_line_color(l, TC(TEXT_SECONDARY), 0);
-        kit_keep(l);
-    }
-    g_br2qs_bneedle = lv_line_create(root);
-    lv_obj_set_style_line_width(g_br2qs_bneedle, 4, 0);
-    lv_obj_set_style_line_color(g_br2qs_bneedle, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_line_rounded(g_br2qs_bneedle, true, 0);
-    kit_keep(g_br2qs_bneedle);
-    g_br2qs_bneedle_value = -2;
-    {
-        lv_obj_t *z = br_label(root, "0", br_font(12, 0), BR_TXT2);
-        lv_obj_set_pos(z, 66, 67);
-        kit_keep(z);
-        lv_obj_t *m = br_label(root, "100", br_font(12, 0), BR_TXT2);
-        lv_obj_set_pos(m, 269, 67);
-        kit_keep(m);
-    }
-    lv_obj_t *brow = lv_obj_create(root);
-    lv_obj_remove_style_all(brow);
-    lv_obj_set_size(brow, LV_SIZE_CONTENT, 30);   /* glyph + level, centred */
-    lv_obj_set_flex_flow(brow, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(brow, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(brow, 8, 0);
-    lv_obj_remove_flag(brow, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_align(brow, LV_ALIGN_TOP_MID, 0, 34);
-    /* up toward the battery scale */kit_keep(brow);
-    g_br2qs_bglyph = br_label(brow, LV_SYMBOL_BATTERY_FULL, theme_font_original(24), BR_TXT);
-    kit_keep(g_br2qs_bglyph);
-    lv_obj_t *status = br_label(brow, "", br_font(22, 1), BR_TXT);
-    g_br2qs_status = status;
-    kit_keep(status);
-    g_br2qs_clock = br_label(root, "", br_font(22, 1), BR_TXT);
-    lv_obj_set_width(g_br2qs_clock, 120);
-    lv_obj_set_style_text_align(g_br2qs_clock, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(g_br2qs_clock, LV_ALIGN_TOP_MID, 0, 70);
-    kit_keep(g_br2qs_clock);   /* the time, under the battery */
-    g_br2qs_items = lv_obj_create(root);
-    lv_obj_remove_style_all(g_br2qs_items);
-    lv_obj_set_size(g_br2qs_items, 360, 250);
-    lv_obj_remove_flag(g_br2qs_items, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    kit_keep(g_br2qs_items);
-    g_bright = lv_arc_create(root);
+    g_brqs_bscale = br_scale_rim(root, 225, 315, 31, 5, 0);
+    g_brqs_status = br_label(root, "", br_font(14, 0), BR_TXT2);
+    lv_obj_align(g_brqs_status, LV_ALIGN_TOP_MID, 0, 27);
+    kit_keep(g_brqs_status);
+    g_brqs_clock = br_label(root, "", TF(UI_32), BR_TXT);
+    lv_obj_align(g_brqs_clock, LV_ALIGN_TOP_MID, 0, 46);
+    kit_keep(g_brqs_clock);
+    g_brqs_items = lv_obj_create(root);
+    lv_obj_remove_style_all(g_brqs_items);
+    lv_obj_set_size(g_brqs_items, 360, 274);
+    lv_obj_remove_flag(g_brqs_items, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    kit_keep(g_brqs_items);
+    g_bright = lv_arc_create(root);                /* invisible: takes the drag, the scale shows the level */
     lv_obj_set_size(g_bright, 344, 344);
     lv_obj_center(g_bright);
     lv_arc_set_rotation(g_bright, 0);
@@ -1429,45 +1372,28 @@ static void br2qs_create(lv_obj_t *root) {
     lv_obj_set_style_arc_opa(g_bright, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_arc_opa(g_bright, LV_OPA_TRANSP, LV_PART_INDICATOR);
     lv_obj_set_style_arc_width(g_bright, 44, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(g_bright, TC(ACCENT_PRIMARY), LV_PART_KNOB);
     lv_obj_set_style_bg_opa(g_bright, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_pad_all(g_bright, -5, LV_PART_KNOB);
     lv_obj_add_flag(g_bright, LV_OBJ_FLAG_ADV_HITTEST);
-    ui_on(g_bright, br2qs_brightness, LV_EVENT_VALUE_CHANGED, NULL, "qs.brightness", UI_CORE);
+    ui_on(g_bright, brqs_brightness, LV_EVENT_VALUE_CHANGED, NULL, "qs.brightness", UI_CORE);
     lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_PRESS_LOST, NULL);
     kit_keep(g_bright);
-    static lv_point_precise_t ticks[31][2];
-    for (int i = 0; i <= 30; i++) {
-        float a = (135-i*3)*0.017453293f;
-        int r = i%5 ? 163 : 158;
-        ticks[i][0] = (lv_point_precise_t){180+r*cosf(a), 180+r*sinf(a)};
-        ticks[i][1] = (lv_point_precise_t){180+170*cosf(a), 180+170*sinf(a)};
-        lv_obj_t *l = lv_line_create(root);
-        lv_line_set_points(l, ticks[i], 2);
-        lv_obj_set_style_line_width(l, i%5 ? 1 : 2, 0);
-        lv_obj_set_style_line_color(l, TC(TEXT_SECONDARY), 0);
-        kit_keep(l);
-    }
-    g_br2qs_needle = lv_line_create(root);
-    lv_obj_set_style_line_width(g_br2qs_needle, 4, 0);
-    lv_obj_set_style_line_color(g_br2qs_needle, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_line_rounded(g_br2qs_needle, true, 0);
-    kit_keep(g_br2qs_needle);
-    lv_obj_t *sun = br_label(root, WI_SUN, TF(ICON_28), BR_TXT);
-    lv_obj_set_pos(sun, 137, 296);
-    kit_keep(sun);
-    g_br2qs_num = br_label(root, "", br_font(22, 1), BR_TXT);
-    lv_obj_set_pos(g_br2qs_num, 177, 295);
-    kit_keep(g_br2qs_num);
-    lv_obj_t *zero = br_label(root, "0", br_font(12, 0), BR_TXT2);
-    lv_obj_set_pos(zero, 66, 279);
-    kit_keep(zero);
-    lv_obj_t *max = br_label(root, "100", br_font(12, 0), BR_TXT2);
-    lv_obj_set_pos(max, 269, 279);
-    kit_keep(max);
-    br2qs_build();
-    lv_timer_create(br2qs_timer, 1000, NULL);
+    g_brqs_lscale = br_scale_rim(root, 135, 45, 31, 5, 1);
+    lv_obj_t *row = lv_obj_create(root);           /* sun + level, centred over the scale */
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, 28);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 6, 0);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 291);
+    kit_keep(row);
+    kit_keep(br_label(row, WI_SUN, TF(ICON_20), BR_TXT2));
+    g_brqs_num = br_label(row, "", br_font(16, 1), BR_TXT);
+    kit_keep(g_brqs_num);
+    brqs_build();
+    lv_timer_create(brqs_timer, 1000, NULL);
 }
 
 /* ==== Classic: the drawer as a settings list - name left, state right, the pressed row inverted - and brightness as
