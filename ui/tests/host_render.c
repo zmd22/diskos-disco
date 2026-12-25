@@ -2036,7 +2036,7 @@ static void review_lyrics_motion(const char *out) {
     assert(scrub_seek_calls == seeks+1 && scrub_last_seek == 4000);
     test_track_state.state = 1;
     ui_update(&test_track_state);
-    nav_wait(300);
+    nav_wait(1200);   /* the record behind the words runs down for 0.9 s first */
     assert(!strcmp(lv_label_get_text(current), motion_second));
     motion_label_hash(current, a);
     nav_wait(300);
@@ -2914,13 +2914,18 @@ int main(int argc, char **argv) {
         screens_init();
         if (!strcmp(argv[3], "roulette-land")) screen_show(SCR_ROULETTE);
         else {
+            sd_io_init(media_local);
+            assert(sd_io_resume());
+            mdb_load();
             roulette_spin_open();
             int ms = atoi(argv[3]+9);
             for (int t = 0; t < ms; t += 10) {
                 lv_tick_inc(10);
                 lv_timer_handler();
-                if (t%200 == 0) usleep(2000);
+                usleep(1500);
             }
+            lv_refr_now(NULL);
+            goto render;
         }
         for (int i = 0; i < 35; i++) {
             lv_tick_inc(10);
@@ -3681,7 +3686,9 @@ int main(int argc, char **argv) {
             system_update_sd_open(0);
         } else if (!strcmp(page, "wifiinfo")) {
             void wifi_info_open(void);
+            void wifi_info_preview(void);
             wifi_info_open();
+            wifi_info_preview();
             scr = SCR_WIFI_INFO;
         } else if (!strcmp(page, "stats")) {
             void stats_open(void);
@@ -4222,7 +4229,7 @@ int main(int argc, char **argv) {
             if (th_disco_family() || th_null()) {
                 disco_open_np_immersive();
                 nav_wait(900);
-            }
+            } else screen_show(SCR_NOWPLAYING);
             ui_zune_imm_preview(atoi(getenv("ZUNE_IMM")), 550);
             nav_wait(300);
             if (getenv("IMM_PULL_TEST")) {   /* real touches on Immersive: edge pulls, handle taps, a rim drag that must stay a drag */
@@ -4431,38 +4438,6 @@ int main(int argc, char **argv) {
         if (!strcmp(page, "wifi")) {
             extern void wifi_preview_null(void);
             wifi_preview_null();
-        }
-        if (th_simple() && getenv("REVIEW_SQUASH_RADIO")) {
-            nav_wait(350); /* Measure the settled screen, after the entry slide. */
-            lv_obj_t *root = screen_get_root(scr), *ring = NULL, *toggle = NULL;
-            for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
-                lv_obj_t *o = lv_obj_get_child(root, i);
-                if (lv_obj_check_type(o, &lv_arc_class)) ring = o;
-                if (lv_obj_check_type(o, &lv_switch_class)) toggle = o;
-            }
-            lv_obj_t *glyph = find_text(root, !strcmp(page, "wifi") ? LV_SYMBOL_WIFI : LV_SYMBOL_BLUETOOTH), *scan_icon = find_text(root, LV_SYMBOL_REFRESH);
-            assert(ring && toggle && glyph && scan_icon);
-            lv_obj_update_layout(root);
-            lv_area_t r, g;
-            lv_obj_get_coords(ring, &r);
-            lv_obj_get_coords(glyph, &g);
-            assert(r.x1+r.x2 == g.x1+g.x2 && r.y1+r.y2 == g.y1+g.y2);
-            assert(lv_obj_get_style_text_font(glyph, 0) == TF(UI_40));
-            lv_obj_t *scan = lv_obj_get_parent(scan_icon);
-            assert(lv_obj_get_width(scan) == 48 && lv_obj_get_height(scan) == 48);
-            assert(lv_obj_get_width(toggle) == 56 && lv_obj_get_height(toggle) == 32);
-            lv_obj_t *controls[] = {scan, toggle};
-            for (int i = 0; i < 2; i++) {
-                lv_area_t a;
-                lv_obj_get_coords(controls[i], &a);
-                fprintf(stderr, "RADIO control %d rect %d %d %d %d ring %d %d %d %d\n", i, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, (int)r.x1, (int)r.y1, (int)r.x2, (int)r.y2);
-                assert(a.x2 < r.x1 || a.x1 > r.x2);
-                for (int x = a.x1-6; x <= a.x2+6; x += a.x2-a.x1+12) for (int y = a.y1-6; y <= a.y2+6; y += a.y2-a.y1+12) {
-                    int dx = x-180, dy = y-180;
-                    assert(dx*dx+dy*dy < 180*180);
-                }
-            }
-            puts("PASS: Squash radio logo centred, larger controls separated and touch corners inside round display");
         }
         if (!strncmp(page, "immersive", 9)) {
             if (th_disco() || th_null()) disco_open_np_immersive();
@@ -5357,7 +5332,7 @@ int main(int argc, char **argv) {
             test_track_override = 1;
             test_track_state = paused;
             ui_update(&paused);
-            nav_wait(500);
+            nav_wait(1200);   /* the record runs down for 0.9 s, then stands still */
             md5_hex(im->data, im->data_size, before);
             nav_wait(600);
             md5_hex(im->data, im->data_size, after);
@@ -5369,20 +5344,21 @@ int main(int argc, char **argv) {
             assert(t && a);
             if (th_null()) {
                 assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_DOT && lv_label_get_long_mode(a) == LV_LABEL_LONG_DOT);
-                assert(lv_obj_get_height(t) == 2*lv_font_get_line_height(lv_obj_get_style_text_font(t, 0)));
-                assert(lv_obj_get_height(a) == 2*lv_font_get_line_height(lv_obj_get_style_text_font(a, 0)));
+                int line = lv_font_get_line_height(lv_obj_get_style_text_font(t, 0));
+                assert(lv_obj_get_height(t) == line || lv_obj_get_height(t) == 2*line);   /* one line, or two for a long title */
+                assert(lv_obj_get_height(a) == lv_font_get_line_height(lv_obj_get_style_text_font(a, 0)));
                 lv_area_t ta, aa;
                 lv_obj_get_coords(t, &ta);
                 lv_obj_get_coords(a, &aa);
                 assert(ta.y2 < aa.y1 && aa.y2 < 180);
             }
-            assert(find_visible_text(fs, "1:32  /  4:00"));
+            assert(find_visible_text(fs, "1:32 / 4:00"));
             paused.position_ms = 123000;
             paused.duration_ms = 300000;
             test_track_state = paused;
             ui_update(&paused);
             nav_wait(600);
-            assert(find_visible_text(fs, "2:03  /  5:00"));
+            assert(find_visible_text(fs, "2:03 / 5:00"));
             paused.state = 2;
             test_track_state = paused;
             ui_update(&paused);
@@ -5403,7 +5379,7 @@ int main(int argc, char **argv) {
             nav_wait(500);
             assert(!ui_np_fsart_active());
             test_track_override = 0;
-            puts("PASS Immersive: sharp live frame rotates, freezes paused, resumes, metadata time updates and Null two-line labels");
+            puts("PASS Immersive: sharp live frame rotates, freezes paused, resumes, metadata time updates and Null label heights");
         }
         if (getenv("REVIEW_ZUNE_WRAP")) {
             assert(th_zune());
@@ -5452,7 +5428,7 @@ int main(int argc, char **argv) {
             void ui_zune_imm_preview(int, int);
             ui_zune_imm_preview(2, 0);
             nav_wait(200);
-            assert(find_visible_text(ui_action_find("imm.control"), "FLAC / 1088 kbps / 96 kHz"));
+            assert(find_visible_text(ui_action_find("imm.control"), "FLAC \xC2\xB7 1088 kbps \xC2\xB7 96 kHz"));
             int queries = test_rate_queries;
             for (int i = 0; i < 4; i++) {
                 ui_zune_imm_preview(2, 0);
@@ -5571,7 +5547,7 @@ int main(int argc, char **argv) {
             nav_wait(th_null() ? 4000 : 12500);
             assert(lv_obj_has_flag(ctl, LV_OBJ_FLAG_HIDDEN));
             if (!th_null()) {
-                assert(lv_label_get_long_mode(lv_obj_get_child(ctl, 1)) == LV_LABEL_LONG_CLIP && lv_label_get_long_mode(lv_obj_get_child(ctl, 2)) == LV_LABEL_LONG_CLIP);
+                assert(lv_label_get_long_mode(lv_obj_get_child(ctl, 1)) == LV_LABEL_LONG_CLIP);   /* the artist is the only name that scrolls */
             }
             puts("PASS Immersive auto-hide: long names do not reset timeout; hidden text animation stops");
         }
@@ -6941,92 +6917,45 @@ int main(int argc, char **argv) {
         puts("PASS: Album Wall queued work survives repeated enter/drag/leave, hidden trim and reopen");
         return 0;
     }
-    if (getenv("REVIEW_ROULETTE_MEMORY")) {
-        assert(mdb_load() == 40);
+    if (getenv("REVIEW_ROULETTE")) {                   /* any library with albums in song.db */
+        sd_io_init(media_local);
+        assert(sd_io_resume());
+        assert(mdb_load() > 0);
+        lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN), *play;
         screen_set_anim(1);
-        for (int cycle = 0; cycle < 6; cycle++) {
+#define UNTIL_WINNER do { play = NULL; for (int i = 0; i < 6000 && !(play = find_visible_text(root, th_null() ? "PLAY" : "Play")); i++) { nav_wait(10); usleep(2000); } assert(play); nav_wait(1000); } while (0)
+        for (int cycle = 0; cycle < 3; cycle++) {
             screen_show(SCR_ROULETTE);
             roulette_spin_open();
-            lv_obj_t *again = NULL;
-            for (int i = 0; i < 5000; i++) {
-                nav_wait(10);
-                if (i%10 == 0) usleep(3000);
-                again = find_visible_text(screen_get_root(SCR_ROULETTE_SPIN), "Again");
-                if (again) break;
+            assert(atomic_load(&roulette_visits) == 1);
+            UNTIL_WINNER;
+            lv_obj_t *again = find_visible_text(root, LV_SYMBOL_REFRESH);
+            assert(again);
+            lv_obj_send_event(lv_obj_get_parent(again), LV_EVENT_CLICKED, NULL);
+            nav_wait(200);
+            assert(!find_visible_text(root, LV_SYMBOL_REFRESH));
+            UNTIL_WINNER;
+            screen_back();
+            assert(screen_current() == SCR_ROULETTE);
+            for (int i = 0; i < 500 && atomic_load(&roulette_visits); i++) {
+                nav_wait(20);
+                usleep(5000);
             }
-            assert(again && album_count == 10);
-            lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN), *landing = lv_obj_get_child(root, 0), *spin = lv_obj_get_child(root, 1);
-            assert(lv_image_get_src(lv_obj_get_child(landing, 0)) == NULL);
-            for (int i = 0; i < 3; i++) {
-                const lv_image_dsc_t *image = lv_image_get_src(lv_obj_get_child(spin, i));
-                assert(image && image->header.w == 224 && image->data_size == 224*224*4);
-            }
-            lv_obj_t *exit = find_visible_text(root, "Exit");
-            assert(exit);
-            lv_obj_send_event(lv_obj_get_parent(exit), LV_EVENT_CLICKED, NULL);
-            nav_wait(30);
-            if (lv_obj_is_visible(root)) assert(album_count == 10);
-            nav_wait(1500);
-            assert(album_count == 0);
-            for (int i = 0; i < POOL; i++) assert(!albums[i].pixels);
-            for (int i = 0; i < 3; i++) assert(lv_image_get_src(lv_obj_get_child(spin, i)) == NULL);
+            assert(!atomic_load(&roulette_visits));
         }
-        for (int cycle = 0; cycle < 6; cycle++) {
+        for (int cycle = 0; cycle < 12; cycle++) {     /* leave at any moment and come straight back */
             screen_show(SCR_ROULETTE);
             roulette_spin_open();
-            nav_wait(10);
-            screen_home();
-            nav_wait(10);
-            screen_show(SCR_ROULETTE);
-            roulette_spin_open();
-            nav_wait(3000);
-            screen_home();
-            for (int i = 0; i < 1000 && album_count; i++) {
-                nav_wait(10);
-                usleep(1000);
-            }
-            nav_wait(1500);
-            assert(album_count == 0);
+            nav_wait(cycle * 700 + 10);
+            screen_back();
+            if (cycle & 1) nav_wait(400);
         }
-        puts("PASS: Roulette releases hidden wheel, 224px covers and mappings after animated exits; repeated close/reopen and cancellation recover");
-        return 0;
-    }
-    if (getenv("REVIEW_ROULETTE_ACTIONS")) {
-        assert(mdb_load() == 40);
-        screen_set_anim(0);
-        roulette_spin_open();
-        lv_obj_t *again = NULL;
-        for (int i = 0; i < 3000; i++) {
-            nav_wait(10);
-            if (i%10 == 0) usleep(2000);
-            again = find_visible_text(screen_get_root(SCR_ROULETTE_SPIN), "Again");
-            if (again) break;
+        for (int i = 0; i < 1000 && atomic_load(&roulette_visits); i++) {
+            nav_wait(20);
+            usleep(5000);
         }
-        assert(again);
-        lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN);
-        lv_obj_t *exit = find_visible_text(root, "Exit");
-        assert(exit);
-        assert(!find_visible_text(root, "Back"));
-        lv_obj_t *ab = lv_obj_get_parent(again), *eb = lv_obj_get_parent(exit);
-        assert(lv_obj_get_y(ab) == lv_obj_get_y(eb));
-        assert(lv_obj_get_style_radius(ab, 0) >= lv_obj_get_height(ab)/2);
-        assert(lv_obj_get_style_radius(eb, 0) >= lv_obj_get_height(eb)/2);
-        lv_obj_send_event(ab, LV_EVENT_CLICKED, NULL);
-        nav_wait(300);
-        assert(!find_visible_text(root, "Again"));
-        for (int i = 0; i < 1500; i++) {
-            nav_wait(10);
-            if (i%10 == 0) usleep(1000);
-            again = find_visible_text(root, "Again");
-            if (again) break;
-        }
-        assert(again);
-        exit = find_visible_text(root, "Exit");
-        assert(exit);
-        lv_obj_send_event(lv_obj_get_parent(exit), LV_EVENT_CLICKED, NULL);
-        nav_wait(100);
-        assert(screen_current() == SCR_HOME);
-        puts("PASS: Roulette themed pill row, Again rerolls prepared pool, Exit leaves app, no Back button");
+        assert(!atomic_load(&roulette_visits));
+        puts("PASS: Roulette spins, spins again, and frees everything however it is left");
         return 0;
     }
     if (getenv("REVIEW_LETTER_WHEEL")) {

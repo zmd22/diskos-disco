@@ -14,8 +14,6 @@ lv_obj_t *classic_list(lv_obj_t *root, int y, int h);
 lv_obj_t *classic_row(lv_obj_t *list, const char *label, int arrow);
 void classic_style(lv_obj_t *o, kit_role_t role);
 void classic_row_style(lv_obj_t *r);
-void classic_radio_skin(lv_obj_t *root, const char *title, lv_obj_t *ring, lv_obj_t *glyph, lv_obj_t *name, lv_obj_t *sub,
-                        lv_obj_t *sw, lv_obj_t *scan, lv_obj_t *list);
 void chome_create(lv_obj_t *root);
 void chome_set_clock(const char *t);
 void chome_set_status(int batt, int charging);

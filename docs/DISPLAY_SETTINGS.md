@@ -31,8 +31,8 @@ find fast.
   motion keeps the Disc busy. The screen keeps your brightness while a GIF plays, and Screen-off delay still turns it off. If a file can't be read,
   the theme's own screensaver shows. **Clock on GIF** (on by default) shows the time over it; the row is there once a GIF is chosen.
 - **Menus & gestures:** what the main menu, Quick Settings and Shortcuts show, and what taps and holds do. **Quick Settings style** is Classic or
-  Shade. With Shade, the first pull from the top shows what's playing (except on Now Playing itself); a second pull or the handle opens Quick
-  Settings.
+  Shade. With Shade, the first pull from the top shows what's playing (except on Now Playing itself) on three quarters of the screen; tap the cover or title
+  to open the album. A second pull or the tab at its edge opens Quick Settings.
 - ***Your theme* settings:** the theme's own options, such as its colours and what the music screen shows.
 - **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun 2.0, Null, Squash, Ring, Braun or Stone.
 
@@ -53,11 +53,16 @@ bottom turns the equalizer on or off.
 - **Presets:** ten are built in, and ten are yours, with names you choose. Changing a built-in one makes a copy, so the original stays.
 - You hear a change while you drag.
 
+## DAC Filter
+
+**Audio › DAC Filter** chooses the digital filter of the Disc's sound chip. The differences are small; you may not hear any. Since 5.1.0 every option sets the filter it
+names; before, only **Fast LL** did. The default is **Slow LL**.
+
 ## What each theme adds
 
 | Theme | Its own options |
 |---|---|
-| **Dunkel** | Progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
+| **Dunkel** | Buttons or Gestures; progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
 | **Tide** | Playback buttons and Waves, each on or off; track times and clock. The cover picks its two colours. [More](themes/tide.md) |
 | **Blink** | Blinking and Cover in the eyes, each on or off; clock. The cover picks its skin. [More](themes/blink.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |

@@ -961,6 +961,84 @@ static void imm_refr_cb(lv_event_t *e) {
         imm_refr_avg8 = imm_refr_avg8 ? imm_refr_avg8 - imm_refr_avg8 / 8 + d : d * 8;
     }
 }
+/* ---- Immersive in the theme's own face and colours ----
+ * Faces are picked by height, so that every theme gets the same visual size out of the sizes it owns; Font Size moves
+ * the lyrics and the small info one step. A theme with its own faces never falls back to Default's Montserrat here. */
+static const lv_font_t *imm_chained(const lv_font_t *f, int slot) {     /* names and lyrics need the CJK chain behind them */
+    static lv_font_t copy[24], seen[24];
+    static const lv_font_t *src[24];
+    lv_font_glyph_dsc_t g;
+    if (lv_font_get_glyph_dsc(f, &g, 0x3042, 0) && !g.is_placeholder) return f;
+    if (slot < 0 || slot >= 24) return f;
+    if (src[slot] != f || memcmp(&seen[slot], f, sizeof *f)) {
+        src[slot] = f;
+        seen[slot] = *f;
+        copy[slot] = *f;
+        copy[slot].fallback = ui_font_cjk(f->line_height >= 23 ? 20 : f->line_height >= 20 ? 18 : f->line_height >= 18 ? 16 : 14);   /* also Montserrat's accents: keep them near its own size */
+    }
+    return &copy[slot];
+}
+static const lv_font_t *imm_face(int max_height, const char *text, int width) {
+    extern const lv_font_t font_squash_inter_32, font_squash_inter_28, font_np_inter_22, font_inter_medium_20, font_inter_medium_16, font_inter_medium_14;
+    static const theme_font_role_t ROLE[] = {THEME_FONT_UI_32, THEME_FONT_UI_30, THEME_FONT_UI_28, THEME_FONT_UI_26, THEME_FONT_UI_24,
+        THEME_FONT_UI_22, THEME_FONT_UI_20, THEME_FONT_UI_18, THEME_FONT_UI_16, THEME_FONT_UI_14, THEME_FONT_UI_12};
+    static const lv_font_t *const INTER[] = {&font_squash_inter_32, &font_squash_inter_28, &font_np_inter_22, &font_inter_medium_20,
+        &font_inter_medium_16, &font_inter_medium_14};
+    enum { NROLE = sizeof ROLE / sizeof ROLE[0], NINTER = sizeof INTER / sizeof INTER[0] };
+    int own = theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc;
+    int inter = th_braun_family() || th_squash();                     /* their small text is Inter */
+    if (!own && !inter) max_height -= 2;                              /* Montserrat's lines are tighter than the other faces' */
+    const lv_font_t *best = NULL, *least = NULL;
+    int best_slot = 0, least_slot = 0;
+    for (int i = 0; i < NROLE + (inter ? NINTER : 0); i++) {
+        const lv_font_t *f = i < NROLE ? theme_font(ROLE[i]) : INTER[i-NROLE];
+        if (i < NROLE && (own || inter) && f->dsc == theme_font_default(ROLE[i])->dsc) continue;
+        if (!own && !inter && ROLE[i] == THEME_FONT_UI_20) continue;     /* its line height carries the CJK glyphs: 28 for 20 px */
+        if (th_null() && i < 6) continue;                                /* Null's pixel face is for headings: too wide to read as text */
+        if (!least || f->line_height < least->line_height) {
+            least = f;
+            least_slot = i;
+        }
+        if (f->line_height > max_height || (best && f->line_height <= best->line_height)) continue;
+        if (text && width > 0) {
+            lv_point_t z;
+            lv_text_get_size(&z, text, imm_chained(f, i), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (z.x > width) continue;
+        }
+        best = f;
+        best_slot = i;
+    }
+    if (!best) {
+        best = least;
+        best_slot = least_slot;
+    }
+    return imm_chained(best, best_slot);
+}
+/* Montserrat's own faces stop at ASCII, and the accented letters behind them at 20 px: 22 px is the largest that matches */
+static int imm_accent_cap(const char *text) {
+    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || th_braun_family() || th_squash()) return 0;
+    for (const unsigned char *c = (const unsigned char *)text; c && *c; c++) if (*c >= 0xC3 && *c <= 0xC9) return 26;          /* height as imm_face() takes it */
+    return 0;
+}
+static int imm_step(int small, int medium, int large) {
+    int s = theme_font_size();
+    return s == 0 ? small : s == 2 ? large : medium;
+}
+/* One accent for the ring, the buttons and the small info. It lies on a dark record in every theme, light variants
+ * included, so a dark accent is raised toward white; Zune's and Braun's fixed accents stay what they are. */
+static lv_color_t imm_accent(void) {
+    if (th_classic()) return TC(FIXED_MEDIA_WHITE);
+    lv_color_t c = ui_media_accent();
+    if (th_zune() || th_braun_family()) return c;
+    for (int k = 0; k < 12 && ((c.red*77+c.green*150+c.blue*29)>>8) < 150; k++)
+        c = theme_color_from_rgb((uint32_t)((c.red+(255-c.red)/6)<<16 | (c.green+(255-c.green)/6)<<8 | (c.blue+(255-c.blue)/6)));
+    return c;
+}
+#define IMM_SPIN_MS 900                                     /* from full speed to standstill, and back */
+static int imm_speed = 1000;                                /* the record's own speed, 0..1000 */
+static uint32_t imm_period(void) {
+    return imm_playing || imm_speed ? imm_frame_period : 250;
+}
 static void imm_render_frame(void) {
     if (!imm_fast || !g_spin_ok) return;
     static int hooked;
@@ -983,14 +1061,13 @@ static void imm_render_frame(void) {
     if (period > 120) period = 120;                            /* never slower than ~8 fps: it must visibly turn */
     if (period != imm_frame_period) {
         imm_frame_period = period;
-        if (imm_timer && imm_playing) lv_timer_set_period(imm_timer, imm_frame_period);
+        if (imm_timer && (imm_playing || imm_speed)) lv_timer_set_period(imm_timer, imm_frame_period);
     }
     lv_obj_invalidate(imm_spin);
 }
 /* fork perf: in the fast renderer the lyric labels, the hint and the progress arc are baked into the frame
  * (imm_record.c) instead of being re-drawn by LVGL on every frame. The LVGL objects stay (layout, text) but are
  * made invisible; their pixels come from snapshots taken only when they change. */
-static lv_color_t np_col(void);
 static lv_draw_buf_t *imm_snap[5];
 static int imm_overlay_index[4] = {-1, -1, -1, -1}, imm_word_snap_ext;
 static int imm_lyric_slide_tag, imm_lyric_y[4], imm_lyric_from[4];
@@ -1010,10 +1087,11 @@ static void imm_overlay_mode(int baked) {
 static void zi_tick(lv_timer_t *t);
 static uint32_t g_zi_updated;
 static int g_zi_ctl_on;                                   /* shared controls are up (lyrics step aside) */
+static int zi_fade_v;                                     /* how far they are faded in, 0..1000 */
 static void imm_word_clips(void) {
     if (!imm_fast) return;
     if (!imm_word_fx.word_count || imm_overlay_index[1] < 0 || g_zi_ctl_on) {
-        imm_record_set_lyric_highlight(-1, NULL, 0, 90);
+        imm_record_set_lyric_highlight(-1, NULL, 0, 115);
         return;
     }
     lv_area_t areas[LYRICS_FX_CLIPS];
@@ -1022,7 +1100,7 @@ static void imm_word_clips(void) {
     if (n > IMM_MAX_LYRIC_CLIPS) n = IMM_MAX_LYRIC_CLIPS;
     for (int i = 0; i < n; i++) clips[i] = (imm_lyric_clip_t){areas[i].x1+imm_word_snap_ext, areas[i].y1+imm_word_snap_ext,
         areas[i].x2+imm_word_snap_ext, areas[i].y2+imm_word_snap_ext};
-    imm_record_set_lyric_highlight(imm_overlay_index[1], clips, n, 90);
+    imm_record_set_lyric_highlight(imm_overlay_index[1], clips, n, 115);
 }
 static void imm_overlays_refresh(void) {
     if (!imm_fast) return;
@@ -1063,6 +1141,11 @@ static void imm_overlays_refresh(void) {
         if (!b) continue;
         lv_area_t a;
         lv_obj_get_coords(o, &a);
+        if (fsart) {                                          /* the frame's own coordinates: the screen may still be sliding in */
+            lv_area_t page;
+            lv_obj_get_coords(fsart, &page);
+            lv_area_move(&a, -page.x1, -page.y1);
+        }
         int ext = lv_obj_get_ext_draw_size(o);
         a.x1 -= ext;
         a.y1 -= ext;
@@ -1084,6 +1167,56 @@ static void imm_overlays_refresh(void) {
     imm_record_set_overlays(ov, n);
     for (int k = 0; k < 4; k++) imm_record_set_overlay_motion(imm_overlay_index[k], imm_lyric_offsets[k], imm_lyric_opacity[k]);
     imm_word_clips();
+}
+/* The lyric rows, bottom row first: they end where the round edge still leaves room for them. */
+#define IMM_NEXT_BOTTOM 318
+#define IMM_CUR_W (th_zune() ? 260 : 268)                   /* Zune's ring goes all the way round */
+static int imm_cur_height(void) {
+    return imm_step(30, 36, 42);
+}
+static int imm_adj_height(void) {
+    return imm_step(20, 24, 28);
+}
+/* the largest face that needs two lines; when only a much smaller one would, the largest that needs three */
+static const lv_font_t *imm_cur_font(const char *text, int *height) {
+    static const lv_font_t *face[12];
+    static int faces, step = -1;
+    if (step != theme_font_size()) {                         /* the faces to try, once: the search itself is not free */
+        step = theme_font_size();
+        faces = 0;
+        for (int h = imm_cur_height(); h >= 20 && faces < 12; h = face[faces-1]->line_height-1) {
+            const lv_font_t *next = imm_face(h, NULL, 0);
+            if (faces && next->line_height >= face[faces-1]->line_height) break;
+            face[faces++] = next;
+        }
+    }
+    const lv_font_t *f = NULL;
+    lv_point_t z = {0, 0};
+    int first = 0;
+    if (imm_accent_cap(text)) while (first < faces-1 && face[first]->line_height > 24) first++;
+    for (int lines = 2; lines <= 4 && !f; lines++) for (int i = first; i < faces; i++) {
+        if (lines == 2 && face[i]->line_height*4 < face[first]->line_height*3) break;
+        lv_text_get_size(&z, text, face[i], 0, 0, IMM_CUR_W, LV_TEXT_FLAG_NONE);
+        if (z.y <= lines*face[i]->line_height) {
+            f = face[i];
+            break;
+        }
+    }
+    if (!f) f = face[faces-1];
+    if (height) *height = z.y < 4*f->line_height ? z.y : 4*f->line_height;
+    return f;
+}
+/* The shade fits the song's tallest line and then stays: it must not pump with every line. */
+static void imm_shade_fit(void) {
+    int tallest = 0;
+    for (int i = 0; i < g_lyr_n; i++) {
+        int h;
+        imm_cur_font(g_lyr[i].text, &h);
+        if (h > tallest) tallest = h;
+    }
+    int need = g_lyr_n > 0 ? 360-IMM_NEXT_BOTTOM+2*imm_face(imm_adj_height(), NULL, 0)->line_height+10+tallest+64 : 170;
+    imm_fade_height = need < 170 ? 170 : need > 290 ? 290 : need;
+    if (imm_scrim) lv_obj_set_height(imm_scrim, imm_fade_height);
 }
 static void imm_lyric_slide(void *unused, int32_t remaining) {
     (void)unused;
@@ -1125,11 +1258,11 @@ static void imm_lyric_reset(void) {
     }
     if (imm_ghost) lv_obj_add_flag(imm_ghost, LV_OBJ_FLAG_HIDDEN);
     lyrics_fx_unbind(&imm_word_fx);
-    imm_record_set_lyric_highlight(-1, NULL, 0, 90);
+    imm_record_set_lyric_highlight(-1, NULL, 0, 115);
 }
 static void imm_ring_update(int permille) {
     if (!imm_fast) return;
-    uint32_t ind = lv_color_to_u32(np_col()) & 0xFFFFFFu;
+    uint32_t ind = lv_color_to_u32(imm_accent()) & 0xFFFFFFu;
     imm_record_set_ring(1, permille, theme_rgb(THEME_CLR_FIXED_MEDIA_TRACK) & 0xFFFFFFu, ind);
 }
 static int imm_lyrics_on(void);
@@ -1193,7 +1326,7 @@ static void spin_from_poster(void);
 static uint32_t imm_spin_ms;                              /* (defined with the immersive state below) */
 static void imm_lyrics_reload(void);
 void ui_imm_style_apply(void) {                             /* re-bake the record (the cover itself is unchanged) */
-    if (imm_timer) lv_timer_set_period(imm_timer, imm_playing ? imm_frame_period : 250);
+    if (imm_timer) lv_timer_set_period(imm_timer, imm_period());
     g_lyr_n = -1;
     if (fsart_on) imm_lyrics_reload();          /* Immersive Lyrics may have changed too */
     if (!g_posterdsc.data) return;
@@ -1364,6 +1497,7 @@ static void imm_lyrics_reload(void) {
     ipc_get_state(&imm_lyric_track);
     g_lyr_n = n > 0 ? n : 0;
     copy_cstr(g_lyr_path, sizeof g_lyr_path, g_np_curpath);
+    imm_shade_fit();
     if (imm_hint) {
         if (g_lyr_n > 0) lv_obj_add_flag(imm_hint, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_remove_flag(imm_hint, LV_OBJ_FLAG_HIDDEN);
@@ -1455,7 +1589,7 @@ static void imm_tick(lv_timer_t *t) {
         }
         if (was_idle) {
             was_idle = 0;
-            if (imm_timer) lv_timer_set_period(imm_timer, imm_playing ? imm_frame_period : 250);
+            if (imm_timer) lv_timer_set_period(imm_timer, imm_period());
         }
     }
     imm_words_tick();
@@ -1469,10 +1603,16 @@ static void imm_tick(lv_timer_t *t) {
             else if (imm_spin) lv_image_set_rotation(imm_spin, imm_angle);
         }
     }
-    else if (!imm_playing) imm_last_spin = lv_tick_get();   /* paused: no rotation work */
+    else if (!imm_playing && !imm_speed) imm_last_spin = lv_tick_get();   /* paused: no rotation work */
     else if (imm_spin && !lv_obj_has_flag(imm_spin, LV_OBJ_FLAG_HIDDEN) && el >= 38) {
         imm_last_spin = lv_tick_get();
-        imm_spin_ms = (imm_spin_ms + el % 20000) % 20000;
+        if (imm_playing != (imm_speed > 0) || imm_speed%1000) {              /* a platter: it runs down on pause and up on play */
+            int step = screen_get_anim() ? (int)(el > IMM_SPIN_MS ? 1000 : el*1000/IMM_SPIN_MS) : 1000;
+            imm_speed += imm_playing ? step : -step;
+            imm_speed = imm_speed < 0 ? 0 : imm_speed > 1000 ? 1000 : imm_speed;
+            if (imm_timer) lv_timer_set_period(imm_timer, imm_period());
+        }
+        imm_spin_ms = (imm_spin_ms + (el % 20000)*(uint32_t)imm_speed/1000) % 20000;
         imm_angle = (int32_t)(imm_spin_ms * 3600 / 20000);
         if (imm_fast) imm_render_frame();
         else lv_image_set_rotation(imm_spin, imm_angle + imm_boost);
@@ -1497,7 +1637,7 @@ static void imm_tick(lv_timer_t *t) {
         int pl = g_np_is_playing;                             /* never the raw ipc state: it reports 0 while playing */
         if (pl != imm_playing) {
             imm_playing = pl;
-            if (imm_timer) lv_timer_set_period(imm_timer, imm_dragging || pl ? imm_frame_period : 250);
+            if (imm_timer) lv_timer_set_period(imm_timer, imm_dragging ? imm_frame_period : imm_period());
         }
         imm_lyrics_reload();
         int progress = st.duration_ms > 0 ? (int)((long long)st.position_ms*1000/st.duration_ms) : 0;
@@ -1531,18 +1671,19 @@ static void imm_tick(lv_timer_t *t) {
         lv_label_set_text(imm_ghost, lv_label_get_text(imm_lyr[0]));
         lv_obj_set_style_text_font(imm_ghost, lv_obj_get_style_text_font(imm_lyr[0], 0), 0);
         lv_obj_set_width(imm_ghost, lv_obj_get_width(imm_lyr[0]));
-        lv_obj_set_style_max_height(imm_ghost, lv_obj_get_style_max_height(imm_lyr[0], 0), 0);
         lv_obj_update_layout(imm_ghost);
         lv_obj_remove_flag(imm_ghost, LV_OBJ_FLAG_HIDDEN);
     } else if (imm_ghost) lv_obj_add_flag(imm_ghost, LV_OBJ_FLAG_HIDDEN);
     for (int j = 0; j < 3; j++) {
         int i = cur-1+j;
-        lv_label_set_text(imm_lyr[j], i >= 0 && i < g_lyr_n ? g_lyr[i].text : "");
+        const char *line = i >= 0 && i < g_lyr_n ? g_lyr[i].text : "";
+        if (j == 1) lv_obj_set_style_text_font(imm_lyr[1], imm_cur_font(line, NULL), 0);
+        lv_label_set_text(imm_lyr[j], line);
         lv_obj_set_style_text_color(imm_lyr[j], j == 1 ? TC(FIXED_MEDIA_LYRIC_CURRENT) : TC(FIXED_MEDIA_LYRIC_ADJACENT), 0);
         imm_lyric_offsets[j] = 0;
         imm_lyric_opacity[j] = 255;
     }
-    int y = 336;
+    int y = IMM_NEXT_BOTTOM;
     for (int j = 2; j >= 0; j--) {
         lv_obj_update_layout(imm_lyr[j]);
         int h = lv_obj_get_height(imm_lyr[j]);
@@ -1550,7 +1691,7 @@ static void imm_tick(lv_timer_t *t) {
         imm_lyric_y[j] = y;
         lv_obj_align(imm_lyr[j], LV_ALIGN_TOP_MID, 0, y);
         imm_lyric_from[j] = sequential ? (j < 2 ? centers[j+1]-h/2-y : h+10) : 0;
-        y -= (j == 2 ? 6 : 4);
+        y -= 5;
     }
     imm_lyric_y[3] = y-(imm_ghost ? lv_obj_get_height(imm_ghost) : 0)-20;
     imm_lyric_from[3] = sequential ? centers[0]-(imm_ghost ? lv_obj_get_height(imm_ghost)/2 : 0)-imm_lyric_y[3] : 0;
@@ -1581,9 +1722,6 @@ static void imm_tick(lv_timer_t *t) {
         lyrics_fx_set_draw(&imm_word_fx, !imm_fast);
         lyrics_fx_update(&imm_word_fx, imm_word_pos);
     }
-    int need = 360-y+72;
-    imm_fade_height = need > 170 ? need : 170;
-    if (imm_scrim) lv_obj_set_height(imm_scrim, imm_fade_height);
     if (imm_fast) imm_overlays_refresh();
     if (sequential) {
         imm_lyric_slide(NULL, 1000);
@@ -1661,6 +1799,7 @@ void ui_np_fsart_open(void) {
         imm_frames = 0;
         imm_spin_ms = (uint32_t)imm_angle*20000/3600;
         imm_playing = g_np_is_playing;
+        imm_speed = imm_playing ? 1000 : 0;
         imm_word_pos_at = 0;
         imm_position_jump = 0;
         if (!imm_timer) imm_timer = lv_timer_create(imm_tick, imm_frame_period, NULL);   /* initial render already measured its cost */
@@ -1775,11 +1914,7 @@ static void fsart_hidden_cb(lv_anim_t *a) {
 LV_FONT_DECLARE(font_zune_light_28)
 LV_FONT_DECLARE(font_zune_light_72)
 static lv_obj_t *g_zfmt;                                 /* (the Now Playing format line, defined below) */
-/* the immersive accent: Graphite's ink is near black in Light, so over the dimmed art it reads white like the rest */
-static lv_color_t zi_accent(void) {
-    return th_classic() ? TC(FIXED_MEDIA_WHITE) : TC(ACCENT_PRIMARY);
-}
-static lv_obj_t *g_zi_dim, *g_zi_ctl, *g_zi_title, *g_zi_artist, *g_zi_pp, *g_zi_times, *g_zi_fmt, *g_zi_lyr, *g_zi_big, *g_zi_of;
+static lv_obj_t *g_zi_dim, *g_zi_ctl, *g_zi_btn[3], *g_zi_title, *g_zi_artist, *g_zi_pp, *g_zi_times, *g_zi_fmt, *g_zi_lyr, *g_zi_big, *g_zi_of;
 static uint32_t g_zi_ctl_at, g_zi_hide_ms = 3000;
 static char g_zi_title_input[160], g_zi_artist_input[160];
 static int g_zi_moved;
@@ -1796,17 +1931,83 @@ static void zi_lyrics_shown(int on) {                       /* the record's lyri
             lv_obj_t *o = j == 3 ? imm_ghost : imm_lyr[j];
             if (o) lv_obj_set_style_opa(o, on ? imm_lyric_opacity[j] : LV_OPA_TRANSP, 0);
         }
+        if (imm_hint) lv_obj_set_style_opa(imm_hint, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lyrics_fx_set_draw(&imm_word_fx, on);
     }
 }
-static void zi_lyr_paint(void) {
-    if (!g_zi_lyr) return;
-    int on = simple_cfg_get_int("imm_lyrics", 1) != 0;
-    lv_label_set_text(g_zi_lyr, on ? "lyrics on" : "lyrics off");
-    lv_obj_set_style_text_color(g_zi_lyr, on ? zi_accent() : TC(FIXED_MEDIA_WHITE), 0);
-    lv_obj_set_style_text_opa(g_zi_lyr, on ? LV_OPA_COVER : 153, 0);
+#define ZI_DIM 184                                           /* 72 % over the record */
+static void zi_paint(void) {                                /* everything on the controls that carries the accent */
+    if (!g_zi_ctl) return;
+    lv_color_t acc = imm_accent();
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = g_zi_btn[i], *glyph = lv_obj_get_child(b, 0);
+        if (i != 1) continue;
+        if (!lv_color_eq(lv_obj_get_style_bg_color(b, 0), acc)) lv_obj_set_style_bg_color(b, acc, 0);
+        lv_obj_set_style_text_color(glyph, theme_on_color(acc), 0);
+    }
+    lv_obj_set_style_text_color(g_zi_fmt, acc, 0);
+    int on = imm_lyrics_on();
+    set_label_text_changed(g_zi_lyr, th_zune() ? (on ? "lyrics on" : "lyrics off") : th_null() ? (on ? "LYRICS ON" : "LYRICS OFF") : on ? "Lyrics on" : "Lyrics off");
+    lv_obj_set_style_bg_color(g_zi_lyr, on ? acc : TC(FIXED_MEDIA_WHITE), 0);
+    lv_obj_set_style_bg_opa(g_zi_lyr, on ? LV_OPA_COVER : 46, 0);
+    lv_obj_set_style_text_color(g_zi_lyr, on ? theme_on_color(acc) : TC(FIXED_MEDIA_WHITE), 0);
 }
-static void zi_controls(int on) {
+/* Title (one line, or two), artist and the rest, stacked by the faces' real heights: they differ a lot between themes. */
+static void zi_layout(void) {
+    enum { TOP = 52, BOTTOM = 152, ONE_W = 268, TWO_W = 226 };
+    const char *title = g_zi_title_input;
+    const lv_font_t *fa = imm_face(imm_step(23, 26, 26), NULL, 0), *ft = NULL;
+    int ha = fa->line_height, rows = 1, room = BOTTOM-TOP-ha-2, big = imm_step(34, 40, 44), low = imm_step(20, 22, 24);
+    lv_point_t z = {0, 0};
+    if (imm_accent_cap(title) && big > 26) big = imm_accent_cap(title);
+    for (int h = big; h >= low; h = ft->line_height-1) {          /* a very long title ends in "..." rather than in tiny print */
+        const lv_font_t *next = imm_face(h, NULL, 0);
+        if (ft && next->line_height >= ft->line_height) break;
+        ft = next;
+        lv_text_get_size(&z, title, ft, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (z.x <= ONE_W && ft->line_height*4 >= big*3) break;       /* fits on one line without getting much smaller */
+        if (2*ft->line_height > room) continue;
+        lv_text_get_size(&z, title, ft, 0, 0, TWO_W, LV_TEXT_FLAG_NONE);
+        rows = 2;
+        if (z.y <= 2*ft->line_height) break;
+    }
+    lv_text_get_size(&z, title, ft, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (z.x <= ONE_W) rows = 1;
+    if (fa->line_height > ft->line_height) {                          /* the artist never outweighs the title */
+        fa = ft;
+        ha = fa->line_height;
+    }
+    int ht = rows*ft->line_height, y = TOP+(BOTTOM-TOP-ht-2-ha)/2;
+    if (rows == 2 || y < TOP) y = BOTTOM-ha-2-ht;
+    lv_obj_set_style_text_font(g_zi_title, ft, 0);
+    lv_obj_set_size(g_zi_title, rows == 1 ? ONE_W : TWO_W, ht);
+    lv_obj_align(g_zi_title, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_set_style_text_font(g_zi_artist, fa, 0);
+    lv_obj_set_height(g_zi_artist, ha);
+    lv_obj_align(g_zi_artist, LV_ALIGN_TOP_MID, 0, y+ht+2);
+}
+static int zi_fade_tag;
+static void zi_fade_set(void *unused, int32_t v) {           /* 0 the record alone .. 1000 the controls */
+    (void)unused;
+    zi_fade_v = v;
+    lv_obj_set_style_bg_opa(g_zi_dim, (lv_opa_t)(ZI_DIM*v/1000), 0);
+    lv_obj_set_style_opa(g_zi_ctl, (lv_opa_t)(255*v/1000), 0);
+    if (v || g_zi_ctl_on) lv_obj_remove_flag(g_zi_ctl, LV_OBJ_FLAG_HIDDEN);   /* the buttons work from the first moment */
+    else lv_obj_add_flag(g_zi_ctl, LV_OBJ_FLAG_HIDDEN);
+    if (imm_fast) {                                         /* the baked lyric lines give way at the same pace */
+        for (int k = 0; k < 4; k++) imm_record_set_overlay_motion(imm_overlay_index[k], imm_lyric_offsets[k], imm_lyric_opacity[k]*(1000-v)/1000);
+        static uint32_t painted;
+        if (v == 0 || lv_tick_elaps(painted) >= imm_frame_period) {
+            painted = lv_tick_get();
+            imm_render_frame();
+        }
+    }
+}
+static void zi_fade_done(lv_anim_t *a) {
+    (void)a;
+    if (g_zi_ctl_on) zi_lyrics_shown(0);
+}
+static void zi_controls_fade(int on, int animate) {
     if (!g_zi_dim) return;
     if (on == g_zi_ctl_on && on) {
         g_zi_ctl_at = lv_tick_get();
@@ -1816,16 +2017,31 @@ static void zi_controls(int on) {
     g_zi_ctl_at = lv_tick_get();
     if (!th_null()) {
         lv_label_long_mode_t mode = on ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_CLIP;
-        if (g_zi_title && lv_label_get_long_mode(g_zi_title) != mode) lv_label_set_long_mode(g_zi_title, mode);
-        if (g_zi_artist && lv_label_get_long_mode(g_zi_artist) != mode) lv_label_set_long_mode(g_zi_artist, mode);
+        if (lv_label_get_long_mode(g_zi_artist) != mode) lv_label_set_long_mode(g_zi_artist, mode);
     }
-    lv_obj_set_style_bg_opa(g_zi_dim, on ? 173 : 0, 0);                       /* 68% */
+    lv_anim_delete(&zi_fade_tag, NULL);
     if (on) {
-        lv_obj_remove_flag(g_zi_ctl, LV_OBJ_FLAG_HIDDEN);
-        zi_lyr_paint();
+        zi_paint();
         zi_tick(NULL);
-    } else lv_obj_add_flag(g_zi_ctl, LV_OBJ_FLAG_HIDDEN);
-    zi_lyrics_shown(!on);
+    }
+    else zi_lyrics_shown(1);
+    if (!animate || !fsart_on || !screen_get_anim()) {
+        zi_fade_set(NULL, on ? 1000 : 0);
+        zi_fade_done(NULL);
+        return;
+    }
+    zi_fade_set(NULL, zi_fade_v);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &zi_fade_tag);
+    lv_anim_set_exec_cb(&a, zi_fade_set);
+    lv_anim_set_values(&a, zi_fade_v, on ? 1000 : 0);
+    lv_anim_set_duration(&a, 180);
+    lv_anim_set_completed_cb(&a, zi_fade_done);
+    lv_anim_start(&a);
+}
+static void zi_controls(int on) {                           /* at once; a tap and the timeout fade */
+    zi_controls_fade(on, 0);
 }
 /* Visible-control metadata: one DB lookup/stat per track, never a per-frame probe. */
 static void imm_tech_text(const track_state_t *st, char *out, size_t size) {
@@ -1880,11 +2096,12 @@ static void zi_tick(lv_timer_t *t) {
     char a[16], b[16], tb[48];
     mmss(st.position_ms, a, sizeof a);
     mmss(st.duration_ms, b, sizeof b);
-    snprintf(tb, sizeof tb, "%s  /  %s", a, b);
+    snprintf(tb, sizeof tb, "%s / %s", a, b);
     set_label_text_changed(g_zi_times, tb);
     if (title_changed) {
         copy_cstr(g_zi_title_input, sizeof g_zi_title_input, st.title);
         lv_label_set_text(g_zi_title, st.title);
+        zi_layout();
     }
     if (artist_changed) {
         copy_cstr(g_zi_artist_input, sizeof g_zi_artist_input, st.artist);
@@ -1892,13 +2109,19 @@ static void zi_tick(lv_timer_t *t) {
     }
     char tech[96];
     imm_tech_text(&st, tech, sizeof tech);
-    set_label_text_changed(g_zi_fmt, tech);
+    for (char *q; (q = strstr(tech, " / ")) && strlen(tech)+2 < sizeof tech;) {      /* "FLAC . 921 kbps . 44.1 kHz" */
+        memmove(q+4, q+3, strlen(q+3)+1);
+        memcpy(q, " \xC2\xB7 ", 4);
+    }
+    if (strcmp(lv_label_get_text(g_zi_fmt), tech)) {         /* as large as the circle allows at this height */
+        lv_obj_set_style_text_font(g_zi_fmt, imm_face(imm_step(19, 22, 25), tech, 236), 0);
+        lv_label_set_text(g_zi_fmt, tech);
+    }
     set_label_text_changed(g_zi_pp, ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     if (changed) {
         g_zi_hide_ms = 3000;
-        lv_obj_t *rows[] = {g_zi_title, g_zi_artist};
-        for (int i = 0; i < 2; i++) {
-            lv_obj_t *l = rows[i];
+        {
+            lv_obj_t *l = g_zi_artist;
             const lv_font_t *f = lv_obj_get_style_text_font(l, 0);
             lv_point_t z;
             lv_text_get_size(&z, lv_label_get_text(l), f, lv_obj_get_style_text_letter_space(l, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -1911,7 +2134,7 @@ static void zi_tick(lv_timer_t *t) {
         }
         g_zi_ctl_at = lv_tick_get();
     }
-    if (lv_tick_elaps(g_zi_ctl_at) > g_zi_hide_ms) zi_controls(0);                     /* allow extra reading time for scrolling metadata */
+    if (lv_tick_elaps(g_zi_ctl_at) > g_zi_hide_ms) zi_controls_fade(0, 1);                     /* allow extra reading time for scrolling metadata */
 }
 static void zi_cmd_cb(lv_event_t *e) {
     ui_transport_command((const char *)lv_event_get_user_data(e));
@@ -1923,44 +2146,35 @@ static void zi_lyr_cb(lv_event_t *e) {
     int on = simple_cfg_get_int("imm_lyrics", 1) != 0;
     simple_cfg_set_int("imm_lyrics", !on);
     ui_imm_style_apply();           /* the record's lyrics follow at once */
-    zi_lyr_paint();
+    zi_paint();
     g_zi_ctl_at = lv_tick_get();
     zi_lyrics_shown(0);
 }
-static lv_obj_t *zi_btn(lv_obj_t *par, const char *glyph, int x, int d, const char *cmd, const char *action, int ring) {
+static lv_obj_t *zi_btn(lv_obj_t *par, const char *glyph, int x, int d, const char *cmd, const char *action, int main) {
     lv_obj_t *b = lv_button_create(par);
     lv_obj_remove_style_all(b);
     kit_keep(b);
     lv_obj_set_size(b, d, d);
-    lv_obj_align(b, LV_ALIGN_TOP_MID, x, 214 - d / 2);
+    lv_obj_align(b, LV_ALIGN_TOP_MID, x, 197 - d / 2);
     lv_obj_set_style_radius(b, th_null() ? 6 : LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(b, ui_current_accent(), 0);
-    lv_obj_set_style_bg_opa(b, ring ? 40 : 24, 0);
-    lv_obj_set_style_bg_opa(b, 90, LV_STATE_PRESSED);
-    lv_obj_set_style_border_width(b, 1, 0);
-    lv_obj_set_style_border_color(b, ui_current_accent(), 0);
-    lv_obj_set_style_border_opa(b, LV_OPA_40, 0);
-    if (ring) {
-        lv_obj_set_style_radius(b, th_null() ? 6 : LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_width(b, 2, 0);
-        lv_obj_set_style_border_color(b, TC(FIXED_MEDIA_WHITE), 0);
-        lv_obj_set_style_border_opa(b, LV_OPA_COVER, 0);
-    }
+    lv_obj_set_style_bg_color(b, TC(FIXED_MEDIA_WHITE), 0);
+    lv_obj_set_style_bg_opa(b, main ? LV_OPA_COVER : 46, 0);
+    lv_obj_set_style_bg_opa(b, main ? 200 : 100, LV_STATE_PRESSED);
     lv_obj_t *l = lv_label_create(b);
     kit_keep(l);
     lv_label_set_text(l, glyph);
-    lv_obj_set_style_text_font(l, TF(UI_24), 0);
+    lv_obj_set_style_text_font(l, main ? theme_font_original(32) : theme_font_original(24), 0);     /* the symbols are the same in every face */
     lv_obj_set_style_text_color(l, TC(FIXED_MEDIA_WHITE), 0);
     lv_obj_center(l);
     ui_on(b, zi_cmd_cb, LV_EVENT_CLICKED, (void *)cmd, action, UI_CORE);
-    return l;
+    return b;
 }
 static void zi_scrub(long pos, long dur, int on) {          /* Figma the cover dims further, a big timestamp */
     if (!g_zi_big) return;
     if (!on || dur <= 0) {
         lv_obj_add_flag(g_zi_big, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zi_of, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_style_bg_opa(g_zi_dim, g_zi_ctl_on ? 173 : 0, 0);
+        lv_obj_set_style_bg_opa(g_zi_dim, g_zi_ctl_on ? ZI_DIM : 0, 0);
         return;
     }
     if (g_zi_ctl_on) zi_controls(0);
@@ -1990,14 +2204,6 @@ static lv_obj_t *zi_label(lv_obj_t *par, const lv_font_t *f, lv_color_t c, int w
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
     lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
     return l;
-}
-static const lv_font_t *imm_null_font(int max_height) {
-    const theme_font_role_t roles[] = {THEME_FONT_UI_20, THEME_FONT_UI_18, THEME_FONT_UI_16, THEME_FONT_UI_14, THEME_FONT_UI_12};
-    for (unsigned i = 0; i < sizeof roles/sizeof roles[0]; i++) {
-        const lv_font_t *f = theme_font(roles[i]);
-        if (lv_font_get_line_height(f) <= max_height) return f;
-    }
-    return TF(UI_12);
 }
 /* Edge hints on the controls layer: a small arrow at the bottom and at the right. While the controls are up, a tap
  * on one or an inward pull from that edge opens what it points to, and a pull down from the top opens Quick Settings.
@@ -2048,15 +2254,7 @@ static void imm_controls_build(lv_obj_t *fs) {
     g_zi_title_input[0] = g_zi_artist_input[0] = 0;
     if (th_zune()) {                  /* once, on top of the record's layers */
         imm_record_set_ring_full(1);                           /* the baked ring: the whole rim */
-        for (int j = 0; j < 3; j++) if (imm_lyr[j]) {              /* the record's lyric lines in Open Sans Light */
-            const lv_font_t *f = zune_font(j == 1 ? TF(UI_24) : TF(UI_18));
-            lv_obj_set_style_text_font(imm_lyr[j], f, 0);
-            lv_obj_set_style_max_height(imm_lyr[j], (j == 1 ? 4 : 2) * lv_font_get_line_height(f), 0);
-        }
-        if (imm_hint) {
-            lv_obj_set_style_text_font(imm_hint, TF(UI_14), 0);
-            lv_label_set_text(imm_hint, "no synced lyrics for this song");
-        }
+        if (imm_hint) lv_label_set_text(imm_hint, "no synced lyrics for this song");
         if (imm_prog) {
             lv_obj_set_size(imm_prog, 352, 352);
             lv_obj_center(imm_prog);   /* (the plain renderer's ring, the same) */
@@ -2074,43 +2272,32 @@ static void imm_controls_build(lv_obj_t *fs) {
     lv_obj_remove_style_all(g_zi_ctl);
     lv_obj_set_size(g_zi_ctl, 360, 360);
     lv_obj_remove_flag(g_zi_ctl, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *heading = zi_label(g_zi_ctl, th_zune() ? TF(UI_22) : TF(UI_20), TC(FIXED_MEDIA_WHITE), 230, th_null() ? 30 : 40);
-    lv_label_set_text(heading, th_zune() ? "now playing" : th_null() ? "NOW PLAYING" : "Now playing");
-    const lv_font_t *ft = th_zune() ? TF(UI_32) : th_null() ? imm_null_font(26) : th_braun_family() ? br_font(30, 0) : TF(UI_32);
-    const lv_font_t *fa = th_zune() ? zune_font(&font_zune_light_28) : th_null() ? imm_null_font(22) : th_braun_family() ? br_font(26, 0) : TF(UI_28);
-    g_zi_title = zi_label(g_zi_ctl, ft, TC(FIXED_MEDIA_WHITE), 280, th_null() ? 70 : 82);
-    g_zi_artist = zi_label(g_zi_ctl, fa, TC(FIXED_MEDIA_WHITE), 272, th_null() ? 128 : 132);
-    lv_obj_set_height(g_zi_title, lv_font_get_line_height(ft));
-    lv_obj_set_height(g_zi_artist, lv_font_get_line_height(fa));
-    lv_label_set_long_mode(g_zi_title, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_label_set_long_mode(g_zi_artist, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    if (th_null()) {
-        /* Two bounded lines each, no marquee or vertical scroll. DOT wraps and
-         * ellipsizes only when a name exceeds those two lines. */
-        lv_obj_set_height(g_zi_title, 2*lv_font_get_line_height(ft));
-        lv_obj_set_height(g_zi_artist, 2*lv_font_get_line_height(fa));
-        lv_label_set_long_mode(g_zi_title, LV_LABEL_LONG_DOT);
-        lv_label_set_long_mode(g_zi_artist, LV_LABEL_LONG_DOT);
-    }
-    lv_obj_set_style_text_letter_space(g_zi_title, th_null() ? 0 : -1, 0);
-    zi_btn(g_zi_ctl, LV_SYMBOL_PREV, -78, 52, "0201000C0002", "imm.zune.prev", 0);
-    g_zi_pp = zi_btn(g_zi_ctl, LV_SYMBOL_PAUSE, 0, 68, "0201000C0000", "imm.zune.pp", 1);
-    zi_btn(g_zi_ctl, LV_SYMBOL_NEXT, 78, 52, "0201000C0001", "imm.zune.next", 0);
-    g_zi_times = zi_label(g_zi_ctl, TF(UI_12), TC(FIXED_MEDIA_WHITE), 0, 255);
-    lv_obj_set_style_text_letter_space(g_zi_times, 1, 0);
-    g_zi_fmt = zi_label(g_zi_ctl, TF(UI_10), zi_accent(), 300, 278);
-    lv_obj_set_height(g_zi_fmt, lv_font_get_line_height(TF(UI_10)));
-    lv_obj_set_style_text_letter_space(g_zi_fmt, 1, 0);
-    g_zi_lyr = zi_label(g_zi_ctl, TF(UI_14), zi_accent(), 0, 302);      /* lyrics on / off */
+    const lv_font_t *info = imm_face(28, NULL, 0);
+    g_zi_title = zi_label(g_zi_ctl, info, TC(FIXED_MEDIA_WHITE), 226, 56);      /* zi_layout() sizes both */
+    g_zi_artist = zi_label(g_zi_ctl, info, TC(FIXED_MEDIA_WHITE), 268, 120);
+    lv_obj_set_style_text_opa(g_zi_artist, 217, 0);
+    g_zi_btn[0] = zi_btn(g_zi_ctl, LV_SYMBOL_PREV, -92, 60, "0201000C0002", "imm.zune.prev", 0);
+    g_zi_btn[1] = zi_btn(g_zi_ctl, LV_SYMBOL_PAUSE, 0, 80, "0201000C0000", "imm.zune.pp", 1);
+    g_zi_btn[2] = zi_btn(g_zi_ctl, LV_SYMBOL_NEXT, 92, 60, "0201000C0001", "imm.zune.next", 0);
+    g_zi_pp = lv_obj_get_child(g_zi_btn[1], 0);
+    g_zi_times = zi_label(g_zi_ctl, imm_face(imm_step(26, 31, 34), NULL, 0), TC(FIXED_MEDIA_WHITE), 0, 0);
+    lv_obj_align(g_zi_times, LV_ALIGN_CENTER, 0, 256-180);
+    g_zi_fmt = zi_label(g_zi_ctl, imm_face(22, NULL, 0), imm_accent(), 0, 0);
+    lv_obj_align(g_zi_fmt, LV_ALIGN_CENTER, 0, 284-180);
+    g_zi_lyr = zi_label(g_zi_ctl, imm_face(22, NULL, 0), TC(FIXED_MEDIA_WHITE), 0, 0);      /* lyrics on / off */
+    lv_obj_set_style_radius(g_zi_lyr, th_null() ? 6 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_pad_hor(g_zi_lyr, 14, 0);
+    lv_obj_set_style_pad_ver(g_zi_lyr, 3, 0);
+    lv_obj_align(g_zi_lyr, LV_ALIGN_CENTER, 0, 314-180);
     lv_obj_add_flag(g_zi_lyr, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(g_zi_lyr, 8);   /* clear of the bottom handle */
+    lv_obj_set_ext_click_area(g_zi_lyr, 6);   /* clear of the bottom handle */
     ui_on(g_zi_lyr, zi_lyr_cb, LV_EVENT_CLICKED, NULL, "imm.zune.lyrics", UI_REACHABLE);
     zi_hint_arrow(g_zi_ctl, LV_SYMBOL_UP, LV_ALIGN_BOTTOM_MID, 0, -16);      /* Queue / Up Next */
     zi_hint_arrow(g_zi_ctl, LV_SYMBOL_LEFT, LV_ALIGN_RIGHT_MID, -16, 0);     /* Search */
     lv_obj_add_flag(g_zi_ctl, LV_OBJ_FLAG_HIDDEN);
     g_zi_big = zi_label(fs, &font_zune_light_72, TC(FIXED_MEDIA_WHITE), 0, 118);
     lv_obj_set_style_text_letter_space(g_zi_big, -3, 0);
-    g_zi_of = zi_label(fs, TF(UI_14), TC(FIXED_MEDIA_WHITE), 0, 204);
+    g_zi_of = zi_label(fs, imm_face(26, NULL, 0), TC(FIXED_MEDIA_WHITE), 0, 204);
     lv_obj_set_style_text_opa(g_zi_of, 153, 0);
     lv_obj_add_flag(g_zi_big, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(g_zi_of, LV_OBJ_FLAG_HIDDEN);
@@ -2201,7 +2388,7 @@ static void imm_control_reset(void) {
     imm_tracking = imm_dragging = imm_anchor_valid = imm_edge = imm_dirty = 0;
     ui_seek_preview(0, 0, 0);
     imm_last_spin = lv_tick_get();
-    if (imm_timer) lv_timer_set_period(imm_timer, imm_playing ? imm_frame_period : 250);
+    if (imm_timer) lv_timer_set_period(imm_timer, imm_period());
 }
 void ui_imm_control_cancel(void) {
     imm_control_reset();
@@ -2359,7 +2546,7 @@ static void fsart_click_cb(lv_event_t *e) {
             if (!g_zi_moved && abs(zp.x - g_zi_p0.x) < 16 && abs(zp.y - g_zi_p0.y) < 16 && g_zi_p0.x > 24) {
                 int h = g_zi_ctl_on ? imm_handle_hit(g_zi_p0) : IMM_PULL_NONE;
                 if (h) ui_imm_edge_open(h);
-                else zi_controls(!g_zi_ctl_on);
+                else zi_controls_fade(!g_zi_ctl_on, 1);
             }
             return;
         }
@@ -2658,7 +2845,6 @@ static void apply_accent(void)
             lv_obj_set_style_bg_color(transport[i], np_col(), 0);
             if (i != 1) lv_obj_set_style_border_color(transport[i], np_col(), 0);
         }
-        if (g_zi_fmt) lv_obj_set_style_text_color(g_zi_fmt, np_col(), 0);
         if (g_zfmt) lv_obj_set_style_text_color(g_zfmt, np_col(), 0);
         if (ring) lv_obj_set_style_bg_color(ring, np_col(), LV_PART_KNOB);
     }
@@ -2666,7 +2852,8 @@ static void apply_accent(void)
         lv_obj_set_style_arc_color(ring, np_col(), LV_PART_INDICATOR);
     }
     if (vol_arc) lv_obj_set_style_arc_color(vol_arc, np_col(), LV_PART_INDICATOR);
-    if (imm_prog) lv_obj_set_style_arc_color(imm_prog, th_classic() ? TC(FIXED_MEDIA_WHITE) : np_col(), LV_PART_INDICATOR);
+    if (imm_prog) lv_obj_set_style_arc_color(imm_prog, imm_accent(), LV_PART_INDICATOR);
+    zi_paint();
 
     if (cover_note) {
         lv_obj_set_style_text_color(cover_note, TC(FIXED_MEDIA_WHITE), LV_PART_MAIN);
@@ -6636,29 +6823,29 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_style_bg_opa(scrim, LV_OPA_COVER, 0);
     lv_obj_clear_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
 
-    /* synced lyrics: previous (dim) / current (bright) / next (dim). They wrap instead of being cut, and
-     * the block is anchored to the bottom, so a long current line pushes the previous one up. */
+    /* synced lyrics: previous (dim) / current (bright) / next (dim). The current line wraps, its neighbours take one
+     * line each; the block is anchored to the bottom, so a long current line pushes the previous one up. */
     for (int j = 0; j < 3; j++) {
         imm_lyr[j] = lv_label_create(fsart);
-        lv_obj_set_width(imm_lyr[j], j == 1 ? 272 : (j == 0 ? 250 : 226));  /* the circle narrows downward */
-        style_text(imm_lyr[j], j == 1 ? &s_font24 : &s_font18, j == 1 ? TC(FIXED_MEDIA_LYRIC_CURRENT) : TC(FIXED_MEDIA_LYRIC_ADJACENT));
-        lv_obj_set_style_text_align(imm_lyr[j], LV_TEXT_ALIGN_CENTER, 0);
-        lv_label_set_long_mode(imm_lyr[j], LV_LABEL_LONG_WRAP);             /* reflow, never cut mid-line */
-        lv_obj_set_style_max_height(imm_lyr[j], j == 1 ? 4 * 26 : 2 * 21, 0);   /* current up to 4 lines */
+        const lv_font_t *f = imm_face(j == 1 ? imm_cur_height() : imm_adj_height(), NULL, 0);
+        lv_obj_set_width(imm_lyr[j], j == 1 ? IMM_CUR_W : j == 0 ? 268 : th_zune() ? 194 : 206);   /* the circle narrows downward */
+        style_text(imm_lyr[j], f, j == 1 ? TC(FIXED_MEDIA_LYRIC_CURRENT) : TC(FIXED_MEDIA_LYRIC_ADJACENT));
+        lv_label_set_long_mode(imm_lyr[j], j == 1 ? LV_LABEL_LONG_WRAP : LV_LABEL_LONG_DOT);   /* the neighbours: one line each */
+        if (j == 1) lv_obj_set_style_max_height(imm_lyr[j], 4*lv_font_get_line_height(f), 0);
+        else lv_obj_set_height(imm_lyr[j], lv_font_get_line_height(f));
         lv_label_set_text(imm_lyr[j], "");
         lv_obj_clear_flag(imm_lyr[j], LV_OBJ_FLAG_CLICKABLE);
     }
     imm_ghost = lv_label_create(fsart);
-    lv_obj_set_width(imm_ghost, 250);
-    style_text(imm_ghost, &s_font18, TC(FIXED_MEDIA_LYRIC_ADJACENT));
+    lv_obj_set_width(imm_ghost, 268);
+    style_text(imm_ghost, imm_face(imm_adj_height(), NULL, 0), TC(FIXED_MEDIA_LYRIC_ADJACENT));
     lv_obj_set_style_text_align(imm_ghost, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(imm_ghost, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_max_height(imm_ghost, 42, 0);
+    lv_label_set_long_mode(imm_ghost, LV_LABEL_LONG_CLIP);
     lv_label_set_text(imm_ghost, "");
     lv_obj_remove_flag(imm_ghost, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(imm_ghost, LV_OBJ_FLAG_HIDDEN);
     imm_hint = lv_label_create(fsart);
-    style_text(imm_hint, &s_font14, TC(FIXED_MEDIA_HINT));
+    style_text(imm_hint, imm_face(imm_step(19, 22, 25), "No synced lyrics for this track", 280), TC(FIXED_MEDIA_LYRIC_ADJACENT));
     lv_label_set_text(imm_hint, "No synced lyrics for this track");
     lv_obj_align(imm_hint, LV_ALIGN_TOP_MID, 0, 266);
     lv_obj_clear_flag(imm_hint, LV_OBJ_FLAG_CLICKABLE);

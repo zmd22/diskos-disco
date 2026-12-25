@@ -33,6 +33,8 @@ typedef struct {
     const char *sd_root;      /* /tmp/sdcard */
     const char *data_root;    /* /usr/data */
     const char *mounts;       /* /proc/mounts */
+    const char *discfw_release;   /* /etc/discfw-release (discfw only) */
+    const char *fiio_recovery;    /* /usr/data/.recovery/recovery_version, "recovery_version=18" (discfw only) */
 } sys_paths_t;
 extern const sys_paths_t SYS_DEV_PATHS;
 
@@ -45,6 +47,7 @@ int  sys_about_collect(const sys_paths_t *p, const char *diskos_id, sys_about_ro
 int  sys_is_mounted(const char *mounts, const char *dir);   /* 1 = dir is a mount point in mounts */
 int  sys_kv(const char *text, const char *key, char *out, size_t n);   /* KEY=value line lookup; 0 found */
 void sys_fw_label(int ver, char *buf, size_t n);                        /* 257 -> "V2.57", <= 0 -> "--" */
+void sys_fiio_kernel(const char *build, const char *release, char *buf, size_t n);   /* uname's "#236 SMP ..." -> "V2.57"; an unknown one -> "Linux 4.4.94 #99" */
 void sys_fmt_bytes(unsigned long long b, char *buf, size_t n);          /* "1.5 GB" */
 
 /* ---- local update from the SD card ---- */

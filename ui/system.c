@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
+#include <sys/utsname.h>
 #include <stdarg.h>
 #include "screens.h"
 #include "theme.h"
@@ -35,7 +36,8 @@
 
 const sys_paths_t SYS_DEV_PATHS = {
     "/etc/product_version/version.in", "/sys/class/net/wlan0/address", "/sys/class/bluetooth/hci0/address",
-    "/sys/class/power_supply/cw221X-bat", "/tmp/sdcard", "/usr/data", "/proc/mounts"
+    "/sys/class/power_supply/cw221X-bat", "/tmp/sdcard", "/usr/data", "/proc/mounts",
+    "/etc/discfw-release", "/usr/data/.recovery/recovery_version"
 };
 
 /* ---------------------------------------------------------------- small helpers */
@@ -123,20 +125,58 @@ int sys_is_mounted(const char *mounts, const char *dir) {   /* 1 = dir is a moun
     fclose(f);
     return found;
 }
-int sys_about_collect(const sys_paths_t *pp, const char *diskos_id, sys_about_row_t *rows, int max) {
-    const sys_paths_t *p = pp ? pp : &SYS_DEV_PATHS;
-    int n = 0;
-    char vi[512] = "", prod[48] = "", mainv[16] = "", recv[16] = "", mac[32], path[200], b[64];
+void sys_fiio_kernel(const char *build, const char *release, char *buf, size_t n) {
+    static const struct { int build, ver; } KNOWN[] = { { 236, 257 }, { 263, 273 } };   /* read from FiiO's update files */
+    int b = 0;
+    if (build && build[0] == '#') b = atoi(build + 1);
+    for (size_t i = 0; b > 0 && i < sizeof KNOWN / sizeof KNOWN[0]; i++) {
+        if (KNOWN[i].build != b) continue;
+        sys_fw_label(KNOWN[i].ver, buf, n);
+        return;
+    }
+    if (b > 0) snprintf(buf, n, "Linux %s #%d", release, b);
+    else       snprintf(buf, n, "Linux %s", release);
+}
+/* discfw has no version.in: the system comes from discfw's own release file, FiiO's version from the running kernel */
+static void add_discfw_rows(const sys_paths_t *p, sys_about_row_t *rows, int *n, int max) {
+    add_row(rows, n, max, "Model", "FiiO Snowsky Disc");      /* nothing on the player names it; discfw runs on no other */
+    char txt[512] = "", ver[32] = "";
+    read_small(p->discfw_release, txt, sizeof txt);
+    for (const char *l = txt; l; l = strchr(l, '\n')) {
+        if (*l == '\n') l++;
+        if (sscanf(l, "version %31s", ver) == 1) break;
+    }
+    if (ver[0]) add_row(rows, n, max, "Firmware", "discfw %s", ver);
+    else        add_row(rows, n, max, "Firmware", "discfw");
+    struct utsname u;
+    if (uname(&u) != 0) return;
+    char k[48], rec[16] = "";
+    sys_fiio_kernel(u.version, u.release, k, sizeof k);
+    txt[0] = 0;
+    read_small(p->fiio_recovery, txt, sizeof txt);            /* written by FiiO's updater; not on every player */
+    int rv = sys_kv(txt, "recovery_version", rec, sizeof rec) == 0 ? atoi(rec) : 0;
+    if (rv > 0) add_row(rows, n, max, "FiiO base", "%s (recovery %d)", k, rv);
+    else        add_row(rows, n, max, "FiiO base", "%s", k);
+}
+static void add_stock_rows(const sys_paths_t *p, sys_about_row_t *rows, int *n, int max) {
+    char vi[512] = "", prod[48] = "", mainv[16] = "", recv[16] = "";
     read_small(p->version_in, vi, sizeof vi);
     if (sys_kv(vi, "PRODUCT", prod, sizeof prod) != 0) snprintf(prod, sizeof prod, "--");
     for (char *c = prod; *c; c++) if (*c == '_') *c = ' ';
-    add_row(rows, &n, max, "Model", "%s", prod);
+    add_row(rows, n, max, "Model", "%s", prod);
     int mv = sys_kv(vi, "MAIN_OS_VER", mainv, sizeof mainv) == 0 ? atoi(mainv) : 0;
     int rv = sys_kv(vi, "RECOVERY_OS_VER", recv, sizeof recv) == 0 ? atoi(recv) : 0;
     char fw[16];
     sys_fw_label(mv, fw, sizeof fw);
-    if (rv > 0) add_row(rows, &n, max, "Firmware", "%s (recovery %d)", fw, rv);
-    else       add_row(rows, &n, max, "Firmware", "%s", fw);
+    if (rv > 0) add_row(rows, n, max, "Firmware", "%s (recovery %d)", fw, rv);
+    else        add_row(rows, n, max, "Firmware", "%s", fw);
+}
+int sys_about_collect(const sys_paths_t *pp, const char *diskos_id, sys_about_row_t *rows, int max) {
+    const sys_paths_t *p = pp ? pp : &SYS_DEV_PATHS;
+    int n = 0;
+    char mac[32], path[200], b[64];
+    if (ON_DISCFW) add_discfw_rows(p, rows, &n, max);
+    else           add_stock_rows(p, rows, &n, max);
     add_row(rows, &n, max, "diskOS", "%s", diskos_id && *diskos_id ? diskos_id : "--");
     add_row(rows, &n, max, "Wi-Fi MAC", "%s", read_small(p->wlan_mac, mac, sizeof mac) == 0 && mac[0] ? mac : "--");
     add_row(rows, &n, max, "Bluetooth MAC", "%s", read_small(p->bt_mac, mac, sizeof mac) == 0 && mac[0] ? mac : "unavailable");

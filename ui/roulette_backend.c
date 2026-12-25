@@ -1,398 +1,512 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Album Roulette, built in: the album sampler and cover preparation, from the Album Roulette 1.3.1 app,
- * unchanged in behaviour. A background thread reservoir-samples up to POOL albums (4+ tracks) from the whole library
- * and prepares a round 224 px cover for each: from its SD cache (read-only file mappings, reclaimable), else decoded
- * by the serialised built-in decoder with a 4-16 MiB cap, else a shared placeholder.
- * Playing the winner is mq_ui's own album plan (roulette_spin.c), so the old player hand-over is gone. */
+/* Album Roulette: the draw and the covers.
+ *
+ * The draw comes from the song list in memory (mdb_album_sample): up to DRAW_MAX albums with 4+ songs in random order,
+ * every album of the library with the same chance. The winners are simply the first, second, ... of them. The other
+ * pockets are taken from the same draw, those first whose cover is already on the card, so the wheel fills quickly.
+ *
+ * A pocket keeps a 32 x 40 picture (2.5 KB). Large covers are read one at a time, when the ball comes by: there are three
+ * buffers, for the one shown, the one being read and the winner's. A cover comes from the roulette's own files on the
+ * card (.diskos/album-roulette), else the player's cover cache, else it is decoded (artdec, 4-16 MB while it runs) and
+ * kept on the card. An album without one gets a drawn record in a colour of its own. */
 #include "memlocked.h"
 #include "roulette_backend.h"
-#include "sqlite3.h"
-#include <errno.h>
+#include "artcache.h"
+#include "musicdb.h"
+#include "sdio.h"
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
-#include <signal.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <sys/vfs.h>
-#include <sys/mman.h>
-#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#include <utime.h>
-#ifndef DB_PATH
-#define DB_PATH "/usr/data/fiio/db/song.db"
-#endif
-extern char **environ;
-album_t albums[POOL];
-int album_count;
-atomic_int prepared, progress, cancelled;
-char load_error[160];
-static uint32_t rng;
-/* One shared fallback, never 37 separately allocated placeholders. */
-static uint32_t fallback_pixels[ROULETTE_ART_SIZE*ROULETTE_ART_SIZE];
-static pthread_once_t fallback_once = PTHREAD_ONCE_INIT;
-static unsigned heap_covers;
-#define HEAP_COVER_LIMIT 3
-static void init_fallback(void) {
-    placeholder(fallback_pixels, 0);
-}
-static void use_fallback(album_t *a) {
-    release_artwork(a);
-    pthread_once(&fallback_once, init_fallback);
-    a->pixels = fallback_pixels;
-}
-static const char *sidecars[] = {"cover.jpg", "folder.jpg", "cover.jpeg", "folder.jpeg", "cover.png", "folder.png", "cover.bmp", "folder.bmp", "Cover.jpg", "Folder.jpg", "Cover.png", "Folder.png"};
-#ifndef CACHE_DIR
-#define CACHE_DIR "/tmp/sdcard/.diskos/album-roulette"
-#endif
 #ifndef SD_ROOT
 #define SD_ROOT "/tmp/sdcard"
 #endif
-#ifndef ART_HELPER
-#define ART_HELPER "/opt/diskos/bin/diskos-artdec"
-#endif
-#define CACHE_LIMIT 128
-/* Cache only successfully decoded covers, bounded to ~25 MiB; failure is harmless. */
-static int cache_available;
-static void cache_init(void) {
-    struct statvfs fs;
-    struct statfs filesystem;
-    cache_available = 0;
-    /* An unmounted SD directory must not turn the persistent cache into a RAM cache. */
-    if (statfs(SD_ROOT, &filesystem) || filesystem.f_type == 0x01021994 || (unsigned long)filesystem.f_type == 0x858458f6u) return;
-    if (statvfs(SD_ROOT, &fs) || (uint64_t)fs.f_bavail*fs.f_frsize < 64u*1024u*1024u) return;
-    if (mkdir(SD_ROOT "/.diskos", 0755) && errno != EEXIST) return;
-    if (mkdir(CACHE_DIR, 0755) && errno != EEXIST) return;
-    cache_available = 1;
-}
-static uint64_t hash_bytes(uint64_t h, const void *bytes, size_t n) {
-    const unsigned char *p = bytes;
-    while (n--) {
-        h ^= *p++;
-        h *= 1099511628211ULL;
-    }
-    return h;
-}
-static uint64_t hash_file(uint64_t h, const char *path) {
-    struct stat s;
-    h = hash_bytes(h, path, strlen(path)+1);
-    if (stat(path, &s)) return h;
-    int64_t v[] = {s.st_size, s.st_mtime, s.st_mtim.tv_nsec, s.st_ctime, s.st_ctim.tv_nsec};
-    return hash_bytes(h, v, sizeof v);
-}
-static int cache_key(const album_t *a, char *out, size_t cap) {
-    struct stat s;
-    if (!cache_available || stat(a->path, &s)) return 0;
-    uint64_t h = hash_file(1469598103934665603ULL, a->path);
-    static const char recipe[] = "roulette-224-direct-aa-v1";
-    h = hash_bytes(h, recipe, sizeof recipe);
-    char side[1200];
-    snprintf(side, sizeof side, "%s", a->path);
-    char *slash = strrchr(side, '/');
-    if (slash) for (unsigned i = 0; i < sizeof sidecars/sizeof *sidecars; i++) {
-        snprintf(slash+1, sizeof side-(size_t)(slash+1-side), "%s", sidecars[i]);
-        h = hash_file(h, side);
-    }
-    snprintf(out, cap, CACHE_DIR "/%016llx.argb", (unsigned long long)h);
-    return 1;
-}
-void release_artwork(album_t *a) {
-    if (a->pixels && a->pixels != fallback_pixels) {
-        if (a->pixels_mapped) munmap(a->pixels, ROULETTE_ART_SIZE*ROULETTE_ART_SIZE*4);
-        else {
-            free(a->pixels);
-            if (heap_covers) heap_covers--;
-        }
-    }
-    a->pixels = NULL;
-    a->pixels_mapped = 0;
-}
-/* Clean, file-backed pages can be reclaimed instead of pinning all 37 covers in heap. */
-static int cache_map(const char *path, album_t *a) {
-    int fd = open(path, O_RDONLY|O_CLOEXEC);
-    if (fd < 0) return 0;
-    struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size != ROULETTE_ART_SIZE*ROULETTE_ART_SIZE*4) {
-        close(fd);
-        return 0;
-    }
-    void *pixels = mmap(NULL, ROULETTE_ART_SIZE*ROULETTE_ART_SIZE*4, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (pixels == MAP_FAILED) return 0;
-    release_artwork(a);
-    a->pixels = pixels;
-    a->pixels_mapped = 1;
-    utime(path, NULL);
-    return 1;
-}
-static void cache_write(const char *path, const uint32_t *pixels) {
-    char temp[300];
-    snprintf(temp, sizeof temp, "%s.XXXXXX", path);
-    int fd = mkstemp(temp);
-    if (fd < 0) return;
-    FILE *f = fdopen(fd, "wb");
-    if (!f) {
-        close(fd);
-        unlink(temp);
-        return;
-    }
-    int ok = fwrite(pixels, 4, ROULETTE_ART_SIZE*ROULETTE_ART_SIZE, f) == ROULETTE_ART_SIZE*ROULETTE_ART_SIZE;
-    if (fclose(f)) ok = 0;
-    if (ok) rename(temp, path);
-    unlink(temp);
-}
-static void cache_trim(void) {
-    if (!cache_available) return;
-    /* Select one oldest file per pass. A launch adds at most 37 files. */
-    for (int pass = 0; pass <= POOL; pass++) {
-        DIR *d = opendir(CACHE_DIR);
-        if (!d) return;
-        struct dirent *e;
-        int n = 0;
-        time_t oldest = 0;
-        char victim[300] = "";
-        while ((e = readdir(d))) {
-            if (strlen(e->d_name) != 21 || strcmp(e->d_name+16, ".argb")) continue;
-            char p[300];
-            snprintf(p, sizeof p, CACHE_DIR "/%.21s", e->d_name);
-            struct stat s;
-            if (stat(p, &s) || !S_ISREG(s.st_mode)) continue;
-            n++;
-            if (!victim[0] || s.st_mtime < oldest) {
-                oldest = s.st_mtime;
-                snprintf(victim, sizeof victim, "%s", p);
-            }
-        }
-        closedir(d);
-        if (n <= CACHE_LIMIT || !victim[0]) return;
-        if (unlink(victim)) return;
-    }
-}
-static unsigned char mask[ROULETTE_ART_SIZE*ROULETTE_ART_SIZE];
-static pthread_once_t mask_once = PTHREAD_ONCE_INIT;
-static void init_mask(void) {
-    for (int y = 0; y < ROULETTE_ART_SIZE; y++) for (int x = 0; x < ROULETTE_ART_SIZE; x++) {
-        int count = 0;
-        for (int sy = 0; sy < 4; sy++) for (int sx = 0; sx < 4; sx++) {
-            int dx = x*8+sx*2+1-ROULETTE_ART_SIZE*4, dy = y*8+sy*2+1-ROULETTE_ART_SIZE*4;
-            count += dx*dx+dy*dy <= ROULETTE_ART_SIZE*ROULETTE_ART_SIZE*16;
-        }
-        mask[y*ROULETTE_ART_SIZE+x] = (unsigned char)((count*255+8)/16);
-    }
-}
+#define CACHE_DIR SD_ROOT "/.diskos/album-roulette"
+#define CACHE_FILES 240                              /* about 24 MB */
+#define COVER_BYTES (COVER * COVER * 2)
+#define WALL 148                                     /* the player's own cached cover */
+int artdec_roulette(const char *, const char *, size_t, const atomic_int *);   /* writes COVER x COVER BGRA */
+
+typedef struct roulette_work {
+    pthread_mutex_t mu;
+    pthread_cond_t wake;
+    int refs;
+    atomic_int cancelled;
+    int spinning;                                    /* these four and `back` under mu */
+    int want, got;                                   /* a pocket, or -1 */
+    int win_want, win_ready;                         /* a pocket, or -1 / 1 = r->winner is its cover */
+    uint16_t *back;                                  /* the worker's while got < 0 */
+    int draw[DRAW_MAX], ndraw, next;                 /* the albums drawn; the next winner */
+    unsigned char used[DRAW_MAX];                    /* worker: is, or has been, on the wheel */
+    int cache;                                       /* worker: the card takes files */
+} work_t;
+
+atomic_int roulette_visits;
+
+/* ---- chance ---- */
 uint32_t random_below(uint32_t n) {
+    static uint32_t rng;
     if (!n) return 0;
     if (!rng) {
-        int fd = open("/dev/urandom", O_RDONLY);
+        int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
         if (fd >= 0) {
             if (read(fd, &rng, 4) != 4) rng = 0;
             close(fd);
         }
-        if (!rng) rng = (uint32_t)time(NULL)^(uint32_t)getpid()^0x934873u;
+        if (!rng) rng = (uint32_t)time(NULL) ^ (uint32_t)getpid() ^ 0x934873u;
     }
-    uint32_t r, threshold = (uint32_t)(-n)%n;
+    uint32_t r, threshold = (uint32_t)(-n) % n;
     do {
-        rng ^= rng<<13;
-        rng ^= rng>>17;
-        rng ^= rng<<5;
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
         r = rng;
     } while (r < threshold);
-    return r%n;
-}
-void placeholder(uint32_t *p, int seed) {
-    pthread_once(&mask_once, init_mask);
-    for (int y = 0; y < ROULETTE_ART_SIZE; y++) for (int x = 0; x < ROULETTE_ART_SIZE; x++) {
-        int dx = 2*x-ROULETTE_ART_SIZE+1, dy = 2*y-ROULETTE_ART_SIZE+1, d = dx*dx+dy*dy;
-        unsigned c = 36+(unsigned)((x+y+seed*7)%28);
-        if (d < 110*110 && d > 100*100) c = 110;
-        if (d < 26*26) c = 220;
-        if (d < 10*10) c = 20;
-        p[y*ROULETTE_ART_SIZE+x] = mask[y*ROULETTE_ART_SIZE+x] ? ((uint32_t)mask[y*ROULETTE_ART_SIZE+x]<<24)|c*0x010101u : 0;
-    }
-}
-/* Share mq_ui's serialised, budgeted decoder: no extra process and no dependency
- * on an old read-only helper during a raw mq_ui/SD update. It checks cancellation
- * after acquiring the decoder lock, before starting any new work. */
-static uint64_t available_kib(void);
-int artdec_roulette(const char *, const char *, size_t, const atomic_int *);
-static int decode(const char *input, const char *output) {
-    uint64_t available = available_kib();
-    if (available < 16u*1024u || atomic_load(&cancelled)) return 0;
-    uint64_t budget = available-12u*1024u;
-    if (budget > 16u*1024u) budget = 16u*1024u;
-    return artdec_roulette(input, output, (size_t)budget*1024u, &cancelled) == 0;
-}
-static void artwork(album_t *a, const char *dir, int index) {
-    char cached[256];
-    int cacheable = cache_key(a, cached, sizeof cached);
-    if (cacheable && cache_map(cached, a)) return;
-    use_fallback(a);
-    /* Decode before allocating a destination, keeping decoder headroom intact. */
-    if (!memory_headroom(16u*1024u)) {
-        runtime_log("Using shared placeholder: low decoder headroom.");
-        return;
-    }
-    if (!cacheable && heap_covers >= HEAP_COVER_LIMIT) return;
-    char out[256];
-    snprintf(out, sizeof out, "%s/%d.raw", dir, index);
-    int ok = decode(a->path, out);
-    char side[1200];
-    snprintf(side, sizeof side, "%s", a->path);
-    char *slash = strrchr(side, '/');
-    if (slash) for (unsigned j = 0; !ok && j < sizeof sidecars/sizeof *sidecars && !atomic_load(&cancelled); j++) {
-        snprintf(slash+1, sizeof side-(size_t)(slash+1-side), "%s", sidecars[j]);
-        if (access(side, R_OK)) continue;
-        unlink(out);
-        ok = decode(side, out);
-    }
-    if (ok) {
-        FILE *f = fopen(out, "rb");
-        const size_t count = ROULETTE_ART_SIZE*ROULETTE_ART_SIZE;
-        uint32_t *destination = f ? malloc(count*4) : NULL;
-        if (destination && fread(destination, 4, count, f) == count && fgetc(f) == EOF) {
-            /* The helper already area-resamples to the storage size: just apply the round alpha mask. */
-            pthread_once(&mask_once, init_mask);
-            for (size_t i = 0; i < count; i++) destination[i] = (destination[i]&0x00ffffffu)|((uint32_t)mask[i]<<24);
-            a->pixels = destination;
-            destination = NULL;
-            heap_covers++;
-            if (cacheable) {
-                cache_write(cached, a->pixels);
-                cache_map(cached, a);
-            }
-            if (!a->pixels_mapped && heap_covers > HEAP_COVER_LIMIT) use_fallback(a);
-        }
-        free(destination);
-        if (f) fclose(f);
-    }
-    unlink(out);
-}
-static int scan_cancelled(void *unused) {
-    (void)unused;
-    return atomic_load(&cancelled);
-}
-void *prepare_albums(void *unused) {
-    (void)unused;
-    sqlite3 *db = NULL;
-    sqlite3_stmt *st = NULL;
-    int seen = 0, rc = SQLITE_ERROR;
-    if (sqlite3_open_v2(DB_PATH, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) goto fail;
-    sqlite3_busy_timeout(db, 2000);
-    sqlite3_exec(db, "PRAGMA cache_size=-512; PRAGMA mmap_size=0", NULL, NULL, NULL);
-    sqlite3_progress_handler(db, 1000, scan_cancelled, NULL);
-    /* Reservoir sample across all album identities: no first-600-albums bias. */
-    const char *sql = "SELECT COALESCE(ALBUM_ARTIST,ARTIST),ALBUM,MIN(PATH) FROM SONG WHERE ALBUM IS NOT NULL AND ALBUM<>'' AND lower(PATH) NOT LIKE '%.m4b' GROUP BY COALESCE(ALBUM_ARTIST,ARTIST),ALBUM HAVING COUNT(DISTINCT IFNULL(NULLIF(TITLE,''),PATH))>=4";
-    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) goto fail;
-    while ((rc = sqlite3_step(st)) == SQLITE_ROW && !atomic_load(&cancelled)) {
-        const char *owner = (const char *)sqlite3_column_text(st, 0), *album = (const char *)sqlite3_column_text(st, 1), *path = (const char *)sqlite3_column_text(st, 2);
-        if (!album || !path || strlen(album) >= MDB_STR || (owner && strlen(owner) >= MDB_STR) || strlen(path) >= sizeof albums[0].path) continue;
-        int slot = seen < POOL ? seen : (int)random_below((uint32_t)seen+1);
-        seen++;
-        if (slot >= POOL) continue;
-        album_t *a = &albums[slot];
-        a->key.owner_null = !owner;
-        snprintf(a->key.owner, sizeof a->key.owner, "%s", owner ? owner : "");
-        snprintf(a->key.album, sizeof a->key.album, "%s", album);
-        snprintf(a->path, sizeof a->path, "%s", path);
-    }
-    if (rc != SQLITE_DONE && !atomic_load(&cancelled)) goto fail;
-    sqlite3_finalize(st);
-    sqlite3_close(db);
-    st = NULL;
-    db = NULL;
-    if (atomic_load(&cancelled)) return NULL;
-    album_count = seen < POOL ? seen : POOL;
-    if (!album_count) {
-        snprintf(load_error, sizeof load_error, "No albums with 4+ tracks.\nCheck your library in Disco.");
-        atomic_store(&prepared, -1);
-        return NULL;
-    }
-    for (int i = album_count-1; i > 0; i--) {
-        int j = (int)random_below(i+1);
-        album_t t = albums[i];
-        albums[i] = albums[j];
-        albums[j] = t;
-    }
-    char dir[] = "/tmp/album-roulette-XXXXXX";
-    if (!mkdtemp(dir)) goto fail;
-    cache_init();
-    cache_trim();
-    for (int i = 0; i < album_count && !atomic_load(&cancelled); i++) {
-        artwork(&albums[i], dir, i);
-        atomic_store(&progress, i+1);
-        if (!albums[i].pixels) {
-            snprintf(load_error, sizeof load_error, "Low available memory.\nExit and try again.");
-            rmdir(dir);
-            atomic_store(&prepared, -1);
-            return NULL;
-        }
-    }
-    rmdir(dir);
-    cache_trim();
-    if (!atomic_load(&cancelled)) atomic_store(&prepared, 1);
-    return NULL;
-    fail:
-    if (st) sqlite3_finalize(st);
-    if (db) sqlite3_close(db);
-    snprintf(load_error, sizeof load_error, "Library unavailable.\nExit and finish scanning first.");
-    atomic_store(&prepared, -1);
-    return NULL;
+    return r % n;
 }
 
-/* ---- from the app's runtime.c: the memory check and a small log ---- */
-void runtime_log(const char *message) {
-    fprintf(stderr, "Album Roulette: %s\n", message);
-    const char *path = "/usr/data/album-roulette.log";
-    struct stat st;
-    const char *mode = (!stat(path, &st) && st.st_size > 65536) ? "w" : "a";
-    FILE *f = fopen(path, mode);
-    if (!f) return;
-    fprintf(f, "%ld %s\n", (long)time(NULL), message);
-    fclose(f);
+/* ---- pixels ---- */
+/* 8 bits a channel to RGB565 with a fine pattern, so that soft gradients don't show steps */
+static uint16_t pack(int r, int g, int b, int x, int y) {
+    static const uint8_t bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    int d = bayer[(y & 3) * 4 + (x & 3)];
+    r += d >> 1;
+    g += d >> 2;
+    b += d >> 1;
+    if (r > 255) r = 255;
+    if (g > 255) g = 255;
+    if (b > 255) b = 255;
+    return (uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3);
 }
+static void make_tile(const uint16_t *cover, uint16_t *tile) {   /* the middle of the cover, averaged */
+    enum { X0 = 28, X1 = COVER - 28, Y0 = 7, Y1 = COVER - 7 };
+    for (int y = 0; y < TILE_H; y++) for (int x = 0; x < TILE_W; x++) {
+        int ax = X0 + x * (X1 - X0) / TILE_W, bx = X0 + (x + 1) * (X1 - X0) / TILE_W;
+        int ay = Y0 + y * (Y1 - Y0) / TILE_H, by = Y0 + (y + 1) * (Y1 - Y0) / TILE_H, r = 0, g = 0, b = 0;
+        for (int v = ay; v < by; v++) for (int u = ax; u < bx; u++) {
+            unsigned p = cover[v * COVER + u];
+            r += (int)(p >> 11);
+            g += (int)(p >> 5 & 63);
+            b += (int)(p & 31);
+        }
+        int n = (bx - ax) * (by - ay);
+        tile[y * TILE_W + x] = pack(r * 255 / (31 * n), g * 255 / (63 * n), b * 255 / (31 * n), x, y);
+    }
+}
+/* no cover: a record in a colour that belongs to this album */
+static void draw_record(uint16_t *px, unsigned hash) {
+    static const uint8_t HUE[8][3] = { { 214, 84, 72 }, { 226, 142, 58 }, { 206, 176, 74 }, { 92, 168, 110 }, { 62, 156, 164 }, { 84, 122, 208 }, { 146, 98, 200 }, { 204, 92, 150 } };
+    const uint8_t *c = HUE[(hash ^ hash >> 8 ^ hash >> 16) & 7];
+    for (int y = 0; y < COVER; y++) for (int x = 0; x < COVER; x++) {
+        int dx = 2 * x - COVER + 1, dy = 2 * y - COVER + 1, d = dx * dx + dy * dy, r, g, b;
+        if (d < 14 * 14) r = g = b = 18;
+        else if (d < 72 * 72 || d > 196 * 196) {
+            int k = d < 72 * 72 ? 256 : 150 + (y * 90) / COVER;
+            r = c[0] * k >> 8;
+            g = c[1] * k >> 8;
+            b = c[2] * k >> 8;
+        } else {
+            int s = dx * dy, groove = (d / 1100) & 1;
+            r = g = b = 24 + groove * 7 + (s > 0 ? s / 420 : 0);
+        }
+        px[y * COVER + x] = pack(r, g, b, x, y);
+    }
+}
+
+/* ---- the card ---- */
 static uint64_t available_kib(void) {
     FILE *f = fopen("/proc/meminfo", "r");
     if (!f) return 0;
-    char line[256];
-    unsigned long long value, available = 0, free_kib = 0, cached = 0, buffers = 0, reclaimable = 0, shmem = 0;
-    int have_available = 0, have_free = 0;
-    while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "MemAvailable: %llu kB", &value) == 1) {
-            available = value;
-            have_available = 1;
-        }
-        if (sscanf(line, "MemFree: %llu kB", &value) == 1) {
-            free_kib = value;
-            have_free = 1;
-        }
-        if (sscanf(line, "Cached: %llu kB", &value) == 1) cached = value;
-        if (sscanf(line, "Buffers: %llu kB", &value) == 1) buffers = value;
-        if (sscanf(line, "SReclaimable: %llu kB", &value) == 1) reclaimable = value;
-        if (sscanf(line, "Shmem: %llu kB", &value) == 1) shmem = value;
-    }
+    char line[128];
+    unsigned long long v = 0;
+    while (fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %llu kB", &v) == 1) break;
     fclose(f);
-    /* Older kernels: count only half of potentially reclaimable cache, excluding tmpfs. */
-    uint64_t cache = cached+buffers+reclaimable;
-    uint64_t estimate = free_kib+(cache > shmem ? (cache-shmem)/2 : 0);
-    uint64_t room = have_available ? available : have_free ? estimate : 0, locked = mem_locked_kb();
-    return room > locked ? room - locked : 0;
+    uint64_t locked = mem_locked_kb();
+    return v > locked ? v - locked : 0;
 }
-int memory_headroom(uint64_t required_kib) {
-    return available_kib() >= required_kib;
+static int cache_open(void) {
+    struct statfs fs;
+    struct statvfs room;
+    /* an unmounted card's folder is in memory: never fill that */
+    if (statfs(SD_ROOT, &fs) || fs.f_type == 0x01021994 || (unsigned long)fs.f_type == 0x858458f6u) return 0;
+    if (statvfs(SD_ROOT, &room) || (uint64_t)room.f_bavail * room.f_frsize < 64u * 1024u * 1024u) return 0;
+    if (!sd_write_begin()) return 0;
+    int ok = !(mkdir(SD_ROOT "/.diskos", 0755) && errno != EEXIST) && !(mkdir(CACHE_DIR, 0755) && errno != EEXIST);
+    sd_write_end();
+    return ok;
+}
+/* Room for one more visit: the oldest files go. The files of Disco before 5.1.0 (.argb, twice the size) all go. */
+static void cache_trim(void) {
+    typedef struct {
+        time_t t;
+        char name[24];
+    } file_t;
+    DIR *d = opendir(CACHE_DIR);
+    file_t *f = d ? malloc((CACHE_FILES + 1) * sizeof *f) : NULL;
+    if (f && sd_write_begin()) {
+        int n = 0;
+        struct dirent *e;
+        char p[300];
+        while ((e = readdir(d))) {
+            struct stat st;
+            size_t len = strlen(e->d_name);
+            snprintf(p, sizeof p, CACHE_DIR "/%.200s", e->d_name);
+            if (len == 21 && !strcmp(e->d_name + 16, ".argb")) unlink(p);
+            if (len != 20 || strcmp(e->d_name + 16, ".565") || stat(p, &st)) continue;
+            f[n].t = st.st_mtime;
+            memcpy(f[n].name, e->d_name, 21);
+            if (++n <= CACHE_FILES - WHEEL_MAX) continue;
+            int old = 0;
+            for (int i = 1; i < n; i++) if (f[i].t < f[old].t) old = i;
+            snprintf(p, sizeof p, CACHE_DIR "/%s", f[old].name);
+            unlink(p);
+            f[old] = f[--n];
+        }
+        sd_write_end();
+    }
+    free(f);
+    if (d) closedir(d);
+}
+static int read_all(int fd, void *to, size_t n) {
+    for (char *p = to; n; ) {
+        ssize_t k = read(fd, p, n);
+        if (k <= 0) return 0;
+        p += k;
+        n -= (size_t)k;
+    }
+    return 1;
+}
+/* A kept file: the cover, then its tile. Either may be NULL. */
+static int cache_read(const char *key, uint16_t *cover, uint16_t *tile) {
+    char p[300];
+    snprintf(p, sizeof p, CACHE_DIR "/%s.565", key);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    struct stat st;
+    int ok = !fstat(fd, &st) && st.st_size == COVER_BYTES + (off_t)sizeof(tile_t);
+    if (ok && cover) ok = read_all(fd, cover, COVER_BYTES);
+    if (ok && tile) ok = lseek(fd, COVER_BYTES, SEEK_SET) == COVER_BYTES && read_all(fd, tile, sizeof(tile_t));
+    close(fd);
+    return ok;
+}
+static void cache_write(const char *key, const uint16_t *cover, const uint16_t *tile) {
+    char p[300], t[320];
+    if (!sd_write_begin()) return;
+    snprintf(p, sizeof p, CACHE_DIR "/%s.565", key);
+    snprintf(t, sizeof t, "%s.new", p);
+    FILE *f = fopen(t, "wb");
+    if (f) {
+        int ok = fwrite(cover, COVER_BYTES, 1, f) == 1 && fwrite(tile, sizeof(tile_t), 1, f) == 1;
+        if (fclose(f)) ok = 0;
+        if (!ok || rename(t, p)) unlink(t);
+    }
+    sd_write_end();
+}
+/* The player's cached cover, enlarged: soft, but there at once. */
+static int wall_read(const char *track, uint16_t *cover) {
+    char path[600];
+    uint8_t head[54], *px;
+    if (artcache_cover_path(track, path, sizeof path)) return 0;   /* checks the file's whole layout */
+    int fd = open(path, O_RDONLY | O_CLOEXEC), ok = 0;
+    if (fd < 0) return 0;
+    if ((px = malloc(WALL * WALL * 3))) {
+        off_t off = read_all(fd, head, sizeof head) ? head[10] | head[11] << 8 : 0;
+        ok = off >= 54 && lseek(fd, off, SEEK_SET) == off && read_all(fd, px, WALL * WALL * 3);
+        for (int y = 0; ok && y < COVER; y++) {
+            int v = y * (WALL - 1) * 256 / (COVER - 1), v0 = v >> 8, fy = v & 255, v1 = v0 + (v0 < WALL - 1);
+            const uint8_t *a = px + (WALL - 1 - v0) * WALL * 3, *b = px + (WALL - 1 - v1) * WALL * 3;   /* stored bottom up */
+            for (int x = 0; x < COVER; x++) {
+                int u = x * (WALL - 1) * 256 / (COVER - 1), u0 = (u >> 8) * 3, fx = u & 255, u1 = u0 + (u0 < (WALL - 1) * 3 ? 3 : 0), c[3];
+                for (int k = 0; k < 3; k++)
+                    c[k] = ((a[u0 + k] * (256 - fx) + a[u1 + k] * fx) * (256 - fy) + (b[u0 + k] * (256 - fx) + b[u1 + k] * fx) * fy) >> 16;
+                cover[y * COVER + x] = pack(c[2], c[1], c[0], x, y);
+            }
+        }
+        free(px);
+    }
+    close(fd);
+    return ok;
+}
+static int decode_file(work_t *w, const char *input, uint16_t *cover) {
+    uint64_t kib = available_kib();
+    if (kib < 16u * 1024u || atomic_load(&w->cancelled)) return 0;   /* the rest of Disco comes first */
+    kib -= 12u * 1024u;
+    if (kib > 16u * 1024u) kib = 16u * 1024u;
+    char out[] = "/tmp/album-roulette-XXXXXX";
+    int fd = mkstemp(out);
+    if (fd < 0) return 0;
+    close(fd);
+    unlink(out);                                     /* the decoder makes the file itself */
+    int ok = 0;
+    if (artdec_roulette(input, out, (size_t)kib * 1024u, &w->cancelled) == 0 && (fd = open(out, O_RDONLY | O_CLOEXEC)) >= 0) {
+        uint8_t row[COVER * 4];
+        ok = 1;
+        for (int y = 0; ok && y < COVER; y++) {
+            ok = read_all(fd, row, sizeof row);
+            for (int x = 0; ok && x < COVER; x++) cover[y * COVER + x] = pack(row[x * 4 + 2], row[x * 4 + 1], row[x * 4], x, y);
+        }
+        close(fd);
+    }
+    unlink(out);
+    return ok;
+}
+static int decode(work_t *w, const char *track, uint16_t *cover) {
+    static const char *const SIDE[] = { "cover.jpg", "folder.jpg", "cover.jpeg", "folder.jpeg", "cover.png", "folder.png", "cover.bmp", "folder.bmp", "Cover.jpg", "Folder.jpg", "Cover.png", "Folder.png" };
+    if (decode_file(w, track, cover)) return 1;
+    const char *slash = strrchr(track, '/');
+    char side[1100];
+    for (unsigned i = 0; slash && i < sizeof SIDE / sizeof *SIDE && !atomic_load(&w->cancelled); i++) {
+        snprintf(side, sizeof side, "%.*s/%s", (int)(slash - track), track, SIDE[i]);
+        if (!access(side, R_OK) && decode_file(w, side, cover)) return 1;
+    }
+    return 0;
 }
 
-/* Before a new sample: drop the last one's covers (only when its loader has finished) */
-void roulette_reset(void) {
-    for (int i = 0; i < POOL; i++) release_artwork(&albums[i]);
-    memset(albums, 0, sizeof albums);
-    album_count = 0;
-    load_error[0] = 0;
-    atomic_store(&prepared, 0);
-    atomic_store(&progress, 0);
-    atomic_store(&cancelled, 0);
+/* ---- the worker ---- */
+enum { QUICK, SHOW, FULL };                          /* only what is on the card / that, else a record / decode it, and as sharp as can be */
+/* An album's cover and tile; tile may be NULL. 0 = QUICK found nothing. */
+static int cover_get(work_t *w, int id, int how, uint16_t *cover, uint16_t *tile) {
+    char track[1024], key[24] = "";
+    int ok = 0;
+    if (mdb_song_path(id, track, sizeof track) && sd_io_begin()) {
+        int kept = w->cache && artcache_key(track, key, sizeof key) == 0;
+        ok = kept && cache_read(key, cover, tile);
+        if (ok) tile = NULL;                         /* it came with the file */
+        if (!ok && how == FULL && (ok = decode(w, track, cover)) && kept) {
+            tile_t own;
+            make_tile(cover, own);
+            cache_write(key, cover, own);
+        }
+        if (!ok) ok = wall_read(track, cover);
+        sd_io_end();
+    }
+    if (!ok && how == QUICK) return 0;
+    if (!ok) draw_record(cover, (unsigned)id * 2654435761u >> 7);
+    if (tile) make_tile(cover, tile);
+    return 1;
+}
+static void unref(roulette_t *r) {
+    work_t *w = r->work;
+    pthread_mutex_lock(&w->mu);
+    int left = --w->refs;
+    pthread_mutex_unlock(&w->mu);
+    if (left) return;
+    atomic_fetch_sub(&roulette_visits, 1);
+    pthread_cond_destroy(&w->wake);
+    pthread_mutex_destroy(&w->mu);
+    free(w->back);
+    free(w);
+    free(r->front);
+    free(r->winner);
+    free(r->tile);
+    free(r);
+}
+/* What the UI thread waits for: the winner's cover first, then the middle's. Holds mu; 1 = did something. */
+static int serve(roulette_t *r) {
+    work_t *w = r->work;
+    int p;
+    if ((p = w->win_want) >= 0) {
+        w->win_want = -1;
+        pthread_mutex_unlock(&w->mu);
+        tile_t tile;
+        int id = atomic_load(&r->id[p]);
+        cover_get(w, id, FULL, r->winner, tile);
+        memcpy(r->tile[p], tile, sizeof tile);
+        atomic_store(&r->state[p], POCKET_READY);
+        pthread_mutex_lock(&w->mu);
+        if (w->win_want < 0) w->win_ready = 1;
+        return 1;
+    }
+    if (w->got < 0 && (p = w->want) >= 0) {
+        w->want = -1;
+        pthread_mutex_unlock(&w->mu);
+        cover_get(w, atomic_load(&r->id[p]), SHOW, w->back, NULL);
+        pthread_mutex_lock(&w->mu);
+        w->got = p;
+        return 1;
+    }
+    return 0;
+}
+static int on_wheel(const roulette_t *r, int id) {
+    for (int i = 0; i < r->n; i++) if (atomic_load(&r->id[i]) == id) return i;
+    return -1;
+}
+/* Fills the next empty pocket. The albums whose cover is on the card go first; after eight tries without one, an album
+ * is decoded in between, so that the wheel never stands still. 0 = all done. */
+typedef struct {
+    int quick, misses, pocket;
+} fill_t;
+static int fill_one(roulette_t *r, fill_t *f, uint16_t *cover) {
+    work_t *w = r->work;
+    while (f->pocket < r->n && atomic_load(&r->id[f->pocket])) f->pocket++;
+    if (f->pocket == r->n) return 0;
+    int full = f->quick == w->ndraw || f->misses == 8, i = full ? 0 : f->quick++;
+    while (full && i < w->ndraw && w->used[i]) i++;
+    if (i == w->ndraw) return 0;
+    if (full) f->misses = 0;
+    if (w->used[i] || on_wheel(r, w->draw[i]) >= 0) {
+        w->used[i] = 1;
+        return 1;
+    }
+    tile_t tile;
+    if (!cover_get(w, w->draw[i], full ? FULL : QUICK, cover, tile)) {
+        f->misses++;
+        return 1;
+    }
+    w->used[i] = 1;
+    pthread_mutex_lock(&w->mu);                      /* a winner may have taken the pocket, or be this album */
+    if (!atomic_load(&r->id[f->pocket]) && on_wheel(r, w->draw[i]) < 0) {
+        memcpy(r->tile[f->pocket], tile, sizeof tile);
+        atomic_store(&r->id[f->pocket], w->draw[i]);
+        atomic_store(&r->state[f->pocket], POCKET_READY);
+    }
+    pthread_mutex_unlock(&w->mu);
+    return 1;
+}
+static void *worker(void *arg) {
+    roulette_t *r = arg;
+    work_t *w = r->work;
+    setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);     /* the ball never waits for a cover */
+    if (sd_io_begin()) {
+        if ((w->cache = cache_open())) cache_trim();
+        sd_io_end();
+    }
+    fill_t fill = { 0, 0, 0 };
+    uint16_t *cover = malloc(COVER_BYTES);
+    pthread_mutex_lock(&w->mu);
+    while (!atomic_load(&w->cancelled)) {
+        if (serve(r)) continue;
+        if (cover && !w->spinning) {
+            pthread_mutex_unlock(&w->mu);
+            if (!fill_one(r, &fill, cover)) {
+                free(cover);
+                cover = NULL;
+            }
+            pthread_mutex_lock(&w->mu);
+            continue;
+        }
+        pthread_cond_wait(&w->wake, &w->mu);
+    }
+    pthread_mutex_unlock(&w->mu);
+    free(cover);
+    unref(r);
+    return NULL;
+}
+
+/* ---- for the UI thread ---- */
+roulette_t *roulette_open(const char **error) {
+    *error = "Not enough memory.\nTry again in a moment.";
+    roulette_t *r = calloc(1, sizeof *r);
+    work_t *w = calloc(1, sizeof *w);
+    if (!r || !w) {
+        free(r);
+        free(w);
+        return NULL;
+    }
+    r->work = w;
+    atomic_fetch_add(&roulette_visits, 1);
+    pthread_mutex_init(&w->mu, NULL);
+    pthread_cond_init(&w->wake, NULL);
+    w->refs = 1;
+    w->want = w->got = w->win_want = -1;
+    w->ndraw = mdb_album_sample(MIN_TRACKS, random_below, w->draw, DRAW_MAX, &r->total);
+    r->n = w->ndraw < WHEEL_MAX ? w->ndraw : WHEEL_MAX;
+    if (!w->ndraw) *error = "No albums with 4 or more\nsongs in your library.";
+    else if ((r->tile = calloc(WHEEL_MAX, sizeof *r->tile)) && (r->front = malloc(COVER_BYTES)) && (r->winner = malloc(COVER_BYTES)) && (w->back = malloc(COVER_BYTES))) {
+        pthread_t th;
+        pthread_attr_t at;
+        pthread_attr_init(&at);
+        pthread_attr_setstacksize(&at, 256 * 1024);
+        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+        w->refs = 2;
+        int bad = pthread_create(&th, &at, worker, r);
+        pthread_attr_destroy(&at);
+        if (!bad) return r;
+        w->refs = 1;
+    }
+    unref(r);
+    return NULL;
+}
+void roulette_close(roulette_t *r) {
+    if (!r) return;
+    pthread_mutex_lock(&r->work->mu);
+    atomic_store(&r->work->cancelled, 1);
+    pthread_cond_signal(&r->work->wake);
+    pthread_mutex_unlock(&r->work->mu);
+    unref(r);
+}
+int roulette_ready(const roulette_t *r) {
+    int k = 0;
+    for (int i = 0; i < r->n; i++) k += atomic_load(&r->state[i]) == POCKET_READY;
+    return k;
+}
+int roulette_draw_winner(roulette_t *r) {
+    static int recent[3];                            /* the last winners, also of the visits before */
+    work_t *w = r->work;
+    int id = 0, skip = w->ndraw > 3 ? 3 : w->ndraw - 1;
+    for (int tries = 0; tries < w->ndraw; tries++) {
+        id = w->draw[w->next];
+        w->next = (w->next + 1) % w->ndraw;
+        int seen = 0;
+        for (int i = 0; i < skip; i++) seen |= recent[i] == id;
+        if (!seen) break;
+    }
+    recent[2] = recent[1];
+    recent[1] = recent[0];
+    recent[0] = id;
+    pthread_mutex_lock(&w->mu);
+    int p = on_wheel(r, id);
+    if (p < 0) {                                     /* into an empty pocket, else in place of another album */
+        for (p = 0; p < r->n && atomic_load(&r->id[p]); p++) {
+        }
+        if (p == r->n) p = (int)random_below((uint32_t)r->n);
+        atomic_store(&r->id[p], id);
+    }
+    w->win_want = p;
+    w->win_ready = 0;
+    pthread_cond_signal(&w->wake);
+    pthread_mutex_unlock(&w->mu);
+    return p;
+}
+int roulette_winner_ready(roulette_t *r) {
+    pthread_mutex_lock(&r->work->mu);
+    int ok = r->work->win_ready;
+    pthread_mutex_unlock(&r->work->mu);
+    return ok;
+}
+void roulette_spinning(roulette_t *r, int on) {
+    pthread_mutex_lock(&r->work->mu);
+    r->work->spinning = on;
+    pthread_cond_signal(&r->work->wake);
+    pthread_mutex_unlock(&r->work->mu);
+}
+void roulette_want(roulette_t *r, int pocket) {
+    pthread_mutex_lock(&r->work->mu);
+    r->work->want = pocket;
+    pthread_cond_signal(&r->work->wake);
+    pthread_mutex_unlock(&r->work->mu);
+}
+int roulette_take(roulette_t *r) {
+    work_t *w = r->work;
+    pthread_mutex_lock(&w->mu);
+    int p = w->got;
+    if (p >= 0) {
+        uint16_t *t = r->front;
+        r->front = w->back;
+        w->back = t;
+        w->got = -1;
+        pthread_cond_signal(&w->wake);
+    }
+    pthread_mutex_unlock(&w->mu);
+    return p;
 }

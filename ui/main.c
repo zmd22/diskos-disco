@@ -4437,6 +4437,7 @@ static int start_screen(int argc, char **argv) {
         else if (!strcmp(argv[1], "upnext")) start = SCR_UPNEXT;
         else if (!strcmp(argv[1], "datetime")) start = SCR_DATETIME;
         else if (!strcmp(argv[1], "battery")) start = SCR_USAGE;
+        else if (!strcmp(argv[1], "roulette")) start = SCR_ROULETTE;
     }
     return start;
 }
@@ -5220,6 +5221,22 @@ int main(int argc, char **argv) {
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
                         screen_back();
+                    } else dk_fired = 0;
+                    if (dk_fired && g_touch) lv_indev_wait_release(g_touch);
+                }
+                /* the Shade in every theme: it comes, goes on to Quick settings and leaves as soon as the swipe counts, not on lift */
+                if (npshade_style() && !dk_fired && !woke && !fsart_touch && !sleep_touch && (shade_touch || !seek_touch)
+                   && lv_tick_elaps(sms) < 900 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
+                    int down = p.y > sy, cur = screen_current();
+                    dk_fired = 1;
+                    if (npshade_active() && shade_touch) {
+                        if (down) npshade_grow();
+                        else if (sy <= 320) npshade_close();
+                        else dk_fired = 0;                          /* from the bottom edge: Home, on lift */
+                    } else if (!shade_touch && down && sy < 40 && rim_state == RIM_IDLE && !dunkel_sheet_active() && !npshade_active()
+                              && cur != SCR_HOME && cur != SCR_NOWPLAYING && cur != SCR_QUICK && cur != SCR_SAVER) {
+                        onboarding_discovered(HINT_QUICK);
+                        npshade_open();
                     } else dk_fired = 0;
                     if (dk_fired && g_touch) lv_indev_wait_release(g_touch);
                 }

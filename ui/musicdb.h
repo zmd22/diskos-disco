@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 #ifndef MUSICDB_H
 #define MUSICDB_H
+#include <stdint.h>
 
 int mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q);
 int mdb_song_accent_readonly(const char *path);
@@ -108,9 +109,12 @@ int  mdb_artist_plan(const char *key, mdb_plan_t *plan);                        
  * (grouped per mdb_artist_mode) or a genre name. */
 #define MDB_SCOPE_ARTIST 1
 #define MDB_SCOPE_GENRE  2
+#define MDB_SCOPE_OWNER  3   /* key = a song's artist_group, whatever the Artists view groups by; may be "" */
 int  mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap);   /* distinct non-empty albums in scope, by name; returns the FULL count (rows written up to cap; artists/counts optional) */
 int  mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_row_t **out, int cap);  /* that album's songs in scope, player album order; returns the rows written (<= cap; out NULL = full count) */
 int  mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_t *plan);   /* type 7 (artist) / 8 (genre) when exact, else 5; 1 = built (caller frees) */
+int  mdb_album_sample(int min_songs, uint32_t (*below)(uint32_t), int *out, int cap, int *total);   /* random albums, one song ID each */
+const mdb_row_t *mdb_song_by_id(int id);       /* from the list in memory; NULL = not there (any more) */
 int  mdb_plan_materialize(mdb_plan_t *plan);   /* type 5: write the reserved slot, adopt the player's real order */
 int  mdb_plan_pos(const mdb_plan_t *plan, int song_id);                           /* 1-based position, 0 = not in it */
 void mdb_plan_free(mdb_plan_t *plan);
