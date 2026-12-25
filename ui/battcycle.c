@@ -32,7 +32,7 @@ int bc_load(bcycle_t *c, const void *buf, unsigned len) {
 /* 95, not 90: a quick top-up unplugged at 90 is not a full charge. A charge that stops by itself lower is caught by
  * the charger's held voltage instead (bc_step). */
 int bc_full_level(int limit) {
-    return limit ? 79 : 95;
+    return limit ? limit - 1 : 95;
 }
 int bc_on_power(const bcycle_t *c, uint32_t now, int limit) {
     if (!c->pwr) return 0;
@@ -73,7 +73,7 @@ int bc_step(bcycle_t *c, const bc_reading_t *r) {
             c->peak_at = r->now;
         }
         int done = pct >= bc_full_level(r->limit)
-                || (!r->charging && held_by_charger(r) && (int)c->peak >= (r->limit ? 75 : 80)
+                || (!r->charging && held_by_charger(r) && (int)c->peak >= (r->limit ? r->limit - 5 : 80)
                     && r->now - c->peak_at >= BC_STOP_S);   /* stopped by itself below the top */
         if (done && !c->full_seen) {
             c->full_seen = 1;
@@ -128,7 +128,9 @@ int bc_step_known(bcycle_t *c, const bc_reading_t *r, int powered, int done, int
             c->peak_at = r->now;
         }
         /* near the top without the charger's word: only if it really charged, not a cable plugged in for a moment */
-        if (!c->full_seen && ((done && pct >= (r->limit ? 75 : 80)) || pct == 100 || (pct >= top && c->low != BC_NONE && pct >= (int)c->low + 2))) {
+        /* held well above a limit: it was plugged in like that, or the limit was lowered; nothing was charged up to it */
+        int at_limit = !r->limit || pct <= r->limit + 1 || pct >= 80;
+        if (!c->full_seen && ((done && at_limit && pct >= (r->limit ? r->limit - 5 : 80)) || pct == 100 || (pct >= top && at_limit && c->low != BC_NONE && pct >= (int)c->low + 2))) {
             c->full_seen = 1;
             ev |= BC_EV_FULL;
         }

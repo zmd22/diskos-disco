@@ -4,6 +4,11 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+- **Charging** (**Settings › Battery & power**) is a page of its own. **Charging Limit** goes from 50 to 100 % in steps of 5, **Skip Limit Once**
+  charges to 100 % until you unplug, **Charging Speed › Gentle** charges at 0.6 A instead of 1.3 A, and **Heat Limit** pauses charging while the battery is
+  warmer than 40, 45 or 50 °C. The Battery screen counts towards your own limit.
+- **Charging Limit** switched on under FiiO's firmware now really limits: Disco showed it as on, but discfw charged to 100 %.
+- **Empty battery:** a 30 second countdown shows before the Disc switches off. Plug it in and it goes on.
 - **Braun, new:** Braun and Braun 2.0 are now one theme with the best of both. A wall clock with a printed battery scale, your cover as a record
   on the loudspeaker grille above a radio dial, round keys that light a small lamp when they are on, plain lists on a white panel, and orange only
   where it means something. Light and dark, two music layouts (**Record** and **Radio**), buttons or gestures. A Disc set to either old theme shows it

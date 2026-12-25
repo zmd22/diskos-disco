@@ -1055,10 +1055,7 @@ static void run_frame(const char *f) {
         discfw_keys_send();
     }
     else if (!strcmp(tag, "0664")) sysconfig_put("POWER_SAVE", v);
-    else if (!strcmp(tag, "0808")) {
-        sysconfig_put("CHARGE_PROTECT", v == 1);
-        discfw_set("battery.limit", v == 1 ? 80 : 100);
-    }
+    else if (!strcmp(tag, "0808")) sysconfig_put("CHARGE_PROTECT", v == 1);   /* discfw has the limit itself (settings.c) */
     else if (!strcmp(tag, "0806")) {
         if (v > 0) discfw_send("poweroff");
     }

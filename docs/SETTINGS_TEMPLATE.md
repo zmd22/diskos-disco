@@ -93,7 +93,8 @@ info and scrolling. This doesn't replace on-device audio testing or a target bui
 | Audio | Equalizer; Max Volume; Gain; Balance; ReplayGain; Gapless; DAC Filter; DRE; DSD Output (read-only); SPDIF; Working Mode |
 | Library | Rescan Library; Import Playlists; Hide Duplicates; Artists; Library seek; Album track numbers; Artwork cache; Album View |
 | Connectivity | Wi-Fi; Sendspin; MPD Remote Control; Online services; Quiet Wi-Fi for Bluetooth; aptX; Bluetooth Codec; Bluetooth |
-| Battery & power | Battery details; Battery percentage; Charging Limit; Idle Power-off; Restart; Shut down |
+| Battery & power | Battery details; Battery percentage; Charging (FiiO's firmware: Charging Limit); Idle Power-off; Restart; Shut down |
+| Charging | Charging Limit; Skip Limit Once; Charging Speed; Heat Limit |
 | System | Update; Language; Date & Time; Volume Keys; Default UI; Help; Debug Mode; Reset Disco Settings; About |
 | Screensaver & lock | Screensaver delay; style or lock screen; Screensaver GIF; Clock on GIF; Lock on timeout; Screen-off delay |
 | Menus & gestures | Menu items; Quick Settings items, style and layout; Shortcuts; Navigation side; Menu timeout; Gestures |

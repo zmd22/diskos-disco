@@ -18,6 +18,7 @@ typedef struct {
     char mode[16];             /* "player", "storage", "usbdac", "btrx", "airplay", "rtp" */
     char out[8];               /* "dac", "bt", "usb" */
     int shutting_down;
+    int lowbat_s;              /* the battery is empty: seconds until discfw switches off, 0 = no */
     struct {                   /* update over Wi-Fi, as discsys reports it */
         char st[12];           /* "off", "idle", "checking", "current", "available", "downloading", "verifying", "ready", "installing", "error" */
         char label[64];        /* the offered version */
@@ -52,11 +53,18 @@ typedef struct {
     int pct, mv, ma;           /* ma: into the battery, negative while it drains; 0 = not read */
     int temp;                  /* 0.1 degrees C */
     int limit;                 /* charging stops here, 100 = no limit (also while it is skipped once) */
+    int skip;                  /* the limit is skipped until the cable comes out */
     char state[12];            /* "battery", "charging", "full", "held" (at the limit), "hot", "idle" */
     int powered;               /* on external power */
     uint32_t seq;              /* counts the readings */
     uint32_t ms;               /* when this one was taken (CLOCK_MONOTONIC) */
 } discfw_battery_t;
+/* discfw's own charging settings. It saves and applies them; Disco shows what it has. */
+typedef struct {
+    int limit;                 /* 50..100 % */
+    int gentle;                /* 0.6 A instead of 1.3 A */
+    int temp_max;              /* no charging above this battery temperature in degrees C, 0 = no limit */
+} discfw_charge_t;
 enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
 
 /* The columns every list table shares with FiiO's own schema, so a library made by stock Disco keeps working. */
@@ -77,6 +85,8 @@ int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a mes
 void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
 int  discfw_ota(const char *verb);                     /* "check", "install" or "cancel"; a refusal comes back as a toast */
 int  discfw_battery(discfw_battery_t *out);            /* the latest reading; 0 = none in the last minute */
+int  discfw_take_charge(discfw_charge_t *out);         /* 1 = the charging settings were read or changed since the last call */
+int  discfw_charge_once(int on);                       /* charge to 100 % this time, whatever the limit; 0 = sent */
 int  discfw_take_key(void);                            /* a transport button: DISCFW_KEY_*, 0 = none */
 void discfw_bt_get(discfw_bt_t *out);
 int  discfw_bt_take_result(void);                      /* how the last request ended: DISCFW_BT_*, 0 = nothing new */
@@ -106,6 +116,14 @@ static inline int discfw_set(const char *key, int value) {
 }
 static inline void discfw_get_state(discfw_state_t *out) {
     *out = (discfw_state_t){ .volume_pct = -1, .mode = "player" };
+}
+static inline int discfw_take_charge(discfw_charge_t *out) {
+    (void)out;
+    return 0;
+}
+static inline int discfw_charge_once(int on) {
+    (void)on;
+    return -1;
 }
 static inline int discfw_ota(const char *verb) {
     (void)verb;
