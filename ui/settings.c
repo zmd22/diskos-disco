@@ -651,6 +651,7 @@ static const char *OPT_DCTRL[] = { "Buttons", "Auto-hide", "Gestures" };
 static void apply_disco_controls(int v) {
     (void)v;
     dhome_controls_apply();
+    if (th_dunkel()) dhome_title_apply();                               /* Dunkel: Gestures has its own layout */
 }
 static const char *OPT_B2CTRL[] = { "Buttons", "Gestures" };
 static const char *OPT_B2LAYOUT[] = { "Art left", "Art on top" };
