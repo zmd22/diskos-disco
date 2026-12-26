@@ -64,7 +64,7 @@ Release notes: [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gest
 
 ## What you get
 
-- **Eleven themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, Ring and Stone.
+- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, [Peek](docs/themes/peek.md), Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, Ring and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
 - **Search** that doesn't mind missing accents or punctuation: "beyonce" finds Beyoncé.
 - **Smart Playlists**, offline: songs and albums that sound like the one you're hearing. Off until you want it. [More](docs/SMART_PLAYLISTS.md)

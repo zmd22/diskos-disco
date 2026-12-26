@@ -57,6 +57,19 @@ diff -ru a/etc/init.d/rcS b/etc/init.d/rcS
 +read t1 _ < /proc/uptime
 +echo "rcS-end $t1 $t1" >> /run/boot.log
  splash exit
+diff -ru a/usr/libexec/discfw/mpd-run b/usr/libexec/discfw/mpd-run
+--- a/usr/libexec/discfw/mpd-run
++++ b/usr/libexec/discfw/mpd-run
+@@ -104,6 +104,9 @@
+ CONF
+ } > $C.new && mv -f $C.new $C
+ 
++# Disco: a small copy of the music for themes that move to it (discfw/soundtap); without the file MPD just runs
++T=/usr/lib/libdisco-soundtap.so
++[ -e $T ] && export LD_PRELOAD=$T
+ /usr/bin/mpd --no-daemon $C
+ rc=$?
+ case $rc in 129 | 130 | 143) ;; *) [ $rc -gt 128 ] && cut -d. -f1 /proc/uptime >> $L ;; esac
 diff -ru a/usr/libexec/discfw/ota b/usr/libexec/discfw/ota
 --- a/usr/libexec/discfw/ota
 +++ b/usr/libexec/discfw/ota

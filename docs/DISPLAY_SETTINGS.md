@@ -18,8 +18,8 @@ find fast.
 ## Display
 
 - **Light / dark:** Dark, Light or Auto. Auto is light from 07:00 to 19:00 and switches while the screen is off.
-  Dunkel and Null are always dark. Tide has its own two colours, Blink its own skin.
-- **Text & layout:** text size (in Dunkel, Tide, Blink and Disco it also sets how close the settings rows are), screen transitions, list motion and screen rotation.
+  Dunkel and Null are always dark. Tide and Peek have their own two colours, Blink its own skin.
+- **Text & layout:** text size (in Dunkel, Tide, Blink, Peek and Disco it also sets how close the settings rows are), screen transitions, list motion and screen rotation.
 - **Lyrics & Immersive:** **Progressive lyrics** (lines glide, words light up), **Estimate word timing** (word highlights for lyrics that only
   have line timings), and Immersive's style (Vinyl, CD or Cover), lyrics and circular control (Duration or Volume). See
   [Immersive](IMMERSIVE_CONTROLS.md).
@@ -34,7 +34,7 @@ find fast.
   Shade. With Shade, the first pull from the top shows what's playing (except on Now Playing itself) on three quarters of the screen; tap the cover or title
   to open the album. A second pull or the tab at its edge opens Quick Settings.
 - ***Your theme* settings:** the theme's own options, such as its colours and what the music screen shows.
-- **Theme:** Dunkel (the default), Tide, Blink, Disco, Zune, Graphite, Braun, Null, Squash, Ring or Stone.
+- **Theme:** Dunkel (the default), Tide, Blink, Peek, Disco, Zune, Graphite, Braun, Null, Squash, Ring or Stone.
 
 **List motion** (Text & layout; Dunkel, Disco, Null and Squash) has four styles: Classic, Straight,
 Disco and Wheel. Wheel enlarges and tints the rows around the centre while headers and buttons such as Play and
@@ -78,6 +78,7 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
 | **Dunkel** | Buttons or Gestures; progress as Linear or Arc; track times, clock and info; its own Quick Settings layout. Always dark, with the accent taken from the cover. No Shortcuts panel. [More](themes/dunkel.md) |
 | **Tide** | Colours: from the cover, or one of twelve fixed mixes. Controls: Buttons or Gestures. Waves on or off; track times and clock. [More](themes/tide.md) |
 | **Blink** | Blinking and Cover in the eyes, each on or off; clock. The cover picks its skin. [More](themes/blink.md) |
+| **Peek** | Colours: from the cover, or one of twelve fixed mixes. Main screen: Middle, Spotlight or Curtain. Controls: Buttons or Gestures. Moving strips on or off; track times and clock. One free place in Quick Settings. [More](themes/peek.md) |
 | **Disco** | Artwork-backed Now Playing; Buttons, Auto-hide or Gestures; text alignment and font; progress shape and colour; rim sheen; navigation on the right or left; List or Arc Quick Settings. |
 | **Zune** | Dark, Light or Auto; accent colour; what the main icons and menu show; lock-screen content (Album Art or Clock Only) and clock tint. |
 | **Graphite** | Dark, Light or Auto, with Outdoor just below; backlight (White, Grey or Amber, in Light); spectrum bars on Now Playing (turn them off to see the file format); its own Quick Settings items. |

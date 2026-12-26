@@ -8,9 +8,9 @@ import json,os,subprocess,tempfile
 from artdec_test import png
 ui=Path(__file__).resolve().parents[1]
 roots=['Display','Playback','Audio','Library','Connectivity','Battery & power','System']
-THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink'}
-DARK_ONLY=[11,16,17,18]
-MENU=[10,11,12,16,17,18]                    # themes with an editable main menu and hints
+THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink',19:'Peek'}
+DARK_ONLY=[11,16,17,18,19]
+MENU=[10,11,12,16,17,18,19]                    # themes with an editable main menu and hints
 ORDER={
  'Display':['Brightness','Outdoor mode','Light / dark','Text & layout','Lyrics & Immersive','Screensaver & lock','Menus & gestures','Accent colour','*','Theme'],
  'Text & layout':['Text size','Screen transitions','List motion','Screen rotation'],
@@ -18,7 +18,7 @@ ORDER={
  'Screensaver & lock':['Screensaver delay','Screensaver style','Lock Screen','Clock Accent','Screensaver GIF','Clock on GIF','Lock on timeout','Screen-off delay'],
  'Menus & gestures':['Menu items','Quick Settings items','Quick Settings style','Quick Settings layout','Shortcuts','Navigation side','Menu timeout','Gestures','Back-swipe distance'],
  'Gestures':['Main icon','Main icon double-tap','Main icon hold','Menu double tap','Menu hold','Title hold','Back-swipe distance'],
- 'Theme settings':['Colours','Music screen','Controls','Waves','Blinking','Cover in the eyes','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
+ 'Theme settings':['Colours','Main screen','Music screen','Controls','Waves','Moving strips','Blinking','Cover in the eyes','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
  'Colours':['Accent colour','Progress colour','Volume colours','Equalizer colours','Rim sheen','Colour scheme','Menu colours'],
  'Music screen':['Controls','Background','Track font','Text alignment','Progress shape','Show on screen'],
  'Show on screen':['Clock','Weather','Track times','Track number','Album','Playback state','Playback mode'],

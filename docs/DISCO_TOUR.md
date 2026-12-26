@@ -25,6 +25,7 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | **Dunkel** | Modern, efficient design: near-black, clean type and one accent from the cover. Now Playing is home and menus slide up from the bottom. The default. [More](themes/dunkel.md) |
 | **Tide** | Every amount is water: the song, the volume, the battery. Two colours, chosen by the cover or by you. New in 5.0. [More](themes/tide.md) |
 | **Blink** | The Disc is a face: the cover in its eyes, the title in its mouth, the tongue is the progress. Its skin follows the cover. New in 5.0. [More](themes/blink.md) |
+| **Peek** | The cover shows through strips that open and close with the music. Three main screens, two colours chosen by the cover or by you. [More](themes/peek.md) |
 | **Disco** | Colour and artwork from the album you're playing, with a navigation circle on the edge. |
 | **Zune** | Big flowing type and an accent colour of your choice. By namastecoconut-imagined. [More](themes/zune.md) |
 | **Graphite** | A monochrome LCD look in the ChicagoFLF font. In Light, pick a White, Grey or Amber backlight. By ericklv. |

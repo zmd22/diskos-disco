@@ -10,7 +10,7 @@
 #include <string.h>
 
 const own_theme_t *own_theme(void) {
-    return th_tide() ? &theme_own_tide : th_blink() ? &theme_own_blink : NULL;
+    return th_tide() ? &theme_own_tide : th_blink() ? &theme_own_blink : th_peek() ? &theme_own_peek : NULL;
 }
 /* the draw tasks so far, finished now: the overlay reads their pixels */
 void ot_settle(lv_obj_t *o, lv_layer_t *layer) {
@@ -29,6 +29,16 @@ int ot_isqrt(int v) {                              /* up to 32767 */
     int r = 0;
     for (int b = 1 << 14; b; b >>= 1) if ((r + b) * (r + b) <= v) r += b;
     return r;
+}
+int ot_isqrt32(uint32_t v) {
+    uint32_t r = 0;
+    for (uint32_t b = 1u << 30; b; b >>= 2) {
+        if (v >= r + b) {
+            v -= r + b;
+            r = (r >> 1) + b;
+        } else r >>= 1;
+    }
+    return (int)r;
 }
 lv_obj_t *ot_text(lv_obj_t *p, const char *s, const lv_font_t *f) {
     lv_obj_t *l = lv_label_create(p);

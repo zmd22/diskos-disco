@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* Themes built on Dunkel that draw their own Music, Quick settings, volume and standby: Tide (tide.c), Blink (blink.c).
+/* Themes built on Dunkel that draw their own Music, Quick settings, volume and standby: Tide (tide.c), Blink (blink.c), Peek (peek.c).
  * own_theme() is the running one's functions, NULL in every other theme. */
 #ifndef OWN_THEME_H
 #define OWN_THEME_H
@@ -38,7 +38,7 @@ typedef struct {
     void (*saver_battery)(int pct, int charging);
     void (*saver_track)(const char *title, const char *artist);
 } own_theme_t;
-extern const own_theme_t theme_own_tide, theme_own_blink;
+extern const own_theme_t theme_own_tide, theme_own_blink, theme_own_peek;
 const own_theme_t *own_theme(void);
 
 /* ---- shared by them ---- */
@@ -49,7 +49,8 @@ void ot_put(lv_obj_t *l, const char *s);            /* a label's text, only when
 void ot_show(lv_obj_t *o, int on);
 const char *ot_batt_glyph(int pct, int charging);
 void ot_time_text(char *b, size_t n, long ms);
-int  ot_isqrt(int v);
+int  ot_isqrt(int v);                              /* up to 32767 */
+int  ot_isqrt32(uint32_t v);
 int  ot_clamp256(int v);
 /* the title in lines no wider than width; 0 if it needs more than `lines` at this size */
 int  ot_has_wide(const char *s);                    /* any Japanese or Chinese in it? */
