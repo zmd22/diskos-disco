@@ -11,6 +11,11 @@ void fbpan_keep_picture(void);
 /* Part of a picture `stride` pixels wide straight to the panel, past LVGL. Only while LVGL draws nothing (the splash's
  * glitter during startup); any thread. */
 void fbpan_put(const uint32_t *px, int stride, int x1, int y1, int x2, int y2);
+/* A small upright block of pixels straight to the panel and into the kept frame, past LVGL: for something that moves many
+ * times a second with nothing lying on it (Peek's strips). 0 = not now (a glide runs, or there is no panel): use LVGL. */
+int fbpan_direct_ok(void);
+void fbpan_direct(const uint32_t *px, int x1, int y1, int x2, int y2);
+int fbpan_gliding(void);
 /* Screen rotation (stock values 0..3, controls.c): fbpan_set_rotation turns the picture now and re-aims the touch bound
  * with fbpan_bind_touch (the evdev pointer; call it right after lv_evdev_create). */
 void fbpan_set_rotation(int v);

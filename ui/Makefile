@@ -36,6 +36,7 @@ APP_SRCS += $(APP)/own_theme.c $(APP)/blink.c $(APP)/font_blink_15.c $(APP)/font
 APP_SRCS += $(APP)/font_disco_13.c $(APP)/font_disco_15.c $(APP)/font_disco_17.c $(APP)/font_disco_19.c $(APP)/font_disco_21.c $(APP)/font_disco_23.c $(APP)/font_disco_25.c $(APP)/font_disco_30.c $(APP)/font_disco_35.c $(APP)/font_disco_40.c $(APP)/font_disco_52.c $(APP)/font_disco_76.c
 APP_SRCS += $(APP)/tide.c $(APP)/font_tide_14.c $(APP)/font_tide_16.c $(APP)/font_tide_18.c $(APP)/font_tide_20.c $(APP)/font_tide_22.c $(APP)/font_tide_27.c $(APP)/font_tide_30.c $(APP)/font_tide_40.c $(APP)/font_tide_52.c $(APP)/font_tide_112.c $(APP)/font_tide_170.c $(APP)/font_tide_icons_66.c
 APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_bold_28.c $(APP)/font_dunkel_bold_32.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_12.c $(APP)/font_dunkel_text_14.c $(APP)/font_dunkel_text_16.c $(APP)/font_dunkel_text_18.c $(APP)/font_dunkel_text_20.c $(APP)/font_dunkel_text_24.c $(APP)/font_dunkel_semibold_22.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
+APP_SRCS += $(APP)/peek.c $(APP)/soundtap.c $(APP)/font_peek_14.c $(APP)/font_peek_16.c $(APP)/font_peek_18.c $(APP)/font_peek_20.c $(APP)/font_peek_22.c $(APP)/font_peek_25.c $(APP)/font_peek_29.c $(APP)/font_peek_38.c $(APP)/font_peek_96.c
 APP_SRCS += $(APP)/runner.c
 APP_SRCS += $(APP)/gif_saver.c
 APP_SRCS += $(APP)/volume_overlay.c
@@ -79,6 +80,14 @@ check-theme:
 	  echo "check-theme: FAIL - use a theme role (TC(...)) or theme_color_from_rgb() on a runtime value instead"; exit 1; fi
 	@if grep -n -E '\b(lv_font_montserrat_[0-9]+|font_icons_[0-9]+)\b' $(THEME_SRCS) $(filter-out $(APP)/lv_conf.h,$(THEME_HDRS)) | grep -v 'LV_FONT_DECLARE'; then \
 	  echo "check-theme: FAIL - use a font role (TF(...)) instead"; exit 1; fi
+
+# the small library that lets a theme see the music (discfw/soundtap); it goes into the image next to mq_ui
+TAP_DIR := $(APP)/../discfw/soundtap
+ifdef DISCFW
+mq_ui: | $(TAP_DIR)/libdisco-soundtap.so
+endif
+$(TAP_DIR)/libdisco-soundtap.so: $(TAP_DIR)/soundtap.c $(TAP_DIR)/Makefile
+	$(MAKE) --no-print-directory -C $(TAP_DIR) CROSS=$(CROSS)
 
 mq_ui: $(OBJS)
 	@$(MAKE) --no-print-directory check-theme
@@ -158,6 +167,7 @@ $(APP)/artdec_inproc.o: CFLAGS += -O2
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
+	rm -f $(TAP_DIR)/libdisco-soundtap.so
 	rm -f $(OBJS) $(OBJS:.o=.d) mq_ui mq_ui.debug mq_ui.manifest ipodos-ui diskos-bootprobe diskos-artdec
 -include $(patsubst %.o,%.d,$(filter %.o,$(OBJS)))
 

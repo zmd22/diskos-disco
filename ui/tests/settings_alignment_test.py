@@ -8,9 +8,9 @@ import json,os,subprocess,tempfile
 from artdec_test import png
 ui=Path(__file__).resolve().parents[1]
 roots=['Display','Playback','Audio','Library','Connectivity','Battery & power','System']
-THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink'}
-DARK_ONLY=[11,16,17,18]
-MENU=[10,11,12,16,17,18]                    # themes with an editable main menu and hints
+THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink',19:'Peek'}
+DARK_ONLY=[11,16,17,18,19]
+MENU=[10,11,12,16,17,18,19]                    # themes with an editable main menu and hints
 ORDER={
  'Display':['Brightness','Outdoor mode','Light / dark','Text & layout','Lyrics & Immersive','Screensaver & lock','Menus & gestures','Accent colour','*','Theme'],
  'Text & layout':['Text size','Screen transitions','List motion','Screen rotation'],

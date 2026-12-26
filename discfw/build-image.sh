@@ -25,6 +25,8 @@ base=$1 out=$2
 for f in mq_ui diskos-artdec; do
 	readelf -h "$top/ui/$f" 2>/dev/null | grep -q 'Machine:.*MIPS' || die "ui/$f isn't built for the Disc"
 done
+tap=$here/soundtap/libdisco-soundtap.so                     # made together with mq_ui
+readelf -h "$tap" 2>/dev/null | grep -q 'Machine:.*MIPS' || die "discfw/soundtap/libdisco-soundtap.so isn't built for the Disc"
 grep -aq 'discsys: connection lost' "$top/ui/mq_ui" || die "ui/mq_ui is the build for FiiO's firmware; build it with DISCFW=1"
 
 built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -54,6 +56,7 @@ find "$r" -name '*.orig' -exec rm {} +
 cp -R --no-preserve=ownership "$here/overlay/." "$r/"
 install -D -m 0755 "$top/ui/mq_ui" "$r/usr/bin/discui"     # discfw starts, watches and updates its interface by this name
 install -D -m 0755 "$top/ui/diskos-artdec" "$r/opt/diskos/bin/diskos-artdec"
+install -D -m 0755 "$tap" "$r/usr/lib/libdisco-soundtap.so"
 install -D -m 0644 "$top/licenses/GPL-3.0.txt" "$r/usr/share/disco/LICENSE"   # the interface; the MIT parts are in NOTICE.md
 install -D -m 0644 "$top/LICENSE" "$r/usr/share/disco/LICENSE.MIT"
 install -D -m 0644 "$top/NOTICE.md" "$r/usr/share/disco/NOTICE.md"

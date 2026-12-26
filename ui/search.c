@@ -791,7 +791,7 @@ void search_create(lv_obj_t *root) {
     lv_obj_set_style_text_align(g_res_count, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(g_res_count, ui_font_cjk(14), 0);
     lv_obj_set_style_text_color(g_res_count, TC(TEXT_MUTED), 0);
-    int drop = th_tide() || th_blink() ? 13 : th_classic() ? 9 : 0;   /* these headers reach lower */
+    int drop = th_tide() || th_blink() || th_peek() ? 13 : th_classic() ? 9 : 0;   /* these headers reach lower */
     lv_obj_align(g_res_count, LV_ALIGN_TOP_MID, 0, 66 + drop);
     g_res_list = lv_obj_create(g_res_page);
     lv_obj_remove_style_all(g_res_list);
