@@ -33,7 +33,9 @@
 #include "audiodur.h"   /* exact song lengths for SONG.DURATION (header-authoritative only) */
 #include <limits.h>
 #include <pthread.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <fcntl.h>
 #include "sqlite3.h"
@@ -76,6 +78,9 @@ static int g_unsupported;     /* audio-ish files present but not indexable (AAC/
 static int g_prune_blocked;   /* a path to keep could not be written down (mark_seen, keep_tree) -> the vanished-row prune
                                * must not run this scan. Anything the walk merely skips is kept by name and blocks nothing. */
 static int g_cue_hold;        /* a CUE sheet could not be read -> don't turn the tracks of any sheet back into whole files */
+/* the quiet scan (quiet_scan) */
+static int g_quiet;           /* this scan, or the one that just finished, is a quiet one; under g_mu */
+static int g_added, g_changed; /* songs that came into the library; writes that may have changed it; under g_mu */
 
 int scanner_active(void) {
     pthread_mutex_lock(&g_mu);
@@ -107,6 +112,19 @@ int scanner_outcome(void) {
 int scanner_no_sd(void) {
     pthread_mutex_lock(&g_mu);
     int v = g_no_sd;
+    pthread_mutex_unlock(&g_mu);
+    return v;
+}
+int scanner_quiet(void) {
+    pthread_mutex_lock(&g_mu);
+    int v = g_quiet;
+    pthread_mutex_unlock(&g_mu);
+    return v;
+}
+int scanner_changes(int *added) {
+    pthread_mutex_lock(&g_mu);
+    int v = g_changed;
+    if (added) *added = g_added;
     pthread_mutex_unlock(&g_mu);
     return v;
 }
@@ -1297,12 +1315,27 @@ static int is_trash(const char *name) {
 }
 /* Merge one file into SONG: record it as seen, then UPDATE the existing PATH in place (preserving ID +
  * ACCENT), or INSERT a new row if the PATH is new. Any DB error sets g_scan_err (blocks the commit). */
-static void upsert_song(const char *path, const char *fname) {
-    if (g_scan_err) return;   /* an earlier write failed -> don't add writes to a possibly rolled-back txn */
+typedef struct {
     char title[TAGLEN], artist[TAGLEN], album[TAGLEN], genre[TAGLEN], album_artist[TAGLEN];
-    int track = 0, disc = 0;
-    long long dur_ms = 0;
-    int tst = tags_from_file(path, fname, title, artist, album, genre, album_artist, &track, &disc, &dur_ms);
+    int track, disc, got;                                  /* got: what tags_from_file returned */
+    long long dur_ms;
+} tags_t;
+static void tags_read(const char *path, const char *fname, tags_t *t) {
+    t->track = t->disc = 0;
+    t->dur_ms = 0;
+    t->got = tags_from_file(path, fname, t->title, t->artist, t->album, t->genre, t->album_artist, &t->track, &t->disc, &t->dur_ms);
+}
+static void count_change(int added) {
+    pthread_mutex_lock(&g_mu);
+    g_changed++;
+    g_added += added;
+    pthread_mutex_unlock(&g_mu);
+}
+static void song_write(const char *path, const char *fname, const tags_t *t) {
+    if (g_scan_err) return;   /* an earlier write failed -> don't add writes to a possibly rolled-back txn */
+    const char *title = t->title, *artist = t->artist, *album = t->album, *genre = t->genre, *album_artist = t->album_artist;
+    int track = t->track, disc = t->disc, tst = t->got;
+    long long dur_ms = t->dur_ms;
     if (tst == 0) {
         mark_seen(path);   /* couldn't open this pass -> keep any existing row; don't clobber good tags */
         g_skipped++;
@@ -1346,6 +1379,7 @@ static void upsert_song(const char *path, const char *fname) {
         return;
     }
     int cchk = sqlite3_step(g_cuechk);
+    sqlite3_reset(g_cuechk);   /* a statement left on a row would hold the database's read lock between the quiet scan's writes */
     if (cchk == SQLITE_ROW) {
         pthread_mutex_lock(&g_mu);
         g_done++;
@@ -1416,6 +1450,7 @@ static void upsert_song(const char *path, const char *fname) {
             return;
         }
         if (sqlite3_changes(g_db) > 0) {                     /* existing PATH updated in place */
+            count_change(0);
             pthread_mutex_lock(&g_mu);
             g_done++;
             pthread_mutex_unlock(&g_mu);
@@ -1431,11 +1466,146 @@ static void upsert_song(const char *path, const char *fname) {
     bind_meta(g_ins, 13, disc, track, album_artist);
     sqlite3_bind_int64(g_ins, 17, (sqlite3_int64)(dur_ms > 0 ? dur_ms : 0));   /* new row: a read error is just unknown */
     if (sqlite3_step(g_ins) == SQLITE_DONE) {
+        count_change(1);
         pthread_mutex_lock(&g_mu);
         g_done++;
         pthread_mutex_unlock(&g_mu);
     }
     else g_scan_err = 1;   /* insert failure (disk full, DB corruption) must block the commit */
+}
+static void upsert_song(const char *path, const char *fname) {
+    if (g_scan_err) return;
+    tags_t t;
+    tags_read(path, fname, &t);
+    song_write(path, fname, &t);
+}
+
+/* ---- file stamps and the quiet scan ----
+ * DISKOS_FILES remembers size and date of every file the library was made from, under a hash of its path. Rescan Library
+ * reads every file and writes it anew. The quiet scan (Rescan When Charging) reads only files that are new or have changed
+ * by it, so with nothing new it writes nothing at all. While Rescan Library runs, nobody else can write to song.db, and the
+ * player has to: it keeps its queue there, so no music could be started. The quiet scan reads the tags of up to BATCH
+ * files first and then writes them in one short transaction. What it has written stays when it is stopped, and the
+ * next one goes on from there; only the clean-up at the end (songs that are gone, CUE sheets) is all or nothing. */
+#define BATCH 32
+typedef struct {
+    char path[MAXPATH];
+    sqlite3_int64 key, stamp;
+    tags_t t;
+} pending_t;
+static pending_t *g_pend;     /* quiet scan only; NULL = a full scan */
+static int g_npend;
+static sqlite3_stmt *g_stamp_get, *g_stamp_put;
+static sqlite3_int64 *g_keys; /* the files whose stamp is right as it is stored */
+static int g_nkeys, g_keys_cap;
+typedef struct {
+    sqlite3_int64 key, stamp;
+} sheet_t;
+static sheet_t *g_sheets;     /* CUE sheets and disc images: stamped once their rows are written */
+static int g_nsheets, g_sheets_cap, g_sheets_new;
+
+static uint64_t fnv(uint64_t h, const void *p, size_t n) {
+    for (const unsigned char *c = p; n--; c++) h = (h ^ *c) * 1099511628211ull;
+    return h;
+}
+static void stamp_of(const char *path, const struct stat *st, sqlite3_int64 *key, sqlite3_int64 *stamp) {
+    long long v[2] = { (long long)st->st_size, (long long)st->st_mtime };
+    *key = (sqlite3_int64)fnv(1469598103934665603ull, path, strlen(path));
+    *stamp = (sqlite3_int64)fnv(1469598103934665603ull, v, sizeof v);
+}
+/* room for one more, doubling; 0 = no memory */
+static int grow(void **v, int n, int *cap, size_t size) {
+    if (n < *cap) return 1;
+    int nc = *cap ? *cap * 2 : 256;
+    void *p = realloc(*v, (size_t)nc * size);
+    if (!p) {
+        g_scan_err = 1;
+        return 0;
+    }
+    *v = p;
+    *cap = nc;
+    return 1;
+}
+static void key_ok(sqlite3_int64 key) {
+    if (g_pend && grow((void **)&g_keys, g_nkeys, &g_keys_cap, sizeof *g_keys)) g_keys[g_nkeys++] = key;
+}
+static void stamp_put(sqlite3_int64 key, sqlite3_int64 stamp) {
+    sqlite3_reset(g_stamp_put);
+    sqlite3_bind_int64(g_stamp_put, 1, key);
+    sqlite3_bind_int64(g_stamp_put, 2, stamp);
+    if (sqlite3_step(g_stamp_put) != SQLITE_DONE) g_scan_err = 1;
+    else key_ok(key);
+}
+/* is this file as the library knows it? path: also ask that the library still has it */
+static int stamp_same(sqlite3_int64 key, sqlite3_int64 stamp, const char *path) {
+    sqlite3_reset(g_stamp_get);
+    sqlite3_bind_int64(g_stamp_get, 1, key);
+    sqlite3_bind_int64(g_stamp_get, 2, stamp);
+    if (path) sqlite3_bind_text(g_stamp_get, 3, path, -1, SQLITE_TRANSIENT);
+    else sqlite3_bind_null(g_stamp_get, 3);
+    int same = sqlite3_step(g_stamp_get) == SQLITE_ROW;
+    sqlite3_reset(g_stamp_get);
+    return same;
+}
+/* A stamp that no file has: the clean-up at the end is still to be done, by this quiet scan or the next. It goes with it. */
+static void cleanup_owed(void) {
+    if (sqlite3_exec(g_db, "INSERT OR REPLACE INTO DISKOS_FILES(KEY,STAMP) VALUES(0,0);", 0, 0, 0) != SQLITE_OK) g_scan_err = 1;
+}
+static int books_move(void);
+static void batch_write(void) {
+    if (!g_npend) return;
+    int books = 0, before = scanner_changes(NULL);
+    if (g_scan_err || atomic_load(&g_abort) || sqlite3_exec(g_db, "BEGIN IMMEDIATE;", 0, 0, 0) != SQLITE_OK) g_scan_err = 1;
+    else {
+        for (int i = 0; i < g_npend && !g_scan_err; i++) {
+            pending_t *p = &g_pend[i];
+            const char *name = strrchr(p->path, '/') + 1;
+            song_write(p->path, name, &p->t);
+            if (p->t.got == 1 && !g_scan_err) stamp_put(p->key, p->stamp);
+            books |= has_ext(name, ".m4b");
+        }
+        if (books && DISKOS_AUDIOBOOKS && !g_scan_err && !books_move()) g_scan_err = 1;   /* a book is never in SONG for others to see */
+        if (!g_scan_err && scanner_changes(NULL) > before) cleanup_owed();
+        if (g_scan_err || sqlite3_exec(g_db, "COMMIT;", 0, 0, 0) != SQLITE_OK) {
+            g_scan_err = 1;
+            sqlite3_exec(g_db, "ROLLBACK;", 0, 0, 0);
+        }
+    }
+    g_npend = 0;
+}
+/* the walk found a song */
+static void song_found(const char *path, const char *fname, const struct stat *st) {
+    if (g_scan_err) return;
+    sqlite3_int64 key, stamp;
+    stamp_of(path, st, &key, &stamp);
+    if (!g_pend) {
+        tags_t t;
+        tags_read(path, fname, &t);
+        song_write(path, fname, &t);
+        if (t.got == 1 && !g_scan_err) stamp_put(key, stamp);
+        return;
+    }
+    if (stamp_same(key, stamp, path)) {
+        mark_seen(path);
+        key_ok(key);
+        pthread_mutex_lock(&g_mu);
+        g_done++;
+        pthread_mutex_unlock(&g_mu);
+        return;
+    }
+    pending_t *p = &g_pend[g_npend++];
+    snprintf(p->path, sizeof p->path, "%s", path);
+    p->key = key;
+    p->stamp = stamp;
+    tags_read(path, fname, &p->t);
+    if (g_npend == BATCH) batch_write();
+}
+/* the walk found a CUE sheet or a disc image */
+static void sheet_found(const char *path, const struct stat *st) {
+    if (!grow((void **)&g_sheets, g_nsheets, &g_sheets_cap, sizeof *g_sheets)) return;
+    sheet_t *s = &g_sheets[g_nsheets++];
+    stamp_of(path, st, &s->key, &s->stamp);
+    if (g_pend && !stamp_same(s->key, s->stamp, NULL)) g_sheets_new = 1;
 }
 
 /* ---- CUE sheets (L16) ----
@@ -2331,11 +2501,15 @@ static void walk(const char *dir, int depth) {
             continue;                        /* real I/O/access error -> don't commit a partial index */
         }
         if (S_ISDIR(st.st_mode)) walk(path, depth+1);
-        else if (S_ISREG(st.st_mode) && is_audio(e->d_name)) upsert_song(path, e->d_name);
-        else if (S_ISREG(st.st_mode) && has_ext(e->d_name, ".cue")) cue_note(path);   /* written after the walk (cue_finish) */
+        else if (S_ISREG(st.st_mode) && is_audio(e->d_name)) song_found(path, e->d_name, &st);
+        else if (S_ISREG(st.st_mode) && has_ext(e->d_name, ".cue")) {
+            cue_note(path);   /* written after the walk (cue_finish) */
+            sheet_found(path, &st);
+        }
         else if (S_ISREG(st.st_mode) && has_ext(e->d_name, ".iso")) {
             mark_seen(path);
             iso_note(path);
+            sheet_found(path, &st);
         }   /* SACD image (iso_finish) */
         else if (S_ISREG(st.st_mode) && is_unsupported_audio(e->d_name)) {  /* AAC/M4A/OGG/... not indexed yet */
             pthread_mutex_lock(&g_mu);
@@ -2409,6 +2583,188 @@ static int scan_busy(void *p, int n) {
     usleep(10000);
     return 1;
 }
+/* The tables the scan needs, inside the caller's transaction. */
+static void schema_make(void) {
+    sqlite3_exec(g_db, SCHEMA_SONG, 0, 0, 0);
+    /* Bring an EXISTING (older diskOS or stock) SONG table up to the V2.28 superset before the
+     * scan transaction, so the stock player's playback SQL (which SELECTs IS_M3U/M3U_PATH) always
+     * finds the columns instead of depending on the player winning a startup migration race.
+     * ALTERs are idempotent here - a duplicate column just errors harmlessly. */
+    sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN IS_M3U INT DEFAULT 0;", 0, 0, 0);
+    sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN M3U_PATH TEXT DEFAULT '';", 0, 0, 0);
+    sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN ACCENT INTEGER DEFAULT 0;", 0, 0, 0);
+    /* Non-unique index on SONG(PATH): every scanned file looks its path up (UPDATE ... WHERE PATH=?, the
+     * cue check, the insert-if-new check), which without it is a full-table scan per file - quadratic, and
+     * all inside the scan's write transaction. Non-unique on purpose: stock rows may repeat a PATH (cue/iso
+     * tracks). Checked (sampled, not exhaustive) not to change the order of the stock player's queries, on the
+     * firmware's own SQLite over a real library plus duplicate cue/iso paths (tools/path_index_order_check.py:
+     * V2.40 + V2.57, 3,493 queries, 0 differences); the player's joins on SONG.PATH use it instead of building
+     * a temporary index each time. Best effort: without it a scan is only slower. */
+    sqlite3_exec(g_db, "CREATE INDEX IF NOT EXISTS diskos_song_path ON SONG(PATH);", 0, 0, 0);
+    /* PROVE the required columns exist (a duplicate-column ALTER error is fine, but a real
+     * failure - BUSY/FULL/IOERR/corruption - is not). If any is missing, flag a scan error so
+     * the commit gate below rolls back and keeps the existing library rather than rebuilding one
+     * the stock V2.28 player can't query (its playback SQL SELECTs IS_M3U/M3U_PATH). */
+    if (!song_has_col(g_db, "IS_M3U") || !song_has_col(g_db, "M3U_PATH") || !song_has_col(g_db, "ACCENT")) {
+        g_scan_err = 1;
+        fprintf(stderr, "scanner: SONG schema migration incomplete -> keeping existing library\n");
+    }
+    /* Audiobooks live in their own table, never SONG (the player queues all of SONG for
+     * music, so a book in SONG would leak into Play-All/shuffle). */
+    sqlite3_exec(g_db, "CREATE TABLE IF NOT EXISTS BOOKS (ID INTEGER PRIMARY KEY autoincrement,"
+        "PATH TEXT UNIQUE, NAME TEXT, TITLE TEXT, ARTIST TEXT, ALBUM TEXT, GENRE TEXT,"
+        "DURATION BIGINT, ADD_TIME INT8);", 0, 0, 0);
+    sqlite3_exec(g_db, "CREATE TABLE IF NOT EXISTS DISKOS_FILES(KEY INTEGER PRIMARY KEY, STAMP INTEGER NOT NULL);", 0, 0, 0);
+}
+static int statements_make(void) {
+    return sqlite3_prepare_v2(g_db, INS_SONG, -1, &g_ins,  NULL) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, UPD_SONG, -1, &g_upd,  NULL) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, CUE_CHECK, -1, &g_cuechk, NULL) == SQLITE_OK
+        && sqlite3_exec(g_db, SEEN_DDL, 0, 0, 0) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, SEEN_INS, -1, &g_seen, NULL) == SQLITE_OK
+        && sqlite3_exec(g_db, BOOKOK_DDL, 0, 0, 0) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, BOOKOK_INS, -1, &g_bookok, NULL) == SQLITE_OK
+        && sqlite3_exec(g_db, DUROK_DDL, 0, 0, 0) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, DUROK_INS, -1, &g_durok, NULL) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, "INSERT OR REPLACE INTO DISKOS_FILES(KEY,STAMP) VALUES(?1,?2);", -1, &g_stamp_put, NULL) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, "SELECT 1 FROM DISKOS_FILES WHERE KEY=?1 AND STAMP=?2 AND (?3 IS NULL "
+            "OR EXISTS(SELECT 1 FROM SONG WHERE PATH=?3) OR EXISTS(SELECT 1 FROM BOOKS WHERE PATH=?3));", -1, &g_stamp_get, NULL) == SQLITE_OK;
+}
+static void statements_end(void) {
+    sqlite3_stmt **st[] = { &g_ins, &g_upd, &g_cuechk, &g_seen, &g_bookok, &g_durok, &g_stamp_put, &g_stamp_get };
+    for (size_t i = 0; i < sizeof st / sizeof *st; i++) {
+        sqlite3_finalize(*st[i]);
+        *st[i] = NULL;
+    }
+}
+/* Relocate the .m4b rows the walk indexed into BOOKS, then remove them from SONG, all
+ * inside this txn so the player never sees a book in the music queue. Only SEEN (present)
+ * books move (never lose a book under a prune-blocked skipped dir); vanished books are
+ * pruned from BOOKS only when pruning is unblocked. */
+static int books_move(void) {
+    return sqlite3_exec(g_db,
+      /* Insert new books; for an EXISTING book, refresh NAME/TITLE/ARTIST/ALBUM/GENRE
+       * ONLY when this scan actually read its tags (PATH in book_ok) - so a good re-read
+       * fixes stale/fallback metadata, while a read FAILURE (filename fallback) never
+       * clobbers previously-good tags. ADD_TIME is left out of the SET (kept on conflict).
+       * DURATION is set by the separate UPDATE below from this scan's reading whenever the
+       * length was READ (book_dur_ok), even if unknown (0) and even if the tags failed; a
+       * read error keeps the old length. CUE/ISO virtual rows of an .m4b are never relocated
+       * or deleted (the player times those by OFFSET+DURATION). */
+      "INSERT INTO BOOKS(PATH,NAME,TITLE,ARTIST,ALBUM,GENRE,DURATION,ADD_TIME) "
+      "SELECT PATH,NAME,TITLE,ARTIST,ALBUM,GENRE,DURATION,ADD_TIME FROM SONG "
+      "WHERE lower(PATH) LIKE '%.m4b' AND PATH IN (SELECT PATH FROM seen) "
+      "AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0 "
+      "ON CONFLICT(PATH) DO UPDATE SET "
+      "NAME=excluded.NAME,TITLE=excluded.TITLE,ARTIST=excluded.ARTIST,"
+      "ALBUM=excluded.ALBUM,GENRE=excluded.GENRE "
+      "WHERE BOOKS.PATH IN (SELECT PATH FROM book_ok);", 0, 0, 0) == SQLITE_OK
+    /* the LENGTH, independently of the tags: every book whose length was READ this scan */
+    && sqlite3_exec(g_db,
+      "UPDATE BOOKS SET DURATION=(SELECT MAX(0,IFNULL(S.DURATION,0)) FROM SONG S WHERE S.PATH=BOOKS.PATH "
+      "AND COALESCE(S.IS_CUE,0)=0 AND COALESCE(S.IS_ISO,0)=0 LIMIT 1) "
+      "WHERE PATH IN (SELECT PATH FROM book_dur_ok) AND EXISTS (SELECT 1 FROM SONG S WHERE "
+      "S.PATH=BOOKS.PATH AND COALESCE(S.IS_CUE,0)=0 AND COALESCE(S.IS_ISO,0)=0);", 0, 0, 0) == SQLITE_OK
+    && sqlite3_exec(g_db,
+      "DELETE FROM SONG WHERE lower(PATH) LIKE '%.m4b' AND PATH IN (SELECT PATH FROM seen) "
+      "AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0;", 0, 0, 0) == SQLITE_OK;
+}
+/* Takes what is gone from the card out of the library, and moves the audiobooks; 0 = failed, roll back. */
+static int prune(void) {
+    /* Prune vanished songs: rows under this mount (never another source's) that the walk did not see
+     * and that don't lie under something it skipped (keep_tree). */
+    static const char *DEL_ABSENT =
+        "DELETE FROM SONG WHERE (lower(PATH) LIKE '%.mp3' OR lower(PATH) LIKE '%.flac'"
+        " OR lower(PATH) LIKE '%.wav' OR lower(PATH) LIKE '%.m4a' OR lower(PATH) LIKE '%.m4b'"
+        " OR lower(PATH) LIKE '%.aac' OR lower(PATH) LIKE '%.ogg' OR lower(PATH) LIKE '%.ape'"
+        " OR lower(PATH) LIKE '%.aif' OR lower(PATH) LIKE '%.aiff' OR lower(PATH) LIKE '%.wma'"
+        " OR lower(PATH) LIKE '%.dsf' OR lower(PATH) LIKE '%.dff' OR lower(PATH) LIKE '%.dts' OR lower(PATH) LIKE '%.iso'"
+        " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga')"
+        " AND PATH LIKE '" SCAN_ROOT "/%' "
+        "AND PATH NOT IN (SELECT PATH FROM seen) AND NOT " UNDER_KEPT ";";
+    int del_ok = (g_prune_blocked) ? 1
+                                   : (sqlite3_exec(g_db, DEL_ABSENT, 0, 0, 0) == SQLITE_OK);
+    if (g_prune_blocked) fprintf(stderr, "scanner: deleted songs were not looked for\n");
+    else if (del_ok) fprintf(stderr, "scanner: removed %d song(s) that are no longer on the card\n", sqlite3_changes(g_db));
+    if (del_ok && DISKOS_AUDIOBOOKS) {
+        int r = books_move();
+        if (r && !g_prune_blocked)
+            r = sqlite3_exec(g_db,
+                "DELETE FROM BOOKS WHERE PATH LIKE '" SCAN_ROOT "/%' AND PATH NOT IN (SELECT PATH FROM seen) "
+                "AND NOT " UNDER_KEPT ";", 0, 0, 0) == SQLITE_OK;
+        if (!r) del_ok = 0;   /* relocate failed -> roll back the whole scan */
+    }
+    return del_ok;
+}
+/* the stamps of the CUE sheets and images, whose rows are written now */
+static void sheets_stamp(void) {
+    if (!g_cue_hold) for (int i = 0; i < g_nsheets && !g_scan_err; i++) stamp_put(g_sheets[i].key, g_sheets[i].stamp);
+    if (g_prune_blocked) cleanup_owed();
+}
+static int db_count(const char *sql) {
+    sqlite3_stmt *st = NULL;
+    int n = -1;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW) n = sqlite3_column_int(st, 0);
+    sqlite3_finalize(st);
+    return n;
+}
+/* stamps of files that are gone go too */
+static int stamps_prune(void) {
+    sqlite3_stmt *in = NULL;
+    int ok = sqlite3_exec(g_db, "CREATE TEMP TABLE IF NOT EXISTS stamped(KEY INTEGER PRIMARY KEY); DELETE FROM stamped;", 0, 0, 0) == SQLITE_OK
+        && sqlite3_prepare_v2(g_db, "INSERT OR IGNORE INTO stamped VALUES(?1);", -1, &in, NULL) == SQLITE_OK;
+    for (int i = 0; ok && i < g_nkeys; i++) {
+        sqlite3_reset(in);
+        sqlite3_bind_int64(in, 1, g_keys[i]);
+        ok = sqlite3_step(in) == SQLITE_DONE;
+    }
+    sqlite3_finalize(in);
+    return ok && sqlite3_exec(g_db, "DELETE FROM DISKOS_FILES WHERE KEY NOT IN (SELECT KEY FROM stamped);", 0, 0, 0) == SQLITE_OK;
+}
+/* Looks for new, changed and deleted files; see "file stamps and the quiet scan". 1 = everything on the card is in the library. */
+static int quiet_scan(void) {
+    int ok = 0, go = 0, ready;
+    setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);          /* this thread only: the music and the screen go first */
+    sqlite3_exec(g_db, "PRAGMA temp_store=MEMORY;", 0, 0, 0);       /* no journal file for each path that is noted */
+    ready = db_count("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('SONG','BOOKS','DISKOS_FILES','diskos_song_path');") == 4;
+    if (!ready) {
+        if (sqlite3_exec(g_db, "BEGIN IMMEDIATE;", 0, 0, 0) != SQLITE_OK) return 0;
+        schema_make();
+        ready = !g_scan_err && sqlite3_exec(g_db, "COMMIT;", 0, 0, 0) == SQLITE_OK;
+        if (!ready) sqlite3_exec(g_db, "ROLLBACK;", 0, 0, 0);
+    }
+    g_npend = 0;
+    if (!ready || !(g_pend = malloc(BATCH * sizeof *g_pend))) return 0;
+    if (statements_make()) {
+        int found, stamps;
+        walk(SCAN_ROOT, 0);
+        batch_write();
+        pthread_mutex_lock(&g_mu);
+        found = g_done;
+        pthread_mutex_unlock(&g_mu);
+        stamps = db_count("SELECT COUNT(*) FROM DISKOS_FILES;");
+        int known = g_nkeys + g_nsheets;                               /* what the card has of them */
+        if (found > 0 && stamps >= 0 && !g_scan_err && !atomic_load(&g_abort) && scan_root_ready() && card_answers()) {
+            if (!g_sheets_new && stamps == known) ok = 1;                 /* nothing new, nothing gone */
+            else if (sqlite3_exec(g_db, "BEGIN IMMEDIATE;", 0, 0, 0) == SQLITE_OK) {
+                cue_finish();
+                if (!g_scan_err) iso_finish();
+                int done = !g_scan_err && !atomic_load(&g_abort) && prune();
+                if (done) sheets_stamp();
+                if (done && !g_scan_err && !g_prune_blocked && !stamps_prune()) done = 0;
+                scan_decide(done && !g_scan_err, &go);
+                ok = go && sqlite3_exec(g_db, "COMMIT;", 0, 0, 0) == SQLITE_OK;
+                if (ok) count_change(0);
+                else sqlite3_exec(g_db, "ROLLBACK;", 0, 0, 0);
+            }
+        }
+        fprintf(stderr, "scanner: quiet scan %s: %d songs, %d changes, scan_err=%d\n", ok ? "done" : "not finished", found, scanner_changes(NULL), g_scan_err);
+    }
+    if (!go) scan_decide(0, &go);                                      /* from here on a cancel comes too late */
+    free(g_pend);
+    g_pend = NULL;
+    return ok;
+}
 static void *scan_thread(void *arg) {
     (void)arg;
     int ok = 0, found = 0;
@@ -2428,53 +2784,23 @@ static void *scan_thread(void *arg) {
     }
     if (sqlite3_open_v2(DB_PATH, &g_db, SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE|SQLITE_OPEN_FULLMUTEX, NULL) == SQLITE_OK) {
         sqlite3_busy_handler(g_db, scan_busy, NULL);   /* up to 8 s, but gives up at once when a cancel/abort lands */
+        g_ncues = g_nisos = g_nkeys = g_nsheets = g_sheets_new = 0;
+        g_prune_blocked = g_cue_hold = 0;
+        if (g_quiet) {                                 /* set before this thread started */
+            ok = quiet_scan();
+            statements_end();
+            goto finished;
+        }
         /* Everything that can change song.db (schema migration, index, scratch tables) runs INSIDE the scan
          * transaction, so a cancelled or failed scan rolls back to a byte-identical file. */
         int in_txn = (sqlite3_exec(g_db, "BEGIN IMMEDIATE;", 0, 0, 0) == SQLITE_OK);
         if (!in_txn) g_scan_err = 1;
         if (in_txn) {
-            sqlite3_exec(g_db, SCHEMA_SONG, 0, 0, 0);
-            /* Bring an EXISTING (older diskOS or stock) SONG table up to the V2.28 superset before the
-             * scan transaction, so the stock player's playback SQL (which SELECTs IS_M3U/M3U_PATH) always
-             * finds the columns instead of depending on the player winning a startup migration race.
-             * ALTERs are idempotent here - a duplicate column just errors harmlessly. */
-            sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN IS_M3U INT DEFAULT 0;", 0, 0, 0);
-            sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN M3U_PATH TEXT DEFAULT '';", 0, 0, 0);
-            sqlite3_exec(g_db, "ALTER TABLE SONG ADD COLUMN ACCENT INTEGER DEFAULT 0;", 0, 0, 0);
-            /* Non-unique index on SONG(PATH): every scanned file looks its path up (UPDATE ... WHERE PATH=?, the
-             * cue check, the insert-if-new check), which without it is a full-table scan per file - quadratic, and
-             * all inside the scan's write transaction. Non-unique on purpose: stock rows may repeat a PATH (cue/iso
-             * tracks). Checked (sampled, not exhaustive) not to change the order of the stock player's queries, on the
-             * firmware's own SQLite over a real library plus duplicate cue/iso paths (tools/path_index_order_check.py:
-             * V2.40 + V2.57, 3,493 queries, 0 differences); the player's joins on SONG.PATH use it instead of building
-             * a temporary index each time. Best effort: without it a scan is only slower. */
-            sqlite3_exec(g_db, "CREATE INDEX IF NOT EXISTS diskos_song_path ON SONG(PATH);", 0, 0, 0);
-            /* PROVE the required columns exist (a duplicate-column ALTER error is fine, but a real
-             * failure - BUSY/FULL/IOERR/corruption - is not). If any is missing, flag a scan error so
-             * the commit gate below rolls back and keeps the existing library rather than rebuilding one
-             * the stock V2.28 player can't query (its playback SQL SELECTs IS_M3U/M3U_PATH). */
-            if (!song_has_col(g_db, "IS_M3U") || !song_has_col(g_db, "M3U_PATH") || !song_has_col(g_db, "ACCENT")) {
-                g_scan_err = 1;
-                fprintf(stderr, "scanner: SONG schema migration incomplete -> keeping existing library\n");
-            }
+            schema_make();
         }   /* in_txn */
         int decided = 0;
-        g_ins = NULL;
-        g_upd = NULL;
-        g_seen = NULL;
-        g_cuechk = NULL;
-        g_bookok = NULL;
-        g_durok = NULL;
         /* a required column still missing: roll back and finish now, no walk (retried on the next scan) */
-        if (in_txn && !g_scan_err && sqlite3_prepare_v2(g_db, INS_SONG, -1, &g_ins,  NULL) == SQLITE_OK
-           && sqlite3_prepare_v2(g_db, UPD_SONG, -1, &g_upd,  NULL) == SQLITE_OK
-           && sqlite3_prepare_v2(g_db, CUE_CHECK, -1, &g_cuechk, NULL) == SQLITE_OK
-           && sqlite3_exec(g_db, SEEN_DDL, 0, 0, 0) == SQLITE_OK
-           && sqlite3_prepare_v2(g_db, SEEN_INS, -1, &g_seen, NULL) == SQLITE_OK
-           && sqlite3_exec(g_db, BOOKOK_DDL, 0, 0, 0) == SQLITE_OK
-           && sqlite3_prepare_v2(g_db, BOOKOK_INS, -1, &g_bookok, NULL) == SQLITE_OK
-           && sqlite3_exec(g_db, DUROK_DDL, 0, 0, 0) == SQLITE_OK
-           && sqlite3_prepare_v2(g_db, DUROK_INS, -1, &g_durok, NULL) == SQLITE_OK) {
+        if (in_txn && !g_scan_err && statements_make()) {
             /* One atomic transaction: the whole MERGE (UPDATE existing / INSERT new / DELETE vanished)
              * commits together, or ROLLBACK on any failure - a failed/partial scan can never corrupt or
              * wipe the library. MERGE (not delete+reinsert) so existing rows KEEP their ID + ACCENT,
@@ -2484,15 +2810,9 @@ static void *scan_thread(void *arg) {
                 g_skipped = 0;
                 g_prune_blocked = 0;
                 g_cue_hold = 0;
-                /* Audiobooks live in their own table, never SONG (the player queues all of SONG for
-                 * music, so a book in SONG would leak into Play-All/shuffle). */
-                sqlite3_exec(g_db, "CREATE TABLE IF NOT EXISTS BOOKS (ID INTEGER PRIMARY KEY autoincrement,"
-                    "PATH TEXT UNIQUE, NAME TEXT, TITLE TEXT, ARTIST TEXT, ALBUM TEXT, GENRE TEXT,"
-                    "DURATION BIGINT, ADD_TIME INT8);", 0, 0, 0);
                 sqlite3_exec(g_db, "DELETE FROM seen;", 0, 0, 0);   /* start from an empty seen-set */
                 sqlite3_exec(g_db, "DELETE FROM book_ok;", 0, 0, 0);   /* and an empty real-tags-book set */
-                g_ncues = 0;
-                g_nisos = 0;
+                if (sqlite3_exec(g_db, "DELETE FROM DISKOS_FILES;", 0, 0, 0) != SQLITE_OK) g_scan_err = 1;   /* written anew with every file */
                 walk(SCAN_ROOT, 0);
                 if (!g_scan_err) cue_finish();   /* CUE sheets found by the walk -> per-track rows */
                 if (!g_scan_err) iso_finish();   /* SACD images -> per-track rows */
@@ -2506,58 +2826,9 @@ static void *scan_thread(void *arg) {
                  * card pulled / gone-I/O mid-scan; zero-found rolls back too). Then delete scanned-format
                  * rows whose PATH vanished from the SD - inside the txn, so it rolls back on any failure. */
                 if (found > 0 && !g_scan_err && !atomic_load(&g_abort) && scan_root_ready() && card_answers()) {
-                    /* Prune vanished songs: rows under this mount (never another source's) that the walk did not see
-                     * and that don't lie under something it skipped (keep_tree). */
-                    static const char *DEL_ABSENT =
-                        "DELETE FROM SONG WHERE (lower(PATH) LIKE '%.mp3' OR lower(PATH) LIKE '%.flac'"
-                        " OR lower(PATH) LIKE '%.wav' OR lower(PATH) LIKE '%.m4a' OR lower(PATH) LIKE '%.m4b'"
-                        " OR lower(PATH) LIKE '%.aac' OR lower(PATH) LIKE '%.ogg' OR lower(PATH) LIKE '%.ape'"
-                        " OR lower(PATH) LIKE '%.aif' OR lower(PATH) LIKE '%.aiff' OR lower(PATH) LIKE '%.wma'"
-                        " OR lower(PATH) LIKE '%.dsf' OR lower(PATH) LIKE '%.dff' OR lower(PATH) LIKE '%.dts' OR lower(PATH) LIKE '%.iso'"
-                        " OR lower(PATH) LIKE '%.opus' OR lower(PATH) LIKE '%.oga')"
-                        " AND PATH LIKE '" SCAN_ROOT "/%' "
-                        "AND PATH NOT IN (SELECT PATH FROM seen) AND NOT " UNDER_KEPT ";";
-                    int del_ok = (g_prune_blocked) ? 1
-                                                   : (sqlite3_exec(g_db, DEL_ABSENT, 0, 0, 0) == SQLITE_OK);
-                    if (g_prune_blocked) fprintf(stderr, "scanner: deleted songs were not looked for\n");
-                    else if (del_ok) fprintf(stderr, "scanner: removed %d song(s) that are no longer on the card\n", sqlite3_changes(g_db));
-                    /* Relocate the .m4b rows the walk indexed into BOOKS, then remove them from SONG, all
-                     * inside this txn so the player never sees a book in the music queue. Only SEEN (present)
-                     * books move (never lose a book under a prune-blocked skipped dir); vanished books are
-                     * pruned from BOOKS only when pruning is unblocked. */
-                    if (del_ok && DISKOS_AUDIOBOOKS) {
-                        int r = sqlite3_exec(g_db,
-                            /* Insert new books; for an EXISTING book, refresh NAME/TITLE/ARTIST/ALBUM/GENRE
-                             * ONLY when this scan actually read its tags (PATH in book_ok) - so a good re-read
-                             * fixes stale/fallback metadata, while a read FAILURE (filename fallback) never
-                             * clobbers previously-good tags. ADD_TIME is left out of the SET (kept on conflict).
-                             * DURATION is set by the separate UPDATE below from this scan's reading whenever the
-                             * length was READ (book_dur_ok), even if unknown (0) and even if the tags failed; a
-                             * read error keeps the old length. CUE/ISO virtual rows of an .m4b are never relocated
-                             * or deleted (the player times those by OFFSET+DURATION). */
-                            "INSERT INTO BOOKS(PATH,NAME,TITLE,ARTIST,ALBUM,GENRE,DURATION,ADD_TIME) "
-                            "SELECT PATH,NAME,TITLE,ARTIST,ALBUM,GENRE,DURATION,ADD_TIME FROM SONG "
-                            "WHERE lower(PATH) LIKE '%.m4b' AND PATH IN (SELECT PATH FROM seen) "
-                            "AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0 "
-                            "ON CONFLICT(PATH) DO UPDATE SET "
-                            "NAME=excluded.NAME,TITLE=excluded.TITLE,ARTIST=excluded.ARTIST,"
-                            "ALBUM=excluded.ALBUM,GENRE=excluded.GENRE "
-                            "WHERE BOOKS.PATH IN (SELECT PATH FROM book_ok);", 0, 0, 0) == SQLITE_OK
-                          /* the LENGTH, independently of the tags: every book whose length was READ this scan */
-                          && sqlite3_exec(g_db,
-                            "UPDATE BOOKS SET DURATION=(SELECT MAX(0,IFNULL(S.DURATION,0)) FROM SONG S WHERE S.PATH=BOOKS.PATH "
-                            "AND COALESCE(S.IS_CUE,0)=0 AND COALESCE(S.IS_ISO,0)=0 LIMIT 1) "
-                            "WHERE PATH IN (SELECT PATH FROM book_dur_ok) AND EXISTS (SELECT 1 FROM SONG S WHERE "
-                            "S.PATH=BOOKS.PATH AND COALESCE(S.IS_CUE,0)=0 AND COALESCE(S.IS_ISO,0)=0);", 0, 0, 0) == SQLITE_OK
-                          && sqlite3_exec(g_db,
-                            "DELETE FROM SONG WHERE lower(PATH) LIKE '%.m4b' AND PATH IN (SELECT PATH FROM seen) "
-                            "AND COALESCE(IS_CUE,0)=0 AND COALESCE(IS_ISO,0)=0;", 0, 0, 0) == SQLITE_OK;
-                        if (r && !g_prune_blocked)
-                            r = sqlite3_exec(g_db,
-                                "DELETE FROM BOOKS WHERE PATH LIKE '" SCAN_ROOT "/%' AND PATH NOT IN (SELECT PATH FROM seen) "
-                                "AND NOT " UNDER_KEPT ";", 0, 0, 0) == SQLITE_OK;
-                        if (!r) del_ok = 0;   /* relocate failed -> roll back the whole scan */
-                    }
+                    int del_ok = prune();
+                    if (del_ok) sheets_stamp();
+                    if (g_scan_err) del_ok = 0;
                     /* A cancellation that lands after the walk (or during the pruning SQL) must still keep the
                      * library as it was: check again immediately before COMMIT, and roll back instead. */
                     /* The commit decision and a cancel's acceptance are one transition under g_mu: once the worker
@@ -2576,19 +2847,9 @@ static void *scan_thread(void *arg) {
             scan_decide(0, &go_);
         }   /* a failure before the commit gate is decided too */
         if (in_txn && !ok) sqlite3_exec(g_db, "ROLLBACK;", 0, 0, 0);   /* also covers a failed prepare / walk error */
-        sqlite3_finalize(g_ins);
-        g_ins = NULL;
-        sqlite3_finalize(g_upd);
-        g_upd = NULL;
-        sqlite3_finalize(g_cuechk);
-        g_cuechk = NULL;
-        sqlite3_finalize(g_seen);
-        g_seen = NULL;
-        sqlite3_finalize(g_bookok);
-        g_bookok = NULL;
-        sqlite3_finalize(g_durok);
-        g_durok = NULL;
+        statements_end();
     }
+finished:
     sqlite3_close(g_db);
     g_db = NULL;   /* close even on a failed open: sqlite3_open_v2 may still return a handle */
     pthread_mutex_lock(&g_mu);
@@ -2617,7 +2878,7 @@ int scanner_cancel(void) {
     if (accepted) atomic_store(&g_abort, 1);
     return accepted;
 }
-int scanner_start(void) {
+static int start(int quiet) {
     if (!sd_io_begin()) return -1;
     pthread_mutex_lock(&g_mu);
     /* Refuse an overlapping start before touching the cancellation flag: clearing it first erased a
@@ -2639,6 +2900,8 @@ int scanner_start(void) {
     g_skipped_result = 0;
     g_scan_err = 0;
     g_unsupported = 0;
+    g_quiet = quiet;
+    g_added = g_changed = 0;
     pthread_mutex_unlock(&g_mu);
     pthread_t th;
     if (pthread_create(&th, NULL, scan_thread, NULL) != 0) {
@@ -2652,11 +2915,25 @@ int scanner_start(void) {
     return 0;
 }
 
+int scanner_start(void) {
+    return start(0);
+}
+int scanner_start_quiet(void) {
+    return start(1);
+}
+int scanner_yield(void) {
+    if (!scanner_active()) return 1;
+    if (!scanner_quiet()) return 0;
+    scanner_abort();
+    for (int i = 0; i < 200 && scanner_active(); i++) usleep(10000);   /* it stops after the file it is reading */
+    return !scanner_active();
+}
+
 /* ===================== [isolated test harness] =========================== */
 #ifdef SCANNER_TEST
-int main(void) {
+int main(int argc, char **argv) {
     fprintf(stderr, "scan test -> %s (root %s)\n", DB_PATH, SCAN_ROOT);
-    if (scanner_start() != 0) {
+    if ((argc > 1 && !strcmp(argv[1], "quiet") ? scanner_start_quiet() : scanner_start()) != 0) {
         fprintf(stderr, "start failed\n");
         return 1;
     }
@@ -2664,10 +2941,13 @@ int main(void) {
     while (scanner_active()) {
         scanner_progress(&done, NULL);
         fprintf(stderr, "  %d...\r", done);
-        usleep(200000);
+        if (argc > 2 && done >= atoi(argv[2])) scanner_abort();
+        usleep(20000);
     }
+    int added, changes = scanner_changes(&added);
     scanner_progress(&done, &total);
     fprintf(stderr, "\nDONE: %d songs\n", total);
+    printf("%d %d %d\n", scanner_outcome(), changes, added);
     return 0;
 }
 #endif

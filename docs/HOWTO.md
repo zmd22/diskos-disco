@@ -36,6 +36,7 @@ hidden.
 | Use the 24-hour clock | System › Date & Time |
 | Turn Smart Playlists on or off (highly experimental, off by default) | Library › Smart Playlists |
 | Look for new music on the card | Library › Rescan Library |
+| Look for new music by itself when you plug the Disc in | Library › Rescan When Charging |
 | See which version you're running | System › About |
 | Install an update | System › Update Disco (on 5.0.3 or older: System › Maintenance › Update Disco) |
 | See the first-use hints again | System › Help › Show hints again |

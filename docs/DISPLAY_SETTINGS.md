@@ -10,7 +10,7 @@ find fast.
 | **Display** | Brightness, Outdoor mode, Light / dark, Text & layout, Lyrics & Immersive, Screensaver & lock, Menus & gestures, *your theme* settings, Theme. |
 | **Playback** | Play Mode, Resume Playback, Up Next, SongSphere, Sleep timer. |
 | **Audio** | Equalizer, Max Volume, Balance, ReplayGain, DAC Filter, DRE, Working Mode. |
-| **Library** | Rescan Library, Import Playlists, Smart Playlists, Hide Duplicates, Artists, Library seek, Album track numbers, Artwork cache, Album View. |
+| **Library** | Rescan Library, Rescan When Charging, Import Playlists, Smart Playlists, Hide Duplicates, Artists, Library seek, Album track numbers, Artwork cache, Album View. |
 | **Connectivity** | Wi-Fi, Sendspin, MPD Remote Control, Online services, Bluetooth and its codec. See [Bluetooth](BLUETOOTH.md). |
 | **Battery & power** | Battery details, Battery percentage, Charging (limit, skip it once, speed, heat limit), Idle Power-off, Restart, Shut down. |
 | **System** | Update Disco, Language, Date & Time, Volume Keys, Help, Debug Mode, Reset Disco Settings, About. |

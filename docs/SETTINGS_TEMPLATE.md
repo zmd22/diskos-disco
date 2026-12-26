@@ -91,7 +91,7 @@ info and scrolling. This doesn't replace on-device audio testing or a target bui
 | Display | Brightness; Outdoor mode; Light / dark; Text & layout; Lyrics & Immersive; Screensaver & lock; Menus & gestures; theme settings; Theme |
 | Playback | Play Mode; Resume Playback; Play Through Folders; Up Next; SongSphere; Sleep timer |
 | Audio | Equalizer; Max Volume; Gain; Balance; ReplayGain; Gapless; DAC Filter; DRE; DSD Output (read-only); SPDIF; Working Mode |
-| Library | Rescan Library; Import Playlists; Smart Playlists; Hide Duplicates; Artists; Library seek; Album track numbers; Artwork cache; Album View |
+| Library | Rescan Library; Rescan When Charging; Import Playlists; Smart Playlists; Hide Duplicates; Artists; Library seek; Album track numbers; Artwork cache; Album View |
 | Smart Playlists | Smart Playlists; Sound Scan (while on); Only When Charging; Scan Speed; Listen To; Playlist Length |
 | Connectivity | Wi-Fi; Sendspin; MPD Remote Control; Online services; Quiet Wi-Fi for Bluetooth; aptX; Bluetooth Codec; Bluetooth |
 | Battery & power | Battery details; Battery percentage; Charging (FiiO's firmware: Charging Limit); Idle Power-off; Restart; Shut down |

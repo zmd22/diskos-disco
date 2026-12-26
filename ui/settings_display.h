@@ -133,6 +133,7 @@ static const display_entry_t LAYOUT[] = {
     {NULL, apply_workmode, NULL, "Audio", NULL},
 
     {NULL, apply_rescan, NULL, "Library", NULL},
+    {"rescan_charging", NULL, NULL, "Library", NULL},
     {NULL, apply_import_m3u, NULL, "Library", NULL},
     {NULL, apply_grp_smart, NULL, "Library", NULL},
     {"hide_dups", NULL, NULL, "Library", NULL},
