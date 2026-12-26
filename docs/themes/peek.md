@@ -52,9 +52,18 @@ The strips need the sound. A small library sits in front of discfw's equalizer a
 while Peek shows moving strips; the sound itself goes on untouched. The theme works out the strips 20 times a second and draws only
 the ends that moved.
 
+Measured on one real Disc, playing MP3 for about a minute per screen without touching it:
+
+| Main screen | Processor use of the interface, of one of the two cores |
+|---|---|
+| Middle | 1.6 % on average, 2 % at most |
+| Spotlight | 2.2 %, 3.0 % at most |
+| Curtain | 2.1 %, 2.5 % at most |
+
+The player itself took about 3 % on top, the interface 15 MB of memory. What Peek costs in battery life hasn't been measured.
+
 Counted with the Disc's own program in a simulator, in million instructions a second for the whole interface: about 9 while music plays
-(8 to 10, depending on the main screen; Tide: 13 to 15), 2 with **Moving strips** off, 1 while paused. The copying adds 1 to 2. How much battery that is hasn't been
-measured on a Disc yet.
+(8 to 10, depending on the main screen; Tide: 13 to 15), 2 with **Moving strips** off, 1 while paused. The copying adds 1 to 2.
 
 Strips stay open and still when **Moving strips** or screen animations are off, and while the sound can't be seen, for example when
 it comes from Bluetooth receiver mode.
