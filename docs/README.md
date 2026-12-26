@@ -19,6 +19,7 @@ These docs describe Disco 5. For Disco 4 on FiiO's firmware, read the
 | [How-to](HOWTO.md) | Where to find things, in one table. |
 | [Settings](DISPLAY_SETTINGS.md) | Every settings category, and what's different per theme. |
 | [Immersive](IMMERSIVE_CONTROLS.md) | The full-screen spinning record, its gestures and shortcuts. |
+| [Smart Playlists](SMART_PLAYLISTS.md) | Highly experimental and off by default: playlists of songs that sound alike. |
 | [Bluetooth](BLUETOOTH.md) | Pairing, codecs and what to do when it stutters. |
 | [Disc Shelf](DISC_SHELF_INSTALL.md) | Download music from Navidrome or an SMB3 share. |
 | [Privacy](PRIVACY.md) | Everything Disco sends over the network. |

@@ -91,6 +91,7 @@ has more than 512 of them, which happens after trying many themes. **Reset Disco
 | The flasher refuses the Disc | Its kernel or recovery system isn't one the flasher knows. Install FiiO's V2.57 or V2.73 update first. |
 | The write stopped halfway | Start again from step 1. |
 | discfw's own interface starts instead of Disco | The flasher downloaded discfw's image. Install again with **Use an image file**. |
+| Update Disco says "Not enough space on the Disc" | The number is how many MB must be free, also where 5.2.0 and older say "missing". The space is on the Disc itself, not on the card. Installing over USB, as above, doesn't need it. |
 | Headphones aren't found | Pairings from FiiO's firmware or Disco 4 aren't carried over. Pair them again. |
 | Music Assistant isn't found | Check Wi-Fi first. Then type the server's address in Settings › Connectivity › Sendspin › Server. |
 | The Disco 4 Windows app shows a version 5 release and then a download error | It can't install Disco 5. Use discfw-flasher, as described above. |

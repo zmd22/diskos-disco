@@ -4,6 +4,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+**Peek, a theme that moves with the music; Japanese in every theme; Smart Playlists as a highly experimental extra.**
+[Draft of the release notes](docs/releases/next.md)
+
 - **Peek, a new theme.** The cover shows through strips that open and close with the music; paused, you see all of it. Three main screens (Middle,
   Spotlight, Curtain), colours from the cover or Tide's fixed mixes, buttons or gestures. Quick Settings has five strips: Wi-Fi,
   Bluetooth, brightness, one you choose and Settings. [More](docs/themes/peek.md)
@@ -11,11 +14,11 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   signs, in their Japanese shapes. Before, four in five kanji were empty boxes, and Tide's, Blink's and Dunkel's song menu showed none at all.
 - Large titles show Japanese larger. In Tide and Blink, long Japanese titles break where a line may end.
 - Null no longer cuts off the bottom of Japanese characters, and names starting with full-width letters are no longer taken for icons.
-- **Smart Playlists:** songs that sound like the one you're hearing, a journey from song to song, and albums that sound alike. The Disc listens to
-  your music itself, without the internet. Off by default: **Settings › Library › Smart Playlists** turns them on, and only then are they
+- **Smart Playlists (highly experimental, off by default, and you never have to use them):** songs that sound like the one you're hearing, a journey from song to song, and albums that sound alike. The Disc listens to
+  your music itself, without the internet. **Settings › Library › Smart Playlists** turns them on, and off again at any time; only while on are they
   in the Library. The scan runs in the background, by default only while charging, shows its progress and the time left, and stops and
   goes on at any point. [More](docs/SMART_PLAYLISTS.md)
-- Dragging to the very end of a FLAC song no longer stops the music with an error; its last second plays, then the next song.
+- **Fixed:** dragging to the very end of a FLAC song no longer stops the music with an error; its last second plays, then the next song.
 - **Smaller updates:** parts of discfw that Disco never uses are left out, so an update needs less room on the Disc than 5.2.0 did. When there is
   too little, the message now says how much must be free; the number was right before, but it was called "missing".
 

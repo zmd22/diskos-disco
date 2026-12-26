@@ -34,6 +34,7 @@ hidden.
 | Charge more gently, or pause when warm | Battery & power › Charging › Charging Speed, Heat Limit |
 | Turn online covers, lyrics or weather on or off | Connectivity › Online services |
 | Use the 24-hour clock | System › Date & Time |
+| Turn Smart Playlists on or off (highly experimental, off by default) | Library › Smart Playlists |
 | Look for new music on the card | Library › Rescan Library |
 | See which version you're running | System › About |
 | Install an update | System › Update Disco (on 5.0.3 or older: System › Maintenance › Update Disco) |
@@ -47,6 +48,7 @@ A few gestures:
 - **In Dunkel with Gestures:** swipe the title to skip, double-tap it to play or pause, tap it once for the track menu.
 - **In Tide:** drag the cover up or down to move in the song; the rest works as in Dunkel, with buttons or gestures. [More](themes/tide.md)
 - **In Blink:** tap the mouth to play or pause, an eye to skip, and drag the tongue to move in the song. [More](themes/blink.md)
+- **In Peek:** swipe the cover to skip, double-tap it to play or pause, and drag along the line to move in the song. [More](themes/peek.md)
 - **More options for a song, album or artist:** hold it in the library.
 - **Back:** swipe in from the left edge. **Quick Settings:** pull down from the top.
 

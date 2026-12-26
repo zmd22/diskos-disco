@@ -10,7 +10,7 @@ Last updated 26 December 2026, for the test version after 5.2.0.
 
 ## Where it stands
 
-Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed` have been in use on a real Disc.
+Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versions have been in use on a real Disc.
 
 "Real Disc" below means one Disc, used by the maintainer. "Simulator" means the real interface with a real MPD and discfw's
 `discsys` on a computer, without the Disc's processor, screen, radios or sound chip.
@@ -37,13 +37,20 @@ Disco runs on discfw 1.0.2 with twelve themes. The test versions up to `b994aed`
 | The corrected DAC filters: music plays with each of them, with no difference to be heard. Not measured; a processor emulator shows the right value for all six | `5f0fbdb` |
 | Tide with fixed colours, gestures and larger artist: liked | `42fb744` |
 | Charging Limit: tried, no problem reported. Not measured | `42fb744` or later |
+| Peek: the strips move well (seen in Spotlight). The interface takes 1.6 to 2.2 % of one core while music plays, 3.0 % at most, and 15 MB of memory | `cd9889b` |
+| The smaller image installs over Wi-Fi where the one before it didn't fit | `cd9889b` |
+| Smart Playlists, scan at full speed: about 53 songs a minute, both cores together 86 % busy, at least 43 MB of memory available, no playback errors, battery from 33.0 to 34.5 °C in 3 minutes | `cd9889b` |
+| Smart Playlists, Only When Charging: goes on 4 to 8 seconds after plugging in, stops 6 to 10 seconds after unplugging, keeps its count. Tried once each | `cd9889b` |
+| **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, not in a test version yet | `cd9889b` |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
 
 ### Only seen in the simulator, or not tried at all
 
 | What | State |
 |---|---|
-| Peek and its sound tap (after 5.2.0) | Simulator only, with real music. The library ran with the Disc's own sound programs in a processor emulator: the sound stays the same bit for bit. |
+| Peek's strips in time with Bluetooth headphones, and with an equalizer preset on (after 5.2.0) | Not tried. In a processor emulator, the Disc's own sound programs give the same sound bit for bit with and without Peek's library. |
+| Smart Playlists (after 5.2.0): Background speed, a whole scan, how good the picks are | Simulator only, or not tried at all. |
+| Japanese in every theme (after 5.2.0) | Simulator only; the test version with it runs on a real Disc, without a word on this yet. |
 | Skip Limit Once, Gentle charging, Heat Limit and the countdown on an empty battery (5.2.0) | Simulator only, with a made-up battery. |
 | The new Braun, SongSphere's cards, the Disco theme's motion, tighter menus, Device Info (5.2.0) | The test versions with them run on a real Disc, without a word on these screens yet. |
 | Immersive, Wi-Fi, Bluetooth, Shade and Dunkel's gestures (5.1.0) | The test version with them runs on a real Disc, without a word on these screens yet. |
@@ -94,8 +101,8 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.1.0 test | 25 Dec, 22:50 | yes | The one before plus tighter settings menus in Dunkel, Tide, Blink and Disco, fixed colour mixes and gestures in Tide, and a Charging page with limit, speed and heat limit. Checked by running the Disc's own program in the simulator. Charging itself can only be tested on a Disc. |
 | 5.1.0 test | 25 Dec, 23:20 | yes | The one before plus Tide's gesture feedback: the water answers a swipe or a double-tap. Checked by running the Disc's own program in the simulator. |
 | **5.2.0** | 25 and 26 Dec | release | The third 5.1.0 test with its new number, nothing else changed in the program. On a real Disc with these tests, Tide is liked and the Charging Limit was tried without a problem reported. The release was run once more in the simulator. |
-| 5.2.0 test | 26 Dec | yes | 5.2.0 plus the new theme Peek, Smart Playlists and one Japanese font for all themes. Checked by running the Disc's own program in the simulator. |
-| 5.2.0 test | 26 Dec | yes | The one before didn't fit: it needed 36 MB free on the Disc, 5.2.0 needed 32. The same with unused parts of discfw left out: it needs 29 MB. |
+| 5.2.0 test | 26 Dec | yes | `0324645`: 5.2.0 plus the new theme Peek, Smart Playlists and one Japanese font for all themes. Checked by running the Disc's own program in the simulator. |
+| 5.2.0 test | 26 Dec | yes | `cd9889b`: the one before didn't fit: it needed 36 MB free on the Disc, 5.2.0 needed 32. The same with unused parts of discfw left out: it needs 29 MB. Runs on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
@@ -207,6 +214,9 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 6. Clear the server address of Music Assistant and see if the Disc finds it.
 7. The Power button, a USB DAC, and each Working mode.
 8. Installing on a Disc with FiiO's V2.73.
+9. Smart Playlists: a whole scan, once in Background and once at full speed, and whether the picks sound alike.
+10. Peek with Bluetooth headphones: do the strips keep time with the music?
+11. Drag to the very end of a FLAC song (from the next test version on).
 
 `/usr/data/diskos_boot.log` records how long the start takes, in the lines that begin with `boot:`, `splash:` and `screens:`, and
 `/run/boot.log` when each service started and ended before that (seconds since the kernel started). They decide what to shorten next.
