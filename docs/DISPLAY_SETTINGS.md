@@ -10,7 +10,7 @@ find fast.
 | **Display** | Brightness, Outdoor mode, Light / dark, Text & layout, Lyrics & Immersive, Screensaver & lock, Menus & gestures, *your theme* settings, Theme. |
 | **Playback** | Play Mode, Resume Playback, Up Next, SongSphere, Sleep timer. |
 | **Audio** | Equalizer, Max Volume, Balance, ReplayGain, DAC Filter, DRE, Working Mode. |
-| **Library** | Rescan Library, Import Playlists, Hide Duplicates, Artists, Library seek, Album track numbers, Artwork cache, Album View. |
+| **Library** | Rescan Library, Import Playlists, Smart Playlists, Hide Duplicates, Artists, Library seek, Album track numbers, Artwork cache, Album View. |
 | **Connectivity** | Wi-Fi, Sendspin, MPD Remote Control, Online services, Bluetooth and its codec. See [Bluetooth](BLUETOOTH.md). |
 | **Battery & power** | Battery details, Battery percentage, Charging (limit, skip it once, speed, heat limit), Idle Power-off, Restart, Shut down. |
 | **System** | Update Disco, Language, Date & Time, Volume Keys, Help, Debug Mode, Reset Disco Settings, About. |
@@ -92,6 +92,7 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
   playlist folder, shows and plays once in its album. The copy in the folder with most of the album is the one that stays.
   Copies are recognised by artist, album, title, disc, track number and length. Songs, search, playlists, favourites
   and Browse Files still have every file.
+- **Library › Smart Playlists** (off by default): playlists of songs that sound alike, and the scan they need. [More](SMART_PLAYLISTS.md)
 - **Library › Album View:** albums as List, Wall or Coverflow.
 - **Playback › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle power-off.
 - **Audio › Working Mode:** Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC.

@@ -37,6 +37,7 @@ static void ui_toast(const char*m){if(strstr(m,"unavailable"))warned++;if(strstr
 static void ui_sd_quiesce_begin(void){hold=1;}
 static int ui_sd_quiesce_drained(void){return drain;}
 static void ui_sd_quiesce_end(void){hold=0;reopened++;}
+static void sonic_stop(void){}
 static void scanner_abort(void){}
 static void art_kill_all(void){}
 static void mdb_history_hold(int h){(void)h;}           /* the play-history writer holds with the SD quiesce */

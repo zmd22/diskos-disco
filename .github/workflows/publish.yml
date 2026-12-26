@@ -98,6 +98,8 @@ jobs:
           CROSS=$RUNNER_TEMP/in/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
           make -s -j4 -C ui CROSS="$CROSS" DISCFW=1 mq_ui > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 4000 "$RUNNER_TEMP/build.log"; exit 1; }
           make -s -C ui CROSS="$CROSS" diskos-artdec
+          sonic/build-disc.sh "$CROSS" > "$RUNNER_TEMP/sonic.log" 2>&1 || { tail -c 4000 "$RUNNER_TEMP/sonic.log"; exit 1; }
+          sha256sum sonic/diskos-sonic
           sha256sum ui/mq_ui
           echo "$WANT  ui/mq_ui" | sha256sum -c - || { echo "::error::This isn't the interface that was checked"; exit 1; }
           sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"

@@ -1,0 +1,21 @@
+[package]
+name = "diskos-sonic"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Listens to one song at a time for Disco's smart playlists"
+publish = false
+
+[dependencies]
+bliss-audio = { path = "bliss-audio" }
+libc = "0.2"
+symphonia = { version = "0.6.0", default-features = false, features = [
+    "aac", "adpcm", "aiff", "alac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav", "ape", "id3v1", "id3v2",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

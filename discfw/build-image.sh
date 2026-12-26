@@ -5,8 +5,9 @@
 #     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR            a test version, known by its commit
 #     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR release    a release, known by DISCO_VERSION (and DISCO_TEST_LABEL)
 #
-# Needs squashfs-tools with LZO, patch, python3, and both programs built for the Disc from a committed tree:
+# Needs squashfs-tools with LZO, patch, python3, and the three programs built for the Disc from a committed tree:
 #     make -C ui clean && make -C ui CROSS=... DISCFW=1 mq_ui && make -C ui CROSS=... diskos-artdec
+#     sonic/build-disc.sh ...                               (the cross compiler's prefix, as in CROSS)
 # Must run as root, so that the files in the image keep their owners. It contains none of FiiO's files: discfw takes those from the
 # player's own recovery partition at startup.
 set -eu
@@ -27,6 +28,7 @@ for f in mq_ui diskos-artdec; do
 done
 tap=$here/soundtap/libdisco-soundtap.so                     # made together with mq_ui
 readelf -h "$tap" 2>/dev/null | grep -q 'Machine:.*MIPS' || die "discfw/soundtap/libdisco-soundtap.so isn't built for the Disc"
+readelf -h "$top/sonic/diskos-sonic" 2>/dev/null | grep -q 'Machine:.*MIPS' || die "sonic/diskos-sonic isn't built for the Disc"
 grep -aq 'discsys: connection lost' "$top/ui/mq_ui" || die "ui/mq_ui is the build for FiiO's firmware; build it with DISCFW=1"
 
 built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -57,9 +59,11 @@ cp -R --no-preserve=ownership "$here/overlay/." "$r/"
 install -D -m 0755 "$top/ui/mq_ui" "$r/usr/bin/discui"     # discfw starts, watches and updates its interface by this name
 install -D -m 0755 "$top/ui/diskos-artdec" "$r/opt/diskos/bin/diskos-artdec"
 install -D -m 0755 "$tap" "$r/usr/lib/libdisco-soundtap.so"
+install -D -m 0755 "$top/sonic/diskos-sonic" "$r/opt/diskos/bin/diskos-sonic"
 install -D -m 0644 "$top/licenses/GPL-3.0.txt" "$r/usr/share/disco/LICENSE"   # the interface; the MIT parts are in NOTICE.md
 install -D -m 0644 "$top/LICENSE" "$r/usr/share/disco/LICENSE.MIT"
 install -D -m 0644 "$top/NOTICE.md" "$r/usr/share/disco/NOTICE.md"
+install -D -m 0644 "$top/licenses/RUST-diskos-sonic.txt" "$r/usr/share/disco/RUST-diskos-sonic.txt"
 
 date +%s > "$r/etc/discfw-build"
 {
