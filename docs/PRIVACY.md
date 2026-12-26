@@ -43,6 +43,7 @@ except the Disc, your phone and Last.fm.
 ## Not done
 
 - No analytics, telemetry or usage tracking.
+- **Smart Playlists** (highly experimental, default off) are worked out on the Disc. Nothing is sent.
 - No upload of your library, files or listening history (except Last.fm scrobbles if enabled).
 
 ## Reporting

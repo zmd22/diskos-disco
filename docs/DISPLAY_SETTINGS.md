@@ -93,7 +93,8 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
   playlist folder, shows and plays once in its album. The copy in the folder with most of the album is the one that stays.
   Copies are recognised by artist, album, title, disc, track number and length. Songs, search, playlists, favourites
   and Browse Files still have every file.
-- **Library › Smart Playlists** (off by default): playlists of songs that sound alike, and the scan they need. [More](SMART_PLAYLISTS.md)
+- **Library › Smart Playlists** (highly experimental, off by default): playlists of songs that sound alike, and the scan they need. Switch it off at any
+  time, or never use it. [More](SMART_PLAYLISTS.md)
 - **Library › Album View:** albums as List, Wall or Coverflow.
 - **Playback › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle power-off.
 - **Audio › Working Mode:** Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC.
