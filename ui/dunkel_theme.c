@@ -42,7 +42,7 @@ static void text_control(lv_obj_t *o, int text_button) {
 static void row_face(lv_obj_t *o, int big) {
     if (!lv_obj_check_type(o, &lv_label_class) || lv_obj_has_flag(o, THEME_TITLE_STEPPED)) return;   /* a long menu name, stepped down by its screen */
     const char *t = lv_label_get_text(o);
-    if (!t || (unsigned char)t[0] == 0xEF) return;
+    if (!t || theme_text_icon(t)) return;
     const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
     int lh = f ? lv_font_get_line_height(f) : 0;
     const lv_font_t *want = big == 20 && lh >= 19 ? TF(USER_20) : lh >= 17 ? TF(UI_16) : TF(UI_14);
@@ -106,7 +106,7 @@ static void dunkel_style(lv_obj_t *o, kit_role_t role) {
         case KIT_ROW_SUB: {
             lv_obj_t *first = lv_obj_get_child(lv_obj_get_parent(o), 0);   /* after an icon, this is the row's name */
             int named = lv_obj_get_index(o) == 1 && first && lv_obj_check_type(first, &lv_label_class) &&
-                        (unsigned char)lv_label_get_text(first)[0] == 0xEF;
+                        theme_text_icon(lv_label_get_text(first));
             lv_obj_set_style_text_color(o, named ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
             row_face(o, named ? 20 : 16);
             break;
@@ -182,7 +182,7 @@ static lv_obj_t *dunkel_header(lv_obj_t *r, const char *t, lv_event_cb_t cb) {
     lv_obj_center(ic);
     simple_keep_label(ic);
     ui_on(b, cb ? cb : dunkel_back, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
-    const lv_font_t *f = own_theme() ? TF(HEADER) : &font_dunkel_bold_24;
+    const lv_font_t *f = own_theme() ? TF(HEADER) : ui_face_cjk(&font_dunkel_bold_24, 24);
     lv_point_t size;
     lv_text_get_size(&size, shown, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if (size.x > 180) f = TF(UI_22);

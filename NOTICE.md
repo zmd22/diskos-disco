@@ -147,7 +147,7 @@ rebuild and relink `usbboot` against a modified libusb using the included source
   | **Monocypher** 4.0.2 (X25519, ChaCha20-Poly1305, SHA-512 for MA Sendspin's encryption and pairing) | BSD-2-Clause or CC0-1.0 | `licenses/BSD-2-Clause-CC0-Monocypher.txt`; unmodified source in `ui/vendor/monocypher/` |
   | **TJpgDec** (tiny JPEG decoder, via LVGL) | BSD-style (ChaN) | `licenses/LICENSE-TJpgDec.txt` |
   | **Montserrat** font (via LVGL built-in fonts) | SIL OFL 1.1 | `licenses/OFL-1.1-Montserrat.txt` |
-  | **Source Han Sans SC** (CJK fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
+  | **Source Han Sans** (Japanese and basic Chinese fallback font, subset, converted as `font_ja`) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
   | **Noto Sans**, **Noto Sans Thai** (international, Vietnamese and Thai fallback fonts, subsets) | SIL OFL 1.1 | `licenses/OFL-1.1-NotoSans.txt` |
   | **Noto Sans CJK KR** (Korean fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
   | **IBM Plex Mono** (converted as `diskos_mono`; Reserved Font Name "Plex") | SIL OFL 1.1 | `licenses/OFL-1.1-IBMPlexMono.txt` |

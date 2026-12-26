@@ -2,6 +2,13 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Unreleased
+
+- **Japanese shows properly in every theme.** One shared font has all 6,355 standard kanji, the extra ones in names (髙, 﨑), all kana and the usual
+  signs, in their Japanese shapes. Before, four in five kanji were empty boxes, and Tide's, Blink's and Dunkel's song menu showed none at all.
+- Large titles show Japanese larger. In Tide and Blink, long Japanese titles break where a line may end.
+- Null no longer cuts off the bottom of Japanese characters, and names starting with full-width letters are no longer taken for icons.
+
 ## 5.2.0
 
 **One new Braun, your own colours and gestures in Tide, finer control over charging, a livelier Disco theme, tagging by mood with one push, tighter menus.**

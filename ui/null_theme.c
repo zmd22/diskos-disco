@@ -521,7 +521,7 @@ void null_menu_refresh(void)
 static void font_setup(void)
 {
     pixel14 = null_pixel_14;
-    pixel14.fallback = ui_font_cjk(14);
+    pixel14.fallback = ui_font_cjk_behind(&null_pixel_14, 14);
     const lv_font_t *sets[4][5] = {
         {&null_pixel_28, &null_pixel_18, &null_fine_20, &null_fine_18, &null_pixel_28},
         {&null_jersey_46, &null_pixelify_24, &null_pixelify_22, &null_pixelify_22, &null_jersey_46},
@@ -530,7 +530,7 @@ static void font_setup(void)
     };
     for (int i = 0; i < 4; i++) for (int j = 0; j < 5; j++) {
         music_fonts[i][j] = *sets[i][j];
-        music_fonts[i][j].fallback = ui_font_cjk(j == 0 || j == 4 ? 20 : 16);
+        music_fonts[i][j].fallback = ui_font_cjk_behind(sets[i][j], j == 0 || j == 4 ? 28 : 16);
     }
 }
 static void clock_event(lv_event_t *e)
@@ -1465,7 +1465,7 @@ static void null_style(lv_obj_t *o, kit_role_t role)
     }
     if (lv_obj_check_type(o, &lv_label_class)) {
         const char *s = lv_label_get_text(o);
-        int glyph = s && ((unsigned char)s[0] >= 0xE0);
+        int glyph = theme_text_icon(s);
         extern const lv_font_t font_weather16;
         if (lv_obj_get_style_text_font(o, 0)->fallback == &font_weather16)
             glyph = 1;

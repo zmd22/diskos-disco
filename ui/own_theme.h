@@ -52,6 +52,7 @@ void ot_time_text(char *b, size_t n, long ms);
 int  ot_isqrt(int v);
 int  ot_clamp256(int v);
 /* the title in lines no wider than width; 0 if it needs more than `lines` at this size */
+int  ot_has_wide(const char *s);                    /* any Japanese or Chinese in it? */
 int  ot_break_lines(const char *s, const lv_font_t *f, int width, int lines, char *out, size_t cap, int *widest);
 void ot_music_clock(lv_obj_t *l, const char *t, const char *weather, int batt, int charging);   /* the line at the top of Music */
 #endif
