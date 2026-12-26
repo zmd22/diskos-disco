@@ -98,9 +98,9 @@ void soundtap_bands(const int16_t *x, int *out, int n, int rate) {
         }
         /* a band's own loudest of the last seconds is full, 28 dB below that is empty: all stay lively, however loud the song is */
         int l = log2_16(most), top;
-        if (l * 8 > peak[b]) peak[b] = l * 8;
+        if (l * 12 > peak[b]) peak[b] = l * 12;
         else peak[b] -= 2;
-        top = peak[b] / 8 < 100 ? 100 : peak[b] / 8;
+        top = peak[b] / 12 < 100 ? 100 : peak[b] / 12;
         l = (l - (top - 74)) * 256 / 74;
         out[b] = l < 0 ? 0 : l > 256 ? 256 : l;
     }
