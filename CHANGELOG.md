@@ -2,6 +2,12 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.3.1
+
+- **Peek's volume opens and closes:** every other bar slides up and the rest down as the volume rises, and they shut again towards 0. The cover shows
+  faintly through the bars.
+- **Fixed:** the one-time hint on Peek's volume page is no longer painted over when the volume changes.
+
 ## 5.3.0
 
 **Peek, a theme that moves with the music; Japanese in every theme; new music found while charging; Smart Playlists as a highly experimental extra.**
