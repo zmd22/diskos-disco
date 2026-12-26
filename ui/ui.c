@@ -6095,6 +6095,11 @@ static void ui_fonts_init(void)
             *head[i] = *face[i];
             head[i]->fallback = &chain[i];
         }
+        if (th_peek()) {            /* room for the marks on top of Japanese letters */
+            s_font28.line_height += 1;
+            s_font18.line_height += 1;
+            s_font14.line_height += 2;
+        }
     }
 }
 

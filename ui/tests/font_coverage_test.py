@@ -31,6 +31,7 @@ static int theme;
 static int th_disco(void){ return 0; }               /* its faces are checked in disco.c */
 static int th_tide(void){ return theme==1; }
 static int th_blink(void){ return theme==2; }
+static int th_peek(void){ return theme==3; }
 static void disco_font(lv_font_t *out,int px,const lv_font_t *symbols){ (void)px; *out=*symbols; }
 /* ui.c takes its base Montserrat fonts from theme roles (TF(UI_n)); the real theme.c maps UI_n to Montserrat n. */
 #define TF(role) (&lv_font_montserrat_##role##_font)
@@ -98,10 +99,10 @@ with tempfile.TemporaryDirectory(prefix='diskos-font-test-') as tmp:
     for size in [16,20,28]: sources += [app/f'font_ja_{size}.c']
     for size in [14,16,18,20,22,24,28]: sources += [lvgl/f'src/font/lv_font_montserrat_{size}.c']
     for name in ['medium_14','medium_16','bold_18','bold_22']: sources += [app/f'font_inter_{name}.c']
-    sources += [app/f'font_tide_{s}.c' for s in (14,16,18,20,22,27)] + [app/f'font_blink_{s}.c' for s in (16,17,19,21,23,28)]
+    sources += [app/f'font_tide_{s}.c' for s in (14,16,18,20,22,27)] + [app/f'font_blink_{s}.c' for s in (16,17,19,21,23,28)] + [app/f'font_peek_{s}.c' for s in (14,16,18,20,22,25)]
     cmd=[os.environ.get('CC','cc'),'-g','-O1','-ffunction-sections','-fdata-sections','-fsanitize=address,undefined','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(app),'-I'+str(app.parent),*[str(x) for x in sources],'-Wl,--gc-sections','-o',str(p/'test')]
     subprocess.run(cmd,check=True);
-    for theme in '012':                       # the default faces, Tide, Blink
+    for theme in '0123':                      # the default faces, Tide, Blink, Peek
         run_harness(p/'test',60,theme)
 
 print('COMPLETE font_coverage_test.py')   # last line: the runner requires it, so an early clean exit cannot pass

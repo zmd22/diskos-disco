@@ -4,6 +4,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Unreleased
 
+- **Peek, a new theme.** The cover shows through strips that open and close with the music; paused, you see all of it. Three main screens (Middle,
+  Spotlight, Curtain), colours from the cover or Tide's fixed mixes, buttons or gestures. Quick Settings has five strips: Wi-Fi,
+  Bluetooth, brightness, one you choose and Settings. [More](docs/themes/peek.md)
 - **Japanese shows properly in every theme.** One shared font has all 6,355 standard kanji, the extra ones in names (髙, 﨑), all kana and the usual
   signs, in their Japanese shapes. Before, four in five kanji were empty boxes, and Tide's, Blink's and Dunkel's song menu showed none at all.
 - Large titles show Japanese larger. In Tide and Blink, long Japanese titles break where a line may end.

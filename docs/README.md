@@ -23,7 +23,7 @@ These docs describe Disco 5. For Disco 4 on FiiO's firmware, read the
 | [Disc Shelf](DISC_SHELF_INSTALL.md) | Download music from Navidrome or an SMB3 share. |
 | [Privacy](PRIVACY.md) | Everything Disco sends over the network. |
 
-Themes: [Dunkel](themes/dunkel.md) (the default) · [Tide](themes/tide.md) · [Blink](themes/blink.md) · [Null](themes/null.md) ·
+Themes: [Dunkel](themes/dunkel.md) (the default) · [Tide](themes/tide.md) · [Blink](themes/blink.md) · [Peek](themes/peek.md) · [Null](themes/null.md) ·
 [Squash](themes/squash.md) · [Zune](themes/zune.md) · [Braun](themes/braun.md).
 Disco and Graphite are covered in the [tour](DISCO_TOUR.md#themes); Ring and Stone are older themes without
 their own page.

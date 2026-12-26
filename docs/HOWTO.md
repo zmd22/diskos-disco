@@ -14,6 +14,8 @@ hidden.
 | Swap Dunkel's buttons for gestures | Display › Dunkel settings › Music screen › Controls › Gestures |
 | Swap Tide's buttons for gestures | Display › Tide settings › Controls › Gestures |
 | Give Tide fixed colours | Display › Tide settings › Colours |
+| Change Peek's main screen | Display › Peek settings › Main screen |
+| Stop Peek's strips from moving | Display › Peek settings › Moving strips |
 | Choose a DAC filter | Audio › DAC Filter |
 | Set up Immersive | Display › Lyrics & Immersive |
 | Use the Shade for Quick Settings | Display › Menus & gestures › Quick Settings style › Shade |

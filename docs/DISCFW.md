@@ -88,6 +88,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 | Startup before Disco: the card is mounted next to the services, Disco is read into memory early | `rcS` in `discfw/rootfs.patch`; `discfw/overlay/etc/init.d/S15disco` |
 | Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
 | Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
+| Sound for moving themes: a library in front of discfw's equalizer plugin copies it in a coarse form to `/run/disco.tap` while a theme looks | `discfw/soundtap/`, `ui/soundtap.c` |
 | Finding Music Assistant (mDNS both ways, port search) | `ui/ss_net.h` |
 | Update page | `ui/system.c`, `system_discfw_update_open` |
 | Changes to discfw's root filesystem | `discfw/rootfs.patch`, `discfw/overlay/` |
