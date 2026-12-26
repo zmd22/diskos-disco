@@ -3,7 +3,7 @@
    The page works without JavaScript: the ball is then a still picture. */
 {
   const THEMES = [['blink', 'Blink'], ['braun', 'Braun'], ['disco', 'Disco'], ['dunkel', 'Dunkel'],
-    ['graphite', 'Graphite'], ['null', 'Null'], ['ring', 'Ring'], ['squash', 'Squash'], ['stone', 'Stone'], ['tide', 'Tide'], ['zune', 'Zune']];
+    ['graphite', 'Graphite'], ['null', 'Null'], ['peek', 'Peek'], ['ring', 'Ring'], ['squash', 'Squash'], ['stone', 'Stone'], ['tide', 'Tide'], ['zune', 'Zune']];
   const N = THEMES.length, PI = Math.PI;
   const mod = n => ((n % N) + N) % N;
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -21,6 +21,15 @@
     }));
     dialog.addEventListener('click', e => { if (e.target === dialog || e.target.closest('button')) dialog.close(); });
   }
+
+  /* A GIF can't be paused, so the button lays a still picture over it. */
+  const trio = document.getElementById('trio'), stop = document.getElementById('trio-pause');
+  stop.hidden = calm.matches;
+  stop.addEventListener('click', () => {
+    const on = trio.classList.toggle('stopped');
+    stop.textContent = on ? 'Play' : 'Pause';
+    stop.setAttribute('aria-pressed', String(on));
+  });
 
   /* An answer that is linked to opens itself. */
   const openAnswer = () => {

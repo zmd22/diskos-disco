@@ -1,7 +1,7 @@
 <h1 align="center">diskOS Disco!</h1>
 
 <p align="center">
-  <b>Your music. Your kind of Disco.</b><br>
+  <b>Your Disc, your music, your way. Happy listening!</b><br>
   A touch interface for the round screen of the FiiO Snowsky Disc. Disco 5 runs on
   <a href="https://github.com/olegantonyan/discfw">discfw</a>, an open-source system for the player.
 </p>
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.2.0"><img alt="Disco! 5.2.0" src="https://img.shields.io/badge/Disco!-5.2.0-B36BFF?style=flat-square"></a>
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.3.0"><img alt="Disco! 5.3.0" src="https://img.shields.io/badge/Disco!-5.3.0-B36BFF?style=flat-square"></a>
   <a href="https://github.com/olegantonyan/discfw"><img alt="Runs on discfw 1.0.2" src="https://img.shields.io/badge/runs_on-discfw_1.0.2-4AD8FF?style=flat-square"></a>
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.2.0"><b>Download</b></a> ·
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.3.0"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
   <a href="docs/INSTALL.md#update">Update</a> ·
   <a href="docs/DISCO_TOUR.md">Tour</a> ·
@@ -52,7 +52,13 @@ by Oleg Antonyan. FiiO's closed player is replaced by [MPD](https://www.musicpd.
 
 [Why, and everything that changes](docs/SWITCH_TO_DISCFW.md)
 
-**Two new themes:** [Tide](docs/themes/tide.md), where the song, the volume and the battery are water, and [Blink](docs/themes/blink.md), where the
+**New in 5.3: [Peek](docs/themes/peek.md).** The cover shows through strips that move with the music, on three main screens.
+
+<p align="center">
+  <img src="docs/site/peek/peek.gif" width="800" alt="Peek's three main screens moving with the music: Middle, Spotlight and Curtain">
+</p>
+
+**Two more themes in Disco 5:** [Tide](docs/themes/tide.md), where the song, the volume and the battery are water, and [Blink](docs/themes/blink.md), where the
 Disc is a face with the cover in its eyes.
 
 <p align="center">
@@ -60,7 +66,7 @@ Disc is a face with the cover in its eyes.
 </p>
 
 **And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
-Release notes: [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gestures in Tide, charging settings, tagging by mood with one push, tighter menus) · [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
+Release notes: [5.3.0](docs/releases/v5.3.0.md) (Peek, Japanese in every theme, new music found while charging, experimental Smart Playlists) · [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gestures in Tide, charging settings, tagging by mood with one push, tighter menus) · [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
 
 ## What you get
 
@@ -82,7 +88,7 @@ Take the [tour](docs/DISCO_TOUR.md) for more.
 
 You need a Disc with FiiO's V2.57 firmware (Disco 4 on top is fine), a USB-C data cable and a computer with Windows, macOS or Linux.
 
-1. Download the Disco image, **[discfw-disco-5.2.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.2.0/discfw-disco-5.2.0.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.2.0)).
+1. Download the Disco image, **[discfw-disco-5.3.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.3.0/discfw-disco-5.3.0.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.3.0)).
 2. Download [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest). Start it, choose **Install** and **Use an image file**, and pick the image.
 3. Turn the Disc off, hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
 4. When the flasher says it's done, unplug the cable and hold **Power** for about 6 seconds.

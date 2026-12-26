@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 26 December 2026, for the test version after 5.2.0.
+Last updated 26 December 2026, for 5.3.0.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -49,9 +49,10 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 
 | What | State |
 |---|---|
-| Peek's strips in time with Bluetooth headphones, and with an equalizer preset on (after 5.2.0) | Not tried. In a processor emulator, the Disc's own sound programs give the same sound bit for bit with and without Peek's library. |
-| Smart Playlists (after 5.2.0): Background speed, a whole scan, how good the picks are | Simulator only, or not tried at all. |
-| Japanese in every theme (after 5.2.0) | Simulator only; the test version with it runs on a real Disc, without a word on this yet. |
+| Peek's strips in time with Bluetooth headphones, and with an equalizer preset on (5.3.0) | Not tried. In a processor emulator, the Disc's own sound programs give the same sound bit for bit with and without Peek's library. |
+| Smart Playlists (5.3.0): Background speed, a whole scan, how good the picks are | Simulator only, or not tried at all. |
+| Japanese in every theme (5.3.0) | Simulator only; the test version with it runs on a real Disc, without a word on this yet. |
+| Rescan When Charging, and the fix for a late low-battery countdown (5.3.0) | Tests and simulator only. In the simulator, music started before, during and after a rescan of 16,000 songs. |
 | Skip Limit Once, Gentle charging, Heat Limit and the countdown on an empty battery (5.2.0) | Simulator only, with a made-up battery. |
 | The new Braun, SongSphere's cards, the Disco theme's motion, tighter menus, Device Info (5.2.0) | The test versions with them run on a real Disc, without a word on these screens yet. |
 | Immersive, Wi-Fi, Bluetooth, Shade and Dunkel's gestures (5.1.0) | The test version with them runs on a real Disc, without a word on these screens yet. |
@@ -105,6 +106,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.2.0 test | 26 Dec | yes | `0324645`: 5.2.0 plus the new theme Peek, Smart Playlists and one Japanese font for all themes. Checked by running the Disc's own program in the simulator. |
 | 5.2.0 test | 26 Dec | yes | `cd9889b`: the one before didn't fit: it needed 36 MB free on the Disc, 5.2.0 needed 32. The same with unused parts of discfw left out: it needs 29 MB. Runs on a real Disc. |
 | 5.2.0 test | 26 Dec | yes | `a8d087c`: the one before plus: Peek's strips at 30 pictures a second and the cover on every strip of its Quick Settings, a notice when the sound scan pauses, and dragging to the end of a FLAC. Runs on a real Disc. |
+| **5.3.0** | 26 Dec | release | `a8d087c` plus Rescan When Charging, "experimental" beside the switch for Smart Playlists, and two fixes: the late low-battery countdown, and Smart Playlists that kept saying "Finding..." after a restart once every song was scanned. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.

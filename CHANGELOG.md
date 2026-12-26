@@ -2,10 +2,10 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Unreleased
+## 5.3.0
 
-**Peek, a theme that moves with the music; Japanese in every theme; Smart Playlists as a highly experimental extra.**
-[Draft of the release notes](docs/releases/next.md)
+**Peek, a theme that moves with the music; Japanese in every theme; new music found while charging; Smart Playlists as a highly experimental extra.**
+[Release notes](docs/releases/v5.3.0.md)
 
 - **Peek, a new theme.** The cover shows through strips that open and close with the music; paused, you see all of it. Three main screens (Middle,
   Spotlight, Curtain), colours from the cover or Tide's fixed mixes, buttons or gestures. Quick Settings has five strips: Wi-Fi,

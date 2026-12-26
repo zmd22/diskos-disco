@@ -71,7 +71,7 @@ into `dev-discfw` first. Start the job from `dev-discfw`: it has the newest vers
    again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
    Until the version is released, a later commit can go in under the same number: it replaces the earlier test build.
    Test builds don't get a number of their own. With `DISCO_TEST_LABEL` in `ui/version.h` set to `"test"` the build keeps the number of the
-   last release: About shows "5.2.0 test" and the image is `discfw-disco-5.2.0-test.squashfs`. For a version for everyone, set the new number,
+   last release: About shows "5.3.0 test" and the image is `discfw-disco-5.3.0-test.squashfs`. For a version for everyone, set the new number,
    empty the label, check that build and offer it here once more; the `release` step refuses a build with a label.
 2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
    same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
