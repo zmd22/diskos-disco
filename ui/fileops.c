@@ -6,7 +6,7 @@
  *   Delete  - always confirmed; for a folder the dialog says how many files go with it
  * Rules: the track that is playing (or a folder containing it) can't be changed; every write goes
  * through the SD write gate (nothing while the card is handed to a PC); copies and deletes run on a
- * worker thread with progress toasts; afterwards the folder refreshes and the library re-scans. */
+ * worker thread with progress toasts; afterwards the folder refreshes and a dialog offers to rescan the library. */
 #include "screens.h"
 #include "zune_dial.h"
 #include "musicdb.h"
@@ -16,6 +16,7 @@
 #include "orbit.h"
 #include "artcache.h"
 #include "ipc.h"
+#include "scanner.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -209,9 +210,29 @@ static int replace_tree(const char *src, const char *dst, int move) {
 /* ---------------------------------------------------------------- the worker (copy / move / delete) */
 enum { OP_DELETE, OP_COPY, OP_MOVE, OP_BOTH };
 static struct {
-    int op, replace, busy, finished, ok;
+    int op, replace, busy, finished, ok, dir;
     char src[FO_PATH], dst[FO_PATH];
 } W;
+/* ---------------------------------------------------------------- after a change: offer a rescan, never start one */
+static void confirm(const char *title, const char *detail, const char *no, const char *yes, void (*on_yes)(void));
+static lv_timer_t *g_ask;
+static void rescan_go(void) {
+    if (scanner_active()) ui_toast("Already scanning");      /* ui_rescan_library() would stop that scan */
+    else ui_rescan_library();
+}
+/* The change may finish minutes later on another screen: the question waits for a scan, a dialog, the keyboard, the
+ * screensaver and a finger on the glass. Several changes meanwhile are one question. */
+static void ask_cb(lv_timer_t *t) {
+    if (W.busy || scanner_active() || g_ov || zune_confirm_open() || kbinput_active() || screen_current() == SCR_SAVER ||
+        lv_display_get_inactive_time(NULL) < 800) return;
+    lv_timer_delete(t);
+    g_ask = NULL;
+    confirm("Rescan library?", "Some files on the card changed", "Not now", "Rescan", rescan_go);
+}
+static void ask_rescan(void) {
+    if (!g_ask) g_ask = lv_timer_create(ask_cb, 300, NULL);
+}
+
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static lv_timer_t *g_poll;
 static void *worker(void *arg) {
@@ -257,7 +278,7 @@ static void poll_cb(lv_timer_t *t) {
         mdb_playlist_paths_moved(W.src, W.dst);
     }
     if (g_done) g_done();                                    /* the folder view refreshes */
-    ui_rescan_library();                                    /* and the Library follows the card */
+    if (ok || W.dir || W.replace) ask_rescan();              /* a failed single file changed nothing, a folder may be half done */
 }
 static void run(int op, const char *src, const char *dst, int replace) {
     if (W.busy) {
@@ -270,6 +291,8 @@ static void run(int op, const char *src, const char *dst, int replace) {
     W.busy = 1;
     snprintf(W.src, sizeof W.src, "%s", src);
     if (dst) snprintf(W.dst, sizeof W.dst, "%s", dst);
+    struct stat st;
+    W.dir = lstat(src, &st) == 0 && S_ISDIR(st.st_mode);
     pthread_t th;
     pthread_attr_t at;
     pthread_attr_init(&at);
@@ -314,9 +337,9 @@ static lv_obj_t *pill_btn(lv_obj_t *p, const char *txt, uint32_t bg, int x, lv_e
     lv_obj_center(l);   /* white on the accent in both themes (Braun's TXT1 is dark) */
     return b;
 }
-static void confirm(const char *title, const char *detail, const char *yes, void (*on_yes)(void)) {
+static void confirm(const char *title, const char *detail, const char *no, const char *yes, void (*on_yes)(void)) {
     if (th_zune()) {
-        zune_confirm(title, detail, "cancel", yes, on_yes);
+        zune_confirm(title, detail, no, yes, on_yes);
         return;
     }   /* Zune: Figma 07 */
     lv_obj_t *o = overlay();
@@ -339,12 +362,12 @@ static void confirm(const char *title, const char *detail, const char *yes, void
         lv_obj_set_style_text_color(d, TC(TEXT_SECONDARY), 0);
         lv_obj_align(d, LV_ALIGN_CENTER, 0, 10);
     }
-    pill_btn(o, "Cancel", TH_SURF1, -60, no_cb);
+    pill_btn(o, no, TH_SURF1, -60, no_cb);
     pill_btn(o, yes, TH_ACCENT, 60, yes_cb);
 }
 
 void fileops_confirm(const char *title, const char *detail, const char *yes, void (*on_yes)(void)) {
-    confirm(title, detail, yes, on_yes);
+    confirm(title, detail, "Cancel", yes, on_yes);
 }   /* generic themed yes/no, used outside file ops */
 
 /* ---------------------------------------------------------------- delete */
@@ -361,7 +384,7 @@ static void ask_delete(void) {
         snprintf(d, sizeof d, "Folder with %ld file%s", n, n == 1 ? "" : "s");
     }
     else d[0] = 0;
-    confirm(t, d, "Delete", do_delete);
+    confirm(t, d, "Cancel", "Delete", do_delete);
 }
 
 /* ---------------------------------------------------------------- rename */
@@ -392,7 +415,7 @@ static void rename_done(const char *txt) {
         queue_path_moved(a, b);
         mdb_playlist_paths_moved(a, b);
         if (g_done) g_done();
-        ui_rescan_library();
+        ask_rescan();
     }
 }
 
@@ -472,7 +495,7 @@ static void pick_here_cb(lv_event_t *e) {
         }
         char t[320];
         snprintf(t, sizeof t, "Replace \"%s\"?", g_name);
-        confirm(t, "Something with this name is already there", "Replace", do_replace_then);
+        confirm(t, "Something with this name is already there", "Cancel", "Replace", do_replace_then);
         return;
     }
     close_ov();
