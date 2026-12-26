@@ -51,6 +51,7 @@
 #include "discfw.h"
 #include "lastfm.h"
 #include "scanner.h"
+#include "sonic.h"
 #include "playstate.h"
 #include "stats.h"
 #include "eqstore.h"
@@ -954,6 +955,7 @@ static int source_send(int mode) {
 static void storage_unknown(const char *why) {
     sd_io_hold();
     atomic_store(&g_sd_writable, 0);
+    sonic_stop();
     g_sd_phase = SD_UNKNOWN;
     fprintf(stderr, "storage: %s; SD access remains held\n", why);
     fflush(stderr);
@@ -1039,6 +1041,7 @@ int ui_set_source_mode(int mode) {
         atomic_store(&g_sd_writable, 0);
         g_source_mode = 3;
         g_sd_phase = SD_DRAIN;
+        sonic_stop();
         g_sd_deadline = lv_tick_get() + 20000;
         storage_fast();
         art_cancel();
@@ -1511,6 +1514,12 @@ static void migrate_books_retry_cb(lv_timer_t *t) {
 static void playlist_port_cb(lv_timer_t *t) {
     static int tries;
     if (mdb_playlist_sync_registry() == 2 || ++tries >= 60) lv_timer_del(t);
+}
+/* Smart Playlists: the sound scan may run while the Disc plays its own music from its own card */
+static void sonic_poll(lv_timer_t *t) {
+    (void)t;
+    if (sonic_enabled()) sonic_tick(sd_io_allowed() && storage_media_local(), usage_plugged_in(), modes_current() != 0);
+    else sonic_tick(0, 0, 0);
 }
 static void scanner_poll(lv_timer_t *t) {
     (void)t;
@@ -4029,6 +4038,7 @@ static void sd_features_gate_cb(lv_timer_t *t) {
      * and prewarm/fallback decoders are deliberately non-cancellable. Both have to be stopped explicitly
      * or they keep reading the card after we have declared it unsafe. */
     scanner_abort();
+    sonic_stop();
     art_kill_all();
     g_sd_phase = SD_UNKNOWN;
     g_play_pending = 0;                              /* the pending-playback repair would re-drive the player */
@@ -4595,6 +4605,7 @@ static void services_start(void) {
     g_t_lyr = lv_timer_create(lyrics_poll, 500, NULL);    /* apply finished lyrics fetch */
     lastfm_init();                                        /* load Last.fm config + offline queue */
     lv_timer_create(lastfm_tick, 1000, NULL);            /* watch play-state + drive scrobbles */
+    lv_timer_create(sonic_poll, 1000, NULL);
     lv_timer_create(scanner_poll, 500, NULL);            /* apply a finished library rescan */
     /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue. Not
      * here: with a large library the search alone holds up the start. Playing a list checks it first (queue_play). */
@@ -4838,6 +4849,11 @@ int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
     if (argc > 1 && !strcmp(argv[1], "stats"))  stats_open();  /* deep-link: Listening Stats */
     if (argc > 1 && !strcmp(argv[1], "songsphere")) sphere_ui_open();   /* deep-link: SongSphere */
+    if (argc > 1 && !strcmp(argv[1], "smart")) library_open_smart();   /* deep-link: Smart Playlists */
+    if (argc > 1 && !strcmp(argv[1], "smartset")) {        /* deep-link: their settings */
+        settings_open_group("Smart Playlists");
+        screen_show(SCR_SETLIST);
+    }
     printf("diskOS up (screen %d)\n", start);
     fflush(stdout);
 

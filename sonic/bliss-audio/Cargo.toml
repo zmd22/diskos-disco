@@ -1,0 +1,14 @@
+[package]
+name = "bliss-audio"
+version = "0.14.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "The song analysis of bliss-audio, cut down for the Disc"
+
+[dependencies]
+log = "0.4.30"
+ndarray = "0.17.2"
+ndarray-stats = "0.7.0"
+noisy_float = "0.2.1"
+rustfft = { version = "6.4.1", default-features = false, features = ["avx", "sse"] }
+thiserror = "2.0.18"
