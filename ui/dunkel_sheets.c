@@ -28,7 +28,7 @@
 #include <string.h>
 
 LV_FONT_DECLARE(font_dunkel_semibold_18)
-#define NAME_FACE (own_theme() ? TF(QS_BOLD_18) : &font_dunkel_semibold_18)
+#define NAME_FACE (own_theme() ? TF(QS_BOLD_18) : ui_face_cjk(&font_dunkel_semibold_18, 18))
 LV_FONT_DECLARE(font_dunkel_icons_22)   /* every sheet glyph: FontAwesome, Montserrat for the rest */
 
 #define DK_MAX   3          /* sheets open at once */

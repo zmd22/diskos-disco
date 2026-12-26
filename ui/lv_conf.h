@@ -508,7 +508,7 @@
 #define LV_FONT_DEJAVU_16_PERSIAN_HEBREW 0  /*Hebrew, Arabic, Persian letters and all their forms*/
 #define LV_FONT_SIMSUN_14_CJK            0  /*1000 most common CJK radicals*/
 #define LV_FONT_SIMSUN_16_CJK            0  /*disabled: SimSun is proprietary - replaced by Source Han Sans (OFL)*/
-#define LV_FONT_SOURCE_HAN_16_CJK        1  /*CJK fallback regenerated from Source Han Sans SC (SIL OFL 1.1)*/
+#define LV_FONT_SOURCE_HAN_16_CJK        0  /*replaced by font_ja_16.c, font_ja_20.c and font_ja_28.c*/
 
 /*Pixel perfect monospace fonts*/
 #define LV_FONT_UNSCII_8  0

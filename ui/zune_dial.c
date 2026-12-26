@@ -311,18 +311,18 @@ void zdial_set_text(int i, const char *t) {
 }
 
 /* ---- shared Zune pieces ---- */
+static struct {
+    const lv_font_t *base;
+    lv_font_t copy;
+} zf_cache[40];
 const lv_font_t *zune_font(const lv_font_t *base) {
-    static struct {
-        const lv_font_t *base;
-        lv_font_t copy;
-    } cache[40];
     for (int i = 0; i < 40; i++) {
-        if (cache[i].base == base) return &cache[i].copy;
-        if (!cache[i].base) {
-            cache[i].base = base;
-            cache[i].copy = *base;
-            cache[i].copy.fallback = TF(USER_20);              /* the theme's user font: its fallback is the CJK chain */
-            return &cache[i].copy;
+        if (zf_cache[i].base == base) return &zf_cache[i].copy;
+        if (!zf_cache[i].base) {
+            zf_cache[i].base = base;
+            zf_cache[i].copy = *base;
+            zf_cache[i].copy.fallback = base->line_height >= 33 ? ui_font_cjk_behind(base, 28) : TF(USER_20);   /* the theme's user font: its fallback is the CJK chain */
+            return &zf_cache[i].copy;
         }
     }
     return base;
@@ -810,14 +810,14 @@ static const lv_font_t *const ZRAW[] = { &font_zune_regular_12, &font_zune_regul
 static const int ZRAW_PX[] = { 12, 13, 14, 16, 17, 19, 24, 28, 32, 40, 46, 50 };
 static int zis_zune_font(const lv_font_t *f) {
     if (!f) return 1;
-    if (f->fallback == TF(USER_20)) return 1;
+    if (f >= &zf_cache[0].copy && f <= &zf_cache[39].copy) return 1;
     for (unsigned i = 0; i < sizeof ZRAW / sizeof ZRAW[0]; i++) if (f == ZRAW[i]) return 1;
     return 0;
 }
 static void zretype_one(lv_obj_t *o) {
     if (lv_obj_check_type(o, &lv_label_class)) {
         const char *t = lv_label_get_text(o);
-        if (!t || !t[0] || (unsigned char)t[0] == 0xEF) return;             /* an icon */
+        if (!t || !t[0] || theme_text_icon(t)) return;             /* an icon */
         const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
         if (zis_zune_font(f)) return;
         int px = (int)(lv_font_get_line_height(f) / 1.22f + 0.5f), best = 0;

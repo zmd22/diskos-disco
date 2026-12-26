@@ -411,7 +411,7 @@ static void title_fit(void) {
     int widest = 0, k;
     for (k = 0; k < 3; k++) {
         face[k] = *S[k].f;
-        face[k].fallback = ui_font_cjk(20);
+        face[k].fallback = ui_font_cjk_behind(S[k].f, k < 2 ? 28 : 20);
         if (ot_break_lines(h_ttl, &face[k], TITLE_W, S[k].lines, b, sizeof b, &widest)) break;
     }
     int cut = k == 3;

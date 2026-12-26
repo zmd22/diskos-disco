@@ -18,7 +18,7 @@ lv_obj_t *kit_edge_header(lv_obj_t *root, const char *title, lv_event_cb_t back_
  * largest text face instead. Glyph-only labels (icons) keep the icon-bearing face. */
 static int is_large_default_text(lv_obj_t *o) {
     const char *t = lv_label_get_text(o);
-    if (!t || !*t || ((unsigned char)t[0] == 0xEF && strlen(t) == 3)) return 0;
+    if (!t || !*t || (theme_text_icon(t) && strlen(t) == 3)) return 0;
     const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
     return f == theme_font(THEME_FONT_UI_28) || f == theme_font(THEME_FONT_UI_32) || f == theme_font(THEME_FONT_UI_36)
         || f == theme_font(THEME_FONT_UI_40);
