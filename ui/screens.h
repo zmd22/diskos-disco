@@ -459,6 +459,8 @@ int  bt_radio_on(void);              /* current mode; 0 = Album Art Cache off */
 int  ui_display_is_off(void);            /* fully-off panel; visual callbacks may skip work */
 int  ui_main_is_idle(void);               /* main.c: 1 when the screen is dimmed/off (no active use) */
 const lv_font_t *ui_font_cjk(int size);   /* international/CJK user-text chain */
+const lv_font_t *ui_font_cjk_behind(const lv_font_t *face, int px);   /* the fallback for a theme's own face of px */
+const lv_font_t *ui_face_cjk(const lv_font_t *face, int px);          /* such a face with it */
 void ui_reveal_title(lv_obj_t *label);
 void ui_music_scroll(lv_obj_t *label);
 void ui_library_list_watch(lv_obj_t *list);

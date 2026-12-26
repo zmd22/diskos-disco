@@ -7,7 +7,9 @@ LV_FONT_DECLARE(font_intl_14)
 LV_FONT_DECLARE(font_intl_16)
 LV_FONT_DECLARE(font_intl_18)
 LV_FONT_DECLARE(font_intl_20)
-LV_FONT_DECLARE(font_cjk_extra_16)
+LV_FONT_DECLARE(font_ja_16)   /* Japanese, for every theme: tools/gen_japanese_font.py */
+LV_FONT_DECLARE(font_ja_20)
+LV_FONT_DECLARE(font_ja_28)
 /* Thai (tone marks raised above upper vowels), Vietnamese and Korean (KS X 1001 syllables): tools/gen_intl_fonts.py */
 LV_FONT_DECLARE(font_thai_14)
 LV_FONT_DECLARE(font_thai_16)

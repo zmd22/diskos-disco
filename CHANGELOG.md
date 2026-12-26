@@ -2,8 +2,12 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
-## Next
+## Unreleased
 
+- **Japanese shows properly in every theme.** One shared font has all 6,355 standard kanji, the extra ones in names (髙, 﨑), all kana and the usual
+  signs, in their Japanese shapes. Before, four in five kanji were empty boxes, and Tide's, Blink's and Dunkel's song menu showed none at all.
+- Large titles show Japanese larger. In Tide and Blink, long Japanese titles break where a line may end.
+- Null no longer cuts off the bottom of Japanese characters, and names starting with full-width letters are no longer taken for icons.
 - **Smart Playlists:** songs that sound like the one you're hearing, a journey from song to song, and albums that sound alike. The Disc listens to
   your music itself, without the internet. Off by default: **Settings › Library › Smart Playlists** turns them on, and only then are they
   in the Library. The scan runs in the background, by default only while charging, shows its progress and the time left, and stops and

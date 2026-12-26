@@ -64,7 +64,7 @@ void curvelist_braun_row(lv_obj_t *r) {
     for (int k = 0; k < nl; k++) {
         lv_obj_t *ch = labels[k];
         const char *t = lv_label_get_text(ch);
-        int icon = t && (unsigned char)t[0] == 0xEF;                 /* a symbol glyph (folder, chevron...) */
+        int icon = theme_text_icon(t);                 /* a symbol glyph (folder, chevron...) */
         lv_color_t col = lv_obj_get_style_text_color(ch, 0);
         uint32_t cv = lv_color_to_u32(col) & 0xFFFFFF;
         if (!icon && cv != BR_TXT && cv != BR_TXT2 && !(saturated(col) && seen_title)) fresh = 1;   /* the list recoloured this row's text (icons and status colours don't count) */
@@ -201,7 +201,7 @@ int curvelist_wheel(void) {
 static lv_color_t g_wheel_icon;   /* Squash: the colour icons take in this row (its orange, faded like the text) */
 static int is_icon(lv_obj_t *l) {
     const char *t = lv_label_get_text(l);
-    return t && (unsigned char)t[0] >= 0xE0 && strcmp(t, LV_SYMBOL_RIGHT) && strcmp(t, LV_SYMBOL_LEFT);
+    return theme_text_icon(t) && strcmp(t, LV_SYMBOL_RIGHT) && strcmp(t, LV_SYMBOL_LEFT);
 }   /* a symbol glyph, not the › chevron */
 static void wheel_paint(lv_obj_t *o, lv_color_t c) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {

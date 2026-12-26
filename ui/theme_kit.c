@@ -132,9 +132,7 @@ const char *ui_transport_action(const char *cmd, const char *prefix, char *buf, 
 #define KIT_DONE LV_OBJ_FLAG_USER_4     /* already styled */
 static int is_glyph(const char *t) {    /* one symbol / icon glyph (private use area or LVGL symbol), no words */
     if (!t || !*t) return 0;
-    unsigned char c = (unsigned char)t[0];
-    if (c == 0xEF && strlen(t) == 3) return 1;           /* U+F000..U+FFFF: LVGL symbols + icon fonts */
-    return 0;
+    return theme_text_icon(t) && strlen(t) == 3;         /* LVGL symbols + icon fonts */
 }
 static lv_obj_t *first_label(lv_obj_t *o) {
     uint32_t n = lv_obj_get_child_count(o);

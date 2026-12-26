@@ -35,6 +35,10 @@ const lv_font_t *theme_font(theme_font_role_t role);
 const lv_font_t *theme_font_default(theme_font_role_t role);
 int theme_font_size(void);   /* 0 Small, 1 Medium (default), 2 Large: cfg "font_size", read once */
 #define TF(role) theme_font(THEME_FONT_##role)
+/* text that starts with an icon (U+F000 to U+F8FF)? Full-width letters and half-width kana also start with 0xEF: names, not icons */
+static inline int theme_text_icon(const char *t) {
+    return t && (unsigned char)t[0] == 0xEF && (unsigned char)t[1] < 0xA4;
+}
 /* the AirPlay mark (U+E800, font_airplay_glyph.c): every theme font carries it behind its own face */
 #define DISKOS_SYMBOL_AIRPLAY "\xEE\xA0\x80"
 

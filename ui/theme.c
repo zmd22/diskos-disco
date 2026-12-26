@@ -381,7 +381,8 @@ static int role_px(int role) {
         [THEME_FONT_USER_14] = 14, [THEME_FONT_USER_16] = 16, [THEME_FONT_USER_18] = 18, [THEME_FONT_USER_20] = 20,
         [THEME_FONT_HEADER] = 28, [THEME_FONT_CLOCK] = 28, [THEME_FONT_SAVER_CLOCK] = 40, [THEME_FONT_DATE] = 18,
         [THEME_FONT_MUSIC_TITLE] = 38, [THEME_FONT_MUSIC_ARTIST] = 32, [THEME_FONT_MUSIC_ALBUM] = 28, [THEME_FONT_QS_ICON_36] = 36, [THEME_FONT_LAUNCHER_ICON_80] = 80, [THEME_FONT_ICON_20] = 20, [THEME_FONT_ICON_28] = 28, [THEME_FONT_HEADER_SM] = 22,
-        [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_26] = 26, [THEME_FONT_UI_30] = 30, [THEME_FONT_UI_34] = 34, [THEME_FONT_UI_38] = 38, [THEME_FONT_UI_42] = 42, [THEME_FONT_UI_44] = 44, [THEME_FONT_UI_46] = 46, [THEME_FONT_UI_48] = 48 };
+        [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_26] = 26, [THEME_FONT_UI_30] = 30, [THEME_FONT_UI_34] = 34, [THEME_FONT_UI_38] = 38, [THEME_FONT_UI_42] = 42, [THEME_FONT_UI_44] = 44, [THEME_FONT_UI_46] = 46, [THEME_FONT_UI_48] = 48,
+        [THEME_FONT_QS_BOLD_16] = 16, [THEME_FONT_QS_BOLD_18] = 18, [THEME_FONT_QS_BOLD_22] = 22 };
     return PX[role];
 }
 /* Disco: every text role in its own face at the size it had in Montserrat, which stays behind it for the symbols */
@@ -436,8 +437,13 @@ static void theme_fonts_install(void) {
             else face = &null_vt323_18;
         }
         g_tf[r] = *face;
-        /* the chain of the role's size (the largest chain is 20 px); 12 px and under: Montserrat 12 (symbols) */
-        g_tf[r].fallback = px <= 12 ? &lv_font_montserrat_12 : ui_font_cjk(px > 20 ? 20 : px);
+        /* the chain of the role's size; 12 px and under: Montserrat 12 (symbols) before it */
+        static lv_font_t small;
+        if (!small.dsc) {
+            small = lv_font_montserrat_12;
+            small.fallback = ui_font_cjk(14);
+        }
+        g_tf[r].fallback = px <= 12 ? &small : ui_font_cjk_behind(face, px);
         if (th_zune() || th_braun()) {
             /* Open Sans (Zune) and Inter (Braun) lack the shared magnifier and several app symbols.
              * Reuse Squash's icon faces before the existing language fallback. */
