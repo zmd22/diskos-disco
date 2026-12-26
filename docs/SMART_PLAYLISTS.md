@@ -25,7 +25,7 @@ The song in the player is heard on the spot if it hasn't been yet.
 
 | Setting | |
 | --- | --- |
-| Only When Charging | On by default: the scan stops when you unplug the Disc and goes on when you plug it in. |
+| Only When Charging | On by default: the scan stops a few seconds after you unplug the Disc, with a short notice, and goes on when you plug it in. |
 | Scan Speed | **Background** (default) takes a quarter of one of the two processor cores. **Full speed** takes whatever nothing else wants. |
 | Listen To | **30 seconds** from the middle of each song (default), **1 minute** or the **Whole song**. Songs already scanned stay valid when you change it. |
 

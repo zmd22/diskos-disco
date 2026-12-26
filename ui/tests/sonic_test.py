@@ -15,7 +15,9 @@ with tempfile.TemporaryDirectory(prefix='sonic-') as tmp:
         subprocess.run(['gcc', '-g', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', f'-I{UI}', *flags, '-o', str(t / out), '-lpthread', '-lm'], check=True)
     cc('helper', '-DFAKE_HELPER', f'-DLOG="{log}"', str(UI / 'tests/sonic_test.c'))
     subprocess.run(['gcc', '-O1', '-w', '-DSQLITE_THREADSAFE=1', '-DSQLITE_OMIT_LOAD_EXTENSION', '-c', str(UI / 'sqlite3.c'), '-o', str(t / 'sqlite3.o')], check=True)
-    cc('run', f'-DSONIC_HELPER="{t}/helper"', f'-DSONIC_FILE="{store}"', f'-DSONIC_DB="{t}/song.db"', str(UI / 'tests/sonic_test.c'), str(UI / 'sonic.c'), str(t / 'sqlite3.o'))
+    mem, pages = t / 'meminfo', t / 'pagetypeinfo'
+    mem.write_text('MemAvailable:   40000 kB\n'); pages.write_text('')
+    cc('run', f'-DSONIC_MEMINFO="{mem}"', f'-DPAGETYPE_PATH="{pages}"', f'-DSONIC_HELPER="{t}/helper"', f'-DSONIC_FILE="{store}"', f'-DSONIC_DB="{t}/song.db"', str(UI / 'tests/sonic_test.c'), str(UI / 'sonic.c'), str(t / 'sqlite3.o'))
     db = sqlite3.connect(t / 'song.db')
     db.execute('CREATE TABLE SONG(ID INTEGER PRIMARY KEY,PATH TEXT,OFFSET INTEGER,DURATION INTEGER,IS_ISO INTEGER,IS_DSD INTEGER,TITLE TEXT,ARTIST TEXT,ALBUM TEXT)')
     F, N = {}, 300
@@ -35,6 +37,13 @@ with tempfile.TemporaryDirectory(prefix='sonic-') as tmp:
         return [l.split('|') for l in out.splitlines()]
     heard = lambda: [int(l.split()[1]) for l in log.read_text().splitlines() if l.startswith('song')]
     recs = lambda: (store.stat().st_size - 24) / 108
+
+    pages.write_text('Pages per block:  4096\n\nNumber of blocks type     Unmovable      Movable  Reclaimable   HighAtomic\n'
+                     'Node 0, zone   Normal            2            4            1            1\n')
+    r = run('tick 1 1 0', 'until 7 3000')
+    assert int(r[0][1]) == MEMORY and not log.exists(), r     # 40 MB "available", but the kernel holds 16 of them back
+    pages.write_text('')
+    print('PASS memory the kernel holds back does not count as free')
 
     r = run('tick 1 1 0', 'atleast 60 9000', 'stop', 'until 5 3000')
     assert int(r[1][1]) == CARD and 60 <= int(r[1][2]) < N, r
