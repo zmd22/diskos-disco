@@ -2,7 +2,9 @@
 /* The mood sphere. The ball is computed once per run (an orthographic sphere seen head-on, coloured by the mood map,
  * lit by a fixed studio light from the upper left, a faint globe grid), already blended onto the screen colour so it
  * is drawn as a plain opaque copy. Dragging moves only small things over it: a soft glow, the marker (a dot with a
- * ring) and two lines - the great circles through the point from Energetic to Calm and from Dark to Bright. */
+ * ring) and two lines - the great circles through the point from Energetic to Calm and from Dark to Bright.
+ * A drag anywhere on the ball moves the marker by the finger's delta, like a trackball, so the marker never has to
+ * be grabbed and can still be moved when it sits under Play mood or Save. */
 #include "sphere.h"
 #include "mood.h"
 #include <math.h>
@@ -13,7 +15,6 @@
 #define SW (2 * SR + 4)                         /* its picture */
 #define GW 120                                  /* the glow sprite */
 #define NPT 49                                  /* points per line */
-#define GRAB 34                                 /* how near the marker a press must start to pick it up */
 
 static uint8_t *g_ball, *g_glow, *g_mini;
 static lv_image_dsc_t g_ball_dsc, g_glow_dsc, g_mini_dsc;
@@ -21,6 +22,8 @@ static lv_obj_t *g_box, *g_glow_img, *g_ring, *g_core, *g_line[2];
 static lv_point_precise_t g_pts[2][NPT];
 static float g_x, g_y;
 static int g_faded, g_grab;
+static float g_gx, g_gy;                        /* marker when the finger went down */
+static lv_point_t g_p0;                         /* where it went down: later motion is a delta from here */
 static sphere_cb_t g_cb;
 static void *g_ud;
 
@@ -140,34 +143,30 @@ static void place(void) {
     lv_line_set_points(g_line[0], g_pts[0], NPT);
     lv_line_set_points(g_line[1], g_pts[1], NPT);
 }
-static void to_unit(lv_indev_t *in, float *x, float *y) {
-    lv_point_t p;
-    lv_indev_get_point(in, &p);
-    lv_area_t a;
-    lv_obj_get_coords(g_box, &a);
-    float c = SW / 2.0f, ux = (p.x - a.x1 - c) / SR, uy = -(p.y - a.y1 - c) / SR, r = sqrtf(ux * ux + uy * uy);
-    if (r > 0.97f) {
-        ux *= 0.97f / r;
-        uy *= 0.97f / r;
-    }                   /* stays on the ball */
-    *x = ux;
-    *y = uy;
+static void clamp_ball(float *x, float *y) {
+    float r = sqrtf(*x * *x + *y * *y);
+    if (r > 0.97f) {                            /* stays on the ball */
+        *x *= 0.97f / r;
+        *y *= 0.97f / r;
+    }
 }
 static void input_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
     lv_indev_t *in = lv_indev_active();
     if (!in) return;
     if (code == LV_EVENT_PRESSED) {
-        lv_point_t p;
-        lv_indev_get_point(in, &p);
-        lv_area_t a;
-        lv_obj_get_coords(g_box, &a);
-        float c = SW / 2.0f, dx = p.x - (a.x1 + c + g_x * SR), dy = p.y - (a.y1 + c - g_y * SR);
-        g_grab = dx * dx + dy * dy <= GRAB * GRAB;                          /* only the marker can be moved */
-        if (g_grab && g_cb) g_cb(0, g_x, g_y, g_ud);
+        lv_indev_get_point(in, &g_p0);
+        g_gx = g_x;
+        g_gy = g_y;
+        g_grab = 1;                             /* a drag anywhere on the ball moves the marker by the delta */
+        if (g_cb) g_cb(0, g_x, g_y, g_ud);
     } else if (code == LV_EVENT_PRESSING && g_grab) {
+        lv_point_t p;
         float x, y;
-        to_unit(in, &x, &y);
+        lv_indev_get_point(in, &p);
+        x = g_gx + (p.x - g_p0.x) / (float)SR;
+        y = g_gy - (p.y - g_p0.y) / (float)SR;
+        clamp_ball(&x, &y);
         if (fabsf(x - g_x) < 0.002f && fabsf(y - g_y) < 0.002f) return;
         g_x = x;
         g_y = y;

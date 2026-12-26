@@ -5,8 +5,9 @@
 #include "mood.h"
 
 /* The mood sphere: a lit ball drawn once (its picture never changes), with a glow, a marker and the two great circles
- * through the chosen point laid over it. Only those small pieces move while the marker is dragged. Coordinates are
- * the 2D circle: x = Dark (-1) .. Bright (+1), y = Calm (-1) .. Energetic (+1). */
+ * through the chosen point laid over it. Only those small pieces move while the marker is dragged. A drag anywhere
+ * on the ball moves the marker by the delta. Coordinates are the 2D circle: x = Dark (-1) .. Bright (+1),
+ * y = Calm (-1) .. Energetic (+1). */
 typedef void (*sphere_cb_t)(int phase, float x, float y, void *ud);   /* phase 0 drag start, 1 moving, 2 released */
 
 /* the marker / line white and edge black: content colours, made by the program the sphere is in (mq_ui: the theme's
