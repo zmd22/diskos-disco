@@ -29,7 +29,7 @@ ORDER={
  'Connectivity':['Wi-Fi','Sendspin','MPD Remote Control','Online services','Quiet Wi-Fi for Bluetooth','aptX (experimental)','Bluetooth Codec','Bluetooth'],
  'Sendspin':['Sendspin','Server','Player Name','Sync Delay','Pair with a Code','Pairing Token','Allow Unpaired','Forget Servers'],
  'Online services':['Online album art','Online lyrics','Auto-tag','Weather'],
- 'Smart Playlists':['Smart Playlists','Sound Scan','Only When Charging','Scan Speed','Listen To','Playlist Length'],
+ 'Smart Playlists':['Use (experimental)','Sound Scan','Only When Charging','Scan Speed','Listen To','Playlist Length'],
  'Battery & power':['Battery details','Battery percentage','Charging Limit','Charging','Idle Power-off','Restart','Shut down'],
  'Charging':['Charging Limit','Skip Limit Once','Charging Speed','Heat Limit'],
  'System':['Update Disco','Update from SD Card','Language','Date & Time','Volume Keys','Default UI','Help','How to','Debug Mode','Reset Disco Settings','About'],

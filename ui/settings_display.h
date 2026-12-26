@@ -142,7 +142,7 @@ static const display_entry_t LAYOUT[] = {
     {"artcache", NULL, NULL, "Library", "Artwork cache"},
     {"album_view", NULL, NULL, "Library", NULL},
 
-    {"smart_on", NULL, NULL, "Smart Playlists", NULL},
+    {"smart_on", NULL, NULL, "Smart Playlists", "Use (experimental)"},
     {NULL, apply_sound_scan, NULL, "Smart Playlists", NULL},
     {"smart_charging", NULL, NULL, "Smart Playlists", NULL},
     {"smart_speed", NULL, NULL, "Smart Playlists", NULL},
