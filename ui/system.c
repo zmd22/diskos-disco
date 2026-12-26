@@ -905,7 +905,7 @@ static const char *up_error(const discfw_state_t *d, char *buf, size_t n) {
     if (!strcmp(e, "sha") || !strcmp(e, "image") || !strcmp(e, "old")) return "The download is damaged or not for this Disc. Nothing has changed.";
     if (!strcmp(e, "write")) return "The new version runs, but couldn't be written to the Disc. Restart and try again, or use the installer.";
     if (!strcmp(e, "space")) {
-        snprintf(buf, n, "Not enough space on the Disc: %s MB missing.", d->ota.need);
+        snprintf(buf, n, "Not enough space on the Disc: the update needs %s MB free.", d->ota.need);
         return buf;
     }
     return "Couldn't reach the update server. Check the Wi-Fi connection and try again.";

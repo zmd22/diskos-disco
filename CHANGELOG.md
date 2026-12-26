@@ -15,6 +15,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   your music itself, without the internet. Off by default: **Settings › Library › Smart Playlists** turns them on, and only then are they
   in the Library. The scan runs in the background, by default only while charging, shows its progress and the time left, and stops and
   goes on at any point. [More](docs/SMART_PLAYLISTS.md)
+- **Smaller updates:** parts of discfw that Disco never uses are left out, so an update needs less room on the Disc than 5.2.0 did. When there is
+  too little, the message now says how much must be free; the number was right before, but it was called "missing".
 
 ## 5.2.0
 
