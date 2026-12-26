@@ -529,7 +529,7 @@ static void apply_timezone(int v) {
 static void smart_rows_async(void *u);
 static void apply_smart_on(int v) {
     library_refresh();                                 /* its entry comes and goes */
-    if (v) ui_toast(simple_cfg_get_int("smart_charging", 1) && usage_plugged_in() != 1 ? "Songs are scanned while charging" : "Scanning your songs");
+    if (v) ui_toast(simple_cfg_get_int("smart_charging", 1) && usage_plugged_in() != 1 ? "Experimental\nSongs are scanned while charging" : "Experimental\nScanning your songs");
     lv_async_call(smart_rows_async, NULL);             /* the rows below it */
 }
 static void apply_sound_scan(int v) {
@@ -1487,9 +1487,9 @@ static const setting_t TABLE[] = {
     { "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
       ON_DISCFW ? "Choose the zone the Disc is in. Automatic leaves it as it is." : "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
     { "Smart Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_smart, 0,
-      "Playlists of songs that sound alike, without the internet.", NULL },
+      "Experimental: playlists of songs that sound alike, without the internet.", NULL },
     { "Smart Playlists", ST_TOGGLE, "smart_on", 0, 1, 1, NULL, 0, NULL, apply_smart_on, 0,
-      "Playlists of songs that sound alike, in the Library. Off stops the scan and hides them; what was scanned is kept.", NULL },
+      "Experimental: playlists of songs that sound alike, in the Library. Off stops the scan and hides them; what was scanned is kept.", NULL },
     { "Sound Scan", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "", apply_sound_scan, 0,
       "Listens to every song once. Stops and goes on at any time.", NULL },
     { "Only When Charging", ST_TOGGLE, "smart_charging", 0, 1, 1, NULL, 0, NULL, NULL, 1,
