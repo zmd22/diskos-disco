@@ -14,6 +14,7 @@
 #include "sonic.h"
 #include "config.h"
 #include "i18n.h"
+#include "memlocked.h"
 #include "monotime.h"
 #include "musicdb.h"
 #include "scanner.h"
@@ -45,9 +46,13 @@
 #define SONIC_DB "/usr/data/fiio/db/song.db"
 #endif
 
+#ifndef SONIC_MEMINFO
+#define SONIC_MEMINFO "/proc/meminfo"
+#endif
+
 #define NF 23
-#define MEM_START_KB 20000      /* free memory needed to start the helper (it takes 10 to 17 MB) ... */
-#define MEM_STOP_KB   7000      /* ... and under which it is stopped at once */
+#define MEM_START_KB 24000      /* free memory needed to start the helper (it takes 8 to 17 MB) ... */
+#define MEM_STOP_KB   8000      /* ... and under which it is stopped at once */
 #define MEM_REST_MS  60000
 #define MEM_HELPER_KB 28000     /* a file that makes the helper grow past this is given up */
 #define SYNC_SONGS 20           /* the numbers reach the flash at least this often */
@@ -133,12 +138,19 @@ static int find_key(const pair_t *p, int n, uint64_t key) {
     return a < n && p[a].key == key ? p[a].v : -1;
 }
 static long mem_available_kb(void) {
-    FILE *f = fopen("/proc/meminfo", "r");
+    FILE *f = fopen(SONIC_MEMINFO, "r");
     char line[96];
     long v = -1;
     while (f && fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %ld", &v) == 1) break;
     if (f) fclose(f);
-    return v;
+    if (v < 0) return v;
+    static long locked;                                /* what the kernel counts but holds back: until the next restart */
+    static long long looked;
+    if (!locked && (!looked || mono_ms() - looked > 10000)) {
+        looked = mono_ms();
+        locked = (long)mem_locked_kb();
+    }
+    return v > locked ? v - locked : 0;
 }
 
 /* ---- the file ------------------------------------------------------------------------------------------------------- */

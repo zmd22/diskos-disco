@@ -1518,8 +1518,19 @@ static void playlist_port_cb(lv_timer_t *t) {
 /* Smart Playlists: the sound scan may run while the Disc plays its own music from its own card */
 static void sonic_poll(lv_timer_t *t) {
     (void)t;
-    if (sonic_enabled()) sonic_tick(sd_io_allowed() && storage_media_local(), usage_plugged_in(), modes_current() != 0);
-    else sonic_tick(0, 0, 0);
+    if (!sonic_enabled()) {
+        sonic_tick(0, 0, 0);
+        return;
+    }
+    static int was_plugged;
+    int plugged = usage_plugged_in() == 1;
+    if (was_plugged && !plugged && cfg_get_int("smart_charging", 1)) {
+        sonic_status_t s;
+        sonic_status(&s);
+        if (s.state == SONIC_RUNNING) ui_toast("Charging off\nSmart Playlists scan paused");
+    }
+    was_plugged = plugged;
+    sonic_tick(sd_io_allowed() && storage_media_local(), plugged, modes_current() != 0);
 }
 static void scanner_poll(lv_timer_t *t) {
     (void)t;
