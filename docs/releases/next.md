@@ -19,7 +19,7 @@ The cover shows only through strips, and the music opens and closes them: bass o
 - **Two colours**, from the cover or from one of twelve fixed mixes.
 - **Buttons or gestures**, as in Dunkel and Tide.
 - **Quick Settings as five strips:** Wi-Fi, Bluetooth, brightness, one you choose, and Settings.
-- **Light on the Disc:** on a real one, the interface took 1.6 to 2.2 % of one processor core while music played.
+- **Light on the Disc:** on a real one, the interface took 1.9 to 2.8 % of one processor core while music played.
 
 That makes twelve themes. [More](https://github.com/zmd22/diskos-disco/blob/main/docs/themes/peek.md)
 
