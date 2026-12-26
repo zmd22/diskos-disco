@@ -158,6 +158,10 @@ int main(int argc, char **argv) {
     usleep(300000);
     ipc_get_state(&st);
     check(st.position_ms >= 7000 && st.position_ms < 7900, "seek");
+    ipc_send_cmd("0103001000001F40");                      /* 8000 ms, its whole length */
+    usleep(300000);
+    ipc_get_state(&st);
+    check(!strcmp(st.title, "A1") && st.position_ms >= 7000 && st.position_ms < 7900, "a seek to the end plays the last second");
     check(plays("A2", 3000), "goes on to the next song by itself");
     ipc_send_cmd("0100001000020000");
     check(plays("A3", 3000), "jump inside the queue");

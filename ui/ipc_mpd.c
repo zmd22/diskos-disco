@@ -1020,6 +1020,10 @@ static void run_frame(const char *f) {
     else if (!strcmp(tag, "0102")) set_mode(v);
     else if (!strcmp(tag, "0103") && strlen(f) >= 16) {
         unsigned ms = hex(f + 8, 8);
+        pthread_mutex_lock(&g_mu);
+        long last = g_state.duration_ms - 1000;            /* MPD can't seek to the very end of a FLAC, and stops there */
+        pthread_mutex_unlock(&g_mu);
+        if (last > 0 && ms > (unsigned long)last) ms = (unsigned)last;
         if (g_play_state != ST_STOP) mpd_cmd(NULL, NULL, "seekcur %u.%03u", ms / 1000, ms % 1000);
     }
     else if (!strcmp(tag, "0104")) do_favourite(v);
