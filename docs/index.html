@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Disco! for the Snowsky Disc</title>
-<meta name="description" content="Disco! is free, open-source software for the FiiO Snowsky Disc: eleven themes, your whole music library, an equalizer and updates over Wi-Fi.">
+<meta name="description" content="Disco! is free, open-source software for the FiiO Snowsky Disc: twelve themes, one of them moving with your music, your whole library, an equalizer and updates over Wi-Fi.">
 <meta name="theme-color" content="#0b0b0c">
 <meta property="og:title" content="Disco! for the Snowsky Disc">
-<meta property="og:description" content="Free, open-source software for a little round music player. Eleven themes, one music library. Happy listening!">
+<meta property="og:description" content="Free, open-source software for a little round music player. Twelve themes, one music library. Happy listening!">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://zmd22.github.io/diskos-disco/">
 <meta property="og:image" content="https://zmd22.github.io/diskos-disco/site/share.jpg">
@@ -16,8 +16,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="site/Monoton-Regular.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="site/site.css?v=5.2.0">
-<script defer src="site/site.js?v=5.2.0"></script>
+<link rel="stylesheet" href="site/site.css?v=5.3.0">
+<script defer src="site/site.js?v=5.3.0"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -25,14 +25,14 @@
 <div class="hero">
   <canvas class="room" aria-hidden="true"></canvas>
   <header>
-    <nav aria-label="Main navigation"><a href="#themes">Themes</a><a href="#features">Features</a><a href="#discfw">Under the hood</a><a href="#faq">Questions</a></nav>
+    <nav aria-label="Main navigation"><a href="#peek">Peek</a><a href="#themes">Themes</a><a href="#features">Features</a><a href="#discfw">Under the hood</a><a href="#faq">Questions</a></nav>
     <a class="button" href="#get">Install</a>
   </header>
   <section class="intro" aria-labelledby="intro-title">
     <div class="copy">
       <h1 id="intro-title" class="logo">Disco!</h1>
       <div class="words"><p class="lead">New software for a little round music player, the FiiO Snowsky Disc.</p>
-      <p>Eleven looks, your whole music library, and updates over Wi-Fi. Free, open source and made with love.</p>
+      <p>Twelve looks, your whole music library, and updates over Wi-Fi. Free, open source and made with love.</p>
       <p class="actions"><a class="button" href="#get">Install Disco</a><a href="#what">What is it?</a></p></div>
     </div>
     <div class="stage">
@@ -44,6 +44,19 @@
         <button type="button" id="ball-pause" aria-label="Stop turning"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M9 6v12M15 6v12"/><path class="p2" d="M9 6l9 6-9 6z"/></svg></button>
       </div>
     </div>
+    <figure class="trio" id="trio">
+      <div class="screens">
+        <span class="disc"></span><span class="disc"></span><span class="disc"></span>
+        <picture>
+          <source media="(prefers-reduced-motion:reduce) and (max-width:620px)" srcset="site/peek/peek-phone-still.webp" width="760" height="706">
+          <source media="(prefers-reduced-motion:reduce)" srcset="site/peek/peek-still.webp" width="1160" height="360">
+          <source media="(max-width:620px)" srcset="site/peek/peek-phone.gif" width="760" height="706">
+          <img src="site/peek/peek.gif" width="1160" height="360" alt="The Peek theme playing on three Discs: strips of the cover open from the middle, rise from below, or hang from the top, in time with the music" fetchpriority="high">
+        </picture>
+      </div>
+      <ul aria-hidden="true"><li>Middle</li><li>Spotlight</li><li>Curtain</li></ul>
+      <figcaption><b>New: Peek.</b> The music opens and closes the cover. <a href="#peek">See more</a><button type="button" id="trio-pause" aria-pressed="false" hidden>Pause</button></figcaption>
+    </figure>
   </section>
 </div>
 
@@ -60,10 +73,41 @@
   </div>
 </section>
 
-<section id="themes" aria-labelledby="themes-title">
+<section class="grey" id="peek" aria-labelledby="peek-title">
+  <div class="wrap">
+    <div class="head"><h2 id="peek-title">Peek moves with your music</h2>
+    <p>The cover shows only through strips, bass on the left and treble on the right. Pause, and you see all of it. Pick Peek in Settings › Display › Theme.</p></div>
+    <ul class="feats four">
+      <li><a class="disc" href="site/peek/paused.webp" data-caption="Paused"><img src="site/peek/paused.webp" width="360" height="360" alt="The whole cover, with the title and a play button below" loading="lazy"></a><div><h3>Three main screens</h3><p>Middle, Spotlight and Curtain. All three close into the whole cover when you pause.</p></div></li>
+      <li><a class="disc" href="site/peek/quick.webp" data-caption="Quick Settings"><img src="site/peek/quick.webp" width="360" height="360" alt="Five strips of the cover with buttons for Wi-Fi, Bluetooth, brightness, equalizer and settings" loading="lazy"></a><div><h3>Strips everywhere</h3><p>Quick Settings are five strips. Drag the middle one for brightness, and choose what the fourth does.</p></div></li>
+      <li><a class="disc" href="site/peek/volume.webp" data-caption="Volume"><img src="site/peek/volume.webp" width="360" height="360" alt="The volume as a large number over strips of the cover" loading="lazy"></a><div><h3>Volume, too</h3><p>The cover rises with the volume, behind one large number.</p></div></li>
+      <li><a class="disc" href="site/peek/colours.webp" data-caption="Peach &amp; Blue"><img src="site/peek/colours.webp" width="360" height="360" alt="Curtain in peach and blue" loading="lazy"></a><div><h3>Two colours</h3><p>From the cover, or from one of twelve fixed mixes.</p></div></li>
+    </ul>
+    <p class="small">The strips move 30 times a second. On a real Disc, the interface took 1.9 to 2.8% of one processor core while music played; what that costs in battery life hasn’t been measured. <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/themes/peek.md">All about Peek</a></p>
+  </div>
+</section>
+
+<section id="smart" aria-labelledby="smart-title">
+  <div class="wrap">
+    <div class="head"><h2 id="smart-title">Playlists that go by the sound</h2>
+    <p>Smart Playlists start from the song you’re hearing and find others that sound like it. The Disc works it out by itself: no internet, no account, nothing leaves the player.</p></div>
+    <div class="note">
+      <h3>Highly experimental, and entirely optional</h3>
+      <p>Expect odd picks. Smart Playlists are off until you switch them on, and you can switch them off again at any time in <b>Settings › Library › Smart Playlists</b>. While they’re off, nothing is scanned and they aren’t in your Library. You never have to use them, and everything else works the same without them.</p>
+    </div>
+    <ul class="feats">
+      <li><a class="disc" href="site/smart/song.webp" data-caption="Like This Song"><img src="site/smart/song.webp" width="360" height="360" alt="A playlist of songs like the one playing, with buttons to play, shuffle or keep it" loading="lazy"></a><div><h3>Like This Song</h3><p>The songs that sound closest, closest first. Play them, shuffle them or keep them as a playlist.</p></div></li>
+      <li><a class="disc" href="site/smart/journey.webp" data-caption="Song Journey"><img src="site/smart/journey.webp" width="360" height="360" alt="The Smart Playlists page with Like This Song, Song Journey and Albums Like This" loading="lazy"></a><div><h3>Song Journey</h3><p>Each song is close to the one before, so the music drifts slowly away from where it began.</p></div></li>
+      <li><a class="disc" href="site/smart/albums.webp" data-caption="Albums Like This"><img src="site/smart/albums.webp" width="360" height="360" alt="A list of albums that sound like the current one" loading="lazy"></a><div><h3>Albums Like This</h3><p>The same for whole albums, for when one song isn’t enough.</p></div></li>
+    </ul>
+    <p class="small">The Disc has to hear your songs first, by default in the background and only while it charges. At full speed it managed about 53 songs a minute on a real Disc, so about 9 hours for 28,000 songs; the default is much slower. The playlists work with what it has heard so far. Opus, WavPack, APE and WMA aren’t read. <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/SMART_PLAYLISTS.md">How it works</a></p>
+  </div>
+</section>
+
+<section class="grey" id="themes" aria-labelledby="themes-title">
   <span id="looks" class="anchor"></span>
   <div class="wrap">
-    <div class="head"><h2 id="themes-title">Eleven looks for one Disc</h2>
+    <div class="head"><h2 id="themes-title">Twelve looks for one Disc</h2>
     <p>Each theme has its own idea of a music player. They share the same library, menus and options, so you can switch whenever you like in Settings › Display › Theme.</p></div>
     <ul class="grid">
       <li id="blink"><a class="disc" href="site/themes/blink.webp" data-caption="Blink"><img src="site/themes/blink.webp" width="720" height="720" alt="A smiling face with the cover in both eyes and the title in its mouth" loading="lazy"></a><h3>Blink</h3><p>A face. The cover is in its eyes, and the tongue shows how far the song is.</p></li>
@@ -72,6 +116,7 @@
       <li id="dunkel"><a class="disc" href="site/themes/dunkel.webp" data-caption="Dunkel"><img src="site/themes/dunkel.webp" width="720" height="720" alt="A cover at the top, with the title and large controls below" loading="lazy"></a><h3>Dunkel</h3><p>Dark, clean and quick, with buttons or gestures. A new install starts here.</p></li>
       <li id="graphite"><a class="disc" href="site/themes/graphite.webp" data-caption="Graphite"><img src="site/themes/graphite.webp" width="720" height="720" alt="Black pixel type on an amber LCD" loading="lazy"></a><h3>Graphite</h3><p>An old LCD with a backlight in white, grey or amber.</p></li>
       <li id="null"><a class="disc" href="site/themes/null.webp" data-caption="Null"><img src="site/themes/null.webp" width="720" height="720" alt="Yellow and blue pixel type on black" loading="lazy"></a><h3>Null</h3><p>Pixel type in electric colours, always on black.</p></li>
+      <li><a class="disc" href="site/themes/peek.webp" data-caption="Peek"><img src="site/themes/peek.webp" width="720" height="720" alt="Eight strips of a cover, opened to different heights by the music" loading="lazy"></a><h3>Peek</h3><p>The cover through strips that move with the music.</p></li>
       <li id="ring"><a class="disc" href="site/themes/ring.webp" data-caption="Ring"><img src="site/themes/ring.webp" width="720" height="720" alt="A round cover with a progress ring" loading="lazy"></a><h3>Ring</h3><p>The song runs in a ring around the cover.</p></li>
       <li id="squash"><a class="disc" href="site/themes/squash.webp" data-caption="Squash"><img src="site/themes/squash.webp" width="720" height="720" alt="Large centred type with an orange progress bar" loading="lazy"></a><h3>Squash</h3><p>Big type and easy touches.</p></li>
       <li id="stone"><a class="disc" href="site/themes/stone.webp" data-caption="Stone"><img src="site/themes/stone.webp" width="720" height="720" alt="A cover as a record, with a wide progress arc" loading="lazy"></a><h3>Stone</h3><p>The cover is a record inside a wide progress arc.</p></li>
@@ -82,7 +127,7 @@
   </div>
 </section>
 
-<section class="grey" id="features" aria-labelledby="features-title">
+<section id="features" aria-labelledby="features-title">
   <span id="collection" class="anchor"></span>
   <div class="wrap">
     <div class="head"><h2 id="features-title">Everything your music needs</h2></div>
@@ -103,13 +148,15 @@
       <div><dt>USB DACs</dt><dd>Plug one in and the sound moves to it. There is no mode to switch.</dd></div>
       <div><dt>Music Assistant</dt><dd>The Disc can be a player in your home system over Wi-Fi. This is still experimental.</dd></div>
       <div><dt>Large libraries</dt><dd>With 28,000 songs on the card, the interface needs 13 to 17 MB of memory.</dd></div>
+      <div><dt>New music while it charges</dt><dd>If you like, the Disc looks for new, changed and deleted songs each time you plug it in.</dd></div>
+      <div><dt>Japanese in every theme</dt><dd>One shared font with all 6,355 standard kanji, in their Japanese shapes.</dd></div>
       <div><dt>Your files</dt><dd>FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Ogg Vorbis, Opus and WMA.</dd></div>
     </dl>
     <p class="small"><a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCO_TOUR.md">Take the full tour</a></p>
   </div>
 </section>
 
-<section id="discfw" aria-labelledby="discfw-title">
+<section class="grey" id="discfw" aria-labelledby="discfw-title">
   <div class="wrap">
     <div class="head"><h2 id="discfw-title">Open under the hood</h2>
     <p>Disco 5 runs on <a href="https://github.com/olegantonyan/discfw">discfw</a>, an open-source system for the Disc by Oleg Antonyan. FiiO’s own player is closed, so only FiiO can fix it. Here, the player and the services around it come from source code, so problems can be fixed.</p></div>
@@ -145,7 +192,7 @@
     </div>
     <ol class="steps">
       <li><h3>Download two things</h3>
-        <p class="dl"><a class="button" href="https://github.com/zmd22/diskos-disco/releases/download/v5.2.0/discfw-disco-5.2.0.squashfs">Disco 5.2.0</a><a class="button line" href="https://github.com/olegantonyan/discfw#install">discfw’s flasher</a></p>
+        <p class="dl"><a class="button" href="https://github.com/zmd22/diskos-disco/releases/download/v5.3.0/discfw-disco-5.3.0.squashfs">Disco 5.3.0</a><a class="button line" href="https://github.com/olegantonyan/discfw#install">discfw’s flasher</a></p>
         <p>The first is Disco itself, one file. The second is the program that writes it to the Disc.</p></li>
       <li><h3>Pick the file</h3><p>Start <b>discfw-flasher</b>, choose <b>Install</b>, then <b>Use an image file</b>, and pick the Disco file. The download option there installs discfw’s own interface instead.</p></li>
       <li><h3>Connect the Disc</h3><p>Turn it off. Hold <b>Volume Down</b>, connect the cable and let go after 3 seconds. The screen stays black, and that’s normal.</p></li>
@@ -195,7 +242,7 @@
       <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/HOWTO.md">How-to</a>
       <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISPLAY_SETTINGS.md">Settings</a>
       <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/DISCFW.md">How it’s built</a>
-      <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.2.0">Release notes</a>
+      <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.3.0">Release notes</a>
       <a href="https://github.com/zmd22/diskos-disco/blob/main/docs/README.md">All docs</a>
     </nav>
   </div>
@@ -207,7 +254,7 @@
   <canvas class="room" aria-hidden="true"></canvas>
   <p class="logo">Happy listening!</p>
   <p class="love">Vibecoded with love</p>
-  <div class="foot"><p>Disco! 5.2.0. Free and open source.</p><nav aria-label="Project links"><a href="https://github.com/zmd22/diskos-disco">GitHub</a><a href="https://github.com/zmd22/diskos-disco/issues">Feedback</a><a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Disco 4</a><a href="#top">Back to top</a></nav></div>
+  <div class="foot"><p>Disco! 5.3.0. Free and open source.</p><nav aria-label="Project links"><a href="https://github.com/zmd22/diskos-disco">GitHub</a><a href="https://github.com/zmd22/diskos-disco/issues">Feedback</a><a href="https://github.com/zmd22/diskos-disco/releases/tag/v4.0.0">Disco 4</a><a href="#top">Back to top</a></nav></div>
 </footer>
 
 <dialog class="screen-dialog" aria-labelledby="screen-title"><button class="button" type="button">Close</button><div class="disc"><img src="data:," width="720" height="720" alt=""></div><p id="screen-title"></p></dialog>

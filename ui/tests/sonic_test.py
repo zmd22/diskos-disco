@@ -114,6 +114,9 @@ with tempfile.TemporaryDirectory(prefix='sonic-') as tmp:
         want = sorted((a for a in mean if a != own), key=lambda a: dist(mean[own], mean[a]))[:8]
         assert got == want, (got, want)
     print('PASS closest songs, journey and albums match a second calculation; no song twice, three per artist')
+    n = len(heard()); r = run('tick 1 1 0', 'until 8 9000', 'pick 0 40 10', 'stop')      # a restart with every song scanned already
+    assert int(r[0][1]) == DONE and r[1][2] == '2' and len(heard()) == n, r
+    print('PASS picks after a restart with nothing left to scan')
     store.unlink(); n = len(heard())
     r = run('pick 0 40 10'); assert r[0][2] == '3' and heard()[n:] == [40], r      # nothing scanned yet: too few
     r = run('pick 0 50 10', 'pick 0 9999 10'); assert [x[2] for x in r] == ['5', '4'], r

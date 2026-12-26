@@ -509,7 +509,8 @@ static void *scan_thread(void *arg) {
                 s = SONIC_DONE;
             }
             if (s != SONIC_RUNNING) g_st.state = s;
-            if (h.pid || fd >= 0) {                    /* resting: no process, no memory, everything on the flash */
+            if (h.pid || fd >= 0 || g_helper_up) {     /* resting: no process, no memory, everything on the flash; also when
+                                                        * nothing was left to hear, or picking and stopping would wait forever */
                 pthread_mutex_unlock(&g_mu);
                 helper_stop(&h);
                 if (fd >= 0) {
