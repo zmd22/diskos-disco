@@ -67,7 +67,7 @@ static int test_output_route, test_restores;
 static int modes_output_route(void){return test_output_route;}
 static int modes_output_mode_switch(int target){assert(target==OUT_INTERNAL);test_restores++;return 0;}
 static int modes_output_busy(void){ return 0; }
-static int scanner_active(void){ return test_scan; }
+static int scanner_yield(void){ return !test_scan; }
 static int scanner_start(void){ return 0; }
 static int mdb_total_song_count(void){ return 1; }
 static int mdb_load_failed(void){ return 0; }

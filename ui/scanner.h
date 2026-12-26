@@ -9,6 +9,12 @@ int  scanner_cancel(void);                    /* user cancel: 1 = accepted (stop
 enum { SCAN_OUT_NONE, SCAN_OUT_COMMITTED, SCAN_OUT_CANCELLED, SCAN_OUT_FAILED, SCAN_OUT_NO_SD };
 int  scanner_outcome(void);                   /* the finished scan's terminal outcome (SCAN_OUT_*) */
 int  scanner_start(void);                     /* begin a rescan; 0 = started, -1 = busy/failed */
+/* Rescan When Charging: reads only new and changed files, in the background and without keeping the player from song.db. What it
+ * has read so far stays when it is stopped (scanner_abort, scanner_cancel). */
+int  scanner_start_quiet(void);
+int  scanner_quiet(void);                     /* the running scan, or the one that just finished, is a quiet one */
+int  scanner_changes(int *added);             /* 0 = that scan left the library as it was; *added: songs new in it */
+int  scanner_yield(void);                     /* 1 = no scan runs now; stops a quiet one for it, but not the user's own */
 int  scanner_active(void);                    /* 1 while a scan is running */
 void scanner_progress(int *done, int *total); /* files done so far; total is 0 until finished */
 int  scanner_take_finished(void);             /* returns 1 exactly once after a scan finishes */

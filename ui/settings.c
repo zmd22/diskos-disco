@@ -1500,6 +1500,8 @@ static const setting_t TABLE[] = {
       "Songs in a smart playlist.", NULL },
     { "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
+    { "Rescan When Charging", ST_TOGGLE, "rescan_charging", 0, 1, 1, NULL, 0, NULL, NULL, 0,
+      "Looks for new, changed and deleted music each time you plug the player in, quietly in the background.", NULL },
     { "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_PLUS, apply_import_m3u, 0,
       "Import .m3u / .m3u8 playlists found on the SD card.", NULL },
     { "Hide Duplicates", ST_TOGGLE, "hide_dups", 0, 1, 1, NULL, 0, NULL, apply_hide_dups, 1,

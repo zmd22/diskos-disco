@@ -1009,7 +1009,7 @@ int ui_set_source_mode(int mode) {
     }
     if (mode == 3) {
         if (g_sd_phase == SD_HOST) return 0;
-        if (scanner_active()) {
+        if (!scanner_yield()) {
             ui_toast("Let the library scan finish first");
             return -1;
         }
@@ -1532,14 +1532,55 @@ static void sonic_poll(lv_timer_t *t) {
     was_plugged = plugged;
     sonic_tick(sd_io_allowed() && storage_media_local(), plugged, modes_current() != 0);
 }
+/* Settings > Library > Rescan When Charging: one quiet scan each time the Disc is plugged in, or is found plugged in at the
+ * start (back from USB storage, or a card filled elsewhere). Only after a minute on power, so a brief contact starts
+ * nothing, and it stops with the power; the next one goes on from there. The sound scan follows it as it follows every scan. */
+#define CHARGE_SETTLE_MS 60000
+static void scan_when_charging(void) {
+    static uint32_t since;
+    static int plugged_before, done;
+    int plugged = usage_plugged_in() == 1, on = cfg_get_int("rescan_charging", 0);
+    if (plugged != plugged_before) {
+        plugged_before = plugged;
+        since = lv_tick_get();
+        done = 0;
+    }
+    if (!plugged || !on) {
+        if (scanner_active() && scanner_quiet()) scanner_abort();
+        return;
+    }
+    if (done || lv_tick_elaps(since) < CHARGE_SETTLE_MS) return;
+    if (scanner_active() || mdb_load_busy() || !ui_local_playback_allowed() || !sd_io_allowed() || !storage_media_local() || modes_current() != 0) return;
+    if (scanner_start_quiet() == 0) done = 1;
+}
+static void library_reread(void) {
+    mdb_load();               /* reload the in-memory library (also invalidates the group caches) */
+    library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
+    library_refresh();        /* rebuild whatever Library view is showing */
+    albumwall_prewarm_seed(); /* queue covers for any newly-scanned albums (no Album-view visit required) */
+}
 static void scanner_poll(lv_timer_t *t) {
     (void)t;
-    ui_scan_orbit(scanner_active());   /* the dot runs around the rim while a scan runs (lost in the 1.2.0 merge) */
-    if (scanner_take_finished()) {
-        mdb_load();               /* reload the in-memory library (also invalidates the group caches) */
-        library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
-        library_refresh();        /* rebuild whatever Library view is showing */
-        albumwall_prewarm_seed(); /* queue covers for any newly-scanned albums (no Album-view visit required) */
+    static int quiet_new = -1;         /* songs a quiet scan brought that the screen doesn't know yet, -1 = nothing to show */
+    scan_when_charging();
+    ui_scan_orbit(scanner_active() && !scanner_quiet());   /* the dot runs around the rim while a scan runs (lost in the 1.2.0 merge) */
+    int finished = scanner_take_finished();
+    if (finished && scanner_quiet()) {
+        int added, changes = scanner_changes(&added);
+        if (changes) quiet_new = (quiet_new > 0 ? quiet_new : 0) + added;
+    }
+    if (quiet_new >= 0 && !scanner_active() && lv_display_get_inactive_time(NULL) > 5000) {   /* reading the library again takes a moment: not under a finger */
+        library_reread();
+        if (quiet_new > 0) {
+            char b[48];
+            snprintf(b, sizeof b, "%d new song%s", quiet_new, quiet_new == 1 ? "" : "s");
+            ui_toast(b);
+        }
+        quiet_new = -1;
+    }
+    if (finished && !scanner_quiet()) {
+        quiet_new = -1;
+        library_reread();
         int done = 0, total = 0;
         scanner_progress(&done, &total);
         int skipped = scanner_skipped();
@@ -4099,7 +4140,7 @@ static void boot_select_enforce(const char *path) {
  * running (its transaction must finish or roll back first). If the exec fails nothing is lost: every fd was only
  * marked close-on-exec, so this process keeps running and the change applies at the next start. */
 int ui_theme_reload(const char *screen) {
-    if (scanner_active()) {
+    if (!scanner_yield()) {
         ui_toast("Library scan running - try again when it finishes");
         return -1;
     }

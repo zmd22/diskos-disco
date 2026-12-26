@@ -42,7 +42,8 @@ The song in the player is heard on the spot if it hasn't been yet.
 | Listen To | **30 seconds** from the middle of each song (default), **1 minute** or the **Whole song**. Songs already scanned stay valid when you change it. |
 
 It can stop at any time, also when the battery runs out: every finished song is saved, and only the one it was at is heard again. It waits
-during a library scan, in the other working modes and while memory is short. New and changed songs are scanned after the next Rescan Library.
+during a library scan, in the other working modes and while memory is short. New and changed songs are scanned after the next Rescan Library, or by
+themselves with **Settings › Library › Rescan When Charging**.
 
 Read: FLAC, ALAC, WAV, AIFF, MP3, AAC and Ogg Vorbis. **Not read:** Opus, WavPack, APE and WMA; those songs play as always but don't appear in
 smart playlists. (DSD files don't play on Disco 5 at all.)

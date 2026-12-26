@@ -18,6 +18,10 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   your music itself, without the internet. **Settings › Library › Smart Playlists** turns them on, and off again at any time; only while on are they
   in the Library. The scan runs in the background, by default only while charging, shows its progress and the time left, and stops and
   goes on at any point. [More](docs/SMART_PLAYLISTS.md)
+- **Rescan When Charging (Settings › Library, off by default):** a minute after you plug the Disc in, it looks for new, changed and deleted
+  music, once and quietly in the background. It reads only files that are new or have changed, music can be started meanwhile, and it stops when you unplug
+  and goes on the next time. The first one reads every song. With Smart Playlists on, the sound scan follows, as after every rescan.
+- **Fixed:** the low-battery countdown could come late, because a change of battery level or cable did not always reach the part of the system that counts down.
 - **Fixed:** dragging to the very end of a FLAC song no longer stops the music with an error; its last second plays, then the next song.
 - **Smaller updates:** parts of discfw that Disco never uses are left out, so an update needs less room on the Disc than 5.2.0 did. When there is
   too little, the message now says how much must be free; the number was right before, but it was called "missing".
