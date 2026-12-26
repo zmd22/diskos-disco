@@ -42,17 +42,18 @@ pause. Holding them does what **Title hold** is set to.
 
 ## Quick Settings
 
-Five strips: **Wi-Fi**, **Bluetooth**, **brightness**, **one you choose** (the equalizer at first) and **Settings**. Drag up or down in the
-middle one for brightness. Tap to switch, hold to open the settings. The battery is at the top. To change the fourth strip, remove it in
+Five strips: **Wi-Fi**, **Bluetooth**, **brightness**, **one you choose** (the equalizer at first) and **Settings**. All show the cover. The button
+at the foot of a strip is light when it's on and dark when it's off. Drag up or down in the middle one for brightness: the cover is toned down above
+the level. Tap to switch, hold to open the settings. The battery is at the top. To change the fourth strip, remove it in
 **Quick Items** and add another.
 
 ## What it costs
 
 The strips need the sound. A small library sits in front of discfw's equalizer and copies the music in a coarse form into memory, but only
-while Peek shows moving strips; the sound itself goes on untouched. The theme works out the strips 20 times a second and draws only
+while Peek shows moving strips; the sound itself goes on untouched. The theme works out the strips 30 times a second and draws only
 the ends that moved.
 
-Measured on one real Disc, playing MP3 for about a minute per screen without touching it:
+Measured on one real Disc while the strips still moved 20 times a second, playing MP3 for about a minute per screen without touching it:
 
 | Main screen | Processor use of the interface, of one of the two cores |
 |---|---|
@@ -62,8 +63,7 @@ Measured on one real Disc, playing MP3 for about a minute per screen without tou
 
 The player itself took about 3 % on top, the interface 15 MB of memory. What Peek costs in battery life hasn't been measured.
 
-Counted with the Disc's own program in a simulator, in million instructions a second for the whole interface: about 9 while music plays
-(8 to 10, depending on the main screen; Tide: 13 to 15), 2 with **Moving strips** off, 1 while paused. The copying adds 1 to 2.
+At 30 times a second it is about a fifth more work, counted with the Disc's own program in a simulator, and not yet measured on a Disc.
 
 Strips stay open and still when **Moving strips** or screen animations are off, and while the sound can't be seen, for example when
 it comes from Bluetooth receiver mode.
