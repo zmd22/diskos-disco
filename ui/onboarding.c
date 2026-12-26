@@ -41,6 +41,13 @@ const char *onboarding_gesture_text(int id) {
         if (id == HINT_MUSIC_GESTURES || id == HINT_SEEK) return "Drag the cover up or down to move in the song. Swipe it to skip.";
         if (id == HINT_CLOCK) return "Tap the clock for the weather.";
     }
+    if (th_peek()) {
+        if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
+        if (id == HINT_BRIGHTNESS) return "Drag the middle strip up or down for brightness.";
+        if (id == HINT_SEEK) return "Drag the line to move in the song.";
+        if (id == HINT_CLOCK) return "Tap the clock for the weather.";
+        if (id == HINT_MUSIC_GESTURES && cfg_get_int("peek_controls", 0) == 1) return "Swipe the title right for next, left for previous. Double-tap it to play or pause.";
+    }
     if (th_blink()) {
         if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
         if (id == HINT_BRIGHTNESS) return "Drag the line under the teeth for brightness.";
@@ -228,7 +235,7 @@ static void show_pill(int id) {
         x = disco_mirror() ? 54 : 148;
         message = disco_mirror() ? LV_SYMBOL_LEFT " Open drawer" : "Open drawer " LV_SYMBOL_RIGHT;
     }
-    if ((th_tide() || th_blink()) && (id == HINT_VOLUME || id == HINT_BRIGHTNESS || id == HINT_MUSIC_GESTURES || id == HINT_SEEK || id == HINT_CLOCK)) message = onboarding_gesture_text(id);
+    if ((th_tide() || th_blink() || th_peek()) && (id == HINT_VOLUME || id == HINT_BRIGHTNESS || id == HINT_MUSIC_GESTURES || id == HINT_SEEK || id == HINT_CLOCK)) message = onboarding_gesture_text(id);
     if (th_dunkel() && id == HINT_MENU) message = "Swipe up from the bottom for the menu";   /* sized and centred like the rest */
     else if (th_simple() && id == HINT_MENU) {
         x = 90;

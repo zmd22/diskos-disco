@@ -51,6 +51,7 @@
 #include "discfw.h"
 #include "lastfm.h"
 #include "scanner.h"
+#include "sonic.h"
 #include "playstate.h"
 #include "stats.h"
 #include "eqstore.h"
@@ -954,6 +955,7 @@ static int source_send(int mode) {
 static void storage_unknown(const char *why) {
     sd_io_hold();
     atomic_store(&g_sd_writable, 0);
+    sonic_stop();
     g_sd_phase = SD_UNKNOWN;
     fprintf(stderr, "storage: %s; SD access remains held\n", why);
     fflush(stderr);
@@ -1007,7 +1009,7 @@ int ui_set_source_mode(int mode) {
     }
     if (mode == 3) {
         if (g_sd_phase == SD_HOST) return 0;
-        if (scanner_active()) {
+        if (!scanner_yield()) {
             ui_toast("Let the library scan finish first");
             return -1;
         }
@@ -1039,6 +1041,7 @@ int ui_set_source_mode(int mode) {
         atomic_store(&g_sd_writable, 0);
         g_source_mode = 3;
         g_sd_phase = SD_DRAIN;
+        sonic_stop();
         g_sd_deadline = lv_tick_get() + 20000;
         storage_fast();
         art_cancel();
@@ -1512,14 +1515,72 @@ static void playlist_port_cb(lv_timer_t *t) {
     static int tries;
     if (mdb_playlist_sync_registry() == 2 || ++tries >= 60) lv_timer_del(t);
 }
+/* Smart Playlists: the sound scan may run while the Disc plays its own music from its own card */
+static void sonic_poll(lv_timer_t *t) {
+    (void)t;
+    if (!sonic_enabled()) {
+        sonic_tick(0, 0, 0);
+        return;
+    }
+    static int was_plugged;
+    int plugged = usage_plugged_in() == 1;
+    if (was_plugged && !plugged && cfg_get_int("smart_charging", 1)) {
+        sonic_status_t s;
+        sonic_status(&s);
+        if (s.state == SONIC_RUNNING) ui_toast("Charging off\nSmart Playlists scan paused");
+    }
+    was_plugged = plugged;
+    sonic_tick(sd_io_allowed() && storage_media_local(), plugged, modes_current() != 0);
+}
+/* Settings > Library > Rescan When Charging: one quiet scan each time the Disc is plugged in, or is found plugged in at the
+ * start (back from USB storage, or a card filled elsewhere). Only after a minute on power, so a brief contact starts
+ * nothing, and it stops with the power; the next one goes on from there. The sound scan follows it as it follows every scan. */
+#define CHARGE_SETTLE_MS 60000
+static void scan_when_charging(void) {
+    static uint32_t since;
+    static int plugged_before, done;
+    int plugged = usage_plugged_in() == 1, on = cfg_get_int("rescan_charging", 0);
+    if (plugged != plugged_before) {
+        plugged_before = plugged;
+        since = lv_tick_get();
+        done = 0;
+    }
+    if (!plugged || !on) {
+        if (scanner_active() && scanner_quiet()) scanner_abort();
+        return;
+    }
+    if (done || lv_tick_elaps(since) < CHARGE_SETTLE_MS) return;
+    if (scanner_active() || mdb_load_busy() || !ui_local_playback_allowed() || !sd_io_allowed() || !storage_media_local() || modes_current() != 0) return;
+    if (scanner_start_quiet() == 0) done = 1;
+}
+static void library_reread(void) {
+    mdb_load();               /* reload the in-memory library (also invalidates the group caches) */
+    library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
+    library_refresh();        /* rebuild whatever Library view is showing */
+    albumwall_prewarm_seed(); /* queue covers for any newly-scanned albums (no Album-view visit required) */
+}
 static void scanner_poll(lv_timer_t *t) {
     (void)t;
-    ui_scan_orbit(scanner_active());   /* the dot runs around the rim while a scan runs (lost in the 1.2.0 merge) */
-    if (scanner_take_finished()) {
-        mdb_load();               /* reload the in-memory library (also invalidates the group caches) */
-        library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
-        library_refresh();        /* rebuild whatever Library view is showing */
-        albumwall_prewarm_seed(); /* queue covers for any newly-scanned albums (no Album-view visit required) */
+    static int quiet_new = -1;         /* songs a quiet scan brought that the screen doesn't know yet, -1 = nothing to show */
+    scan_when_charging();
+    ui_scan_orbit(scanner_active() && !scanner_quiet());   /* the dot runs around the rim while a scan runs (lost in the 1.2.0 merge) */
+    int finished = scanner_take_finished();
+    if (finished && scanner_quiet()) {
+        int added, changes = scanner_changes(&added);
+        if (changes) quiet_new = (quiet_new > 0 ? quiet_new : 0) + added;
+    }
+    if (quiet_new >= 0 && !scanner_active() && lv_display_get_inactive_time(NULL) > 5000) {   /* reading the library again takes a moment: not under a finger */
+        library_reread();
+        if (quiet_new > 0) {
+            char b[48];
+            snprintf(b, sizeof b, "%d new song%s", quiet_new, quiet_new == 1 ? "" : "s");
+            ui_toast(b);
+        }
+        quiet_new = -1;
+    }
+    if (finished && !scanner_quiet()) {
+        quiet_new = -1;
+        library_reread();
         int done = 0, total = 0;
         scanner_progress(&done, &total);
         int skipped = scanner_skipped();
@@ -4029,6 +4090,7 @@ static void sd_features_gate_cb(lv_timer_t *t) {
      * and prewarm/fallback decoders are deliberately non-cancellable. Both have to be stopped explicitly
      * or they keep reading the card after we have declared it unsafe. */
     scanner_abort();
+    sonic_stop();
     art_kill_all();
     g_sd_phase = SD_UNKNOWN;
     g_play_pending = 0;                              /* the pending-playback repair would re-drive the player */
@@ -4078,7 +4140,7 @@ static void boot_select_enforce(const char *path) {
  * running (its transaction must finish or roll back first). If the exec fails nothing is lost: every fd was only
  * marked close-on-exec, so this process keeps running and the change applies at the next start. */
 int ui_theme_reload(const char *screen) {
-    if (scanner_active()) {
+    if (!scanner_yield()) {
         ui_toast("Library scan running - try again when it finishes");
         return -1;
     }
@@ -4595,6 +4657,7 @@ static void services_start(void) {
     g_t_lyr = lv_timer_create(lyrics_poll, 500, NULL);    /* apply finished lyrics fetch */
     lastfm_init();                                        /* load Last.fm config + offline queue */
     lv_timer_create(lastfm_tick, 1000, NULL);            /* watch play-state + drive scrobbles */
+    lv_timer_create(sonic_poll, 1000, NULL);
     lv_timer_create(scanner_poll, 500, NULL);            /* apply a finished library rescan */
     /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue. Not
      * here: with a large library the search alone holds up the start. Playing a list checks it first (queue_play). */
@@ -4838,6 +4901,11 @@ int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "lyrics")) lyrics_open(); /* deep-link: load + show lyrics */
     if (argc > 1 && !strcmp(argv[1], "stats"))  stats_open();  /* deep-link: Listening Stats */
     if (argc > 1 && !strcmp(argv[1], "songsphere")) sphere_ui_open();   /* deep-link: SongSphere */
+    if (argc > 1 && !strcmp(argv[1], "smart")) library_open_smart();   /* deep-link: Smart Playlists */
+    if (argc > 1 && !strcmp(argv[1], "smartset")) {        /* deep-link: their settings */
+        settings_open_group("Smart Playlists");
+        screen_show(SCR_SETLIST);
+    }
     printf("diskOS up (screen %d)\n", start);
     fflush(stdout);
 

@@ -96,7 +96,7 @@ keeps working, but it's no longer supported and gets no new versions.
 | **Gain switch** (high, low) | |
 | **DLNA, Roon Ready and QPlay** | |
 | **FiiO's phone app** (FiiO Control) | |
-| **AirPlay** | discfw has an AirPlay 2 receiver, but Disco doesn't offer it. |
+| **AirPlay** | discfw has an AirPlay 2 receiver, but Disco doesn't offer it. Since 5.3.0 it's left out of the image, which keeps updates small. |
 | **LDAC from a phone to the Disc** | Bluetooth DAC mode has SBC, AAC, aptX and aptX HD. LDAC from the Disc to headphones is still there. |
 | **Play Through Folders** | |
 | **Automatic time zone** | Choose the zone yourself. The clock still sets itself over Wi-Fi. |

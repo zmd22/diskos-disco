@@ -13,6 +13,13 @@ Copyright © 1991-2026 Unicode, Inc. Distributed under the
 [Unicode License V3](licenses/UNICODE-LICENSE-V3.txt).
 The official notice is available at <https://www.unicode.org/license.txt>.
 
+## The analysis for Smart Playlists
+
+`diskos-sonic` (`sonic/`, a separate program on the Disc) contains the song analysis of
+[bliss-audio](https://github.com/Polochon-street/bliss-rs) 0.14.0 by Polochon-street and contributors, **GPL-3.0-only**, changed as
+[its README](sonic/bliss-audio/README.md) says, and is GPL-3.0-only as a whole. Its other Rust libraries, among them symphonia (MPL-2.0), are listed with their
+licences in [`licenses/RUST-diskos-sonic.txt`](licenses/RUST-diskos-sonic.txt).
+
 ## Bundled native programs (called as subprocesses - mere aggregation)
 
 | Component | Purpose | License | Source |
@@ -147,13 +154,14 @@ rebuild and relink `usbboot` against a modified libusb using the included source
   | **Monocypher** 4.0.2 (X25519, ChaCha20-Poly1305, SHA-512 for MA Sendspin's encryption and pairing) | BSD-2-Clause or CC0-1.0 | `licenses/BSD-2-Clause-CC0-Monocypher.txt`; unmodified source in `ui/vendor/monocypher/` |
   | **TJpgDec** (tiny JPEG decoder, via LVGL) | BSD-style (ChaN) | `licenses/LICENSE-TJpgDec.txt` |
   | **Montserrat** font (via LVGL built-in fonts) | SIL OFL 1.1 | `licenses/OFL-1.1-Montserrat.txt` |
-  | **Source Han Sans SC** (CJK fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
+  | **Source Han Sans** (Japanese and basic Chinese fallback font, subset, converted as `font_ja`) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
   | **Noto Sans**, **Noto Sans Thai** (international, Vietnamese and Thai fallback fonts, subsets) | SIL OFL 1.1 | `licenses/OFL-1.1-NotoSans.txt` |
   | **Noto Sans CJK KR** (Korean fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
   | **IBM Plex Mono** (converted as `diskos_mono`; Reserved Font Name "Plex") | SIL OFL 1.1 | `licenses/OFL-1.1-IBMPlexMono.txt` |
   | **Doto** (converted as `diskos_dot`) | SIL OFL 1.1 | `licenses/OFL-1.1-Doto.txt` |
   | **Outfit** (converted as `font_disco`; its equal-width figures set as the default ones in the small sizes) | SIL OFL 1.1 | `licenses/OFL-1.1-Outfit.txt` |
   | **Gabarito** (converted as `font_tide`) | SIL OFL 1.1 | `licenses/OFL-1.1-Gabarito.txt` |
+  | **Hanken Grotesk** (converted as `font_peek`) | SIL OFL 1.1 | `licenses/OFL-1.1-HankenGrotesk.txt` |
   | **Baloo 2** (converted as `font_blink`) | SIL OFL 1.1 | `licenses/OFL-1.1-Baloo2.txt` |
   | **Inter** (converted as `diskos_hifi_ui`) | SIL OFL 1.1 | `licenses/OFL-1.1-Inter.txt` |
   | **DSEG7 Classic** (converted as `diskos_hifi_seg`; Reserved Font Name "DSEG") | SIL OFL 1.1 | `licenses/OFL-1.1-DSEG.txt` |

@@ -47,11 +47,15 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
     make -C ui clean
     make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- DISCFW=1 mq_ui
     make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- diskos-artdec
+    sonic/build-disc.sh /opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR
 
+`discfw/slim-image.py` takes out what only discfw's own interface and AirPlay used (fonts, picture libraries, shairport-sync). To update over Wi-Fi a Disc
+needs room for the whole image plus 2 MB on its own storage, so `build-image.sh` refuses an image larger than 5.2.0's.
+
 `make clean` is needed when switching between this and the normal build. `build-image.sh` starts from discfw's released image (its
-checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the two programs, and writes the image and a
-`.txt` file beside it.
+checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the three programs, and writes the image and a
+`.txt` file beside it. `sonic/build-disc.sh` needs [rustup](https://rustup.rs) and fetches the Rust version it wants.
 
 - **Without `release`** the image is named after its build time and commit. For your own Disc.
 - **With `release`** added to the `build-image.sh` command it is `discfw-disco-5.0.0.squashfs` and carries the number in
@@ -67,7 +71,7 @@ into `dev-discfw` first. Start the job from `dev-discfw`: it has the newest vers
    again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
    Until the version is released, a later commit can go in under the same number: it replaces the earlier test build.
    Test builds don't get a number of their own. With `DISCO_TEST_LABEL` in `ui/version.h` set to `"test"` the build keeps the number of the
-   last release: About shows "5.2.0 test" and the image is `discfw-disco-5.2.0-test.squashfs`. For a version for everyone, set the new number,
+   last release: About shows "5.3.0 test" and the image is `discfw-disco-5.3.0-test.squashfs`. For a version for everyone, set the new number,
    empty the label, check that build and offer it here once more; the `release` step refuses a build with a label.
 2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
    same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
@@ -87,6 +91,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 | Startup before Disco: the card is mounted next to the services, Disco is read into memory early | `rcS` in `discfw/rootfs.patch`; `discfw/overlay/etc/init.d/S15disco` |
 | Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
 | Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
+| Sound for moving themes: a library in front of discfw's equalizer plugin copies it in a coarse form to `/run/disco.tap` while a theme looks | `discfw/soundtap/`, `ui/soundtap.c` |
 | Finding Music Assistant (mDNS both ways, port search) | `ui/ss_net.h` |
 | Update page | `ui/system.c`, `system_discfw_update_open` |
 | Changes to discfw's root filesystem | `discfw/rootfs.patch`, `discfw/overlay/` |

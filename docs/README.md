@@ -9,7 +9,7 @@ These docs describe Disco 5. For Disco 4 on FiiO's firmware, read the
 |---|---|
 | [Install and update](INSTALL.md) | What you need, the steps, updating over Wi-Fi, going back, and what to do when something goes wrong. |
 | [Why Disco runs on discfw](SWITCH_TO_DISCFW.md) | What changes underneath, what you lose and gain, moving from Disco 4. |
-| [5.2.0](releases/v5.2.0.md), [5.1.0](releases/v5.1.0.md), [5.0.5](releases/v5.0.5.md), [5.0.4](releases/v5.0.4.md), [5.0.3](releases/v5.0.3.md), [5.0.2](releases/v5.0.2.md), [5.0.1](releases/v5.0.1.md) and [5.0.0](releases/v5.0.0.md) release notes | What's new. |
+| [5.3.0](releases/v5.3.0.md), [5.2.0](releases/v5.2.0.md), [5.1.0](releases/v5.1.0.md), [5.0.5](releases/v5.0.5.md), [5.0.4](releases/v5.0.4.md), [5.0.3](releases/v5.0.3.md), [5.0.2](releases/v5.0.2.md), [5.0.1](releases/v5.0.1.md) and [5.0.0](releases/v5.0.0.md) release notes | What's new. |
 
 ## Using Disco
 
@@ -19,11 +19,12 @@ These docs describe Disco 5. For Disco 4 on FiiO's firmware, read the
 | [How-to](HOWTO.md) | Where to find things, in one table. |
 | [Settings](DISPLAY_SETTINGS.md) | Every settings category, and what's different per theme. |
 | [Immersive](IMMERSIVE_CONTROLS.md) | The full-screen spinning record, its gestures and shortcuts. |
+| [Smart Playlists](SMART_PLAYLISTS.md) | Highly experimental and off by default: playlists of songs that sound alike. |
 | [Bluetooth](BLUETOOTH.md) | Pairing, codecs and what to do when it stutters. |
 | [Disc Shelf](DISC_SHELF_INSTALL.md) | Download music from Navidrome or an SMB3 share. |
 | [Privacy](PRIVACY.md) | Everything Disco sends over the network. |
 
-Themes: [Dunkel](themes/dunkel.md) (the default) · [Tide](themes/tide.md) · [Blink](themes/blink.md) · [Null](themes/null.md) ·
+Themes: [Dunkel](themes/dunkel.md) (the default) · [Tide](themes/tide.md) · [Blink](themes/blink.md) · [Peek](themes/peek.md) · [Null](themes/null.md) ·
 [Squash](themes/squash.md) · [Zune](themes/zune.md) · [Braun](themes/braun.md).
 Disco and Graphite are covered in the [tour](DISCO_TOUR.md#themes); Ring and Stone are older themes without
 their own page.
@@ -48,6 +49,6 @@ These pages are only about Disco 4 on FiiO's V2.57 firmware: [Windows](WINDOWS.m
 
 ## Releases and legal
 
-- [5.2.0 release notes](releases/v5.2.0.md) · [5.1.0 release notes](releases/v5.1.0.md) · [5.0.5 release notes](releases/v5.0.5.md) · [5.0.4 release notes](releases/v5.0.4.md) · [5.0.3 release notes](releases/v5.0.3.md) · [5.0.2 release notes](releases/v5.0.2.md) · [5.0.1 release notes](releases/v5.0.1.md) · [5.0.0 release notes](releases/v5.0.0.md) · [4.0.0 release notes](releases/v4.0.0.md) · [4.0.0 binary record](RELEASE_4.0.0.md) · [Changelog](../CHANGELOG.md).
+- [5.3.0 release notes](releases/v5.3.0.md) · [5.2.0 release notes](releases/v5.2.0.md) · [5.1.0 release notes](releases/v5.1.0.md) · [5.0.5 release notes](releases/v5.0.5.md) · [5.0.4 release notes](releases/v5.0.4.md) · [5.0.3 release notes](releases/v5.0.3.md) · [5.0.2 release notes](releases/v5.0.2.md) · [5.0.1 release notes](releases/v5.0.1.md) · [5.0.0 release notes](releases/v5.0.0.md) · [4.0.0 release notes](releases/v4.0.0.md) · [4.0.0 binary record](RELEASE_4.0.0.md) · [Changelog](../CHANGELOG.md).
   Older release notes are kept as written; they describe their own version, not the current one.
 - [Licenses](../licenses/README.md) · [NOTICE](../NOTICE.md) · [SPL source](../SPL_SOURCE.md) · [Security](../SECURITY.md)

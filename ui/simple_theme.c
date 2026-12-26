@@ -23,7 +23,7 @@ LV_FONT_DECLARE(diskos_splash_disco_72)
 /* Squash's keys are simple_*, Dunkel's dunkel_* (its own Music screen, hints and app shelf). */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
-    const char *ns = th_blink() ? "blink_" : th_tide() ? "tide_" : th_dunkel() ? "dunkel_" : "simple_";
+    const char *ns = th_blink() ? "blink_" : th_tide() ? "tide_" : th_peek() ? "peek_" : th_dunkel() ? "dunkel_" : "simple_";
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
         snprintf(buf, n, "%s%s", ns, key);
@@ -38,7 +38,7 @@ static const char *scope(const char *key, char *buf, size_t n) {
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "%s%s", th_blink() ? "bk_app" : th_tide() ? "td_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
+        snprintf(buf, n, "%s%s", th_blink() ? "bk_app" : th_tide() ? "td_app" : th_peek() ? "pk_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
         return buf;
     }
     return key;
@@ -48,7 +48,7 @@ int simple_cfg_get_int(const char *k, int d) {
     if (own_theme()) {   /* Tide's water and Blink's tongue are the progress; the clock is there unless it is switched off */
         if (!strcmp(k, "disco_prog_shape")) return 0;
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol") || !strcmp(k, "disco_scroll")) return 1;
-        if (!strcmp(k, "disco_clock")) return cfg_get_int(th_tide() ? "tide_clock" : "blink_clock", 1);
+        if (!strcmp(k, "disco_clock")) return cfg_get_int(th_tide() ? "tide_clock" : th_peek() ? "peek_clock" : "blink_clock", 1);
     }
     if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
@@ -1254,7 +1254,7 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
         lv_style_value_t v;
         if (lv_obj_get_local_style_prop(o, props[p], &v, sels[s]) != LV_STYLE_RES_FOUND) continue;
         uint32_t c = lv_color_to_u32(v.color)&0xFFFFFFu;
-        if (th_tide()) {                                     /* the whole screen follows the pair, every shade of it */
+        if (th_pairs()) {                                    /* the whole screen follows the pair, every shade of it */
             uint32_t n = theme_tide_map(c);
             if (n != c) lv_obj_set_local_style_prop(o, props[p], (lv_style_value_t){.color = theme_color_from_rgb(n)}, sels[s]);
             continue;
@@ -1281,7 +1281,7 @@ void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
         if (r) recolour(r, from, to);
     }
     lv_obj_t *kept[] = {nav_root, nav_hub, qs_root, sv_root, action_arrow};
-    if (th_tide()) {                                         /* its map is no second pass: a colour may be both old and new */
+    if (th_pairs()) {                                        /* its map is no second pass: a colour may be both old and new */
         recolour(lv_layer_top(), from, to);
         lv_obj_report_style_change(NULL);
         own_theme()->colours_changed();

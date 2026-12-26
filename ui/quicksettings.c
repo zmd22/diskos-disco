@@ -61,7 +61,7 @@ static const qs_item_t CATALOG[Q_COUNT] = {
     {"g", "Gain", LV_SYMBOL_CHARGE}, {"j", "Shuffle", LV_SYMBOL_SHUFFLE}, {"t", "Sleep", "\xEF\x86\x86"}
 };
 static const char *qs_config_key(void) {
-    return th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return th_peek() ? "peek_qs_items" : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
@@ -71,7 +71,7 @@ int quicksettings_item_available(int id) {
     return id != Q_GAIN || fw_gain_tag() != NULL;
 }
 int quicksettings_item_limit(void) {
-    return th_tide() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
+    return th_peek() ? 4 : th_tide() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -99,6 +99,18 @@ int quicksettings_items_load(int *out) {
         for (int k = 0; k < n; k++) if (all[k] == id) duplicate = 1;
         if (!duplicate) all[n++] = id;
         break;
+    }
+    if (th_peek()) {                                             /* three stay, and one is chosen */
+        int own = Q_EQ;
+        for (int k = 0; k < n; k++) if (all[k] != T_WIFI && all[k] != T_BT && all[k] != T_SET) {
+            own = all[k];
+            break;
+        }
+        out[0] = T_WIFI;
+        out[1] = T_BT;
+        out[2] = own;
+        out[3] = T_SET;
+        return 4;
     }
     if (!code || (code[0] && !n)) {
         /* One set in one order for every theme. Those with fewer places leave out Search, then Sleep. */

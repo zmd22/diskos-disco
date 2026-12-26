@@ -960,7 +960,7 @@ static const lv_font_t *imm_chained(const lv_font_t *f, int slot) {     /* names
         src[slot] = f;
         seen[slot] = *f;
         copy[slot] = *f;
-        copy[slot].fallback = ui_font_cjk(f->line_height >= 23 ? 20 : f->line_height >= 20 ? 18 : f->line_height >= 18 ? 16 : 14);   /* also Montserrat's accents: keep them near its own size */
+        copy[slot].fallback = ui_font_cjk_behind(f, f->line_height >= 33 ? 28 : f->line_height >= 23 ? 20 : f->line_height >= 20 ? 18 : f->line_height >= 18 ? 16 : 14);   /* also Montserrat's accents: keep them near its own size */
     }
     return &copy[slot];
 }
@@ -5986,32 +5986,31 @@ const char *ui_current_backdrop_src(void)
 /* Montserrat covers Latin + Latin-Extended only; it has no Cyrillic/Greek (issue #3:
  * "Ленинград" rendered as boxes) and no CJK ("北京"). Build a per-size fallback chain:
  *   Montserrat(size) -> font_intl(size) [Cyrillic/Greek/Latin-ext, Noto, uncompressed]
- *                    -> Source Han 16 [CJK] -> LVGL placeholder.
+ *                    -> font_ja (Source Han Sans, 16 or 20 px) -> Korean -> LVGL placeholder.
  * The intl fonts are generated at matched ascent/descent (base_line 4/5/6 == Montserrat's)
  * so fallback glyphs sit on the same baseline; LVGL uses the PRIMARY font's line-height, and
  * each intl line-height (20/23/28) fits within Montserrat's (20/24/28) so nothing clips.
  * We keep mutable copies because .fallback must be set on non-const fonts. */
-static lv_font_t s_cjk; /* upstream music-metadata supplement */
 static lv_font_t s_font28, s_font24, s_font22, s_font20, s_font18, s_font16, s_font14;      /* Montserrat, chain heads */
-static lv_font_t s_intl20, s_intl18, s_intl16, s_intl14;      /* intl link (fallback -> Source Han) */
+static lv_font_t s_intl28, s_intl20, s_intl18, s_intl16, s_intl14;      /* intl link (fallback -> Japanese) */
 extern const lv_font_t font_inter_medium_14, font_inter_medium_16, font_inter_bold_18, font_inter_bold_22;
 static void ui_fonts_init(void)
 {
     if (s_font20.get_glyph_dsc) return;   /* once */
-    /* user-text chain below the theme fonts: international (Latin/Greek/Cyrillic) -> Vietnamese -> Thai -> CJK -> Korean */
-    static lv_font_t cjkx, vi20, vi18, vi16, vi14, th20, th18, th16, th14;
-    cjkx = font_cjk_extra_16;
-    cjkx.fallback = &font_kr_16;
-    s_cjk = lv_font_source_han_16_cjk;
-    s_cjk.fallback = &cjkx;
+    /* user-text chain below the theme fonts: international (Latin/Greek/Cyrillic) -> Vietnamese -> Thai -> Japanese -> Korean */
+    static lv_font_t vi28, vi20, vi18, vi16, vi14, th28, th20, th18, th16, th14;
+    th28 = font_thai_20;
+    th28.fallback = &font_ja_28;
     th20 = font_thai_20;
-    th20.fallback = &s_cjk;
+    th20.fallback = &font_ja_20;
     th18 = font_thai_18;
-    th18.fallback = &s_cjk;
+    th18.fallback = th_tide() || th_blink() || th_peek() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
     th16 = font_thai_16;
-    th16.fallback = &s_cjk;
+    th16.fallback = &font_ja_16;
     th14 = font_thai_14;
-    th14.fallback = &s_cjk;
+    th14.fallback = &font_ja_16;
+    vi28 = font_viet_20;
+    vi28.fallback = &th28;
     vi20 = font_viet_20;
     vi20.fallback = &th20;
     vi18 = font_viet_18;
@@ -6020,6 +6019,8 @@ static void ui_fonts_init(void)
     vi16.fallback = &th16;
     vi14 = font_viet_14;
     vi14.fallback = &th14;
+    s_intl28 = font_intl_20;
+    s_intl28.fallback = &vi28;
     s_intl20 = font_intl_20;
     s_intl20.fallback = &vi20;
     s_intl18 = font_intl_18;
@@ -6030,7 +6031,9 @@ static void ui_fonts_init(void)
     s_intl14.fallback = &vi14;
     /* Inter sits between Montserrat and the international fonts: it has the typographic punctuation that
      * track titles and lyrics often carry (\u2019 \u2018 \u201C \u201D \u2026 \u2013 \u2014 \u00B7), which the other two lack. */
-    static lv_font_t p22, p18, p16, p14;
+    static lv_font_t p28, p22, p18, p16, p14;
+    p28 = font_inter_bold_22;
+    p28.fallback = &s_intl28;
     p22 = font_inter_bold_22;
     p22.fallback = &s_intl20;
     p18 = font_inter_bold_18;
@@ -6040,7 +6043,7 @@ static void ui_fonts_init(void)
     p14 = font_inter_medium_14;
     p14.fallback = &s_intl14;
     s_font28 = *theme_font_original(28);
-    s_font28.fallback = &p22;   /* poster title */
+    s_font28.fallback = &p28;   /* poster title: large kanji too */
     s_font24 = *theme_font_original(24);
     s_font24.fallback = &p22;   /* ring title */
     s_font22 = *theme_font_original(22);
@@ -6062,7 +6065,7 @@ static void ui_fonts_init(void)
             disco_font(head[i], px[i], &chain[i]);
         }
     }
-    if (th_tide() || th_blink()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
+    if (th_tide() || th_blink() || th_peek()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         LV_FONT_DECLARE(font_tide_27)
         LV_FONT_DECLARE(font_tide_22)
         LV_FONT_DECLARE(font_tide_20)
@@ -6075,15 +6078,27 @@ static void ui_fonts_init(void)
         LV_FONT_DECLARE(font_blink_19)
         LV_FONT_DECLARE(font_blink_17)
         LV_FONT_DECLARE(font_blink_16)
+        LV_FONT_DECLARE(font_peek_25)
+        LV_FONT_DECLARE(font_peek_22)
+        LV_FONT_DECLARE(font_peek_20)
+        LV_FONT_DECLARE(font_peek_18)
+        LV_FONT_DECLARE(font_peek_16)
+        LV_FONT_DECLARE(font_peek_14)
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
         const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
         const lv_font_t *const blink[7] = {&font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16};
-        const lv_font_t *const *face = th_blink() ? blink : tide;
+        const lv_font_t *const peek[7] = {&font_peek_25, &font_peek_25, &font_peek_22, &font_peek_20, &font_peek_18, &font_peek_16, &font_peek_14};
+        const lv_font_t *const *face = th_blink() ? blink : th_peek() ? peek : tide;
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
             *head[i] = *face[i];
             head[i]->fallback = &chain[i];
+        }
+        if (th_peek()) {            /* room for the marks on top of Japanese letters */
+            s_font28.line_height += 1;
+            s_font18.line_height += 1;
+            s_font14.line_height += 2;
         }
     }
 }
@@ -6109,13 +6124,74 @@ const lv_font_t *ui_text_font(int px) {
 const lv_font_t *ui_font_cjk(int size)
 {
     ui_fonts_init();
-    if (size >= 28) return &s_font28;                   /* 24/28 carry the same non-Latin fallback */
+    if (size >= 28) return &s_font28;                   /* kanji at 28 px; the sizes from 24 down have them at 20 or 16 */
     if (size >= 24) return &s_font24;
     if (size >= 22) return &s_font22;
     if (size >= 20) return &s_font20;
     if (size >= 18) return &s_font18;
     if (size >= 16) return &s_font16;
     return &s_font14;
+}
+
+/* Null's pixel faces leave no room under the baseline, where kanji reach 3 px down: they stand on the line's bottom instead */
+typedef struct {
+    const lv_font_t *font;
+    int up;
+} raised_t;
+static bool raised_glyph(const lv_font_t *f, lv_font_glyph_dsc_t *g, uint32_t letter, uint32_t next) {
+    const raised_t *r = f->dsc;
+    if (!lv_font_get_glyph_dsc(r->font, g, letter, next)) return false;
+    g->ofs_y += r->up;
+    g->entry = (lv_cache_entry_t *)g->resolved_font;        /* LVGL names this font as the source; the real one is needed for the pixels */
+    return true;
+}
+static const void *raised_bitmap(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf) {
+    lv_font_glyph_dsc_t real = *g;
+    real.resolved_font = (const lv_font_t *)g->entry;
+    real.entry = NULL;
+    return lv_font_get_glyph_bitmap(&real, buf);
+}
+/* The chain of px with something else in place of its Japanese font */
+enum { CHAIN_LARGE, CHAIN_NULL, CHAINS = CHAIN_NULL + 4 };
+static const lv_font_t *chain_with(int which, int px, const lv_font_t *end) {
+    static lv_font_t link[CHAINS][8];
+    lv_font_t *l = link[which];
+    if (l[0].dsc) return l;
+    int n = 0;
+    for (const lv_font_t *f = ui_font_cjk(px); f && f != &font_ja_16 && f != &font_ja_20 && n < 8; f = f->fallback) {
+        l[n] = *f;
+        if (n) l[n - 1].fallback = &l[n];
+        n++;
+    }
+    l[n - 1].fallback = end;
+    return l;
+}
+/* What belongs behind a theme's own face of px: the chain of that size. In large titles, where the lines have room, with kanji
+ * at 28 px: next to Tide's 52 px they would be lost at 20. */
+const lv_font_t *ui_font_cjk_behind(const lv_font_t *face, int px) {
+    if (px >= 28 && face->line_height - face->base_line >= 25 && face->base_line >= 3) return chain_with(CHAIN_LARGE, 20, &font_ja_28);
+    if (px > 20) px = 20;
+    if (face->base_line >= 2) return ui_font_cjk(px);
+    static const raised_t up[2] = {{&font_ja_16, 2}, {&font_ja_20, 3}};
+    static const lv_font_t raised[2] = {{.get_glyph_dsc = raised_glyph, .get_glyph_bitmap = raised_bitmap, .line_height = 16, .dsc = &up[0]},
+                                        {.get_glyph_dsc = raised_glyph, .get_glyph_bitmap = raised_bitmap, .line_height = 20, .dsc = &up[1]}};
+    int step = px >= 20 ? 3 : px >= 18 ? 2 : px >= 16 ? 1 : 0;
+    return chain_with(CHAIN_NULL + step, px, &raised[step == 3]);
+}
+
+/* A face used by itself, outside the theme's roles, with that chain behind it: names have any alphabet in them */
+const lv_font_t *ui_face_cjk(const lv_font_t *face, int px) {
+    static lv_font_t copy[8];
+    static const lv_font_t *of[8];
+    for (int i = 0; i < 8; i++) {
+        if (of[i] == face) return &copy[i];
+        if (of[i]) continue;
+        of[i] = face;
+        copy[i] = *face;
+        copy[i].fallback = ui_font_cjk_behind(face, px);
+        return &copy[i];
+    }
+    return face;
 }
 
 /* user text in lists (song / album / artist / file names) follows Settings > Display > Font Size like the rest

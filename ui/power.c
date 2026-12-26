@@ -17,6 +17,7 @@
 #include "ipc.h"
 #include "art.h"
 #include "scanner.h"
+#include "sonic.h"
 #include <stdlib.h>
 #include <unistd.h>
 #include <signal.h>
@@ -356,6 +357,7 @@ static void real_quiesce_begin(void *c) {
     mdb_history_hold(1);
     ui_sd_quiesce_begin();
     scanner_abort();
+    sonic_stop();
     art_kill_all();
 }
 static int  real_drained(void *c) {

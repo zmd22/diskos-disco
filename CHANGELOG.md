@@ -2,6 +2,30 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.3.0
+
+**Peek, a theme that moves with the music; Japanese in every theme; new music found while charging; Smart Playlists as a highly experimental extra.**
+[Release notes](docs/releases/v5.3.0.md)
+
+- **Peek, a new theme.** The cover shows through strips that open and close with the music; paused, you see all of it. Three main screens (Middle,
+  Spotlight, Curtain), colours from the cover or Tide's fixed mixes, buttons or gestures. Quick Settings has five strips: Wi-Fi,
+  Bluetooth, brightness, one you choose and Settings. [More](docs/themes/peek.md)
+- **Japanese shows properly in every theme.** One shared font has all 6,355 standard kanji, the extra ones in names (髙, 﨑), all kana and the usual
+  signs, in their Japanese shapes. Before, four in five kanji were empty boxes, and Tide's, Blink's and Dunkel's song menu showed none at all.
+- Large titles show Japanese larger. In Tide and Blink, long Japanese titles break where a line may end.
+- Null no longer cuts off the bottom of Japanese characters, and names starting with full-width letters are no longer taken for icons.
+- **Smart Playlists (highly experimental, off by default, and you never have to use them):** songs that sound like the one you're hearing, a journey from song to song, and albums that sound alike. The Disc listens to
+  your music itself, without the internet. **Settings › Library › Smart Playlists** turns them on, and off again at any time; only while on are they
+  in the Library. The scan runs in the background, by default only while charging, shows its progress and the time left, and stops and
+  goes on at any point. [More](docs/SMART_PLAYLISTS.md)
+- **Rescan When Charging (Settings › Library, off by default):** a minute after you plug the Disc in, it looks for new, changed and deleted
+  music, once and quietly in the background. It reads only files that are new or have changed, music can be started meanwhile, and it stops when you unplug
+  and goes on the next time. The first one reads every song. With Smart Playlists on, the sound scan follows, as after every rescan.
+- **Fixed:** the low-battery countdown could come late, because a change of battery level or cable did not always reach the part of the system that counts down.
+- **Fixed:** dragging to the very end of a FLAC song no longer stops the music with an error; its last second plays, then the next song.
+- **Smaller updates:** parts of discfw that Disco never uses are left out, so an update needs less room on the Disc than 5.2.0 did. When there is
+  too little, the message now says how much must be free; the number was right before, but it was called "missing".
+
 ## 5.2.0
 
 **One new Braun, your own colours and gestures in Tide, finer control over charging, a livelier Disco theme, tagging by mood with one push, tighter menus.**

@@ -70,6 +70,10 @@ static const display_entry_t LAYOUT[] = {
     {"tide_colours", NULL, NULL, "Theme settings", NULL},
     {"tide_controls", NULL, NULL, "Theme settings", NULL},
     {"tide_waves", NULL, NULL, "Theme settings", NULL},
+    {"peek_colours", NULL, NULL, "Theme settings", NULL},
+    {"peek_screen", NULL, NULL, "Theme settings", NULL},
+    {"peek_controls", NULL, NULL, "Theme settings", NULL},
+    {"peek_moves", NULL, NULL, "Theme settings", NULL},
     {"blink_blinks", NULL, NULL, "Theme settings", NULL},
     {"blink_cover", NULL, NULL, "Theme settings", NULL},
     {"braun2_controls", NULL, NULL, "Theme settings", NULL},
@@ -129,13 +133,22 @@ static const display_entry_t LAYOUT[] = {
     {NULL, apply_workmode, NULL, "Audio", NULL},
 
     {NULL, apply_rescan, NULL, "Library", NULL},
+    {"rescan_charging", NULL, NULL, "Library", NULL},
     {NULL, apply_import_m3u, NULL, "Library", NULL},
+    {NULL, apply_grp_smart, NULL, "Library", NULL},
     {"hide_dups", NULL, NULL, "Library", NULL},
     {"artist_class", NULL, NULL, "Library", NULL},
     {"library_seeking", NULL, NULL, "Library", NULL},
     {"track_numbers", NULL, NULL, "Library", "Album track numbers"},
     {"artcache", NULL, NULL, "Library", "Artwork cache"},
     {"album_view", NULL, NULL, "Library", NULL},
+
+    {"smart_on", NULL, NULL, "Smart Playlists", "Use (experimental)"},
+    {NULL, apply_sound_scan, NULL, "Smart Playlists", NULL},
+    {"smart_charging", NULL, NULL, "Smart Playlists", NULL},
+    {"smart_speed", NULL, NULL, "Smart Playlists", NULL},
+    {"smart_len", NULL, NULL, "Smart Playlists", NULL},
+    {"smart_count", NULL, NULL, "Smart Playlists", NULL},
 
     {NULL, apply_wifi, NULL, "Connectivity", NULL},
     {NULL, apply_ma_group, NULL, "Connectivity", NULL},
@@ -243,6 +256,7 @@ static int display_variant_hidden(const setting_t *s) {
     if (s->cfg_key && !strcmp(s->cfg_key, "saver_gif_clock") && !gif_saver_chosen()) return 1;   /* no GIF, nothing to put it on */
     if (own_theme() && own_hidden(s)) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
+    if (s->cfg_key && !strncmp(s->cfg_key, "peek_", 5) && !th_peek()) return 1;
     if (s->cfg_key && ((!strncmp(s->cfg_key, "blink_", 6) && !th_blink()) || (th_blink() && (!strcmp(s->cfg_key, "disco_times") || !strcmp(s->cfg_key, "disco_title_hold"))))) return 1;
     if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
@@ -270,6 +284,7 @@ static int display_variant_hidden(const setting_t *s) {
 }
 static const char *display_disabled_reason(const setting_t *s) {
     const char *k = s->cfg_key ? s->cfg_key : "";
+    if (s->apply == apply_sound_scan && !sonic_enabled()) return "Turn on Smart Playlists first.";
     if (!strcmp(k, "zune_nav_hold") && !th_zune()) return "This action belongs to the Zune main menu.";
     if (!strcmp(k, "imm_scrub_action") && !simple_cfg_get_int("imm_scrub", 0)) return "Enable Circular control first.";
     if (s->apply == apply_open_colorpick && (th_null() || th_braun())) return accent_disabled_reason();
@@ -325,6 +340,7 @@ static const char *settings_page_title(const char *page) {
     if (th_disco()) return "Disco settings";
     if (th_tide()) return "Tide settings";
     if (th_blink()) return "Blink settings";
+    if (th_peek()) return "Peek settings";
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";
@@ -338,7 +354,7 @@ static const char *settings_page_title(const char *page) {
 static const char *settings_page_heading(const char *page) {
     static const char *const SHORT[][2] = {
         {"Screensaver & lock", "Screensaver"}, {"Menus & gestures", "Menus"},
-        {"Lyrics & Immersive", "Lyrics"}, {"Show on screen", "On screen"}, {"Online services", "Online"}, {"Battery & power", "Battery"}};
+        {"Lyrics & Immersive", "Lyrics"}, {"Show on screen", "On screen"}, {"Online services", "Online"}, {"Smart Playlists", "Smart lists"}, {"Battery & power", "Battery"}};
     for (size_t i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++) if (!strcmp(page, SHORT[i][0])) return SHORT[i][1];
     return settings_page_title(page);
 }

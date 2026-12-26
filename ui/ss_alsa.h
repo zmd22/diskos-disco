@@ -25,6 +25,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include "sendspin_crypto.h"
+#include "soundtap.h"
 
 #define AP_FRAMES 352
 #define AP_RATE   44100
@@ -195,7 +196,18 @@ static int ao_start(airplay_t *a) {
     posix_spawnattr_setsigdefault(&at, &def);
     posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGDEF);
     extern char **environ;
-    int rc = posix_spawnp(&a->pid, prog ? prog : "aplay", &fa, &at, argv, environ);
+    char tap[] = "LD_PRELOAD=" SOUNDTAP_LIB, **env = NULL; /* themes that move to the music hear this too (soundtap.h) */
+    if (!getenv("LD_PRELOAD") && access(SOUNDTAP_LIB, R_OK) == 0) {
+        size_t n = 0;
+        while (environ[n]) n++;
+        if ((env = malloc((n + 2) * sizeof *env))) {
+            memcpy(env, environ, n * sizeof *env);
+            env[n] = tap;
+            env[n + 1] = NULL;
+        }
+    }
+    int rc = posix_spawnp(&a->pid, prog ? prog : "aplay", &fa, &at, argv, env ? env : environ);
+    free(env);
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
     close(p[0]);

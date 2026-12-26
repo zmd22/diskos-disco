@@ -25,6 +25,7 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | **Dunkel** | Modern, efficient design: near-black, clean type and one accent from the cover. Now Playing is home and menus slide up from the bottom. The default. [More](themes/dunkel.md) |
 | **Tide** | Every amount is water: the song, the volume, the battery. Two colours, chosen by the cover or by you. New in 5.0. [More](themes/tide.md) |
 | **Blink** | The Disc is a face: the cover in its eyes, the title in its mouth, the tongue is the progress. Its skin follows the cover. New in 5.0. [More](themes/blink.md) |
+| **Peek** | The cover shows through strips that open and close with the music. Three main screens, two colours chosen by the cover or by you. [More](themes/peek.md) |
 | **Disco** | Colour and artwork from the album you're playing, with a navigation circle on the edge. |
 | **Zune** | Big flowing type and an accent colour of your choice. By namastecoconut-imagined. [More](themes/zune.md) |
 | **Graphite** | A monochrome LCD look in the ChicagoFLF font. In Light, pick a White, Grey or Amber backlight. By ericklv. |
@@ -56,6 +57,9 @@ songs that fit best come first, artists are in order of most songs, and Search r
 **Queue** and **Up Next** are different: the Queue holds songs you added yourself; Up Next is what the player would
 play anyway after the current song, such as the rest of the album. Up Next shows your queued songs
 first, marked *Queued*. When they have played, your album, playlist or shuffle goes on where it was. **Play next** puts a song at the front of the Queue.
+
+**Smart Playlists** are highly experimental and off by default: songs and albums that sound like the one you're hearing. Turn them on or off in
+**Settings › Library**, or never use them. [More](SMART_PLAYLISTS.md)
 
 ## Sound and connections
 

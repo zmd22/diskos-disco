@@ -21,6 +21,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "ui.h"
+#include "peek.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -28,7 +29,7 @@
 #include <string.h>
 
 LV_FONT_DECLARE(font_dunkel_semibold_18)
-#define NAME_FACE (own_theme() ? TF(QS_BOLD_18) : &font_dunkel_semibold_18)
+#define NAME_FACE (own_theme() ? TF(QS_BOLD_18) : ui_face_cjk(&font_dunkel_semibold_18, 18))
 LV_FONT_DECLARE(font_dunkel_icons_22)   /* every sheet glyph: FontAwesome, Montserrat for the rest */
 
 #define DK_MAX   3          /* sheets open at once */
@@ -71,13 +72,14 @@ static void slide_cb(void *o, int32_t v) {
 /* a new sheet whose panel starts at y = top; returns the panel */
 static lv_obj_t *sheet_new(int top) {
     if (g_n >= DK_MAX) dunkel_sheet_pop();
+    int own = own_theme() && !th_peek();                        /* Peek's sheets look like Dunkel's */
     /* the dimming matches the scrims below: 200 and 150 of 255 */
-    int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, own_theme() ? own_theme()->sheet_edge(top) : top, own_theme() ? 256 : g_n ? 106 : 56, 140);
+    int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, own_theme() ? own_theme()->sheet_edge(top) : top, own ? 256 : g_n ? 106 : 56, 140);
     lv_obj_t *s = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s);
     lv_obj_set_size(s, 360, 360);
     lv_obj_set_style_bg_color(s, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(s, own_theme() ? 0 : g_n ? 150 : 200, 0);   /* Tide, Blink: what is above the sheet stays clear. the first dims Music; a stacked one, the sheet below */
+    lv_obj_set_style_bg_opa(s, own ? 0 : g_n ? 150 : 200, 0);   /* Tide, Blink: what is above the sheet stays clear. the first dims Music; a stacked one, the sheet below */
     lv_obj_add_flag(s, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s, scrim_cb, LV_EVENT_CLICKED, NULL);
@@ -86,7 +88,7 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_remove_style_all(p);
     lv_obj_set_pos(p, 0, top);
     lv_obj_set_size(p, 360, 360 - top + 40);                    /* past the bottom: only the top corners round */
-    lv_obj_set_style_radius(p, own_theme() ? 0 : 28, 0);
+    lv_obj_set_style_radius(p, own ? 0 : 28, 0);
     lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);                  /* a tap on the sheet itself stays on it */
@@ -486,9 +488,23 @@ static void menu_np_hit(lv_obj_t *b) {
 /* the menu: one scrolling column of 56 px rows: the glyph in a fixed slot, the name, a live line where there is one */
 static lv_obj_t *g_menu_list;
 static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, const char *name, const char *sub) {
+    int peek = th_peek(), tx = peek ? 66 : 56;
+    lv_obj_t *cover = peek ? peek_strip(l, -12, y + 3, 116, 50) : NULL;    /* Peek: the cover beside the row, the glyph on it */
     lv_obj_t *b = menu_hit(l, 48, y, 264, 56);
     lv_obj_set_style_radius(b, 12, 0);
     lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    if (cover) {
+        lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, LV_STATE_PRESSED);
+        lv_obj_t *disc = lv_obj_create(b);
+        lv_obj_remove_style_all(disc);
+        lv_obj_set_size(disc, 40, 40);
+        lv_obj_align(disc, LV_ALIGN_LEFT_MID, 6, 0);
+        lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(disc, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(disc, LV_OPA_COVER, 0);
+        lv_obj_remove_flag(disc, LV_OBJ_FLAG_CLICKABLE);
+        kit_keep(disc);
+    }
     lv_obj_t *g = text(b, glyph, &font_dunkel_icons_22, gc, 0, 0, 0);
     lv_obj_set_width(g, 28);
     lv_obj_set_style_text_align(g, LV_TEXT_ALIGN_CENTER, 0);
@@ -499,10 +515,10 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     }
     lv_obj_t *n = text(b, name, TF(USER_20), TC(TEXT_PRIMARY), 0, 0, 0);
     if (sub && sub[0]) {
-        lv_obj_align(n, LV_ALIGN_TOP_LEFT, 56, 6);
-        lv_obj_t *c = text(b, sub, TF(UI_14), TC(TEXT_SECONDARY), 56, 31, 196);
+        lv_obj_align(n, LV_ALIGN_TOP_LEFT, tx, 6);
+        lv_obj_t *c = text(b, sub, TF(UI_14), TC(TEXT_SECONDARY), tx, 31, 252 - tx);
         lv_obj_set_height(c, lv_font_get_line_height(TF(UI_14)));
-    } else lv_obj_align(n, LV_ALIGN_LEFT_MID, 56, 0);
+    } else lv_obj_align(n, LV_ALIGN_LEFT_MID, tx, 0);
     return b;
 }
 static void menu_list(void) {

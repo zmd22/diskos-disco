@@ -412,7 +412,9 @@ void discfw_mpd_net(int on) {
 }
 
 /* The battery comes from discd directly: discsys passes on changes only, and the current is worth a look more often. */
+#ifndef BATTERY_EVERY_MS
 #define BATTERY_EVERY_MS 15000
+#endif
 #define BATTERY_STALE_MS 60000
 static discfw_battery_t g_bat = { .pct = -1, .limit = 100 };
 static uint32_t mono_ms(void) {
@@ -420,14 +422,20 @@ static uint32_t mono_ms(void) {
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint32_t)((uint64_t)t.tv_sec * 1000u + (uint64_t)t.tv_nsec / 1000000u);
 }
-static void battery_line(const char *line) {               /* "ok cap=..." or "!bat cap=..." */
+/* "ok cap=..." or "!bat cap=...". 1 = the answer to our question has news that discsys may never hear: discd looks at the
+ * charger before it answers, and then finds nothing new to announce when it looks by itself the next time (discfw 1.0.2). */
+static int battery_line(const char *line) {
+    static char vbus_last[12], stage_last[12];
+    char vbus[12], stage[12];
     discfw_battery_t b = { .pct = field_int(line, "cap", -1) };
-    if (b.pct < 0 || b.pct > 100 || !discfw_field(line, "state", b.state, sizeof b.state) || !strcmp(b.state, "unknown")) return;
+    if (b.pct < 0 || b.pct > 100 || !discfw_field(line, "state", b.state, sizeof b.state) || !strcmp(b.state, "unknown")) return 0;
     b.mv = field_int(line, "mv", 0);
     b.ma = field_int(line, "ma", 0);
     b.temp = field_int(line, "temp", 0);
     b.skip = field_int(line, "skip", 0) != 0;
     b.limit = b.skip ? 100 : field_int(line, "limit", 100);
+    discfw_field(line, "vbus", vbus, sizeof vbus);
+    discfw_field(line, "stage", stage, sizeof stage);
     b.powered = strcmp(b.state, "battery") != 0;
     b.ms = mono_ms();
     pthread_mutex_lock(&g_mu);
@@ -436,6 +444,10 @@ static void battery_line(const char *line) {               /* "ok cap=..." or "!
     g_bat = b;
     pthread_mutex_unlock(&g_mu);
     if (changed) ui_loop_wake();
+    if (strcmp(vbus, vbus_last) || strcmp(stage, stage_last)) changed = 1;
+    strcpy(vbus_last, vbus);
+    strcpy(stage_last, stage);
+    return changed && !strncmp(line, "ok ", 3);
 }
 int discfw_charge_once(int on) {
     if (discfw_send("charge %s", on ? "full" : "limit") != 0) return -1;
@@ -479,7 +491,10 @@ static void *battery_thread(void *arg) {
             char *s = buf, *e;
             while ((e = strchr(s, '\n'))) {
                 *e = 0;
-                battery_line(s);
+                if (battery_line(s)) {                     /* says what is so already, and makes discd tell everyone */
+                    const char *again = g_bat.skip ? "charge full\n" : "charge limit\n";
+                    if (send(fd, again, strlen(again), MSG_NOSIGNAL) < 0) ok = 0;
+                }
                 s = e + 1;
             }
             n = strlen(s);

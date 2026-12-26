@@ -35,6 +35,10 @@ const lv_font_t *theme_font(theme_font_role_t role);
 const lv_font_t *theme_font_default(theme_font_role_t role);
 int theme_font_size(void);   /* 0 Small, 1 Medium (default), 2 Large: cfg "font_size", read once */
 #define TF(role) theme_font(THEME_FONT_##role)
+/* text that starts with an icon (U+F000 to U+F8FF)? Full-width letters and half-width kana also start with 0xEF: names, not icons */
+static inline int theme_text_icon(const char *t) {
+    return t && (unsigned char)t[0] == 0xEF && (unsigned char)t[1] < 0xA4;
+}
 /* the AirPlay mark (U+E800, font_airplay_glyph.c): every theme font carries it behind its own face */
 #define DISKOS_SYMBOL_AIRPLAY "\xEE\xA0\x80"
 
@@ -43,16 +47,16 @@ int         theme_variant(void);                    /* 0 dark, 1 light (the acti
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
-#define THEME_PRESET_COUNT 19 /* saved-ID capacity, including retired holes */
+#define THEME_PRESET_COUNT 20 /* saved-ID capacity, including retired holes */
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
-int th_dunkel(void);               /* Dunkel, or Tide or Blink, which are built on it */
+int th_dunkel(void);               /* Dunkel, or Tide, Blink or Peek, which are built on it */
 #define THEME_PRESET_TIDE 17     /* two colours per cover, every amount is water: Dunkel's structure, its own look (tide.c) */
 int th_tide(void);
 uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
 void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THEME_TIDE_PAIRS-1) */
 #define THEME_TIDE_PAIRS 14
 /* Tide's fixed mixes, one line each: name, colour above the water, water. Change a colour here and nowhere else; keep the two
- * at 4.5:1 contrast or better. The order is what tide_colours saves, so add new ones at the end. Black and white are one step
+ * at 4.5:1 contrast or better. The order is what tide_colours and peek_colours save, so add new ones at the end. Black and white are one step
  * off, so that theme_tide_map can tell them from the fixed black and white, which stay as they are. */
 #define TIDE_MIXES(X) \
     X("Peach & Blue",      0xFFC2B0, 0x0B3F9E) \
@@ -69,10 +73,13 @@ void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THE
     X("Black & White",     0x010101, 0xFEFEFE)
 #define TIDE_MIX_ONE(name, air, water) + 1
 #define THEME_TIDE_MIXES (0 TIDE_MIXES(TIDE_MIX_ONE))   /* they are pairs THEME_TIDE_PAIRS and up */
-int theme_tide_mix_changed(void);                /* tide_colours was set: 1 if the two colours are others now */
+int theme_tide_mix_changed(void);                /* tide_colours or peek_colours was set: 1 if the two colours are others now */
 #define THEME_PRESET_BLINK 18    /* a face whose skin follows the cover: Dunkel's structure, its own look (blink.c) */
 int th_blink(void);
 void theme_blink_skin(uint32_t *skin, uint32_t *lid);
+#define THEME_PRESET_PEEK 19     /* the cover through strips that move to the music: Dunkel's structure, Tide's pairs of colours (peek.c) */
+int th_peek(void);
+int th_pairs(void);               /* Tide or Peek: every colour is one of a pair, or between the two */
 #define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */

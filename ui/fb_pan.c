@@ -67,6 +67,18 @@ static void raw_blit(fbpan_t *f, const uint32_t *px, int x1, int y1, int x2, int
 void fbpan_put(const uint32_t *px, int stride, int x1, int y1, int x2, int y2) {
     if (G.f) for (int y = y1; y <= y2; y++) raw_blit(G.f, px + (size_t)y * stride + x1, x1, y, x2, y);
 }
+int fbpan_gliding(void) {
+    return G.state != G_IDLE;
+}
+int fbpan_direct_ok(void) {
+    return G.f && G.state == G_IDLE;
+}
+void fbpan_direct(const uint32_t *px, int x1, int y1, int x2, int y2) {
+    int n = x2 - x1 + 1;
+    if (!fbpan_direct_ok() || n <= 0 || y2 < y1) return;
+    if (G.cur) for (int y = y1; y <= y2; y++) memcpy(G.cur + (size_t)y * G.w + x1, px + (size_t)(y - y1) * n, (size_t)n * 4);
+    raw_blit(G.f, px, x1, y1, x2, y2);
+}
 /* n pixels at brightness k (256 = as they are) */
 static void row_dim(uint32_t *d, const uint32_t *s, int n, int k) {
     if (n <= 0) return;

@@ -258,6 +258,7 @@ void bt_boot_restore(void);   /* at startup: re-enable BT + arm auto-route if it
 void bt_notify_player_restart(void);   /* player restarted: forget stale auto-route so the poll re-routes */
 int  ui_player_settling(void);         /* 1 while the player is still in its post-restart late-init settle window */
 void library_open_favourites(void);
+void library_open_smart(void);
 void library_open_album(const char *name);
 void library_open_album_focus(const char *album, const char *artist, const char *path);   /* album, current song highlighted */
 void library_open_artist(const char *name);
@@ -458,6 +459,8 @@ int  bt_radio_on(void);              /* current mode; 0 = Album Art Cache off */
 int  ui_display_is_off(void);            /* fully-off panel; visual callbacks may skip work */
 int  ui_main_is_idle(void);               /* main.c: 1 when the screen is dimmed/off (no active use) */
 const lv_font_t *ui_font_cjk(int size);   /* international/CJK user-text chain */
+const lv_font_t *ui_font_cjk_behind(const lv_font_t *face, int px);   /* the fallback for a theme's own face of px */
+const lv_font_t *ui_face_cjk(const lv_font_t *face, int px);          /* such a face with it */
 void ui_reveal_title(lv_obj_t *label);
 void ui_music_scroll(lv_obj_t *label);
 void ui_library_list_watch(lv_obj_t *list);

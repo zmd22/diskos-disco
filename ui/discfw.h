@@ -23,7 +23,7 @@ typedef struct {
         char st[12];           /* "off", "idle", "checking", "current", "available", "downloading", "verifying", "ready", "installing", "error" */
         char label[64];        /* the offered version */
         char err[12];          /* why it failed */
-        char need[8];          /* MB missing when it doesn't fit */
+        char need[8];          /* MB that must be free, when they aren't */
         char phase[12];        /* while installing: "start", "test", "write", ... */
         long size;
         int pct, done, blocks;

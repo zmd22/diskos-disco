@@ -398,22 +398,23 @@ static void title_fit(void) {
     char b[320];
     int widest = 0, k;
     h_low = gestures() && !h_isidle;
-    for (k = 0; k < 3; k++) {
+    int wide = ot_has_wide(h_ttl);                  /* kanji come at 28 px, whatever the face: the smallest one's lines suit them */
+    for (k = wide ? 2 : 0; k < 3; k++) {
         face[k] = *S[k].f;
-        face[k].fallback = ui_font_cjk(20);
+        face[k].fallback = ui_font_cjk_behind(S[k].f, S[k].px);
         if (ot_break_lines(h_ttl, &face[k], TITLE_W, h_low ? 3 : S[k].lines, b, sizeof b, &widest)) break;
     }
     int cut = k == 3;                               /* still too long: three lines of the smallest, cut with "..." */
     if (cut) k = 2;
     const lv_font_t *f = &face[k];
-    int lh = lv_font_get_line_height(f), n = 1;
+    int lh = lv_font_get_line_height(f), n = 1, pitch = S[k].pitch + (wide ? 5 : 0);
     lv_obj_set_style_text_font(h_title, f, 0);
-    lv_obj_set_style_text_line_space(h_title, S[k].pitch - lh, 0);
+    lv_obj_set_style_text_line_space(h_title, pitch - lh, 0);
     lv_label_set_long_mode(h_title, cut ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_CLIP);
     lv_label_set_text(h_title, cut ? h_ttl : b);
     if (cut) n = 3;
     else for (const char *p = b; *p; p++) if (*p == '\n') n++;
-    int h = lh + (n - 1) * S[k].pitch, x = 24 + (!cut && widest < TITLE_W - 10 ? 10 : 0);
+    int h = lh + (n - 1) * pitch, x = 24 + (!cut && widest < TITLE_W - 10 ? 10 : 0);
     if (h_low && n == 3 && x < 34) x = 30;          /* its first line is higher, where the glass is narrower */
     lv_obj_set_size(h_title, TITLE_W + 4, h);
     lv_obj_set_pos(h_title, x, (h_low ? 211 : 198) - (h - f->base_line));    /* the last line stands here */

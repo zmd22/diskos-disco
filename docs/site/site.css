@@ -49,7 +49,7 @@ section{position:relative;padding:clamp(72px,10vw,150px) var(--gut)}
 .lead{font-size:clamp(22px,2.1vw,29px);line-height:1.22;font-weight:500;letter-spacing:-.02em;text-wrap:balance}
 .words p{max-width:32em}.words p+p{margin-top:16px;color:#c6c6ca}
 .words p.actions{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;margin-top:30px;color:var(--ink)}
-.stage{justify-self:center;width:min(100%,560px,66svh)}
+.stage{justify-self:center;width:min(100%,clamp(240px,36svh,380px))}
 .ball{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;box-shadow:0 1px 1px #fff3 inset,0 0 7em -1em #fff3,0 4em 5em -2em #000}
 .ball:active{cursor:grabbing}
 .ball img{pointer-events:none}
@@ -65,11 +65,28 @@ section{position:relative;padding:clamp(72px,10vw,150px) var(--gut)}
 #ball-pause{color:var(--soft)}
 #ball-pause .p2,#ball-pause[aria-pressed=true] .p1{display:none}#ball-pause[aria-pressed=true] .p2{display:block}
 
+/* Peek's three main screens: one GIF over three rims */
+.intro{grid-template-rows:auto auto}
+.trio{grid-column:1/-1;margin:0;justify-self:center;width:min(100%,max(860px,(100svh - 520px)*3.2))}
+.screens{position:relative}
+.screens img{position:relative;width:100%}
+.screens .disc{position:absolute;width:32.6%;left:-.8%;top:50%;transform:translateY(-50%)}
+.screens .disc::after{display:none}
+.screens .disc::before{content:"";position:absolute;inset:1.6%;border-radius:50%;background:#000}
+.screens .disc:nth-child(2){left:33.7%}.screens .disc:nth-child(3){left:68.2%}
+.stopped picture{visibility:hidden}
+.stopped .screens::after{content:"";position:absolute;inset:0;background:url(peek/peek-still.webp) 0 0/100% 100%}
+.trio ul{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px;text-align:center;font-weight:600;font-size:19px}
+.trio li:first-child{margin-right:6.9%}.trio li:last-child{margin-left:6.9%}
+.trio figcaption{margin-top:10px;text-align:center;color:#c6c6ca}
+.trio b,.trio a{color:var(--ink)}
+.trio button{margin-left:14px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:none;color:inherit;font:500 14px/1.4 Instrument,system-ui,sans-serif;cursor:pointer}
+.trio button:hover{border-color:var(--soft)}
+
 /* What it is */
 .what{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px 6vw;align-items:start}
 .what h2{font-size:clamp(38px,5.6vw,76px)}
 .what p{font-size:18px}.what p+p,.thanks p+p{margin-top:16px}
-#themes{padding-top:0}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(36px,4.5vw,64px) clamp(18px,3vw,44px)}
 .grid .disc,.feats .disc{transition:transform .45s cubic-bezier(.2,1.6,.4,1)}
 .grid .disc:hover,.feats .disc:hover{transform:translateY(-6px) rotate(-3deg)}
@@ -78,8 +95,11 @@ section{position:relative;padding:clamp(72px,10vw,150px) var(--gut)}
 .grid p,.feats p,.cols dd{color:var(--soft);font-size:16px;line-height:1.45;margin-top:4px}
 
 .feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:56px clamp(24px,5vw,72px)}
+.feats.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:56px clamp(18px,3vw,44px)}
 .feats h3{margin-top:28px;font-size:22px}
 .feats p{max-width:34ch}
+.note{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px 6vw;padding:26px 0;margin-bottom:clamp(40px,5vw,72px);border-block:1px solid var(--line)}
+.note p{color:var(--soft);max-width:70ch}.note b{color:var(--ink);font-weight:600}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,5vw,72px);margin-top:72px;padding-top:40px;border-top:1px solid var(--line)}
 .cols dt{font-weight:600}
 
@@ -138,10 +158,14 @@ details p+p{margin-top:-8px}
 
 @media(max-width:900px){
   .intro{grid-template-columns:minmax(0,1fr);gap:36px;padding-block:12px 40px;justify-items:center;text-align:center}
-  .stage{order:-1;width:min(78vw,46svh,460px)}
+  .copy{display:contents}
+  .stage{order:-1;width:min(46vw,26svh,300px)}
+  .intro .logo{margin-bottom:0}
+  .trio{order:1;width:100%}.words{order:2}
+  .feats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
   .intro .logo{font-size:clamp(68px,21vw,140px)}
   .words p{margin-inline:auto}.words .actions{justify-content:center}
-  .head,.what,.hood,.faq,.thanks,.give,.limits{grid-template-columns:minmax(0,1fr)}
+  .head,.what,.hood,.faq,.thanks,.give,.limits,.note{grid-template-columns:minmax(0,1fr)}
   .give ul{grid-area:auto;margin-block:8px}
   .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .steps li,.steps li:nth-child(-n+2){grid-column:1/-1}
@@ -153,7 +177,12 @@ details p+p{margin-top:-8px}
   .hero header .button{min-height:40px;padding:0 16px;font-size:15px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 20px}
   .grid h3{margin-top:18px}.grid p{font-size:15px}
-  .feats{grid-template-columns:minmax(0,1fr);gap:28px}
+  .trio{max-width:400px}
+  .screens .disc{width:49.6%;left:-1.1%;top:-1.3%;transform:none}
+  .screens .disc:nth-child(2){left:51.5%}.screens .disc:nth-child(3){left:25.2%;top:47.7%}
+  .stopped .screens::after{background-image:url(peek/peek-phone-still.webp)}
+  .trio ul{display:none}
+  .feats,.feats.four{grid-template-columns:minmax(0,1fr);gap:28px}
   .feats li{display:grid;grid-template-columns:122px minmax(0,1fr);gap:20px;align-items:center}
   .feats h3{margin:0;font-size:20px}
   .cols{grid-template-columns:minmax(0,1fr);gap:22px;margin-top:44px;padding-top:32px}
