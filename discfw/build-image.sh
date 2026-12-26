@@ -15,6 +15,7 @@ set -eu
 BASE_SHA256=e5235bae15ed52299705e5a828b3971912dbb3db91b92020ddccaba8d125664d
 BASE_VERSION=1.0.2
 MAX=100663296                                              # the root filesystem partition
+ROOM=30695424                                              # 5.2.0: a Disc needs this and 2 MB free on /usr/data to update over Wi-Fi
 
 die() { echo "build-image: $*" >&2; exit 1; }
 [ $# = 2 ] || { [ $# = 3 ] && [ "$3" = release ]; } || die "usage: build-image.sh DISCFW.squashfs OUTDIR [release]"
@@ -56,6 +57,7 @@ patch -s -p1 -d "$r" < "$here/rootfs.patch"
 python3 "$here/fix-dac-filter.py" "$r/usr/sbin/discd"
 find "$r" -name '*.orig' -exec rm {} +
 cp -R --no-preserve=ownership "$here/overlay/." "$r/"
+python3 "$here/slim-image.py" "$r"                          # the updater needs room for the whole image on the Disc
 install -D -m 0755 "$top/ui/mq_ui" "$r/usr/bin/discui"     # discfw starts, watches and updates its interface by this name
 install -D -m 0755 "$top/ui/diskos-artdec" "$r/opt/diskos/bin/diskos-artdec"
 install -D -m 0755 "$tap" "$r/usr/lib/libdisco-soundtap.so"
@@ -86,6 +88,7 @@ done
 mksquashfs "$r" "$tmp/$name" -comp lzo -b 131072 -noappend -no-progress > /dev/null
 size=$(stat -c %s "$tmp/$name")
 [ "$size" -le $MAX ] || die "the image is $size bytes, more than fits ($MAX)"
+[ "$size" -le $ROOM ] || die "the image is $size bytes, larger than 5.2.0 ($ROOM): Discs that could update so far may not have room for it"
 echo "name=$name sha256=$(sha256sum "$tmp/$name" | cut -d' ' -f1) size=$size built=$built commit=$commit${number:+ version=$number}" > "$tmp/$name.txt"
 mv "$tmp/$name" "$tmp/$name.txt" "$out/"
 echo "$out/$name ($size bytes)"
