@@ -1,6 +1,6 @@
 # How-to
 
-Where to find things. Every path starts in **Settings** and is for 5.2.0 or later. Options that don't apply to your theme are
+Where to find things. Every path starts in **Settings** and is for 5.3.0 or later. Options that don't apply to your theme are
 hidden.
 
 | To… | Go to |
