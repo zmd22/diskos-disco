@@ -196,15 +196,18 @@ static int ao_start(airplay_t *a) {
     posix_spawnattr_setsigdefault(&at, &def);
     posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGDEF);
     extern char **environ;
-    char *env[64], tap[] = "LD_PRELOAD=" SOUNDTAP_LIB;     /* themes that move to the music hear this too (soundtap.h) */
-    int ne = 0;
-    while (environ[ne] && ne < 62) {
-        env[ne] = environ[ne];
-        ne++;
+    char tap[] = "LD_PRELOAD=" SOUNDTAP_LIB, **env = NULL; /* themes that move to the music hear this too (soundtap.h) */
+    if (!getenv("LD_PRELOAD") && access(SOUNDTAP_LIB, R_OK) == 0) {
+        size_t n = 0;
+        while (environ[n]) n++;
+        if ((env = malloc((n + 2) * sizeof *env))) {
+            memcpy(env, environ, n * sizeof *env);
+            env[n] = tap;
+            env[n + 1] = NULL;
+        }
     }
-    if (!getenv("LD_PRELOAD") && access(SOUNDTAP_LIB, R_OK) == 0) env[ne++] = tap;
-    env[ne] = NULL;
-    int rc = posix_spawnp(&a->pid, prog ? prog : "aplay", &fa, &at, argv, env);
+    int rc = posix_spawnp(&a->pid, prog ? prog : "aplay", &fa, &at, argv, env ? env : environ);
+    free(env);
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
     close(p[0]);
