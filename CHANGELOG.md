@@ -2,6 +2,13 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Next
+
+- **Smart Playlists:** songs that sound like the one you're hearing, a journey from song to song, and albums that sound alike. The Disc listens to
+  your music itself, without the internet. Off by default: **Settings › Library › Smart Playlists** turns them on, and only then are they
+  in the Library. The scan runs in the background, by default only while charging, shows its progress and the time left, and stops and
+  goes on at any point. [More](docs/SMART_PLAYLISTS.md)
+
 ## 5.2.0
 
 **One new Braun, your own colours and gestures in Tide, finer control over charging, a livelier Disco theme, tagging by mood with one push, tighter menus.**

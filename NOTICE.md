@@ -13,6 +13,13 @@ Copyright © 1991-2026 Unicode, Inc. Distributed under the
 [Unicode License V3](licenses/UNICODE-LICENSE-V3.txt).
 The official notice is available at <https://www.unicode.org/license.txt>.
 
+## The analysis for Smart Playlists
+
+`diskos-sonic` (`sonic/`, a separate program on the Disc) contains the song analysis of
+[bliss-audio](https://github.com/Polochon-street/bliss-rs) 0.14.0 by Polochon-street and contributors, **GPL-3.0-only**, changed as
+[its README](sonic/bliss-audio/README.md) says, and is GPL-3.0-only as a whole. Its other Rust libraries, among them symphonia (MPL-2.0), are listed with their
+licences in [`licenses/RUST-diskos-sonic.txt`](licenses/RUST-diskos-sonic.txt).
+
 ## Bundled native programs (called as subprocesses - mere aggregation)
 
 | Component | Purpose | License | Source |

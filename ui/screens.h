@@ -258,6 +258,7 @@ void bt_boot_restore(void);   /* at startup: re-enable BT + arm auto-route if it
 void bt_notify_player_restart(void);   /* player restarted: forget stale auto-route so the poll re-routes */
 int  ui_player_settling(void);         /* 1 while the player is still in its post-restart late-init settle window */
 void library_open_favourites(void);
+void library_open_smart(void);
 void library_open_album(const char *name);
 void library_open_album_focus(const char *album, const char *artist, const char *path);   /* album, current song highlighted */
 void library_open_artist(const char *name);

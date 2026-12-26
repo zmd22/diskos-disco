@@ -43,6 +43,7 @@
 #include "sdio.h"
 #include "art.h"
 #include "scanner.h"
+#include "sonic.h"
 #include "power.h"
 #include "system.h"
 #include "ota.h"
@@ -524,6 +525,24 @@ static void apply_timezone(int v) {
     }
     theme_reload_or_revert("tz_idx");                  /* the UI re-reads the zone rules at start */
 }
+/* Smart Playlists (sonic.h): the switch, and the scan's own row */
+static void smart_rows_async(void *u);
+static void apply_smart_on(int v) {
+    library_refresh();                                 /* its entry comes and goes */
+    if (v) ui_toast(simple_cfg_get_int("smart_charging", 1) && usage_plugged_in() != 1 ? "Songs are scanned while charging" : "Scanning your songs");
+    lv_async_call(smart_rows_async, NULL);             /* the rows below it */
+}
+static void apply_sound_scan(int v) {
+    (void)v;
+    sonic_status_t s;
+    sonic_status(&s);
+    if (s.state != SONIC_DONE) sonic_pause(!sonic_paused());
+    char state[64], detail[96];
+    sonic_status_text(state, sizeof state, detail, sizeof detail);
+    if (sonic_paused() || s.state == SONIC_PAUSED) snprintf(state, sizeof state, "%s", sonic_paused() ? "Scan paused" : "Scan goes on");
+    if (detail[0]) snprintf(state + strlen(state), sizeof state - strlen(state), "\n%.40s", detail);
+    ui_toast(state);
+}
 static void apply_rescan(int v) {
     (void)v;
     if (scanner_active()) {
@@ -960,6 +979,7 @@ static void boot_confirm_go(void) {
      * the prewarm decoder is non-cancellable, so both are stopped explicitly. Then wait for the rest to drain. */
     ui_sd_quiesce_begin();          /* closes sd_io leases AND sd_write_begin writers; storage_tick won't reopen them */
     scanner_abort();
+    sonic_stop();
     art_kill_all();
     /* Save the (NTP-corrected) clock to the RTC alongside - the periodic save runs only every 5 min and the stock
      * player saves the RTC only on ITS power-off path. Best effort, its own process group, never waited on. */
@@ -1168,6 +1188,12 @@ static const char *const OPT_REPLAYGAIN[] = { "Off", "Track", "Album" };
 static const char *const OPT_GAIN[]   = { "Low", "High" };
 static const char *const OPT_DFILTER[] = { "Fast LL", "Slow LL", "Slow PC", "Fast PC", "NOS", "Wideband" };
 static const char *const OPT_MEMORY[] = { "Off", "Position", "Song" };
+static const char *const OPT_SMART_SPEED[] = { "Background", "Full speed" };
+static const char *const OPT_SMART_SPEED_D[] = { "Uses a quarter of one of the two processor cores.", "Uses whatever nothing else needs. Faster, warmer, more battery." };
+static const char *const OPT_SMART_LEN[] = { "30 seconds", "1 minute", "Whole song" };
+static const char *const OPT_SMART_LEN_D[] = { "From the middle of each song. About 8 of 10 picks are the same as with the whole song.",
+    "About 9 of 10 picks are the same as with the whole song. Takes twice as long.", "The most exact, and by far the slowest." };
+static const char *const OPT_SMART_COUNT[] = { "20 songs", "30 songs", "50 songs", "100 songs" };
 static const char *const OPT_CSPEED[] = { "Normal", "Gentle" };
 static const char *const OPT_CSPEED_D[] = { "Up to 1.3 A.", "Up to 0.6 A: takes longer, stays cooler." };
 static const char *const OPT_CHEAT[] = { "Off", "40\xC2\xB0""C", "45\xC2\xB0""C", "50\xC2\xB0""C" };
@@ -1201,6 +1227,7 @@ static void apply_battery(int v) {
 
 static void apply_shared_navigation(int v);
 static void apply_grp_charging(int v);
+static void apply_grp_smart(int v);
 static const setting_t TABLE[] = {
     {"Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shared_navigation, 0, "Shared navigation preferences", NULL},
     {"Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
@@ -1450,6 +1477,18 @@ static const setting_t TABLE[] = {
       "Set the clock by hand. With Automatic Time on, Wi-Fi may correct it later.", NULL },
     { "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
       ON_DISCFW ? "Choose the zone the Disc is in. Automatic leaves it as it is." : "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
+    { "Smart Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_smart, 0,
+      "Playlists of songs that sound alike, without the internet.", NULL },
+    { "Smart Playlists", ST_TOGGLE, "smart_on", 0, 1, 1, NULL, 0, NULL, apply_smart_on, 0,
+      "Playlists of songs that sound alike, in the Library. Off stops the scan and hides them; what was scanned is kept.", NULL },
+    { "Sound Scan", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "", apply_sound_scan, 0,
+      "Listens to every song once. Stops and goes on at any time.", NULL },
+    { "Only When Charging", ST_TOGGLE, "smart_charging", 0, 1, 1, NULL, 0, NULL, NULL, 1,
+      "Scan only while the player is plugged in.", NULL },
+    { "Scan Speed", ST_CYCLER, "smart_speed", 0, 0, 0, OPT_SMART_SPEED, 2, NULL, NULL, 0, NULL, OPT_SMART_SPEED_D },
+    { "Listen To", ST_CYCLER, "smart_len", 0, 0, 0, OPT_SMART_LEN, 3, NULL, NULL, 0, NULL, OPT_SMART_LEN_D },
+    { "Playlist Length", ST_CYCLER, "smart_count", 0, 0, 0, OPT_SMART_COUNT, 4, NULL, NULL, 1,
+      "Songs in a smart playlist.", NULL },
     { "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
     { "Import Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_PLUS, apply_import_m3u, 0,
@@ -1695,13 +1734,38 @@ static lv_obj_t *g_list_rows[N_SETTINGS];   /* value labels, to refresh in place
 typedef struct {
     lv_obj_t *lbl, *vl;
     lv_timer_t *tm;
+    int sound;                                         /* the Sound Scan row (Smart Playlists) */
 } rescan_row_t;
 static void setting_text_if_changed(lv_obj_t *label, const char *text) {
     if (strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
 }
+static int is_live_row(const setting_t *s) {
+    return s->apply == apply_rescan || (s->apply == apply_sound_scan && sonic_enabled());
+}
+/* Sound Scan: "Scanned 30%", with what a tap does beside it; where it stands exactly is on the Library's page and in the toast */
+static void sound_row_tick(rescan_row_t *rr) {
+    sonic_status_t s;
+    char b[40], state[64], detail[96];
+    sonic_status(&s);
+    int all = s.total > 0 && s.done >= s.total, pct = s.total > 0 ? (int)((long long)s.done * 100 / s.total) : 0;
+    if (all) snprintf(b, sizeof b, "%s", tr("All songs scanned"));
+    else if (s.total > 0) snprintf(b, sizeof b, "Scanned %d%%", pct);
+    else snprintf(b, sizeof b, "%s", tr("Sound Scan"));
+    if (th_zune()) {
+        sonic_status_text(state, sizeof state, detail, sizeof detail);
+        for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+        for (char *c = state; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+        setting_text_if_changed(rr->vl, all ? detail : state);
+    } else setting_text_if_changed(rr->vl, all ? LV_SYMBOL_OK : sonic_paused() ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
+    setting_text_if_changed(rr->lbl, b);
+}
 static void rescan_row_tick(lv_timer_t *t) {
     rescan_row_t *rr = lv_timer_get_user_data(t);
     char b[40];
+    if (rr->sound) {
+        sound_row_tick(rr);
+        return;
+    }
     if (scanner_active()) {
         int done = 0;
         scanner_progress(&done, NULL);
@@ -1798,6 +1862,15 @@ static void apply_grp_charging(int v) {
     g_active_group = "Charging";
     setlist_refresh();
 }
+static void smart_rows_async(void *u) {
+    (void)u;
+    if (screen_current() == SCR_SETLIST && g_active_group && !strcmp(g_active_group, "Smart Playlists")) setlist_refresh();
+}
+static void apply_grp_smart(int v) {
+    (void)v;
+    g_active_group = "Smart Playlists";
+    setlist_refresh();
+}
 static void apply_ma_group(int v) {
     (void)v;
     ma_settings_load();
@@ -1851,6 +1924,7 @@ static const struct {
     { "Sleep timer", "Playback" },
     { "Sendspin", "Connectivity" },
     { "Online services", "Connectivity" },
+    { "Smart Playlists", "Library" },
     { "Charging", "Battery & power" },
     { "Date & Time", "System" },
     { "Volume Keys", "System" },
@@ -2265,7 +2339,7 @@ static void zsetlist(lv_obj_t *root) {
         v[0] = 0;
         if (!onoff && s->type != ST_TOGGLE) {
             const char *vt = (s->type == ST_ACTION && !s->ro_val) ? "" : val_text(s, b, sizeof b);
-            if (s->apply == apply_rescan) vt = "looks for new and changed music";   /* kept current by rescan_row_tick */
+            if (is_live_row(s)) vt = "looks for new and changed music";             /* kept current by rescan_row_tick */
             if (vt && (unsigned char)vt[0] != 0xEF) zlower(v, sizeof v, vt);        /* an icon says nothing under the name */
         }
         lv_obj_t *vl = lv_label_create(row);
@@ -2291,9 +2365,10 @@ static void zsetlist(lv_obj_t *root) {
             lv_obj_set_pos(l, 0, 4);
             lv_obj_set_pos(vl, 2, 33);
         }
-        if (s->apply == apply_rescan) {
+        if (is_live_row(s)) {
             rescan_row_t *rr = malloc(sizeof *rr);
             if (rr) {
+                rr->sound = s->apply == apply_sound_scan;
                 rr->lbl = l;
                 rr->vl = vl;
                 lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
@@ -3044,9 +3119,10 @@ static void classic_setlist(void) {
             lv_obj_set_style_text_color(vl, TC(TEXT_MUTED), 0);
         }
         g_list_rows[i] = vl;
-        if (s->apply == apply_rescan) {
+        if (is_live_row(s)) {
             rescan_row_t *rr = malloc(sizeof *rr);
             if (rr) {
+                rr->sound = s->apply == apply_sound_scan;
                 rr->lbl = lbl;
                 rr->vl = vl;
                 rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
@@ -3213,9 +3289,10 @@ void setlist_refresh(void) {
             kit_keep(vl);
         }
         g_list_rows[i] = vl;
-        if (s->apply == apply_rescan) {                  /* live scan progress on this row while a scan runs */
+        if (is_live_row(s)) {                  /* live scan progress on this row while a scan runs */
             rescan_row_t *rr = malloc(sizeof *rr);
             if (rr) {
+                rr->sound = s->apply == apply_sound_scan;
                 rr->lbl = lbl;
                 rr->vl = vl;
                 rr->tm = lv_timer_create(rescan_row_tick, 400, rr);

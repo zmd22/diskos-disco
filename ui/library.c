@@ -35,8 +35,10 @@
 #include "i18n.h"
 #include "disco_home.h"
 #include "library.h"
+#include "sonic.h"
 
-enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_ARTIST_ALBUMS, VIEW_COUNT };
+enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_ARTIST_ALBUMS, VIEW_SMART, VIEW_SMART_ALBUMS, VIEW_COUNT };
+#define DRILL_SMART 4      /* g_drill_kind: a smart playlist (1 album, 2 artist, 3 genre) */
 #define CAT_MOODS 1002     /* menu sentinel: opens SongSphere */
 #define CAT_FOLDERS 1000   /* menu sentinel: opens the folder browser (a screen, not a library view) */
 #define CAT_BOOKS   1001   /* menu sentinel: opens the Books (audiobook) screen */
@@ -805,6 +807,194 @@ static void song_cb(lv_event_t *e) {
     if (!g_song_cb || !g_song_cb(id)) return;   /* refused / not sent: already toasted, stay on the list */
     screen_show(SCR_NOWPLAYING);
 }
+/* ---- Smart Playlists (sonic.h): made from the song in the player ---- */
+static void reload_async(void *p);
+static int g_smart_ids[128], g_smart_n, g_smart_kind, g_from_smart;
+/* Play the shown smart playlist from this song: its songs as an exact queue */
+static int smart_play(int song_id) {
+    mdb_plan_t plan = { .list_type = 5, .count = g_count };
+    plan.ids = g_count > 0 ? malloc((size_t)g_count * sizeof *plan.ids) : NULL;
+    for (int i = 0; plan.ids && i < g_count; i++) plan.ids[i] = g_buf[i]->id;
+    int ok = ui_play_plan(&plan, song_id);          /* (says so itself when it can't) */
+    mdb_plan_free(&plan);
+    if (ok) screen_show(SCR_NOWPLAYING);
+    return ok;
+}
+static void smart_song_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
+    focus_clear();
+    smart_play((int)(uintptr_t)lv_event_get_user_data(e));
+}
+static lv_event_cb_t song_view_cb(void) {
+    return g_view == VIEW_GROUP && g_drill_kind == DRILL_SMART ? smart_song_cb : song_cb;
+}
+static int smart_songs(void) {                      /* the picked songs as rows; one deleted since is left out */
+    int n = 0;
+    for (int i = 0; i < g_smart_n && n < g_alloc_n; i++) {
+        const mdb_row_t *so = mdb_song_by_id(g_smart_ids[i]);
+        if (so) g_buf[n++] = so;
+    }
+    return n;
+}
+static int smart_albums(void) {
+    int n = 0;
+    free(g_zrep);
+    g_zrep = calloc(128, sizeof *g_zrep);           /* their covers */
+    for (int i = 0; i < g_smart_n && n < g_grp_cap; i++) {
+        const mdb_row_t *so = mdb_song_by_id(g_smart_ids[i]);
+        if (!so || !so->album[0]) continue;
+        snprintf(g_gnames[n], MDB_STR, "%s", so->album);
+        snprintf(g_gartists[n], MDB_STR, "%s", so->artist_group);
+        g_gcounts[n] = 0;
+        if (g_zrep) g_zrep[n] = so->id;
+        n++;
+    }
+    int total = mdb_song_count();
+    for (int k = 0; k < total; k++) {
+        const mdb_row_t *so = mdb_song(k);
+        for (int i = 0; so && i < n; i++) if (!strcmp(so->album, g_gnames[i])) {
+            g_gcounts[i] += !mdb_album_hides(k);
+            break;
+        }
+    }
+    return n;
+}
+typedef struct {
+    lv_obj_t *row[4];
+    lv_timer_t *tm;
+    int busy;                                       /* the row that was tapped, its list is being made; -1 = none */
+    char said[4][160];
+} smart_page_t;
+static smart_page_t *g_smart_page;
+static int smart_seed(char *title, int tn, char *album, int an) {      /* the song in the player, playing or paused */
+    track_state_t st;
+    ipc_get_state(&st);
+    int id = st.have_track ? mdb_song_id_by_path(st.path) : 0;
+    const mdb_row_t *so = id > 0 ? mdb_song_by_id(id) : NULL;
+    snprintf(title, (size_t)tn, "%s", so ? so->title[0] ? so->title : "Untitled" : "");
+    snprintf(album, (size_t)an, "%s", so ? so->album : "");
+    return so ? id : 0;
+}
+static void smart_row(int i) {                      /* writes a row's text, when it is not what the row says already */
+    smart_page_t *p = g_smart_page;
+    static const char *const NAME[] = { "Like This Song", "Song Journey", "Albums Like This" };
+    char top[64], sub[160], right[12] = "", key[160], title[MDB_STR], album[MDB_STR];
+    if (i < 3) {
+        int id = smart_seed(title, sizeof title, album, sizeof album);
+        snprintf(top, sizeof top, "%s", tr(NAME[i]));
+        snprintf(sub, sizeof sub, "%s", p->busy == i ? tr("Finding...") : !id ? tr("Play a song first") : i == 2 && album[0] ? album : title);
+        if (th_classic() && p->busy == i) snprintf(right, sizeof right, "...");
+    } else {
+        sonic_status_t s;
+        sonic_status_text(top, sizeof top, sub, sizeof sub);
+        sonic_status(&s);
+        if (th_classic() && s.total > 0 && s.done < s.total) snprintf(right, sizeof right, "%d%%", (int)((long long)s.done * 100 / s.total));
+    }
+    snprintf(key, sizeof key, "%.60s|%.80s|%s", top, sub, right);
+    if (!strcmp(key, p->said[i])) return;
+    int first = !p->said[i][0];
+    strcpy(p->said[i], key);
+    if (!first && !th_classic()) {                  /* the same labels: a long line keeps its place while it scrolls */
+        lv_obj_t *a = NULL, *b = NULL;
+        for (uint32_t k = 0; k < lv_obj_get_child_count(p->row[i]) && !b; k++) {    /* a theme may have put its own things in the row */
+            lv_obj_t *c = lv_obj_get_child(p->row[i], k);
+            if (!lv_obj_check_type(c, &lv_label_class)) continue;
+            if (a) b = c;
+            else a = c;
+        }
+        char low[160];
+        if (a && b && sub[0]) {
+            if (th_zune()) snprintf(low, sizeof low, "%s", zlow(top));
+            if (strcmp(lv_label_get_text(a), th_zune() ? low : top)) lv_label_set_text(a, th_zune() ? low : top);
+            if (strcmp(lv_label_get_text(b), sub)) lv_label_set_text(b, sub);
+            return;
+        }
+    }
+    lv_obj_clean(p->row[i]);
+    row_two(p->row[i], th_zune() ? zlow(top) : top, sub, right);
+    theme_list_row(p->row[i]);
+}
+static void smart_done(void) {                      /* the list is there, or it can't be made */
+    smart_page_t *p = g_smart_page;
+    int s = sonic_pick_state();
+    if (s == PICK_BUSY || s == PICK_IDLE) return;
+    p->busy = -1;
+    g_smart_n = sonic_pick_take(g_smart_ids, 128);
+    if (s != PICK_READY) {
+        ui_toast(s == PICK_NO_SONG ? "This song isn't in the library" : s == PICK_UNREADABLE ? "Can't read this song's sound" :
+                 s == PICK_FEW ? "Not enough songs scanned yet" : "Couldn't do that - try again");
+        return;
+    }
+    g_from_smart = 0;
+    g_scope_lvl = g_scope_from_albums = 0;
+    g_deeplink = 0;
+    if (g_smart_kind == SONIC_ALBUMS) g_view = VIEW_SMART_ALBUMS;
+    else {
+        const mdb_row_t *so = mdb_song_by_id(g_smart_ids[0]);
+        g_view = VIEW_GROUP;
+        g_drill_kind = DRILL_SMART;
+        snprintf(g_drill, MDB_STR, g_smart_kind == SONIC_LIKE ? th_zune() ? "like %s" : "Like %s" : th_zune() ? "from %s" : "From %s", so && so->title[0] ? so->title : "this song");
+    }
+    lv_async_call(reload_async, NULL);
+}
+static void smart_tick(lv_timer_t *t) {
+    (void)t;
+    if (!g_smart_page || screen_current() != SCR_LIBRARY) return;
+    if (g_smart_page->busy >= 0) smart_done();
+    lv_timer_set_period(g_smart_page->tm, g_smart_page->busy >= 0 ? 150 : 1000);
+    for (int i = 0; i < 4; i++) smart_row(i);
+}
+static void smart_gone_cb(lv_event_t *e) {
+    (void)e;
+    if (g_smart_page) lv_timer_delete(g_smart_page->tm);
+    free(g_smart_page);
+    g_smart_page = NULL;
+}
+static void smart_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED || !g_smart_page) return;
+    int i = (int)(uintptr_t)lv_event_get_user_data(e);
+    if (i == 3) {                                   /* the scan: a tap pauses it, or lets it go on */
+        sonic_status_t s;
+        sonic_status(&s);
+        if (s.state == SONIC_DONE) return;
+        sonic_pause(!sonic_paused());
+        ui_toast(sonic_paused() ? "Scan paused - tap to go on" : s.state == SONIC_PAUSED ? "Scan goes on" : "Scan paused");
+        return;
+    }
+    if (g_smart_page->busy >= 0) return;
+    char title[MDB_STR], album[MDB_STR];
+    int id = smart_seed(title, sizeof title, album, sizeof album);
+    if (!id) {
+        ui_toast("Play a song first");
+        return;
+    }
+    static const int COUNT[] = { 20, 30, 50, 100 };
+    int c = cfg_get_int("smart_count", 1);
+    (void)sonic_pick_take(g_smart_ids, 0);          /* a result nobody waited for */
+    if (!sonic_pick_start(i, id, i == SONIC_ALBUMS ? 20 : COUNT[c < 0 || c > 3 ? 1 : c])) {
+        ui_toast("Still finding songs");
+        return;
+    }
+    g_smart_kind = i;
+    g_smart_page->busy = i;
+    smart_row(i);
+    lv_timer_set_period(g_smart_page->tm, 150);
+}
+static void smart_menu(void) {
+    if (g_smart_page || !(g_smart_page = calloc(1, sizeof *g_smart_page))) return;
+    g_smart_page->busy = -1;
+    g_smart_page->tm = lv_timer_create(smart_tick, 1000, NULL);
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *r = g_smart_page->row[i] = base_row();
+        ui_on(r, smart_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "library.smart", UI_CORE);
+        smart_row(i);
+    }
+    lv_obj_add_event_cb(g_smart_page->row[0], smart_gone_cb, LV_EVENT_DELETE, NULL);
+    if (th_braun() || th_zune() || curvelist_wheel()) {
+        lv_obj_update_layout(g_list);
+        curve_rows();
+    }
+}
 static void reload_async(void *p) {
     (void)p;
     library_reload();
@@ -932,12 +1122,14 @@ static void group_cb(lv_event_t *e) {
             g_drill_kind = 1;
             snprintf(g_drill, MDB_STR, "%s", g_gnames[gi]);
         }
+        g_from_smart = 0;
         g_view = VIEW_GROUP;
         g_from_artist = 1;    /* keep g_deeplink: back returns to the album list first */
         library_reload();
         return;
     }
-    g_drill_kind = (g_view == VIEW_ALBUMS) ? 1 : (g_view == VIEW_GENRES) ? 3 : 2;
+    g_from_smart = g_view == VIEW_SMART_ALBUMS;
+    g_drill_kind = (g_view == VIEW_ALBUMS || g_from_smart) ? 1 : (g_view == VIEW_GENRES) ? 3 : 2;
     snprintf(g_drill, MDB_STR, "%s", g_gnames[gi]);
     g_scope_from_albums = 0;
     g_scope_lvl = (g_drill_kind != 1 && mdb_scope_albums(g_drill_kind == 3 ? MDB_SCOPE_GENRE : MDB_SCOPE_ARTIST, g_drill, NULL, NULL, NULL, 0) > 0) ? 1 : 0;
@@ -953,7 +1145,7 @@ static void group_cb(lv_event_t *e) {
 static int scope_play_album(const char *album, int song_id);
 static void group_play(int gi, int shuffle) {
     int all  = (g_view == VIEW_ARTIST_ALBUMS && gi == 0);   /* "All Songs" row = the whole artist */
-    int kind = (g_view == VIEW_ALBUMS || (g_view == VIEW_ARTIST_ALBUMS && !all)) ? 1 : (g_view == VIEW_GENRES) ? 3 : 2;
+    int kind = (g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS || (g_view == VIEW_ARTIST_ALBUMS && !all)) ? 1 : (g_view == VIEW_GENRES) ? 3 : 2;
     int lt   = (kind == 1) ? 3 : (kind == 3) ? 10 : 2;   /* 3=album, 10=genre, 2=artist */
     ui_set_workmode(shuffle ? 1 : 0);          /* sequential, or shuffle from the menu */
     if (lt == 2) {                               /* an artist: through the artist plan (exactly what the view shows), or nothing */
@@ -985,7 +1177,7 @@ static void group_menu_play(int shuffle) {
 }
 static void group_menu_open(int gi, int scope) {
     int all  = (!scope && g_view == VIEW_ARTIST_ALBUMS && gi == 0);
-    int album = scope || g_view == VIEW_ALBUMS || (g_view == VIEW_ARTIST_ALBUMS && !all);
+    int album = scope || g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS || (g_view == VIEW_ARTIST_ALBUMS && !all);
     const char *col = album ? "ALBUM" : (g_view == VIEW_GENRES) ? "GENRE" : "ARTIST";
     const char *val = all ? g_artist : g_gnames[gi];
     g_menu_gi = gi;
@@ -1075,12 +1267,12 @@ int library_back(void) {                    /* the back SWIPE (and any caller th
             library_reload();
             return 0;
         }
-        if (g_drill_kind != 1 && g_drill_kind != 3) {
+        if (g_drill_kind != 1 && g_drill_kind != 3 && g_drill_kind != DRILL_SMART) {
             g_drill_kind = 0;
             back_to_artists();
             return 1;
         }
-        g_view = (g_drill_kind == 1) ? VIEW_ALBUMS : VIEW_GENRES;
+        g_view = g_drill_kind == DRILL_SMART ? VIEW_SMART : g_drill_kind == 1 && g_from_smart ? VIEW_SMART_ALBUMS : (g_drill_kind == 1) ? VIEW_ALBUMS : VIEW_GENRES;
         g_drill_kind = 0;
         library_reload();
         return 1;
@@ -1116,6 +1308,11 @@ int library_back(void) {                    /* the back SWIPE (and any caller th
         library_reload();
         return 0;
     }
+    if (g_view == VIEW_SMART_ALBUMS) {
+        g_view = VIEW_SMART;
+        library_reload();
+        return 1;
+    }
     if (g_view != VIEW_MENU) {
         g_view = VIEW_MENU;
         library_reload();
@@ -1140,12 +1337,12 @@ static int library_up(void) {
             return 1;
         }
         g_deeplink = 0;
-        if (g_drill_kind != 1 && g_drill_kind != 3) {
+        if (g_drill_kind != 1 && g_drill_kind != 3 && g_drill_kind != DRILL_SMART) {
             g_drill_kind = 0;
             back_to_artists();
             return 1;
         }
-        g_view = (g_drill_kind == 1) ? VIEW_ALBUMS : VIEW_GENRES;
+        g_view = g_drill_kind == DRILL_SMART ? VIEW_SMART : g_drill_kind == 1 && g_from_smart ? VIEW_SMART_ALBUMS : (g_drill_kind == 1) ? VIEW_ALBUMS : VIEW_GENRES;
         g_drill_kind = 0;
         library_reload();
         return 1;
@@ -1398,7 +1595,7 @@ static int lib_pick_groups(const uint8_t *sel, int cap, char ***out) {      /* a
 /* SongSphere: an album's or artist's own mood as a dot before its name (covers: on their corner; Zune: on the right) */
 static void mood_dot(lv_obj_t *r, int i) {
     float x, y;
-    int kind = g_view == VIEW_ARTISTS ? 2 : 1, cover = g_view == VIEW_ALBUMS && own_theme() != NULL;
+    int kind = g_view == VIEW_ARTISTS ? 2 : 1, cover = (g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS) && own_theme() != NULL;
     if (!sphere_ui_enabled() || !mood_get(kind, g_gnames[i], &x, &y)) return;
     lv_obj_t *d = lv_obj_create(r);
     lv_obj_remove_style_all(d);
@@ -1488,7 +1685,7 @@ static void add_row(int i) {
             if (g_view == VIEW_GROUP && g_drill_kind != 1 && g_scope_lvl == 2)
                 ui_on(r, scope_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.scope_song", UI_CORE);
             else
-                ui_on(r, song_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.song", UI_CORE);
+                ui_on(r, song_view_cb(), LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.song", UI_CORE);
             /* hold a track = its action menu (queue, playlist, favourite, album, artist, info, tags);
              * SHORT_CLICKED above so the hold doesn't also start playback on release */
             ui_on(r, song_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)g_buf[i]->id, "library.song.long", UI_CORE);
@@ -1500,6 +1697,7 @@ static void add_row(int i) {
             } else
                 row_two(r, g_buf[i]->title[0] ? g_buf[i]->title : "Untitled", g_buf[i]->artist, dur);
             break;
+        case VIEW_SMART_ALBUMS:
         case VIEW_ALBUMS: {
             ui_on(r, group_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)i, "library.group", UI_CORE);
             ui_on(r, group_play_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)i, "library.group_play.long", UI_CORE);
@@ -1569,7 +1767,7 @@ static void add_row(int i) {
             row_two(r, g_favs[i].title[0] ? g_favs[i].title : "Untitled", g_favs[i].artist, dur);
             break;
     }
-    if (g_view == VIEW_ALBUMS || g_view == VIEW_ARTISTS || (g_view == VIEW_ARTIST_ALBUMS && i > 0)) mood_dot(r, i);
+    if (g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS || g_view == VIEW_ARTISTS || (g_view == VIEW_ARTIST_ALBUMS && i > 0)) mood_dot(r, i);
     if (focus_me) focus_mark(r);
 }
 static void fill_stop(void) {
@@ -1891,6 +2089,13 @@ static void play_list_mode(int mode) {
         if (scope_play_album(g_scope_album, mode == 1 ? -2 : -1)) screen_show(SCR_NOWPLAYING);
         return;
     }
+    if (g_view == VIEW_GROUP && g_drill_kind == DRILL_SMART) {
+        if (g_count <= 0) return;
+        simple_cfg_set_int("work_mode", mode);
+        ui_set_workmode(mode);
+        smart_play(g_buf[mode == 1 ? rand() % g_count : 0]->id);
+        return;
+    }
     int lt;
     char nm[160];
     if (!current_list_context(&lt, nm, sizeof nm)) return;
@@ -2186,7 +2391,7 @@ static void add_play_header(int centered) {
     g_has_header = 1;
 }
 
-static const char *VIEW_TITLE[] = { "Library", "Songs", "Albums", "Artists", "Playlists", "Favourites", "Genres", "", "Most Played", "Recently Played", "History", "" };
+static const char *VIEW_TITLE[] = { "Library", "Songs", "Albums", "Artists", "Playlists", "Favourites", "Genres", "", "Most Played", "Recently Played", "History", "", "Smart Playlists", "Albums Like This" };
 
 /* Rows for VIEW_ARTIST_ALBUMS: row 0 "All Songs" (every track by the artist), then each distinct
  * non-empty album among those tracks (case-insensitive, like mdb_albums), alphabetically. Tracks with
@@ -2663,7 +2868,7 @@ static void zadd_row(lv_obj_t *r, int i) {
             if (g_view == VIEW_GROUP && g_drill_kind != 1 && g_scope_lvl == 2)
                 ui_on(r, scope_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.scope_song", UI_CORE);
             else
-                ui_on(r, song_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.song", UI_CORE);
+                ui_on(r, song_view_cb(), LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)g_buf[i]->id, "library.song", UI_CORE);
             ui_on(r, song_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)g_buf[i]->id, "library.song.long", UI_CORE);
             if (lib_zalbum()) ztrack_row(r, i);
             else zrow_two(r, g_buf[i]->title[0] ? g_buf[i]->title : "Untitled", g_buf[i]->artist, NULL, g_buf[i]->id == g_znow_id);
@@ -2977,8 +3182,8 @@ int library_pivot_swipe(int dir) {
 }
 
 /* the Music dial (Figma 29:53) */
-static const int ZCATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, CAT_MOODS, VIEW_PLAYLISTS, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
-static const char *const ZCATS[] = { "songs", "albums", "artists", "genres", "moods", "playlists", "favourites", "folders", "books", "history" };
+static const int ZCATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, CAT_MOODS, VIEW_PLAYLISTS, VIEW_SMART, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
+static const char *const ZCATS[] = { "songs", "albums", "artists", "genres", "moods", "playlists", "smart playlists", "favourites", "folders", "books", "history" };
 #define ZCAT_N ((int)(sizeof ZCATV / sizeof ZCATV[0]))
 static int g_zmap[ZCAT_N], g_zmap_n;
 static void zmenu_go(void *p) {
@@ -3010,6 +3215,7 @@ static void zmenu_build(void) {
     for (int k = 0; k < ZCAT_N; k++) {
         if (!DISKOS_AUDIOBOOKS && ZCATV[k] == CAT_BOOKS) continue;
         if (ZCATV[k] == CAT_MOODS && !sphere_ui_enabled()) continue;
+        if (ZCATV[k] == VIEW_SMART && !sonic_enabled()) continue;
         g_zmap[g_zmap_n] = k;
         lb[g_zmap_n++] = ZCATS[k];
     }
@@ -3061,7 +3267,7 @@ static void zlib_layout(void) {
     else lv_obj_remove_flag(g_list, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_pos(g_list, 0, full ? 0 : 96);
     lv_obj_set_size(g_list, 360, full ? 360 : 264);
-    int pad = full ? 0 : (g_view == VIEW_ALBUMS || g_view == VIEW_PLAYLISTS) ? 8 : (g_view == VIEW_SONGS || g_view == VIEW_FAVS || g_view == VIEW_ARTIST_ALBUMS ||
+    int pad = full ? 0 : (g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS || g_view == VIEW_PLAYLISTS) ? 8 : (g_view == VIEW_SONGS || g_view == VIEW_FAVS || g_view == VIEW_ARTIST_ALBUMS ||
               (g_view == VIEW_GROUP && !(g_drill_kind != 1 && g_scope_lvl == 1))) ? 8 : 26;
     lv_obj_set_style_pad_top(g_list, pad, 0);
     lv_obj_set_style_pad_bottom(g_list, 70, 0);
@@ -3151,6 +3357,10 @@ static void hold_hint_cb(lv_timer_t *t) {
 }
 static void library_reload_inner(void) {
     if (!g_list) return;
+    if (!sonic_enabled() && (g_view == VIEW_SMART || g_view == VIEW_SMART_ALBUMS || (g_view == VIEW_GROUP && (g_drill_kind == DRILL_SMART || (g_drill_kind == 1 && g_from_smart))))) {
+        g_view = VIEW_MENU;                       /* switched off while its page was open */
+        g_drill_kind = 0;
+    }
     if (!g_sized) {
         mdb_load_wait();
         library_ensure_capacity();
@@ -3177,12 +3387,12 @@ static void library_reload_inner(void) {
     g_album_wheel_hdr = 0;
     lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
 
-    const char *ttl = (g_view == VIEW_GROUP) ? g_drill : (g_view == VIEW_ARTIST_ALBUMS) ? g_artist : VIEW_TITLE[g_view];
+    const char *ttl = (g_view == VIEW_GROUP) ? g_drill : (g_view == VIEW_ARTIST_ALBUMS) ? g_artist : g_view == VIEW_SMART && th_null() ? "Smart Lists" : VIEW_TITLE[g_view];
     if (th_zune()) {
         zpiv_attach();
         zlib_layout();
         zlib_title((g_view == VIEW_GROUP && g_scope_lvl == 2 && g_drill_kind != 1) ? g_scope_album
-                                             : (g_view == VIEW_GROUP || g_view == VIEW_ARTIST_ALBUMS) ? ttl : g_view == VIEW_RECENT ? "history" : zlow(tr(ttl)));
+                                             : (g_view == VIEW_GROUP || g_view == VIEW_ARTIST_ALBUMS) ? ttl : g_view == VIEW_RECENT ? "history" : g_view == VIEW_SMART ? "smart lists" : zlow(tr(ttl)));
     }
     else if (g_title) {
         lv_label_set_text(g_title, ttl);
@@ -3205,10 +3415,11 @@ static void library_reload_inner(void) {
     }
     if (g_view == VIEW_MENU) {
         /* "Most Played" + "Recently Played" are play STATS, not catalog axes -> grouped under History */
-        static const char *CATS[] = { "Songs", "Albums", "Artists", "Genres", "Moods", "Playlists", "Favourites", "Folders", "Books", "History" };
-        static const int   CATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, CAT_MOODS, VIEW_PLAYLISTS, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
+        static const char *CATS[] = { "Songs", "Albums", "Artists", "Genres", "Moods", "Playlists", "Smart Playlists", "Favourites", "Folders", "Books", "History" };
+        static const int   CATV[] = { VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_GENRES, CAT_MOODS, VIEW_PLAYLISTS, VIEW_SMART, VIEW_FAVS, CAT_FOLDERS, CAT_BOOKS, VIEW_HISTORY };
         for (int i = 0; i < (int)(sizeof CATS/sizeof CATS[0]); i++) {
             if (CATV[i] == CAT_MOODS && !sphere_ui_enabled()) continue;
+            if (CATV[i] == VIEW_SMART && !sonic_enabled()) continue;      /* Settings > Library > Smart Playlists */
             if (!DISKOS_AUDIOBOOKS && CATV[i] == CAT_BOOKS) continue;   /* compile-time gate (DISKOS_AUDIOBOOKS, currently 1): hides the Books row when the audiobook feature is built out */
             lv_obj_t *r = base_row();
             ui_on(r, menu_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)CATV[i], "library.menu", UI_CORE);
@@ -3224,6 +3435,10 @@ static void library_reload_inner(void) {
                 lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
             }
         }
+        return;
+    }
+    if (g_view == VIEW_SMART) {
+        smart_menu();
         return;
     }
     if (g_view == VIEW_HISTORY) {          /* sub-menu: the two play-stats views */
@@ -3271,6 +3486,7 @@ static void library_reload_inner(void) {
     if (g_view == VIEW_SONGS || g_view == VIEW_GROUP) {
         int n;
         if (g_view == VIEW_GROUP && g_drill_kind != 1 && g_scope_lvl == 2) n = mdb_scope_album_songs(scope_kind(), g_drill, g_scope_album, g_buf, g_alloc_n);
+        else if (g_view == VIEW_GROUP && g_drill_kind == DRILL_SMART) n = smart_songs();
         else if (g_view == VIEW_GROUP) n = (g_drill_kind == 1) ? mdb_album_songs(g_drill, g_buf, g_alloc_n) : (g_drill_kind == 3) ? mdb_genre_songs(g_drill, g_buf, g_alloc_n) : mdb_artist_songs(g_drill, g_buf, g_alloc_n);
         else {
             n = mdb_song_count();
@@ -3330,6 +3546,14 @@ static void library_reload_inner(void) {
             fill_start(n);
             az_show(1);
         }
+    } else if (g_view == VIEW_SMART_ALBUMS) {
+        int n = smart_albums();
+        if (n <= 0) {
+            empty_label(tr("No albums found"));
+            return;
+        }
+        g_count = n;
+        fill_start(n);
     } else if (g_view == VIEW_ARTIST_ALBUMS) {
         lib_ensure_group_cap(512);
         int n = artist_albums(g_artist);
@@ -3556,7 +3780,7 @@ void library_kit_done(lv_obj_t *root) {
  * track within that list. Returns 0 when in a flat view (Songs/Search/Favs),
  * where the caller falls back to the song's own album. */
 int library_drill_context(int *list_type, char *name, int cap) {
-    if (g_view != VIEW_GROUP) return 0;
+    if (g_view != VIEW_GROUP || g_drill_kind == DRILL_SMART) return 0;
     int lt = (g_drill_kind == 1) ? 3 : (g_drill_kind == 3) ? 10 : 2;
     if (list_type) *list_type = lt;
     if (name && cap > 0) snprintf(name, cap, "%s", g_drill);
@@ -3595,6 +3819,13 @@ void library_open_favourites(void) {
     g_from_artist = 0;
     library_reload();
 }
+void library_open_smart(void) {
+    focus_clear();
+    g_view = VIEW_SMART;
+    g_drill_kind = g_deeplink = g_from_artist = 0;
+    library_reload();
+    screen_show(SCR_LIBRARY);
+}
 void library_open_playlists(void) {              /* Up Next's Browse sheet */
     focus_clear();
     g_view = VIEW_PLAYLISTS;
@@ -3608,6 +3839,7 @@ void library_open_album(const char *name) {
     focus_clear();
     g_view = VIEW_GROUP;
     g_drill_kind = 1;
+    g_from_smart = 0;
     g_deeplink = 1;
     snprintf(g_drill, MDB_STR, "%s", name);
     library_reload();
