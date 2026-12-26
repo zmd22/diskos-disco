@@ -5,8 +5,9 @@
  * and Calm, Dark and Bright, Save. Play a mood: drag the marker to a spot, Play: SongSphere picks up to 40 songs
  * near it and hands them to diskOS to play in Shuffle (and keep as a playlist, if asked), then closes.
  *
- * The marker moves only by dragging it (a tap elsewhere does nothing), and the labels on the sphere fade while it
- * moves. Swipe right, or the round back button, goes back; Exit is on the first page. */
+ * The marker moves by dragging anywhere on the sphere (the finger's delta, like a trackball), and the labels on the
+ * sphere fade while it moves. A tap on Play mood or Save still hits the button. Swipe right, or the round back
+ * button, goes back; Exit is on the first page. */
 #include "platform.h"
 #include "sphere.h"
 #include "ssdb.h"
@@ -217,8 +218,8 @@ static void hold_back_cb(lv_event_t *e) {
         if (abs(p.x - g_press_at.x) > 14 || abs(p.y - g_press_at.y) > 14) return;
     }
     lv_obj_t *target = lv_event_get_target(e);
-    /* A stationary press directly on the draggable marker means "grab this",
-     * not "leave the app".  Everywhere else on the sphere may be held to exit. */
+    /* A stationary press on the marker still means "this point", not "leave
+     * the app".  Elsewhere on the sphere a hold may exit; a drag moves the marker. */
     if (in && target != lv_screen_active()) {
         lv_point_t p;
         lv_area_t a;
@@ -784,9 +785,10 @@ static int self_test(void) {
     float x, y;
     sphere_get(&x, &y);
     T_CHECK(fabsf(x) < 0.01f && fabsf(y) < 0.01f, "unplaced album starts in the middle");
-    t_move(110, 160, 80, 120);
-    sphere_get(&x, &y);                  /* a press away from the marker (and the buttons): nothing moves */
-    T_CHECK(fabsf(x) < 0.01f && fabsf(y) < 0.01f, "a press away from the marker doesn't move it");
+    t_move(110, 160, 80, 120);          /* drag starting away from the marker: moves by the delta */
+    sphere_get(&x, &y);
+    T_CHECK(x < -0.1f && y > 0.15f, "a drag away from the marker moves it");
+    sphere_set(0, 0, 1);
     t_move(180, 180, 270, 90);
     sphere_get(&x, &y);                 /* drag the marker up-right */
     T_CHECK(x > 0.5f && y > 0.5f, "dragging the marker moves it");
@@ -849,7 +851,7 @@ static int self_test(void) {
     }
     t_down = 0;
     t_run(200);
-    T_CHECK(g_screen == S_PLAY && !g_sheet, "a slow drag that misses the marker doesn't leave");
+    T_CHECK(g_screen == S_PLAY && !g_sheet, "a slow drag on the sphere doesn't leave");
     show(S_PLAY);
     t_run(50);
     t_x = 80;
@@ -868,6 +870,20 @@ static int self_test(void) {
         t_run(20);
     }
     T_CHECK(1, "30 screen changes");
+    show(S_PLAY);
+    t_run(200);
+    sphere_set(0.0f, -0.70f, 0);         /* under Play mood: the button owns that hit area */
+    t_run(40);
+    t_move(100, 160, 100, 100);         /* drag elsewhere on the ball: the marker comes back out */
+    sphere_get(&x, &y);
+    T_CHECK(y > -0.45f, "marker under Play mood moves by a drag elsewhere");
+    t_x = 180;
+    t_y = 274;
+    t_down = 1;
+    t_run(60);
+    t_down = 0;
+    t_run(120);
+    T_CHECK(g_sheet, "tap on Play mood still opens the card");
     return 0;
 }
 static double now_ms(void) {
