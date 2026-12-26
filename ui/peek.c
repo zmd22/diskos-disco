@@ -3,7 +3,7 @@
 /* Peek: the cover shows through strips, and the music opens and closes them. The same strips are what is on in Quick
  * settings, the volume, the battery in standby and the left edge of the menu.
  *
- * The strips move 20 times a second, so they don't go through LVGL while nothing lies on them: only the rows a strip's end
+ * The strips move 30 times a second, so they don't go through LVGL while nothing lies on them: only the rows a strip's end
  * passed are worked out, from the cover that is in memory anyway, and put on the panel (fbpan_direct). LVGL's own drawing of
  * the same place uses the same numbers, so it can repaint any part at any time.
  *
@@ -107,20 +107,24 @@ static int corner(int r, int k, int j) {
     int dx = 2 * (r - j) - 1, dy = 2 * (r - k) - 1;
     return ot_clamp256((2 * r + 1) * 128 - ot_isqrt32((uint32_t)(dx * dx + dy * dy) * 1024) * 4);
 }
-/* a rounded box of the cover, straight into the layer: from row `lit` down it is the cover, above that `rest`.
+/* a rounded box of the cover, straight into the layer: from row `lit` down it is the cover, above that `rest`,
+ * or TONED: the cover again, most of the way to the ground.
  * cx, cy: where the cover's upper left corner would be */
+#define TONED 0xFF000000u
 static void panel_draw(lv_obj_t *o, lv_layer_t *layer, const lv_area_t *box, int r, int lit, uint32_t rest, int cx, int cy) {
     lv_area_t a;
     if (!layer->draw_buf || !lv_area_intersect(&a, box, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
     if (lv_color_format_get_size(layer->color_format) != 4) return;
     ot_settle(o, layer);
-    uint32_t line[W];
+    uint32_t line[W], ground = theme_rgb(THEME_CLR_CANVAS);
     if (lv_area_get_width(&a) > W) return;
     for (int y = a.y1; y <= a.y2; y++) {
         uint32_t *d = (uint32_t *)(void *)(layer->draw_buf->data + (size_t)(y - layer->buf_area.y1) * layer->draw_buf->header.stride) + (a.x1 - layer->buf_area.x1);
         int n = a.x2 - a.x1 + 1, k = LV_MIN(y - box->y1, box->y2 - y);
-        if (y >= lit) cover_row(line, a.x1 - cx, y - cy, n);
-        else for (int i = 0; i < n; i++) line[i] = rest;
+        if (y >= lit || rest == TONED) {
+            cover_row(line, a.x1 - cx, y - cy, n);
+            if (y < lit) for (int i = 0; i < n; i++) line[i] = mix(line[i], ground, 84);
+        } else for (int i = 0; i < n; i++) line[i] = rest;
         if (k < r) for (int i = 0; i < n; i++) {
             int x = a.x1 + i, in = corner(r, k, LV_MIN(x - box->x1, box->x2 - x));
             if (in < 256) line[i] = mix(line[i], d[i] & 0xFFFFFFu, in);
@@ -144,7 +148,7 @@ lv_obj_t *peek_strip(lv_obj_t *parent, int x, int y, int w, int h) {
 /* ---- Music --------------------------------------------------------------------------------------------------------- */
 enum { MIDDLE, SPOTLIGHT, CURTAIN };                /* peek_screen: open from the middle / rise from below / hang from the edge */
 #define STRIPS 9
-#define MOVE_MS 50                                  /* 20 pictures a second, and only while something moves */
+#define MOVE_MS 33                                  /* 30 pictures a second, and only while something moves */
 #define ROUND 9                                     /* a strip's corners */
 #define TEXT_OUT 72
 static lv_obj_t *h_root, *h_strips, *h_title, *h_artist, *h_clock, *h_time, *h_track, *h_fill, *h_seek, *h_cover, *h_field, *h_btn[3], *h_lbl[3], *h_idle, *h_sign;
@@ -349,7 +353,7 @@ static void move_tick(lv_timer_t *t) {
     for (int i = 0; i < S.n; i++) {
         int l = live ? lv[S.kind == CURTAIN ? S.n - 1 - i : i] : 256, want = S.least + (S.most[i] - S.least) * l / 256, d = want - S.h[i];
         if (d) busy = 1;
-        strip_move(i, d > 0 ? S.h[i] + (d * 3 + 3) / 4 : S.h[i] - (3 - d) / 4, direct);   /* up at once, down softly */
+        strip_move(i, d > 0 ? S.h[i] + (d * 3 + 3) / 4 : S.h[i] - (5 - d) / 6, direct);   /* up at once, down softly */
     }
     if (!live && !busy) lv_timer_pause(t);          /* open and still; the seconds' timer looks for sound again */
 }
@@ -761,9 +765,11 @@ static void peek_home_create(lv_obj_t *root) {
     peek_home_apply();
 }
 static lv_obj_t *q_root, *v_sheet;
+static void qs_colours(void);
 static void peek_colours(void) {                    /* other colours: what is drawn by hand follows */
     cover_take();
     S.ground = theme_rgb(THEME_CLR_CANVAS);
+    qs_colours();
     lv_obj_invalidate(lv_screen_active());
     lv_obj_invalidate(lv_layer_top());
 }
@@ -774,14 +780,15 @@ static int sheet_edge(int top) {
     return top;
 }
 
-/* ---- Quick settings: five strips, filled with the cover as far as they are on -------------------------------------- */
+/* ---- Quick settings: five strips of the cover; the button at the foot of each shows whether it is on ----------------- */
 #define QS_N 5
 #define QS_W 60
 #define QS_BRIGHT 2                                 /* the middle one */
 static const int16_t Q_H[QS_N] = { 184, 262, 288, 262, 184 };
 typedef struct {
     lv_obj_t *tile, *badge, *glyph, *name;
-    int id, level;                                  /* 0..256 full */
+    int id, level;                                  /* 0..256: an amount; the cover is toned down above it */
+    int on;                                         /* 0 off, 1 on, 2 on its way */
 } tile_t;
 static lv_obj_t *q_batt;
 static tile_t q_t[QS_N];
@@ -796,13 +803,28 @@ static void tile_draw(lv_event_t *e) {
     lv_area_t box;
     lv_obj_get_coords(o, &box);
     int lit = box.y2 + 1 - lv_area_get_height(&box) * t->level / 256;
-    panel_draw(o, lv_event_get_layer(e), &box, 16, lit, theme_rgb(THEME_CLR_CONTROL_TRACK), box.x1 - lv_obj_get_x(o), box.y1 - lv_obj_get_y(o));
+    panel_draw(o, lv_event_get_layer(e), &box, 16, lit, TONED, box.x1 - lv_obj_get_x(o), box.y1 - lv_obj_get_y(o));
 }
 static void tile_level(tile_t *t, int level) {
     level = ot_clamp256(level);
     if (level == t->level) return;
     t->level = level;
     lv_obj_invalidate(t->tile);
+}
+static void tile_on(tile_t *t, int on) {
+    if (on == t->on) return;
+    t->on = on;
+    lv_color_t ink = theme_color(on == 1 ? THEME_CLR_CANVAS : THEME_CLR_TEXT_PRIMARY);
+    lv_obj_set_style_bg_color(t->badge, theme_color(on == 1 ? THEME_CLR_TEXT_PRIMARY : on ? THEME_CLR_CONTROL_TRACK : THEME_CLR_CANVAS), 0);
+    lv_obj_set_style_text_color(t->glyph, ink, 0);
+    lv_obj_set_style_text_color(t->name, ink, 0);
+}
+static void qs_colours(void) {
+    if (q_root && q_built) for (int i = 0; i < QS_N; i++) {
+        int on = q_t[i].on;
+        q_t[i].on = -1;
+        tile_on(&q_t[i], on);
+    }
 }
 static void bright_paint(int v) {
     char b[16];
@@ -815,7 +837,8 @@ static void sleep_paint(tile_t *t, int minutes) {
     if (minutes > 0) snprintf(b, sizeof b, "%d min", minutes);
     else snprintf(b, sizeof b, "Sleep");
     ot_put(t->name, b);
-    tile_level(t, minutes * 256 / 60);
+    tile_level(t, minutes > 0 ? minutes * 256 / 60 : 256);
+    tile_on(t, minutes > 0);
 }
 static void peek_qs_refresh(void) {
     if (!q_root || !q_built || screen_current() != SCR_QUICK || (q_drag && lv_obj_has_state(q_t[QS_BRIGHT].tile, LV_STATE_PRESSED))) return;
@@ -825,10 +848,10 @@ static void peek_qs_refresh(void) {
         tile_t *t = &q_t[i];
         if (is_sleep(t->id)) {
             if (!lv_obj_has_state(t->tile, LV_STATE_PRESSED)) sleep_paint(t, timer == 1 ? (left + 59) / 60 : 0);
-            if (timer == 2) tile_level(t, 256);
+            if (timer == 2) tile_on(t, 1);
         } else {
             int on = t->id == 0 ? wifi_radio_live() > 0 : t->id == 1 ? bt_state() : quicksettings_item_active(t->id);
-            tile_level(t, on == 1 ? 256 : on == BT_TURNING_ON ? 128 : 0);
+            tile_on(t, on == 1 ? 1 : on == BT_TURNING_ON ? 2 : 0);
             if (t->id == quicksettings_equalizer_item()) ot_put(t->name, on == 1 ? "On" : "Off");   /* its sign is its name */
         }
         const char *g = t->id == 4 && ui_get_source_mode() == 0 ? "\xEF\x83\xAC" : quicksettings_item_glyph(t->id);
@@ -893,12 +916,13 @@ static const char *tile_name(int id) {
 }
 static void tile_new(int i, const char *name) {
     tile_t *t = &q_t[i];
-    t->level = 0;
+    t->level = 256;
     t->tile = ot_plain(q_root, 22 + i * 64, 186 - Q_H[i] / 2, QS_W, Q_H[i]);
     lv_obj_add_flag(t->tile, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(t->tile, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_event_cb(t->tile, tile_draw, LV_EVENT_DRAW_MAIN, t);
     t->badge = bar(t->tile, QS_W - 6, 58, 13, THEME_CLR_CANVAS);
+    kit_bare(t->badge);                             /* it changes its colours itself, see tile_on */
     lv_obj_align(t->badge, LV_ALIGN_BOTTOM_MID, 0, -10);
     t->glyph = ot_text(t->badge, i == QS_BRIGHT ? "\xEF\x86\x85" : "", TF(QS_ICON_28));
     lv_obj_align(t->glyph, LV_ALIGN_TOP_MID, 0, 6);

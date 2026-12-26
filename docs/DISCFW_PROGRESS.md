@@ -41,7 +41,7 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | The smaller image installs over Wi-Fi where the one before it didn't fit | `cd9889b` |
 | Smart Playlists, scan at full speed: about 53 songs a minute, both cores together 86 % busy, at least 43 MB of memory available, no playback errors, battery from 33.0 to 34.5 °C in 3 minutes | `cd9889b` |
 | Smart Playlists, Only When Charging: goes on 4 to 8 seconds after plugging in, stops 6 to 10 seconds after unplugging, keeps its count. Tried once each | `cd9889b` |
-| **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, not in a test version yet | `cd9889b` |
+| **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, in the test version after it | `cd9889b` |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
 
 ### Only seen in the simulator, or not tried at all
@@ -103,6 +103,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | **5.2.0** | 25 and 26 Dec | release | The third 5.1.0 test with its new number, nothing else changed in the program. On a real Disc with these tests, Tide is liked and the Charging Limit was tried without a problem reported. The release was run once more in the simulator. |
 | 5.2.0 test | 26 Dec | yes | `0324645`: 5.2.0 plus the new theme Peek, Smart Playlists and one Japanese font for all themes. Checked by running the Disc's own program in the simulator. |
 | 5.2.0 test | 26 Dec | yes | `cd9889b`: the one before didn't fit: it needed 36 MB free on the Disc, 5.2.0 needed 32. The same with unused parts of discfw left out: it needs 29 MB. Runs on a real Disc. |
+| 5.2.0 test | 26 Dec | yes | The one before plus: Peek's strips at 30 pictures a second and the cover on every strip of its Quick Settings, a notice when the sound scan pauses, and dragging to the end of a FLAC. Checked by running the Disc's own program in the simulator. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
