@@ -20,16 +20,21 @@
 #include <string.h>
 
 #define CX 180
-#define CY 134                        /* the disc's centre */
+#define CY 143                        /* the disc's centre */
 #define DISC 148                      /* its size: the decoded cover's own, so nothing is scaled */
 #define NW 3                          /* waves on each side */
 #define WAVE_MS 66
+#define SW_W 164                      /* the switch between In and Out, under the name */
+#define SW_H 28
+#define SW_Y 41
+#define SW_MS 180                     /* its slide */
 
-static lv_obj_t *g_page, *g_top, *g_seg[2], *g_disc, *g_cover, *g_groove[3], *g_hub, *g_hole, *g_arc, *g_wave[2][NW];
+static lv_obj_t *g_page, *g_top, *g_sw, *g_knob, *g_seg[2], *g_disc, *g_cover, *g_groove[3], *g_hub, *g_hole, *g_arc, *g_wave[2][NW];
 static lv_obj_t *g_l1, *g_l2, *g_pill, *g_pill_l, *g_gear;
 static lv_image_dsc_t g_wpic[2][NW], g_cpic;
 static uint8_t *g_cpx;
 static unsigned g_crev;
+static int g_top_y;                   /* where the middle of the top line is */
 static int g_send;                    /* the side that shows: 0 Receive, 1 Send */
 static int g_lit[NW] = { -1, -1, -1 };
 static int g_motion;                  /* 0 still, 1 looking for something, 2 with the music */
@@ -226,11 +231,36 @@ static void disc_cb(lv_event_t *e) {
     (void)e;
     if (g_cpx && !lv_obj_has_flag(g_cover, LV_OBJ_FLAG_HIDDEN)) disco_nav_action_run(DISCO_NAV_MUSIC);
 }
+static void knob_x(void *o, int32_t x) {                  /* each name changes colour as the filled half reaches it */
+    lv_obj_set_x(o, x);
+    for (int i = 0; i < 2; i++) ink(g_seg[i], i == (x > SW_W / 4) ? theme_on_color(TC(ACCENT_PRIMARY)) : TC(TEXT_SECONDARY));
+}
+/* the switch: a track with a filled half that slides to the side that shows (the equalizer's Simple / PEQ, moving) */
+static void switch_paint(int slide) {
+    int outline = th_null() || th_classic() || th_tide(), x = g_send ? SW_W / 2 : 0;
+    fill(g_sw, TC(SURFACE_RAISED));
+    lv_obj_set_style_bg_opa(g_sw, outline ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+    lv_obj_set_style_outline_width(g_sw, outline ? 2 : 0, 0);
+    lv_obj_set_style_outline_pad(g_sw, -2, 0);
+    lv_obj_set_style_outline_color(g_sw, th_classic() ? TC(TEXT_SECONDARY) : TC(ACCENT_PRIMARY), 0);
+    fill(g_knob, TC(ACCENT_PRIMARY));
+    if (slide) {
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, g_knob);
+        lv_anim_set_exec_cb(&a, knob_x);
+        lv_anim_set_values(&a, lv_obj_get_style_x(g_knob, 0), x);
+        lv_anim_set_duration(&a, SW_MS);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_start(&a);
+    } else if (!lv_anim_get(g_knob, knob_x)) knob_x(g_knob, x);
+}
 static void seg_cb(lv_event_t *e) {                        /* one choice: whichever is on, the other takes over */
     int to = (int)(intptr_t)lv_event_get_user_data(e);
     if (to == g_send) return;
     int on = g_send ? ma_send_is_on() : ma_is_on();
     g_send = to;
+    switch_paint(1);
     if (on && to) ma_send_set_on(1);
     else if (on) ma_set_on(1);
     ma_refresh();
@@ -356,14 +386,12 @@ void ma_refresh(void) {
     if (!both) g_send = 0;
     if (g_send) face_send(&f);
     else face_receive(v, &f);
-    show(g_top, !both);
-    txt(g_top, f.top);
+    int y = both ? 15 : 33;                                  /* the server's name stands alone, the app's above the switch */
+    txt(g_top, both ? "Sendspin" : f.top);
+    if (g_top_y != y) lv_obj_align(g_top, LV_ALIGN_TOP_MID, 0, (g_top_y = y) - lv_font_get_line_height(lv_obj_get_style_text_font(g_top, 0)) / 2);
     ink(g_top, TC(TEXT_SECONDARY));
-    for (int i = 0; i < 2; i++) {
-        show(g_seg[i], both);
-        lv_obj_set_style_text_opa(g_seg[i], i == g_send ? LV_OPA_COVER : LV_OPA_60, 0);
-        ink(g_seg[i], i == g_send ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED));
-    }
+    show(g_sw, both);
+    if (both) switch_paint(0);
     txt(g_l1, f.l1);
     txt(g_l2, f.l2);
     ink(g_l1, TC(TEXT_PRIMARY));
@@ -405,15 +433,21 @@ void ma_create(lv_obj_t *root) {
     lv_obj_t *p = g_page = box(root, CX, CX, 360, 360, 0);
     kit_bare(p);                                             /* the same shapes in every theme; colours and faces are its own */
     g_top = text(p, TF(UI_14), TC(TEXT_SECONDARY), 33, 176);
-    static const char *const SEG[2] = { "Sendspin In", "Out" }, *const SEG_NULL[2] = { "In", "Out" };
+    g_top_y = 33;
+    static const char *const SEG[2] = { "In", "Out" };
+    int round = th_null() ? 0 : th_classic() ? 6 : LV_RADIUS_CIRCLE;
+    g_sw = box(p, CX, SW_Y, SW_W, SW_H, round);
+    g_knob = box(g_sw, SW_W / 4, SW_H / 2, SW_W / 2, SW_H, round);
+    lv_obj_set_style_bg_opa(g_knob, LV_OPA_COVER, 0);
     for (int i = 0; i < 2; i++) {
-        g_seg[i] = lv_label_create(p);
-        lv_label_set_text(g_seg[i], (th_null() ? SEG_NULL : SEG)[i]);
+        lv_obj_t *half = box(g_sw, SW_W / 4 + i * SW_W / 2, SW_H / 2, SW_W / 2, SW_H, 0);
+        lv_obj_add_flag(half, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(half, 6);
+        g_seg[i] = lv_label_create(half);
+        lv_label_set_text(g_seg[i], SEG[i]);
         lv_obj_set_style_text_font(g_seg[i], TF(UI_16), 0);
-        lv_obj_align(g_seg[i], i ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, i ? CX + (th_null() ? 14 : 34) : -(CX + (th_null() ? 6 : -18)), 24);
-        lv_obj_add_flag(g_seg[i], LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_ext_click_area(g_seg[i], 13);
-        ui_on(g_seg[i], seg_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, i ? "ma.send" : "ma.receive", UI_REACHABLE);
+        lv_obj_center(g_seg[i]);
+        ui_on(half, seg_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, i ? "ma.send" : "ma.receive", UI_REACHABLE);
     }
     for (int s = 0; s < 2; s++) for (int k = 0; k < NW; k++) wave_make(s, k);
     g_disc = box(p, CX, CY, DISC, DISC, LV_RADIUS_CIRCLE);
@@ -446,9 +480,9 @@ void ma_create(lv_obj_t *root) {
     lv_arc_set_bg_angles(g_arc, 0, 360);
     lv_arc_set_rotation(g_arc, 270);
     lv_arc_set_range(g_arc, 0, 1000);
-    g_l1 = text(p, TF(USER_20), TC(TEXT_PRIMARY), 232, 272);
-    g_l2 = text(p, TF(USER_16), TC(TEXT_SECONDARY), 255, 250);
-    g_pill = box(p, CX, 291, 132, 42, th_null() ? 0 : LV_RADIUS_CIRCLE);
+    g_l1 = text(p, TF(USER_20), TC(TEXT_PRIMARY), 239, 272);
+    g_l2 = text(p, TF(USER_16), TC(TEXT_SECONDARY), 261, 250);
+    g_pill = box(p, CX, 295, 132, 40, th_null() ? 0 : LV_RADIUS_CIRCLE);
     lv_obj_add_flag(g_pill, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_pill, 3);
     lv_obj_set_style_bg_opa(g_pill, LV_OPA_COVER, 0);
@@ -458,7 +492,7 @@ void ma_create(lv_obj_t *root) {
     lv_label_set_text(g_pill_l, "");
     lv_obj_center(g_pill_l);
     ui_on(g_pill, pill_cb, LV_EVENT_CLICKED, NULL, "ma.main", UI_CORE);
-    lv_obj_t *hit = box(p, CX, 337, 72, 44, 0);              /* larger than the glyph */
+    lv_obj_t *hit = box(p, CX, 340, 72, 40, 0);              /* larger than the glyph */
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     g_gear = lv_label_create(hit);
     lv_obj_set_style_text_font(g_gear, TF(UI_20), 0);

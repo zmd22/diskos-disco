@@ -6396,7 +6396,7 @@ int main(int argc, char **argv) {
             void ma_test_track(const char *, const char *);
             void ma_test_page(int, int);
             if (getenv("MA_TITLE")) ma_test_track(getenv("MA_TITLE"), "M83");
-            ma_test_page(getenv("MA_SEND") && atoi(getenv("MA_SEND")) >= 0, getenv("MA_STEPS") ? atoi(getenv("MA_STEPS")) : 0);
+            ma_test_page(getenv("MA_SIDE") ? atoi(getenv("MA_SIDE")) : getenv("MA_SEND") && atoi(getenv("MA_SEND")) >= 0, getenv("MA_STEPS") ? atoi(getenv("MA_STEPS")) : 0);
             for (int i = 0; i < 30; i++) {
                 lv_tick_inc(10);
                 lv_timer_handler();
