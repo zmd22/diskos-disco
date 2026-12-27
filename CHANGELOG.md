@@ -4,6 +4,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Next version
 
+- **Weather has one look:** the same screen in every theme, in the theme's own colours, type and header. New pictures for each kind of weather,
+  and the next hours over a temperature line. Tapping the place to type a city works again, and the forecast follows a new place right away.
 - **Mix can follow your mood:** with **Follow Recent Songs** on (Settings › Library › Smart Playlists, off by default), what the last songs you let
   play have in common counts more. The song a mix starts from still leads.
 
