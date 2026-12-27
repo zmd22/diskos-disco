@@ -4,6 +4,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## 5.3.1
 
+**Mix, smart playlists that vary, Peek's moving volume, and many fixes.** [Release notes](docs/releases/v5.3.1.md)
+
 - **Mix:** with Smart Playlists on, the first item when you tap the title of the playing song. The song plays on, and songs that sound
   like it follow. It takes the place of View queue in the round menus. Hold any song in a list and it stands in place of Play next: that song
   plays, and the mix follows.
