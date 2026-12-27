@@ -25,10 +25,12 @@ One switch, off by default: **Settings › Library › Smart Playlists**.
 - **Instant Mix:** Like This Song without leaving the music: tap the title of the playing song, it is the first item there. The song plays on
   and the mix follows it, after anything waiting in your queue. Hold any other song in a list to start a mix from that one; Instant Mix stands
   there in place of Play next.
-- **Like This Song:** the songs that sound closest to it, closest first.
-- **Song Journey:** each song is the closest to the one before it, so the music drifts slowly away from where it began.
-- **Albums Like This:** albums whose songs, taken together, sound like the album of this song.
+- **Like This Song:** songs that sound close to it, the closest more often and earlier.
+- **Song Journey:** each song is one of the closest to the one before it, so the music drifts slowly away from where it began.
+- **Albums Like This:** albums whose songs, taken together, sound like the album of this song. Two albums with the same name, such as
+  "Greatest Hits", count as two.
 
+Every list and mix comes out a little different, and the last 200 songs you heard stay out while there are others to choose from.
 A song is never in a playlist twice, not even as a copy on another album, and an artist gets three places at most. Play, shuffle, or keep the
 list with **+ Playlist**. **Playlist Length** sets 20, 30, 50 or 100 songs.
 
@@ -77,5 +79,6 @@ timbre, loudness and harmony. The distance between two songs is the distance bet
 - `ui/sonic.c` keeps the numbers in `/usr/data/diskos_sound.db` (108 bytes a song), runs the program and picks the songs.
 - `ui/tests/sonic_test.py` tests stopping, resuming, damaged files and the picks.
 
-Measured with 166 songs on a computer: of the ten songs closest to a song by its whole length, about 8 are found with 30 seconds and 9 with one
-minute.
+A small test of our own, with 166 lo-fi tracks on a computer: of the ten songs closest to a song by its whole length, about 4 are found with
+30 seconds and about 6 with one minute. Most of the other picks are close as well: with 30 seconds, 82 % are among the 40 closest. Your library
+will give other numbers.

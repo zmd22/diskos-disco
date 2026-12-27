@@ -27,10 +27,12 @@ void sonic_status_text(char *state, int sn, char *detail, int dn);   /* "Scan: 9
 enum { SONIC_LIKE, SONIC_JOURNEY, SONIC_ALBUMS };
 enum { PICK_IDLE, PICK_BUSY, PICK_READY, PICK_FEW, PICK_NO_SONG, PICK_UNREADABLE, PICK_FAILED };
 /* Make a playlist from the song with this SONG.ID. It is ready some seconds later; ask with sonic_pick_state. LIKE and JOURNEY
- * give song IDs, the song itself first; ALBUMS gives one song ID per album, closest first, without its own album. */
+ * give song IDs, the song itself first; ALBUMS gives one song ID per album, closest first, without its own album.
+ * LIKE and JOURNEY come out a little different each time and keep clear of songs heard lately. */
 int  sonic_pick_start(int kind, int song_id, int want);
 int  sonic_pick_state(void);
 int  sonic_pick_take(int *ids, int cap);            /* the result, once */
+int *sonic_pick_songs(int *ends);                   /* ALBUMS, before sonic_pick_take: the song IDs of album 0, then 1, ..; album i ends before ends[i] (128 places). Caller frees. */
 const char *sonic_pick_error(int state);            /* what to tell the user when it isn't PICK_READY */
 int  sonic_count(void);                             /* songs per list, as set by the user */
 

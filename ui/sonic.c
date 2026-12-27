@@ -683,6 +683,7 @@ static void *scan_thread(void *arg) {
 static struct {
     int state, kind, seed, want, n;
     int ids[128];
+    int *songs, ends[128];      /* ALBUMS: every album's songs, one album after the other */
 } g_pick;                       /* under g_mu */
 
 static float dist(const float *a, const float *b) {
@@ -709,6 +710,10 @@ static int names_get(sqlite3 *d, int id, char *title, char *artist, char *album,
     return ok;
 }
 #define NAME 160
+#ifndef SONIC_VARY
+#define SONIC_VARY 1            /* 0: always the closest songs in order (tests) */
+#endif
+#define RECENT 200              /* the last songs that played stay out while there are others */
 #define PER_ARTIST 3            /* in one playlist: more of the same artist is what Library > Artists is for */
 typedef struct {
     int n, want;
@@ -740,10 +745,27 @@ static int by_dist(const void *a, const void *b) {
     float x = ((const cand_t *)a)->d, y = ((const cand_t *)b)->d;
     return x < y ? -1 : x > y;
 }
+static int by_int(const void *a, const void *b) {
+    int x = *(const int *)a, y = *(const int *)b;
+    return x < y ? -1 : x > y;
+}
+/* the songs heard last (Listening Stats' log), sorted. By their number, not by the time: the clock may be wrong. */
+static int recent_get(sqlite3 *d, int *ids, int cap) {
+    sqlite3_stmt *q = NULL;
+    int n = 0;
+    if (sqlite3_prepare_v2(d, "SELECT s.ID FROM (SELECT PATH,TITLE FROM PLAY_LOG ORDER BY ID DESC LIMIT ?1) p CROSS JOIN SONG s ON s.PATH=p.PATH "
+                              "WHERE IFNULL(s.TITLE,'')='' OR s.TITLE=p.TITLE;", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int(q, 1, RECENT);
+    while (n < cap && sqlite3_step(q) == SQLITE_ROW) ids[n++] = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    qsort(ids, (size_t)n, sizeof *ids, by_int);
+    return n;
+}
 static int pick_songs(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, const float *seed, int seed_id, int journey, int want, int *out) {
     chosen_t c = { 0, want, out, malloc((size_t)want * NAME), malloc((size_t)want * NAME) };
     cand_t *k = malloc((size_t)(nk ? nk : 1) * sizeof *k);
-    int n = 0;
+    int n = 0, heard[RECENT * 2], nh = recent_get(d, heard, RECENT * 2);
+    unsigned rnd = (unsigned)mono_ms() * 2654435761u;
     sqlite3_stmt *q = NULL;
     if (c.title && c.artist && k && sqlite3_prepare_v2(d, SONG_SCAN " FROM SONG;", -1, &q, NULL) == SQLITE_OK) {
         rec_t r;
@@ -759,12 +781,31 @@ static int pick_songs(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, c
         choose(&c, d, seed_id);
         if (!journey) {
             qsort(k, (size_t)n, sizeof *k, by_dist);
+            for (int i = 0; i < n; i++) {              /* by place, moved back by chance: from the closest 2 x want, the nearer the likelier */
+                k[i].d = (float)i;
+                if (SONIC_VARY) k[i].d += (float)want * (float)rand_r(&rnd) / ((float)RAND_MAX + 1.0f);
+                if (bsearch(&k[i].id, heard, (size_t)nh, sizeof *heard, by_int)) k[i].d += 2.0f * (float)want;
+            }
+            qsort(k, (size_t)n, sizeof *k, by_dist);
             for (int i = 0; i < n && c.n < want; i++) choose(&c, d, k[i].id);
         } else {
             rec_t r2;
-            while (n > 0 && c.n < want) {              /* the closest to the last one, again and again */
-                int b = 0;
-                for (int i = 1; i < n; i++) if (k[i].d < k[b].d) b = i;
+            int fresh = 0;
+            for (int i = 0; i < n; i++) if (!bsearch(&k[i].id, heard, (size_t)nh, sizeof *heard, by_int)) {
+                cand_t x = k[fresh];
+                k[fresh++] = k[i];
+                k[i] = x;
+            }
+            if (fresh >= want * 4) n = fresh;
+            while (n > 0 && c.n < want) {              /* one of the three closest to the last one, again and again */
+                int near[3], m = 0;
+                for (int i = 0; i < n; i++) {
+                    if (m == 3 && k[i].d >= k[near[2]].d) continue;
+                    int at = m < 3 ? m++ : 2;
+                    for (; at > 0 && k[i].d < k[near[at - 1]].d; at--) near[at] = near[at - 1];
+                    near[at] = i;
+                }
+                int b = near[SONIC_VARY ? rand_r(&rnd) % m : 0];
                 cand_t got = k[b];
                 k[b] = k[--n];
                 if (!choose(&c, d, got.id)) continue;
@@ -781,72 +822,118 @@ static int pick_songs(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, c
     free(c.artist);
     return c.n;
 }
+/* An album is a name, and either one album artist (else artist) or one folder: two "Greatest Hits" are two albums, while
+ * a compilation without an album artist, or an album on two discs in two folders, is one. */
 typedef struct {
-    uint64_t h;
-    int id, all, n;
-    float f[NF];
+    uint32_t name, owner, folder;
+    int id, rec, up;            /* up: another song of the same album, or itself */
+} track_t;
+typedef struct {
+    float d, f[NF];
+    int id, all, n, root;
 } album_t;
-static int by_album(const void *a, const void *b) {   /* f[0] holds the distance by then */
-    float x = ((const album_t *)a)->f[0], y = ((const album_t *)b)->f[0];
+static int by_folder(const void *a, const void *b) {
+    const track_t *x = *(track_t *const *)a, *y = *(track_t *const *)b;
+    return x->name != y->name ? x->name < y->name ? -1 : 1 : x->folder != y->folder ? x->folder < y->folder ? -1 : 1 : 0;
+}
+static int by_owner(const void *a, const void *b) {
+    const track_t *x = *(track_t *const *)a, *y = *(track_t *const *)b;
+    return x->name != y->name ? x->name < y->name ? -1 : 1 : x->owner != y->owner ? x->owner < y->owner ? -1 : 1 : 0;
+}
+static int by_album(const void *a, const void *b) {
+    float x = ((const album_t *)a)->d, y = ((const album_t *)b)->d;
     return x < y ? -1 : x > y;
 }
-static int pick_albums(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, const float *seed, int seed_id, int want, int *out) {
-    int cap = 1024, n = 0, picked = 0;
-    album_t *t = calloc((size_t)cap, sizeof *t);
-    char title[NAME], artist[NAME], album[NAME];
+static int root_of(track_t *t, int i) {
+    while (t[i].up != i) i = t[i].up = t[t[i].up].up;
+    return i;
+}
+static track_t *tracks_get(sqlite3 *d, const pair_t *idx, int nk, int *count) {
+    int n = 0, cap = 0;
+    track_t *t = NULL;
     sqlite3_stmt *q = NULL;
-    if (!t || !names_get(d, seed_id, title, artist, album, NAME)) {
-        free(t);
-        return 0;
-    }
-    uint64_t own = album[0] ? song_key(album, 0) : 0;
-    if (sqlite3_prepare_v2(d, SONG_SCAN ",ALBUM FROM SONG WHERE IFNULL(ALBUM,'')<>'';", -1, &q, NULL) == SQLITE_OK) {
-        rec_t r;
-        while (sqlite3_step(q) == SQLITE_ROW) {
-            const char *path = (const char *)sqlite3_column_text(q, 1), *al = (const char *)sqlite3_column_text(q, 5);
-            char cut[NAME];
-            snprintf(cut, sizeof cut, "%s", al ? al : "");
-            uint64_t h = song_key(cut, 0);
-            if ((n + 1) * 4 > cap * 3) {
-                album_t *m = calloc((size_t)cap * 2, sizeof *m);
-                if (!m) break;
-                for (int i = 0; i < cap; i++) if (t[i].h) {
-                    unsigned j = (unsigned)t[i].h & (unsigned)(cap * 2 - 1);
-                    while (m[j].h) j = (j + 1) & (unsigned)(cap * 2 - 1);
-                    m[j] = t[i];
-                }
-                free(t);
-                t = m;
-                cap *= 2;
-            }
-            unsigned j = (unsigned)h & (unsigned)(cap - 1);
-            while (t[j].h && t[j].h != h) j = (j + 1) & (unsigned)(cap - 1);
-            if (!t[j].h) {
-                t[j].h = h;
-                t[j].id = sqlite3_column_int(q, 0);
-                n++;
-            }
-            t[j].all++;
-            int at = path ? find_key(idx, nk, song_key(path, sqlite3_column_int64(q, 2))) : -1;
-            if (at < 0 || !rec_get(s, at, &r) || r.ok != 1) continue;
-            t[j].n++;
-            for (int i = 0; i < NF; i++) t[j].f[i] += r.f[i];
+    if (sqlite3_prepare_v2(d, SONG_SCAN ",ALBUM,IFNULL(COALESCE(ALBUM_ARTIST,ARTIST),'') FROM SONG WHERE IFNULL(ALBUM,'')<>'';", -1, &q, NULL) != SQLITE_OK) return NULL;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        const char *path = (const char *)sqlite3_column_text(q, 1), *al = (const char *)sqlite3_column_text(q, 5), *ar = (const char *)sqlite3_column_text(q, 6);
+        if (!path || !al || !ar) continue;
+        if (n == cap) {
+            track_t *m = realloc(t, (size_t)(cap = cap ? cap * 2 : 1024) * sizeof *t);
+            if (!m) break;
+            t = m;
         }
-        sqlite3_finalize(q);
+        const char *end = strrchr(path, '/');
+        char folder[1024];
+        snprintf(folder, sizeof folder, "%.*s", end ? (int)(end - path) : 0, path);
+        uint32_t own = (uint32_t)song_key(ar, 0);
+        t[n] = (track_t){ (uint32_t)song_key(al, 0), ar[0] ? own : (uint32_t)song_key(folder, 1), (uint32_t)song_key(folder, 0), sqlite3_column_int(q, 0),
+                          find_key(idx, nk, song_key(path, sqlite3_column_int64(q, 2))), n };
+        n++;
     }
-    float from[NF];
-    memcpy(from, seed, sizeof from);
-    for (int i = 0; i < cap; i++) if (own && t[i].h == own && t[i].n) for (int k = 0; k < NF; k++) from[k] = t[i].f[k] / (float)t[i].n;
-    int m = 0;
-    for (int i = 0; i < cap; i++) {                    /* known well enough: three songs, or half of a short one */
-        if (!t[i].h || t[i].h == own || t[i].n * 2 < (t[i].all < 6 ? t[i].all : 6) || t[i].all < 3) continue;
-        for (int k = 0; k < NF; k++) t[i].f[k] /= (float)t[i].n;
-        float x = dist(from, t[i].f);
-        t[m] = t[i];
-        t[m++].f[0] = x;
+    sqlite3_finalize(q);
+    track_t **o = malloc((size_t)(n ? n : 1) * sizeof *o);
+    if (!o) {
+        free(t);
+        return NULL;
     }
-    qsort(t, (size_t)m, sizeof *t, by_album);
-    for (int i = 0; i < m && picked < want; i++) out[picked++] = t[i].id;
+    for (int k = 0; k < 2; k++) {                      /* songs that share the folder, then those that share the artist */
+        int (*cmp)(const void *, const void *) = k ? by_owner : by_folder;
+        for (int i = 0; i < n; i++) o[i] = &t[i];
+        qsort(o, (size_t)n, sizeof *o, cmp);
+        for (int i = 1; i < n; i++) if (!cmp(&o[i - 1], &o[i])) t[root_of(t, (int)(o[i] - t))].up = root_of(t, (int)(o[i - 1] - t));
+    }
+    free(o);
+    *count = n;
+    return t;
+}
+static int pick_albums(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, const float *seed, int seed_id, int want, int *out, int **songs, int *ends) {
+    int n = 0, m = 0, picked = 0, own = -1;
+    track_t *t = tracks_get(d, idx, nk, &n);
+    if (!t) return 0;
+    int *at = malloc((size_t)(n ? n : 1) * sizeof *at), albums = 0;      /* by root: its place in a */
+    for (int i = 0; i < n; i++) {
+        if (at) at[i] = -1;
+        albums += t[i].up == i;
+        if (t[i].id == seed_id) own = root_of(t, i);
+    }
+    album_t *a = calloc((size_t)(albums ? albums : 1), sizeof *a);
+    int *all = malloc((size_t)(n ? n : 1) * sizeof *all);
+    if (at && a && all) {
+        rec_t r;
+        for (int i = 0; i < n; i++) {
+            int root = root_of(t, i);
+            if (at[root] < 0) {
+                at[root] = m;
+                a[m].root = root;
+                a[m++].id = t[i].id;
+            }
+            album_t *x = &a[at[root]];
+            x->all++;
+            if (t[i].rec < 0 || !rec_get(s, t[i].rec, &r) || r.ok != 1) continue;
+            x->n++;
+            for (int k = 0; k < NF; k++) x->f[k] += r.f[k];
+        }
+        float from[NF];
+        memcpy(from, seed, sizeof from);
+        if (own >= 0 && a[at[own]].n) for (int k = 0; k < NF; k++) from[k] = a[at[own]].f[k] / (float)a[at[own]].n;
+        int good = 0;
+        for (int i = 0; i < m; i++) {                  /* known well enough: three songs, or half of a short one */
+            if (a[i].root == own || a[i].n * 2 < (a[i].all < 6 ? a[i].all : 6) || a[i].all < 3) continue;
+            for (int k = 0; k < NF; k++) a[i].f[k] /= (float)a[i].n;
+            a[i].d = dist(from, a[i].f);
+            a[good++] = a[i];
+        }
+        qsort(a, (size_t)good, sizeof *a, by_album);
+        for (int w = 0; picked < good && picked < want; picked++) {
+            out[picked] = a[picked].id;
+            for (int i = 0; i < n; i++) if (root_of(t, i) == a[picked].root) all[w++] = t[i].id;
+            ends[picked] = w;
+        }
+        *songs = all;
+        all = NULL;
+    }
+    free(all);
+    free(at);
+    free(a);
     free(t);
     return picked;
 }
@@ -889,14 +976,14 @@ static void *pick_thread(void *arg) {
     while (g_helper_up) pthread_cond_wait(&g_cv, &g_mu);      /* the scan steps aside: one helper at a time */
     pthread_mutex_unlock(&g_mu);
     float seed[NF];
-    int ids[128], n = 0, res = seed_get(id, seed, len == 2 ? 1 : len);
+    int ids[128], ends[128], *songs = NULL, n = 0, res = seed_get(id, seed, len == 2 ? 1 : len);
     if (res == PICK_READY) {
         store_t s;
         int nk = 0;
         store_map(&s);
         pair_t *idx = store_index(&s, &nk);
         sqlite3 *d = lib_open();
-        if (d && idx) n = kind == SONIC_ALBUMS ? pick_albums(d, &s, idx, nk, seed, id, want, ids)
+        if (d && idx) n = kind == SONIC_ALBUMS ? pick_albums(d, &s, idx, nk, seed, id, want, ids, &songs, ends)
                                                : pick_songs(d, &s, idx, nk, seed, id, kind == SONIC_JOURNEY, want, ids);
         sqlite3_close(d);
         free(idx);
@@ -905,6 +992,9 @@ static void *pick_thread(void *arg) {
     }
     pthread_mutex_lock(&g_mu);
     memcpy(g_pick.ids, ids, (size_t)n * sizeof *ids);
+    memcpy(g_pick.ends, ends, songs ? (size_t)n * sizeof *ends : 0);
+    free(g_pick.songs);
+    g_pick.songs = songs;
     g_pick.n = n;
     g_pick.state = res;
     g_want.picking = 0;
@@ -950,6 +1040,16 @@ int sonic_pick_state(void) {
     int s = g_pick.state;
     pthread_mutex_unlock(&g_mu);
     return s;
+}
+int *sonic_pick_songs(int *ends) {
+    pthread_mutex_lock(&g_mu);
+    int *songs = g_pick.state == PICK_READY ? g_pick.songs : NULL;
+    if (songs) {
+        memcpy(ends, g_pick.ends, (size_t)g_pick.n * sizeof *ends);
+        g_pick.songs = NULL;
+    }
+    pthread_mutex_unlock(&g_mu);
+    return songs;
 }
 int sonic_pick_take(int *ids, int cap) {
     pthread_mutex_lock(&g_mu);

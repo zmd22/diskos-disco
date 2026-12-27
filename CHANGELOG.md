@@ -7,6 +7,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 - **Instant Mix:** with Smart Playlists on, the first item when you tap the title of the playing song. The song plays on, and songs that sound
   like it follow. It takes the place of View queue in the round menus. Hold any song in a list and it stands in place of Play next: that song
   plays, and the mix follows.
+- **Smart playlists vary:** the same song no longer gives the same list every time, and songs you heard lately stay out.
+- **Fixed:** Albums Like This took albums with the same name, such as two "Greatest Hits", for one.
 - **Tags is gone from the menu of a held song:** Song info has it as Auto-tag. Only Zune, whose Song info has no such button, keeps it.
 - **Peek's volume opens and closes:** every other bar slides up and the rest down as the volume rises, and they shut again towards 0. The cover shows
   faintly through the bars.
