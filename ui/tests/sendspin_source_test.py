@@ -3,7 +3,8 @@
 """Sendspin as the output on discfw (ss_source.h): the discfw build of the helper against aiosendspin's server, with a
 stand-in for MPD that also writes the shared copy of the sound (soundtap.h), at the pace of a sound card. Checks when the
 Disc reports a signal, that every sample arrives unchanged and in time, and what happens when nobody listens, on a pause, a
-skip, another sample rate, a move to another speaker, a lost connection and at the end.
+skip, another sample rate, a move to another speaker, a lost connection and at the end. Then the volume: which group the
+Disc joins, and that it takes over the speakers' level before it changes it.
 
 Needs aiosendspin 14 or newer (pip install "aiosendspin[server]"). Usage:
   python3 ui/tests/sendspin_source_test.py path/to/sendspin_host_binary
@@ -13,6 +14,8 @@ import array, asyncio, mmap, os, struct, subprocess, sys, tempfile, time
 try:
     from aiosendspin.noise.keys import Identity
     from aiosendspin.noise.trust_store import InMemoryServerPairingStore
+    from aiosendspin.audio import AudioFormat
+    from aiosendspin.server.roles.metadata.state import Metadata
     from aiosendspin.server import SendspinServer, SourceSignalChangedEvent, SourceStreamEndedEvent, SourceStreamStartedEvent
 except ImportError as e:  # pragma: no cover
     print(f"SKIP: aiosendspin 14 not installed ({e})"); sys.exit(0)
@@ -280,7 +283,7 @@ async def run():
         check("Play: a signal again", await wait_for(lambda: e.signals[-1] == "present", 1) is not None)
         t = time.monotonic()
         check("nobody listens: paused, and says so", await wait_for(lambda: disc.state == "pause", 13) is not None and time.monotonic() - t > 8
-              and "Pick a speaker" in status(), status())
+              and await wait_for(lambda: "Pick a speaker" in status(), 1), status())
         check("back where it started", disc.at < 22050, str(disc.at))
 
         t = time.monotonic()
@@ -312,10 +315,88 @@ async def run():
         print("   logs in", d)
 
 
+async def volume():
+    d = tempfile.mkdtemp(prefix="ss-volume-")
+    tap, sock = os.path.join(d, "tap"), os.path.join(d, "mpd")
+    disc = Disc(tap)
+    ms = await asyncio.start_unix_server(disc.client, sock)
+    feeder = asyncio.create_task(disc.run())
+    server = SendspinServer(loop=asyncio.get_running_loop(), identity=Identity.generate(), server_name="MA",
+                            pairing_store=InMemoryServerPairingStore(), allow_unencrypted=False, allow_noncompliant_clients=False)
+    await server.start_server(port=PORT + 1, host="127.0.0.1", advertise_addresses=[], discover_clients=False)
+    ps, tasks = [], []
+    shows = lambda: struct.unpack_from("<I", disc.m, 36)[0]                 # (times asked, level + 1)
+
+    def start(name, *more):
+        os.makedirs(os.path.join(d, name))
+        env = dict(os.environ, SS_DIR=os.path.join(d, name), SS_KEYS=os.path.join(d, name, "keys"), SS_DEBUG="1", SS_SEND_TAP=tap,
+                   DISCO_MPD_SOCK=sock if more else os.path.join(d, "none"))
+        ps.append(subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT + 1}", name, "x", "0", "500", "0", "1", *more], env=env,
+                                   stderr=open(os.path.join(d, name, "log"), "w")))
+        return wait_for(lambda: next((c for c in server.connected_clients if c.name == name), None))
+
+    async def play(cl, meta):                              # silence with a title
+        stream, f = cl.group.start_stream(), AudioFormat(sample_rate=44100, bit_depth=16, channels=2)
+        cl.group.group_role("metadata").set_metadata(meta)
+        while True:
+            stream.prepare_audio(bytes(17640), f)
+            await stream.commit_audio()
+            await stream.sleep_to_limit_buffer(500000)
+    try:
+        speakers = [await start(n) for n in ("Bath", "Kitchen")]
+        cl = await start("Disc", "send")
+        for c in (*speakers, cl):
+            await server.approve_unpaired(c.client_id, approved_roles={"source"} if c is cl else {"player"})
+        await wait_for(lambda: cl.roles_by_family("source") and cl.roles_by_family("source")[0].can_start)
+        for c in speakers:
+            await wait_for(lambda: c.roles_by_family("player"))
+        tasks += [asyncio.create_task(play(speakers[0], Metadata(title="Song", artist="Singer", album="Album"))),
+                  asyncio.create_task(play(speakers[1], Metadata(title="Disc", artist="Disc")))]
+        room = speakers[1].group.group_role("controller")
+        room.set_volume(30)
+        disc.put(8, 101)
+        disc.do("play", song=0)
+        e = Ear(cl)
+        await asyncio.sleep(1)
+        e.role.request_start()
+        check("joins the speaker that plays it, not the other", await wait_for(lambda: shows() & 255, 8) is not None and cl.group is speakers[1].group)
+        check("asks to show that speaker's volume", shows() & 255 == 31, str(shows()))
+        disc.put(8, 100)
+        await asyncio.sleep(.5)
+        check("a key pressed before that changes nothing", room.volume == 30, str(room.volume))
+        disc.put(8, 31)
+        await asyncio.sleep(.4)
+        disc.put(8, 43)
+        check("the volume keys set the speaker", await wait_for(lambda: room.volume == 42, 1) is not None, str(room.volume))
+        t = time.monotonic()
+        await asyncio.sleep(.6)
+        g = e.music(t + .2)
+        check("and leave the sound as it is", len(g) > 1 and unbroken(g) == 0)
+        await asyncio.sleep(1)
+        n = shows()
+        room.set_volume(30)
+        check("set there: shown here, also when it is the level from before", await wait_for(lambda: shows() != n, 3) is not None and shows() & 255 == 31)
+        disc.put(8, 31)
+        e.role.request_stop()
+        check("leaves the speaker when it ends", await wait_for(lambda: cl.group is not speakers[1].group, 2) is not None)
+        check("and shows no volume for it", await wait_for(lambda: shows() == 0, 2) is not None, str(shows()))
+        check("the others play on", speakers[1].group.playback_state.value == "playing")
+    finally:
+        for t in (feeder, *tasks):
+            t.cancel()
+        for p in ps:
+            p.terminate()
+            p.wait(5)
+        await server.close()
+        ms.close()
+        print("   logs in", d)
+
+
 async def main():
     if len(sys.argv) < 2 or not os.path.exists(sys.argv[1]):
         print(__doc__); return 2
     await run()
+    await volume()
     print(f"\n{fails} FAILED" if fails else "\nall passed")
     return 1 if fails else 0
 

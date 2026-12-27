@@ -21,6 +21,7 @@
 #define SRC_MOVE_US 3000000LL                              /* stopped by the server: a move to another speaker starts again at once */
 #define SRC_LOST_US 15000000LL                             /* the connection went */
 #define SRC_BACK_US 120000000LL                            /* ... and came back: that soon the music goes on by itself */
+#define SRC_JOIN 6                                         /* tries to find the group that plays this, 1.5 s each */
 #define SRC_AGAIN_S 25                                     /* at most this much is played again */
 #define SRC_QUEUE 131072                                   /* bytes waiting in the socket: Wi-Fi is stuck, leave some out */
 
@@ -136,6 +137,11 @@ static struct {
     int gain;
     resamp_t rs;
     long long sent, left_out;
+    /* the speakers' volume */
+    int was;                                               /* it was the speakers' volume that the Disc showed last */
+    int joined, tries, pinned, level;                      /* in the group that plays this; the last level that counted, -1 = none */
+    uint32_t asked;
+    long long join_at, soft_at, level_at, full_until;
 } S;
 
 static long long tf_to_server(const tfilt_t *f, long long t) {
@@ -246,6 +252,9 @@ static void src_end(cl_t *c, const char *why) {
     if (can_send(c)) send_json(c, "{\"type\":\"client-stream/end\",\"payload\":{\"roles\":[\"source\"]}}");
     logf_("source: %s (%lld packets, %lld left out)", why, S.sent, S.left_out);
     S.open = 0;
+    if (S.joined && can_send(c)) send_json(c, "{\"type\":\"client/leave\",\"payload\":{}}");
+    S.joined = 0;
+    if (S.tap) S.tap->speaker = 0;
     c->status_dirty = 1;
     if (S.state != MP_PLAY || g_stop) return;
     src_status(c);
@@ -256,6 +265,8 @@ static void src_start(cl_t *c) {
     if (S.open || !src_may(c)) return;
     src_status(c);
     S.open = 1;
+    S.joined = S.tries = 0;
+    S.join_at = now + 1000000;
     S.sent = S.left_out = 0;
     S.waiting = 1;
     S.gen = S.tap ? S.tap->gen : 0;                        /* nothing from before */
@@ -300,10 +311,10 @@ static void src_map(void) {
     if (S.tap || now_us() < retry) return;
     retry = now_us() + 1000000;
     const char *path = getenv("SS_SEND_TAP");
-    int fd = open(path ? path : SENDTAP_FILE, O_RDONLY | O_CLOEXEC);   /* ma.c makes it */
+    int fd = open(path ? path : SENDTAP_FILE, O_RDWR | O_CLOEXEC);   /* ma_send.c makes it */
     struct stat st;
     void *m = MAP_FAILED;
-    if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size >= (off_t)sizeof *S.tap) m = mmap(NULL, sizeof *S.tap, PROT_READ, MAP_SHARED, fd, 0);
+    if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size >= (off_t)sizeof *S.tap) m = mmap(NULL, sizeof *S.tap, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fd >= 0) close(fd);
     if (m != MAP_FAILED) S.tap = m;
 }
@@ -355,6 +366,74 @@ static const uint8_t *src_take(int n, int gain, int *made) {
     *made = k;
     return out;
 }
+
+/* ---------------------------------------------------------------- the volume
+ * A source has no say in how loud the speakers are. A controller has, for the group it is in: so the Disc is one too, and joins
+ * the group that plays its sound, which it knows by the metadata: a source's sound has a name and nothing else. Without such a
+ * group (speakers that aren't Sendspin's, a volume that can't be set) the sound itself is sent louder or quieter. */
+static int src_level(cl_t *c) {
+    int l = S.tap ? (int)S.tap->level - 1 : -1;
+    return l < 0 ? c->ap.vol : l > 100 ? 100 : l;
+}
+static int src_scaled(cl_t *c) {                           /* Bluetooth and USB without a volume of their own: MPD has done it */
+    return c->ap.soft && !S.pinned;
+}
+static int src_direct(cl_t *c) {
+    return S.joined && !src_scaled(c) && ctl_allows(c, "volume");
+}
+static int src_ours(cl_t *c) {
+    return c->ctl_playing && c->title[0] && !c->album[0] && (!c->artist[0] || !strcmp(c->artist, c->title));
+}
+static void src_ask(void) {                                /* Disco should show the speakers' volume */
+    if (S.level >= 0) S.asked++;
+    S.level = -1;
+}
+static void src_volume(cl_t *c, long long now) {
+    int level = src_level(c);
+    if (!c->ap.soft || c->ap.vol < 100) S.pinned = 0;
+    if (!c->ap.soft || c->ap.vol < 100 || level == 100) S.soft_at = now;
+    else if (now - S.soft_at > 700000) S.pinned = 1;       /* the device does it itself */
+    if (!S.open || !c->r_ctl || !c->r_meta) return;
+    if (!S.joined && S.state == MP_PLAY) {
+        if (src_ours(c)) {
+            S.joined = 1;
+            src_ask();
+            logf_("source: controls the speakers");
+        } else if (now > S.join_at && S.tries < SRC_JOIN) {
+            S.tries++;
+            S.join_at = now + 1500000;
+            c->title[0] = c->ctl_cmds[0] = 0;
+            send_json(c, "{\"type\":\"client/command\",\"payload\":{\"controller\":{\"command\":\"switch\"}}}");
+        }
+    }
+    if (!S.tap || !src_direct(c) || c->ctl_volume < 0) {
+        src_ask();
+        if (S.was && (S.joined || S.tries >= SRC_JOIN) && now > S.join_at) {   /* not these speakers: back to the sound as it is */
+            S.was = 0;
+            S.full_until = now + 1000000;
+        }
+        if (S.tap) S.tap->speaker = now < S.full_until ? S.asked << 8 | 101 : 0;
+        return;
+    }
+    /* First the Disc takes over what the speakers have, and nothing it shows before that counts: full on the Disc is no reason
+     * for full in the room. */
+    if (S.level < 0) {
+        S.tap->speaker = S.asked << 8 | (uint32_t)(c->ctl_volume + 1);
+        if (abs(level - c->ctl_volume) > 1) return;
+        S.level = level;
+        S.was = 1;
+    }
+    if (level != S.level) {
+        if (now - S.level_at < 100000) return;             /* a finger on the slider */
+        S.level = level;
+        S.level_at = now;
+        if (level == c->ctl_volume) return;
+        char m[128];
+        snprintf(m, sizeof m, "{\"type\":\"client/command\",\"payload\":{\"controller\":{\"command\":\"volume\",\"volume\":%d}}}", level);
+        send_json(c, m);
+        logf_("source: speakers to %d", level);
+    } else if (abs(level - c->ctl_volume) > 1 && now - S.level_at > 1500000) src_ask();   /* set in Music Assistant */
+}
 static void src_pump(cl_t *c, long long now) {
     const sendtap_t *t = S.tap;
     /* paused by hand: quiet at once. At the end of the last song the rest is still sent */
@@ -378,7 +457,7 @@ static void src_pump(cl_t *c, long long now) {
     if (!S.rate) S.rate = (int)t->rate;
     if (now < S.fresh_until) return;
     int n = (int)((long long)S.rate * SRC_CHUNK_MS / 1000);
-    int gain = c->ap.soft ? 32768 : vol_gain(c->ap.vol, 0);   /* Bluetooth and USB: MPD has already done it */
+    int gain = src_direct(c) || src_scaled(c) || (S.was && !S.joined) ? 32768 : vol_gain(src_level(c), 0);
     if (S.waiting) {
         int32_t have = (int32_t)(t->head - S.pos);
         if (have > (int32_t)(t->mask + 1) / 2) S.pos = t->head - (uint32_t)(n * 2);
@@ -435,6 +514,7 @@ static void src_tick(cl_t *c) {
     src_map();
     int song = S.song;
     src_watch(c, now);
+    src_volume(c, now);
     if (S.open) {
         src_pump(c, now);
         if (S.state != MP_PLAY && now - S.quiet_at > SRC_KEEP_US + 90000000) src_end(c, "nothing played for long");

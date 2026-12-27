@@ -105,7 +105,9 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 - MPD holds the sound card alone. Disco pauses it before Sendspin plays, and the other way round.
 - Sendspin Out: the library in front of MPD's output plugin copies the whole sound, before the equalizer, into `/run/disco.send` and passes on
   silence. The Sendspin helper reads it and sends it as 24-bit PCM, 44.1 or 48 kHz. So the equalizer works only on the Disc's own outputs.
-  MPD's volume is the sent level meanwhile. Each output's own level is kept in `ma_owed` and is back before that output sounds again.
+  The Disc joins the speaker's group as a controller and sets its volume; the Disc then shows what the speaker has. Speakers without that
+  (not Sendspin's own), and Bluetooth or USB headphones without a volume of their own on the Disc: the sent sound gets quieter instead.
+  A source can't tell the server a title or a cover: Sendspin has no message for it, so Music Assistant shows the Disc's name. Each output's own level is kept in `ma_owed` and is back before that output sounds again.
 - Setting up Music Assistant for it, once: under Settings, Players, the Disc shows up and needs setup. Choose "Connect unpaired with audio
   input", then a speaker under "Automatically play line-in on". From then on music starts there as soon as it plays on the Disc.
 

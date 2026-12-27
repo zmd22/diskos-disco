@@ -850,6 +850,7 @@ typedef struct {
     long long dur_ms, prog_ms, prog_at_us;
     int speed;   /* progress at a local monotonic time; speed 0 = paused */
     char ctl_cmds[256];        /* controller supported_commands, as sent */
+    int ctl_volume;            /* of the group */
     int art_stream;            /* artwork stream open */
     int art_fly;
     uint32_t art_total, art_got;
@@ -912,7 +913,7 @@ static void status_write(cl_t *c) {
     else if (c->pm == PM_WAIT) fprintf(f, "pair=ask\n");
     else if (c->win_until && c->pm == PM_NONE) fprintf(f, "pair=open\n");
     if (c->pair_note[0] && now_us() < c->pair_note_until) fprintf(f, "pair_note=%s\n", c->pair_note);
-    if (c->phase == PH_LIVE && c->r_meta && c->title[0]) {
+    if (c->phase == PH_LIVE && c->r_meta && c->title[0] && !src_on()) {
         fprintf(f, "title=%s\nartist=%s\nalbum=%s\nduration_ms=%lld\nprogress_ms=%lld\nprogress_at_ms=%lld\nspeed=%d\n",
                 c->title, c->artist, c->album, c->dur_ms, c->prog_ms, c->prog_at_us / 1000, c->speed);
         char a0[96];
@@ -1087,7 +1088,7 @@ static void send_hello(cl_t *c) {
     }
     for (char *p = macj; *p; p++) *p = (char)tolower((unsigned char)*p);
     /* receiving or sending, never both: a server would play a Disc that does both on itself */
-    if (src_on()) snprintf(roles, sizeof roles, "\"supported_roles\":[\"source@v1\"]");
+    if (src_on()) snprintf(roles, sizeof roles, "\"supported_roles\":[\"source@v1\",\"metadata@v1\",\"controller@v1\"]");   /* the last two: src_volume */
     else snprintf(roles, sizeof roles, "\"supported_roles\":[\"player@v1\",\"metadata@v1\",\"artwork@v1\",\"controller@v1\"],"
         "\"player@v1_support\":{\"supported_formats\":[{\"codec\":\"flac\",\"channels\":2,\"sample_rate\":44100,\"bit_depth\":16},"
         "{\"codec\":\"pcm\",\"channels\":2,\"sample_rate\":44100,\"bit_depth\":16}],"
@@ -1384,6 +1385,7 @@ static int on_pairing(cl_t *c, const char *type, const char *pl) {
 }
 /* roles going away: their output stops and their state is dropped (messaging.md "server/activate") */
 static void stream_stop(cl_t *c, int teardown) {
+    if (src_on()) return;                                  /* nothing is played, and the link to the player stays */
     fifo_reset();
     if (teardown) {
         ap_close(&c->ap);
@@ -1407,7 +1409,7 @@ static int on_activate(cl_t *c, const char *pl) {
         na = js_arr_has(roles, "artwork@v1");
         nc = js_arr_has(roles, "controller@v1");
         ns = src_on() && js_arr_has(roles, "source@v1");
-        if (src_on()) np = nm = na = nc = 0;                   /* not offered */
+        if (src_on()) np = na = 0;                             /* not offered */
     }
     else if (!c->activated) np = nm = na = nc = ns = 0;
     int lt = c->psk_kind == PSK_LT, unpaired = !lt;
@@ -1783,6 +1785,8 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
                 memcpy(c->ctl_cmds, sc, e - sc);
                 c->ctl_cmds[e - sc] = 0;
             }
+            long long v;
+            c->ctl_volume = js_int(js_get(ct, "volume"), &v) && v >= 0 && v <= 100 ? (int)v : -1;
         }
         return 0;
     }

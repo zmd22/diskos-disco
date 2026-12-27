@@ -35,7 +35,9 @@ typedef struct {
     volatile uint32_t from;                         /* ... and the frame it starts at */
     volatile uint32_t delay;                        /* a frame is played this many frames after it was written */
     volatile uint32_t mask;                         /* frame n is s[n & mask] */
-    uint32_t spare[8];
+    volatile uint32_t level;                        /* what Disco's volume shows, 1..101 for 0..100; 0 = not known. Not for the library */
+    volatile uint32_t speaker;                      /* ... the speakers' own that it should show, 1..101, plus 256 for every time asked; 0 = none */
+    uint32_t spare[6];
     int32_t s[SENDTAP_N][2];                        /* 32 bit, before the equalizer */
 } sendtap_t;
 
