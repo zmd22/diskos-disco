@@ -1055,6 +1055,7 @@ static void tide_palettes_init(int peek) {          /* Tide's palettes, or Peek'
         for (size_t i = 0; i < sizeof bright; i++) p[bright[i]] = air;
         for (size_t i = 0; i < sizeof soft; i++) p[soft[i]] = mix_rgb(air, water, 198);
         for (size_t i = 0; i < sizeof dark; i++) p[dark[i]] = deep;
+        p[THEME_CLR_WEATHER_SUN] = p[THEME_CLR_WEATHER_MOON] = p[THEME_CLR_WEATHER_RAIN] = air;
         p[THEME_CLR_STATUS_INFO] = p[THEME_CLR_TEXT_LYRICS] = air;       /* the others below: light enough for every water */
         p[THEME_CLR_STATUS_SUCCESS] = 0xA6F0B8;
         p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = 0xFFB3A6;
