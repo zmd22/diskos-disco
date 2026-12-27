@@ -98,6 +98,25 @@ void eqset_flat(eqset_t *s) {
     memset(s, 0, sizeof *s);
     s->used = 1;
 }
+int eqset_level(const eqset_t *s) {
+    if (!s->peq) {
+        for (int i = 0; i < EQ_NS; i++) if (s->simple[i]) return 0;
+        return 1;
+    }
+    for (int i = 0; i < s->nb; i++) if (eqt_has_gain(s->b[i].type) ? s->b[i].gain : s->b[i].on) return 0;
+    return !s->has_pre;
+}
+void eqset_reset(eqset_t *s) {
+    if (!s->peq) {
+        memset(s->simple, 0, sizeof s->simple);
+        return;
+    }
+    s->has_pre = 0;
+    for (int i = 0; i < s->nb; i++) {
+        if (eqt_has_gain(s->b[i].type)) s->b[i].gain = 0;
+        else s->b[i].on = 0;                               /* a cut has no gain: off is its zero */
+    }
+}
 static int simple_bands(const eqset_t *s, eqb_t *out) {
     for (int i = 0; i < EQ_NS; i++) {
         out[i] = FADER[i];
