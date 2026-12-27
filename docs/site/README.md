@@ -7,8 +7,8 @@ GitHub Pages serves `docs/` from `main`, so site changes go live when they reach
 
 The page is black, white and grey. All colour comes from the screens, and in the ball and the list no theme is
 favoured: same size, alphabetical order, and the ball starts on a random one. Peek and Smart Playlists are the exception: they are the
-stars and come first. **Readers own a Disc** and know FiiO's software, so never explain the hardware; say what Disco does and what it's like to use. Warm and
-concrete, no slogans, and every claim has to be true.
+stars and come first. **Readers own a Disc** and know FiiO's software, so never explain the hardware; say what Disco does and what it's like to use. Name the
+feature and say what it does in ordinary sentences: no scene-setting ("Some evenings…"), no clipped drama, no clever headings, no slogans. Every claim has to be true.
 
 1. **Hero:** the mirror ball (WebGL, in `site.js`). The half that faces you carries one theme, the half behind it the next. At rest the
    sphere is flat and the exact screen is shown. The flecks of light turn with it and take their tint from the screen. With reduced
@@ -17,7 +17,7 @@ concrete, no slogans, and every claim has to be true.
 2. **What changes on your Disc.**
 3. **Peek,** with `peek/peek.gif` cut to one Disc and three buttons that move it. **Smart Playlists,** always marked as highly experimental, off by default and
    optional, with the slow first scan (`#scan`).
-4. **The rest of the day:** Album Roulette (its rim turns), Immersive and Listening Stats large, the other features beside them. **Twelve themes. discfw underneath**
+4. **More features:** Album Roulette (its rim turns), Immersive and Listening Stats large, the other features beside them. **Twelve themes. discfw underneath**
    with the battery measurements.
 5. **Install,** with what is lost and the known limits. **Questions,** including Disco 4 owners (`#switch`). **Thanks and docs.**
 6. **Happy listening!**

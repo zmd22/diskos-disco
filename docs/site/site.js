@@ -52,7 +52,7 @@
   wheel.querySelector('.tap').hidden = calm.matches;
   wheel.querySelector('button').addEventListener('click', () => { ring.style.transform = `rotate(${turns += 1080}deg)`; });
   ring.addEventListener('transitionend', () => {
-    wheel.querySelector('.tap span').textContent = 'Here, it’s always the same album. On your Disc, it isn’t.';
+    wheel.querySelector('.tap span').textContent = 'This demo always stops on the same album.';
   });
 
   /* An answer that is linked to opens itself. */
