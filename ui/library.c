@@ -358,7 +358,7 @@ static int lib_row_h(void) {
     if (th_classic()) return 30;                       /* Graphite: + the 4 px gap = its 34 px menu pitch */
     if (!th_zune()) return th_null() ? 60 : 52;
     if (lib_zalbum()) return theme_font_size() == 2 ? 36 : 30;                             /* compact track rows under the album header */
-    return theme_font_size() == 2 ? 64 : 54;
+    return theme_font_size() == 2 ? 66 : 58;
 }
 static void zrow_two(lv_obj_t *r, const char *top, const char *sub, const char *right, int now);
 static void zcurve_rows(void);
@@ -2531,15 +2531,21 @@ static lv_obj_t *zlabel(lv_obj_t *p, const char *t, const lv_font_t *f, lv_color
 /* title (Light 21; the playing song Regular 19 in the accent), a grey line under it, an optional grey value at the right */
 /* Preserve Medium's original list sizes. Small and Large change both lines. */
 LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_16)
+LV_FONT_DECLARE(font_zune_light_28)
 static const lv_font_t *zlist_font(int kind) {
     int sz = theme_font_size();
-    if (kind == 1) return zune_font(sz == 0 ? &font_zune_regular_12 : sz == 2 ? &font_zune_regular_15 : &font_zune_regular_13);
+    if (kind == 1) return zune_font(sz == 0 ? &font_zune_regular_13 : sz == 2 ? &font_zune_regular_17 : &font_zune_regular_15);
     if (kind == 2) return zune_font(sz == 0 ? &font_zune_regular_17 : sz == 2 ? &font_zune_light_21 : &font_zune_light_18);
-    if (kind == 3) return zune_font(sz == 0 ? &font_zune_regular_17 : sz == 2 ? &font_zune_light_24 : &font_zune_regular_19);
-    return zune_font(sz == 0 ? &font_zune_light_18 : sz == 2 ? &font_zune_light_24 : &font_zune_light_21);
+    return zune_font(sz == 0 ? &font_zune_light_21 : sz == 2 ? &font_zune_light_28 : &font_zune_light_24);
 }
 static void zrow_two(lv_obj_t *r, const char *top, const char *sub, const char *right, int now) {
     const lv_font_t *ft = zlist_font(now ? 3 : 0), *fs = zlist_font(1);
+    char both[MDB_STR + 32];
+    if (sub && sub[0] && right && right[0]) {        /* "Various Artists · 25": the count joins the second line, the name gets the width */
+        snprintf(both, sizeof both, "%s \xC2\xB7 %s", sub, right);
+        sub = both;
+        right = NULL;
+    }
     int two = sub && sub[0], h1 = lv_font_get_line_height(ft), rw = 0;
     if (right && right[0]) {
         lv_point_t sz;
@@ -2572,10 +2578,10 @@ static void zcurve_rows(void) {
         int d = abs((a.y1 + a.y2) / 2 - 180);
         if (d > 178) d = 178;
         int in = zune_curve_inset(d, 0);
-        int x = in + 40, right = 360 - in - 24;
-        if (azon && right > 296) right = 296;
+        int x = in + 34, right = 360 - in - (lib_zalbum() ? 26 : 16);
+        if (azon && right > 300 && a.y2 > 158 && a.y1 < 202) right = 300;            /* only the rows beside the letter dot make room for it */
         int w = right - x;
-        if (w < 90) w = 90;
+        if (w < 130) w = 130;
         intptr_t key = ((intptr_t)w << 16 | (unsigned)x) + 1;               /* (w carries the letter dot's limit too) */
         if ((intptr_t)lv_obj_get_user_data(r) == key) continue;
         lv_obj_set_user_data(r, (void *)key);
@@ -2585,7 +2591,17 @@ static void zcurve_rows(void) {
             lv_obj_t *c = lv_obj_get_child(r, k);
             intptr_t ud = (intptr_t)lv_obj_get_user_data(c);
             if (ud <= 0 || !lv_obj_check_type(c, &lv_label_class)) continue;
-            int lw = w - lv_obj_get_x(c) - (int)(ud - 1);
+            int keep = (int)(ud - 1);
+            if (lib_zalbum() && lv_obj_get_child_count(r) == 3) {            /* a narrow row near the rim: the song's name before its length */
+                lv_obj_t *dl = lv_obj_get_child(r, 2);
+                int narrow = w < 236;
+                if (lv_obj_has_flag(dl, LV_OBJ_FLAG_HIDDEN) != narrow) {
+                    if (narrow) lv_obj_add_flag(dl, LV_OBJ_FLAG_HIDDEN);
+                    else lv_obj_remove_flag(dl, LV_OBJ_FLAG_HIDDEN);
+                }
+                if (narrow) keep = 0;
+            }
+            int lw = w - lv_obj_get_x(c) - keep;
             if (lw < 30) lw = 30;
             if (lv_obj_get_width(c) != lw) lv_obj_set_width(c, lw);
         }
@@ -2604,7 +2620,7 @@ static void zscroll_update(void) {
         float f = (float)sy / tot;
         if (f < 0) f = 0;
         if (f > 1) f = 1;
-        int st = 300 + (int)(f * 102);
+        int st = 334 + (int)(f * 68);                                          /* from below the title's end to the lower right */
         lv_arc_set_bg_angles(g_zarc, st % 360, (st + 18) % 360);
         lv_obj_remove_flag(g_zarc, LV_OBJ_FLAG_HIDDEN);
     }
@@ -2635,7 +2651,7 @@ static void zlinks_fit(lv_obj_t *r, const char *const *lb, const lv_event_cb_t *
         lv_obj_t *l = lv_label_create(o);
         lv_label_set_text(l, lb[k]);
         int quiet = lb[k][0] == '+';                          /* "+ playlist": the quieter extra */
-        lv_obj_set_style_text_font(l, quiet ? zune_font(&font_zune_regular_14) : zune_font(&font_zune_regular_15), 0);
+        lv_obj_set_style_text_font(l, quiet ? zune_font(&font_zune_regular_16) : zune_font(&font_zune_regular_19), 0);
         lv_obj_set_style_text_color(l, quiet ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
         ui_on(o, cb[k], LV_EVENT_CLICKED, NULL, act[k], UI_CORE);
     }
@@ -2700,10 +2716,10 @@ static void zalbum_header(const char *album, int n) {
     lv_obj_set_size(h, 360, 246);
     lv_obj_remove_flag(h, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     zcover(h, -46, 48, 192, n > 0 ? g_buf[0]->id : 0, album, 1);
-    const lv_font_t *ft = zune_font(&font_zune_semibold_22), *fa = zune_font(&font_zune_regular_14), *fm = zune_font(&font_zune_regular_13);
+    const lv_font_t *ft = zune_font(&font_zune_semibold_22), *fa = zune_font(&font_zune_regular_17), *fm = zune_font(&font_zune_regular_15);
     lv_point_t sz;
     lv_text_get_size(&sz, album, ft, 0, 0, 158, LV_TEXT_FLAG_NONE);
-    int lh = lv_font_get_line_height(ft), th = sz.y > lh ? 2 * lh : lh, y = 62;
+    int lh = lv_font_get_line_height(ft), th = sz.y > lh ? 2 * lh : lh, y = 56;
     lv_obj_t *t = lv_label_create(h);
     lv_label_set_text(t, album);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
@@ -2735,7 +2751,7 @@ static void zalbum_header(const char *album, int n) {
     lv_obj_set_style_text_font(m, fm, 0);
     lv_obj_set_style_text_color(m, TC(TEXT_MUTED), 0);
     lv_obj_set_pos(m, 166, y);
-    y += lv_font_get_line_height(fm) + 12;
+    y += lv_font_get_line_height(fm) + 6;
     if (y < 146) y = 146;
     static const char *const LB[] = { "play", "shuffle" }, *const LB2[] = { "+ playlist" };
     static const char *const AC[] = { "library.play_all", "library.shuffle" }, *const AC2[] = { "library.add_plist" };
@@ -2832,7 +2848,7 @@ static void zartist_row(lv_obj_t *r, int i) {                   /* artists (Figm
     lv_obj_t *l = lv_label_create(c);
     lv_label_set_text(l, in[0] ? zlow(in) : "?");
     lv_obj_set_style_text_font(l, ft, 0);
-    lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_color(l, TC(FIXED_MEDIA_WHITE), 0);          /* on a dark tile in the light look too */
     lv_obj_align(l, LV_ALIGN_CENTER, 0, -2);
     ui_library_row(r);
 }
@@ -2925,9 +2941,9 @@ static void zstrip_page(const char *meta, char (*names)[MDB_STR], const int *rep
     lv_obj_remove_flag(h, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *m = lv_label_create(h);
     lv_label_set_text(m, meta);
-    lv_obj_set_style_text_font(m, zune_font(&font_zune_regular_14), 0);
+    lv_obj_set_style_text_font(m, zune_font(&font_zune_regular_17), 0);
     lv_obj_set_style_text_color(m, TC(TEXT_MUTED), 0);
-    lv_obj_set_pos(m, 48, 4);
+    lv_obj_set_pos(m, 48, 0);
     static const char *const LB[] = { "play all", "shuffle" }, *const AC[] = { "library.play_all", "library.shuffle" };
     static const lv_event_cb_t CB[] = { play_all_cb, shuffle_all_cb };
     lv_obj_t *lk = lv_obj_create(h);
@@ -2962,7 +2978,7 @@ static void zstrip_page(const char *meta, char (*names)[MDB_STR], const int *rep
         lv_label_set_text(l, names[k]);
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
         lv_obj_set_size(l, 100, lv_font_get_line_height(zune_font(&font_zune_regular_13)));
-        lv_obj_set_pos(l, 0, 105);
+        lv_obj_set_pos(l, 0, 104);
         lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_13), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         ui_on(t, tile_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)(k + ud_off), "library.group", UI_CORE);
@@ -3319,8 +3335,9 @@ static void zlib_layout(void) {
     else lv_obj_remove_flag(g_zpiv, LV_OBJ_FLAG_HIDDEN);
     if (menu) lv_obj_remove_flag(g_zmusic, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(g_zmusic, LV_OBJ_FLAG_HIDDEN);
-    if (menu || full) lv_obj_add_flag(g_zfade[0], LV_OBJ_FLAG_HIDDEN);
+    if (menu) lv_obj_add_flag(g_zfade[0], LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(g_zfade[0], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_height(g_zfade[0], full ? 48 : 116);          /* an album: only the clock's strip, so its songs don't run through the time */
     if (menu) lv_obj_add_flag(g_zfade[1], LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(g_zfade[1], LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(g_zarc, LV_OBJ_FLAG_HIDDEN);
@@ -3334,6 +3351,20 @@ static void zlib_layout(void) {
     g_zac = g_zsc = NULL;
 }
 static void zlib_title(const char *t) {
+    LV_FONT_DECLARE(font_zune_light_40) LV_FONT_DECLARE(font_zune_light_32)
+    const lv_font_t *const F[] = { &font_zune_light_50, &font_zune_light_40, &font_zune_light_32 };
+    int k = 0;
+    lv_point_t sz;
+    for (; k < 3; k++) {                                        /* a long name (an artist, a playlist) steps down to stay on the glass */
+        lv_text_get_size(&sz, t, zune_font(F[k]), -2, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x <= (k ? 226 : 214)) break;
+    }
+    int last = k > 2;
+    if (last) k = 2;
+    lv_label_set_long_mode(g_title, last ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_font(g_title, zune_font(F[k]), 0);
+    lv_obj_set_size(g_title, last ? 226 : LV_SIZE_CONTENT, last ? lv_font_get_line_height(zune_font(F[2])) : LV_SIZE_CONTENT);
+    lv_obj_set_y(g_title, 32 + (lv_font_get_line_height(zune_font(F[0])) - lv_font_get_line_height(zune_font(F[k]))) / 2);
     lv_label_set_text(g_title, t);
 }
 static void zlib_chrome(lv_obj_t *root) {

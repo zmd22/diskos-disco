@@ -869,7 +869,7 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     ui_header(root, th_zune() ? "weather" : "Weather");
-    int low = th_zune() ? 14 : th_classic() ? 5 : 0, top = low > 10 ? 10 : low;   /* a heading that reaches further down */
+    int low = th_zune() ? 22 : th_classic() ? 5 : 0, top = low > 10 ? 10 : low;   /* a heading that reaches further down */
     g_wx_loc = wlabel(root, TF(USER_16), TC(TEXT_SECONDARY), 180, 69 + low, 230);   /* tap = change, hold = automatic */
     lv_label_set_long_mode(g_wx_loc, LV_LABEL_LONG_DOT);
     lv_obj_set_height(g_wx_loc, lv_font_get_line_height(TF(USER_16)));

@@ -745,8 +745,8 @@ static void zune_palettes_init(void) {
             p[THEME_CLR_SURFACE_RAISED] = 0x2A2A2E;
             p[THEME_CLR_CONTROL_TRACK] = 0x2E2E2E;
             p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
-            p[THEME_CLR_TEXT_SECONDARY] = 0x8A8A8A;
-            p[THEME_CLR_TEXT_MUTED] = 0x8A8A8A;
+            p[THEME_CLR_TEXT_SECONDARY] = 0xADADAD;
+            p[THEME_CLR_TEXT_MUTED] = 0xADADAD;
             p[THEME_CLR_TEXT_LYRICS] = 0xFFFFFF;
             p[THEME_CLR_TEXT_DISABLED] = 0x4A4A4A;
             p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
@@ -756,8 +756,8 @@ static void zune_palettes_init(void) {
             p[THEME_CLR_SURFACE_RAISED] = 0xE4E4E4;
             p[THEME_CLR_CONTROL_TRACK] = 0xD6D6D6;
             p[THEME_CLR_TEXT_PRIMARY] = 0x000000;
-            p[THEME_CLR_TEXT_SECONDARY] = 0x6E6E6E;
-            p[THEME_CLR_TEXT_MUTED] = 0x6E6E6E;
+            p[THEME_CLR_TEXT_SECONDARY] = 0x595959;
+            p[THEME_CLR_TEXT_MUTED] = 0x595959;
             p[THEME_CLR_TEXT_LYRICS] = 0x000000;
             p[THEME_CLR_TEXT_DISABLED] = 0xB4B4B4;
             p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;

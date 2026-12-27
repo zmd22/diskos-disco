@@ -2288,7 +2288,7 @@ static void zsettings_root(lv_obj_t *root) {
     lv_obj_set_style_text_font(t, &font_zune_semibold_11, 0);
     lv_obj_set_style_text_letter_space(t, 2, 0);
     lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 38);
 }
 
 /* a section page */
@@ -2323,14 +2323,16 @@ static void zcurve(lv_obj_t *list) {
         int e = abs(cy - 180) + 12;
         int right = e < 178 ? 180 + (int)sqrtf((float)(180 * 180 - e * e)) - 24 : 200;
         if (right > 330) right = 330;
-        lv_obj_set_style_translate_x(r, x, 0);
-        lv_obj_set_width(r, right - x > 120 ? right - x : 120);
+        if (lv_obj_get_style_translate_x(r, 0) != x) lv_obj_set_style_translate_x(r, x, 0);      /* on every scroll step: only what moved */
+        int w = right - x > 230 ? right - x : 230;               /* near the rim a name runs into the fade; squeezed, it shrank or began to scroll sideways */
+        if (lv_obj_get_style_width(r, 0) != w) lv_obj_set_width(r, w);
     }
 }
 static void zcurve_cb(lv_event_t *e) {
     zcurve(lv_event_get_target(e));
 }
 static void zsetlist(lv_obj_t *root) {
+    LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
     char t[64];
     zlower(t, sizeof t, settings_page_title(g_active_group));
     lv_obj_t *list = make_list(root);
@@ -2350,7 +2352,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *row = lv_obj_create(list);
         lv_obj_remove_style_all(row);
         kit_keep(row);
-        lv_obj_set_size(row, 300, 62);
+        lv_obj_set_size(row, 300, 66);
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         int onoff = setting_is_onoff(s);
@@ -2361,7 +2363,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *l = lv_label_create(row);
         kit_keep(l);
         lv_label_set_text(l, nm);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_19), 0);
+        lv_obj_set_style_text_font(l, zune_font(theme_font_size() == 0 ? &font_zune_light_21 : &font_zune_light_24), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(l, onoff ? lv_pct(70) : lv_pct(96));
@@ -2375,13 +2377,13 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *vl = lv_label_create(row);
         kit_keep(vl);
         lv_label_set_text(vl, v);
-        lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_17), 0);
         lv_obj_set_style_text_color(vl, (s->type == ST_READONLY || s->type == ST_ACTION || setting_unavailable(s)) ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
         lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(vl, lv_pct(92));
         if (v[0]) {
-            lv_obj_set_pos(l, 0, 4);
-            lv_obj_set_pos(vl, 2, 33);
+            lv_obj_set_pos(l, 0, 2);
+            lv_obj_set_pos(vl, 2, 35);
         }
         else {
             lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
@@ -2392,8 +2394,8 @@ static void zsetlist(lv_obj_t *root) {
             lv_obj_set_style_opa(row, 150, 0);
             lv_label_set_text(vl, "unavailable");
             lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_pos(l, 0, 4);
-            lv_obj_set_pos(vl, 2, 33);
+            lv_obj_set_pos(l, 0, 2);
+            lv_obj_set_pos(vl, 2, 35);
         }
         if (is_live_row(s)) {
             rescan_row_t *rr = malloc(sizeof *rr);
@@ -2402,8 +2404,8 @@ static void zsetlist(lv_obj_t *root) {
                 rr->lbl = l;
                 rr->vl = vl;
                 lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_set_pos(l, 0, 4);
-                lv_obj_set_pos(vl, 2, 33);
+                lv_obj_set_pos(l, 0, 2);
+                lv_obj_set_pos(vl, 2, 35);
                 rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
                 lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
                 rescan_row_tick(rr->tm);

@@ -6,6 +6,7 @@
 #include "braun.h"
 #include "theme_kit.h"
 #include "zune_dial.h"
+#include "textutil.h"
 #include <math.h>
 #include <stdlib.h>
 LV_FONT_DECLARE(font_zune_regular_13)
@@ -905,6 +906,14 @@ void songinfo_set(const track_state_t *st)
     lv_label_set_text(g_key[F_ARTIST],   th_null() ? (book ? "AUTHOR" : "ARTIST") : (book ? "Author" : "Artist"));
     lv_label_set_text(g_key[F_ALBUM],    th_null() ? (book ? "READ" : "ALBUM") : (book ? "Progress" : "Album"));
     lv_label_set_text(g_key[F_DURATION], th_null() ? "LENGTH" : (book ? "Total length" : "Duration"));
+    if (th_zune()) {                                                        /* its keys are lower case */
+        static const int K[] = { F_ARTIST, F_ALBUM, F_DURATION };
+        for (int k = 0; k < 3; k++) {
+            char low[32];
+            text_lower(low, sizeof low, lv_label_get_text(g_key[K[k]]));
+            lv_label_set_text(g_key[K[k]], low);
+        }
+    }
     if (book) {
         char pg[56] = "-";
         if (st->duration_ms > 0) {
