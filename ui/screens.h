@@ -263,6 +263,7 @@ void library_open_smart(void);
 int  instant_mix_shown(void);        /* instantmix.c: Smart Playlists are on, so the song menus offer it */
 int  instant_mix_busy(void);
 void instant_mix(void);              /* finds songs like the one playing and puts them after it */
+void instant_mix_from(int song_id);  /* plays this song, then songs like it */
 void library_open_album(const char *name);
 void library_open_album_focus(const char *album, const char *artist, const char *path);   /* album, current song highlighted */
 void library_open_artist(const char *name);
