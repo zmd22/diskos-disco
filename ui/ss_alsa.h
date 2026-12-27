@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/un.h>
@@ -24,6 +25,7 @@
 /* sockets for the Sendspin side of the program */
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <linux/sockios.h>
 #include "sendspin_crypto.h"
 #include "soundtap.h"
 
@@ -44,6 +46,7 @@ typedef struct {
     long long mpd_retry;
     char dev[24];
     int gain;                    /* Q15: the volume of an output that has none of its own */
+    int soft, vol;               /* that is such an output; the volume, 0..100 */
     char flag[128];              /* exists while the sound output is ours (ma.c waits for it to go) */
     int err_n;                   /* sync: smoothed distance from the wanted play time */
     double err_us;
@@ -120,6 +123,8 @@ static void ao_look(airplay_t *a) {                        /* which output is on
     int soft = !strcmp(name, "BT") || !strcmp(name, "USB");    /* the DAC has its own volume */
     snprintf(dev, sizeof dev, "%s", !strcmp(name, "BT") ? "plug:disc_bt" : !strcmp(name, "USB") ? "plug:disc_usb" : ao_spdif() ? "disc_spdif24" : "default");
     if (vol < 0 || vol > 100) vol = 100;
+    a->soft = soft;
+    a->vol = vol;
     a->gain = !soft || vol == 100 ? 32768 : (int)(32768 * (exp(vol / 25.0) - 1) / (exp(4.0) - 1));   /* MPD's own curve */
     if (strcmp(dev, a->dev)) {
         if (a->dev[0]) ao_stop(a);
@@ -128,7 +133,7 @@ static void ao_look(airplay_t *a) {                        /* which output is on
         fprintf(stderr, "output: %s\n", dev);
     }
 }
-static int ao_mpd_open(airplay_t *a) {
+static int ao_mpd_connect(airplay_t *a) {
     const char *path = getenv("DISCO_MPD_SOCK");
     struct sockaddr_un s = { .sun_family = AF_UNIX };
     struct timeval tv = { 1, 0 };
@@ -139,7 +144,11 @@ static int ao_mpd_open(airplay_t *a) {
     setsockopt(a->mpd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(a->mpd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     if (connect(a->mpd, (struct sockaddr *)&s, sizeof s) != 0) ao_mpd_close(a);
-    if (ao_mpd(a, NULL, r, sizeof r) != 0 || ao_mpd(a, "pause 1\n", r, sizeof r) != 0) return -1;
+    return ao_mpd(a, NULL, r, sizeof r);
+}
+static int ao_mpd_open(airplay_t *a) {
+    char r[512];
+    if (ao_mpd_connect(a) != 0 || ao_mpd(a, "pause 1\n", r, sizeof r) != 0) return -1;
     ao_look(a);
     return a->mpd >= 0 ? 0 : -1;
 }
