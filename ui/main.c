@@ -5311,7 +5311,7 @@ int main(int argc, char **argv) {
                                                          * (only on its own screen: Search, Queue or QS opened from it sit on top) */
                     sleep_touch = ui_volume_overlay_visible() || ui_np_overlay_active() || azjump_owns_point(p.x, p.y)   /* latch: the sleep popover owns this whole gesture, */
                                || ((screen_current() == SCR_EQ_EDITOR || screen_current() == SCR_EQ_BAND) && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
-                               || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's marker */
+                               || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's card pages */
                     seek_touch = dhome_owns_point(p.x, p.y) || simple_owns_point(p.x, p.y);
                     if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
                     if (fsart_touch || sleep_touch || shade_touch) {
