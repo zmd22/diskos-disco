@@ -373,7 +373,7 @@ void dunkel_track_menu(void) {
     ui_on(g_hdr_fav, fav_cb, LV_EVENT_CLICKED, NULL, "npmenu.fav", UI_REACHABLE);
     fav_paint();
     rule(p, 80);
-    static const char *const N[7] = { "Instant Mix", "Add to playlist", "Mood", "Go to album", "Go to artist", "Lyrics", "Song info" };
+    static const char *const N[7] = { "Mix", "Add to playlist", "Mood", "Go to album", "Go to artist", "Lyrics", "Song info" };
     static const char *const G[7] = { "@mix", LV_SYMBOL_PLUS, "@sphere", "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
     static const char *const A[7] = { "npmenu.mix", "npmenu.addpl", "npmenu.mood", "npmenu.album", "npmenu.artist", "npmenu.lyrics", "npmenu.info" };
     lv_obj_t *list = lv_obj_create(p);                          /* the rows, between Shuffle (left) and Repeat (right) */

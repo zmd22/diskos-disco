@@ -334,7 +334,7 @@ int main(int argc, char **argv) {
     ipc_send_cmd("0201000C0001");
     check(plays("A2", 3000), "queue: and then the album");
 
-    /* ---- Instant Mix: a new list goes on behind the song that plays (the reserved slot holds Many 0003, A1, Many 0001) */
+    /* ---- Mix: a new list goes on behind the song that plays (the reserved slot holds Many 0003, A1, Many 0001) */
     unsigned rev = ipc_list_rev();
     play(2, 3, "Alpha");
     plays("A3", 3000);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* Instant Mix: a "Like This Song" list in one tap from a song's menu. The song in the player goes on, and the list takes the
+/* Mix: a "Like This Song" list in one tap from a song's menu. The song in the player goes on, and the list takes the
  * place of what would have come after it; any other song starts first. Offered only while Smart Playlists are on. */
 #include "ipc.h"
 #include "musicdb.h"
@@ -39,9 +39,9 @@ static void start(const int *ids, int n) {          /* ids: the song the mix was
     mdb_plan_free(&plan);
     if (!ok) return;
     char t[80];
-    if (mode == 2) snprintf(t, sizeof t, "Instant Mix is ready, but Repeat One is on");
-    else if (mode == 4) snprintf(t, sizeof t, "Instant Mix is ready, but Single is on");
-    else snprintf(t, sizeof t, "Instant Mix: %d songs up next", m - 1);
+    if (mode == 2) snprintf(t, sizeof t, "Mix is ready, but Repeat One is on");
+    else if (mode == 4) snprintf(t, sizeof t, "Mix is ready, but Single is on");
+    else snprintf(t, sizeof t, "Mix: %d songs up next", m - 1);
     ui_toast(t);
 }
 static void tick(lv_timer_t *t) {

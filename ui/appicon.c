@@ -2,7 +2,7 @@
 /* App icons: every app has one, drawn in the colour its label already has, so it follows any theme. docs/APPS.md says
  * how to add one. disco_vec_icon(label, icon, size) turns a label into the icon:
  *   "@boom" "@sphere" "@vinyl" "@stats" "@cat" "@shelf"   the built-in apps
- *   "@apps" "@mic" "@mix"                                the Apps section, artists, Instant Mix
+ *   "@apps" "@mic" "@mix"                                the Apps section, artists, Mix
  *   "@file:<path>"                                       an installed app's own picture (BMP)
  *   "@letter:M"                                          an installed app without one
  * Any other text is left alone (a font glyph). */
@@ -228,7 +228,7 @@ static void cat_icon(lv_obj_t *label, int size) {
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     }
 }
-/* Instant Mix: a sound wave, five round-ended bars */
+/* Mix: a sound wave, five round-ended bars */
 static void mix_icon(lv_obj_t *label, int size) {
     static const unsigned char H[5] = { 10, 22, 30, 16, 8 };    /* heights in 36ths of the icon */
     icon_box(label, 11, size);
