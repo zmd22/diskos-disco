@@ -1204,8 +1204,8 @@ static const char *const OPT_MEMORY[] = { "Off", "Position", "Song" };
 static const char *const OPT_SMART_SPEED[] = { "Background", "Full speed" };
 static const char *const OPT_SMART_SPEED_D[] = { "Uses a quarter of one of the two processor cores.", "Uses whatever nothing else needs. Faster, warmer, more battery." };
 static const char *const OPT_SMART_LEN[] = { "30 seconds", "1 minute", "Whole song" };
-static const char *const OPT_SMART_LEN_D[] = { "From the middle of each song. About 8 of 10 picks are the same as with the whole song.",
-    "About 9 of 10 picks are the same as with the whole song. Takes twice as long.", "The most exact, and by far the slowest." };
+static const char *const OPT_SMART_LEN_D[] = { "From the middle of each song. The fastest.",
+    "A little closer to the whole song. Takes twice as long.", "The most exact, and by far the slowest." };
 static const char *const OPT_SMART_COUNT[] = { "20 songs", "30 songs", "50 songs", "100 songs" };
 static const char *const OPT_CSPEED[] = { "Normal", "Gentle" };
 static const char *const OPT_CSPEED_D[] = { "Up to 1.3 A.", "Up to 0.6 A: takes longer, stays cooler." };
@@ -1510,6 +1510,8 @@ static const setting_t TABLE[] = {
     { "Listen To", ST_CYCLER, "smart_len", 0, 0, 0, OPT_SMART_LEN, 3, NULL, NULL, 0, NULL, OPT_SMART_LEN_D },
     { "Playlist Length", ST_CYCLER, "smart_count", 0, 0, 0, OPT_SMART_COUNT, 4, NULL, NULL, 1,
       "Songs in a smart playlist.", NULL },
+    { "Follow Recent Songs", ST_TOGGLE, "smart_follow", 0, 1, 1, NULL, 0, NULL, NULL, 0,
+      "Mix goes more by what the last songs you let play have in common. The song it starts from still leads.", NULL },
     { "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
     { "Rescan When Charging", ST_TOGGLE, "rescan_charging", 0, 1, 1, NULL, 0, NULL, NULL, 0,
