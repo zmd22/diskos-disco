@@ -81,6 +81,8 @@ heat limit ([more](DISPLAY_SETTINGS.md#charging)). The **Sleep timer** in **Sett
 
 In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
 
+**Screensaver style** on the same page offers Cover, Analog, Minimal, Digital, Vinyl and Ring next to the theme's own, in every theme.
+
 Want something livelier? **Settings › Display › Screensaver & lock › Screensaver GIF** plays a mirror ball or your own GIFs
 ([more](DISPLAY_SETTINGS.md#display)).
 

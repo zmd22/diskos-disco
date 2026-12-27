@@ -4,6 +4,10 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Next version
 
+- **Six screensavers for every theme:** Cover, Analog, Minimal, Digital, Vinyl and Ring were only there in Ring and Stone. Now every theme offers
+  them next to its own (Display › Screensaver & lock › Screensaver style), redrawn, in the theme's type and accent. Vinyl is a real record now,
+  with the cover as its turning label. Your theme's own screensaver stays until you pick another.
+- **Fixed in the screensaver:** it could show "--:--" instead of the time, and boxes instead of Japanese titles.
 - **Zune is easier to read:** stronger thin type, larger names in the lists, settings, song info and on the lock screen, more room between rows
   and clearer greys, at every text size. Long names step down in size instead of being cut early.
 - **Fixed in Zune:** after a start the menu could go blank while scrolling, and a tap could open something else. Letters like g and y under a
