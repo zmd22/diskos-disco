@@ -243,9 +243,9 @@ void dunkel_test_addpl(void) {
 }
 
 /* ---- the track menu (A) ------------------------------------------------------------------------------------- */
-#define TM_TOP 40                                               /* with the Mood row: TM_TOP_MOOD, its rows a little closer */
+#define TM_TOP 40                                               /* with a sixth row: TM_TOP_MOOD, the rows a little closer; a seventh scrolls */
 #define TM_TOP_MOOD 22
-enum { TM_ADD, TM_MOOD, TM_ALBUM, TM_ARTIST, TM_LYRICS, TM_INFO };
+enum { TM_MIX, TM_ADD, TM_MOOD, TM_ALBUM, TM_ARTIST, TM_LYRICS, TM_INFO };
 static void pair_paint(lv_obj_t **pair) {                       /* Shuffle, Repeat: on = the accent and a dot */
     int wm = simple_cfg_get_int("work_mode", 0);                /* 0 in order, 1 shuffle, 3 repeat all, 2 repeat one */
     int on[2] = { wm == 1, wm == 2 || wm == 3 };
@@ -322,6 +322,7 @@ static void tm_cb(lv_event_t *e) {
     dunkel_sheet_close_all();
     track_state_t st;
     switch (a) {
+        case TM_MIX: instant_mix(); break;
         case TM_MOOD: ipc_get_state(&st); sphere_ui_tag(0, st.path, st.title); break;
         case TM_ALBUM: ui_np_open_album(); break;
         case TM_ARTIST: ui_np_open_artist(); break;
@@ -344,7 +345,7 @@ void dunkel_track_menu(void) {
     }
     snprintf(g_song, sizeof g_song, "%s", st.path);
     dunkel_sheet_close_all();
-    int mood = sphere_ui_enabled(), top = mood ? TM_TOP_MOOD : TM_TOP;
+    int mix = instant_mix_shown(), mood = sphere_ui_enabled(), rows = 5 + mix + mood, top = rows > 5 ? TM_TOP_MOOD : TM_TOP;
     lv_obj_t *p = sheet_new(top);
     /* the song: its cover, title and artist, the heart */
     lv_obj_t *art = lv_image_create(p);
@@ -372,12 +373,21 @@ void dunkel_track_menu(void) {
     ui_on(g_hdr_fav, fav_cb, LV_EVENT_CLICKED, NULL, "npmenu.fav", UI_REACHABLE);
     fav_paint();
     rule(p, 80);
-    static const char *const N[6] = { "Add to playlist", "Mood", "Go to album", "Go to artist", "Lyrics", "Song info" };
-    static const char *const G[6] = { LV_SYMBOL_PLUS, "@sphere", "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
-    static const char *const A[6] = { "npmenu.addpl", "npmenu.mood", "npmenu.album", "npmenu.artist", "npmenu.lyrics", "npmenu.info" };
-    g_row_right = 290;                                          /* the list between Shuffle (left) and Repeat (right) */
-    for (int k = 0, y = 86; k < 6; k++) {
-        if (k == TM_MOOD && !mood) continue;
+    static const char *const N[7] = { "Instant Mix", "Add to playlist", "Mood", "Go to album", "Go to artist", "Lyrics", "Song info" };
+    static const char *const G[7] = { "@mix", LV_SYMBOL_PLUS, "@sphere", "@vinyl", "@mic", LV_SYMBOL_LIST, LV_SYMBOL_FILE };
+    static const char *const A[7] = { "npmenu.mix", "npmenu.addpl", "npmenu.mood", "npmenu.album", "npmenu.artist", "npmenu.lyrics", "npmenu.info" };
+    lv_obj_t *list = lv_obj_create(p);                          /* the rows, between Shuffle (left) and Repeat (right) */
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, 66, 82);
+    lv_obj_set_size(list, 228, 360 - top - 82);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    if (rows > 6) lv_obj_set_style_pad_bottom(list, 40, 0);     /* the last row comes up to where the glass is wide */
+    else lv_obj_remove_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    kit_keep(list);
+    g_row_right = 224;
+    for (int k = 0, y = 4; k < 7; k++) {
+        if ((k == TM_MOOD && !mood) || (k == TM_MIX && !mix)) continue;
         const char *name = N[k];
         char named[40];
         lv_color_t ink = TC(TEXT_PRIMARY);
@@ -387,9 +397,9 @@ void dunkel_track_menu(void) {
             name = named;
             ink = sphere_ui_mood_ink(mx, my, TC(SURFACE));
         }
-        lv_obj_t *r = row(p, y, 82, G[k], NULL, name, ink, NULL, NULL);
-        if (mood) lv_obj_set_height(r, 39);
-        y += mood ? 39 : ROW_H;
+        lv_obj_t *r = row(list, y, 16, G[k], NULL, name, ink, NULL, NULL);
+        if (rows == 6) lv_obj_set_height(r, 39);
+        y += rows == 6 ? 39 : ROW_H;
         ui_on(r, tm_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k, A[k], UI_REACHABLE);
     }
     g_row_right = 300;

@@ -31,5 +31,7 @@ enum { PICK_IDLE, PICK_BUSY, PICK_READY, PICK_FEW, PICK_NO_SONG, PICK_UNREADABLE
 int  sonic_pick_start(int kind, int song_id, int want);
 int  sonic_pick_state(void);
 int  sonic_pick_take(int *ids, int cap);            /* the result, once */
+const char *sonic_pick_error(int state);            /* what to tell the user when it isn't PICK_READY */
+int  sonic_count(void);                             /* songs per list, as set by the user */
 
 #endif

@@ -871,6 +871,18 @@ int mdb_song_id_by_path(const char *path) {
     sqlite3_finalize(st);
     return id;
 }
+int mdb_song_id_playing(const char *path, int pos_id) {
+    int track = 0, id = 0;
+    sqlite3 *d = pos_id > 0 && mdb_song_subtrack(path, pos_id, &track, NULL, NULL) == 1 ? db_read() : NULL;
+    sqlite3_stmt *st = NULL;
+    if (d && sqlite3_prepare_v2(d, "SELECT ID FROM SONG WHERE PATH=? AND TRACK=? LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(st, 1, path, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(st, 2, track);
+        if (sqlite3_step(st) == SQLITE_ROW) id = sqlite3_column_int(st, 0);
+    }
+    sqlite3_finalize(st);
+    return id > 0 ? id : mdb_song_id_by_path(path);
+}
 
 /* On-demand ALBUM for a song ID. Returns 1 if a non-empty album was found. */
 int mdb_song_album(int id, char *out, int cap) {

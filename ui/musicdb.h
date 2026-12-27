@@ -68,6 +68,7 @@ const mdb_row_t *mdb_song(int i);
 /* On-demand absolute file path for a song ID (queries the DB). 1 on success. */
 int               mdb_song_path(int id, char *out, int cap);
 int               mdb_song_id_by_path(const char *path);   /* SONG.ID for an absolute path; 0 if not indexed */
+int               mdb_song_id_playing(const char *path, int pos_id);   /* the same for the player's song: of a CUE/ISO file the track that plays */
 /* On-demand ALBUM for a song ID. 1 if a non-empty album was found. */
 int               mdb_song_album(int id, char *out, int cap);
 int               mdb_song_meta_by_path(const char *path, char *album, int acap, char *artist, int arcap);
@@ -147,6 +148,7 @@ int mdb_queue_row_valid(int base_id, int ord, const char *path);   /* re-check a
 int mdb_queue_ord(int base_id, const char *path);   /* 1-based position of a still-matching queue row, 0 gone, -1 unknown */
 int mdb_sysconfig_play_mode(void);                                 /* the player's saved PLAY_MODE 0..4, -1 unreadable */
 int  ui_play_plan(mdb_plan_t *plan, int song_id);   /* main.c: play song_id through the plan (1 = sent) */
+int  ui_follow_plan(mdb_plan_t *plan, int song_id); /* main.c: the plan (type 5) becomes the list, and song_id, playing now, goes on (1 = sent) */
 int  mdb_artist_class_type(void);                          /* player Artist grouping: 0 ARTIST, 1 album artist, -1 unknown */
 int  mdb_keep_song_ids(int *ids, int n);   /* add-on apps: keep library song IDs only (in place), count kept */
 void mdb_log_play(const char *path, const char *title, const char *artist, const char *album, long long at, int ms);   /* Listening Stats */

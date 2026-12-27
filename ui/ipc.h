@@ -65,6 +65,8 @@ typedef struct {
 void ipc_queue_set(const ipc_qsong_t *q, int n);           /* all waiting songs, in play order */
 int  ipc_queue_play(int uid);                              /* this one now; those before it are skipped. 0=sent */
 int  ipc_queue_took(void);                                 /* the last waiting song that was started or passed over */
+int  ipc_list_follow(int start);                           /* the reserved slot becomes the list and the playing song goes on as its song `start` (from 0) */
+unsigned ipc_list_rev(void);                               /* bumps when that is done */
 #endif
 unsigned ipc_generation(void);         /* bumps on each /ui reattach (player restart) - v2.40 one-shot re-arm */
 #endif
