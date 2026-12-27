@@ -2240,6 +2240,8 @@ int main(int argc, char **argv) {
     cfg_load();
     if (getenv("QS_WIFI")) qs_wifi = atoi(getenv("QS_WIFI"));
     if (getenv("QS_BT")) qs_bt = atoi(getenv("QS_BT"));
+    void ma_test_send(int);
+    if (getenv("MA_SEND")) ma_test_send(atoi(getenv("MA_SEND")));
     if (!strcmp(argv[3], "migration") || !strcmp(argv[3], "reset")) {
         int prior = atoi(argv[1]), variant = atoi(argv[2]);
         assert(!cfg_set_int_deferred("volume", 37));
@@ -6371,6 +6373,10 @@ int main(int argc, char **argv) {
             scr = SCR_MA;
             screen_show(scr);
             ma_test_state(atoi(getenv("MA_STATE")));
+            void ma_test_track(const char *, const char *);
+            void ma_test_page(int, int);
+            if (getenv("MA_TITLE")) ma_test_track(getenv("MA_TITLE"), "M83");
+            ma_test_page(getenv("MA_SEND") && atoi(getenv("MA_SEND")) >= 0, getenv("MA_STEPS") ? atoi(getenv("MA_STEPS")) : 0);
             for (int i = 0; i < 30; i++) {
                 lv_tick_inc(10);
                 lv_timer_handler();

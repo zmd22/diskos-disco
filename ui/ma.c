@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Music Assistant (Sendspin) - the Disc as a Music Assistant player.
  * The sendspin-disc helper talks to Music Assistant and hands the audio to the Disc's own AirPlay receiver (mq_player
- * owns the audio hardware), or on discfw plays it itself while MPD is paused. This file is the UI side: the on/off switch, the screen that shows the connection while
- * nothing plays (SCR_MA), and Settings > Network > Music Assistant. While music plays, Music shows it like any song.
+ * owns the audio hardware), or on discfw plays it itself while MPD is paused. This file is the UI side: the on/off switch, the helper's status
+ * and Settings > Connectivity > Sendspin; the app itself (SCR_MA) is ma_screen.c. While music plays, Music shows it like any song.
  * Status from the helper: /tmp/ma/status, "key=value" lines (state=off|connecting|waiting|ready|playing|error, server=, msg=,
  * paired=, pair=digits:<code>|qr:<token> while a pairing code is shown, pair_note=). Sendspin 1.0 pairing: the code is
  * shown here on top of everything (the screen wakes), the Pairing PSK token lives in Settings > MA Sendspin. */
@@ -19,7 +19,8 @@
 #include "sendspin_crypto.h"
 #include "discfw.h"
 #include "textutil.h"
-#include "anim.h"
+#include "monotime.h"
+#include "sendsign.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -30,7 +31,6 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 
-enum { MA_OFF, MA_CONNECTING, MA_READY, MA_PLAYING, MA_ERROR, MA_WAITING };
 static int g_state = MA_OFF;
 static char g_server_seen[64];                             /* the server the helper is connected to */
 static char g_msg[96];
@@ -345,192 +345,65 @@ void ma_boot(void) {
     lv_timer_set_repeat_count(t, 1);
 }
 
-/* ---------------------------------------------------------------- SCR_MA */
-static lv_obj_t *g_ring, *g_glyph, *g_title, *g_status, *g_d1, *g_d2, *g_pill, *g_pill_lbl;
-static lv_timer_t *g_timer;
-static int g_spin = -1;
-
-static void set_spin(int spin, int full) {
-    int key = spin ? 2 : full;
-    if (key == g_spin || !g_ring) return;
-    g_spin = key;
-    lv_anim_delete(g_ring, anim_arc_rotation_exec);
-    lv_obj_set_style_arc_color(g_ring, ui_current_accent(), LV_PART_INDICATOR);
-    if (spin) {
-        lv_arc_set_value(g_ring, 260);
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, g_ring);
-        lv_anim_set_exec_cb(&a, anim_arc_rotation_exec);
-        lv_anim_set_values(&a, 270, 270 + 360);
-        lv_anim_set_duration(&a, 1400);
-        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-        lv_anim_start(&a);
-    } else {
-        lv_arc_set_rotation(g_ring, 270);
-        lv_arc_set_value(g_ring, full ? 1000 : 0);
-    }
-}
-/* the stylised "MA": two rounded strokes, drawn (no font has it at this size) */
-static const lv_point_precise_t MK_M[] = { {0, 40}, {0, 2}, {17, 26}, {34, 2}, {34, 40} };
-static const lv_point_precise_t MK_A[] = { {42, 40}, {57, 2}, {72, 40} };
-static const lv_point_precise_t MK_AX[] = { {48, 27}, {66, 27} };
-static lv_obj_t *mk_line(lv_obj_t *box, const lv_point_precise_t *p, int n) {
-    lv_obj_t *l = lv_line_create(box);
-    lv_line_set_points(l, p, n);
-    lv_obj_set_style_line_width(l, 7, 0);
-    lv_obj_set_style_line_rounded(l, true, 0);
-    lv_obj_set_style_line_color(l, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(l, 4, 4);
-    return l;
-}
-static lv_obj_t *ma_mark(lv_obj_t *root, int x, int y) {
-    lv_obj_t *box = lv_obj_create(root);
-    lv_obj_remove_style_all(box);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(box, 84, 50);
-    lv_obj_align(box, LV_ALIGN_CENTER, x, y);
-    mk_line(box, MK_M, 5);
-    mk_line(box, MK_A, 3);
-    mk_line(box, MK_AX, 2);
-    return box;
-}
-static void txt(lv_obj_t *l, const char *t) {
-    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
-}
-
-void ma_refresh(void) {
-    if (!g_title) return;
+/* ---------------------------------------------------------------- what the app shows (ma_screen.c) */
+const ma_view_t *ma_view(void) {
+    static ma_view_t v;
     labels_load();
     status_read();
-    char st[64] = "", d1[120] = "", d2[120] = "";
-    const char *srv = g_server_seen[0] ? g_server_seen : (strcmp(g_ma_server_lbl, "Auto") ? g_ma_server_lbl : "");
-    switch (g_state) {
-        case MA_OFF:
-            snprintf(st, sizeof st, "Off");
-            snprintf(d1, sizeof d1, "A Sendspin player for");
-            snprintf(d2, sizeof d2, "Music Assistant");
-            break;
-        case MA_CONNECTING:
-            if (!wifi_radio_live()) {                          /* say why it can't connect, not just that it's trying */
-                snprintf(st, sizeof st, "Wi-Fi is off");
-                snprintf(d1, sizeof d1, "Turn on Wi-Fi to reach");
-                snprintf(d2, sizeof d2, "Music Assistant");
-                break;
-            }
-            snprintf(st, sizeof st, "Looking for Music Assistant");
-            snprintf(d1, sizeof d1, "%s", srv[0] ? srv : "On your network");
-            break;
-        case MA_WAITING:
-            snprintf(st, sizeof st, "Connected");
-            snprintf(d1, sizeof d1, "Approve or pair %s", g_ma_name_lbl);
-            snprintf(d2, sizeof d2, "in %s", srv[0] ? srv : "Music Assistant");
-            break;
-        case MA_READY:
-        case MA_PLAYING:
-            if (g_mt[0]) {                                     /* a track: what it is (Music shows it in full) */
-                snprintf(st, sizeof st, g_state == MA_PLAYING ? "Playing" : "Paused");
-                text_copy(d1, sizeof d1, g_mt);
-                text_copy(d2, sizeof d2, g_martist);
-            } else {
-                snprintf(st, sizeof st, g_paired ? "Ready, paired" : "Ready");
-                snprintf(d1, sizeof d1, "Pick %s there", g_ma_name_lbl);
-                snprintf(d2, sizeof d2, "%s", srv[0] ? srv : "Music Assistant");
-            }
-            break;
-        case MA_ERROR:
-            if (!wifi_radio_live()) {
-                snprintf(st, sizeof st, "Wi-Fi is off");
-                snprintf(d1, sizeof d1, "Turn on Wi-Fi to reach");
-                snprintf(d2, sizeof d2, "Music Assistant");
-                break;
-            }
-            if (!strcmp(g_msg, "Waiting for Wi-Fi")) {           /* on, but on no network: a new firmware doesn't know the password */
-                snprintf(st, sizeof st, "Wi-Fi isn't connected");
-                snprintf(d1, sizeof d1, "Pick your network in");
-                snprintf(d2, sizeof d2, "Settings > Wi-Fi");
-                break;
-            }
-            snprintf(st, sizeof st, "Can't reach Music Assistant");
-            snprintf(d1, sizeof d1, "%s", g_msg[0] ? g_msg : (srv[0] ? srv : "Check the server in Settings"));
-            snprintf(d2, sizeof d2, "Trying again");
-            break;
-    }
-    txt(g_status, st);
-    txt(g_d1, d1);
-    txt(g_d2, d2);
-    set_spin(g_state == MA_CONNECTING, (g_state >= MA_READY && g_state != MA_ERROR) || g_state == MA_WAITING);
-    int on = g_state != MA_OFF;
-    txt(g_pill_lbl, on ? "Turn off" : "Turn on");
-    lv_obj_set_style_bg_color(g_pill, theme_color_from_rgb(on ? TH_SURF1 : TH_ACCENT), 0);
+    v.state = g_state;
+    v.wifi = g_test >= 0 || wifi_radio_live();
+    v.paired = g_paired;
+    v.shown = g_test >= 0 || ipc_external_active();
+    v.server = g_server_seen[0] ? g_server_seen : strcmp(g_ma_server_lbl, "Auto") ? g_ma_server_lbl : "";
+    v.msg = g_msg;
+    v.title = g_mt;
+    v.artist = g_martist;
+    v.dur = g_dur;
+    v.pos = g_prog + (g_state == MA_PLAYING && g_speed > 0 ? (long)((mono_ms() - g_prog_at) * g_speed / 1000) : 0);
+    if (v.pos < 0) v.pos = 0;
+    return &v;
 }
-void ma_test_state(int s) {
+void ma_test_state(int s) {                                 /* host renders */
     g_test = s;
+    if (s == MA_READY || s == MA_PLAYING || s == MA_WAITING) snprintf(g_server_seen, sizeof g_server_seen, "Music Assistant");
     ma_refresh();
-}      /* host renders */
+}
+void ma_test_track(const char *title, const char *artist) {
+    snprintf(g_mt, sizeof g_mt, "%s", title);
+    snprintf(g_martist, sizeof g_martist, "%s", artist);
+    g_dur = 243000;
+    g_prog = 91000;
+    g_speed = 0;
+    ma_refresh();
+}
+/* sending the Disc's own sound: not there yet */
+static int g_test_send = -1;
+__attribute__((weak)) int ma_send_supported(void) { return g_test_send >= 0; }
+__attribute__((weak)) int ma_send_is_on(void) { return g_test_send > 0; }
+__attribute__((weak)) void ma_send_set_on(int on) { (void)on; }
+__attribute__((weak)) int ma_send_state(char *who, int cap) {
+    if (g_test_send == 3) snprintf(who, (size_t)cap, "Living Room");
+    return g_test_send > 0 ? g_test_send : 0;
+}
+void ma_test_send(int state) {                               /* host renders */
+    g_test_send = state;
+    send_sign_sync();
+}
 static void tick(lv_timer_t *t) {
     (void)t;
     helper_watch();
+    send_sign_sync();
     if (screen_current() == SCR_MA) ma_refresh();
     else status_read();
     pair_overlay_sync();
+}
+void ma_start_tick(void) {                                   /* with the screen: a pairing code shows within half a second */
+    lv_timer_create(tick, 500, NULL);
 }
 /* playing through Music Assistant: keeps the Disc from its idle power-off (main.c -> power_tick) */
 int ma_playing(void) {
     return ma_is_on() && g_state == MA_PLAYING;
 }
-static void pill_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) ma_set_on(!ma_is_on());
-}
-static lv_obj_t *label(lv_obj_t *root, const lv_font_t *font, uint32_t col, int y, int w) {
-    lv_obj_t *l = lv_label_create(root);
-    lv_label_set_text(l, "");
-    lv_obj_set_style_text_font(l, font, 0);
-    lv_obj_set_style_text_color(l, theme_color_from_rgb(col), 0);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(l, w);
-    lv_obj_align(l, LV_ALIGN_CENTER, 0, y);
-    return l;
-}
-void ma_create(lv_obj_t *root) {
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    g_ring = lv_arc_create(root);
-    lv_obj_remove_style(g_ring, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(g_ring, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(g_ring, 132, 132);
-    lv_obj_align(g_ring, LV_ALIGN_CENTER, 0, -76);
-    lv_arc_set_bg_angles(g_ring, 0, 360);
-    lv_arc_set_range(g_ring, 0, 1000);
-    lv_arc_set_rotation(g_ring, 270);
-    lv_obj_set_style_arc_width(g_ring, 6, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(g_ring, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(g_ring, 6, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(g_ring, true, LV_PART_INDICATOR);
-    g_glyph = ma_mark(root, 0, -76);
-    g_title  = label(root, TH_F_TITLE, TH_TXT1, 6, 260);
-    lv_label_set_text(g_title, "Sendspin");
-    g_status = label(root, TF(UI_16), TH_ACCENT, 36, 260);
-    g_d1     = label(root, TH_F_DETAIL, TH_TXT2, 64, 250);
-    g_d2     = label(root, TH_F_DETAIL, TH_TXT3, 86, 250);
-    g_pill = lv_button_create(root);
-    lv_obj_remove_style_all(g_pill);
-    lv_obj_set_size(g_pill, 112, 40);
-    lv_obj_align(g_pill, LV_ALIGN_CENTER, 0, 128);
-    lv_obj_set_ext_click_area(g_pill, 4);
-    lv_obj_set_style_radius(g_pill, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(g_pill, LV_OPA_COVER, 0);
-    lv_obj_add_event_cb(g_pill, pill_cb, LV_EVENT_CLICKED, NULL);
-    g_pill_lbl = lv_label_create(g_pill);
-    lv_obj_set_style_text_font(g_pill_lbl, TH_F_DETAIL, 0);
-    lv_obj_set_style_text_color(g_pill_lbl, TC(TEXT_PRIMARY), 0);
-    lv_label_set_text(g_pill_lbl, "Turn on");
-    lv_obj_center(g_pill_lbl);
-    g_timer = lv_timer_create(tick, 500, NULL);              /* a pairing code shows within half a second */
-    ma_refresh();
-}
-
 /* ---------------------------------------------------------------- Settings > Network > Music Assistant: text rows */
 static void server_done(const char *t) {
     if (!t) return; /* cancel is distinct from saving an empty field (Auto) */

@@ -115,7 +115,7 @@ static const struct {
     { "Queue", LV_SYMBOL_LIST, 0, queue_open }, { "Library", LV_SYMBOL_DIRECTORY, 0, mm_library },
     { "Search", TH_IC_SEARCH, 2, mm_search }, { "Shuffle", LV_SYMBOL_SHUFFLE, 0, mm_shuffle },
     { "Equalizer", "EQ", 0, mm_eq }, { "Modes", LV_SYMBOL_USB, 0, modes_open },
-    { "Sendspin", "MA", 0, mm_ma }, { "Bluetooth", LV_SYMBOL_BLUETOOTH, 0, bt_open },
+    { "Sendspin", "@sendspin", 0, mm_ma }, { "Bluetooth", LV_SYMBOL_BLUETOOTH, 0, bt_open },
     { "Wi-Fi", LV_SYMBOL_WIFI, 0, wifi_open }, { "Weather", "\xEF\x86\x85", 1, weather_app_open },
     { "Apps", "@apps", 0, appshelf_open }, { "Settings", LV_SYMBOL_SETTINGS, 0, mm_settings },
 };

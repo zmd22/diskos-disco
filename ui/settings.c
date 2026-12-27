@@ -1962,8 +1962,13 @@ static const char *subgroup_parent(int i) {
     if (!has_hints() && !strcmp(SUBGROUP[i].child, "How to")) return "System";
     return SUBGROUP[i].parent;
 }
+static const char *g_only;                               /* the page setlist_open_only() opened */
 int settings_back_consumed(void) {
     if (!g_active_group) return 0;
+    if (g_only && !strcmp(g_active_group, g_only)) {
+        g_only = NULL;
+        return 0;
+    }
     for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++)
         if (!strcmp(g_active_group, SUBGROUP[i].child)) {
             g_active_group = subgroup_parent((int)i);
@@ -2971,8 +2976,13 @@ void setlist_open(const char *group) {
     screen_need(SCR_SETTINGS);
     const char *page = group ? page_find(group) : NULL;
     if (!page) return;
+    g_only = NULL;
     g_active_group = page;
     screen_show(SCR_SETLIST);
+}
+void setlist_open_only(const char *group) {
+    setlist_open(group);
+    g_only = g_active_group;
 }
 static void hub_cb(lv_event_t *e) {
     list_back_cb(e);

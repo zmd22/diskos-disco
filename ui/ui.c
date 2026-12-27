@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "sendsign.h"
 #include "scrub_math.h"
 #include "simple_theme.h"
 #include "imm_record.h"
@@ -3809,7 +3810,7 @@ static int zune_fit_row(lv_obj_t *o, int width) {
     const char *txt = g_zidle != 1 ? (o == title ? g_ztitle_input : o == artist ? g_zartist_input : g_zalbum_input) : lv_label_get_text(o);
     const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
     lv_point_t z;
-    lv_text_get_size(&z, txt, f, 0, 0, width, LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&z, txt, f, 0, 0, width - (o == title ? send_sign_room() : 0), LV_TEXT_FLAG_NONE);
     int lh = lv_font_get_line_height(f), h = !txt[0] ? 0 : z.y > lh ? 2*lh : lh;
     if (lv_label_get_long_mode(o) != LV_LABEL_LONG_DOT) lv_label_set_long_mode(o, LV_LABEL_LONG_DOT);
     if (lv_obj_get_style_width(o, 0) != width || lv_obj_get_style_height(o, 0) != h) {
@@ -6517,6 +6518,8 @@ void ui_create(lv_obj_t *root)
     style_text(title, &s_font20, TC(TEXT_PRIMARY));
     lv_label_set_long_mode(title, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_label_set_text(title, "No Track");
+    send_sign_title(title, zune_col_chain);
+    send_sign_title(title_sh, NULL);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 198);
 
     artist = lv_label_create(scr);

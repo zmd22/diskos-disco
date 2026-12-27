@@ -9,6 +9,7 @@
  * mix the other way, anti-aliasing included. That costs no second set of labels and redraws only the strip that moved.
  *
  * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
+#include "sendsign.h"
 #include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
@@ -402,7 +403,7 @@ static void title_fit(void) {
     for (k = wide ? 2 : 0; k < 3; k++) {
         face[k] = *S[k].f;
         face[k].fallback = ui_font_cjk_behind(S[k].f, S[k].px);
-        if (ot_break_lines(h_ttl, &face[k], TITLE_W, h_low ? 3 : S[k].lines, b, sizeof b, &widest)) break;
+        if (ot_break_lines(h_ttl, &face[k], TITLE_W - send_sign_room(), h_low ? 3 : S[k].lines, b, sizeof b, &widest)) break;
     }
     int cut = k == 3;                               /* still too long: three lines of the smallest, cut with "..." */
     if (cut) k = 2;
@@ -414,7 +415,7 @@ static void title_fit(void) {
     lv_label_set_text(h_title, cut ? h_ttl : b);
     if (cut) n = 3;
     else for (const char *p = b; *p; p++) if (*p == '\n') n++;
-    int h = lh + (n - 1) * pitch, x = 24 + (!cut && widest < TITLE_W - 10 ? 10 : 0);
+    int h = lh + (n - 1) * pitch, x = 24 + (!cut && widest < TITLE_W - send_sign_room() - 10 ? 10 : 0);
     if (h_low && n == 3 && x < 34) x = 30;          /* its first line is higher, where the glass is narrower */
     lv_obj_set_size(h_title, TITLE_W + 4, h);
     lv_obj_set_pos(h_title, x, (h_low ? 211 : 198) - (h - f->base_line));    /* the last line stands here */
@@ -718,6 +719,7 @@ static void tide_home_create(lv_obj_t *root) {
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     ui_on(hit, title_cb, LV_EVENT_ALL, NULL, "np.title", UI_CORE);
     h_title = ot_text(h_root, "", &font_tide_52);
+    send_sign_title(h_title, title_fit);
     h_artist = ot_text(h_root, "", TF(UI_24));
     lv_label_set_long_mode(h_artist, LV_LABEL_LONG_DOT);
     for (int k = 0; k < 3; k++) {

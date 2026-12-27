@@ -430,7 +430,7 @@ static const dk_item_t MENU[] = {
     { "Shuffle Songs", LV_SYMBOL_SHUFFLE, "dunkel.menu.shuffle", go_shuffle },
     { "Equalizer", "\xEF\x87\x9E",   "dunkel.menu.eq",       go_eq },
     { "Modes",     LV_SYMBOL_USB,       "dunkel.menu.modes",    modes_open },
-    { "Sendspin",  "\xEF\x83\x82",   "dunkel.menu.sendspin", go_ma },
+    { "Sendspin",  "@sendspin", "dunkel.menu.sendspin", go_ma },
     { "Bluetooth", LV_SYMBOL_BLUETOOTH, "dunkel.menu.bt",       bt_open },
     { "Wi-Fi",     LV_SYMBOL_WIFI,      "dunkel.menu.wifi",     wifi_open },
     { "Weather",   "\xEF\x86\x85",   "dunkel.menu.weather",  weather_app_open },

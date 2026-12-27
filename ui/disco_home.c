@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "sendsign.h"
 #include "scrub_math.h"
 #include "simple_theme.h"
 #include "onboarding.h"
@@ -242,6 +243,7 @@ static void ctl_tick(lv_timer_t *t) {
     if (g_ctl_shown && idle >= 5000 && !g_scrub && !g_ov) ctl_show(0);
     else if (!g_ctl_shown && idle < 300) ctl_show(1);                  /* any touch brings them back */
 }
+static void title_refit(void);
 static void gz_flash(const char *glyph) {
     if (sq()) {
         simple_playback_feedback(glyph);
@@ -1472,6 +1474,8 @@ void dhome_create(lv_obj_t *root) {
     g_artist = dl_make(g_trk, &L_ARTIST, ui_np_font(20), 284, 32, LV_ALIGN_TOP_MID, 0, 42, 1);
     dl_scroll5(&L_TITLE);
     dl_scroll5(&L_ARTIST);
+    send_sign_title(L_TITLE.fg, title_refit);
+    send_sign_title(L_TITLE.sh, NULL);
     dhome_title_apply();
     underline_create(root);
     dl_make(root, &L_EL, TF(UI_14), -1, 0, LV_ALIGN_TOP_LEFT, UL_X + 8, UL_Y + 8, 1);                /* a size up, in from the rim */
@@ -2447,6 +2451,10 @@ static int dt_lines(const lv_font_t *f, int w) {
     lv_text_get_size(&p, L_TITLE.cur, f, 0, 0, w, LV_TEXT_FLAG_NONE);
     return p.y / lv_font_get_line_height(f);
 }
+static void title_refit(void) {                                         /* the sign for sending came or went */
+    g_dt_cur[0] = 0;
+    if (th_dunkel() && dk_text_field()) dk_text_place();
+}
 static void dk_text_place(void) {
     if (!g_trk || !L_TITLE.fg) return;
     track_state_t st;
@@ -2464,7 +2472,7 @@ static void dk_text_place(void) {
     if (g_idle) tf = TF(MUSIC_TITLE);
     else for (int i = 0; i < 3; i++) {
         tf = F[i];
-        if ((lines = dt_lines(tf, w)) <= 2) break;
+        if ((lines = dt_lines(tf, w - send_sign_room())) <= 2) break;
     }
     if (lines > 2) lines = 2;                                           /* longer still: it ends in "..." */
     int th = lines * lv_font_get_line_height(tf), ah = lv_font_get_line_height(af), bh = lines == 1 && !g_idle && st.album[0] ? 28 : 0;
