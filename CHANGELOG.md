@@ -2,6 +2,11 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Next version
+
+- **Mix can follow your mood:** with **Follow Recent Songs** on (Settings › Library › Smart Playlists, off by default), what the last songs you let
+  play have in common counts more. The song a mix starts from still leads.
+
 ## 5.3.1
 
 **Mix, smart playlists that vary, Peek's moving volume, and many fixes.** [Release notes](docs/releases/v5.3.1.md)

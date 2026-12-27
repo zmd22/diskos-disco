@@ -131,6 +131,43 @@ with tempfile.TemporaryDirectory(prefix='sonic-') as tmp:
     db.execute('DELETE FROM PLAY_LOG'); db.commit()
     print('PASS another list each time, from the closest songs; songs heard lately stay out while there are others')
 
+    # Mix with "Follow Recent Songs"
+    usual = sum(W)
+    libvar = lambda: [sum((F[i][k] - sum(F[j][k] for j in others) / len(others)) ** 2 for i in others) / len(others) for k in range(23)]
+    def follow(seed, rec):                                    # the same sum, written again
+        far = sorted(dist(F[seed], F[i]) for i in others)
+        rec = [i for i in rec if sum(x < dist(F[seed], F[i]) for x in far) * 2 <= len(far)]
+        if len(rec) < 3: return W
+        S = [F[seed]] + [F[i] for i in rec]; lib = libvar(); v = []
+        for k in range(23):
+            m = sum(x[k] for x in S) / len(S); v.append(sum((x[k] - m) ** 2 for x in S) / (len(S) - 1) / lib[k])
+        v[10:] = [sum(v[10:]) / 13] * 13
+        w = [W[k] * min(5, max(.2, (len(S) + 1) / (len(S) * v[k] + 1))) for k in range(23)]
+        w = [x * usual / sum(w) for x in w]
+        return [min(w[0], .25)] + w[1:]
+    def played(songs, ago=60, ms=150000):
+        db.execute('DELETE FROM PLAY_LOG')
+        for n, i in enumerate(songs): db.execute('INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE) SELECT ?,?,PATH,TITLE FROM SONG WHERE ID=?', (int(time.time()) - ago - 200 * (len(songs) - n), ms, i))
+        db.commit()
+    moved = 0
+    for seed in (133, 12, 77):
+        others = [i for i in ok if i != seed]; close = sorted(others, key=lambda i: dist(F[seed], F[i]))
+        def want(rec, heard, seed=seed):
+            w = follow(seed, rec); d2 = lambda i: sum(x * (a - b) ** 2 for x, a, b in zip(w, F[seed], F[i]))
+            return choose([i for i in sorted(others, key=d2) if i not in heard], seed, 10)
+        few, rec, far = close[30:32], close[20:90:14][:5], close[-5:]
+        for songs, use, kw in ((rec, rec, {}), (rec + few, (rec + few)[-5:], {}), (few, [], {}), (far, [], {}), (rec, [], dict(ms=40000)), (rec, [], dict(ago=20000)), (rec, [], dict(ago=-9000)), ([], [], {})):
+            played(songs, **kw)
+            on, off, like = [ids(x) for x in run('cfg 5 1', f'pick 3 {seed} 10', 'cfg 5 0', f'pick 3 {seed} 10', f'pick 0 {seed} 10')]
+            assert off == like == want([], songs), (seed, songs, off, like)
+            assert on == want(use, songs), (seed, songs, kw, on, want(use, songs))
+            assert use or on == off
+            moved += on != off
+        assert follow(seed, rec)[0] <= .25
+    assert moved >= 3, moved
+    played([])
+    print('PASS Mix follows what the last songs have in common; off, skipped, few, old and far-off songs change nothing')
+
     # two albums with one name; a compilation without an album artist; one album in two folders
     old = db.execute('SELECT ID,PATH,ALBUM,ARTIST FROM SONG').fetchall()
     db.execute('UPDATE SONG SET ALBUM="Hits",ALBUM_ARTIST="X",PATH=replace(PATH,"/card/","/card/../card/") WHERE ID BETWEEN 100 AND 109')

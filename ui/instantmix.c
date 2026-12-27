@@ -56,7 +56,7 @@ static void tick(lv_timer_t *t) {
 }
 static void find(int id) {
     if (!g_tm && sonic_pick_state() != PICK_BUSY) (void)sonic_pick_take(NULL, 0);   /* a result nobody waited for */
-    if (g_tm || !sonic_pick_start(SONIC_LIKE, id, sonic_count())) {
+    if (g_tm || !sonic_pick_start(SONIC_MIX, id, sonic_count())) {
         ui_toast("Still finding songs");
         return;
     }

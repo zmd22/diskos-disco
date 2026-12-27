@@ -149,6 +149,7 @@ static const display_entry_t LAYOUT[] = {
     {"smart_speed", NULL, NULL, "Smart Playlists", NULL},
     {"smart_len", NULL, NULL, "Smart Playlists", NULL},
     {"smart_count", NULL, NULL, "Smart Playlists", NULL},
+    {"smart_follow", NULL, NULL, "Smart Playlists", NULL},
 
     {NULL, apply_wifi, NULL, "Connectivity", NULL},
     {NULL, apply_ma_group, NULL, "Connectivity", NULL},

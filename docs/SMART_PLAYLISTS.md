@@ -34,6 +34,10 @@ Every list and mix comes out a little different, and the last 200 songs you hear
 A song is never in a playlist twice, not even as a copy on another album, and an artist gets three places at most. Play, shuffle, or keep the
 list with **+ Playlist**. **Playlist Length** sets 20, 30, 50 or 100 songs.
 
+**Follow Recent Songs** (off by default) is for Mix alone. It looks at the last five songs you let play, at least halfway and within the last three
+hours, and what they have in common counts more: after a few warm, quiet songs, warm and quiet matters more than the key. The song the mix
+starts from still leads. Songs that are nothing like it are left out, and with fewer than three others Mix works as usual.
+
 ## The sound scan
 
 **The first scan is slow, but it only happens once.** Disco has to listen to every song before it can compare them, and that is a lot of work for the
@@ -82,6 +86,8 @@ temperature. How good the picks are is a matter of taste: on this Disc they soun
 
 The analysis is that of [bliss](https://github.com/Polochon-street/bliss-rs), the library behind blissify for MPD: 23 numbers for a song's tempo,
 timbre, loudness and harmony. The distance between two songs is the distance between their numbers, with bliss's own weights.
+Follow Recent Songs moves those weights as bliss's `variance_based_weight_matrix` does, but starts from bliss's own weights, compares with how much
+your library differs, limits how far each one can move, and never lets tempo count more than usual.
 
 - `sonic/` is the program that listens to one song at a time (Rust, GPL-3.0-only). It runs with the lowest priority and is the first to go when memory runs out.
 - `ui/sonic.c` keeps the numbers in `/usr/data/diskos_sound.db` (108 bytes a song), runs the program and picks the songs.

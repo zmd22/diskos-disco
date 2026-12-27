@@ -24,11 +24,12 @@ int  sonic_paused(void);
 void sonic_status(sonic_status_t *s);
 void sonic_status_text(char *state, int sn, char *detail, int dn);   /* "Scan: 9 h left", "8,412 of 27,922" */
 
-enum { SONIC_LIKE, SONIC_JOURNEY, SONIC_ALBUMS };
+enum { SONIC_LIKE, SONIC_JOURNEY, SONIC_ALBUMS, SONIC_MIX };
 enum { PICK_IDLE, PICK_BUSY, PICK_READY, PICK_FEW, PICK_NO_SONG, PICK_UNREADABLE, PICK_FAILED };
 /* Make a playlist from the song with this SONG.ID. It is ready some seconds later; ask with sonic_pick_state. LIKE and JOURNEY
  * give song IDs, the song itself first; ALBUMS gives one song ID per album, closest first, without its own album.
- * LIKE and JOURNEY come out a little different each time and keep clear of songs heard lately. */
+ * MIX is LIKE, and with "smart_follow" on it goes by what the last songs that were let play have in common.
+ * LIKE, MIX and JOURNEY come out a little different each time and keep clear of songs heard lately. */
 int  sonic_pick_start(int kind, int song_id, int want);
 int  sonic_pick_state(void);
 int  sonic_pick_take(int *ids, int cap);            /* the result, once */
