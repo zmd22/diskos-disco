@@ -123,7 +123,7 @@ static void pick(int i) {
                 break;
             }
             st.have_track = 1;
-            snprintf(st.path, sizeof st.path, "%.250s", g_path);
+            snprintf(st.path, sizeof st.path, "%.500s", g_path);
             if (g_have_song) {
                 snprintf(st.title, sizeof st.title, "%s", g_song.title);
                 snprintf(st.artist, sizeof st.artist, "%s", g_song.artist);

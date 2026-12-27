@@ -107,6 +107,9 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 
 - `ui/tests/ipc_mpd_test.py`: the player link and the queue against a real MPD 0.24.
 - `ui/tests/eqstore_test.py`: the equalizer's presets; with `DISCFW_SRC=<discfw>/src` also that discfw sounds as the graph shows.
+- `ui/tests/touch_queue_test.c`: quick taps while the screen is busy; how to build it stands at its top.
+- `ui/tests/artcache_share_test.py`: one stored cover for all songs that carry it, and entries of older versions.
+- `ui/tests/playlist_import_test.py`, `id3_tags_test.py`, `reset_keys_test.py`: importing playlists, reading MP3 tags, what a reset clears.
 - `ui/tests/folder_order_test.py`: a folder plays in the order Browse Files shows.
 - `ui/tests/discfw_bt_test.py`: the Bluetooth switch, pairing, codecs and reconnecting, against a stand-in for `discsys`.
 - `ui/tests/sendspin_connect_test.py`: finding the server, reconnecting and pairing, on a virtual network.
@@ -115,7 +118,9 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 ## Known limits
 
 - MPD sometimes notices a skip, seek or pause late, up to 1.5 seconds with normal music. The bug is in MPD.
-- Covers are kept on the card in `.diskos/artcache/`. Folders made by older versions are moved to the new layout as their songs come up.
+- Covers are kept on the card in `.diskos/artcache/`, each picture once: `XX/<picture>/`, and `XX/songs` says which song has which (24 bytes a
+  song, `ui/artcache.c`). Folders made by older versions, one per song, are taken over as their songs come up. After going back to 5.3.0 or
+  older the covers are decoded again.
 - Linux on the Disc can set 16 MB of its 120 MB aside until the next restart (`HighAtomic` in `/proc/pagetypeinfo`). Disco notes it in
   its log and counts that memory as used (`ui/memlocked.h`). Keep the interface small.
 - The Disc's flash rarely reads back wrong, which crashes the interface although the installed files are fine. discfw then reads the

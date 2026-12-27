@@ -14,8 +14,9 @@ program = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-typedef struct {int have_track, state; char path[256];} track_state_t;
-static char g_stat_path[256];
+#define TRACK_PATH 512
+typedef struct {int have_track, state; char path[TRACK_PATH];} track_state_t;
+static char g_stat_path[TRACK_PATH];
 static int calls;
 static uint32_t now = 5000;                                  /* a fake LVGL clock the test moves */
 static uint32_t lv_tick_get(void){return now;}

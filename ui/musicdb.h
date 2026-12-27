@@ -131,7 +131,7 @@ typedef struct {
     int  dur_ms;
     char title[MDB_STR];     /* TITLE, else the file NAME */
     char artist[MDB_STR];
-    char path[256];
+    char path[512];          /* TRACK_PATH */
 } mdb_qrow_t;
 #define MDB_UPNEXT_EMPTY    0      /* the queue is empty */
 #define MDB_UPNEXT_ERROR    (-1)   /* the queue can't be read (DB error) */
@@ -238,10 +238,11 @@ int  mdb_playlist_export(long pid, const char *name, char *outname, int cap);   
 int  mdb_playlist_songs(long pid, mdb_song_t *out, int cap);
 int  mdb_playlist_count(long pid);
 int  mdb_playlist_cover_ids(long pid, int *ids, int cap, int *nids, long *ms);   /* count; covers of up to cap albums; length */
-/* scan a dir for *.m3u / *.m3u8 and import each new one as a playlist; returns # imported */
-int  mdb_import_m3u_dir(const char *dir);
-/* import from every folder under the SD root (bounded depth/count, no hidden dirs or links); returns # imported */
-int  mdb_import_m3u_sd(const char *root);
+/* Import every *.m3u / *.m3u8 below root as a playlist (bounded depth/count, no hidden folders or links). A thread looks for
+ * them; the UI thread calls mdb_import_step, one file each, until it returns 0 and has set *total (-1 = couldn't read the
+ * library). mdb_import_start: 0 = started, -1 = one is running already, or no thread. */
+int  mdb_import_start(const char *root);
+int  mdb_import_step(int *total);
 
 /* Split a raw ARTIST string into individual names (comma / ; / "feat."). */
 int  mdb_split_artists(const char *raw, char toks[][MDB_STR], int cap);

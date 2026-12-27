@@ -31,6 +31,16 @@ extern "C" {
 lv_indev_t * lv_evdev_create(lv_indev_type_t indev_type, const char * dev_path);
 
 /**
+ * diskOS: more touches may be waiting; read again soon.
+ */
+bool lv_evdev_has_more(lv_indev_t * indev);
+
+/**
+ * diskOS: drop the taps that wait in the queue. A finger that is still down stays down.
+ */
+void lv_evdev_forget(lv_indev_t * indev);
+
+/**
  * Set whether coordinates of pointer device should be swapped. Defaults to
  * false.
  * @param indev evdev input device

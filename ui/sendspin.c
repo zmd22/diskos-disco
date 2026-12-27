@@ -326,7 +326,7 @@ static void js_esc(char *out, size_t n, const char *s, int maxb) {
 /* ---------------------------------------------------------------- WebSocket client */
 /* Sizes are size_t and every incoming length is checked against WS_MAX before it is used (1.4.1 security fix: a
  * frame length with the top bit set used to go negative and bypass the checks). */
-#define WS_MAX ((size_t)16 << 20)           /* largest frame and largest reassembled message we accept */
+#define WS_MAX ((size_t)128 << 10)          /* largest frame and largest reassembled message we accept; Sendspin's end at 65535 bytes */
 typedef struct {
     int fd;
     uint8_t *rx;
@@ -2038,6 +2038,9 @@ static void session_reset(cl_t *c) {
     c->art_stream = 0;
     c->ctl_playing = 0;
 }
+static int at_rest(const cl_t *c) {                        /* nothing to play and nothing due at a set moment */
+    return c->phase == PH_LIVE && c->synced && !c->ap.open && !c->streaming && !g_fn && !c->md_next.valid && !c->art_pend && !c->status_dirty;
+}
 static int run_once(cl_t *c, int incoming) {               /* one connection, ours or (already accepted) theirs; -1 couldn't connect */
     session_reset(c);
     c->was_live = 0;
@@ -2176,9 +2179,10 @@ static int run_once(cl_t *c, int incoming) {               /* one connection, ou
         if (c->ap.open) ap_service(&c->ap);
         cmd_poll(c);
         if (c->status_dirty || now - c->status_at > 5000000) status_write(c);
-        /* sleep until data arrives or the next batch is due (40 ms) - not a 5 ms spin: this runs on the Disc's battery */
-        struct pollfd p[2] = { { c->ws.fd, POLLIN, 0 }, { c->cmdfd, POLLIN, 0 } };
-        poll(p, c->cmdfd >= 0 ? 2 : 1, 40);
+        /* sleep until data arrives or the next batch is due (40 ms) - not a 5 ms spin: this runs on the Disc's battery.
+         * Connected with nothing playing, only the clocks above are left, and they are coarse. (poll skips an fd of -1.) */
+        struct pollfd p[4] = { { c->ws.fd, POLLIN, 0 }, { c->cmdfd, POLLIN, 0 }, { c->adv.lfd, POLLIN, 0 }, { c->adv.fd, POLLIN, 0 } };
+        poll(p, 4, at_rest(c) ? 500 : 40);
     }
     if (g_stop && c->phase >= PH_HELLO) send_goodbye(c, "shutdown");
     out:

@@ -281,6 +281,17 @@ static int tag_int(const char *s) {
     return (int)v;
 }
 
+/* Undoes ID3 "unsynchronisation" (a 00 put after every FF, which also lands inside UTF-16 text) in place; returns the
+ * new length. Some taggers set the flag without doing it: an FF with E0 or more behind it can't be there otherwise. */
+static long id3_resync(unsigned char *b, long n) {
+    for (long i = 0; i + 1 < n; i++) if (b[i] == 0xFF && b[i+1] >= 0xE0) return n;
+    long w = 0;
+    for (long i = 0; i < n; i++) {
+        b[w++] = b[i];
+        if (b[i] == 0xFF && i + 1 < n && b[i+1] == 0) i++;
+    }
+    return w;
+}
 /* Read ID3v2 text frames (TIT2/TPE1/TALB/TCON/TRCK/TPOS/TPE2, or the v2.2 3-char ids). Returns 1 if the
  * header was present. Fields it doesn't find are left untouched. */
 static int id3v2_read(FILE *f, char *title, char *artist, char *album, char *genre,
@@ -305,6 +316,7 @@ static int id3v2_read(FILE *f, char *title, char *artist, char *album, char *gen
         free(buf);
         return 1;
     }   /* short read: ferror() in tags_from_file catches a real IO error */
+    if (unsync && ver < 4) tagsize = id3_resync(buf, tagsize);    /* the whole tag; in v2.4 it is done frame by frame */
     long p = 0;
     if (exthdr && ver >= 3 && tagsize >= 6) {           /* skip the extended header if present */
         if (ver >= 4) {
@@ -316,7 +328,6 @@ static int id3v2_read(FILE *f, char *title, char *artist, char *album, char *gen
             if (es > 0 && es <= tagsize-4) p += 4+es;
         }    /* v2.3: excl the 4 size bytes */
     }
-    (void)unsync;
     int idlen = (ver == 2) ? 3 : 4, fhdr = (ver == 2) ? 6 : 10;
     while (p + fhdr <= tagsize) {
         char id[5] = {0};
@@ -327,11 +338,21 @@ static int id3v2_read(FILE *f, char *title, char *artist, char *album, char *gen
         else if (ver == 4) fsize = synch32(buf+p+4);
         else fsize = be32(buf+p+4);
         if (fsize <= 0 || fsize > tagsize - p - fhdr) break;   /* overflow-safe (tagsize-p-fhdr >= 0) */
-        const unsigned char *body = buf+p+fhdr;
-        if (id[0] == 'T' && fsize >= 1) {               /* text frame: enc byte + text */
+        unsigned char *body = buf+p+fhdr;
+        long blen = fsize;
+        if (ver == 4 && id[0] == 'T') {                 /* v2.4 frame flags: group byte, length field, unsynchronised, packed */
+            int fl = buf[p+9], extra = ((fl & 0x40) ? 1 : 0) + ((fl & 0x01) ? 4 : 0);
+            if ((fl & 0x0C) || extra >= blen) blen = 0;
+            else {
+                if ((fl & 0x02) || unsync) blen = id3_resync(body, blen);
+                body += extra;
+                blen -= extra;
+            }
+        }
+        if (id[0] == 'T' && blen >= 1) {                /* text frame: enc byte + text */
             int enc = body[0];
             char val[TAGLEN];
-            id3_decode(enc, body+1, (int)fsize-1, val, sizeof val);
+            id3_decode(enc, body+1, (int)blen-1, val, sizeof val);
             if (val[0]) {
                 const char *k = id;
                 if (!strcmp(k, "TIT2") || !strcmp(k, "TT2")) snprintf(title, TAGLEN, "%s", val);

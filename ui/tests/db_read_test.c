@@ -25,7 +25,7 @@ int main(void) {
     snprintf(test_database, sizeof test_database, "%s/song.db", directory);
     sqlite3 *external;
     assert(sqlite3_open(DB_PATH, &external) == SQLITE_OK);
-    assert(sqlite3_exec(external, "CREATE TABLE SONG(ID INTEGER,TITLE TEXT,PATH TEXT); INSERT INTO SONG VALUES(1,'Original','/track.flac');", NULL, NULL, NULL) == SQLITE_OK);
+    assert(sqlite3_exec(external, "CREATE TABLE SONG(ID INTEGER,TITLE TEXT,PATH TEXT,NAME TEXT,ARTIST TEXT,ALBUM TEXT,GENRE TEXT,DURATION INTEGER,TRACK INTEGER,DISC INTEGER); INSERT INTO SONG(ID,TITLE,PATH) VALUES(1,'Original','/track.flac');", NULL, NULL, NULL) == SQLITE_OK);
     sqlite3 *w = db();
     assert(w);
     sqlite3 *r = db_read();
@@ -37,6 +37,13 @@ int main(void) {
     assert(milliseconds()-start < 50);
     assert(sqlite3_exec(external, "COMMIT;", NULL, NULL, NULL) == SQLITE_OK);
     assert(mdb_song_path(1, path, sizeof path) && !strcmp(path, "/track.flac"));
+    /* reading the list again (after a scan) while something else writes keeps the list that was there */
+    assert(mdb_load() == 1 && !mdb_load_failed());
+    assert(sqlite3_exec(external, "BEGIN EXCLUSIVE;", NULL, NULL, NULL) == SQLITE_OK);
+    assert(mdb_load() == 1 && mdb_load_failed() && !strcmp(mdb_song(0)->title, "Original"));
+    assert(sqlite3_exec(external, "INSERT INTO SONG(ID,TITLE,PATH) VALUES(2,'Second','/two.flac'); COMMIT;", NULL, NULL, NULL) == SQLITE_OK);
+    assert(mdb_load() == 2 && !mdb_load_failed() && sqlite3_get_autocommit(r));
+    assert(sqlite3_exec(external, "DELETE FROM SONG WHERE ID=2;", NULL, NULL, NULL) == SQLITE_OK);
     assert(sqlite3_exec(w, "BEGIN IMMEDIATE; UPDATE SONG SET TITLE='Changed';", NULL, NULL, NULL) == SQLITE_OK);
     assert(db_read() == w);
     sqlite3_stmt *s;
@@ -51,5 +58,5 @@ int main(void) {
     sqlite3_close(external);
     unlink(DB_PATH);
     rmdir(directory);
-    puts("PASS: UI read returns promptly under exclusive lock, recovers, sees own uncommitted writes, and isolates worker readers");
+    puts("PASS: UI read returns promptly under exclusive lock, a locked reload keeps the song list, recovers, sees own uncommitted writes, and isolates worker readers");
 }

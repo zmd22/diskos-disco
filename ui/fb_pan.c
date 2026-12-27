@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-#include "prof.h"
 #include "fb_pan.h"
 #include "controls.h"
 #include <stdio.h>
@@ -379,9 +378,6 @@ static void fbpan_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *p
         lv_timer_ready(G.timer);
     }
     if (T.gone && lv_display_flush_is_last(disp)) T.on = T.gone = 0;
-#ifdef DISKOS_PROFILE
-    prof_flush((area->x2 - area->x1 + 1) * (area->y2 - area->y1 + 1));
-#endif
     lv_display_flush_ready(disp);
 }
 

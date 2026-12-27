@@ -110,7 +110,7 @@ static unsigned g_out_gen = 0;
 static struct {
     int target, was_playing, full, usb_wait;
     unsigned gen;
-    char path[256];
+    char path[TRACK_PATH];
     long pos;
     uint32_t t0, quiet0;
     lv_timer_t *tm;

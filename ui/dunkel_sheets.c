@@ -201,7 +201,7 @@ static void title_row(lv_obj_t *p, const char *t) {
 }
 
 /* ---- Add to playlist (stacked) ---------------------------------------------------------------------------- */
-static char g_song[256];
+static char g_song[TRACK_PATH];
 static void addpl_new_cb(lv_event_t *e) {
     (void)e;
     dunkel_sheet_close_all();
