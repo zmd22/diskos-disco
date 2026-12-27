@@ -4,6 +4,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## 5.3.1
 
+- **Instant Mix:** with Smart Playlists on, the first item when you tap the title of the playing song. The song plays on, and songs that sound
+  like it follow. It takes the place of View queue in the round menus.
 - **Peek's volume opens and closes:** every other bar slides up and the rest down as the volume rises, and they shut again towards 0. The cover shows
   faintly through the bars.
 - **Browse Files asks before a rescan.** After you delete, rename, move or copy something, you choose whether to look through the card now.

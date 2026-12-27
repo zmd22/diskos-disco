@@ -2159,6 +2159,43 @@ int ui_play_plan(mdb_plan_t *plan, int song_id) {
     }
     return ui_play_list_ex(plan->list_type, plan->name, pos, -1);
 }
+int ui_follow_plan(mdb_plan_t *plan, int song_id) {
+#ifdef DISKOS_DISCFW
+    if (modes_output_busy()) {
+        ui_toast("Switching output - try again");
+        return 0;
+    }
+    if (!ui_local_playback_allowed()) {
+        ui_toast("Return to local playback first");
+        return 0;
+    }
+    if (g_play_pending) {
+        ui_toast("Queue is updating - try again");
+        return 0;
+    }
+    int pos = plan && mdb_plan_materialize(plan) ? mdb_plan_pos(plan, song_id) : 0;
+    if (pos < 1) {
+        ui_toast("Couldn't play that list");
+        return 0;
+    }
+    ui_cancel_book_resume();
+    ui_disarm_book_eoc();
+    if (g_book_single_mode) send_play_mode(simple_cfg_get_int("work_mode", 0));   /* a book had forced Single */
+    g_book_single_mode = 0;
+    int playing = g_playing;
+    if (ipc_list_follow(pos - 1) != 0) {
+        ui_toast("Couldn't start playback");
+        return 0;
+    }
+    g_active_pid = g_ctx_pid = 0;
+    g_ctx_type = 5;
+    g_ctx_name[0] = 0;
+    if (!playing) ui_transport_command("0201000C0000");
+    return 1;
+#else
+    return ui_play_plan(plan, song_id);                     /* FiiO's player can't change its list behind a song */
+#endif
+}
 /* Favourite/unfavourite the CURRENT song (0104: 1=love -> MY_LOVE, 0=unlove). */
 void ui_set_favorite(int on) {
     ipc_send_cmd(on ? "0104000C0001" : "0104000C0000");

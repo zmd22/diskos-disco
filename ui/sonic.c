@@ -1039,3 +1039,12 @@ void sonic_status_text(char *state, int sn, char *detail, int dn) {
     } else if (s.state == SONIC_DONE) snprintf(detail, (size_t)dn, "%s songs", b);
     else snprintf(detail, (size_t)dn, "%s of %s", a, b);
 }
+const char *sonic_pick_error(int state) {
+    return state == PICK_NO_SONG ? "This song isn't in the library" : state == PICK_UNREADABLE ? "Can't read this song's sound" :
+           state == PICK_FEW ? "Not enough songs scanned yet" : "Couldn't do that - try again";
+}
+int sonic_count(void) {
+    static const int COUNT[] = { 20, 30, 50, 100 };
+    int c = cfg_get_int("smart_count", 1);
+    return COUNT[c < 0 || c > 3 ? 1 : c];
+}

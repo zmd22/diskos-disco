@@ -55,7 +55,11 @@ static qitem_t g_q[QMAX];                         /* what's still to come, in pl
 static int g_qn, g_loaded, g_uid;
 static unsigned g_rev;                            /* bumps when the queue changes (Up Next follows it) */
 unsigned queue_rev(void) {
+#ifdef DISKOS_DISCFW
+    return g_rev + ipc_list_rev();
+#else
     return g_rev;
+#endif
 }
 
 #ifndef DISKOS_DISCFW

@@ -260,6 +260,9 @@ void bt_notify_player_restart(void);   /* player restarted: forget stale auto-ro
 int  ui_player_settling(void);         /* 1 while the player is still in its post-restart late-init settle window */
 void library_open_favourites(void);
 void library_open_smart(void);
+int  instant_mix_shown(void);        /* instantmix.c: Smart Playlists are on, so the song menus offer it */
+int  instant_mix_busy(void);
+void instant_mix(void);              /* finds songs like the one playing and puts them after it */
 void library_open_album(const char *name);
 void library_open_album_focus(const char *album, const char *artist, const char *path);   /* album, current song highlighted */
 void library_open_artist(const char *name);

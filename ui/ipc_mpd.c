@@ -243,6 +243,7 @@ static int g_book;                                         /* an audiobook plays
 static ipc_qsong_t *g_q_new;                               /* handed over by the UI thread, under g_mu */
 static int g_q_new_n = -1;                                 /* -1 = nothing new */
 static _Atomic int g_took;
+static _Atomic unsigned g_list_rev;                        /* the list was exchanged behind the song that plays */
 static win_t g_win[AHEAD + BEHIND + 8];
 static int g_wn;
 #define WIN_MAX (int)(sizeof g_win / sizeof *g_win)
@@ -944,6 +945,40 @@ static void do_play(const char *f) {
     order_make(first);
     play_at(g_cur);
 }
+/* The reserved slot becomes the list and the song playing now goes on as its song `start`: Instant Mix. Waiting songs of the
+ * user's queue still play first. If another song has started since the list was made, the list starts with its own. */
+static void do_follow(int start) {
+    song_t was, now;
+    int had = g_playq.uid != 0;
+    if (had) song_read_queued(&g_playq, &was);
+    else had = g_n > 0 && g_cur >= 0 && g_cur < g_n && song_read(g_base[g_order[g_cur]], &was) == 0;
+    int first = queue_build(5, start, "");
+    if (first < 0) return;
+    order_make(first);
+    int same = had && song_read(g_base[g_order[g_cur]], &now) == 0 && !strcmp(was.path, now.path) && was.offset == now.offset;
+    mpd_status_t s;
+    int i = same && mpd_status(&s) == 0 && s.state != ST_STOP ? window_find(s.songid) : -1;
+    atomic_fetch_add(&g_list_rev, 1);
+    if (i >= 0) {
+        while (g_wn - 1 > i && g_fd >= 0) window_drop(g_wn - 1);
+        for (; i > 0 && g_fd >= 0; i--) window_drop(0);
+        g_win[0].at = g_win[0].want = g_cur;
+        g_win[0].q.uid = 0;
+    } else {
+        mpd_cmd(NULL, NULL, "clear");
+        g_wn = 0;
+    }
+    g_playq.uid = 0;
+    if (same) {
+        pthread_mutex_lock(&g_mu);
+        g_state.queued = 0;                                /* the same play goes on: not a new song for whoever counts */
+        pthread_mutex_unlock(&g_mu);
+    }
+    mode_to_mpd();
+    saved_write();
+    if (i < 0 && g_play_state == ST_PLAY) play_at(g_cur);
+    else if (i < 0) publish_song(0, 0);                    /* stopped: Play starts it */
+}
 static int skip_follows(void) {
     pthread_mutex_lock(&g_mu);
     const char *f = g_cmd_n > 0 ? g_cmds[g_cmd_h].f : "";
@@ -1034,6 +1069,7 @@ static void run_frame(const char *f) {
         ma_yield();
         if (i >= 0) play_queued(i);
     }
+    else if (!strcmp(tag, "0Q02")) do_follow(v);
     else if (!strcmp(tag, "0202")) return;                 /* "what's playing?": the refresh after every command answers */
     else if (!strcmp(tag, "0715")) do_volume(v);
     else if (!strcmp(tag, "0711")) {
@@ -1192,6 +1228,14 @@ int ipc_queue_play(int uid) {
 }
 int ipc_queue_took(void) {
     return atomic_load(&g_took);
+}
+int ipc_list_follow(int start) {
+    char f[24];
+    snprintf(f, sizeof f, "0Q02000C%04X", (unsigned)start & 0xFFFF);
+    return ipc_send_cmd(f);
+}
+unsigned ipc_list_rev(void) {
+    return atomic_load(&g_list_rev);
 }
 int ipc_send_quiet(const char *frame) {
     return send_frame(frame);

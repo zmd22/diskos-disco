@@ -869,7 +869,7 @@ static smart_page_t *g_smart_page;
 static int smart_seed(char *title, int tn, char *album, int an) {      /* the song in the player, playing or paused */
     track_state_t st;
     ipc_get_state(&st);
-    int id = st.have_track ? mdb_song_id_by_path(st.path) : 0;
+    int id = st.have_track ? mdb_song_id_playing(st.path, st.pos_id) : 0;
     const mdb_row_t *so = id > 0 ? mdb_song_by_id(id) : NULL;
     snprintf(title, (size_t)tn, "%s", so ? so->title[0] ? so->title : "Untitled" : "");
     snprintf(album, (size_t)an, "%s", so ? so->album : "");
@@ -921,8 +921,7 @@ static void smart_done(void) {                      /* the list is there, or it 
     p->busy = -1;
     g_smart_n = sonic_pick_take(g_smart_ids, 128);
     if (s != PICK_READY) {
-        ui_toast(s == PICK_NO_SONG ? "This song isn't in the library" : s == PICK_UNREADABLE ? "Can't read this song's sound" :
-                 s == PICK_FEW ? "Not enough songs scanned yet" : "Couldn't do that - try again");
+        ui_toast(sonic_pick_error(s));
         return;
     }
     g_from_smart = 0;
@@ -968,10 +967,12 @@ static void smart_cb(lv_event_t *e) {
         ui_toast("Play a song first");
         return;
     }
-    static const int COUNT[] = { 20, 30, 50, 100 };
-    int c = cfg_get_int("smart_count", 1);
+    if (instant_mix_busy()) {
+        ui_toast("Still finding songs");
+        return;
+    }
     (void)sonic_pick_take(g_smart_ids, 0);          /* a result nobody waited for */
-    if (!sonic_pick_start(i, id, i == SONIC_ALBUMS ? 20 : COUNT[c < 0 || c > 3 ? 1 : c])) {
+    if (!sonic_pick_start(i, id, i == SONIC_ALBUMS ? 20 : sonic_count())) {
         ui_toast("Still finding songs");
         return;
     }
