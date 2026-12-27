@@ -22,18 +22,68 @@
     dialog.addEventListener('click', e => { if (e.target === dialog || e.target.closest('button')) dialog.close(); });
   }
 
-  /* A GIF can't be paused, so the button lays a still picture over it. */
-  const trio = document.getElementById('trio'), stop = document.getElementById('trio-pause');
-  stop.hidden = calm.matches;
-  stop.addEventListener('click', () => {
-    const on = trio.classList.toggle('stopped');
-    stop.textContent = on ? 'Play' : 'Pause';
-    stop.setAttribute('aria-pressed', String(on));
-  });
+  /* A film plays while it can be seen, unless you paused it or prefer less motion. */
+  const film = (v, button, what) => {
+    let on = !calm.matches, seen = false;
+    v.controls = false;
+    const apply = () => {
+      button.textContent = on ? 'Pause' : 'Play';
+      button.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} the ${what}`);
+      if (on && seen && !document.hidden) v.play().catch(() => {}); else v.pause();
+    };
+    const set = x => { on = x; apply(); };
+    button.addEventListener('click', () => set(!on));
+    document.addEventListener('visibilitychange', apply);
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; apply(); }, { threshold: .15 }).observe(v);
+    return set;
+  };
+
+  /* The film in the hero: the buttons jump to a part, and show which one is on. */
+  {
+    const reel = document.getElementById('reel'), v = reel.querySelector('video'), parts = [...reel.querySelectorAll('[data-at]')];
+    const set = film(v, reel.querySelector('.hold'), 'film');
+    reel.querySelector('.pick').hidden = false;
+    const mark = () => {
+      const now = parts.filter(b => v.currentTime >= b.dataset.at - .3).pop() || parts[0];
+      parts.forEach(b => b.setAttribute('aria-pressed', String(b === now)));
+    };
+    v.addEventListener('timeupdate', mark);
+    v.addEventListener('seeked', mark);
+    parts.forEach(b => b.addEventListener('click', () => { v.currentTime = Number(b.dataset.at); if (!calm.matches) set(true); }));
+  }
+
+  /* Ring: the sun goes round by itself until you take it, on the Disc or with the slider. */
+  {
+    const day = document.getElementById('day'), v = day.querySelector('video'), slider = document.getElementById('sun'), disc = day.querySelector('.disc');
+    const set = film(v, day.querySelector('.hold'), 'sun'), END = 4;
+    day.querySelector('.sun').hidden = false;
+    let want = -1, again = 0;
+    const text = q => { slider.setAttribute('aria-valuetext', `${Math.round(q * 100)}% of the song`); };
+    const seek = () => { if (want >= 0 && !v.seeking) { const t = want; want = -1; v.currentTime = t; } };
+    const to = q => { set(false); clearTimeout(again); slider.value = Math.round(q * 1000); text(q); want = Math.min(q, .9999) * END; seek(); };
+    v.addEventListener('seeked', seek);
+    v.addEventListener('timeupdate', () => { if (!v.paused) { slider.value = Math.round(v.currentTime / END * 1000); text(Math.min(1, v.currentTime / END)); } });
+    v.addEventListener('ended', () => { again = setTimeout(() => { if (!v.seeking && v.ended) { v.currentTime = 0; set(true); } }, 700); });
+    slider.addEventListener('input', () => to(slider.value / 1000));
+    let held = false, last = 0;
+    const at = e => {
+      const b = disc.getBoundingClientRect();
+      let a = Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) * 180 / Math.PI - 135;
+      if (a < 0) a += 360;
+      let q = a > 270 ? (a > 315 ? 0 : 1) : a / 270;
+      if (Math.abs(q - last) > .6) q = last > .5 ? 1 : 0;   /* not across the gap at the bottom */
+      last = q;
+      to(q);
+    };
+    disc.addEventListener('pointerdown', e => { if (e.button) return; held = true; last = .5; disc.setPointerCapture(e.pointerId); at(e); });
+    disc.addEventListener('pointermove', e => { if (held) at(e); });
+    for (const x of ['pointerup', 'pointercancel']) disc.addEventListener(x, () => { held = false; });
+    if (calm.matches) v.currentTime = END / 2;
+  }
 
   /* Peek's three main screens share one GIF; the buttons move it behind the round window. */
-  const film = document.getElementById('film'), hold = document.getElementById('film-pause'),
-    picks = [...film.querySelectorAll('button')].filter(b => b !== hold), moving = film.querySelector('img');
+  const strips = document.getElementById('film'), hold = document.getElementById('film-pause'),
+    picks = [...strips.querySelectorAll('button')].filter(b => b !== hold), moving = strips.querySelector('img');
   hold.hidden = calm.matches;
   hold.addEventListener('click', () => {
     const on = hold.textContent === 'Pause';
@@ -42,7 +92,7 @@
     hold.setAttribute('aria-label', on ? 'Play the moving picture' : 'Pause the moving picture');
   });
   picks.forEach((b, i) => b.addEventListener('click', () => {
-    film.style.setProperty('--at', i);
+    strips.style.setProperty('--at', i);
     picks.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
   }));
 

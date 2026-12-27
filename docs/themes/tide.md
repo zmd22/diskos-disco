@@ -4,7 +4,7 @@ Every amount is water. The song, the volume, the brightness, the sleep timer and
 
 ![Tide](../img/tide.webp)
 
-Tide is new in Disco 5.0. Pick it in **Settings › Display › Theme**.
+Pick it in **Settings › Display › Theme**.
 
 ## The look
 
