@@ -4,6 +4,10 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Next version
 
+- **Zune is easier to read:** stronger thin type, larger names in the lists, settings, song info and on the lock screen, more room between rows
+  and clearer greys, at every text size. Long names step down in size instead of being cut early.
+- **Fixed in Zune:** after a start the menu could go blank while scrolling, and a tap could open something else. Letters like g and y under a
+  menu entry are no longer cut off.
 - **Weather has one look:** the same screen in every theme, in the theme's own colours, type and header. New pictures for each kind of weather,
   and the next hours over a temperature line. Tapping the place to type a city works again, and the forecast follows a new place right away.
 - **Mix can follow your mood:** with **Follow Recent Songs** on (Settings › Library › Smart Playlists, off by default), what the last songs you let

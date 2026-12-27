@@ -940,6 +940,7 @@ static lv_obj_t *section(const char *t) {
     lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
     return l;
 }
+LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
 static void row_size_cb(lv_event_t *e) {
     lv_obj_t *r = lv_event_get_target(e);
     int now = (int)(intptr_t)lv_event_get_user_data(e), ic = now && !th_braun(), x = (now && !th_zune()) ? (ic ? 48 : 22) : 22;
@@ -1047,17 +1048,17 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
             else if (!al) al = c;
         }
         if (tl) {
-            lv_obj_set_pos(tl, 22, 6);
-            lv_obj_set_height(tl, 28);
+            lv_obj_set_pos(tl, 22, 1);
+            lv_obj_set_height(tl, 34);
             lv_label_set_long_mode(tl, LV_LABEL_LONG_DOT);
-            lv_obj_set_style_text_font(tl, now ? zune_font(&font_zune_regular_19) : zune_font(&font_zune_light_21), 0);
+            lv_obj_set_style_text_font(tl, zune_font(&font_zune_light_24), 0);
             lv_obj_set_style_text_color(tl, now ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
         }
         if (al) {
             lv_obj_set_pos(al, 22, 33);
             lv_obj_set_height(al, 24);
             lv_label_set_long_mode(al, LV_LABEL_LONG_DOT);
-            lv_obj_set_style_text_font(al, zune_font(&font_zune_regular_16), 0);
+            lv_obj_set_style_text_font(al, zune_font(&font_zune_regular_17), 0);
             lv_obj_set_style_text_color(al, TC(TEXT_MUTED), 0);
         }
         if (now) zrow_bars(r);

@@ -862,7 +862,7 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(g_zu_tick, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g_zu_tick, TC(TEXT_PRIMARY), 0);
     lv_obj_clear_flag(g_zu_tick, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    g_zu_cap = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 70);
+    g_zu_cap = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 56);
     lv_label_set_text(g_zu_cap, "BATTERY");
     lv_obj_set_style_text_letter_space(g_zu_cap, 2, 0);
     g_chg_ic = lv_label_create(root);

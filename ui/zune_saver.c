@@ -24,6 +24,7 @@ LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_regular_13) LV_F
 #define ZT_TOP 3
 #define ZT_H 107
 #define ZT_BASE 110
+LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_15)
 static int zlock_tint(void) {
     const char *e = getenv("ZLOCK_TINT");
     return e ? atoi(e) : simple_cfg_get_int("zlock_tint", 4);
@@ -92,8 +93,8 @@ void zsaver_create(lv_obj_t *root) {
     Z.root = root;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    Z.batt = lbl(zune_font(&font_zune_regular_12), TC(TEXT_PRIMARY));
-    lv_obj_align(Z.batt, LV_ALIGN_TOP_MID, 0, 24);
+    Z.batt = lbl(zune_font(&font_zune_regular_15), TC(TEXT_PRIMARY));
+    lv_obj_align(Z.batt, LV_ALIGN_TOP_MID, 0, 20);
     /* with music */
     Z.art = lv_obj_create(root);
     lv_obj_remove_style_all(Z.art);
@@ -109,16 +110,16 @@ void zsaver_create(lv_obj_t *root) {
     Z.mt = lbl(zune_font(&font_zune_light_72), TC(TEXT_PRIMARY));
     lv_obj_set_pos(Z.mt, 162, 46);
     Z.mmer = lbl(zune_font(&font_zune_regular_13), TC(TEXT_MUTED));
-    Z.mdate = lbl(zune_font(&font_zune_regular_13), TC(TEXT_MUTED));
+    Z.mdate = lbl(zune_font(&font_zune_regular_17), TC(TEXT_MUTED));
     lv_obj_set_pos(Z.mdate, 168, 134);
-    Z.mtitle = lbl(zune_font(&font_zune_regular_17), TC(TEXT_PRIMARY));
-    lv_obj_set_pos(Z.mtitle, 168, 174);
+    Z.mtitle = lbl(zune_font(&font_zune_light_24), TC(TEXT_PRIMARY));
+    lv_obj_set_pos(Z.mtitle, 168, 166);
     lv_label_set_long_mode(Z.mtitle, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(Z.mtitle, 140);
-    Z.martist = lbl(zune_font(&font_zune_regular_13), TC(TEXT_MUTED));
+    lv_obj_set_width(Z.mtitle, 168);
+    Z.martist = lbl(zune_font(&font_zune_regular_17), TC(TEXT_MUTED));
     lv_obj_set_pos(Z.martist, 168, 198);
     lv_label_set_long_mode(Z.martist, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_width(Z.martist, 140);
+    lv_obj_set_width(Z.martist, 160);
     Z.ptrack = lv_obj_create(root);
     lv_obj_remove_style_all(Z.ptrack);
     kit_keep(Z.ptrack);
@@ -134,9 +135,9 @@ void zsaver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(Z.pfill, TC(ACCENT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(Z.pfill, LV_OPA_COVER, 0);
     lv_obj_remove_flag(Z.pfill, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    Z.ptime = lbl(zune_font(&font_zune_regular_12), TC(TEXT_MUTED));
+    Z.ptime = lbl(zune_font(&font_zune_regular_15), TC(TEXT_MUTED));
     lv_obj_set_pos(Z.ptime, 168, 240);
-    Z.hint = lbl(zune_font(&font_zune_regular_12), TC(TEXT_PRIMARY));
+    Z.hint = lbl(zune_font(&font_zune_regular_15), TC(TEXT_PRIMARY));
     lv_label_set_text(Z.hint, "tap to wake");
     lv_obj_align(Z.hint, LV_ALIGN_TOP_MID, 0, 300);
     /* idle */

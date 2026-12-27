@@ -12,6 +12,7 @@ WORDMARK = '0x63,0x64,0x69,0x73'                       # "disc" (the boot splash
 CUTS = {  # weight name -> (wght, [(px, range)])
     'light':    (300, [(18, TEXT), (21, TEXT), (24, TEXT), (32, TEXT), (46, TEXT), (50, TEXT), (28, TEXT), (40, TEXT), (72, DIGITS), (88, DIGITS), (96, DIGITS), (150, DIGITS), (64, WORDMARK)]),
     'regular':  (400, [(12, TEXT), (13, TEXT), (14, TEXT), (15, TEXT), (16, TEXT), (17, TEXT), (19, TEXT)]),
+    'medium': (500, [(39, TEXT)]),                    # the dials' step between 46 and 32
     'bold': (700, [(14, TEXT)]),
     'semibold': (600, [(10, TEXT), (11, TEXT), (12, TEXT), (22, TEXT), (24, TEXT)]),
 }
@@ -27,7 +28,7 @@ def main():
             if a.only and a.only != f'font_zune_{name}_{px}': continue
             if name == 'light' and px == 64: continue  # drawn logo, not interface text
             actual = px + (1 if px <= 17 else 2 if px <= 50 else 3)
-            weight = (500 if px in (32, 46) else 350 if px <= 28 else 325) if name == 'light' else 425 if name == 'regular' else w
+            weight = (500 if px in (32, 46) else 425 if px <= 28 else 325) if name == 'light' else 425 if name == 'regular' else w
             ttf = tmp / f'OpenSans-{name}-{weight}.ttf'
             instancer.instantiateVariableFont(TTFont(a.src), {'wght': weight, 'wdth': 100}).save(ttf)
             fn = f'font_zune_{name}_{px}'

@@ -24,13 +24,17 @@ LV_FONT_DECLARE(font_zune_regular_13)
 #define ZD_FOCUS 180
 #define ZD_INSET 34
 
-static struct {
+/* one of these per dial: several exist at once (the screens built in the background after start-up have their own), and
+ * a row must answer to the dial it is in, not to the one built last */
+typedef struct {
     lv_obj_t *dial, *tick, *row[ZDIAL_ROWS], *lbl[ZDIAL_ROWS], *icon[ZDIAL_ROWS], *badge[ZDIAL_ROWS], *sub[ZDIAL_ROWS];
-    signed char face[ZDIAL_ROWS][3]; /* fitted font per row/distance band; -1 until measured */
+    signed char face[ZDIAL_ROWS][4]; /* fitted font per row/distance band; -1 until measured */
     int n, ln, copies, recentring, size[ZDIAL_ROWS], top, bottom;   /* n: rows built; ln: items (n = ln * copies) */
     void (*pick)(int);
     char action[ZDIAL_ROWS][40];
-} Z;
+} zdial_t;
+static zdial_t g_nodial, *g_cur = &g_nodial;   /* the dial built or touched last: what zdial_set_*() and zdial_focus() mean */
+#define Z (*g_cur)
 
 
 /* scroll-time setters that do nothing when the value is already set: every LVGL style write re-resolves the object's
@@ -50,9 +54,16 @@ static inline void zg_align(lv_obj_t *o, int x, int y) {
     if (lv_obj_get_style_align(o, 0) == LV_ALIGN_LEFT_MID && lv_obj_get_style_x(o, 0) == x && lv_obj_get_style_y(o, 0) == y) return;
     lv_obj_align(o, LV_ALIGN_LEFT_MID, x, y);
 }
-static const lv_font_t *step_font(int s) {
-    return s == 0 ? TF(UI_46) : s == 1 ? TF(UI_32) : TF(UI_24);
+LV_FONT_DECLARE(font_zune_medium_39)
+LV_FONT_DECLARE(font_zune_semibold_24)
+/* Home and every dial: the size and strength of a row by its distance from the focus line */
+const lv_font_t *zune_step_font(int s) {
+    return s == 0 ? TF(UI_46) : s == 1 ? zune_font(&font_zune_medium_39) : s == 2 ? TF(UI_32) : zune_font(&font_zune_semibold_24);
 }
+int zune_step(int d, int pitch) {
+    return d < pitch * 3 / 10 ? 0 : d < pitch * 13 / 20 ? 1 : d < pitch * 3 / 2 ? 2 : 3;
+}
+#define step_font zune_step_font
 /* Scroll positions are integer pixels. Keep the exact old float rounding, but calculate
  * it once per distance rather than doing square roots in every animation callback.
  * Shared by Home, action dials and the library; 360 bytes, no heap or extra timer. */
@@ -82,19 +93,19 @@ static void layout(void) {
         lv_area_t a;
         lv_obj_get_coords(Z.row[i], &a);
         int yc = (a.y1 + a.y2) / 2 - da.y1, d = abs(yc - ZD_FOCUS);
-        int off = d > 200 || yc < Z.top || (Z.bottom && yc > Z.bottom);
+        int off = d > 176 || yc < Z.top || (Z.bottom && yc > Z.bottom);
         lv_obj_t *part[3] = { Z.lbl[i], Z.icon[i], Z.badge[i] };
         if (Z.sub[i]) zg_hide(Z.sub[i], off || d >= ZD_PITCH / 2);      /* the line under the item: only on the focus line */
         for (int k = 0; k < 3; k++) zg_hide(part[k], off);
         if (off) continue;
-        int s = d < ZD_PITCH / 2 ? 0 : d < ZD_PITCH * 3 / 2 ? 1 : 2;
+        int s = zune_step(d, ZD_PITCH);
         if (s != Z.size[i]) {
             Z.size[i] = s;
             int face = Z.face[i][s];
             if (face < 0) {
-                face = Z.sub[i] && s == 0 ? 1 : s;
+                face = Z.sub[i] && s < 2 ? 2 : s;
                 lv_point_t text;
-                while (face < 2) {
+                while (face < 3) {
                     lv_text_get_size(&text, lv_label_get_text(Z.lbl[i]), step_font(face), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
                     if (text.x <= 286) break;
                     face++;
@@ -105,11 +116,12 @@ static void layout(void) {
             if (lv_obj_get_style_text_font(Z.lbl[i], 0) != font) lv_obj_set_style_text_font(Z.lbl[i], font, 0);
         }
         float o = 1.0f - (float)d / ZD_PITCH * 0.4f;
-        if (o < 0.3f) o = 0.3f;
+        if (o < 0.5f) o = 0.5f;
+        if (d > 130) o *= (176 - d) / 46.0f;                  /* dissolves towards the rim instead of being cut by it */
         zg_opa(Z.lbl[i], (lv_opa_t)(o * 255));
         int x = edge_x(yc);
         if (Z.icon[i]) {                                     /* an icon before the label, sized and faded with it */
-            static const int px[3] = { 22, 16, 14 };          /* Figma 16: 22 / 16 / 14 px beside 40 / 26 / 20 */
+            static const int px[4] = { 22, 19, 16, 14 };      /* Figma 16: 22 / 16 / 14 px beside 40 / 26 / 20 */
             int sc = px[s] * 256 / 28;
             if (lv_obj_get_style_transform_scale_x(Z.icon[i], 0) != sc) lv_obj_set_style_transform_scale(Z.icon[i], sc, 0);
             zg_opa(Z.icon[i], (lv_opa_t)(o * 255));
@@ -118,15 +130,15 @@ static void layout(void) {
                 zg_opa(Z.badge[i], (lv_opa_t)(o * 255));
                 zg_align(Z.badge[i], x + px[s] / 2 - 3, 0);
             }
-            x += px[s] + (s == 0 ? 12 : 10);
+            x += px[s] + (s < 2 ? 12 : 10);
         }
-        int lift = (Z.sub[i] && s == 0) ? -12 : 0;
+        int lift = (Z.sub[i] && d < ZD_PITCH / 2) ? -12 : 0;
         zg_align(Z.lbl[i], x, lift);
-        if (Z.sub[i] && s == 0) zg_align(Z.sub[i], x + 3, 23);
+        if (Z.sub[i] && d < ZD_PITCH / 2) zg_align(Z.sub[i], x + 3, 21);
     }
 }
 static void scroll_cb(lv_event_t *e) {
-    (void)e;
+    g_cur = lv_event_get_user_data(e);
     layout();
 }
 /* back to the same row in the middle copy (an identical picture), so the list never runs out either way */
@@ -140,12 +152,13 @@ static void recentre(void) {
     layout();
 }
 static void scroll_end_cb(lv_event_t *e) {                 /* settled */
-    (void)e;
+    g_cur = lv_event_get_user_data(e);
     /* LVGL also says "end" when a new flick replaces a dial that was still settling, from inside lv_anim_start(). Jumping
      * then would free the animation being started (a crash) or stop the one just started. Its own end comes later. */
     if (Z.dial && !lv_anim_get(Z.dial, NULL)) recentre();
 }
 static void scroll_begin_cb(lv_event_t *e) {               /* a finger takes over, perhaps before the last flick settled */
+    g_cur = lv_event_get_user_data(e);
     if (!lv_event_get_param(e)) recentre();
 }
 static int g_wrap_next;
@@ -153,19 +166,21 @@ void zdial_wrap_next(void) {
     g_wrap_next = 1;
 }
 static void del_cb(lv_event_t *e) {
-    if (lv_event_get_target(e) == Z.dial) {
-        Z.dial = NULL;
-        Z.n = 0;
-    }
+    zdial_t *z = lv_event_get_user_data(e);
+    if (z == g_cur) g_cur = &g_nodial;
+    lv_async_call(free, z);                                /* its rows, deleted after this, still use the action names */
 }
 static void item_cb(lv_event_t *e) {
+    g_cur = lv_obj_get_user_data(lv_obj_get_parent(lv_event_get_current_target(e)));
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (Z.pick && i >= 0 && i < Z.ln) Z.pick(i);
 }
 
 void zdial_build(lv_obj_t *parent, const char *const *labels, int n, int focus, void (*pick)(int), int top, const char *action) {
     if (n > ZDIAL_MAX) n = ZDIAL_MAX;
-    memset(&Z, 0, sizeof Z);
+    zdial_t *z = calloc(1, sizeof *z);
+    if (!z) return;
+    g_cur = z;
     memset(Z.face, -1, sizeof Z.face);
     Z.copies = (g_wrap_next && n >= 3) ? 3 : 1;
     g_wrap_next = 0;
@@ -174,6 +189,7 @@ void zdial_build(lv_obj_t *parent, const char *const *labels, int n, int focus, 
     Z.pick = pick;
     Z.top = top;
     Z.dial = lv_obj_create(parent);
+    lv_obj_set_user_data(Z.dial, z);
     lv_obj_remove_style_all(Z.dial);
     kit_keep(Z.dial);
     lv_obj_set_size(Z.dial, 360, 360);
@@ -186,10 +202,10 @@ void zdial_build(lv_obj_t *parent, const char *const *labels, int n, int focus, 
     lv_obj_set_scrollbar_mode(Z.dial, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(Z.dial, LV_OBJ_FLAG_SCROLL_MOMENTUM);          /* free-flowing: a flick runs on and settles on an item */
     lv_obj_remove_flag(Z.dial, LV_OBJ_FLAG_SCROLL_ELASTIC);
-    lv_obj_add_event_cb(Z.dial, scroll_cb, LV_EVENT_SCROLL, NULL);
-    lv_obj_add_event_cb(Z.dial, scroll_end_cb, LV_EVENT_SCROLL_END, NULL);
-    lv_obj_add_event_cb(Z.dial, scroll_begin_cb, LV_EVENT_SCROLL_BEGIN, NULL);
-    lv_obj_add_event_cb(Z.dial, del_cb, LV_EVENT_DELETE, NULL);
+    lv_obj_add_event_cb(Z.dial, scroll_cb, LV_EVENT_SCROLL, z);
+    lv_obj_add_event_cb(Z.dial, scroll_end_cb, LV_EVENT_SCROLL_END, z);
+    lv_obj_add_event_cb(Z.dial, scroll_begin_cb, LV_EVENT_SCROLL_BEGIN, z);
+    lv_obj_add_event_cb(Z.dial, del_cb, LV_EVENT_DELETE, z);
     int mid = Z.copies == 3 ? 1 : 0;                                   /* the copy that carries the action names */
     for (int i = 0; i < Z.n; i++) {
         int li = i % n, c = i / n;
@@ -284,6 +300,7 @@ static void zdial_set_sub1(int i, const char *t) {
         lv_obj_set_style_text_color(Z.sub[i], TC(TEXT_MUTED), 0);
         lv_obj_remove_flag(Z.sub[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_flag(Z.sub[i], LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_add_flag(Z.row[i], LV_OBJ_FLAG_OVERFLOW_VISIBLE);   /* the tails of g, p and y hang below the row */
     }
     lv_label_set_text(Z.sub[i], t);
     memset(Z.face[i], -1, sizeof Z.face[i]);
