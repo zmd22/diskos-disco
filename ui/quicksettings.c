@@ -1146,7 +1146,7 @@ static void zqs_paint(void) {
         if (id == Q_SHUFFLE || id == Q_SLEEP) sub = on ? "on" : "off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) sub = id == T_BT && bt_state() == BT_TURNING_ON ? "starting" : on ? "on" : "off";
         if (id == Q_EQ && on) sub = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
-        if (id == T_MODE && ui_get_source_mode() == 0) sub = modes_current() ? "sendspin" : "player";
+        if (id == T_MODE && ui_get_source_mode() == 0) sub = modes_current() == 6 ? "sendspin in" : modes_current() ? "sendspin out" : "player";
         lv_opa_t opacity = zq_allowed(id) ? LV_OPA_COVER : LV_OPA_40;
         if (lv_obj_get_style_opa(g_zq_btn[i], 0) != opacity) lv_obj_set_style_opa(g_zq_btn[i], opacity, 0);
         lv_color_t ink = on ? ui_current_accent() : TC(TEXT_PRIMARY), mark = on ? ui_current_accent() : TC(CONTROL_TRACK);
@@ -1425,7 +1425,7 @@ static void cqs_paint(void) {
         if (id == Q_SHUFFLE || id == Q_SLEEP) v = on ? "On" : "Off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) v = id == T_BT && bt_state() == BT_TURNING_ON ? "..." : on ? "On" : "Off";
         if (id == Q_EQ && on) v = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
-        if (id == T_MODE) v = modes_current() == 0 ? "Playback" : ui_get_source_mode() == 0 ? "Sendspin" : ">";   /* the Working mode screen's own name */
+        if (id == T_MODE) v = modes_current() == 0 ? "Playback" : ui_get_source_mode() == 0 ? modes_current() == 6 ? "Sendspin In" : "Sendspin Out" : ">";   /* the Working mode screen's own name */
         set_text_if(g_cq_val[i], v);
         lv_obj_set_style_opa(g_cq_row[i], zq_allowed(id) ? LV_OPA_COVER : LV_OPA_40, 0);
     }

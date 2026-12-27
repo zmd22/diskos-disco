@@ -9,6 +9,7 @@
  *
  * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. The two
  * colours come from the cover or from a fixed mix, as in Tide (theme.c). */
+#include "sendsign.h"
 #include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
@@ -423,7 +424,7 @@ static void line_fit(lv_obj_t *l, const char *s, const lv_font_t *const *f, int 
         mine[k].fallback = ui_font_cjk_behind(f[k], k ? 20 : f[k] == &font_peek_29 ? 28 : 20);
         lv_point_t p;
         lv_text_get_size(&p, s, &mine[k], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (p.x <= width) break;
+        if (p.x <= width - (l == h_title ? send_sign_room() : 0)) break;
     }
     if (k == nf) k--;
     int lh = lv_font_get_line_height(&mine[k]);
@@ -731,6 +732,7 @@ static void peek_home_create(lv_obj_t *root) {
     lv_obj_set_ext_click_area(h_clock, 10);
     ui_on(h_clock, clock_cb, LV_EVENT_SHORT_CLICKED, NULL, "np.clock", UI_DECORATIVE);
     h_title = ot_text(h_root, "", &font_peek_29);
+    send_sign_title(h_title, place);
     h_artist = ot_text(h_root, "", &font_peek_20);
     lv_obj_set_style_text_color(h_artist, TC(TEXT_SECONDARY), 0);
     for (int i = 0; i < 2; i++) {

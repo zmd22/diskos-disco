@@ -6,6 +6,7 @@
  *   "@file:<path>"                                       an installed app's own picture (BMP)
  *   "@letter:M"                                          an installed app without one
  * Any other text is left alone (a font glyph). */
+#include "sendsign.h"
 #include "disco.h"
 #include "screens.h"
 #include "theme.h"
@@ -245,6 +246,19 @@ static void mix_icon(lv_obj_t *label, int size) {
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     }
 }
+/* Sendspin: a small disc sending out waves, the sign that stands before the title while the Disc sends (sendsign.c) */
+static void sendspin_draw(lv_event_t *e) {
+    lv_obj_t *l = lv_event_get_target(e);
+    if ((intptr_t)lv_obj_get_user_data(l) != 12) return;                /* the label shows another icon by now */
+    lv_area_t a;
+    lv_obj_get_coords(l, &a);
+    send_sign_draw(lv_event_get_layer(e), (a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2, lv_area_get_width(&a) - 1, lv_obj_get_style_text_color(l, 0), lv_obj_get_style_text_opa(l, 0));
+}
+static void sendspin_icon(lv_obj_t *label, int size) {
+    icon_box(label, 12, size);
+    lv_obj_remove_event_cb(label, sendspin_draw);
+    lv_obj_add_event_cb(label, sendspin_draw, LV_EVENT_DRAW_MAIN_END, NULL);
+}
 /* an installed app without a picture: its first letter in a rounded frame */
 static void letter_icon(lv_obj_t *label, const char *letter, int size) {
     icon_box(label, 9, size);
@@ -372,6 +386,7 @@ static void file_icon(lv_obj_t *label, const char *path, int size) {
     lv_obj_add_event_cb(im, pic_gone, LV_EVENT_DELETE, (void *)(intptr_t)i);
 }
 void disco_vec_icon(lv_obj_t *label, const char *icon, int size) {
+    if ((intptr_t)lv_obj_get_user_data(label) == 12) lv_obj_set_user_data(label, NULL);   /* drawn, not made of parts: nothing to clean up */
     if (!strcmp(icon, "@cat")) {
         cat_icon(label, size);
         return;
@@ -390,6 +405,10 @@ void disco_vec_icon(lv_obj_t *label, const char *icon, int size) {
     }
     if (!strcmp(icon, "@mix")) {
         mix_icon(label, size);
+        return;
+    }
+    if (!strcmp(icon, "@sendspin")) {
+        sendspin_icon(label, size);
         return;
     }
     if (!strcmp(icon, "@mic")) {

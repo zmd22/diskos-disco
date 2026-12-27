@@ -327,6 +327,7 @@ void stats_test_wrap(int k, int page);   /* host renders */
 void settings_create(lv_obj_t *root);      /* SCR_SETTINGS: the category list (Playback/Audio/...) */
 void settings_refresh_list(void);
 void setlist_create(lv_obj_t *root);       /* SCR_SETLIST: one category's rows (built per entry) */
+void setlist_open_only(const char *group);   /* a page opened from elsewhere: Back leaves it for where it was opened */
 void setlist_open(const char *group);      /* open one category ("Playback", "Audio", ...) */
 void setlist_refresh(void);
 void settings_apply_startup(void);

@@ -24,7 +24,8 @@ hidden.
 | Choose A–Z keys or the letter wheel | Library › Library seek |
 | Use the Disc as a USB DAC, Bluetooth receiver or card reader | Audio › Working mode |
 | Play to a USB DAC | Nothing to set: connect it |
-| Play from Music Assistant | Audio › Working mode › Sendspin |
+| Play from Music Assistant | Audio › Working mode › Sendspin In |
+| Send the Disc's music to a Music Assistant speaker | Audio › Working mode › Sendspin Out, then pick the Disc on the speaker |
 | Let MPD apps control the player | Connectivity › MPD Remote Control |
 | Set screensaver and screen-off delays | Display › Screensaver & lock |
 | Lock the screen when it turns off | Display › Screensaver & lock › Lock on timeout |

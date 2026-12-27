@@ -19,6 +19,7 @@
 #include "config.h"
 #include "discfw.h"
 #include "ma.h"
+#include "disco.h"
 #include "anim.h"
 #include <unistd.h>
 #include <glob.h>
@@ -40,10 +41,16 @@ typedef struct {
  * BT streaming (4) and AirPlay (5) use the V2.40-verified 0657 values 07 and 0A. */
 #define ROW_SENDSPIN 6     /* discfw only: Playback with Sendspin on (ma.c), not a mode the player knows; takes AirPlay's place */
 #ifdef DISKOS_DISCFW
-#define MODE4_NAME "Sendspin"
-#define MODE4 { MODE4_NAME, "", LV_SYMBOL_WIFI, ROW_SENDSPIN }
+#define ROW_SENDOUT 7      /* discfw only: Playback, its sound sent to Music Assistant's speakers (ma_send_...) */
+#define MODE4_NAME "Sendspin In"
+#define MODE7_NAME , "Sendspin Out"
+#define MODE7 { "Sendspin", "Out", LV_SYMBOL_VOLUME_MAX, ROW_SENDOUT },
+#define MODE4 { "Sendspin", "In", LV_SYMBOL_WIFI, ROW_SENDSPIN }
 #else
+#define ROW_SENDOUT 7
 #define MODE4_NAME "AirPlay"
+#define MODE7_NAME
+#define MODE7
 #define MODE4 { MODE4_NAME, "", DISKOS_SYMBOL_AIRPLAY, 5 }
 #endif
 static const modeinfo_t MODES[] = {
@@ -54,6 +61,7 @@ static const modeinfo_t MODES[] = {
     MODE4,
     { "USB",     "storage",   LV_SYMBOL_DRIVE,      3 },
     { "USB-C",   "out",       LV_SYMBOL_AUDIO,      100 },   /* ROW_USB_AUDIO: Playback through an external USB DAC */
+    MODE7
 };
 #define N_MODES ((int)(sizeof(MODES)/sizeof(MODES[0])))
 /* the one icon per working mode, used by every theme's Working mode screen and the Quick Settings Mode toggle */
@@ -61,10 +69,14 @@ const char *modes_glyph(int mode) {
     for (int i = 0; i < N_MODES; i++) if (MODES[i].mode == mode) return MODES[i].glyph;
     return MODES[0].glyph;
 }
+/* Sendspin Out wears the sign that stands before the title while it is on (sendsign.c) */
+static void sendout_icon(int slot, lv_obj_t *icon, int size) {
+    if (ON_DISCFW && slot == 7) disco_vec_icon(icon, "@sendspin", size);
+}
 /* the working mode as this screen names it */
 int modes_current(void) {
     int m = ui_get_source_mode();
-    return ON_DISCFW && m == 0 && ma_is_on() ? ROW_SENDSPIN : m;
+    return !ON_DISCFW || m ? m : ma_is_on() ? ROW_SENDSPIN : ma_send_is_on() ? ROW_SENDOUT : 0;
 }
 #define ROW_USB_AUDIO 100 /* USB-C out (an output route of Playback, not a source mode); not 4 (= BT streaming's mode) */
 
@@ -465,17 +477,23 @@ static int slot_of_mode(int m) {
 
 /* Disco: the modes as rows (the Settings look); BT streaming left out (it's ordinary Bluetooth playback) */
 #ifdef DISKOS_DISCFW                                         /* USB-C sound switches by itself, no AirPlay */
-static const int DISCO_ORD[] = { 0, 4, 5, 2, 1 };            /* MODES[] slots: Playback, Sendspin, USB storage, BT DAC, USB DAC */
+static const int DISCO_ORD[] = { 0, 4, 7, 5, 2, 1 };         /* MODES[] slots: Playback, Sendspin In, Sendspin Out, USB storage, BT DAC, USB DAC */
 #else
 static const int DISCO_ORD[] = { 0, 5, 2, 1, 6, 4 };         /* MODES[] slots: Local, USB storage, BT DAC, USB DAC, USB-C out, AirPlay */
 #endif
 #define N_DISCO ((int)(sizeof DISCO_ORD / sizeof DISCO_ORD[0]))
-/* The grid and orbit themes show every mode in MODES[] order; on discfw all themes show the same five, in one order. */
+/* The grid and orbit themes show every mode in MODES[] order; on discfw all themes show the same, in one order. */
+static int list_count(void) {
+    return ON_DISCFW && !ma_send_supported() ? N_DISCO - 1 : N_DISCO;
+}
+static int list_slot(int k) {
+    return DISCO_ORD[ON_DISCFW && !ma_send_supported() && k > 1 ? k + 1 : k];
+}
 static int mode_count(void) {
-    return ON_DISCFW ? N_DISCO : N_MODES;
+    return ON_DISCFW ? list_count() : N_MODES;
 }
 static int mode_slot(int k) {
-    return ON_DISCFW ? DISCO_ORD[k] : k;
+    return ON_DISCFW ? list_slot(k) : k;
 }
 static lv_obj_t *g_drow[N_MODES];
 /* while a mode changes: the turning-arrows icon spins (instead of a "Switching..." text) */
@@ -540,26 +558,28 @@ static void b2modes_paint(int slot, int pending) {
 static void b2modes_tap(lv_event_t *e);
 static void mark_selected(void);
 static void b2modes_create(lv_obj_t *root) {
-    static const char *NM[N_MODES] = { "Playback", "USB DAC", "BT DAC", "BT stream", MODE4_NAME, "USB storage", "USB-C out" };
+    static const char *NM[N_MODES] = { "Playback", "USB DAC", "BT DAC", "BT stream", MODE4_NAME, "USB storage", "USB-C out" MODE7_NAME };
     br_face(root);
     ui_header(root, "Working mode");
     for (int k = 0; k < mode_count(); k++) {
         int i = mode_slot(k);
         int col = k % 3, x = 180 + (col - 1) * 96 - 44, y = k < 3 ? 78 : k < 6 ? 162 : 246;   /* the seventh: centred below */
         if (k == 6) x = 180 - 44;
-        if (mode_count() == 5) {                                       /* two, two and one, as wide as the names */
-            x = k == 4 ? 180 - 60 : 180 + (k % 2 ? 4 : -124);
-            y = 72 + k / 2 * 86;
+        int wide = mode_count() < 7, six = mode_count() == 6;
+        if (wide) {                                                    /* pairs (a fifth stands alone), as wide as the names */
+            x = k == 4 && !six ? 180 - 60 : 180 + (k % 2 ? 4 : -124);
+            y = six ? 68 + k / 2 * 78 : 72 + k / 2 * 86;
         }
         lv_obj_t *b = g_b2key[i] = lv_button_create(root);
         lv_obj_remove_style_all(b);
         lv_obj_set_pos(b, x, y);
-        lv_obj_set_size(b, mode_count() == 5 ? 120 : 88, 80);
+        lv_obj_set_size(b, wide ? 120 : 88, six ? 72 : 80);
         lv_obj_set_style_radius(b, 14, 0);
         br_key(b);
         g_b2ic[i] = br_label(b, MODES[i].glyph, TF(QS_ICON_28), BR_TXT);
+        sendout_icon(i, g_b2ic[i], 28);
         lv_obj_align(g_b2ic[i], LV_ALIGN_CENTER, 0, -10);
-        g_b2lamp[i] = br_disc(b, mode_count() == 5 ? 106 : 74, 13, 3, BR_ACC);
+        g_b2lamp[i] = br_disc(b, wide ? 106 : 74, 13, 3, BR_ACC);
         lv_obj_t *cap = br_label(b, ON_DISCFW && i == 2 ? "Bluetooth DAC" : NM[i], br_font(14, 0), BR_TXT2);
         lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -8);
         ui_on(b, b2modes_tap, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
@@ -597,7 +617,10 @@ static void paint(int slot, const char *glyph) {
     icon_spin(g_orb.hub_icon, 0);
     for (int k = 0; k < mode_count(); k++) orbit_set_on(&g_orb, k, mode_slot(k) == slot, acc);   /* the active mode: filled */
     if (slot >= 0) {
+        lv_obj_set_user_data(g_orb.hub_icon, NULL);                       /* no sign, unless this is the mode that has it */
+        lv_obj_set_size(g_orb.hub_icon, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         orbit_hub_set(&g_orb, MODES[slot].glyph, acc, "Back");
+        sendout_icon(slot, g_orb.hub_icon, 32);
         orbit_hub_ring(&g_orb, ORBIT_RING_FULL, acc, 0);
     }
     else {
@@ -606,7 +629,7 @@ static void paint(int slot, const char *glyph) {
     }
 }
 static void mark_selected_mode(int cur) {
-    if (ON_DISCFW && cur == 0 && ma_is_on()) cur = ROW_SENDSPIN;
+    if (ON_DISCFW && cur == 0) cur = modes_current();
     if (cur == 0 && modes_output_route() == OUT_USB) cur = ROW_USB_AUDIO;   /* Playback out of USB-C: that row is the active one */
     paint(slot_of_mode(cur), LV_SYMBOL_OK);
 }
@@ -677,11 +700,24 @@ static void row_cb(int slot) {                 /* a tap inside a slice (the whee
      * always be allowed so Local works as a recover even if our cached mode is stale. */
     if (g_last_switch && lv_tick_elaps(g_last_switch) < 3000) return;   /* still switching: the arrows are turning */
     g_last_switch = lv_tick_get();
-    if (ON_DISCFW && ui_get_source_mode() == 0 && (m == ROW_SENDSPIN || (m == 0 && ma_is_on()))) {
+    if (ON_DISCFW && ui_get_source_mode() == 0 && (m == ROW_SENDSPIN || m == ROW_SENDOUT || (m == 0 && modes_current()))) {
         g_last_switch = 0;                                              /* no restart: Sendspin goes on or off right here */
-        if ((m == ROW_SENDSPIN) != ma_is_on()) ma_set_on(m == ROW_SENDSPIN);
+        if (modes_current() != m) {
+            if (m == ROW_SENDSPIN) ma_set_on(1);                        /* each ends the other */
+            else if (m == ROW_SENDOUT) ma_send_set_on(1);
+            else if (ma_is_on()) ma_set_on(0);
+            else ma_send_set_on(0);
+        }
         mark_selected();
-        if (m == ROW_SENDSPIN) screen_show(SCR_MA);
+        if (m) screen_show(SCR_MA);
+        return;
+    }
+    if (m == ROW_SENDOUT) {
+        ma_send_set_on(1);
+        if (ui_set_source_mode(0) != 0) {
+            ma_send_set_on(0);
+            g_last_switch = 0;
+        }
         return;
     }
     if (m == ROW_SENDSPIN) {                                            /* out of another mode: on once the Disc is back in Playback */
@@ -747,15 +783,17 @@ static void b2modes_tap(lv_event_t *e) {
 /* Match Shortcuts: five fixed pill rows, with a larger shared header. */
 static void squash_modes_create(lv_obj_t *root) {
     disco_title(root, "Working mode");
-    static const char *names[N_MODES] = {"Playback", "USB DAC", "Bluetooth DAC", "BT streaming", MODE4_NAME, "USB storage", "USB-C out"};
+    static const char *names[N_MODES] = {"Playback", "USB DAC", "Bluetooth DAC", "BT streaming", MODE4_NAME, "USB storage", "USB-C out" MODE7_NAME};
     memset(g_drow, 0, sizeof g_drow);
-    for (int k = 0; k < N_DISCO; k++) {
-        int i = DISCO_ORD[k];
+    for (int k = 0; k < list_count(); k++) {
+        int i = list_slot(k);
         /* six rows: Dunkel (its straight column) and Null (its large face) scroll; Squash tightens to fit the panel */
         int roomy = th_dunkel() || th_null();
-        int y = roomy ? 60 + k * 54 : 60 + k * 48, h = roomy ? 50 : 44;
+        int tight = list_count() > 5;
+        int y = roomy ? 60 + k * 54 : tight ? 58 + k * 44 : 60 + k * 48, h = roomy ? 50 : tight ? 41 : 44;
         lv_obj_t *r = squash_menu_row_at(root, y, h, MODES[i].glyph, TF(UI_24), names[i], NULL, NULL);
         g_drow[i] = r;
+        sendout_icon(i, lv_obj_get_child(r, 0), 24);
         ui_on(r, disco_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
     }
     if (th_dunkel() || th_null()) {                                     /* the last row scrolls up into view */
@@ -766,14 +804,16 @@ static void squash_modes_create(lv_obj_t *root) {
     } else lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     mark_selected();
 }
-LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_14)
+LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_14)
 #ifdef DISKOS_DISCFW   /* the same five as the other themes: the USB-C output switches by itself, and there is no AirPlay */
-#define ZM_N 5
-static const int ZM_SLOT[ZM_N] = {0, 4, 5, 2, 1};
-static const char *const ZM_NAME[ZM_N] = {"playback", "sendspin", "storage", "bt dac", "usb dac"};
-static const char *const ZM_SUB[ZM_N] = {"local files", "Music Assistant", "SD card access", "phone audio", "computer audio"};
+#define ZM_N 6
+#define ZM_USBC (-1)     /* the tile that is the USB-C output */
+static const int ZM_SLOT[ZM_N] = {0, 4, 7, 5, 2, 1};
+static const char *const ZM_NAME[ZM_N] = {"playback", "sendspin in", "sendspin out", "storage", "bt dac", "usb dac"};
+static const char *const ZM_SUB[ZM_N] = {"local files", "from your server", "to other speakers", "SD card access", "phone audio", "computer audio"};
 #else
 #define ZM_N 6
+#define ZM_USBC 5
 static const int ZM_SLOT[ZM_N] = {0, 1, 5, 4, 2, -1};
 static const char *const ZM_NAME[ZM_N] = {"playback", "usb dac", "storage", "airplay", "bt receiver", "usb-c out"};
 static const char *const ZM_SUB[ZM_N] = {"local files", "computer audio", "SD card access", "wireless audio", "phone audio", "external DAC"};
@@ -785,7 +825,7 @@ static void zmodes_paint(int slot, int pending) {
         int usb = modes_output_route() == OUT_USB;
         int target = g_rec ? OUT_INTERNAL : g_osw.target;
         int output_pending = modes_output_busy() && (usb || target == OUT_USB || g_rec);
-        int active = output_pending ? (k == (target == OUT_USB ? 5 : 0)) : (k == 5 ? usb : (slot == ZM_SLOT[k] && !(k == 0 && usb)));
+        int active = output_pending ? (k == (target == OUT_USB ? ZM_USBC : 0)) : (k == ZM_USBC ? usb : (slot == ZM_SLOT[k] && !(k == 0 && usb)));
         if (output_pending) pending = 1;
         lv_color_t ink = active ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), mark = active ? TC(ACCENT_PRIMARY) : TC(CONTROL_TRACK);
         if (!lv_color_eq(lv_obj_get_style_text_color(g_zm_label[k], 0), ink)) lv_obj_set_style_text_color(g_zm_label[k], ink, 0);
@@ -797,7 +837,7 @@ static void zmodes_paint(int slot, int pending) {
 static void zm_tap(lv_event_t *e) {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
     if (k < 0 || k >= ZM_N) return;
-    if (k == 5) {
+    if (k == ZM_USBC) {
         if (g_settle) {
             ui_toast("Working mode is switching");
             return;
@@ -826,18 +866,21 @@ static void zmodes_create(lv_obj_t *root) {
     lv_obj_t *line = lv_obj_create(root);
     lv_obj_remove_style_all(line);
     kit_keep(line);
-    lv_obj_set_pos(line, 179, 116);
+    lv_obj_set_pos(line, 188, 116);
     lv_obj_set_size(line, 1, ZM_N > 4 ? 166 : 106);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(line, TC(CONTROL_TRACK), 0);
     lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    int at = 0;
     for (int k = 0; k < ZM_N; k++) {
-        int x = k%2 ? 190 : 38, y = 113+k/2*60;
+        if (ZM_SLOT[k] == 7 && !ma_send_supported()) continue;
+        int x = at%2 ? 196 : 34, y = 113+at/2*60;
+        at++;
         lv_obj_t *b = lv_obj_create(root);
         lv_obj_remove_style_all(b);
         kit_keep(b);
         lv_obj_set_pos(b, x, y);
-        lv_obj_set_size(b, 144, 56);
+        lv_obj_set_size(b, 154, 56);
         lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         ui_on(b, zm_tap, LV_EVENT_CLICKED, (void *)(intptr_t)k, "modes.zune", UI_CORE);
@@ -853,10 +896,11 @@ static void zmodes_create(lv_obj_t *root) {
             lv_obj_t *l = lv_label_create(b);
             kit_keep(l);
             lv_label_set_text(l, j ? ZM_SUB[k] : ZM_NAME[k]);
-            lv_obj_set_style_text_font(l, zune_font(j ? &font_zune_regular_14 : &font_zune_light_24), 0);
+            lv_obj_set_style_text_font(l, zune_font(j ? &font_zune_regular_14 : &font_zune_light_21), 0);
             lv_obj_set_style_text_color(l, j ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
             lv_obj_set_pos(l, 11, j ? 31 : 0);
-            lv_obj_set_size(l, 130, lv_font_get_line_height(zune_font(j ? &font_zune_regular_14 : &font_zune_light_24)));
+            if (!j) lv_obj_set_style_text_letter_space(l, -1, 0);          /* "sendspin out" fits */
+            lv_obj_set_size(l, 143, lv_font_get_line_height(zune_font(j ? &font_zune_regular_14 : &font_zune_light_21)));
             lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
             if (j) g_zm_sub[k] = l;
             else g_zm_label[k] = l;
@@ -885,12 +929,12 @@ void modes_create(lv_obj_t *root) {
         return;
     }
     if (th_classic()) {   /* Graphite: its header and menu list */
-        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", MODE4_NAME, "USB storage", "USB-C out" };
+        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", MODE4_NAME, "USB storage", "USB-C out" MODE7_NAME };
         ui_header(root, "Working mode");
         lv_obj_t *list = classic_list(root, CLASSIC_LIST_Y, CLASSIC_LIST_H);
         memset(g_drow, 0, sizeof g_drow);
-        for (int k = 0; k < N_DISCO; k++) {
-            int i = DISCO_ORD[k];
+        for (int k = 0; k < list_count(); k++) {
+            int i = list_slot(k);
             lv_obj_t *r = g_drow[i] = classic_row(list, NM[i], 0);
             ui_on(r, disco_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
             lv_obj_t *v = lv_label_create(r);
@@ -904,11 +948,11 @@ void modes_create(lv_obj_t *root) {
     }
     if ((th_disco_family() || th_null())) {
         disco_title(root, "Working mode");
-        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", MODE4_NAME, "USB storage", "USB-C out" };
+        static const char *NM[N_MODES] = { "Playback", "USB DAC", "Bluetooth DAC", "BT streaming", MODE4_NAME, "USB storage", "USB-C out" MODE7_NAME };
         memset(g_drow, 0, sizeof g_drow);
-        for (int k = 0; k < N_DISCO; k++) {
-            int i = DISCO_ORD[k];
-            int y = 54 + k * 48, h = 46;                                /* six rows inside the round panel */
+        for (int k = 0; k < list_count(); k++) {
+            int i = list_slot(k);
+            int tight = list_count() > 5, y = 54 + k * (tight ? 44 : 48), h = tight ? 42 : 46;   /* six rows inside the round panel */
             g_drow[i] = disco_row(root, y, h, MODES[i].glyph,
                                  i == 1 ? TF(UI_20) : TF(UI_24), NM[i], disco_row_cb, (void *)(intptr_t)i);
             lv_obj_remove_event_cb(g_drow[i], disco_row_cb);
@@ -941,6 +985,7 @@ void modes_create(lv_obj_t *root) {
             lv_obj_set_x(g_drow[i], disco_mx(left, width));
             lv_obj_set_width(g_drow[i], width);
             lv_obj_set_style_text_font(lv_obj_get_child(g_drow[i], 0), TF(UI_20), 0);
+            sendout_icon(i, lv_obj_get_child(g_drow[i], 0), 22);
             lv_obj_align(lv_obj_get_child(g_drow[i], 0), LV_ALIGN_LEFT_MID, 8, 0);
             lv_obj_t *label = lv_obj_get_child(g_drow[i], 1);
             lv_obj_set_width(label, width-66);
@@ -966,6 +1011,7 @@ void modes_create(lv_obj_t *root) {
     }
     orbit_create(&g_orb, root, it, mode_count(), mode_count() == 5 ? -54 : -60, orbit_row_cb);
     orbit_hub_create(&g_orb, root, hub_back_cb, LV_SYMBOL_SD_CARD, "Back");
+    for (int k = 0; k < mode_count(); k++) sendout_icon(mode_slot(k), g_orb.icon[k], 28);
     mark_selected();
 }
 

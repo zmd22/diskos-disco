@@ -100,7 +100,7 @@ static const dsec_t SEC[] = {
     { "songs",     "Songs",     LV_SYMBOL_PLAY,      SCR_LIBRARY,   open_songs,        0 },
     { "myqueue",   "Queue",     LV_SYMBOL_PASTE,     SCR_QUEUE,     open_queue,        0 },
     { "weather",   "Weather",   LV_SYMBOL_IMAGE,     SCR_WEATHER,   weather_app_open,  0 },
-    { "ma",        "Sendspin",  "MA",               SCR_MA,       NULL,              0 },
+    { "ma",        "Sendspin",  "@sendspin",         SCR_MA,            NULL,              0 },
     { "roulette",  "Album Roulette", IC_ROULETTE,    SCR_ROULETTE, NULL,              0 },
     { "boomshine", "Boomshine", IC_BOOM,            SCR_APPLAND,   open_boomshine,    0 },
     { "stats",     "Stats",     IC_STATS,           SCR_APPLAND,   stats_landing,     0 },
@@ -629,7 +629,7 @@ static void picker_paint(void) {
     const dsec_t *s = &section;
     lv_color_t acc = ui_current_accent();
     lv_label_set_text(g_pk_icon, s->icon);
-    lv_obj_set_style_text_font(g_pk_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_28) : !strcmp(s->icon, IC_MIC) ? TF(ICON_28) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_24 : TF(UI_36)), 0);
+    lv_obj_set_style_text_font(g_pk_icon, !strcmp(s->icon, "EQ") ? TF(UI_28) : !strcmp(s->icon, IC_MIC) ? TF(ICON_28) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_24 : TF(UI_36)), 0);
     disco_vec_icon(g_pk_icon, s->icon, 32);
     lv_obj_set_style_outline_color(g_pk_glow, acc, 0);
     lv_obj_set_style_border_color(g_pk_glow, acc, 0);   /* the glow follows the accent */
@@ -637,7 +637,7 @@ static void picker_paint(void) {
     name_fit(s->name);
     if (g_tab_icon) {
         lv_label_set_text(g_tab_icon, s->icon);
-        lv_obj_set_style_text_font(g_tab_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
+        lv_obj_set_style_text_font(g_tab_icon, !strcmp(s->icon, "EQ") ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
         disco_vec_icon(g_tab_icon, s->icon, 18);
         lv_obj_set_style_border_color(g_tab, acc, 0);
     }
@@ -1256,7 +1256,7 @@ static void ed_row(int id, int pos) {
     const char *icon = ed_icon(id);
     lv_obj_t *ic = lv_label_create(r);
     lv_label_set_text(ic, icon);
-    const lv_font_t *font = !strcmp(icon, TH_IC_SEARCH) ? &font_theme_20 : !strcmp(icon, IC_MIC) ? TF(ICON_20) : (!strcmp(icon, "EQ") || !strcmp(icon, "MA")) ? TF(UI_14) : TF(UI_18);
+    const lv_font_t *font = !strcmp(icon, TH_IC_SEARCH) ? &font_theme_20 : !strcmp(icon, IC_MIC) ? TF(ICON_20) : !strcmp(icon, "EQ") ? TF(UI_14) : TF(UI_18);
     if (g_edit_qs && (!strcmp(quicksettings_item(id)->code, "h") || !strcmp(quicksettings_item(id)->code, "a"))) font = TF(ICON_20);
     lv_obj_set_style_text_font(ic, font, 0);
     lv_obj_set_style_text_color(ic, pos >= 0 ? ui_current_accent() : TC(TEXT_MUTED), 0);

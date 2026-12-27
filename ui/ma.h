@@ -2,7 +2,25 @@
 #ifndef MA_H
 #define MA_H
 #include "lvgl/lvgl.h"
-void ma_create(lv_obj_t *root);      /* SCR_MA */
+enum { MA_OFF, MA_CONNECTING, MA_READY, MA_PLAYING, MA_ERROR, MA_WAITING };
+/* what Music Assistant last said, read from the helper on every call (main thread) */
+typedef struct {
+    int state;                       /* MA_... */
+    int wifi, paired;
+    int shown;                       /* Music and the cover are Music Assistant's now, not the Disc's own song */
+    const char *server, *msg, *title, *artist;
+    long dur, pos;                   /* ms */
+} ma_view_t;
+const ma_view_t *ma_view(void);
+void ma_create(lv_obj_t *root);      /* SCR_MA (ma_screen.c) */
+void ma_entering(void);
+void ma_start_tick(void);
+/* the Disc's own sound to Music Assistant. Receiving and sending exclude each other: switching one on ends the other. */
+int  ma_send_supported(void);        /* 0 hides everything about it */
+int  ma_send_is_on(void);
+void ma_send_set_on(int on);
+int  ma_send_state(char *who, int cap);   /* 0 off, 1 connecting, 2 ready, nobody listens, 3 sending, 4 error, 5 not allowed yet;
+                                           * who: the speaker (3) or the reason (4), may stay empty */
 void ma_refresh(void);
 int  ma_is_on(void);
 int  ma_playing(void);           /* Music Assistant is playing (keeps the Disc awake) */

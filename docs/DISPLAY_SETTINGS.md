@@ -97,7 +97,7 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
   time, or never use it. [More](SMART_PLAYLISTS.md)
 - **Library › Album View:** albums as List, Wall or Coverflow.
 - **Playback › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle power-off.
-- **Audio › Working Mode:** Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC.
+- **Audio › Working Mode:** Playback, Sendspin In, Sendspin Out, USB storage, Bluetooth DAC and USB DAC.
 - **Connectivity › Online services:** online covers, online lyrics, Auto-tag and weather.
 - **Connectivity › MPD Remote Control** (off by default): lets MPD apps on your network control the player, without a password.
 - **System › Update Disco:** see [Update](INSTALL.md#update).
