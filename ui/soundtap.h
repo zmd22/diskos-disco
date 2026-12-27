@@ -21,6 +21,24 @@ typedef struct {
     int16_t s[SOUNDTAP_N];
 } soundtap_t;
 
+/* The music in full, for Sendspin as the output (ss_source.h). While `on`, the Disc's own output plays silence. `on` belongs to
+ * the interface (ma.c), all else to the library; the file is made when sending is first turned on, and takes 0.5 to 2 MB. */
+#define SENDTAP_FILE "/run/disco.send"
+#define SENDTAP_MAGIC 0x444e4553u                   /* "SEND" */
+#define SENDTAP_N 262144u                           /* at most; up to 48 kHz a quarter of it is used */
+typedef struct {
+    volatile uint32_t magic;
+    volatile uint32_t on;
+    volatile uint32_t head;                         /* frames written so far */
+    volatile uint32_t rate;
+    volatile uint32_t gen;                          /* counts up when the sound doesn't go on from before: a skip, a seek */
+    volatile uint32_t from;                         /* ... and the frame it starts at */
+    volatile uint32_t delay;                        /* a frame is played this many frames after it was written */
+    volatile uint32_t mask;                         /* frame n is s[n & mask] */
+    uint32_t spare[8];
+    int32_t s[SENDTAP_N][2];                        /* 32 bit, before the equalizer */
+} sendtap_t;
+
 #define SOUNDTAP_BANDS 16                           /* at most */
 void soundtap_look(void);                           /* the levels are wanted: call it at least once a second */
 int  soundtap_alive(void);                          /* 1 = sound arrived in the last second */

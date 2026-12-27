@@ -62,6 +62,10 @@ int ma_is_on(void) {
     return cfg_get_int("ma_on", 0);
 }
 
+static int helper_wanted(void) {                           /* to receive, or to send (ma_send.c) */
+    return ma_is_on() || ma_send_is_on();
+}
+
 /* ---------------------------------------------------------------- the helper: this binary, run as "ma-sendspin --sendspin ..." */
 static pid_t g_pid;                                        /* the running helper, 0 none */
 static uint32_t g_restart_at;                              /* lv_tick to (re)start it at, 0 none */
@@ -116,7 +120,7 @@ static void helper_start(void) {
     snprintf(delay, sizeof delay, "%d", cfg_get_int("ma_delay_ms", 0));
     snprintf(unp, sizeof unp, "%d", cfg_get_int("ma_unpaired", 1) ? 1 : 0);
     /* id: unused since Sendspin 1.0 (the client_id is the Disc's key, made by the helper); 2000 / 5000: AirPlay latency, port */
-    char *argv[] = { "ma-sendspin", "--sendspin", srv, name, id, delay, ON_DISCFW ? "500" : "2000", "5000", unp, NULL };
+    char *argv[] = { "ma-sendspin", "--sendspin", srv, name, id, delay, ON_DISCFW ? "500" : "2000", "5000", unp, ma_send_is_on() ? "send" : NULL, NULL };
     pid_t pid = 0;
     /* the running binary itself: the OTA launcher runs mq_ui from a private in-RAM copy, so its path ("/memfd:...
      * (deleted)") can't be opened by name - /proc/self/exe can (in the spawned child it is still this binary) */
@@ -189,7 +193,7 @@ static void helper_watch(void) {                            /* reap / restart; c
             g_restart_at = lv_tick_get() + 3000;
         }
     }
-    if (!ma_is_on()) return;
+    if (!helper_wanted()) return;
     if (g_delay_restart && (int32_t)(lv_tick_get() - g_delay_restart) >= 0) {
         g_delay_restart = 0;
         ma_restart();
@@ -212,7 +216,7 @@ static void helper_watch(void) {                            /* reap / restart; c
 }
 /* restart with new settings (server / name / delay changed) */
 void ma_restart(void) {
-    if (ma_is_on()) {
+    if (helper_wanted()) {
         helper_stop();
         g_restart_at = lv_tick_get() + 300;
     }
@@ -226,7 +230,7 @@ static void status_read(void) {
         g_state = g_test;
         return;
     }
-    if (!ma_is_on()) {
+    if (!helper_wanted()) {
         g_state = MA_OFF;
         return;
     }
@@ -273,12 +277,25 @@ static void status_read(void) {
         if (note[0]) ui_toast(note);
     }
     /* the track goes to Music while the helper is connected and knows one */
-    if (g_state == MA_PLAYING) atomic_store(&g_local, 0);
+    if (g_state == MA_PLAYING && !ma_send_is_on()) atomic_store(&g_local, 0);
     if (have && g_mt[0] && (g_state == MA_READY || g_state == MA_PLAYING) && !atomic_load(&g_local))
         ipc_set_external(g_mt, g_martist, g_malbum, g_track, g_dur, g_prog, g_prog_at, g_state == MA_PLAYING ? g_speed : 0);
     else ipc_clear_external();
 }
+void ma_helper(int run) {
+    if (run) {
+        helper_kill_stale();
+        if (g_dying > 0) g_restart_at = lv_tick_get() + 300;
+        else helper_start();
+    } else helper_stop();
+    status_read();
+}
+int ma_helper_state(char *why, int cap) {
+    if (g_state == MA_ERROR && why && cap > 0) snprintf(why, (size_t)cap, "%s", g_msg);
+    return g_state == MA_READY ? 2 : g_state == MA_PLAYING ? 3 : g_state == MA_ERROR ? 4 : g_state == MA_WAITING ? 5 : 1;
+}
 void ma_set_on(int on) {
+    if (on) ma_send_set_on(0);
     cfg_set_int("ma_on", on ? 1 : 0);
     if (on && !wifi_radio_live()) ui_toast("Wi-Fi is off - turn it on for Sendspin");   /* it waits, and connects once Wi-Fi is up */
     if (on) {
@@ -300,6 +317,7 @@ void ma_set_on(int on) {
 }
 /* another working mode was picked: Sendspin can't play without AirPlay, so it turns off */
 void ma_mode_leaving(void) {
+    ma_send_set_on(0);
     if (g_leaving || !ma_is_on()) return;
     cfg_set_int("ma_on", 0);
     helper_stop();
@@ -335,12 +353,13 @@ int ma_seek(long ms) {
 /* boot: if Sendspin was on, bring it back once the UI is up */
 static void boot_cb(lv_timer_t *t) {
     (void)t;
-    if (ma_is_on()) {
+    if (helper_wanted()) {
         helper_kill_stale();
         helper_start();
     }
 }
 void ma_boot(void) {
+    ma_send_boot();
     lv_timer_t *t = lv_timer_create(boot_cb, 8000, NULL);
     lv_timer_set_repeat_count(t, 1);
 }
@@ -375,19 +394,6 @@ void ma_test_track(const char *title, const char *artist) {
     g_prog = 91000;
     g_speed = 0;
     ma_refresh();
-}
-/* sending the Disc's own sound: not there yet */
-static int g_test_send = -1;
-__attribute__((weak)) int ma_send_supported(void) { return g_test_send >= 0; }
-__attribute__((weak)) int ma_send_is_on(void) { return g_test_send > 0; }
-__attribute__((weak)) void ma_send_set_on(int on) { (void)on; }
-__attribute__((weak)) int ma_send_state(char *who, int cap) {
-    if (g_test_send == 3) snprintf(who, (size_t)cap, "Living Room");
-    return g_test_send > 0 ? g_test_send : 0;
-}
-void ma_test_send(int state) {                               /* host renders */
-    g_test_send = state;
-    send_sign_sync();
 }
 static void tick(lv_timer_t *t) {
     (void)t;

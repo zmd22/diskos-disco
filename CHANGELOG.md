@@ -12,6 +12,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   Bands stay where they are, and the other mode keeps its values.
 - **New Sendspin screen:** a record that turns into the cover, with waves that follow the sound, in every theme. The gear at the bottom opens the
   Sendspin settings. Working mode now says **Sendspin In** for playing Music Assistant's sound on the Disc.
+- **Sendspin Out:** a working mode that plays the Disc's music on Music Assistant's speakers. Use the Disc as always: play, skip, seek and the
+  volume buttons work on the speakers, and the Disc itself stays silent. The first time, allow the Disc and choose a speaker in Music Assistant. The
+  volume you had in your headphones is kept and comes back when you switch it off.
 
 ## 5.3.1
 

@@ -4790,6 +4790,7 @@ static void discfw_tick(void) {
     if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
     settings_charge_tick();
     lowbat_show(d.shutting_down ? 0 : d.lowbat_s);
+    ma_send_tick();
     for (int k; (k = discfw_take_key());)
         ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
 #ifdef DISKOS_DISCFW
