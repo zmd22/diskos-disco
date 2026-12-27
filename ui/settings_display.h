@@ -74,6 +74,8 @@ static const display_entry_t LAYOUT[] = {
     {"peek_screen", NULL, NULL, "Theme settings", NULL},
     {"peek_controls", NULL, NULL, "Theme settings", NULL},
     {"peek_moves", NULL, NULL, "Theme settings", NULL},
+    {"ring_controls", NULL, NULL, "Theme settings", NULL},
+    {"ring_day", NULL, NULL, "Theme settings", NULL},
     {"blink_blinks", NULL, NULL, "Theme settings", NULL},
     {"blink_cover", NULL, NULL, "Theme settings", NULL},
     {"braun2_controls", NULL, NULL, "Theme settings", NULL},
@@ -238,7 +240,7 @@ static int has_hints(void) {
 static int has_gestures(void) {
     return th_disco_family() || th_null() || th_zune();
 }
-/* Ring, Braun and Stone have two settings of their own, too few for pages; Zune has one, which stands in Display */
+/* Braun and Stone have two settings of their own, too few for pages; Zune has one, which stands in Display */
 static int has_music_page(void) {
     return (th_disco_family() && !own_theme()) || th_null();
 }
@@ -258,6 +260,7 @@ static int display_variant_hidden(const setting_t *s) {
     if (own_theme() && own_hidden(s)) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "peek_", 5) && !th_peek()) return 1;
+    if (s->cfg_key && !strncmp(s->cfg_key, "ring_", 5) && !th_ring()) return 1;
     if (s->cfg_key && ((!strncmp(s->cfg_key, "blink_", 6) && !th_blink()) || (th_blink() && (!strcmp(s->cfg_key, "disco_times") || !strcmp(s->cfg_key, "disco_title_hold"))))) return 1;
     if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
@@ -341,13 +344,13 @@ static const char *settings_page_title(const char *page) {
     if (th_tide()) return "Tide settings";
     if (th_blink()) return "Blink settings";
     if (th_peek()) return "Peek settings";
+    if (th_ring()) return "Ring settings";
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";
     if (th_zune()) return "Zune settings";
     if (th_classic()) return "Graphite settings";
     if (th_braun()) return "Braun settings";
-    if (theme_preset() == THEME_PRESET_RING) return "Ring settings";
     return theme_custom_active() ? "Custom settings" : "Stone settings";
 }
 /* The page's name in the header line, where the round glass leaves room for about 14 letters. */

@@ -3257,7 +3257,7 @@ int main(int argc, char **argv) {
         send_result = -1;
         lv_obj_send_event(ui_action_find("eq.next"), LV_EVENT_CLICKED, NULL);
         assert(cfg_get_int("eq_preset", -1) == 11);
-        if (theme_preset() == THEME_PRESET_RING) {        /* fork: Ring buttons - accent ring, album-colour glyph */
+        if (theme_preset() == THEME_PRESET_DISCO) {       /* fork: Ring buttons - accent ring, album-colour glyph */
             lv_obj_t *edit = ui_action_find("eq.edit"), *lbl = lv_obj_get_child(edit, 0);
             lv_obj_set_style_text_color(lbl, TC(STATUS_SUCCESS), 0);
             screen_home();

@@ -1430,6 +1430,10 @@ static const setting_t TABLE[] = {
       "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
     { "Moving strips", ST_TOGGLE, "peek_moves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The strips move to the music. Off: they stay open and use a little less battery.", NULL },
+    { "Controls", ST_CYCLER, "ring_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_own_music, 0,
+      "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
+    { "Daylight", ST_TOGGLE, "ring_day", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+      "The light on the cover follows the sun from the start of the song to its end. Off: it is always noon.", NULL },
     { "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The eyes blink and look around while music plays. Off: they stay still and use a little less battery.", NULL },
     { "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
@@ -2100,7 +2104,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_ring() ? "Ring takes its colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -2192,7 +2196,7 @@ static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
 /* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_PEEK, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
+static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_PEEK, THEME_PRESET_RING, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_BRAUN, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
@@ -2797,7 +2801,7 @@ void setting_detail_refresh(void) {
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : th_ring() ? "Ring takes its colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -3213,7 +3217,7 @@ static void howto_body(lv_obj_t *root) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = th_blink() ? "Tap the mouth to play or pause, an eye to skip. Swipe up for the menu; tap a row to open it." : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
+        bodies[1] = th_blink() ? "Tap the mouth to play or pause, an eye to skip. Swipe up for the menu; tap a row to open it." : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_ring() ? "Swipe up on Music for the menu; tap a row to open it. Drag the sun to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }

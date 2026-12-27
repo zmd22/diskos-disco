@@ -150,19 +150,21 @@ int curvelist_circle_half(int radius, int distance) {
     return spans[slot][distance];
 }
 /* Disco > Scroll: 0 Classic (the circle), 1 Straight (Braun-like, full width), 2 Disco (the rows' right ends
- * start on a circle round the navigation hub's centre, so they swing round that fixed point like spokes). */
+ * start on a circle round the navigation hub's centre, so they swing round that fixed point like spokes).
+ * Ring has the last one always: its rows follow the glass on the left, like its menu. */
 int curvelist_disco_scroll(void) {
-    return th_null() ? simple_cfg_get_int("null_scroll", 0) : th_disco_family() ? simple_cfg_get_int("disco_scroll", 0) : 0;
+    return th_ring() ? 2 : th_null() ? simple_cfg_get_int("null_scroll", 0) : th_disco_family() ? simple_cfg_get_int("disco_scroll", 0) : 0;
 }
 int curvelist_disco_geom(int mode, int y1, int y2, int full_w, int *w, int *shift) {
     if (mode != 1 && mode != 2) return 0;
     int left = 180 - full_w / 2, right = 180 + full_w / 2;
     if (mode == 2) {                                                   /* a CD's rim round the hub's centre (286,180), radius 150: */
         int cy = (y1 + y2) / 2, dy = abs(cy - 180), far = dy + (y2 - y1) / 2;   /* the middle row sits furthest out, */
-        int off = 150 - (dy < 150 ? curvelist_circle_half(150, dy) : 150);   /* rows above and below swing in */
+        int rad = th_ring() ? 172 : 150;                               /* Ring: the glass itself */
+        int off = rad - (dy < rad ? curvelist_circle_half(rad, dy) : rad);   /* rows above and below swing in */
         int edge = far < 172 ? curvelist_circle_half(172, far) : 0;    /* and stay inside the screen circle */
-        left = 180 - full_w / 2 + 2 + off;
-        right = 180 + full_w / 2 - 10;   /* times stay in one straight column; the list clips left of its own edge */
+        left = 180 - full_w / 2 + (th_ring() ? 0 : 2) + off;
+        right = 180 + full_w / 2 - (th_ring() ? 0 : 10);   /* times stay in one straight column; the list clips left of its own edge */
         if (left < 180 - edge + 8) left = 180 - edge + 8;
     }
     int R;                                                           /* clear of the closed sliver */
@@ -500,6 +502,7 @@ static void curve(curvelist_t *c) {
             if (th_simple() && right_x == 0x7FFF && ox + label_text_w(ch) > w - 2) want = w - 6 - ox;   /* Squash: nor past the narrowed row's end (it ends in "...") */
             if (c->fit) want = w - 6 - ox < ow ? w - 6 - ox : ow;
             if (want < 40) want = 40;
+            if (th_ring() && lm == LV_LABEL_LONG_SCROLL_CIRCULAR) lv_label_set_long_mode(ch, LV_LABEL_LONG_DOT);   /* a name on a narrow row must not run, seen or not */
             if (lv_obj_get_width(ch) != want) lv_obj_set_width(ch, want);
         }
     }

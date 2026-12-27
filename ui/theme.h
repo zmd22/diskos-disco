@@ -49,7 +49,7 @@ int         theme_outdoor(void);                    /* 1 = Outdoor mode (light v
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
 #define THEME_PRESET_COUNT 20 /* saved-ID capacity, including retired holes */
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
-int th_dunkel(void);               /* Dunkel, or Tide, Blink or Peek, which are built on it */
+int th_dunkel(void);               /* Dunkel, or Tide, Blink, Peek or Ring, which are built on it */
 #define THEME_PRESET_TIDE 17     /* two colours per cover, every amount is water: Dunkel's structure, its own look (tide.c) */
 int th_tide(void);
 uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
@@ -102,7 +102,8 @@ int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel)
 int th_disco_family(void);
 #define THEME_PRESET_NULL 11
 int th_null(void);
-#define THEME_PRESET_RING 8
+#define THEME_PRESET_RING 8       /* the cover is a planet and the song its day: Dunkel's structure, its own look (ring.c) */
+int th_ring(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_BRAUN 9

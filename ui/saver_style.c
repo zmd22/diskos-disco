@@ -25,6 +25,7 @@ LV_FONT_DECLARE(font_saver_100)
 LV_FONT_DECLARE(font_tide_112)
 LV_FONT_DECLARE(font_peek_96)
 LV_FONT_DECLARE(font_blink_84)
+LV_FONT_DECLARE(font_ring_104)
 LV_FONT_DECLARE(font_disco_76)
 LV_FONT_DECLARE(font_zune_light_96)
 LV_FONT_DECLARE(font_classic_64)
@@ -79,7 +80,7 @@ static lv_color_t accent(void) {
 }
 /* the theme's largest numerals */
 static const lv_font_t *clock_face(void) {
-    return th_tide() ? &font_tide_112 : th_peek() ? &font_peek_96 : th_blink() ? &font_blink_84 : th_disco() ? &font_disco_76 :
+    return th_tide() ? &font_tide_112 : th_peek() ? &font_peek_96 : th_blink() ? &font_blink_84 : th_ring() ? &font_ring_104 : th_disco() ? &font_disco_76 :
            th_zune() ? &font_zune_light_96 : th_classic() ? &font_classic_64 : th_null() ? &null_pixel_70 :
            th_squash() || theme_preset() == THEME_PRESET_STONE ? &diskos_stone_clk_64 : &font_saver_100;
 }
