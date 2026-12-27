@@ -22,8 +22,8 @@ One switch, off by default: **Settings › Library › Smart Playlists**.
 
 **Library › Smart Playlists** starts from the song in the player, playing or paused:
 
-- **Instant Mix:** Like This Song without leaving the music: tap the title of the playing song, it is the first item there. The song plays on
-  and the mix follows it, after anything waiting in your queue. Hold any other song in a list to start a mix from that one; Instant Mix stands
+- **Mix:** Like This Song without leaving the music: tap the title of the playing song, it is the first item there. The song plays on
+  and the mix follows it, after anything waiting in your queue. Hold any other song in a list to start a mix from that one; Mix stands
   there in place of Play next.
 - **Like This Song:** songs that sound close to it, the closest more often and earlier.
 - **Song Journey:** each song is one of the closest to the one before it, so the music drifts slowly away from where it began.

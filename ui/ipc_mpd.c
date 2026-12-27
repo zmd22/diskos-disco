@@ -945,7 +945,7 @@ static void do_play(const char *f) {
     order_make(first);
     play_at(g_cur);
 }
-/* The reserved slot becomes the list and the song playing now goes on as its song `start`: Instant Mix. Waiting songs of the
+/* The reserved slot becomes the list and the song playing now goes on as its song `start`: Mix. Waiting songs of the
  * user's queue still play first. If another song has started since the list was made, the list starts with its own. */
 static void do_follow(int start) {
     song_t was, now;

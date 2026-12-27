@@ -4,7 +4,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## 5.3.1
 
-- **Instant Mix:** with Smart Playlists on, the first item when you tap the title of the playing song. The song plays on, and songs that sound
+- **Mix:** with Smart Playlists on, the first item when you tap the title of the playing song. The song plays on, and songs that sound
   like it follow. It takes the place of View queue in the round menus. Hold any song in a list and it stands in place of Play next: that song
   plays, and the mix follows.
 - **Smart playlists vary:** the same song no longer gives the same list every time, and songs you heard lately stay out.

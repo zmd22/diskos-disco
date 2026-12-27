@@ -46,7 +46,7 @@ static int  g_fav, g_have;
 static lv_obj_t *g_fav_lbl;
 
 static orbit_t g_orb;                              /* the menu: seven actions orbiting the cover */
-static int g_orb_fav;                              /* the heart's place on it: 1 behind Instant Mix */
+static int g_orb_fav;                              /* the heart's place on it: 1 behind Mix */
 static lv_obj_t *g_cover_img, *g_menu_bg, *g_menu_title;
 static void fav_refresh(void) {
     if (g_fav_lbl) lv_label_set_text(g_fav_lbl, g_fav ? "Remove from Favourites" : "Add to Favourites");
@@ -621,11 +621,11 @@ static void zune_sleep(lv_obj_t *box) {
     zs_paint();
 }
 enum { ZA_FAV, ZA_ALBUM, ZA_ARTIST, ZA_PLAYLIST, ZA_QUEUE, ZA_MODE, ZA_LYRICS, ZA_INFO, ZA_SLEEP, ZA_EQ, ZA_TAGS, ZA_ADDQ, ZA_IMM, ZA_MOOD, ZA_MIX, ZA_N };
-/* The track actions in the one order every list theme uses (Zune's dial, Graphite's rows). Instant Mix is there only while Smart Playlists are on. */
+/* The track actions in the one order every list theme uses (Zune's dial, Graphite's rows). Mix is there only while Smart Playlists are on. */
 static const int SHEET_ORDER[] = {ZA_MIX, ZA_ADDQ, ZA_PLAYLIST, ZA_FAV, ZA_MOOD, ZA_ALBUM, ZA_ARTIST, ZA_LYRICS, ZA_IMM, ZA_INFO, ZA_TAGS, ZA_MODE, ZA_EQ, ZA_SLEEP, ZA_QUEUE};
 #define SHEET_N ((int)(sizeof SHEET_ORDER/sizeof SHEET_ORDER[0]))
 _Static_assert(SHEET_N == ZA_N, "every action has a place");
-static const char *const ZA_LABEL[ZA_N] = { "instant mix", "add to queue", "add to playlist", "favourite", "mood", "go to album", "go to artist", "lyrics",
+static const char *const ZA_LABEL[ZA_N] = { "mix", "add to queue", "add to playlist", "favourite", "mood", "go to album", "go to artist", "lyrics",
                                             "immersive", "song info", "tags", "play mode", "equalizer", "sleep timer", "view queue" };   /* in SHEET_ORDER */
 /* SongSphere: this song's mood, "mood: euphoric" once it has one (in the case of `what`); NULL = none yet */
 static const char *mood_label(const track_state_t *st, const char *what, int low) {
@@ -647,7 +647,7 @@ static void ctx_mix_cb(lv_event_t *e) {
     screen_back();                                          /* the song goes on: back to it, the mix says when it is there */
     instant_mix();
 }
-static int g_zfirst;                                        /* the dial's first entry in SHEET_ORDER: 1 without Instant Mix */
+static int g_zfirst;                                        /* the dial's first entry in SHEET_ORDER: 1 without Mix */
 static int zune_row(int act) {
     int row = 0;
     while (SHEET_ORDER[row] != act) row++;
@@ -749,7 +749,7 @@ static void sheet_pick(lv_event_t *e) {
 __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
     npmenu_set(st, 1, NULL);
-    static const char *const names[] = {"Instant mix", "Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Lyrics", "Immersive", "Song info", "Tags", "Play mode", "Equalizer", "Sleep timer", "View queue"};
+    static const char *const names[] = {"Mix", "Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Lyrics", "Immersive", "Song info", "Tags", "Play mode", "Equalizer", "Sleep timer", "View queue"};
     static const char *const icons[] = {"@mix", LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, TH_IC_HEART, "@sphere", LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_SETTINGS, LV_SYMBOL_POWER, LV_SYMBOL_LIST};
     _Static_assert(sizeof names/sizeof names[0] == SHEET_N && sizeof icons/sizeof icons[0] == SHEET_N, "sheet tables");
     track_sheet_build(box, st->title, st->artist, ui_current_cover_dsc(), names, icons, SHEET_N, sheet_pick, close_cb);
@@ -786,7 +786,7 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
         }
         return;
     }
-    static const char *const names[] = {"Instant Mix", "Add to Queue", "Add to Playlist", "Favourite", "Mood", "Go to Album", "Go to Artist", "Lyrics", "Immersive", "Song Info", "Tags", "Play Mode", "Equalizer", "Sleep Timer", "View Queue"};
+    static const char *const names[] = {"Mix", "Add to Queue", "Add to Playlist", "Favourite", "Mood", "Go to Album", "Go to Artist", "Lyrics", "Immersive", "Song Info", "Tags", "Play Mode", "Equalizer", "Sleep Timer", "View Queue"};
     _Static_assert(sizeof names / sizeof names[0] == SHEET_N, "classic action names");
     for (int k = 0; k < SHEET_N; k++) {
         if ((SHEET_ORDER[k] == ZA_MOOD && !sphere_ui_enabled()) || (SHEET_ORDER[k] == ZA_MIX && !instant_mix_shown())) continue;
@@ -892,7 +892,7 @@ static void build_menu(lv_obj_t *box) {
         if (instant_mix_shown()) {                          /* first, at 12; View queue makes room, the main menus have it too */
             memmove(use + 1, use, 4 * sizeof *use);
             memmove(cb + 1, cb, 4 * sizeof *cb);
-            use[0] = (orbit_item_t){ LV_SYMBOL_AUDIO, th_null() ? "Mix" : "Instant Mix" };
+            use[0] = (orbit_item_t){ LV_SYMBOL_AUDIO, "Mix" };
             cb[0] = ctx_mix_cb;
             g_orb_fav = 1;
         }
