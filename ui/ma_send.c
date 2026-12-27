@@ -3,8 +3,9 @@
 /* Sendspin as the output: the switch, and the two volumes. The helper does the sending (ss_source.h), the small library in the
  * player copies the music for it and keeps the Disc's own output silent (discfw/soundtap), and all of Disco works as always.
  *
- * The volume keys then set how loud the sent sound is. That has nothing to do with how loud somebody wants it in the
- * headphones, so each has its own level, and the headphones' one is back before a sound comes out of them.
+ * The volume keys then set how loud the speakers are, or the sent sound where they can't be set (src_volume in ss_source.h).
+ * That has nothing to do with how loud somebody wants it in the headphones, so each has its own level, and the headphones' one
+ * is back before a sound comes out of them.
  *
  * discsys keeps one level per output and saves the sent one under whatever is connected meanwhile. So g_owed remembers the
  * real level of every output that was in use while sending, and it is set as soon as that output plays for itself again. */
@@ -35,6 +36,8 @@ static owed_t g_owed[8];                                   /* saved as ma_owed, 
 static int g_owed_n;
 static _Atomic int g_owed_first;                           /* a bit for every first letter in g_owed, for the link's thread */
 static char g_out[24];                                     /* the output the last tick saw */
+static _Atomic int g_moved;                                /* another output: its own level is not meant for the speakers */
+static uint32_t g_speaker;                                 /* the speakers' volume, as last taken over */
 static int g_level = -1;                                   /* of the sent sound, as last seen */
 static int g_test = -1;                                    /* host renders force a state */
 
@@ -112,6 +115,9 @@ static void later_done(void) {
     lv_timer_delete(g_later);
     g_later = NULL;
 }
+static void level_tell(int pct) {
+    if (pct >= 0) g_tap->level = (uint32_t)pct + 1;
+}
 static void loud_cb(lv_timer_t *t) {                       /* the headphones are silent now: the level of the sent sound */
     (void)t;
     if (!g_out[0]) return;                                 /* just started: not before the output is known */
@@ -120,8 +126,10 @@ static void loud_cb(lv_timer_t *t) {                       /* the headphones are
     ipc_get_state(&st);
     owed_add(g_out, st.volume);
     g_tap->on = 2;
-    g_level = cfg_get_int("ma_send_vol", VOL_MAX);
+    if (!g_tap->speaker || g_level < 0) g_level = VOL_MAX;  /* the sound as it is, until the speakers' volume is known */
     ui_set_volume(g_level);
+    level_tell((g_level * 100 + VOL_MAX / 2) / VOL_MAX);
+    atomic_store(&g_moved, 0);
     cfg_set_int("ma_send_new", 0);
 }
 static void local_cb(lv_timer_t *t) {                      /* the output's own level is back: it may sound again */
@@ -149,6 +157,8 @@ void ma_send_volume_seen(void) {                           /* the link's thread:
     int bits = atomic_load(&g_owed_first);
     if (first != last && g_tap && !g_tap->on && first >= 'a' && first <= 'z' &&
         (bits & (1 << (first - 'a') | (first == 'd' ? 1 << ('s' - 'a') : 0)))) g_tap->on = 1;
+    if (last && first != last) atomic_store(&g_moved, 1);
+    if (g_tap && g_tap->on == 2 && !atomic_load(&g_moved)) level_tell(d.volume_pct);
     last = first;
 }
 void ma_send_tick(void) {
@@ -162,10 +172,18 @@ void ma_send_tick(void) {
     if (moved) snprintf(g_out, sizeof g_out, "%s", out);
     if (ma_send_is_on()) {
         if (moved && (owed_find(out) < 0 || g_level >= 0)) {   /* not after a restart: the sent level is still set */
-            if (g_level >= 0) cfg_set_int("ma_send_vol", g_level);
-            g_level = -1;
             later(loud_cb);
-        } else if (!g_later) g_level = st.volume;
+        } else if (!g_later) {
+            atomic_store(&g_moved, 0);
+            uint32_t v = g_tap->speaker;
+            int pct = (int)(v & 255) - 1;
+            if (v != g_speaker && pct >= 0 && pct <= 100) {        /* the Disc shows what they have */
+                st.volume = (pct * VOL_MAX + 50) / 100;
+                ui_set_volume(st.volume);
+            }
+            g_speaker = v;
+            g_level = st.volume;
+        }
     } else if (moved || (g_tap->on && !g_later)) own_level();
 }
 void ma_send_set_on(int on) {
@@ -180,6 +198,9 @@ void ma_send_set_on(int on) {
         if (ma_is_on()) ma_set_on(0);
         out_now(g_out, sizeof g_out);
         if (st.volume_seq) owed_add(g_out, st.volume);
+        level_tell(100);
+        g_level = -1;
+        g_tap->speaker = g_speaker = 0;
         cfg_set_int("ma_send_new", 1);                     /* out of another working mode the Disc restarts before loud_cb */
         g_tap->on = 1;
         cfg_set_int("ma_send", 1);
@@ -187,7 +208,6 @@ void ma_send_set_on(int on) {
         later(loud_cb);
         if (!wifi_radio_live()) ui_toast("Wi-Fi is off - turn it on for Sendspin");
     } else {
-        if (g_level >= 0) cfg_set_int("ma_send_vol", g_level);
         g_level = -1;
         cfg_set_int("ma_send", 0);
         ma_helper(0);
