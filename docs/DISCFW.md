@@ -10,11 +10,11 @@ place of discfw's own interface.
 
 - Gone with FiiO's player: DSD, SACD and DTS, the gain switch, Roon, DLNA, the FiiO phone app, AirPlay.
 - Settings and menus leave out what does nothing here: Gain, Gapless, DSD Output, Play Through Folders and Default UI; Working mode has
-  Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC. `settings_hidden()` in `ui/settings_order.h` holds the list of hidden settings.
+  Playback, Sendspin In, Sendspin Out, USB storage, Bluetooth DAC and USB DAC. `settings_hidden()` in `ui/settings_order.h` holds the list of hidden settings.
 - New: aptX and aptX HD without extra files, output to a USB DAC as soon as it is connected, gapless playback always on.
 - Bluetooth is discfw's: it pairs, reconnects and picks the codec (aptX HD, aptX, AAC, SBC; LDAC when chosen under
   Bluetooth Codec), and Disco shows it. Headphones paired under FiiO's firmware have to be paired once more.
-- Music Assistant (Sendspin) works as a receiver, as before. discfw does not take over the Wi-Fi password: set up Wi-Fi first.
+- Music Assistant (Sendspin) works as a receiver (Sendspin In), as before, and as a source (Sendspin Out, below). discfw does not take over the Wi-Fi password: set up Wi-Fi first.
 - Updates come over Wi-Fi.
 - MPD's network port is closed. Settings > Connectivity > MPD Remote Control opens it for MPD apps, without a password.
 
@@ -71,7 +71,7 @@ into `dev-discfw` first. Start the job from `dev-discfw`: it has the newest vers
    again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
    Until the version is released, a later commit can go in under the same number: it replaces the earlier test build.
    Test builds don't get a number of their own. With `DISCO_TEST_LABEL` in `ui/version.h` set to `"test"` the build keeps the number of the
-   last release: About shows "5.3.1 test" and the image is `discfw-disco-5.3.1-test.squashfs`. For a version for everyone, set the new number,
+   last release: About shows "5.4.0 test" and the image is `discfw-disco-5.4.0-test.squashfs`. For a version for everyone, set the new number,
    empty the label, check that build and offer it here once more; the `release` step refuses a build with a label.
 2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
    same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
@@ -91,6 +91,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 | Startup before Disco: the card is mounted next to the services, Disco is read into memory early | `rcS` in `discfw/rootfs.patch`; `discfw/overlay/etc/init.d/S15disco` |
 | Bluetooth screen and requests, on top of `discsys` | `ui/bt_discfw.h` |
 | Sendspin sound, through `aplay` | `ui/ss_alsa.h` |
+| Sendspin Out: the sender; the switch and the volumes; the copy of the sound | `ui/ss_source.h`; `ui/ma_send.c`; `discfw/soundtap/soundtap.c` |
 | Sound for moving themes: a library in front of discfw's equalizer plugin copies it in a coarse form to `/run/disco.tap` while a theme looks | `discfw/soundtap/`, `ui/soundtap.c` |
 | Finding Music Assistant (mDNS both ways, port search) | `ui/ss_net.h` |
 | Update page | `ui/system.c`, `system_discfw_update_open` |
@@ -102,6 +103,13 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 - Disco writes the uptime to `/run/disco.alive` every 2 seconds from its drawing loop. The updater uses that to tell that a new version
   really runs.
 - MPD holds the sound card alone. Disco pauses it before Sendspin plays, and the other way round.
+- Sendspin Out: the library in front of MPD's output plugin copies the whole sound, before the equalizer, into `/run/disco.send` and passes on
+  silence. The Sendspin helper reads it and sends it as 24-bit PCM, 44.1 or 48 kHz. So the equalizer works only on the Disc's own outputs.
+  The Disc joins the speaker's group as a controller and sets its volume; the Disc then shows what the speaker has. Speakers without that
+  (not Sendspin's own), and Bluetooth or USB headphones without a volume of their own on the Disc: the sent sound gets quieter instead.
+  A source can't tell the server a title or a cover: Sendspin has no message for it, so Music Assistant shows the Disc's name. Each output's own level is kept in `ma_owed` and is back before that output sounds again.
+- Setting up Music Assistant for it, once: under Settings, Players, the Disc shows up and needs setup. Choose "Connect unpaired with audio
+  input", then a speaker under "Automatically play line-in on". From then on music starts there as soon as it plays on the Disc.
 
 ## Tests
 
@@ -114,6 +122,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 - `ui/tests/discfw_bt_test.py`: the Bluetooth switch, pairing, codecs and reconnecting, against a stand-in for `discsys`.
 - `ui/tests/sendspin_connect_test.py`: finding the server, reconnecting and pairing, on a virtual network.
 - `ui/tests/sendspin_output_test.py`: Sendspin timing, output switching and hand-over, with a sound card that runs fast or slow.
+- `ui/tests/sendspin_source_test.py`: Sendspin Out against aiosendspin, with a stand-in player: every sample, timing, pause, skip, reconnect.
 
 ## Known limits
 

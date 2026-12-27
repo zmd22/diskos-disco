@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "gif_saver.h"
+#include "saver_style.h"
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "own_theme.h"
@@ -1123,10 +1124,7 @@ void settings_apply_startup(void) {
         if (simple_cfg_get_int("np_style", -1) < 0) simple_cfg_set_int("np_style", 2);
         simple_cfg_set_int("np_poster_v1", 1);
     }
-    if (!simple_cfg_get_int("saver_ring_v1", 0)) {             /* the Dim Ring clock becomes the screensaver once */
-        if (simple_cfg_get_int("saver_style", -1) < 0) simple_cfg_set_int("saver_style", 5);
-        simple_cfg_set_int("saver_ring_v1", 1);
-    }
+    saver_style_migrate();
     if (!simple_cfg_get_int("accent_red_v1", 0)) {
         if (simple_cfg_get_int("accent_mode", -1) < 0) simple_cfg_set_int("accent_mode", 1);
         if (simple_cfg_get_int("accent_color", -1) < 0) simple_cfg_set_int("accent_color", UI_RED);
@@ -1175,7 +1173,6 @@ static const char *const OPT_NPFONT[] = {"Original", "Inter Semibold", "Nunito B
 static const char *const OPT_FONTSIZE[] = { "Small", "Medium", "Large" };
 static const char *const OPT_ALBUMVIEW[] = { "List", "Wall", "Coverflow" };
 #define GIF_SAVER_HELP "Add your own: Screensavers folder on the SD card."
-static const char *const OPT_SAVERSTYLE[] = { "Cover", "Analog", "Minimal", "Digital", "Vinyl", "Ring" };
 static const char *const OPT_ZLOCK[] = { "Album Art", "Clock Only" };                 /* Zune lock screen (Figma 78) */
 static const char *const OPT_ZLOCK_D[] = { "The cover, time and song while music plays.", "Always the big clock." };
 static const char *const OPT_ZTINT[] = { "White", "All Accent", "Minutes", "Colon", "Hours" };
@@ -1204,8 +1201,8 @@ static const char *const OPT_MEMORY[] = { "Off", "Position", "Song" };
 static const char *const OPT_SMART_SPEED[] = { "Background", "Full speed" };
 static const char *const OPT_SMART_SPEED_D[] = { "Uses a quarter of one of the two processor cores.", "Uses whatever nothing else needs. Faster, warmer, more battery." };
 static const char *const OPT_SMART_LEN[] = { "30 seconds", "1 minute", "Whole song" };
-static const char *const OPT_SMART_LEN_D[] = { "From the middle of each song. About 8 of 10 picks are the same as with the whole song.",
-    "About 9 of 10 picks are the same as with the whole song. Takes twice as long.", "The most exact, and by far the slowest." };
+static const char *const OPT_SMART_LEN_D[] = { "From the middle of each song. The fastest.",
+    "A little closer to the whole song. Takes twice as long.", "The most exact, and by far the slowest." };
 static const char *const OPT_SMART_COUNT[] = { "20 songs", "30 songs", "50 songs", "100 songs" };
 static const char *const OPT_CSPEED[] = { "Normal", "Gentle" };
 static const char *const OPT_CSPEED_D[] = { "Up to 1.3 A.", "Up to 0.6 A: takes longer, stays cooler." };
@@ -1362,8 +1359,8 @@ static const setting_t TABLE[] = {
     {"Control action", ST_CYCLER, "imm_scrub_action", 0, 0, 1, OPT_IMM_CONTROL, 2, NULL, apply_imm_control, 0, "Duration seeks on release and holds lyrics during the drag. Volume adjusts live.", NULL},
     { "Screensaver", ST_CYCLER, "saver_idx",  0, 0, 0, OPT_POWER, 5, NULL, NULL, 2,
       "Idle time before the clock screensaver appears and the screen dims.", NULL },
-    { "Saver Style", ST_CYCLER, "saver_style", 0, 0, 0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
-      "Choose Cover, Analog, Minimal, Digital, Vinyl or Ring screensaver.", NULL },
+    { "Saver Style", ST_CYCLER, SAVER_STYLE_KEY, 0, 0, 0, saver_style_names, SAVER_STYLES, NULL, NULL, 0,
+      "Theme is the theme's own screensaver. Cover and Vinyl show the time while nothing plays.", NULL },
     { "Screensaver GIF", ST_CHOICE, "saver_gif", 0, 0, 0, gif_saver_names, GIF_SAVER_MAX, NULL, NULL, 0,
       GIF_SAVER_HELP, NULL },
     { "Clock on GIF", ST_TOGGLE, "saver_gif_clock", 0, 1, 1, NULL, 0, NULL, NULL, 1,
@@ -1433,6 +1430,10 @@ static const setting_t TABLE[] = {
       "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
     { "Moving strips", ST_TOGGLE, "peek_moves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The strips move to the music. Off: they stay open and use a little less battery.", NULL },
+    { "Controls", ST_CYCLER, "ring_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_own_music, 0,
+      "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
+    { "Daylight", ST_TOGGLE, "ring_day", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+      "The light on the cover follows the sun from the start of the song to its end. Off: it is always noon.", NULL },
     { "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
       "The eyes blink and look around while music plays. Off: they stay still and use a little less battery.", NULL },
     { "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
@@ -1510,6 +1511,8 @@ static const setting_t TABLE[] = {
     { "Listen To", ST_CYCLER, "smart_len", 0, 0, 0, OPT_SMART_LEN, 3, NULL, NULL, 0, NULL, OPT_SMART_LEN_D },
     { "Playlist Length", ST_CYCLER, "smart_count", 0, 0, 0, OPT_SMART_COUNT, 4, NULL, NULL, 1,
       "Songs in a smart playlist.", NULL },
+    { "Follow Recent Songs", ST_TOGGLE, "smart_follow", 0, 1, 1, NULL, 0, NULL, NULL, 0,
+      "Mix goes more by what the last songs you let play have in common. The song it starts from still leads.", NULL },
     { "Rescan Library", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_rescan, 0,
       "Re-scan the SD card for new or removed music.", NULL },
     { "Rescan When Charging", ST_TOGGLE, "rescan_charging", 0, 1, 1, NULL, 0, NULL, NULL, 0,
@@ -1960,8 +1963,13 @@ static const char *subgroup_parent(int i) {
     if (!has_hints() && !strcmp(SUBGROUP[i].child, "How to")) return "System";
     return SUBGROUP[i].parent;
 }
+static const char *g_only;                               /* the page setlist_open_only() opened */
 int settings_back_consumed(void) {
     if (!g_active_group) return 0;
+    if (g_only && !strcmp(g_active_group, g_only)) {
+        g_only = NULL;
+        return 0;
+    }
     for (size_t i = 0; i < sizeof SUBGROUP / sizeof SUBGROUP[0]; i++)
         if (!strcmp(g_active_group, SUBGROUP[i].child)) {
             g_active_group = subgroup_parent((int)i);
@@ -2096,7 +2104,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_ring() ? "Ring takes its colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -2188,7 +2196,7 @@ static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
 /* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_PEEK, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_RING, THEME_PRESET_BRAUN, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
+static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_PEEK, THEME_PRESET_RING, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_BRAUN, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
 #define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
@@ -2281,7 +2289,7 @@ static void zsettings_root(lv_obj_t *root) {
     lv_obj_set_style_text_font(t, &font_zune_semibold_11, 0);
     lv_obj_set_style_text_letter_space(t, 2, 0);
     lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 38);
 }
 
 /* a section page */
@@ -2316,14 +2324,16 @@ static void zcurve(lv_obj_t *list) {
         int e = abs(cy - 180) + 12;
         int right = e < 178 ? 180 + (int)sqrtf((float)(180 * 180 - e * e)) - 24 : 200;
         if (right > 330) right = 330;
-        lv_obj_set_style_translate_x(r, x, 0);
-        lv_obj_set_width(r, right - x > 120 ? right - x : 120);
+        if (lv_obj_get_style_translate_x(r, 0) != x) lv_obj_set_style_translate_x(r, x, 0);      /* on every scroll step: only what moved */
+        int w = right - x > 230 ? right - x : 230;               /* near the rim a name runs into the fade; squeezed, it shrank or began to scroll sideways */
+        if (lv_obj_get_style_width(r, 0) != w) lv_obj_set_width(r, w);
     }
 }
 static void zcurve_cb(lv_event_t *e) {
     zcurve(lv_event_get_target(e));
 }
 static void zsetlist(lv_obj_t *root) {
+    LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
     char t[64];
     zlower(t, sizeof t, settings_page_title(g_active_group));
     lv_obj_t *list = make_list(root);
@@ -2343,7 +2353,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *row = lv_obj_create(list);
         lv_obj_remove_style_all(row);
         kit_keep(row);
-        lv_obj_set_size(row, 300, 62);
+        lv_obj_set_size(row, 300, 66);
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         int onoff = setting_is_onoff(s);
@@ -2354,7 +2364,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *l = lv_label_create(row);
         kit_keep(l);
         lv_label_set_text(l, nm);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_19), 0);
+        lv_obj_set_style_text_font(l, zune_font(theme_font_size() == 0 ? &font_zune_light_21 : &font_zune_light_24), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(l, onoff ? lv_pct(70) : lv_pct(96));
@@ -2368,13 +2378,13 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *vl = lv_label_create(row);
         kit_keep(vl);
         lv_label_set_text(vl, v);
-        lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_17), 0);
         lv_obj_set_style_text_color(vl, (s->type == ST_READONLY || s->type == ST_ACTION || setting_unavailable(s)) ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
         lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(vl, lv_pct(92));
         if (v[0]) {
-            lv_obj_set_pos(l, 0, 4);
-            lv_obj_set_pos(vl, 2, 33);
+            lv_obj_set_pos(l, 0, 2);
+            lv_obj_set_pos(vl, 2, 35);
         }
         else {
             lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
@@ -2385,8 +2395,8 @@ static void zsetlist(lv_obj_t *root) {
             lv_obj_set_style_opa(row, 150, 0);
             lv_label_set_text(vl, "unavailable");
             lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_pos(l, 0, 4);
-            lv_obj_set_pos(vl, 2, 33);
+            lv_obj_set_pos(l, 0, 2);
+            lv_obj_set_pos(vl, 2, 35);
         }
         if (is_live_row(s)) {
             rescan_row_t *rr = malloc(sizeof *rr);
@@ -2395,8 +2405,8 @@ static void zsetlist(lv_obj_t *root) {
                 rr->lbl = l;
                 rr->vl = vl;
                 lv_obj_remove_flag(vl, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_set_pos(l, 0, 4);
-                lv_obj_set_pos(vl, 2, 33);
+                lv_obj_set_pos(l, 0, 2);
+                lv_obj_set_pos(vl, 2, 35);
                 rr->tm = lv_timer_create(rescan_row_tick, 400, rr);
                 lv_obj_add_event_cb(row, rescan_row_del_cb, LV_EVENT_DELETE, rr);
                 rescan_row_tick(rr->tm);
@@ -2791,7 +2801,7 @@ void setting_detail_refresh(void) {
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : th_ring() ? "Ring takes its colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -2969,8 +2979,13 @@ void setlist_open(const char *group) {
     screen_need(SCR_SETTINGS);
     const char *page = group ? page_find(group) : NULL;
     if (!page) return;
+    g_only = NULL;
     g_active_group = page;
     screen_show(SCR_SETLIST);
+}
+void setlist_open_only(const char *group) {
+    setlist_open(group);
+    g_only = g_active_group;
 }
 static void hub_cb(lv_event_t *e) {
     list_back_cb(e);
@@ -3202,7 +3217,7 @@ static void howto_body(lv_obj_t *root) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = th_blink() ? "Tap the mouth to play or pause, an eye to skip. Swipe up for the menu; tap a row to open it." : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
+        bodies[1] = th_blink() ? "Tap the mouth to play or pause, an eye to skip. Swipe up for the menu; tap a row to open it." : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_ring() ? "Swipe up on Music for the menu; tap a row to open it. Drag the sun to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }

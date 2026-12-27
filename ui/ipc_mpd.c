@@ -84,8 +84,12 @@ static void notify(void) {
     if (g_rx_notify) g_rx_notify();
 }
 static void do_volume(int v);
+static int vol_cap(void) {
+    return ma_send_unlimited() ? VOL_MAX : atomic_load(&g_vol_cap);
+}
 static void on_volume(int pct) {
-    int cap = atomic_load(&g_vol_cap);
+    ma_send_volume_seen();
+    int cap = vol_cap();
     pthread_mutex_lock(&g_mu);
     /* the same percentage we asked for: keep Disco's finer 0..120 level instead of rounding it back */
     g_state.volume = pct == g_sent_pct ? g_sent_vol : (pct * VOL_MAX + 50) / 100;
@@ -1023,7 +1027,7 @@ static void do_favourite(int on) {
     sqlite3_free(which);
 }
 static void do_volume(int v) {
-    int cap = atomic_load(&g_vol_cap);
+    int cap = vol_cap();
     if (v > cap) v = cap;
     int pct = (v * 100 + VOL_MAX / 2) / VOL_MAX;
     if (v > 0 && pct == 0) pct = 1;

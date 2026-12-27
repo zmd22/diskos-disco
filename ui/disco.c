@@ -100,7 +100,7 @@ static const dsec_t SEC[] = {
     { "songs",     "Songs",     LV_SYMBOL_PLAY,      SCR_LIBRARY,   open_songs,        0 },
     { "myqueue",   "Queue",     LV_SYMBOL_PASTE,     SCR_QUEUE,     open_queue,        0 },
     { "weather",   "Weather",   LV_SYMBOL_IMAGE,     SCR_WEATHER,   weather_app_open,  0 },
-    { "ma",        "Sendspin",  "MA",               SCR_MA,       NULL,              0 },
+    { "ma",        "Sendspin",  "@sendspin",         SCR_MA,            NULL,              0 },
     { "roulette",  "Album Roulette", IC_ROULETTE,    SCR_ROULETTE, NULL,              0 },
     { "boomshine", "Boomshine", IC_BOOM,            SCR_APPLAND,   open_boomshine,    0 },
     { "stats",     "Stats",     IC_STATS,           SCR_APPLAND,   stats_landing,     0 },
@@ -629,7 +629,7 @@ static void picker_paint(void) {
     const dsec_t *s = &section;
     lv_color_t acc = ui_current_accent();
     lv_label_set_text(g_pk_icon, s->icon);
-    lv_obj_set_style_text_font(g_pk_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_28) : !strcmp(s->icon, IC_MIC) ? TF(ICON_28) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_24 : TF(UI_36)), 0);
+    lv_obj_set_style_text_font(g_pk_icon, !strcmp(s->icon, "EQ") ? TF(UI_28) : !strcmp(s->icon, IC_MIC) ? TF(ICON_28) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_24 : TF(UI_36)), 0);
     disco_vec_icon(g_pk_icon, s->icon, 32);
     lv_obj_set_style_outline_color(g_pk_glow, acc, 0);
     lv_obj_set_style_border_color(g_pk_glow, acc, 0);   /* the glow follows the accent */
@@ -637,7 +637,7 @@ static void picker_paint(void) {
     name_fit(s->name);
     if (g_tab_icon) {
         lv_label_set_text(g_tab_icon, s->icon);
-        lv_obj_set_style_text_font(g_tab_icon, (!strcmp(s->icon, "EQ") || !strcmp(s->icon, "MA")) ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
+        lv_obj_set_style_text_font(g_tab_icon, !strcmp(s->icon, "EQ") ? TF(UI_12) : !strcmp(s->icon, IC_MIC) ? TF(ICON_20) : (!strcmp(s->icon, TH_IC_SEARCH) ? &font_theme_20 : TF(UI_18)), 0);
         disco_vec_icon(g_tab_icon, s->icon, 18);
         lv_obj_set_style_border_color(g_tab, acc, 0);
     }
@@ -1213,7 +1213,7 @@ static void ed_act_cb(lv_event_t *e) {
     }
     else if (act == 4 && i < 0) {
         if (g_edit_n >= (g_edit_qs ? quicksettings_item_limit() : MAXM)) {
-            ui_toast(g_edit_qs ? (th_peek() ? "Remove the other item first" : (th_null() || th_simple()) ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
+            ui_toast(g_edit_qs ? (th_peek() ? "Remove the other item first" : quicksettings_item_limit() == 8 ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
             return;
         }
         g_edit[g_edit_n++] = id;
@@ -1256,7 +1256,7 @@ static void ed_row(int id, int pos) {
     const char *icon = ed_icon(id);
     lv_obj_t *ic = lv_label_create(r);
     lv_label_set_text(ic, icon);
-    const lv_font_t *font = !strcmp(icon, TH_IC_SEARCH) ? &font_theme_20 : !strcmp(icon, IC_MIC) ? TF(ICON_20) : (!strcmp(icon, "EQ") || !strcmp(icon, "MA")) ? TF(UI_14) : TF(UI_18);
+    const lv_font_t *font = !strcmp(icon, TH_IC_SEARCH) ? &font_theme_20 : !strcmp(icon, IC_MIC) ? TF(ICON_20) : !strcmp(icon, "EQ") ? TF(UI_14) : TF(UI_18);
     if (g_edit_qs && (!strcmp(quicksettings_item(id)->code, "h") || !strcmp(quicksettings_item(id)->code, "a"))) font = TF(ICON_20);
     lv_obj_set_style_text_font(ic, font, 0);
     lv_obj_set_style_text_color(ic, pos >= 0 ? ui_current_accent() : TC(TEXT_MUTED), 0);
@@ -1324,7 +1324,7 @@ static void editor_open(int qs) {
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
     ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : th_null() ? "Null Menu" : "Disco Menu", ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
-    lv_label_set_text(hint, qs ? (th_peek() ? "One place is free: remove, then add" : (th_null() || th_simple()) ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
+    lv_label_set_text(hint, qs ? (th_peek() ? "One place is free: remove, then add" : quicksettings_item_limit() == 8 ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
     lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 64);

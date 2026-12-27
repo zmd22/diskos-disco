@@ -137,8 +137,9 @@ lv_obj_t *screen_get_root(int which);
 void saver_create(lv_obj_t *root);
 void saver_set_clock(const char *t, const char *date);
 void saver_set_weather(const char *text);
-void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path);
-const char *ui_current_backdrop_src(void);
+void saver_set_track(const char *title, const char *artist);
+void saver_entered(lv_obj_t *root);       /* the screensaver is on the screen now: GIF or style over the theme's own */
+void saver_left(void);
 /* quick settings (quicksettings.c) */
 void ui_screen_built(int which);     /* main.c: hand a screen built after startup the current state */
 void weather_republish(void);
@@ -327,6 +328,7 @@ void stats_test_wrap(int k, int page);   /* host renders */
 void settings_create(lv_obj_t *root);      /* SCR_SETTINGS: the category list (Playback/Audio/...) */
 void settings_refresh_list(void);
 void setlist_create(lv_obj_t *root);       /* SCR_SETLIST: one category's rows (built per entry) */
+void setlist_open_only(const char *group);   /* a page opened from elsewhere: Back leaves it for where it was opened */
 void setlist_open(const char *group);      /* open one category ("Playback", "Audio", ...) */
 void setlist_refresh(void);
 void settings_apply_startup(void);
@@ -343,8 +345,8 @@ lv_obj_t *ui_header(lv_obj_t *root, const char *title);
 lv_obj_t *ui_header_cb(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);  /* header with custom back */
 void home_set_accent(lv_color_t accent);
 void saver_set_accent(lv_color_t accent);
-void saver_show_sync(void);   /* apply saver-style + accent immediately on saver show */
-int  saver_wants_bright(void);/* 1 = keep full brightness (vinyl art showcase), don't dim */
+void saver_show_sync(void);   /* another mode's lines, as the screensaver opens */
+int  saver_wants_bright(void);/* 1 = keep the user's brightness (GIF, Vinyl), don't dim */
 int  ui_run_bounded(char *const argv[], int timeout_ms);  /* external cmd as a killable child w/ hard timeout */
 void ui_decode_lock(void);    /* serialize an ffmpeg artwork decode against the other decoders (OOM guard) */
 void ui_decode_unlock(void);
@@ -488,9 +490,10 @@ int  ui_np_fsart_active(void);   /* 1 while the full-screen art is up (suppress 
 void ui_np_fsart_drop(void);     /* end Immersive without its exit animation (Home reached over it) */
 void ui_imm_edge_open(int which); /* Immersive edge: 1 Quick Settings, 2 Queue / Up Next, 3 Search */
 const char *ui_current_cover_src(void);
+int ui_art_is_default(void);               /* no cover anywhere: the shared picture with the note is shown */
 const void *ui_current_backdrop_img(void);  /* the blurred backdrop decoded in RAM, else its file path */
 void ui_np_rescroll(void);                  /* Now Playing shown: let a long title scroll again */
-const void *ui_current_cover_dsc(void);   /* rotatable cover for vinyl saver */
+const void *ui_current_cover_dsc(void);   /* 148 px cover, ARGB8888 */
 void saver_vinyl_spin(int want);          /* drive saver vinyl spin (from main loop) */
 const char *ui_current_thumb_src(void);
 void ui_set_np_style(int vinyl);   /* 0 = cover (rounded square), 1 = vinyl (disc) */

@@ -7,6 +7,8 @@
  * Faces are drawn by hand into LVGL's buffer: one object paints skin, eyes, mouth and tongue, and only the part that
  * changed (one eye, a strip of tongue) is painted again. Everything inside a mouth is ordinary light on dark, so every
  * screen not drawn here is Dunkel's (th_dunkel() is true) in Blink's colours; lists get a strip of skin above them. */
+#include "ma.h"
+#include "sendsign.h"
 #include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
@@ -412,7 +414,7 @@ static void title_fit(void) {
     for (k = 0; k < 3; k++) {
         face[k] = *S[k].f;
         face[k].fallback = ui_font_cjk_behind(S[k].f, k < 2 ? 28 : 20);
-        if (ot_break_lines(h_ttl, &face[k], TITLE_W, S[k].lines, b, sizeof b, &widest)) break;
+        if (ot_break_lines(h_ttl, &face[k], TITLE_W - send_sign_room(), S[k].lines, b, sizeof b, &widest)) break;
     }
     int cut = k == 3;
     if (cut) k = 2;
@@ -602,6 +604,7 @@ static void blink_home_create(lv_obj_t *root) {
     lv_obj_align(h_clock, LV_ALIGN_TOP_MID, 0, 0);
     baseline(h_clock, &clock_face, 36);
     h_title = ot_text(h_root, "", &font_blink_33);
+    send_sign_title(h_title, title_fit);
     lv_obj_set_style_text_align(h_title, LV_TEXT_ALIGN_CENTER, 0);
     h_artist = ot_text(h_root, "", TF(MUSIC_ARTIST));
     lv_obj_set_style_text_color(h_artist, TC(TEXT_SECONDARY), 0);
@@ -669,9 +672,10 @@ static int strip_foot(int scr) {
         case SCR_LIBRARY: case SCR_SETTINGS: case SCR_SETTING_DETAIL: case SCR_SONGINFO: case SCR_APPS: case SCR_PLPICK:
         case SCR_PLVIEW: case SCR_WEATHER: case SCR_LASTFM: case SCR_FOLDER: case SCR_BOOKS: case SCR_CHAPTERS:
         case SCR_SETLIST: case SCR_QSCONFIG: case SCR_USAGE: case SCR_SCCONFIG: case SCR_MODEINFO: case SCR_UPNEXT: case SCR_DATETIME:
-        case SCR_EQ: case SCR_EQ_BAND: case SCR_EQ_LIST: case SCR_MA: case SCR_APPSHELF: case SCR_DEBUG: return 64;
+        case SCR_EQ: case SCR_EQ_BAND: case SCR_EQ_LIST: case SCR_APPSHELF: case SCR_DEBUG: return 64;
         case SCR_EQ_EDITOR: return ON_DISCFW ? 64 : 72;
         case SCR_SEARCH: return 74;
+        case SCR_MA: return ma_send_supported() ? 26 : 48;                  /* the In / Out switch stands right below it */
         case SCR_WORKMODE: return 58;
         case SCR_QUEUE: case SCR_APPPICK: return 80;
         case SCR_STATS: return 86;

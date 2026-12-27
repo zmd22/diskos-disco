@@ -8,6 +8,10 @@
  * work first and unchanged, then adds up a few samples at a time. discfw itself stays as it is.
  *
  * It copies only while the interface looks (soundtap_t.wanted moves); after two seconds without that it returns at once.
+ *
+ * With Sendspin as the output (ui/ss_source.h) there is a second copy: every sample as it came, before the equalizer. While
+ * that is on, the Disc's own output plays silence, and keeps the music's pace.
+ *
  * Whatever goes wrong here, the music plays on: every failure means "no copy".
  *
  * It must fit two C libraries: discfw's programs use uClibc, the compiler for the Disc comes with musl. So it includes none of
@@ -68,6 +72,15 @@ typedef struct {
     s16 s[TAP_N];
 } tap_t;
 
+/* the music for Sendspin, in full: the same as sendtap_t in ui/soundtap.h */
+#define SEND_FILE "/run/disco.send"
+#define SEND_MAGIC 0x444e4553u
+#define SEND_N 262144u
+typedef struct {
+    volatile u32 magic, on, head, rate, gen, from, delay, mask, spare[8];
+    s32 s[SEND_N][2];
+} send_t;
+
 typedef struct {
     callbacks_t cb;                                 /* first: what the plugin's callback pointer leads to */
     const callbacks_t *orig;
@@ -75,18 +88,89 @@ typedef struct {
     int div, n;
     s32 acc;
     ulong buffer;                                   /* frames the output holds */
+    u32 send_since;
+    int fresh, loud;                                /* the next samples don't follow the last ones; how loud here, 0..256 */
 } wrap_t;
 static tap_t *g_tap;
+static send_t *g_send;
 
-static void tap_find(void) {
+static void *map_file(const char *path, u32 want, ulong size) {
     u32 magic = 0;
-    int fd = open(TAP_FILE, O_RDWR);
-    if (fd < 0) return;
-    if (read(fd, &magic, sizeof magic) == sizeof magic && magic == TAP_MAGIC) {   /* the interface gave it its size first */
-        void *m = mmap(0, sizeof(tap_t), PROT_RW, MAP_SHARED, fd, 0);
-        if (m != (void *)-1L) g_tap = m;
+    void *m = 0;
+    int fd = open(path, O_RDWR);
+    if (fd < 0) return 0;
+    if (read(fd, &magic, sizeof magic) == sizeof magic && magic == want) {   /* the interface gave it its size first */
+        m = mmap(0, size, PROT_RW, MAP_SHARED, fd, 0);
+        if (m == (void *)-1L) m = 0;
     }
     close(fd);
+    return m;
+}
+static void tap_find(void) {
+    g_tap = map_file(TAP_FILE, TAP_MAGIC, sizeof(tap_t));
+}
+static void send_find(void) {
+    if (!g_send) g_send = map_file(SEND_FILE, SEND_MAGIC, sizeof(send_t));
+}
+static s32 full(const char *p, int format) {        /* a whole sample, its top bit at the top */
+    const unsigned char *b = (const unsigned char *)p;
+    switch (format) {
+        case S16_LE: return (s32)((u32)*(const s16 *)(const void *)p << 16);
+        case S24_LE: return (s32)(*(const u32 *)(const void *)p << 8);
+        case S24_3LE: return (s32)((u32)b[0] << 8 | (u32)b[1] << 16 | (u32)b[2] << 24);
+        default: return *(const s32 *)(const void *)p;
+    }
+}
+static void put(char *p, int format, s32 v) {
+    switch (format) {
+        case S16_LE: *(s16 *)(void *)p = (s16)(v >> 16); break;
+        case S24_LE: *(s32 *)(void *)p = v >> 8; break;
+        case S24_3LE:
+            p[0] = (char)(v >> 8);
+            p[1] = (char)(v >> 16);
+            p[2] = (char)(v >> 24);
+            break;
+        default: *(s32 *)(void *)p = v;
+    }
+}
+static void send_copy(extplug_t *e, wrap_t *w, const area_t *src, ulong off, ulong size) {
+    send_t *t = g_send;
+    int two = e->channels > 1;
+    ulong step0 = src[0].step / 8, step1 = two ? src[1].step / 8 : step0;
+    const char *l = (const char *)src[0].addr + src[0].first / 8 + off * step0;
+    const char *r = two ? (const char *)src[1].addr + src[1].first / 8 + off * step1 : l;
+    u32 head = t->head, mask = e->rate <= 48000 ? 65535 : e->rate <= 96000 ? 131071 : SEND_N - 1;   /* 0.7 s or more */
+    if (w->fresh || t->rate != e->rate) {
+        w->fresh = 0;
+        t->rate = e->rate;
+        t->mask = mask;
+        t->from = head;
+        __sync_synchronize();
+        t->gen++;
+    }
+    t->delay = (u32)w->buffer;
+    for (ulong i = 0; i < size; i++, l += step0, r += step1) {
+        s32 *to = t->s[head++ & mask];
+        to[0] = full(l, e->format);
+        to[1] = full(r, e->format);
+    }
+    __sync_synchronize();
+    t->head = head;
+}
+/* the Disc's own output: silent while the music is sent; a short ramp, so that switching doesn't click */
+static void hush(extplug_t *e, wrap_t *w, const area_t *dst, ulong off, ulong size, int to) {
+    int at = w->loud, f = e->slave_format;
+    if (at == to && to == 256) return;
+    for (unsigned c = 0; c < e->slave_channels; c++) {
+        ulong step = dst[c].step / 8;
+        char *p = (char *)dst[c].addr + dst[c].first / 8 + off * step;
+        at = w->loud;
+        for (ulong i = 0; i < size; i++, p += step) {
+            if (at != to && !(i & 3)) at += at < to ? 1 : -1;
+            if (at < 256) put(p, f, at ? (s32)((long long)full(p, f) * at / 256) : 0);
+        }
+    }
+    w->loud = at;
 }
 static s32 sample(const char *p, int format) {      /* the upper 14 bits */
     const unsigned char *b = (const unsigned char *)p;
@@ -139,8 +223,24 @@ static void copy(extplug_t *e, wrap_t *w, const area_t *src, ulong off, ulong si
 static long tapped(extplug_t *e, const area_t *dst, ulong dst_off, const area_t *src, ulong src_off, ulong size) {
     wrap_t *w = (wrap_t *)(void *)e->callback;
     long done = w->orig->transfer(e, dst, dst_off, src, src_off, size);
-    if (done > 0 && e->channels && src && src[0].addr) copy(e, w, src, src_off, (ulong)done);
+    if (done <= 0 || !e->channels || !src || !src[0].addr) return done;
+    copy(e, w, src, src_off, (ulong)done);
+    if (!g_send && (w->send_since += (u32)done) >= e->rate / 4) {
+        w->send_since = 0;
+        send_find();
+    }
+    int on = g_send && g_send->on;
+    if (on) send_copy(e, w, src, src_off, (ulong)done);
+    else w->fresh = 1;
+    if (dst && dst[0].addr) hush(e, w, dst, dst_off, (ulong)done, on ? 0 : 256);
     return done;
+}
+static int started(extplug_t *e) {                  /* the output was emptied: a skip, a seek, a pause, another song */
+    wrap_t *w = (wrap_t *)(void *)e->callback;
+    int (*init)(extplug_t *);
+    *(void **)(void *)&init = w->orig->rest[2];
+    w->fresh = 1;
+    return init ? init(e) : 0;
 }
 static int params(extplug_t *e, void *p) {
     wrap_t *w = (wrap_t *)(void *)e->callback;
@@ -154,6 +254,9 @@ static int params(extplug_t *e, void *p) {
     }
     w->buffer = frames;
     w->div = 0;
+    w->fresh = 1;
+    send_find();                                    /* before the first sample: with Sendspin as the output nothing is heard here */
+    w->loud = g_send && g_send->on ? 0 : 256;
     return w->orig->hw_params ? w->orig->hw_params(e, p) : 0;
 }
 static int closed(extplug_t *e) {
@@ -177,6 +280,7 @@ __attribute__((visibility("default"))) int snd_pcm_extplug_create(extplug_t *e, 
         w->cb.transfer = tapped;
         w->cb.hw_params = params;
         w->cb.close = closed;
+        w->cb.rest[2] = (void *)started;
         e->callback = &w->cb;
     }
     int err = real(e, name, root, slave, stream, mode);

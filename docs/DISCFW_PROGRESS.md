@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 27 December 2026, for 5.3.1.
+Last updated 27 December 2026, for 5.4.0.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -43,6 +43,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Smart Playlists, scan at full speed: about 53 songs a minute, both cores together 86 % busy, at least 43 MB of memory available, no playback errors, battery from 33.0 to 34.5 °C in 3 minutes | `cd9889b` |
 | Smart Playlists, Only When Charging: goes on 4 to 8 seconds after plugging in, stops 6 to 10 seconds after unplugging, keeps its count. Tried once each | `cd9889b` |
 | Smart Playlists with 40 % of 28,000 songs scanned: the picks sound great | 5.3.0 or a test after it |
+| Ring: 1.2 % of one core for the interface on Now Playing (54 seconds, 24-bit FLAC, screen on), 25 % on average and 67 % at the most in 90 seconds of busy use, 15.5 to 21 MB of memory, no crash. "Might be our best work yet" | `42d4e562` (About) |
+| Sendspin Out: the Disc's music plays on a Sendspin speaker, and the volume buttons set it | `7a5a107` |
 | Weather over an encrypted connection, quick taps, covers, Peek's volume bars, Browse Files asking after deleting | `c9f312d` |
 | **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, in the test version after it | `cd9889b` |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
@@ -51,6 +53,9 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 
 | What | State |
 |---|---|
+| Less work for the volume in Ring (5.4.0) | Processor emulator only: 54 instead of 140 million instructions a second while it changes, with the same pixels as before. |
+| Screensaver styles, Weather, Zune's new type, the equalizer's Reset, Follow Recent Songs (5.4.0) | The test versions with them ran on a real Disc, without a word on these yet. |
+| Sendspin Out to Bluetooth or USB headphones' levels, and its processor load (5.4.0) | Not tried on a real Disc. |
 | Peek's strips in time with Bluetooth headphones, and with an equalizer preset on (5.3.0) | Not tried. In a processor emulator, the Disc's own sound programs give the same sound bit for bit with and without Peek's library. |
 | "Mix", the shorter name of Instant Mix (5.3.1) | Simulator only. |
 | Fixes in 5.3.1: Import Playlists, library after a rescan, garbled titles, very long names, Reset Disco Settings, Sendspin at rest | Tests and simulator only. |
@@ -114,6 +119,9 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.3.0 test | 27 Dec | yes | `c9f312d`: 5.3.0 plus Peek's volume bars, Browse Files asking before a rescan, and ten fixes from going through the code (all in the [changelog](../CHANGELOG.md) under 5.3.1). Checked by running the Disc's own program in the simulator. |
 | 5.3.0 test | 27 Dec | yes | `2b08de7`, then `f6d706b`: plus Instant Mix, a shorter menu for held songs, and playlists that vary. Checked by running the Disc's own program in the simulator. |
 | **5.3.1** | 27 Dec | release | `f6d706b` with Instant Mix renamed to Mix. Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| 5.3.1 test | 27 Dec | yes | `d40010c`, then `7a5a107`: 5.3.1 plus one weather screen, Reset in the equalizer, Follow Recent Songs, the new Sendspin screen and Sendspin Out, then the speaker's own volume. Runs on a real Disc. |
+| 5.3.1 test | 27 Dec | yes | `44c0f99`: the one before plus the new Ring, screensaver styles for every theme, and a Zune that's easier to read. Runs on a real Disc. |
+| **5.4.0** | 27 Dec | release | `44c0f99` with less work for the volume in Ring. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
@@ -207,7 +215,7 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 
 - **discfw instead of FiiO's firmware**, giving up DSD, SACD, DTS, the gain switch, Roon, DLNA, FiiO's phone app and AirPlay.
   [The full list](SWITCH_TO_DISCFW.md#what-you-lose)
-- **Music Assistant as a receiver only.**
+- **Music Assistant both ways:** first as a receiver only, since 5.4.0 also as a source (Sendspin Out).
 - **The maintainer's Disc stays on FiiO's V2.57 kernel.** V2.73 brings almost nothing here: what it adds for users is in the part that discfw
   replaces.
 - **Themes keep their look.** The speed work isn't a redesign.

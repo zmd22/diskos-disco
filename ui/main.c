@@ -4220,7 +4220,7 @@ void ui_publish_art_surfaces(const track_state_t *st, int playing) {
     if (th_disco_family()) disco_art_changed();   /* Disco's sharp cover + tinted backdrops */
     quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
     quicksettings_set_now_playing(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, playing);
-    saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, ui_current_backdrop_src(), st->have_track ? st->path : NULL);
+    saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL);
     npmenu_set(st->have_track ? st : NULL, playing, ui_current_thumb_src());
 }
 /* A screen built after startup (screenmgr.c) starts with the state it missed. */
@@ -4236,7 +4236,7 @@ void ui_screen_built(int which) {
     }
     else if (which == SCR_SAVER) {
         ui_clock_refresh();
-        saver_set_track(title, artist, ui_current_backdrop_src(), st.have_track ? st.path : NULL);
+        saver_set_track(title, artist);
         saver_set_accent(ui_current_accent());
         weather_republish();
     }
@@ -4790,6 +4790,7 @@ static void discfw_tick(void) {
     if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
     settings_charge_tick();
     lowbat_show(d.shutting_down ? 0 : d.lowbat_s);
+    ma_send_tick();
     for (int k; (k = discfw_take_key());)
         ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
 #ifdef DISKOS_DISCFW
@@ -5797,34 +5798,24 @@ int main(int argc, char **argv) {
         /* a manual Sleep request ends the moment the panel is woken (we leave SCR_SAVER) */
         if (g_manual_sleep && !in_saver) g_manual_sleep = 0;
         int manual = g_manual_sleep;
-        /* Art-based savers (cover=0, vinyl=4) are a NOW-PLAYING display - only show them while
-         * something is playing; with nothing playing they're pointless (and were showing when
-         * they shouldn't). Time/info savers (analog=1, minim=2, weather=3) stay useful idle.
-         * A suppressed art saver still power-saves the backlight below. */
-        int sstyle    = simple_cfg_get_int("saver_style", 0);
-        int art_saver = (sstyle == 0 || sstyle == 4);
-        int saver_ok  = (!art_saver || playing || gif_saver_chosen());   /* a GIF of one's own shows at any time */
         if (saver_timeout > 0 || manual || screenoff_extra > 0) {   /* Screensaver Off still lets Screen Off act */
             /* manual sleep runs its dim/off countdown from the tile tap, independent of the
              * (possibly disabled) auto-saver timer */
             uint32_t idle = manual ? lv_tick_elaps(g_manual_sleep_at) : lv_tick_elaps(last_activity);
             int past_dim = (saver_timeout > 0 && idle > (uint32_t)saver_timeout*1000);
-            /* auto-enter only in timeout mode AND only when the saver is appropriate now (art
-             * savers need playback). The Sleep tile already opened SCR_SAVER (manual).
+            /* auto-enter only in timeout mode. The Sleep tile already opened SCR_SAVER (manual).
              * Gate on bl_state==0: enter only from the fully-lit state. Once dimmed (1) or off (2)
              * we never (re-)enter - after full-off we deliberately LEAVE the saver (below), and
              * re-entering each loop would churn screen_show and revive saver animation behind a
              * dark panel. */
-            if (past_dim && !in_saver && bl_state == 0 && (saver_ok || manual)) {
+            if (past_dim && !in_saver && bl_state == 0) {
                 screen_show(SCR_SAVER);
                 in_saver = 1;
             }
-            /* dim once idle past the timeout (manual: immediately) - whether or not a saver
-             * screen is up, so a suppressed art saver still sleeps the screen normally. */
+            /* dim once idle past the timeout (manual: immediately) */
             if ((in_saver || past_dim || manual) && bl_state == 0) {
-                /* the vinyl art-showcase saver stays at the user's brightness; everything else
-                 * (incl. a suppressed art saver just dimming the current screen) crushes to a
-                 * low dim. bl_state still -> 1 so the screen-off timer powers the panel down. */
+                /* the GIF and the vinyl record stay at the user's brightness; everything else
+                 * crushes to a low dim. bl_state still -> 1 so the screen-off timer powers the panel down. */
                 int dim = ui_effective_brightness();
                 if (dim > 6 && !(in_saver && saver_wants_bright())) dim = 6;
                 ui_backlight(dim);

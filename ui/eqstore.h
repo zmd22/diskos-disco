@@ -47,6 +47,8 @@ int  eqstore_take_error(void);             /* 1 once after a save failed */
 int  eqstore_text(int p, char *out, size_t n);   /* the preset as discsys wants it (%-encoded); its length, or -1 */
 
 void   eqset_flat(eqset_t *s);             /* a new preset: Simple, all faders in the middle */
+int    eqset_level(const eqset_t *s);      /* 1 = the mode in use changes nothing: every gain at 0, no cut switched on */
+void   eqset_reset(eqset_t *s);            /* makes it so; PEQ bands keep their place, the other mode keeps its values */
 void   eqset_to_peq(eqset_t *s);           /* the mode switch; the sound stays the same */
 void   eqset_to_simple(eqset_t *s);        /* the closest five faders, or the ones set by hand */
 int    eqset_bands(const eqset_t *s, eqb_t *out);        /* what is played, whichever the mode; returns the count */

@@ -1207,6 +1207,13 @@ static char zfollow_saved[160];
 static void zfollow_done(const char *s) {
     snprintf(zfollow_saved, sizeof zfollow_saved, "%s", s ? s : "CANCEL");
 }
+static int zdial_pick_seen;
+static void zdial_pick_front(int i) {
+    zdial_pick_seen = 10+i;
+}
+static void zdial_pick_behind(int i) {
+    zdial_pick_seen = 20+i;
+}
 /* Host-only deterministic scroll frames: compare these hashes with the 3.0.0 baseline. */
 static void zune_scroll_audit(void) {
     assert(th_zune());
@@ -1261,7 +1268,7 @@ static void zune_scroll_audit(void) {
             lv_obj_update_layout(dial);
             lv_obj_t *label = lv_obj_get_child(ui_action_find("perf.zune.0"), 0);
             zdial_set_text(0, "an exceptionally long replacement action that needs the smallest face");
-            assert(lv_obj_get_style_text_font(label, 0) == TF(UI_24));
+            assert(lv_obj_get_style_text_font(label, 0) == zune_step_font(3));
             zdial_set_text(0, "repeat");
             assert(lv_obj_get_style_text_font(label, 0) == TF(UI_32));
             lv_obj_scroll_to_y(dial, origin+180, LV_ANIM_OFF);
@@ -1271,6 +1278,19 @@ static void zune_scroll_audit(void) {
             zdial_set_sub(3, "new detail");
             assert(lv_obj_get_style_text_font(label, 0) == TF(UI_32));
             puts("PASS: fitted fonts refresh on replacement text and a newly added subline");
+            /* a second dial built behind this one (as the screens after start-up are) must not take over its taps or its rows */
+            zdial_pick_seen = 0;
+            static const char *front[] = {"one", "two", "three", "four", "five"}, *behind[] = {"other"};
+            zdial_build(lv_screen_active(), front, 5, 0, zdial_pick_front, 38, "perf.front");
+            lv_obj_t *row = ui_action_find("perf.front.3"), *fd = lv_obj_get_parent(row);
+            zdial_build(lv_screen_active(), behind, 1, 0, zdial_pick_behind, 38, "perf.behind");
+            lv_obj_scroll_to_y(fd, 180, LV_ANIM_OFF);
+            lv_obj_update_layout(fd);
+            assert(lv_obj_get_style_text_font(lv_obj_get_child(row, 0), 0) == TF(UI_46));
+            assert(!lv_obj_has_flag(lv_obj_get_child(row, 0), LV_OBJ_FLAG_HIDDEN));
+            lv_obj_send_event(row, LV_EVENT_CLICKED, NULL);
+            assert(zdial_pick_seen == 13);
+            puts("PASS: two dials at once keep their own rows and taps");
         }
     }
 }
@@ -2240,6 +2260,8 @@ int main(int argc, char **argv) {
     cfg_load();
     if (getenv("QS_WIFI")) qs_wifi = atoi(getenv("QS_WIFI"));
     if (getenv("QS_BT")) qs_bt = atoi(getenv("QS_BT"));
+    void ma_test_send(int);
+    if (getenv("MA_SEND")) ma_test_send(atoi(getenv("MA_SEND")));
     if (!strcmp(argv[3], "migration") || !strcmp(argv[3], "reset")) {
         int prior = atoi(argv[1]), variant = atoi(argv[2]);
         assert(!cfg_set_int_deferred("volume", 37));
@@ -3235,7 +3257,7 @@ int main(int argc, char **argv) {
         send_result = -1;
         lv_obj_send_event(ui_action_find("eq.next"), LV_EVENT_CLICKED, NULL);
         assert(cfg_get_int("eq_preset", -1) == 11);
-        if (theme_preset() == THEME_PRESET_RING) {        /* fork: Ring buttons - accent ring, album-colour glyph */
+        if (theme_preset() == THEME_PRESET_DISCO) {       /* fork: Ring buttons - accent ring, album-colour glyph */
             lv_obj_t *edit = ui_action_find("eq.edit"), *lbl = lv_obj_get_child(edit, 0);
             lv_obj_set_style_text_color(lbl, TC(STATUS_SUCCESS), 0);
             screen_home();
@@ -3778,8 +3800,8 @@ int main(int argc, char **argv) {
             usage_note_battery(10, 0);
         } else if (!strcmp(page, "charging")) home_set_status(67, 1, 1, 1);
         else if (!strncmp(page, "saver", 5)) {
-            cfg_set_int_deferred("saver_style", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 5);
-            saver_set_track(st.title, st.artist, NULL, st.path);
+            cfg_set_int_deferred("saver_look", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 6);
+            saver_set_track(st.title, st.artist);
             saver_set_clock("10:09", "Saturday, 3 October");
             saver_set_weather("\xEF\x86\x85  18°C Clear");
             scr = SCR_SAVER;
@@ -4162,7 +4184,7 @@ int main(int argc, char **argv) {
             nav_wait(100);
         }
         if (getenv("ZSAVER_IDLE")) {
-            saver_set_track(NULL, NULL, NULL, NULL);
+            saver_set_track(NULL, NULL);
         }
         if (getenv("ZSAVER_T")) {
             saver_set_clock(getenv("ZSAVER_T"), "");
@@ -6371,6 +6393,10 @@ int main(int argc, char **argv) {
             scr = SCR_MA;
             screen_show(scr);
             ma_test_state(atoi(getenv("MA_STATE")));
+            void ma_test_track(const char *, const char *);
+            void ma_test_page(int, int);
+            if (getenv("MA_TITLE")) ma_test_track(getenv("MA_TITLE"), "M83");
+            ma_test_page(getenv("MA_SIDE") ? atoi(getenv("MA_SIDE")) : getenv("MA_SEND") && atoi(getenv("MA_SEND")) >= 0, getenv("MA_STEPS") ? atoi(getenv("MA_STEPS")) : 0);
             for (int i = 0; i < 30; i++) {
                 lv_tick_inc(10);
                 lv_timer_handler();

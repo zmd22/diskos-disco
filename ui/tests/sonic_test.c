@@ -48,10 +48,10 @@ int main(int argc, char **argv) {
 #else
 #include "../sonic.h"
 #include "../monotime.h"
-static int g_cfg[8] = { 1, 0, 0, 0, 0 };          /* on, paused, charging only, speed, length */
+static int g_cfg[8] = { 1, 0, 0, 0, 0 };          /* on, paused, charging only, speed, length, follow */
 int cfg_get_int(const char *k, int d) {
     return !strcmp(k, "smart_on") ? g_cfg[0] : !strcmp(k, "smart_pause") ? g_cfg[1] : !strcmp(k, "smart_charging") ? g_cfg[2] :
-           !strcmp(k, "smart_speed") ? g_cfg[3] : !strcmp(k, "smart_len") ? g_cfg[4] : d;
+           !strcmp(k, "smart_speed") ? g_cfg[3] : !strcmp(k, "smart_len") ? g_cfg[4] : !strcmp(k, "smart_follow") ? g_cfg[5] : d;
 }
 int cfg_set_int(const char *k, int v) {
     if (!strcmp(k, "smart_pause")) g_cfg[1] = v;

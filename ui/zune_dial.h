@@ -16,6 +16,8 @@ void zdial_wrap_next(void);   /* the next zdial_build loops: past the last item 
 void zdial_set_color(int i, lv_color_t c);   /* e.g. the accent for the current choice */
 void zdial_set_text(int i, const char *t);
 void zdial_set_sub(int i, const char *t);   /* a small grey line under item i, shown while it is on the focus line */
+const lv_font_t *zune_step_font(int s);     /* a dial row's face at step 0 (in focus) to 3 (far away) */
+int  zune_step(int d, int pitch);
 int  zdial_focus(void);                       /* the item on the focus line now (-1: no dial) */
 void zdial_set_bottom(int y);
 void zdial_set_icon(int i, const char *glyph, const char *badge);   /* an icon-font glyph before item i (badge: e.g. "1") */              /* rows whose centre is below y are hidden (room for a footer) */

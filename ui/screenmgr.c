@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-#include "gif_saver.h"
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "azjump.h"
@@ -172,12 +171,12 @@ static void transition(int from, int to, int dir)
         return;
     }                             /* the crash recorder's trail of screens */
     if (th_disco_family()) disco_screen_entering(to);   /* picker visibility first: the lists curve around it */
-    if (from == SCR_SAVER) gif_saver_hide();
+    if (from == SCR_SAVER) saver_left();
     transition_core(from, to, dir);
     if (th_disco_family() || th_null()) onboarding_screen(to, 0);
     if (th_null()) null_screen_entered(to);
     if (th_disco_family()) disco_screen_entered(to, (to >= 0 && to < SCR_COUNT) ? s_roots[to] : NULL);   /* backdrop, glass, picker on top */
-    if (to == SCR_SAVER) gif_saver_show(s_roots[to]);
+    if (to == SCR_SAVER) saver_entered(s_roots[to]);
 }
 static void transition_core(int from, int to, int dir)
 {
@@ -212,7 +211,7 @@ static void transition_core(int from, int to, int dir)
     else if (to == SCR_USAGE) usage_refresh();              /* battery & usage dial */
     else if (to == SCR_QUEUE) queue_refresh();              /* the up-next queue */
     else if (to == SCR_MODEINFO) modeinfo_refresh();         /* the active working mode */
-    else if (to == SCR_MA) ma_refresh();                     /* Music Assistant */
+    else if (to == SCR_MA) ma_entering();                    /* Music Assistant */
     else if (to == SCR_SCCONFIG) shortcuts_config_refresh();   /* Settings > Display > Menus & gestures > Shortcuts */
     else if (to == SCR_NPMENU) npmenu_refresh_art();        /* the cover in the menu's hub */
     else if (to == SCR_TUNE)  tune_refresh();

@@ -34,6 +34,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef SONIC_HELPER
@@ -681,11 +682,19 @@ static void *scan_thread(void *arg) {
 
 /* ---- picking -------------------------------------------------------------------------------------------------------- */
 static struct {
-    int state, kind, seed, want, n;
+    int state, kind, seed, want, n, follow;
     int ids[128];
     int *songs, ends[128];      /* ALBUMS: every album's songs, one album after the other */
 } g_pick;                       /* under g_mu */
 
+static float dist_by(const float *w, const float *a, const float *b) {
+    float s = 0;
+    for (int i = 0; i < NF; i++) {
+        float d = a[i] - b[i];
+        s += w[i] * d * d;
+    }
+    return s;
+}
 static float dist(const float *a, const float *b) {
     float s = 0;
     for (int i = 0; i < NF; i++) {
@@ -761,11 +770,75 @@ static int recent_get(sqlite3 *d, int *ids, int cap) {
     qsort(ids, (size_t)n, sizeof *ids, by_int);
     return n;
 }
-static int pick_songs(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, const float *seed, int seed_id, int journey, int want, int *out) {
+/* "Follow Recent Songs". What the last songs that were let play have in common counts more in a mix, what they differ in less:
+ * bliss's idea (variance_based_weight_matrix), but measured against how much the library itself differs there, on top of the
+ * usual weights and moved by FOLLOW_MOST times at most, before their sum is made the usual one again. Songs from the farther half of the library say nothing about this mix,
+ * and with fewer than FOLLOW_MIN left the weights stay as they are. */
+#define FOLLOW_MAX 5
+#define FOLLOW_MIN 3
+#define FOLLOW_MOST 5.0f
+#define FOLLOW_S (3 * 3600)     /* listened to within this time */
+static int follow_get(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, int seed_id, float (*f)[NF]) {
+    sqlite3_stmt *q = NULL;
+    int n = 0, rec[FOLLOW_MAX];
+    if (sqlite3_prepare_v2(d, "SELECT s.ID,s.PATH,IFNULL(s.OFFSET,0) FROM (SELECT ID,AT,MS,PATH,TITLE FROM PLAY_LOG ORDER BY ID DESC LIMIT 30) p "
+                              "CROSS JOIN SONG s ON s.PATH=p.PATH WHERE (IFNULL(s.TITLE,'')='' OR s.TITLE=p.TITLE) AND p.AT BETWEEN ?1 AND ?2 "
+                              "AND (p.MS>=240000 OR p.MS*2>=IFNULL(s.DURATION,0)) ORDER BY p.ID DESC;", -1, &q, NULL) != SQLITE_OK) return 0;
+    long long now = (long long)time(NULL);
+    sqlite3_bind_int64(q, 1, now - FOLLOW_S);
+    sqlite3_bind_int64(q, 2, now);
+    while (n < FOLLOW_MAX && sqlite3_step(q) == SQLITE_ROW) {
+        const char *path = (const char *)sqlite3_column_text(q, 1);
+        rec_t r;
+        int at = path && sqlite3_column_int(q, 0) != seed_id ? find_key(idx, nk, song_key(path, sqlite3_column_int64(q, 2))) : -1;
+        for (int i = 0; i < n; i++) if (rec[i] == at) at = -1;
+        if (at < 0 || !rec_get(s, at, &r) || r.ok != 1) continue;
+        rec[n] = at;
+        memcpy(f[n++], r.f, sizeof r.f);
+    }
+    sqlite3_finalize(q);
+    return n;
+}
+/* w: the weights for a mix from `seed`; lib: how much the library's songs differ in each number. k has the usual distances. */
+static int follow_weights(float *w, const float *seed, float (*f)[NF], int nf, const cand_t *k, int n, const float *lib) {
+    float v[NF], usual = 0, sum = 0, harmony = 0;
+    int m = 0;
+    for (int i = 0; i < nf; i++) {
+        float x = dist(seed, f[i]);
+        int closer = 0;
+        for (int j = 0; j < n; j++) closer += k[j].d < x;
+        if (closer * 2 <= n) memmove(f[m++], f[i], sizeof f[i]);
+    }
+    if (m < FOLLOW_MIN) return 0;
+    for (int i = 0; i < NF; i++) {                     /* the starting song is one of them */
+        float mean = seed[i], sq = 0;
+        for (int j = 0; j < m; j++) mean += f[j][i];
+        mean /= (float)(m + 1);
+        for (int j = 0; j <= m; j++) {
+            float x = (j < m ? f[j][i] : seed[i]) - mean;
+            sq += x * x;
+        }
+        v[i] = lib[i] > 1e-9f ? sq / (float)m / lib[i] : 1;                 /* 1: they differ as any songs do */
+        if (i >= 10) harmony += v[i] / (float)(NF - 10);
+    }
+    for (int i = 0; i < NF; i++) {
+        float by = (float)(m + 2) / ((float)(m + 1) * (i >= 10 ? harmony : v[i]) + 1);   /* few songs: half a guess that they are any songs */
+        by = by > FOLLOW_MOST ? FOLLOW_MOST : by < 1 / FOLLOW_MOST ? 1 / FOLLOW_MOST : by;
+        w[i] = weight(i) * by;
+        usual += weight(i);
+        sum += w[i];
+    }
+    for (int i = 0; i < NF; i++) w[i] *= usual / sum;
+    if (w[0] > weight(0)) w[0] = weight(0);            /* the tempo stays as uncertain as it is */
+    return 1;
+}
+static int pick_songs(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, const float *seed, int seed_id, int journey, int follow, int want, int *out) {
     chosen_t c = { 0, want, out, malloc((size_t)want * NAME), malloc((size_t)want * NAME) };
     cand_t *k = malloc((size_t)(nk ? nk : 1) * sizeof *k);
     int n = 0, heard[RECENT * 2], nh = recent_get(d, heard, RECENT * 2);
     unsigned rnd = (unsigned)mono_ms() * 2654435761u;
+    float fol[FOLLOW_MAX][NF], sum[NF] = { 0 }, sq[NF] = { 0 }, w[NF];
+    int nf = follow ? follow_get(d, s, idx, nk, seed_id, fol) : 0;
     sqlite3_stmt *q = NULL;
     if (c.title && c.artist && k && sqlite3_prepare_v2(d, SONG_SCAN " FROM SONG;", -1, &q, NULL) == SQLITE_OK) {
         rec_t r;
@@ -776,8 +849,16 @@ static int pick_songs(sqlite3 *d, const store_t *s, const pair_t *idx, int nk, c
             int at = find_key(idx, nk, song_key(path, sqlite3_column_int64(q, 2)));
             if (at < 0 || !rec_get(s, at, &r) || r.ok != 1 || (r.dur_ms && r.dur_ms < MIN_LEN_MS)) continue;
             k[n++] = (cand_t){ dist(seed, r.f), id, at };
+            for (int i = 0; nf >= FOLLOW_MIN && i < NF; i++) {
+                sum[i] += r.f[i];
+                sq[i] += r.f[i] * r.f[i];
+            }
         }
         sqlite3_finalize(q);
+        for (int i = 0; nf >= FOLLOW_MIN && n && i < NF; i++) sq[i] = sq[i] / (float)n - sum[i] / (float)n * (sum[i] / (float)n);
+        if (nf >= FOLLOW_MIN && follow_weights(w, seed, fol, nf, k, n, sq)) {
+            for (int i = 0; i < n; i++) if (rec_get(s, k[i].rec, &r)) k[i].d = dist_by(w, seed, r.f);
+        }
         choose(&c, d, seed_id);
         if (!journey) {
             qsort(k, (size_t)n, sizeof *k, by_dist);
@@ -972,7 +1053,7 @@ static int seed_get(int id, float *f, int len) {      /* PICK_READY, PICK_NO_SON
 static void *pick_thread(void *arg) {
     (void)arg;
     pthread_mutex_lock(&g_mu);
-    int kind = g_pick.kind, id = g_pick.seed, want = g_pick.want, len = g_want.len;
+    int kind = g_pick.kind, id = g_pick.seed, want = g_pick.want, len = g_want.len, follow = g_pick.follow;
     while (g_helper_up) pthread_cond_wait(&g_cv, &g_mu);      /* the scan steps aside: one helper at a time */
     pthread_mutex_unlock(&g_mu);
     float seed[NF];
@@ -984,7 +1065,7 @@ static void *pick_thread(void *arg) {
         pair_t *idx = store_index(&s, &nk);
         sqlite3 *d = lib_open();
         if (d && idx) n = kind == SONIC_ALBUMS ? pick_albums(d, &s, idx, nk, seed, id, want, ids, &songs, ends)
-                                               : pick_songs(d, &s, idx, nk, seed, id, kind == SONIC_JOURNEY, want, ids);
+                                               : pick_songs(d, &s, idx, nk, seed, id, kind == SONIC_JOURNEY, kind == SONIC_MIX && follow, want, ids);
         sqlite3_close(d);
         free(idx);
         store_unmap(&s);
@@ -1020,6 +1101,7 @@ int sonic_pick_start(int kind, int song_id, int want) {
         g_pick.seed = song_id;
         g_pick.want = want < 2 ? 2 : want > 100 ? 100 : want;
         g_pick.n = 0;
+        g_pick.follow = cfg_get_int("smart_follow", 0);
         g_pick.state = PICK_BUSY;
         g_want.picking = 1;
         g_want.len = cfg_get_int("smart_len", 0);

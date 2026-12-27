@@ -9,8 +9,8 @@ from artdec_test import png
 ui=Path(__file__).resolve().parents[1]
 roots=['Display','Playback','Audio','Library','Connectivity','Battery & power','System']
 THEME={6:'Stone',8:'Ring',9:'Braun',10:'Disco',11:'Null',12:'Squash',13:'Zune',15:'Graphite',16:'Dunkel',17:'Tide',18:'Blink',19:'Peek'}
-DARK_ONLY=[11,16,17,18,19]
-MENU=[10,11,12,16,17,18,19]                    # themes with an editable main menu and hints
+DARK_ONLY=[8,11,16,17,18,19]
+MENU=[8,10,11,12,16,17,18,19]                    # themes with an editable main menu and hints
 ORDER={
  'Display':['Brightness','Outdoor mode','Light / dark','Text & layout','Lyrics & Immersive','Screensaver & lock','Menus & gestures','Accent colour','*','Theme'],
  'Text & layout':['Text size','Screen transitions','List motion','Screen rotation'],
@@ -18,7 +18,7 @@ ORDER={
  'Screensaver & lock':['Screensaver delay','Screensaver style','Lock Screen','Clock Accent','Screensaver GIF','Clock on GIF','Lock on timeout','Screen-off delay'],
  'Menus & gestures':['Menu items','Quick Settings items','Quick Settings style','Quick Settings layout','Shortcuts','Navigation side','Menu timeout','Gestures','Back-swipe distance'],
  'Gestures':['Main icon','Main icon double-tap','Main icon hold','Menu double tap','Menu hold','Title hold','Back-swipe distance'],
- 'Theme settings':['Colours','Main screen','Music screen','Controls','Waves','Moving strips','Blinking','Cover in the eyes','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
+ 'Theme settings':['Colours','Main screen','Music screen','Controls','Waves','Moving strips','Daylight','Blinking','Cover in the eyes','Layout','Backlight','Spectrum bars','Accent colour','Now Playing style','Show on screen'],
  'Colours':['Accent colour','Progress colour','Volume colours','Equalizer colours','Rim sheen','Colour scheme','Menu colours'],
  'Music screen':['Controls','Background','Track font','Text alignment','Progress shape','Show on screen'],
  'Show on screen':['Clock','Weather','Track times','Track number','Album','Playback state','Playback mode'],
@@ -29,7 +29,7 @@ ORDER={
  'Connectivity':['Wi-Fi','Sendspin','MPD Remote Control','Online services','Quiet Wi-Fi for Bluetooth','aptX (experimental)','Bluetooth Codec','Bluetooth'],
  'Sendspin':['Sendspin','Server','Player Name','Sync Delay','Pair with a Code','Pairing Token','Allow Unpaired','Forget Servers'],
  'Online services':['Online album art','Online lyrics','Auto-tag','Weather'],
- 'Smart Playlists':['Use (experimental)','Sound Scan','Only When Charging','Scan Speed','Listen To','Playlist Length'],
+ 'Smart Playlists':['Use (experimental)','Sound Scan','Only When Charging','Scan Speed','Listen To','Playlist Length','Follow Recent Songs'],
  'Battery & power':['Battery details','Battery percentage','Charging Limit','Charging','Idle Power-off','Restart','Shut down'],
  'Charging':['Charging Limit','Skip Limit Once','Charging Speed','Heat Limit'],
  'System':['Update Disco','Update from SD Card','Language','Date & Time','Volume Keys','Default UI','Help','How to','Debug Mode','Reset Disco Settings','About'],
@@ -64,9 +64,9 @@ with tempfile.TemporaryDirectory(prefix='settings-alignment-') as tmp:
    has=lambda page,label:label in [x['label'] for x in pages.get(page,[])]
    assert has('Display','Light / dark')==(theme not in DARK_ONLY),theme
    assert has('Display','Outdoor mode')==(theme!=13),(theme,'Outdoor mode must be there to turn off')
-   assert has('Playback','Up Next')==(theme in [6,8,15]),theme
+   assert has('Playback','Up Next')==(theme in [6,15]),theme
    assert ('Help' in pages)==(theme in MENU)!=has('System','How to'),theme
-   assert has('Screensaver & lock','Screensaver style')==(theme in [6,8]),theme
+   assert has('Screensaver & lock','Screensaver style'),theme
    all_cases.append({'theme':theme,'variant':variant,'roots':actual_roots,'pages':pages})
    print(f'PASS theme {theme}/{variant}: common roots, {sum(map(len,pages.values()))} settings rows, ordering and real navigation',flush=True)
 # Optional export supports the review document without changing production settings.

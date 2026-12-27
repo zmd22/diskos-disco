@@ -5,6 +5,8 @@
 #include "i18n.h"
 #include "own_theme.h"
 #include "theme.h"
+#include "zune_dial.h"
+#include "textutil.h"
 #include "theme_kit.h"
 #include "braun.h"
 #include "curvelist.h"
@@ -45,6 +47,11 @@ static void un_fmt_dur(int ms, char *out, size_t n) {
 
 static void un_note(const char *msg) {
     lv_obj_t *l = lv_label_create(g_un_list);
+    char low[96];
+    if (th_zune()) {
+        text_lower(low, sizeof low, msg);
+        msg = low;
+    }
     lv_label_set_text(l, msg);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, 260);
@@ -136,7 +143,7 @@ static void un_dunkel_row(int i) {
     lv_obj_set_size(r, 304, th + sh + 2);
     lv_obj_set_style_radius(r, own ? LV_RADIUS_CIRCLE : 12, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_RAISED), 0);
-    lv_obj_set_style_bg_opa(r, cur && own ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(r, cur && own ? (th_ring() ? LV_OPA_50 : LV_OPA_COVER) : LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_color(r, TC(RAISED_PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
@@ -172,7 +179,42 @@ static void un_dunkel_row(int i) {
     }
 }
 
+/* Zune: the queue's look - text on black, the playing song in the accent, no boxes, nothing scrolling sideways */
+static void un_zune_row(int i) {
+    LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
+    const mdb_qrow_t *q = &g_un_rows[i];
+    int cur = i == 0;
+    const lv_font_t *ft = zune_font(&font_zune_light_24), *fs = zune_font(&font_zune_regular_17);
+    lv_obj_t *r = lv_button_create(g_un_list);
+    lv_obj_remove_style_all(r);
+    kit_keep(r);
+    lv_obj_set_size(r, 288, 64);
+    lv_obj_set_style_opa(r, LV_OPA_60, LV_STATE_PRESSED);
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    ui_on(r, un_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "upnext.un_row", UI_CORE);
+    char dur[12];
+    un_fmt_dur(q->dur_ms, dur, sizeof dur);
+    char sub[256];
+    snprintf(sub, sizeof sub, "%s%s%s", !cur && q->base_id < 0 ? "queued" : "", !cur && q->base_id < 0 && q->artist[0] ? " \xC2\xB7 " : "", q->artist);
+    for (int k = 0; k < 3; k++) {
+        lv_obj_t *l = lv_label_create(r);
+        kit_keep(l);
+        lv_label_set_text(l, k == 0 ? (q->title[0] ? q->title : "Untitled") : k == 1 ? sub : dur);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_font(l, k ? fs : ft, 0);
+        lv_obj_set_style_text_color(l, k ? TC(TEXT_MUTED) : cur ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
+        if (k == 2) lv_obj_align(l, LV_ALIGN_RIGHT_MID, -8, 0);
+        else {
+            lv_obj_set_pos(l, 18 + k, k ? 34 : 1);
+            lv_obj_set_size(l, 206, lv_font_get_line_height(k ? fs : ft));
+        }
+    }
+}
 static void un_add_row(int i) {
+    if (th_zune()) {
+        un_zune_row(i);
+        return;
+    }
     if (th_dunkel()) {
         un_dunkel_row(i);
         return;
@@ -252,7 +294,8 @@ static void un_fill_cb(lv_timer_t *t) {
 /* A caption for the play modes where "what plays next" is not simply the next row. */
 static void un_mode_caption(int mode) {
     if (th_dunkel() && (mode == 1 || mode == 3)) return;         /* the bar below says it */
-    const char *c = mode == 1 ? "Shuffle is on - this is the shuffled order"
+    const char *c = mode == 1 && th_zune() ? "in shuffled order"
+                  : mode == 1 ? "Shuffle is on - this is the shuffled order"
                   : mode == 2 ? "Repeat One - this song repeats"
                   : mode == 3 ? "Repeat All - the queue starts again after the last song"
                   : mode == 4 ? "Single - playback stops after this song"
@@ -351,6 +394,7 @@ void upnext_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     ui_header(root, th_zune() ? "up next" : "Up Next");
+    if (th_zune()) zune_status(root, SCR_UPNEXT);
 
     g_un_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_un_list);

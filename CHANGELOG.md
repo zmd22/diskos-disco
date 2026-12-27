@@ -2,6 +2,35 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.4.0
+
+**Ring, a new theme with a sun that travels around the cover; six screensavers for every theme; one weather screen; an easier to read Zune; the Disc's music on
+Music Assistant's speakers.** [Release notes](docs/releases/v5.4.0.md)
+
+- **Ring is a new theme:** the cover is a planet, and a sun travels around it from the start of the song to its end. The light on the cover
+  follows, golden in the morning and evening and brightest at noon, and the buttons throw small shadows. Drag the sun to move in the song.
+  Levels are phases of the moon. Now Playing is the home screen and the menu is a swipe up, as in Dunkel and Tide. It replaces the old Ring. [More](docs/themes/ring.md)
+- **Six screensavers for every theme:** Cover, Analog, Minimal, Digital, Vinyl and Ring were only there in Ring and Stone. Now every theme offers
+  them next to its own (Display › Screensaver & lock › Screensaver style), redrawn, in the theme's type and accent. Vinyl is a real record now,
+  with the cover as its turning label. Your theme's own screensaver stays until you pick another.
+- **Fixed in the screensaver:** it could show "--:--" instead of the time, and boxes instead of Japanese titles.
+- **Zune is easier to read:** stronger thin type, larger names in the lists, settings, song info and on the lock screen, more room between rows
+  and clearer greys, at every text size. Long names step down in size instead of being cut early.
+- **Fixed in Zune:** after a start the menu could go blank while scrolling, and a tap could open something else. Letters like g and y under a
+  menu entry are no longer cut off.
+- **Weather has one look:** the same screen in every theme, in the theme's own colours, type and header. New pictures for each kind of weather,
+  and the next hours over a temperature line. Tapping the place to type a city works again, and the forecast follows a new place right away.
+- **Mix can follow your mood:** with **Follow Recent Songs** on (Settings › Library › Smart Playlists, off by default), what the last songs you let
+  play have in common counts more. The song a mix starts from still leads.
+- **Reset in the equalizer:** at the bottom of the editor. It asks first, then sets the five sliders or every PEQ gain to 0 and switches cuts off.
+  Bands stay where they are, and the other mode keeps its values.
+- **New Sendspin screen:** a record that turns into the cover, with waves that follow the sound, in every theme. The gear at the bottom opens the
+  Sendspin settings, and a sliding pill at the top switches between In and Out. Working mode now says **Sendspin In** for playing Music Assistant's sound on the Disc.
+- **Sendspin Out:** a working mode that plays the Disc's music on Music Assistant's speakers. Use the Disc as always: play, skip, seek and the
+  volume buttons work on the speakers, and the Disc itself stays silent. With a Sendspin speaker the Disc shows and sets the speaker's own
+  volume. The first time, allow the Disc and choose a speaker in Music Assistant. The volume you had in your headphones comes back when you
+  switch it off. Music Assistant shows the Disc's name instead of the song: Sendspin has no way to send titles or covers yet.
+
 ## 5.3.1
 
 **Mix, smart playlists that vary, Peek's moving volume, and many fixes.** [Release notes](docs/releases/v5.3.1.md)

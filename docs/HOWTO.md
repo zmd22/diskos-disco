@@ -1,6 +1,6 @@
 # How-to
 
-Where to find things. Every path starts in **Settings** and is for 5.3.1 or later. Options that don't apply to your theme are
+Where to find things. Every path starts in **Settings** and is for 5.4.0 or later. Options that don't apply to your theme are
 hidden.
 
 | To… | Go to |
@@ -24,9 +24,11 @@ hidden.
 | Choose A–Z keys or the letter wheel | Library › Library seek |
 | Use the Disc as a USB DAC, Bluetooth receiver or card reader | Audio › Working mode |
 | Play to a USB DAC | Nothing to set: connect it |
-| Play from Music Assistant | Audio › Working mode › Sendspin |
+| Play from Music Assistant | Audio › Working mode › Sendspin In |
+| Send the Disc's music to a Music Assistant speaker | Audio › Working mode › Sendspin Out (first time: allow the Disc in Music Assistant and choose a speaker) |
 | Let MPD apps control the player | Connectivity › MPD Remote Control |
 | Set screensaver and screen-off delays | Display › Screensaver & lock |
+| Choose another screensaver | Display › Screensaver & lock › Screensaver style |
 | Lock the screen when it turns off | Display › Screensaver & lock › Lock on timeout |
 | Set a sleep timer | Playback › Sleep timer |
 | Stop charging at 80 % (or any limit from 50 %) | Battery & power › Charging › Charging Limit |

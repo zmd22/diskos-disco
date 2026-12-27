@@ -10,7 +10,7 @@
 #include <string.h>
 
 const own_theme_t *own_theme(void) {
-    return th_tide() ? &theme_own_tide : th_blink() ? &theme_own_blink : th_peek() ? &theme_own_peek : NULL;
+    return th_tide() ? &theme_own_tide : th_blink() ? &theme_own_blink : th_peek() ? &theme_own_peek : th_ring() ? &theme_own_ring : NULL;
 }
 /* the draw tasks so far, finished now: the overlay reads their pixels */
 void ot_settle(lv_obj_t *o, lv_layer_t *layer) {

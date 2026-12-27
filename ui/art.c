@@ -383,11 +383,10 @@ static int art_make_all_ex_gen_leased(const char *track, const char *cover_bmp,
     return r == 0 ? 0 : -1;
 }
 
-/* The vinyl screensaver's sharp 360x360 cover for `track`, written to out_raw as top-down BGRA. Same rules as the
+/* A sharp cover of `size` for `track`, written to out_raw as top-down BGRA. Same rules as the
  * artwork requests: SD admission for the whole request, the caller's absolute deadline (CLOCK_MONOTONIC ms, set
  * when the request was made, so time spent queued counts), revocation stops every attempt,
- * embedded art first then the sidecar cover files. Not cancellable by track skips (the saver checks its own
- * request generation before using the result). Blocking: call it from a worker thread, never the UI thread. */
+ * embedded art first then the sidecar cover files. Blocking: call it from a worker thread, never the UI thread. */
 static int art_make_raw(const char *track, const char *out_raw, int64_t deadline_ms, int size, int cancellable, unsigned gen0) {
     unsigned kill0;
     /* collect abandoned children first: after an unreaped timeout admission stays closed, so this must not
@@ -423,10 +422,6 @@ static int art_make_raw(const char *track, const char *out_raw, int64_t deadline
     return r == 0 ? 0 : -1;
 }
 
-/* Both sharp-cover clients share the same admission, revocation, staging and deadline rules. */
-int art_make_saver(const char *track, const char *out_raw, int64_t deadline_ms) {
-    return art_make_raw(track, out_raw, deadline_ms, 360, 0, 0);
-}
 /* 360x360 BGRA -> 364x364 BGRA (nearest neighbour), so an older helper's "saver" output can stand in for "poster". */
 static int art_upscale_364(const char *in, const char *out) {
     int rc = -1;

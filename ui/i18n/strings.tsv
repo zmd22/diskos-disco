@@ -112,6 +112,7 @@ Medium	中	中	中	보통	Mediano	Médio	Medio	Mittel	Moyen	Средний
 Large	大	大	大	크게	Grande	Grande	Grande	Groß	Grand	Крупный
 Cover	封面	封面	ジャケット	커버	Carátula	Capa	Copertina	Cover	Pochette	Обложка
 Vinyl	黑胶	黑膠	ビニール	바이닐	Vinilo	Vinil	Vinile	Vinyl	Vinyle	Винил
+Ring	圆环	圓環	リング	링	Anillo	Anel	Anello	Ring	Anneau	Кольцо
 List	列表	清單	リスト	목록	Lista	Lista	Elenco	Liste	Liste	Список
 Cover Flow	封面流	封面流	カバーフロー	커버 플로우	Cover Flow		Cover Flow	Cover Flow	Cover Flow	Cover Flow
 Analog	模拟	類比	アナログ	아날로그	Analógico	Analógico	Analogico	Analog	Analogique	Аналоговые
@@ -265,7 +266,7 @@ How the Albums list looks: a text list, or a cover flow you flick through.
 Now Playing accent: derived from album art, or any fixed colour you pick.										
 Pre-decode album art so covers load instantly. Background decoding can warm the player; it throttles on heat.										
 Idle time before the clock screensaver appears and the screen dims.										
-Screensaver look: Cover art, Analog clock, Minimal, Digital, or spinning Vinyl.										
+Theme is the theme's own screensaver. Cover and Vinyl show the time while nothing plays.										
 How long after the screensaver the screen turns fully off. With the screensaver Off, how long after the last touch.										
 Use a 24-hour clock instead of AM/PM.										
 Slide animations between screens.										
@@ -329,6 +330,7 @@ Sound Scan					Análisis de sonido	Análise de som	Analisi del suono	Klang-Scan	
 Only When Charging					Solo al cargar	Só ao carregar	Solo in carica	Nur beim Laden	Seulement en charge	Только при зарядке
 Scan Speed					Velocidad de análisis	Velocidade da análise	Velocità analisi	Scan-Tempo	Vitesse d'analyse	Скорость анализа
 Playlist Length					Longitud de la lista	Tamanho da playlist	Lunghezza playlist	Playlist-Länge	Longueur de playlist	Длина плейлиста
+Follow Recent Songs					Seguir canciones recientes	Seguir músicas recentes	Segui brani recenti	Letzten Songs folgen	Suivre les titres récents	Учитывать недавние
 Like This Song					Como esta canción	Como esta música	Come questo brano	Wie dieser Song	Comme ce titre	Похожие песни
 Song Journey					Viaje musical	Viagem musical	Viaggio musicale	Songreise	Voyage musical	Путешествие
 Albums Like This					Álbumes parecidos	Álbuns parecidos	Album simili	Ähnliche Alben	Albums semblables	Похожие альбомы

@@ -16,7 +16,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-LV_FONT_DECLARE(font_zune_semibold_24)
 LV_FONT_DECLARE(font_zune_bold_14)
 LV_FONT_DECLARE(font_zune_regular_16)
 #define ZH_PITCH 64          /* row pitch */
@@ -95,7 +94,7 @@ static const zitem_t ITEMS[] = {
 #define ZC 3
 #define ZP (ZN * ZC)
 static lv_obj_t *g_dial, *g_row[ZP], *g_lbl[ZP], *g_sub[ZP], *g_status, *g_tick;
-static int g_size[ZP];                  /* the font step each label is on now (0 = 46, 1 = 32, 2 = 24), -1 unset */
+static int g_size[ZP];                  /* the font step each label is on now (zune_step), -1 unset */
 static char g_time[24], g_batt[16], g_np_caption[192], g_weather_caption[192];
 static const lv_font_t *small_font(void) {
     return zune_font(&font_zune_bold_14);
@@ -126,9 +125,6 @@ static inline void zg_align(lv_obj_t *o, int x, int y) {
     if (lv_obj_get_style_align(o, 0) == LV_ALIGN_LEFT_MID && lv_obj_get_style_x(o, 0) == x && lv_obj_get_style_y(o, 0) == y) return;
     lv_obj_align(o, LV_ALIGN_LEFT_MID, x, y);
 }
-static const lv_font_t *step_font(int s) {
-    return s == 0 ? TF(UI_46) : s == 1 ? TF(UI_32) : zune_font(&font_zune_semibold_24);
-}
 
 /* the bezel's left edge at screen y, plus the inset */
 static int edge_x(int y) {
@@ -144,23 +140,23 @@ static void dial_layout(void) {
         lv_obj_get_coords(g_row[i], &a);
         int yc = (a.y1 + a.y2) / 2 - da.y1;                        /* row centre on screen */
         int d = abs(yc - ZH_FOCUS);
-        if (d > 200 || yc < 38) {
+        if (d > 200 || yc < 50) {
             zg_hide(g_lbl[i], 1);
             zg_hide(g_sub[i], 1);
             continue;
         }   /* clear of the status line: the loop puts rows up there now */
         zg_hide(g_lbl[i], 0);
-        int s = d < ZH_PITCH / 2 ? 0 : d < ZH_PITCH * 3 / 2 ? 1 : 2;
+        int s = zune_step(d, ZH_PITCH);
         if (s != g_size[i]) {
             g_size[i] = s;
-            lv_obj_set_style_text_font(g_lbl[i], step_font(s), 0);
+            lv_obj_set_style_text_font(g_lbl[i], zune_step_font(s), 0);
         }
         float o = 1.0f - (float)d / ZH_PITCH * 0.4f;
-        if (o < 0.45f) o = 0.45f;
+        if (o < 0.5f) o = 0.5f;
         lv_opa_t opa = (lv_opa_t)(o * 255);
         zg_opa(g_lbl[i], opa);
         int x = edge_x(yc);
-        int has_sub = g_sub[i] && lv_label_get_text(g_sub[i])[0];
+        int has_sub = g_sub[i] && d < ZH_PITCH * 3 / 2 && lv_label_get_text(g_sub[i])[0];   /* near the middle: further up it would run into the clock */
         zg_align(g_lbl[i], x, has_sub ? (i%ZN == NP_IDX ? -12 : -8) : 0);
         if (g_sub[i]) {
             if (has_sub) {

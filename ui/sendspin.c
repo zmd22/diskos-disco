@@ -11,7 +11,8 @@
  *          a<N>/cover.jpg (the current cover; the UI shows <dir>/track as the "song", its sidecar cover).
  *          Pairing in status: pair=ask (a server wants to pair), open (waiting for one), digits:..., qr:...; the UI answers
  *          with pair-open (the tap on the Disc) or pair-cancel.
- * Usage: --sendspin <server[:port]|auto> <name> <client_id-ignored> <delay_ms> [airplay_latency_ms] [airplay_port] [unpaired 0|1] */
+ * Usage: --sendspin <server[:port]|auto> <name> <client_id-ignored> <delay_ms> [airplay_latency_ms] [airplay_port] [unpaired 0|1] [send]
+ * "send" (discfw): Sendspin as the output, the other direction (ss_source.h) */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -336,10 +337,11 @@ typedef struct {
     int msgop;
     int srv;                                               /* the other side connected to us: our frames are not masked */
     long long heard;                                       /* when something last came in */
+    int dead;                                              /* a frame went out only in part: nothing can follow it */
 } ws_t;
 static char g_neterr[128];                                 /* why the last connection attempt failed */
 static int ws_send_frame(ws_t *w, int op, const void *data, int len) {
-    if (w->fd < 0) return -1;
+    if (w->fd < 0 || w->dead) return -1;
     uint8_t h[14];
     int hl = 0;
     uint8_t mask[4];
@@ -371,8 +373,10 @@ static int ws_send_frame(ws_t *w, int op, const void *data, int len) {
     while (off < tot) {
         int r = send(w->fd, buf + off, tot - off, MSG_NOSIGNAL);
         if (r <= 0) {
-            if (r < 0 && errno == EINTR) continue;
+            struct pollfd p = { w->fd, POLLOUT, 0 };
+            if (r < 0 && (errno == EINTR || ((errno == EAGAIN || errno == EWOULDBLOCK) && poll(&p, 1, 2000) > 0))) continue;
             free(buf);
+            w->dead = 1;
             return -1;
         }
         off += r;
@@ -818,7 +822,7 @@ typedef struct {
     size_t ctcap;
     /* --- activation */
     int activated, act_playback, act_pairing;
-    int r_player, r_meta, r_art, r_ctl;
+    int r_player, r_meta, r_art, r_ctl, r_src;
     int state_sent;            /* the client/state for the current roles went out */
     int pairing_index;
     /* --- pairing attempt */
@@ -846,6 +850,7 @@ typedef struct {
     long long dur_ms, prog_ms, prog_at_us;
     int speed;   /* progress at a local monotonic time; speed 0 = paused */
     char ctl_cmds[256];        /* controller supported_commands, as sent */
+    int ctl_volume;            /* of the group */
     int art_stream;            /* artwork stream open */
     int art_fly;
     uint32_t art_total, art_got;
@@ -873,10 +878,28 @@ static int vol_gain(int v, int muted) {
     return (int)(pow(g, 1.5) * 32768 + 0.5);
 }
 static int g_debug;
+#ifdef DISKOS_DISCFW
+static int src_on(void), src_open(void), src_present(void);  /* Sendspin as the output: ss_source.h */
+static void src_command(cl_t *c, const char *src);
+static void src_end(cl_t *c, const char *why);
+static void src_lost(cl_t *c);
+static void src_tick(cl_t *c);
+static int src_wait(int ms);
+#else
+#define src_on() 0
+#define src_open() 0
+#define src_present() 0
+#define src_command(c, src) ((void)(src))
+#define src_end(c, why) ((void)0)
+#define src_lost(c) ((void)0)
+#define src_tick(c) ((void)0)
+#define src_wait(ms) (ms)
+#endif
 
 /* ---------------------------------------------------------------- the UI link */
 static void status_write(cl_t *c) {
     const char *st = c->phase != PH_LIVE ? (c->fails >= 2 ? "error" : "connecting")
+                   : src_on() ? (!c->r_src ? "waiting" : src_open() ? "playing" : "ready")
                    : !c->r_player ? "waiting"             /* not approved. "playback" also ends with every pause: that is ready */
                    : (c->streaming && c->speed != 0) ? "playing" : "ready";
     char tmp[128], fin[128];
@@ -890,7 +913,7 @@ static void status_write(cl_t *c) {
     else if (c->pm == PM_WAIT) fprintf(f, "pair=ask\n");
     else if (c->win_until && c->pm == PM_NONE) fprintf(f, "pair=open\n");
     if (c->pair_note[0] && now_us() < c->pair_note_until) fprintf(f, "pair_note=%s\n", c->pair_note);
-    if (c->phase == PH_LIVE && c->r_meta && c->title[0]) {
+    if (c->phase == PH_LIVE && c->r_meta && c->title[0] && !src_on()) {
         fprintf(f, "title=%s\nartist=%s\nalbum=%s\nduration_ms=%lld\nprogress_ms=%lld\nprogress_at_ms=%lld\nspeed=%d\n",
                 c->title, c->artist, c->album, c->dur_ms, c->prog_ms, c->prog_at_us / 1000, c->speed);
         char a0[96];
@@ -981,6 +1004,7 @@ static void send_state(cl_t *c) {
                       "\"min_buffer_ms\":%d,\"supported_commands\":[\"volume\",\"mute\"]}", c->volume, c->muted ? "true" : "false", lead, minb);
     }
     if (c->r_art) o += snprintf(m + o, sizeof m - o, ",\"artwork\":{\"channels\":[{\"source\":\"album\",\"format\":\"jpeg\",\"width\":360,\"height\":360}]}");
+    if (c->r_src) o += snprintf(m + o, sizeof m - o, ",\"source\":{\"signal\":\"%s\"}", src_present() ? "present" : "absent");
     snprintf(m + o, sizeof m - o, "}}");
     send_json(c, m);
     c->state_sent = 1;
@@ -1052,7 +1076,7 @@ static void cmd_poll(cl_t *c) {
     if (bn >= (int)sizeof buf - 1) bn = 0;
 }
 static void send_hello(cl_t *c) {
-    char m[2048], name[160], mac[32] = "", macj[64] = "";
+    char m[2048], name[160], mac[32] = "", macj[64] = "", roles[512];
     js_esc(name, sizeof name, c->name, 64);
     FILE *f = fopen("/sys/class/net/wlan0/address", "r");
     if (f) {
@@ -1063,17 +1087,20 @@ static void send_hello(cl_t *c) {
         fclose(f);
     }
     for (char *p = macj; *p; p++) *p = (char)tolower((unsigned char)*p);
+    /* receiving or sending, never both: a server would play a Disc that does both on itself */
+    if (src_on()) snprintf(roles, sizeof roles, "\"supported_roles\":[\"source@v1\",\"metadata@v1\",\"controller@v1\"]");   /* the last two: src_volume */
+    else snprintf(roles, sizeof roles, "\"supported_roles\":[\"player@v1\",\"metadata@v1\",\"artwork@v1\",\"controller@v1\"],"
+        "\"player@v1_support\":{\"supported_formats\":[{\"codec\":\"flac\",\"channels\":2,\"sample_rate\":44100,\"bit_depth\":16},"
+        "{\"codec\":\"pcm\",\"channels\":2,\"sample_rate\":44100,\"bit_depth\":16}],"
+        "\"buffer_capacity\":%d}", FIFO_FRAMES * 4 / 2);
     snprintf(m, sizeof m,
         "{\"type\":\"client/hello\",\"payload\":{\"name\":\"%s\","
         "\"device_info\":{\"product_name\":\"Snowsky Disc\",\"manufacturer\":\"FiiO\",\"software_version\":\"" DISCO_NAME " " DISCO_VERSION "\"%s},"
-        "\"supported_roles\":[\"player@v1\",\"metadata@v1\",\"artwork@v1\",\"controller@v1\"],"
-        "\"player@v1_support\":{\"supported_formats\":[{\"codec\":\"flac\",\"channels\":2,\"sample_rate\":44100,\"bit_depth\":16},"
-        "{\"codec\":\"pcm\",\"channels\":2,\"sample_rate\":44100,\"bit_depth\":16}],"
-        "\"buffer_capacity\":%d},"
+        "%s,"
         "\"supported_pair_methods\":{\"pairing_psk\":{\"locations\":[\"device\"]},"
         "\"dynamic_pairing_code\":{\"out_channels\":[\"display\"],\"formats\":[\"digits\",\"qr_code\"]}},"
         "\"unpaired_access\":{\"enabled\":%s}}}",
-        name, macj, FIFO_FRAMES * 4 / 2, c->unpaired_ok ? "true" : "false");
+        name, macj, roles, c->unpaired_ok ? "true" : "false");
     send_json(c, m);
 }
 
@@ -1358,6 +1385,7 @@ static int on_pairing(cl_t *c, const char *type, const char *pl) {
 }
 /* roles going away: their output stops and their state is dropped (messaging.md "server/activate") */
 static void stream_stop(cl_t *c, int teardown) {
+    if (src_on()) return;                                  /* nothing is played, and the link to the player stays */
     fifo_reset();
     if (teardown) {
         ap_close(&c->ap);
@@ -1373,19 +1401,21 @@ static int on_activate(cl_t *c, const char *pl) {
     const char *acts = js_get(pl, "activities"), *roles = js_get(pl, "active_roles"), *pair = js_get(pl, "pairing");
     if (!acts || *acts != '[') return -1;
     int pb = js_arr_has(acts, "playback"), pa = js_arr_has(acts, "pairing");
-    int np = c->r_player, nm = c->r_meta, na = c->r_art, nc = c->r_ctl;
+    int np = c->r_player, nm = c->r_meta, na = c->r_art, nc = c->r_ctl, ns = c->r_src;
     if (roles) {
         if (*roles != '[') return -1;
         np = js_arr_has(roles, "player@v1");
         nm = js_arr_has(roles, "metadata@v1");
         na = js_arr_has(roles, "artwork@v1");
         nc = js_arr_has(roles, "controller@v1");
+        ns = src_on() && js_arr_has(roles, "source@v1");
+        if (src_on()) np = na = 0;                             /* not offered */
     }
-    else if (!c->activated) np = nm = na = nc = 0;
+    else if (!c->activated) np = nm = na = nc = ns = 0;
     int lt = c->psk_kind == PSK_LT, unpaired = !lt;
     int capable = lt || c->unpaired_ok;                       /* the connection may carry 'playback' / roles */
-    if (!capable && !roles && c->activated) np = nm = na = nc = 0;   /* persisted roles count as empty */
-    int any_role = np || nm || na || nc;
+    if (!capable && !roles && c->activated) np = nm = na = nc = ns = 0;   /* persisted roles count as empty */
+    int any_role = np || nm || na || nc || ns;
     if (pa) c->pairing_index++;                                 /* counts every pairing activation since the handshake */
     if (unpaired && !c->unpaired_ok && (pb || any_role)) {
         send_goodbye(c, "pairing_required");
@@ -1434,17 +1464,19 @@ static int on_activate(cl_t *c, const char *pl) {
     if (c->r_ctl && !nc) {
         c->ctl_cmds[0] = 0;
     }
-    int added = (np && !c->r_player) || (na && !c->r_art) || (!c->activated && any_role);
+    if ((c->r_src && !ns) || (c->act_playback && !pb)) src_end(c, "stopped by the server");
+    int added = (np && !c->r_player) || (na && !c->r_art) || (ns && !c->r_src) || (!c->activated && any_role);
     c->r_player = np;
     c->r_meta = nm;
     c->r_art = na;
     c->r_ctl = nc;
+    c->r_src = ns;
     c->act_playback = pb;
     c->act_pairing = pa;
     int first = !c->activated;
     c->activated = 1;
     c->rehs = 0;
-    logf_("activate: activities%s%s, roles%s%s%s%s", pb ? " playback" : "", pa ? " pairing" : "", np ? " player" : "", nm ? " metadata" : "", na ? " artwork" : "", nc ? " controller" : "");
+    logf_("activate: activities%s%s, roles%s%s%s%s%s", pb ? " playback" : "", pa ? " pairing" : "", np ? " player" : "", nm ? " metadata" : "", na ? " artwork" : "", nc ? " controller" : "", ns ? " source" : "");
     if (first) {
         c->burst_left = 0;
         c->next_burst = 0;
@@ -1721,7 +1753,8 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
         return 0;
     }
     if (!strcmp(type, "server/command")) {
-        const char *pp = js_get(pl, "player");
+        const char *pp = js_get(pl, "player"), *sr = js_get(pl, "source");
+        if (js_isobj(sr) && c->r_src) src_command(c, sr);
         char cmd[24] = "";
         long long v;
         int b;
@@ -1752,6 +1785,8 @@ static int on_json(cl_t *c, const char *s, long long rx_at) {      /* -1 to clos
                 memcpy(c->ctl_cmds, sc, e - sc);
                 c->ctl_cmds[e - sc] = 0;
             }
+            long long v;
+            c->ctl_volume = js_int(js_get(ct, "volume"), &v) && v >= 0 && v <= 100 ? (int)v : -1;
         }
         return 0;
     }
@@ -2008,7 +2043,8 @@ static void window_tick(cl_t *c, long long now) {
     }
 }
 static void session_reset(cl_t *c) {
-    stream_stop(c, 1);
+    src_lost(c);
+    if (!src_on()) stream_stop(c, 1);
     c->fmt_ok = 0;
     art_clear(c, 0);
     ssc_wipe(&c->rx, sizeof c->rx);
@@ -2023,7 +2059,7 @@ static void session_reset(cl_t *c) {
     c->psk_kind = PSK_NONE;
     c->rehs = 0;
     c->activated = c->act_playback = c->act_pairing = 0;
-    c->r_player = c->r_meta = c->r_art = c->r_ctl = 0;
+    c->r_player = c->r_meta = c->r_art = c->r_ctl = c->r_src = 0;
     c->state_sent = 0;
     c->pairing_index = 0;
     c->server_name[0] = 0;
@@ -2038,6 +2074,18 @@ static void session_reset(cl_t *c) {
     c->art_stream = 0;
     c->ctl_playing = 0;
 }
+#ifdef DISKOS_DISCFW
+#include "ss_source.h"
+static int src_on(void) {
+    return S.on;
+}
+static int src_open(void) {
+    return S.open;
+}
+static int src_present(void) {
+    return S.present;
+}
+#endif
 static int at_rest(const cl_t *c) {                        /* nothing to play and nothing due at a set moment */
     return c->phase == PH_LIVE && c->synced && !c->ap.open && !c->streaming && !g_fn && !c->md_next.valid && !c->art_pend && !c->status_dirty;
 }
@@ -2174,17 +2222,27 @@ static int run_once(cl_t *c, int incoming) {               /* one connection, ou
                 ws_accept(&none, c->adv.lfd, "/sendspin", 1);
             }
         }
-        output_retry(c, now);
-        pump_audio(c);
-        if (c->ap.open) ap_service(&c->ap);
+        if (src_on()) src_tick(c);
+        else {
+            output_retry(c, now);
+            pump_audio(c);
+            if (c->ap.open) ap_service(&c->ap);
+        }
+        if (c->ws.dead) {
+            logf_("the connection is stuck");
+            break;
+        }
         cmd_poll(c);
         if (c->status_dirty || now - c->status_at > 5000000) status_write(c);
         /* sleep until data arrives or the next batch is due (40 ms) - not a 5 ms spin: this runs on the Disc's battery.
          * Connected with nothing playing, only the clocks above are left, and they are coarse. (poll skips an fd of -1.) */
-        struct pollfd p[4] = { { c->ws.fd, POLLIN, 0 }, { c->cmdfd, POLLIN, 0 }, { c->adv.lfd, POLLIN, 0 }, { c->adv.fd, POLLIN, 0 } };
-        poll(p, 4, at_rest(c) ? 500 : 40);
+        struct pollfd p[5] = { { c->ws.fd, POLLIN, 0 }, { c->cmdfd, POLLIN, 0 }, { c->adv.lfd, POLLIN, 0 }, { c->adv.fd, POLLIN, 0 }, { src_on() ? c->ap.mpd : -1, POLLIN, 0 } };
+        poll(p, 5, src_wait(at_rest(c) ? 500 : 40));
     }
-    if (g_stop && c->phase >= PH_HELLO) send_goodbye(c, "shutdown");
+    if (g_stop && c->phase >= PH_HELLO) {
+        src_lost(c);
+        send_goodbye(c, "shutdown");
+    }
     out:
     free(sinit);
     session_reset(c);
@@ -2199,6 +2257,7 @@ static void idle(cl_t *c, int ms) {                          /* wait, but keep l
         struct pollfd p = { c->cmdfd, POLLIN, 0 };
         if (poll(&p, 1, 100) == 1) cmd_poll(c);
         window_tick(c, now_us());
+        src_tick(c);
         if (c->status_dirty) status_write(c);
     }
 }
@@ -2232,6 +2291,7 @@ static int let_connect(cl_t *c, uint32_t ip, int ms) {
         poll(p, 3, 200);
         if (p[2].revents) cmd_poll(c);
         window_tick(c, now_us());
+        src_tick(c);
         if (c->status_dirty) status_write(c);
         if (!(p[0].revents & POLLIN) || !ws_accept(&c->ws, c->adv.lfd, "/sendspin", 0)) continue;
         c->msg[0] = 0;
@@ -2357,6 +2417,8 @@ int sendspin_main(int argc, char **argv) {
     ap_init(&c.ap);
     dpath(c.ap.flag, sizeof c.ap.flag, "dac");
     unlink(c.ap.flag);
+    S.on = argc > 8 && !strcmp(argv[8], "send");
+    S.dirty = 1;
 #else
     c.ap.port = ap_port;
     c.ap.rtsp = c.ap.aud = c.ap.ctl = c.ap.tim = -1;
@@ -2365,8 +2427,8 @@ int sendspin_main(int argc, char **argv) {
     c.art_fly = -1;
     c.volume = 100;
     c.gain = vol_gain(c.volume, 0);
-    g_fifo = malloc(sizeof(int16_t) * 2 * FIFO_FRAMES);
-    if (!g_fifo) return 1;
+    g_fifo = src_on() ? NULL : malloc(sizeof(int16_t) * 2 * FIFO_FRAMES);
+    if (!g_fifo && !src_on()) return 1;
     mkdir(g_dir, 0755);
     char cmdp[128];
     dpath(cmdp, sizeof cmdp, "cmd");

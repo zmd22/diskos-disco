@@ -9,7 +9,7 @@ Themes differ on purpose: there's no universal ring angle, font, accent, card ra
 - Target ≥44×44 px effective touch areas; measure hit areas, not visuals. (Not all existing controls meet this.)
 - Labels never scroll vertically: fit, wrap, truncate or scroll horizontally when selected. Lists and lyrics scroll by design.
 - Preserve theme identity: artwork and translucency (Disco), pixel type and palettes (Null), bold rounded forms
-  (Squash), typography and accent (Zune), and the existing Ring, Braun and Stone designs.
+  (Squash), typography and accent (Zune), sun and moon phases (Ring), and the existing Braun and Stone designs.
 - Keep saved IDs, option indices and per-theme prefs stable. The "Ring" layout option is not the Ring theme.
 - Keep animations and responsiveness. Optimise by reusing geometry and artwork, not by cutting animations.
 - Loading, empty, disabled and error states need readable, actionable text; never rely on colour alone.

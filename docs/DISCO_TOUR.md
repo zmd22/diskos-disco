@@ -32,7 +32,8 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | **Braun** | Inspired by Dieter Rams: a wall-clock Home, a radio dial for the song, round keys with lamps and one orange accent. [More](themes/braun.md) |
 | **Null** | Pixel type and electric palettes, always dark. [More](themes/null.md) |
 | **Squash** | Big type and easy touches. [More](themes/squash.md) |
-| **Ring, Stone** | The original themes, still available. |
+| **[Ring](themes/ring.md)** | The cover is a planet, and a sun on its orbit shows how far the song is. Its light changes the cover, and levels are phases of the moon. |
+| **Stone** | The original theme, still available. |
 
 ## Now playing
 
@@ -67,10 +68,10 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 - **Bluetooth:** each pair of headphones gets its best codec, including aptX and aptX HD
   ([more](BLUETOOTH.md)). Song Info shows the codec in use.
 - **USB DAC:** connect one and the sound moves to it.
-- **Working mode** turns the Disc into a USB DAC, a Bluetooth receiver, a card reader or a Music Assistant player.
+- **Working mode** turns the Disc into a USB DAC, a Bluetooth receiver, a card reader, a Music Assistant player (Sendspin In), or a source for Music Assistant's speakers (Sendspin Out).
 - **Wi-Fi** is used for weather, online covers and lyrics, Disc Shelf and Last.fm scrobbling (beta). See
   [Privacy](PRIVACY.md) for exactly what goes where.
-- **Music Assistant:** Sendspin (experimental) makes the Disc a player in Music Assistant.
+- **Music Assistant:** Sendspin (experimental) makes the Disc a player in Music Assistant, or plays the Disc's own music on Music Assistant's speakers.
 
 ## Screen and power
 
@@ -80,6 +81,8 @@ music is playing or the Disc is charging. **Charging**, on the same page, has a 
 heat limit ([more](DISPLAY_SETTINGS.md#charging)). The **Sleep timer** in **Settings › Playback** pauses or switches off after a set time.
 
 In USB DAC, Bluetooth DAC or USB storage mode, the screensaver shows the mode instead of the last song.
+
+**Screensaver style** on the same page offers Cover, Analog, Minimal, Digital, Vinyl and Ring next to the theme's own, in every theme.
 
 Want something livelier? **Settings › Display › Screensaver & lock › Screensaver GIF** plays a mirror ball or your own GIFs
 ([more](DISPLAY_SETTINGS.md#display)).

@@ -26,10 +26,14 @@ find fast.
 - **Screensaver & lock:** the screensaver and screen-off delays; the screen-off delay starts after the screensaver delay.
   **Lock on timeout** (off by default): when the screen turns off by itself, it locks as if you'd pressed power. Touches won't wake it; one
   press will. When it's off, a tap wakes the screen.
-- **Screensaver GIF** (also there, off by default): plays a GIF instead of the theme's screensaver. **Disco ball** is built in. Your own go in a folder
+- **Screensaver style** (also there, in every theme): **Theme** (the default) is the theme's own screensaver. **Cover** is the sharp cover with the time
+  and the song, **Analog** a watch face, **Minimal** the time alone, **Digital** time, date, weather and battery, **Vinyl** a record with the cover as
+  its turning label, **Ring** the song's progress round the clock. They use the theme's type and accent. Cover and Vinyl show the time while nothing
+  plays. Vinyl keeps your brightness; the others are dimmed. A screensaver GIF comes before the style: turn it off to use one.
+- **Screensaver GIF** (also there, off by default): plays a GIF instead of the screensaver. **Disco ball** is built in. Your own go in a folder
   called `Screensavers` on the SD card: up to 360 x 360 and 4 MB, and the first 30 are listed. Calm GIFs with few colours run smoothest; full-screen
   motion keeps the Disc busy. The screen keeps your brightness while a GIF plays, and Screen-off delay still turns it off. If a file can't be read,
-  the theme's own screensaver shows. **Clock on GIF** (on by default) shows the time over it; the row is there once a GIF is chosen.
+  the chosen style shows. **Clock on GIF** (on by default) shows the time over it; the row is there once a GIF is chosen.
 - **Menus & gestures:** what the main menu, Quick Settings and Shortcuts show, and what taps and holds do. **Quick Settings style** is Classic or
   Shade. With Shade, the first pull from the top shows what's playing (except on Now Playing itself) on three quarters of the screen; tap the cover or title
   to open the album. A second pull or the tab at its edge opens Quick Settings.
@@ -85,7 +89,8 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
 | **Braun** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Record or Radio); its own eight Quick Settings keys. The orange accent is fixed. |
 | **Null** | Three palettes (Cyan/Yellow, Red/Lime, Matrix); its own Now Playing background, font and alignment; menu options; Text or Icons Quick Settings. Always dark, no custom accent. |
 | **Squash** | Plain, Blur or Cover background; its own Now Playing font; playback state and mode indicators. No custom accent. |
-| **Ring, Stone** | Their own appearance, Now Playing and screensaver options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
+| **Ring** | Controls, Daylight, clock and times. See [Ring](themes/ring.md). (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
+| **Stone** | Its own appearance and Now Playing options. |
 
 ## Elsewhere
 
@@ -97,7 +102,7 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
   time, or never use it. [More](SMART_PLAYLISTS.md)
 - **Library › Album View:** albums as List, Wall or Coverflow.
 - **Playback › Sleep timer:** how long, and whether to pause or switch off. This is separate from idle power-off.
-- **Audio › Working Mode:** Playback, Sendspin, USB storage, Bluetooth DAC and USB DAC.
+- **Audio › Working Mode:** Playback, Sendspin In, Sendspin Out, USB storage, Bluetooth DAC and USB DAC.
 - **Connectivity › Online services:** online covers, online lyrics, Auto-tag and weather.
 - **Connectivity › MPD Remote Control** (off by default): lets MPD apps on your network control the player, without a password.
 - **System › Update Disco:** see [Update](INSTALL.md#update).

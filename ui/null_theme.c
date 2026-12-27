@@ -1,3 +1,4 @@
+#include "sendsign.h"
 #include "menu_apps.h"
 #include "simple_theme.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later
@@ -620,6 +621,7 @@ void null_home_create(lv_obj_t *r)
     artist = text(r, "", 36, 157, 288, &pixel14, TC(TEXT_SECONDARY));
     album = text(r, "", 36, 180, 288, TF(UI_16), TC(TEXT_SECONDARY));
     lv_label_set_long_mode(title, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    send_sign_title(title, NULL);
     lv_label_set_long_mode(artist, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_label_set_long_mode(album, LV_LABEL_LONG_SCROLL_CIRCULAR);
     track_hit = box(r, 36, 106, 288, 100);

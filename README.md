@@ -7,11 +7,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/tide.webp" width="800" alt="Tide, new in Disco 5: Now Playing in four colour pairs, the menu, albums, Quick Settings and volume">
+  <a href="https://zmd22.github.io/diskos-disco/"><img src="docs/img/disco.webp" width="440" alt="Ring, Peek and Tide on the Disc, moving: a sun travels around the cover, strips follow the music, water rises with the song, and the volume runs through all three"></a><br>
+  <sub>Ring, Peek and Tide. The whole film is on the <a href="https://zmd22.github.io/diskos-disco/">website</a>.</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.3.1"><img alt="Disco! 5.3.1" src="https://img.shields.io/badge/Disco!-5.3.1-B36BFF?style=flat-square"></a>
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.4.0"><img alt="Disco! 5.4.0" src="https://img.shields.io/badge/Disco!-5.4.0-B36BFF?style=flat-square"></a>
   <a href="https://github.com/olegantonyan/discfw"><img alt="Runs on discfw 1.0.2" src="https://img.shields.io/badge/runs_on-discfw_1.0.2-4AD8FF?style=flat-square"></a>
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
@@ -19,7 +20,7 @@
 
 <p align="center">
   <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.3.1"><b>Download</b></a> ·
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.4.0"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
   <a href="docs/INSTALL.md#update">Update</a> ·
   <a href="docs/DISCO_TOUR.md">Tour</a> ·
@@ -52,7 +53,14 @@ by Oleg Antonyan. FiiO's closed player is replaced by [MPD](https://www.musicpd.
 
 [Why, and everything that changes](docs/SWITCH_TO_DISCFW.md)
 
-**New in 5.3: [Peek](docs/themes/peek.md).** The cover shows through strips that move with the music, on three main screens.
+**New in 5.4: [Ring](docs/themes/ring.md).** The cover is a planet, and a sun travels around it from the start of the song to its end. The light on the cover
+follows it. Drag the sun to move in the song.
+
+<p align="center">
+  <img src="docs/img/ring.webp" width="800" alt="Ring: a song from sunrise to sunset, the menu, albums, Quick Settings, volume and standby">
+</p>
+
+**[Peek](docs/themes/peek.md)** shows the cover through strips that move with the music, on three main screens.
 
 <p align="center">
   <img src="docs/site/peek/peek.gif" width="800" alt="Peek's three main screens moving with the music: Middle, Spotlight and Curtain">
@@ -62,24 +70,29 @@ by Oleg Antonyan. FiiO's closed player is replaced by [MPD](https://www.musicpd.
 Disc is a face with the cover in its eyes.
 
 <p align="center">
+  <img src="docs/img/tide.webp" width="800" alt="Tide: Now Playing in four colour pairs, the menu, albums, Quick Settings and volume">
+</p>
+
+<p align="center">
   <img src="docs/img/blink.webp" width="800" alt="Blink: Now Playing, menu, Quick Settings as teeth, volume and lists">
 </p>
 
 **And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
-Release notes: [5.3.1](docs/releases/v5.3.1.md) (Mix, playlists that vary, Peek's moving volume, many fixes) · [5.3.0](docs/releases/v5.3.0.md) (Peek, Japanese in every theme, new music found while charging, experimental Smart Playlists) · [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gestures in Tide, charging settings, tagging by mood with one push, tighter menus) · [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
+Release notes: [5.4.0](docs/releases/v5.4.0.md) (Ring, screensavers for every theme, new weather, easier to read Zune, Sendspin Out) · [5.3.1](docs/releases/v5.3.1.md) (Mix, playlists that vary, Peek's moving volume, many fixes) · [5.3.0](docs/releases/v5.3.0.md) (Peek, Japanese in every theme, new music found while charging, experimental Smart Playlists) · [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gestures in Tide, charging settings, tagging by mood with one push, tighter menus) · [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
 
 ## What you get
 
-- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, [Peek](docs/themes/peek.md), Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, Ring and Stone.
+- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, [Peek](docs/themes/peek.md), Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, [Ring](docs/themes/ring.md) and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
 - **Search** that doesn't mind missing accents or punctuation: "beyonce" finds Beyoncé.
 - **Smart Playlists** (highly experimental), offline: songs and albums that sound like the one you're hearing. Off by default; turn it off again at any time, or never use it. [More](docs/SMART_PLAYLISTS.md)
 - **An equalizer** with five simple faders or up to ten parametric bands (PEQ), and ten presets of your own.
 - **Immersive mode:** a spinning record, CD or cover, with lyrics that light up word by word.
-- **Gestures:** Dunkel and Tide can swap their buttons for text that you swipe and tap.
+- **Gestures:** Dunkel, Tide, Peek and Ring can swap their buttons for text that you swipe and tap.
 - **Built-in apps:** Listening Stats, SongSphere (push a cover towards a mood, then play that mood), Album Roulette (a wheel made of your own covers), Disc Shelf, Boomshine and Cat Dash. Weather is built in too.
+- **Screensavers:** your theme's own, six more styles in every theme, or your own GIFs.
 - **Charging your way:** a limit from 50 to 100%, gentler charging, and a pause when the battery gets warm.
-- **[Music Assistant](https://www.music-assistant.io/)** plays through the Disc over Wi-Fi (Sendspin, experimental).
+- **[Music Assistant](https://www.music-assistant.io/)** plays through the Disc over Wi-Fi, and the Disc can play on Music Assistant's speakers (Sendspin, experimental).
 - **Formats:** FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Ogg Vorbis, Opus and WMA.
 
 Take the [tour](docs/DISCO_TOUR.md) for more.
@@ -88,7 +101,7 @@ Take the [tour](docs/DISCO_TOUR.md) for more.
 
 You need a Disc with FiiO's V2.57 firmware (Disco 4 on top is fine), a USB-C data cable and a computer with Windows, macOS or Linux.
 
-1. Download the Disco image, **[discfw-disco-5.3.1.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.3.1/discfw-disco-5.3.1.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.3.1)).
+1. Download the Disco image, **[discfw-disco-5.4.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.4.0/discfw-disco-5.4.0.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.4.0)).
 2. Download [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest). Start it, choose **Install** and **Use an image file**, and pick the image.
 3. Turn the Disc off, hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
 4. When the flasher says it's done, unplug the cable and hold **Power** for about 6 seconds.

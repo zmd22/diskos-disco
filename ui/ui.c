@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "sendsign.h"
 #include "scrub_math.h"
 #include "simple_theme.h"
 #include "imm_record.h"
@@ -3809,7 +3810,7 @@ static int zune_fit_row(lv_obj_t *o, int width) {
     const char *txt = g_zidle != 1 ? (o == title ? g_ztitle_input : o == artist ? g_zartist_input : g_zalbum_input) : lv_label_get_text(o);
     const lv_font_t *f = lv_obj_get_style_text_font(o, 0);
     lv_point_t z;
-    lv_text_get_size(&z, txt, f, 0, 0, width, LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&z, txt, f, 0, 0, width - (o == title ? send_sign_room() : 0), LV_TEXT_FLAG_NONE);
     int lh = lv_font_get_line_height(f), h = !txt[0] ? 0 : z.y > lh ? 2*lh : lh;
     if (lv_label_get_long_mode(o) != LV_LABEL_LONG_DOT) lv_label_set_long_mode(o, LV_LABEL_LONG_DOT);
     if (lv_obj_get_style_width(o, 0) != width || lv_obj_get_style_height(o, 0) != h) {
@@ -5033,6 +5034,10 @@ static int poster_load_raw(const char *path) {
     return 0;
 }
 
+static int g_art_default;
+int ui_art_is_default(void) {
+    return g_art_default;
+}
 static void apply_art(const art_req_t *job)
 {
     unsigned applied_at = art_clock_ms();
@@ -5041,6 +5046,7 @@ static void apply_art(const art_req_t *job)
     snprintf(thumb_src,    sizeof thumb_src,    "A:/tmp/thumb%d.bmp",    job->idx);
     snprintf(backdrop_src, sizeof backdrop_src, "A:/tmp/backdrop%d.bmp", job->idx);
     g_art_revision++;
+    g_art_default = job->noart;
     if (job->pixels) {
         memcpy(g_coverbuf, job->pixels->cover, sizeof g_coverbuf);
         memset(&g_coverdsc, 0, sizeof g_coverdsc);
@@ -5977,12 +5983,6 @@ const char *ui_current_thumb_src(void)
     return thumb_valid ? thumb_src : NULL;
 }
 
-/* Full-screen blurred backdrop path (for the screensaver), or NULL. */
-const char *ui_current_backdrop_src(void)
-{
-    return backdrop_valid ? backdrop_src : NULL;
-}
-
 /* Montserrat covers Latin + Latin-Extended only; it has no Cyrillic/Greek (issue #3:
  * "Ленинград" rendered as boxes) and no CJK ("北京"). Build a per-size fallback chain:
  *   Montserrat(size) -> font_intl(size) [Cyrillic/Greek/Latin-ext, Noto, uncompressed]
@@ -6004,7 +6004,7 @@ static void ui_fonts_init(void)
     th20 = font_thai_20;
     th20.fallback = &font_ja_20;
     th18 = font_thai_18;
-    th18.fallback = th_tide() || th_blink() || th_peek() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
+    th18.fallback = th_tide() || th_blink() || th_peek() || th_ring() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
     th16 = font_thai_16;
     th16.fallback = &font_ja_16;
     th14 = font_thai_14;
@@ -6065,7 +6065,7 @@ static void ui_fonts_init(void)
             disco_font(head[i], px[i], &chain[i]);
         }
     }
-    if (th_tide() || th_blink() || th_peek()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
+    if (th_tide() || th_blink() || th_peek() || th_ring()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         LV_FONT_DECLARE(font_tide_27)
         LV_FONT_DECLARE(font_tide_22)
         LV_FONT_DECLARE(font_tide_20)
@@ -6084,12 +6084,19 @@ static void ui_fonts_init(void)
         LV_FONT_DECLARE(font_peek_18)
         LV_FONT_DECLARE(font_peek_16)
         LV_FONT_DECLARE(font_peek_14)
+        LV_FONT_DECLARE(font_ring_27)
+        LV_FONT_DECLARE(font_ring_23)
+        LV_FONT_DECLARE(font_ring_21)
+        LV_FONT_DECLARE(font_ring_19)
+        LV_FONT_DECLARE(font_ring_17)
+        LV_FONT_DECLARE(font_ring_15)
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
         const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
         const lv_font_t *const blink[7] = {&font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16};
         const lv_font_t *const peek[7] = {&font_peek_25, &font_peek_25, &font_peek_22, &font_peek_20, &font_peek_18, &font_peek_16, &font_peek_14};
-        const lv_font_t *const *face = th_blink() ? blink : th_peek() ? peek : tide;
+        const lv_font_t *const ring[7] = {&font_ring_27, &font_ring_27, &font_ring_23, &font_ring_21, &font_ring_19, &font_ring_17, &font_ring_15};
+        const lv_font_t *const *face = th_blink() ? blink : th_peek() ? peek : th_ring() ? ring : tide;
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
             *head[i] = *face[i];
@@ -6517,6 +6524,8 @@ void ui_create(lv_obj_t *root)
     style_text(title, &s_font20, TC(TEXT_PRIMARY));
     lv_label_set_long_mode(title, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_label_set_text(title, "No Track");
+    send_sign_title(title, zune_col_chain);
+    send_sign_title(title_sh, NULL);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 198);
 
     artist = lv_label_create(scr);

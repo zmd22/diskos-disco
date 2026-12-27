@@ -323,11 +323,11 @@ int sys_parse_tag(const char *json, char *out, size_t n) {
  * config without changing the player, or drop an account. Wi-Fi/Bluetooth pairings and the SD card are outside
  * diskos.conf entirely. */
 static const char *const RESET_KEYS[] = {
-    "brightness", "swipe_thresh", "saver_idx", "saver_style", "saver_gif", "saver_gif_clock", "screenoff_idx", "lock_on_timeout",
+    "brightness", "swipe_thresh", "saver_idx", "saver_look", "saver_style", "saver_gif", "saver_gif_clock", "screenoff_idx", "lock_on_timeout",
     "anim", "time_24h", "disc_colour", "accent_mode", "accent_color", "squash_accent", "np_style", "np_font", "font_size", "qs_style",
     "theme_preset", "theme_variant", "outdoor", "boot_default", "weather_on", "weather_loc", "artcache", "sleep_idx", "sleep_action",
     "idle_off_idx", "qs_transport", "track_numbers", "hide_dups", "library_seeking", "rescan_charging", "album_view", "songsphere", "ss_hint",
-    "smart_on", "smart_charging", "smart_speed", "smart_len", "smart_count", "smart_pause", "online_art", "online_lyrics", "autotag",
+    "smart_on", "smart_charging", "smart_speed", "smart_len", "smart_count", "smart_follow", "smart_pause", "online_art", "online_lyrics", "autotag",
     "lyrics_progressive", "lyrics_estimate_words", "up_next", "ui_theme", "theme_auto", "key_single", "key_double", "key_long",
     "np_poster_v1", "saver_ring_v1", "accent_red_v1", "fork_theme_migrated", NULL
 };
