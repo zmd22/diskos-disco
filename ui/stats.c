@@ -43,7 +43,7 @@
 #define COUNT_MS 30000                     /* a play counts after 30 s ... */
 
 /* ================================ recording ================================ */
-static char r_path[256], r_title[160], r_artist[160], r_album[160];
+static char r_path[TRACK_PATH], r_title[160], r_artist[160], r_album[160];
 static long r_dur, r_last_pos;
 static uint32_t r_ms;
 static long long r_last_ms;                          /* monotonic ms at the last position seen (0: none yet) */

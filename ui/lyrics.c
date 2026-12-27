@@ -45,7 +45,7 @@ static int g_reading_touch;
 static int g_pressed_line = -1;
 static unsigned g_pressed_request;
 static unsigned g_pressed_path_seq;
-static char g_pressed_path[256], g_pressed_title[200];
+static char g_pressed_path[TRACK_PATH], g_pressed_title[200];
 static lv_point_t g_pressed_point;
 static int g_press_moved;
 static uint32_t g_seek_until;
@@ -86,7 +86,7 @@ static unsigned g_identity_path_seq;
 static unsigned g_irev, g_cached_req;
 static int g_cached_n;
 static lyr_line_t g_cached_lines[240];
-static char g_path[256];                       /* current track path (main thread only) */
+static char g_path[TRACK_PATH];                       /* current track path (main thread only) */
 
 /* Per-fetch inputs snapshotted on the MAIN thread before pthread_create and handed to
  * the worker as its arg, so the worker never reads the g_req / g_q_title / g_q_artist /
@@ -95,7 +95,7 @@ static char g_path[256];                       /* current track path (main threa
 typedef struct {
     unsigned req;
     int online;
-    char title[512], artist[512], path[256];
+    char title[512], artist[512], path[TRACK_PATH];
 } ly_job_t;  /* enc query, see g_q_* */
 
 
@@ -814,7 +814,7 @@ static void request_current(int force)
     track_state_t st;
     ipc_get_state(&st);
     char title[200] = "", artist[200] = "";
-    char path[256] = "";
+    char path[TRACK_PATH] = "";
     if (st.path[0]) snprintf(path, sizeof path, "%s", st.path);
     if (st.title[0])  snprintf(title,  sizeof title,  "%s", st.title);
     if (st.artist[0]) snprintf(artist, sizeof artist, "%s", st.artist);

@@ -27,6 +27,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "scanner.h"
+#include "controls.h"
 #include "ota.h"
 #include "sdio.h"
 #include "fork_build.h"
@@ -317,21 +318,29 @@ int sys_parse_tag(const char *json, char *out, size_t n) {
 /* ---------------------------------------------------------------- reset diskOS settings */
 /* Only the diskOS UI's own look-and-behaviour keys. Deliberately not here: keys that mirror the stock player's state
  * (audio_*, eq_*, eqN_*, work_mode, volume, max_vol, balance, replay_gain, gapless, folder_jump, artist_class,
- * charge_protect, auto_time, tz_idx, memory_play, language), radio intents (wifi_on, bt_on), Last.fm accounts
- * (lastfm_*) and stock_power_save (the user's stock idle value that diskOS parked). Resetting those would change the
+ * charge_*, auto_time, tz_idx, memory_play, language, screen_rot), radio intents (wifi_on, bt_on), Last.fm accounts
+ * (lastfm_*), Sendspin's (ma_*) and stock_power_save (the user's stock idle value that diskOS parked). Resetting those would change the
  * config without changing the player, or drop an account. Wi-Fi/Bluetooth pairings and the SD card are outside
  * diskos.conf entirely. */
 static const char *const RESET_KEYS[] = {
     "brightness", "swipe_thresh", "saver_idx", "saver_style", "saver_gif", "saver_gif_clock", "screenoff_idx", "lock_on_timeout",
-    "anim", "time_24h", "disc_colour", "accent_mode", "accent_color", "np_style", "theme_preset", "theme_variant",
-    "outdoor", "boot_default", "weather_on", "weather_loc", "artcache", "sleep_idx", "sleep_action", "idle_off_idx",
-    "qs_transport", "track_numbers", "hide_dups", "album_view", "smart_on", "smart_charging", "smart_speed", "smart_len", "smart_count", "smart_pause", "online_art", "online_lyrics", "lyrics_progressive", "lyrics_estimate_words",
-    "up_next", "ui_theme", "theme_auto", "np_poster_v1", "saver_ring_v1", "accent_red_v1", NULL
+    "anim", "time_24h", "disc_colour", "accent_mode", "accent_color", "squash_accent", "np_style", "np_font", "font_size", "qs_style",
+    "theme_preset", "theme_variant", "outdoor", "boot_default", "weather_on", "weather_loc", "artcache", "sleep_idx", "sleep_action",
+    "idle_off_idx", "qs_transport", "track_numbers", "hide_dups", "library_seeking", "rescan_charging", "album_view", "songsphere", "ss_hint",
+    "smart_on", "smart_charging", "smart_speed", "smart_len", "smart_count", "smart_pause", "online_art", "online_lyrics", "autotag",
+    "lyrics_progressive", "lyrics_estimate_words", "up_next", "ui_theme", "theme_auto", "key_single", "key_double", "key_long",
+    "np_poster_v1", "saver_ring_v1", "accent_red_v1", "fork_theme_migrated", NULL
+};
+/* Whole families: each theme's own settings, first-use hints and menu order, the apps those menus name, the shortcuts */
+static const char *const RESET_FAMILIES[] = {
+    "blink_", "braun_", "braun2_", "classic_", "disco_", "dunkel_", "null_", "peek_", "simple_", "tide_", "zune_",
+    "clock_", "imm_", "zlock_", "hint_", "apps_p", "bk_app", "dk_app", "dm_app", "nm_app", "pk_app", "sm_app", "td_app", NULL
 };
 int sys_reset_match(const char *key) {
     if (!key) return 0;
     for (int i = 0; RESET_KEYS[i]; i++) if (!strcmp(key, RESET_KEYS[i])) return 1;
-    return 0;
+    for (int i = 0; RESET_FAMILIES[i]; i++) if (!strncmp(key, RESET_FAMILIES[i], strlen(RESET_FAMILIES[i]))) return 1;
+    return !strncmp(key, "sc", 2) && key[2] >= '1' && key[2] <= '9';                     /* sc1.. = the Shortcuts slots */
 }
 int sys_reset_settings(void) {
     return cfg_remove_if(sys_reset_match);
@@ -1018,6 +1027,7 @@ static void reset_go(void) {
         ui_toast("Couldn't reset - nothing changed");
         return;
     }
+    for (int k = 0; k < CTL_KEY_N; k++) ui_set_volume_key(k, CTL_ACT_VOLUME);     /* kept by the player, not only here */
     settings_restart_prompt(rc == -2 ? "Settings reset, but may not be saved. Restart to check." : NULL);
 }
 void system_reset_open(int v) {

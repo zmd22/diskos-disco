@@ -2,7 +2,7 @@
 /* App icons: every app has one, drawn in the colour its label already has, so it follows any theme. docs/APPS.md says
  * how to add one. disco_vec_icon(label, icon, size) turns a label into the icon:
  *   "@boom" "@sphere" "@vinyl" "@stats" "@cat" "@shelf"   the built-in apps
- *   "@apps" "@mic"                                       the Apps section, artists
+ *   "@apps" "@mic" "@mix"                                the Apps section, artists, Mix
  *   "@file:<path>"                                       an installed app's own picture (BMP)
  *   "@letter:M"                                          an installed app without one
  * Any other text is left alone (a font glyph). */
@@ -228,6 +228,23 @@ static void cat_icon(lv_obj_t *label, int size) {
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     }
 }
+/* Mix: a sound wave, five round-ended bars */
+static void mix_icon(lv_obj_t *label, int size) {
+    static const unsigned char H[5] = { 10, 22, 30, 16, 8 };    /* heights in 36ths of the icon */
+    icon_box(label, 11, size);
+    lv_color_t color = lv_obj_get_style_text_color(label, 0);
+    int w = size >= 24 ? size / 8 : 2, step = (size - w) / 4;
+    for (int i = 0; i < 5; i++) {
+        lv_obj_t *o = lv_obj_create(label);
+        lv_obj_remove_style_all(o);
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(o, w, H[i] * size / 36);
+        lv_obj_align(o, LV_ALIGN_CENTER, (i - 2) * step, 0);
+        lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(o, color, 0);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    }
+}
 /* an installed app without a picture: its first letter in a rounded frame */
 static void letter_icon(lv_obj_t *label, const char *letter, int size) {
     icon_box(label, 9, size);
@@ -369,6 +386,10 @@ void disco_vec_icon(lv_obj_t *label, const char *icon, int size) {
     }
     if (!strcmp(icon, "@shelf")) {
         shelf_icon(label, size);
+        return;
+    }
+    if (!strcmp(icon, "@mix")) {
+        mix_icon(label, size);
         return;
     }
     if (!strcmp(icon, "@mic")) {

@@ -5,11 +5,8 @@
 
 # Compiled binaries (main UI + on-device tools)
 ipodos-ui
-fbshot
-mqfeed
-mqsend
-touchcap
-touchdisc
+rb_test
+tests/fileops_test
 
 # Backups / scratch
 *.bak

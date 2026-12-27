@@ -76,11 +76,11 @@ static void *weather_thread(void *arg)
     int fail = 1;    /* result of this fetch, published under the lock at the end */
     char result[160] = {0};   /* built here; copied into g_wbuf UNDER the lock at publish (no torn reads) */
     char line[256] = {0};
-    char cmd[320];   /* fits "wget ... 'http://wttr.in/<g_loc≤141>?format=...' ..." */
+    char cmd[320];   /* fits "wget ... 'https://wttr.in/<g_loc≤141>?format=...' ..." */
     if (g_loc[0])
-        snprintf(cmd, sizeof cmd, "wget -qO- -T 8 'http://wttr.in/%s?format=%%t~%%C~%%l' 2>/dev/null", g_loc);
+        snprintf(cmd, sizeof cmd, "wget -qO- -T 8 'https://wttr.in/%s?format=%%t~%%C~%%l' 2>/dev/null", g_loc);
     else
-        snprintf(cmd, sizeof cmd, "wget -qO- -T 8 'http://wttr.in/?format=%%t~%%C~%%l' 2>/dev/null");
+        snprintf(cmd, sizeof cmd, "wget -qO- -T 8 'https://wttr.in/?format=%%t~%%C~%%l' 2>/dev/null");
     FILE *f = popen(cmd, "r");
     if (f) {
         if (!fgets(line, sizeof line, f)) line[0] = 0;
@@ -275,7 +275,7 @@ int wx_parse_j1(const char *js, fc_t *o, int use_f) {
 static void *forecast_thread(void *arg) {
     int use_f = (int)(intptr_t)arg;
     char cmd[320];
-    snprintf(cmd, sizeof cmd, "wget -qO- -T 10 'http://wttr.in/%s?format=j1' 2>/dev/null", g_floc);
+    snprintf(cmd, sizeof cmd, "wget -qO- -T 10 'https://wttr.in/%s?format=j1' 2>/dev/null", g_floc);
     static char buf[48 * 1024];
     size_t n = 0;                   /* one fetch at a time: g_fc_inflight */
     FILE *f = popen(cmd, "r");

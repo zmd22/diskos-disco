@@ -75,8 +75,8 @@ static void fsync_parent_dir(const char *path) {
 #define CV_OK(p) art_bmp_valid(p, 148)
 #define TH_OK(p) art_bmp_valid(p, 42)
 #define BG_OK(p) art_bmp_valid(p, 360)
-/* One folder per song, <root>/<first two digits>/<fingerprint>. Up to 774c3c2 they all lay side by side in the root:
- * exFAT and FAT look a name up by reading the folder from the start, so with thousands of songs every lookup read
+/* One folder per picture (up to 5.3.0: per song), <root>/<first two digits>/<fingerprint>. Up to 774c3c2 they all lay side
+ * by side in the root: exFAT and FAT look a name up by reading the folder from the start, so with thousands of songs every lookup read
  * megabytes from the card. A folder still there is moved to its new place the first time its song is asked for. Which
  * ones are there is read once: asking the card for each song would cost that same search again. */
 static uint64_t *g_flat;                                    /* sorted fingerprints of the old folders */
@@ -122,8 +122,69 @@ static void shard_make(const char *fp) {
     snprintf(d, sizeof d, "%s/%.2s", CACHE_ROOT, fp);
     mkdir(d, 0755);
 }
+/* The songs of an album mostly carry the same picture, and each used to keep its own copies: on a big card that is up to
+ * 1 MB a song. Now a picture lies in the cache once, in <root>/<first two digits>/<its own fingerprint>, and a song only has
+ * a line in <root>/<first two digits>/songs that names its picture. A folder in the song's own name is from before. */
+typedef struct {
+    uint64_t song, pic, check;                              /* check: a line torn by a power cut counts for nothing */
+} song_line_t;
+static pthread_mutex_t g_pic_mu = PTHREAD_MUTEX_INITIALIZER;   /* one thread at a time adds pictures and lines */
+static uint64_t line_check(uint64_t song, uint64_t pic) {
+    return (song ^ 0x6469736f61727431ULL) * 1099511628211ULL ^ pic;
+}
+static uint64_t pic_of(const char *fp) {                    /* the song's picture, 0 = no line */
+    char f[600];
+    song_line_t b[64];
+    uint64_t song = strtoull(fp, NULL, 16), pic = 0;
+    size_t n;
+    snprintf(f, sizeof f, "%s/%.2s/songs", CACHE_ROOT, fp);
+    int fd = open(f, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    for (ssize_t got; (got = read(fd, b, sizeof b)) >= (ssize_t)sizeof *b; ) {
+        n = (size_t)got / sizeof *b;
+        for (size_t i = 0; i < n; i++) if (b[i].song == song && b[i].check == line_check(song, b[i].pic)) pic = b[i].pic;   /* the last one counts */
+        if ((size_t)got % sizeof *b) break;
+    }
+    close(fd);
+    return pic;
+}
+static void pic_dir(uint64_t pic, char *out, int cap) {
+    snprintf(out, cap, "%s/%02x/%016llx", CACHE_ROOT, (unsigned)(pic >> 56), (unsigned long long)pic);
+}
+static void line_add(const char *fp, uint64_t pic) {        /* g_pic_mu and the right to write the card are held */
+    if (pic_of(fp) == pic) return;
+    char f[600];
+    struct stat st;
+    song_line_t l = { strtoull(fp, NULL, 16), pic, 0 };
+    l.check = line_check(l.song, l.pic);
+    shard_make(fp);
+    snprintf(f, sizeof f, "%s/%.2s/songs", CACHE_ROOT, fp);
+    int fd = open(f, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+    if (fd < 0) return;
+    if (fstat(fd, &st) == 0) {
+        off_t at = st.st_size - st.st_size % (off_t)sizeof l;            /* over a torn end */
+        if (pwrite(fd, &l, sizeof l, at) == (ssize_t)sizeof l) fsync(fd);
+    }
+    close(fd);
+}
+static uint64_t pic_read(const char *cover) {               /* the fingerprint of a cover file, 0 = unreadable */
+    FILE *f = fopen(cover, "rb");
+    if (!f) return 0;
+    unsigned char b[8192];
+    uint64_t h = 1469598103934665603ULL ^ ART_RECIPE_VER;     /* a new recipe is a new picture, even with the same small cover */
+    size_t n;
+    while ((n = fread(b, 1, sizeof b, f)) > 0) for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ULL;
+    int bad = ferror(f);
+    fclose(f);
+    return bad ? 0 : h ? h : 1;
+}
 static void cache_dir(const char *fp, char *out, int cap) {
     struct stat st;
+    uint64_t pic = pic_of(fp);
+    if (pic) {
+        pic_dir(pic, out, cap);
+        if (stat(out, &st) == 0) return;
+    }
     snprintf(out, cap, "%s/%.2s/%s", CACHE_ROOT, fp, fp);
     if (stat(out, &st) == 0) return;
     if (!flat_has(fp)) return;
@@ -210,6 +271,50 @@ static int copy_temporary(const char *src, const char *dst) {
     }
     return copy_file_ex(src, dst, !ram);
 }
+static int pic_whole(const char *dir) {
+    char cv[600], th[600], bg[600];
+    snprintf(cv, sizeof cv, "%s/c.bmp", dir);
+    snprintf(th, sizeof th, "%s/t.bmp", dir);
+    snprintf(bg, sizeof bg, "%s/b.bmp", dir);
+    return CV_OK(cv) && TH_OK(th) && BG_OK(bg);
+}
+static int sharp_valid(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 364 * 364 * 4;
+}
+/* A folder in the song's own name goes: its sharp picture moves to the shared one if that has none, the rest is there twice. */
+static void old_drop(const char *old, const char *dir) {
+    static const char *const NAME[] = { "c.bmp", "t.bmp", "b.bmp", "p7.bgra" };
+    char a[600], b[600];
+    snprintf(a, sizeof a, "%s/p7.bgra", old);
+    snprintf(b, sizeof b, "%s/p7.bgra", dir);
+    if (sharp_valid(a) && !sharp_valid(b)) rename(a, b);
+    for (int i = 0; i < 4; i++) {
+        snprintf(a, sizeof a, "%s/%s", old, NAME[i]);
+        unlink(a);
+    }
+    rmdir(old);
+}
+/* An entry from before, whole and in `dir`: it becomes the shared picture, or goes when that is there already. */
+static void share_old(const char *fp, const char *dir) {
+    char cv[600], pd[600], own[600];
+    snprintf(own, sizeof own, "%s/%.2s/%s", CACHE_ROOT, fp, fp);
+    if (strcmp(own, dir)) return;                           /* shared already */
+    snprintf(cv, sizeof cv, "%s/c.bmp", dir);
+    pthread_mutex_lock(&g_pic_mu);
+    uint64_t pic = pic_read(cv);
+    if (pic && sd_write_begin()) {
+        char id[24];
+        snprintf(id, sizeof id, "%016llx", (unsigned long long)pic);
+        pic_dir(pic, pd, sizeof pd);
+        shard_make(id);
+        if (pic_whole(pd)) old_drop(dir, pd);
+        else if (rename(dir, pd) != 0) old_drop(pd, dir);   /* a damaged one was in the way: next time then */
+        if (pic_whole(pd)) line_add(fp, pic);
+        sd_write_end();
+    }
+    pthread_mutex_unlock(&g_pic_mu);
+}
 static int enough_free(void) {
     struct statvfs v;
     if (statvfs(ART_SD_ROOT, &v) != 0) return 0;     /* unknown -> don't cache */
@@ -219,9 +324,11 @@ static int enough_free(void) {
 static int artcache_has_leased(const char *track) {
     char fp[24];
     if (fingerprint(track, fp, sizeof fp) != 0) return 0;
-    char cv[600], th[600], bg[600];
-    cache_paths(fp, cv, th, bg, 600);
-    return CV_OK(cv) && TH_OK(th) && BG_OK(bg);
+    char dir[600];
+    cache_dir(fp, dir, sizeof dir);
+    if (!pic_whole(dir)) return 0;
+    share_old(fp, dir);
+    return 1;
 }
 
 static int artcache_get_leased(const char *track, const char *cover_out, const char *thumb_out, const char *bg_out) {
@@ -230,6 +337,10 @@ static int artcache_get_leased(const char *track, const char *cover_out, const c
     char cv[600], th[600], bg[600];
     cache_paths(fp, cv, th, bg, 600);
     if (!(CV_OK(cv) && TH_OK(th) && BG_OK(bg))) return -1;
+    char dir[600];
+    snprintf(dir, sizeof dir, "%.*s", (int)(strrchr(cv, '/') - cv), cv);
+    share_old(fp, dir);
+    cache_paths(fp, cv, th, bg, 600);
     /* copy cache -> the worker's /tmp output paths (fast vs ffmpeg) */
     if (copy_temporary(cv, cover_out) != 0) return -1;
     if (copy_temporary(th, thumb_out) != 0) return -1;
@@ -285,17 +396,36 @@ static void artcache_put_leased(const char *track, const char *fp_before, const 
     if (fingerprint(track, fp, sizeof fp) != 0) return;
     if (fp_before && strcmp(fp, fp_before) != 0) return;
     if (!enough_free()) return;
-    if (!sd_write_begin()) return;   /* card is host-owned or an export is in progress -> skip the SD write */
-    char dir[600];
-    cache_dir(fp, dir, sizeof dir);
-    shard_make(fp);
-    mkdir(dir, 0755);
-    char cv[600], th[600], bg2[600];
-    cache_paths(fp, cv, th, bg2, 600);
-    int cover_ok = (copy_file(cover, cv) == 0);
-    copy_file(thumb, th);
-    copy_file(bg, bg2);
+    uint64_t pic = pic_read(cover);
+    if (!pic) return;
+    pthread_mutex_lock(&g_pic_mu);
+    if (!sd_write_begin()) {         /* card is host-owned or an export is in progress -> skip the SD write */
+        pthread_mutex_unlock(&g_pic_mu);
+        return;
+    }
+    char dir[600], own[600], id[24];
+    struct stat st;
+    int cover_ok = 1;
+    pic_dir(pic, dir, sizeof dir);
+    if (!pic_whole(dir)) {
+        char cv[600], th[600], bg2[600];
+        snprintf(id, sizeof id, "%016llx", (unsigned long long)pic);
+        shard_make(id);
+        mkdir(dir, 0755);
+        snprintf(cv, sizeof cv, "%s/c.bmp", dir);
+        snprintf(th, sizeof th, "%s/t.bmp", dir);
+        snprintf(bg2, sizeof bg2, "%s/b.bmp", dir);
+        cover_ok = copy_file(cover, cv) == 0;
+        copy_file(thumb, th);
+        copy_file(bg, bg2);
+    }
+    if (cover_ok) {
+        snprintf(own, sizeof own, "%s/%.2s/%s", CACHE_ROOT, fp, fp);
+        if (stat(own, &st) == 0 && strcmp(own, dir)) old_drop(own, dir);
+        line_add(fp, pic);
+    }
     sd_write_end();
+    pthread_mutex_unlock(&g_pic_mu);
     if (cover_ok) atomic_fetch_add(&g_ac_gen, 1);   /* signal the cover flow that a new cover is available */
 }
 
@@ -346,10 +476,6 @@ int artcache_key(const char *track, char *out, int cap) {
     return r;
 }
 
-static int sharp_valid(const char *path) {
-    struct stat st;
-    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 364 * 364 * 4;
-}
 int artcache_get_sharp(const char *track, const char *out) {
     if (!sd_io_begin()) return -1;
     char fp[24], path[600];
@@ -369,10 +495,12 @@ void artcache_put_sharp_if(const char *track, const char *before, const char *so
     if (fingerprint(track, fp, sizeof fp) == 0 && !strcmp(fp, before) &&
        sharp_valid(source) && enough_free() && sd_write_begin()) {
         cache_dir(fp, dir, sizeof dir);
-        shard_make(fp);
-        mkdir(dir, 0755);
         snprintf(path, sizeof path, "%s/p7.bgra", dir);
-        copy_file(source, path);
+        if (!sharp_valid(path)) {                           /* else another song of the album brought it */
+            shard_make(fp);
+            mkdir(dir, 0755);
+            copy_file(source, path);
+        }
         sd_write_end();
     }
     sd_io_end();

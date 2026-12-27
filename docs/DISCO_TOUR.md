@@ -59,7 +59,7 @@ play anyway after the current song, such as the rest of the album. Up Next shows
 first, marked *Queued*. When they have played, your album, playlist or shuffle goes on where it was. **Play next** puts a song at the front of the Queue.
 
 **Smart Playlists** are highly experimental and off by default: songs and albums that sound like the one you're hearing. Turn them on or off in
-**Settings › Library**, or never use them. [More](SMART_PLAYLISTS.md)
+**Settings › Library**, or never use them. The first scan of your songs is slow, but only happens once, and the playlists work long before it ends. [More](SMART_PLAYLISTS.md)
 
 ## Sound and connections
 

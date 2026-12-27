@@ -22,14 +22,27 @@ One switch, off by default: **Settings › Library › Smart Playlists**.
 
 **Library › Smart Playlists** starts from the song in the player, playing or paused:
 
-- **Like This Song:** the songs that sound closest to it, closest first.
-- **Song Journey:** each song is the closest to the one before it, so the music drifts slowly away from where it began.
-- **Albums Like This:** albums whose songs, taken together, sound like the album of this song.
+- **Mix:** Like This Song without leaving the music: tap the title of the playing song, it is the first item there. The song plays on
+  and the mix follows it, after anything waiting in your queue. Hold any other song in a list to start a mix from that one; Mix stands
+  there in place of Play next.
+- **Like This Song:** songs that sound close to it, the closest more often and earlier.
+- **Song Journey:** each song is one of the closest to the one before it, so the music drifts slowly away from where it began.
+- **Albums Like This:** albums whose songs, taken together, sound like the album of this song. Two albums with the same name, such as
+  "Greatest Hits", count as two.
 
+Every list and mix comes out a little different, and the last 200 songs you heard stay out while there are others to choose from.
 A song is never in a playlist twice, not even as a copy on another album, and an artist gets three places at most. Play, shuffle, or keep the
 list with **+ Playlist**. **Playlist Length** sets 20, 30, 50 or 100 songs.
 
 ## The sound scan
+
+**The first scan is slow, but it only happens once.** Disco has to listen to every song before it can compare them, and that is a lot of work for the
+Disc's processor. With 28,000 songs it takes about 9 hours at Full speed, and by calculation days at Background, the speed it starts with. After that,
+only new and changed songs are scanned.
+
+- **You don't have to wait for the end.** The playlists use the songs scanned so far. On our Disc with 28,000 songs, the picks already sounded great at 40 %.
+- **Leave the Disc plugged in overnight.** It scans while it charges and goes on where it stopped.
+- **In a hurry?** Set **Settings › Library › Smart Playlists › Scan Speed** to **Full speed**.
 
 Disco has to hear every song once. The last row of the page shows how far it is and how long the rest will take, and a tap pauses it or lets
 it go on. The playlists work from the start, with the songs scanned so far, and the scan jumps about in your library, so every part of it is there early on.
@@ -63,7 +76,7 @@ On one real Disc with 27,922 songs, at **Full speed** with **30 seconds** per so
 Plugging in and unplugging was tried once each: the scan went on after 4 to 8 seconds and stopped after 6 to 10, and kept its count.
 
 **Not known yet:** how long **Background** takes on a Disc (by calculation, days for a library this size), what a whole scan does to battery and
-temperature, and how good the picks are in a large library.
+temperature. How good the picks are is a matter of taste: on this Disc they sounded great with 40 % of the songs scanned.
 
 ## How it works
 
@@ -74,5 +87,6 @@ timbre, loudness and harmony. The distance between two songs is the distance bet
 - `ui/sonic.c` keeps the numbers in `/usr/data/diskos_sound.db` (108 bytes a song), runs the program and picks the songs.
 - `ui/tests/sonic_test.py` tests stopping, resuming, damaged files and the picks.
 
-Measured with 166 songs on a computer: of the ten songs closest to a song by its whole length, about 8 are found with 30 seconds and 9 with one
-minute.
+A small test of our own, with 166 lo-fi tracks on a computer: of the ten songs closest to a song by its whole length, about 4 are found with
+30 seconds and about 6 with one minute. Most of the other picks are close as well: with 30 seconds, 82 % are among the 40 closest. Your library
+will give other numbers.

@@ -52,7 +52,7 @@ static void text_for_theme(char *out, int cap, const char *s) {
     if (th_null()) theme_upper(out, cap, s);
     else snprintf(out, (size_t)cap, "%s", s);
 }
-static char g_cover_path[256];   /* the song the cover was set for: the cover buffer is reused, so a new song (or a
+static char g_cover_path[TRACK_PATH];   /* the song the cover was set for: the cover buffer is reused, so a new song (or a
                                   * decode that landed after a gap) sets it again */
 static char g_title_s[192];   /* as set: a label cut with "..." keeps the short text */
 static int set_text(lv_obj_t *l, const char *t) {   /* only a real change redraws */

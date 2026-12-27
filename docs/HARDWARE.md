@@ -152,7 +152,7 @@ scaled cover or a dim backdrop under the LVGL UI) with no CPU blend. BUT:
   does this fine, so the overlay is an optimization, not a requirement.
 - **Alpha/blend mode is NOT in sysfs** (no alpha/zorder/colorkey node) - likely an FBIO
   ioctl in the ingenicfb driver; blending behavior is **unverified**.
-- **Visual confirmation needs a camera:** `fbshot` reads fb0's memory, but overlays
+- **Visual confirmation needs a camera:** a copy of fb0's memory won't do: overlays
   composite at *scanout*, so an fb1 test pattern won't appear in an fb0 capture. Defer the
   live overlay test until we're ready to pursue HW-layer art and can eyeball the panel.
 

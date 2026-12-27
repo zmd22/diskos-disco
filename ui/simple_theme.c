@@ -1005,7 +1005,7 @@ static void sv_root_show(int show) {
     lv_display_enable_invalidation(d, false);
     if (show) {
         lv_obj_remove_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(sv_root);
+        if (!was) lv_obj_move_foreground(sv_root);     /* once open it stays below a hint that came later */
     } else lv_obj_add_flag(sv_root, LV_OBJ_FLAG_HIDDEN);
     lv_display_enable_invalidation(d, true);
     if (show && !was) lv_obj_invalidate(sv_sheet);

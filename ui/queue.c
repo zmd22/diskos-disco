@@ -44,7 +44,7 @@ LV_FONT_DECLARE(font_zune_regular_16)
 #define QUEUE_FILE "/usr/data/diskos_queue.tsv"
 #endif
 typedef struct {
-    char path[256];
+    char path[TRACK_PATH];
     char title[96];
     char artist[96];
     long dur;
@@ -55,7 +55,11 @@ static qitem_t g_q[QMAX];                         /* what's still to come, in pl
 static int g_qn, g_loaded, g_uid;
 static unsigned g_rev;                            /* bumps when the queue changes (Up Next follows it) */
 unsigned queue_rev(void) {
+#ifdef DISKOS_DISCFW
+    return g_rev + ipc_list_rev();
+#else
     return g_rev;
+#endif
 }
 
 #ifndef DISKOS_DISCFW
@@ -191,7 +195,7 @@ static void load(void) {
         if (errno == ENOENT) g_loaded = 1;
         return;
     }
-    char line[1200];
+    char line[2 * TRACK_PATH + 600];            /* hex: two characters a byte */
     int version = 1, first = 1, valid = 1;
     while (fgets(line, sizeof line, f)) {
         char *nl = strchr(line, '\n');
@@ -293,7 +297,7 @@ static int add_path_tracks(const char *path) {
     if (n < 0 || n > QMAX-g_qn) return -1;  /* never partially enqueue an image */
     for (int i = 0; i < n; i++) {
         mdb_song_t song;
-        char actual[256];
+        char actual[TRACK_PATH];
         if (!mdb_queue_song(ids[i], actual, sizeof actual, &song) || strcmp(path, actual)) return -1;
         const char *sl = strrchr(path, '/');
         if (add_one(ids[i], path, song.title[0] ? song.title : (sl ? sl+1 : path), song.artist, song.dur_ms)) {
@@ -328,7 +332,7 @@ static int add_ids(const int *ids, int n) {
     uint32_t t0 = lv_tick_get();
     for (int i = 0; i < n; i++) {
         mdb_song_t song;
-        char path[256];
+        char path[TRACK_PATH];
         uint32_t t = lv_tick_get();
         int ok = mdb_queue_song(ids[i], path, sizeof path, &song);
         /* A lookup that waited ~1 s or more met a locked database (the player writing), not a missing song. Each one
@@ -471,7 +475,7 @@ void queue_path_moved(const char *o, const char *n) {         /* file rename / m
     int hit = 0;
     for (int i = 0; i < g_qn; i++)
         if (!strncmp(g_q[i].path, o, ol) && (g_q[i].path[ol] == 0 || g_q[i].path[ol] == '/')) {
-            char np[256];
+            char np[TRACK_PATH];
             snprintf(np, sizeof np, "%s%s", n, g_q[i].path + ol);
             snprintf(g_q[i].path, sizeof g_q[i].path, "%s", np);
             g_q[i].uid = ++g_uid;                             /* the player must open the new name */
@@ -576,7 +580,7 @@ static int capture_context(int from, int inclusive) {
     g_ctx_label[0] = 0;
     if (g_nrest > 0) {
         mdb_song_t s;
-        char path[256];
+        char path[TRACK_PATH];
         if (mdb_queue_song(g_rest[0], path, sizeof path, &s)) snprintf(g_ctx_label, sizeof g_ctx_label, "%.110s", s.title);
     }
     return 1;
@@ -587,7 +591,7 @@ static int play_copy(int first) {
     int candidate[QMAX+RMAX], n = 0;
     for (int i = first; i < g_qn; i++) {
         mdb_song_t song;
-        char path[256];
+        char path[TRACK_PATH];
         if (g_q[i].have_key) g_q[i].id = mdb_queue_resolve(g_q[i].path, g_q[i].track, g_q[i].cue, g_q[i].iso);
         else g_q[i].id = mdb_queue_current_id(g_q[i].path, 0, "");
         if (!g_q[i].id || !mdb_queue_song(g_q[i].id, path, sizeof path, &song) || strcmp(path, g_q[i].path)) {

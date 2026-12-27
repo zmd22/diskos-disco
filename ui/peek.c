@@ -973,22 +973,46 @@ static int peek_qs_owns(int x, int y) {
     return 0;
 }
 
-/* ---- volume: the strips fill up to the level ----------------------------------------------------------------------- */
-#define VOL_TOP 14
-#define VOL_FOOT 346
+/* ---- volume: eight bars over the cover; every other one slides up and the rest down, all shut at 0 and away at full ---- */
+#define VEIL 205                                    /* 80 % opaque: the cover peeks through */
 static lv_obj_t *v_hit, *v_num;
 static int v_val;
 static void (*v_close)(void);
-static int vol_row(int v) {
-    return VOL_FOOT - (VOL_FOOT - VOL_TOP) * v / VOL_MAX;
+static int vol_open(int v) {                        /* how far the bars have slid out, in rows */
+    return W * v / VOL_MAX;
+}
+/* a see-through rounded bar over what is already in the layer */
+static void veil_draw(lv_layer_t *layer, const lv_area_t *box, int r, uint32_t colour) {
+    lv_area_t a;
+    if (!layer->draw_buf || !lv_area_intersect(&a, box, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
+    if (lv_color_format_get_size(layer->color_format) != 4) return;
+    for (int y = a.y1; y <= a.y2; y++) {
+        uint32_t *d = (uint32_t *)(void *)(layer->draw_buf->data + (size_t)(y - layer->buf_area.y1) * layer->draw_buf->header.stride);
+        int k = LV_MIN(y - box->y1, box->y2 - y);
+        for (int x = a.x1; x <= a.x2; x++) {
+            int j = LV_MIN(x - box->x1, box->x2 - x), t = k < r && j < r ? VEIL * corner(r, k, j) / 256 : VEIL;
+            uint32_t *o = &d[x - layer->buf_area.x1];
+            *o = mix(colour, *o & 0xFFFFFFu, t) | 0xFF000000u;
+        }
+    }
 }
 static void vol_draw(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
     lv_area_t s, box;
     lv_obj_get_coords(o, &s);
-    for (int i = 0; i < 8; i++) {                   /* the cover behind eight strips, from edge to edge */
-        lv_area_set(&box, s.x1 + 2 + i * 45, s.y1 - 20, s.x1 + 42 + i * 45, s.y1 + W + 20);
-        panel_draw(o, lv_event_get_layer(e), &box, 0, s.y1 + vol_row(v_val), theme_rgb(THEME_CLR_CONTROL_TRACK), s.x1, s.y1);
+    int open = vol_open(v_val);
+    for (int i = 0; i < 8; i++) {
+        lv_area_set(&box, s.x1 + 2 + i * 45, s.y1, s.x1 + 42 + i * 45, s.y1 + W - 1);
+        panel_draw(o, layer, &box, 0, box.y1, 0, s.x1, s.y1);
+        if (i & 1) {                                /* down; the rounded end is the one that moves, the other lies outside */
+            box.y1 += open;
+            box.y2 += open + ROUND;
+        } else {
+            box.y1 -= open + ROUND;
+            box.y2 -= open;
+        }
+        veil_draw(layer, &box, open ? ROUND : 0, theme_rgb(THEME_CLR_CONTROL_TRACK));
     }
 }
 static int peek_volume_get(void) {
@@ -996,17 +1020,21 @@ static int peek_volume_get(void) {
 }
 static void peek_volume_set(int v) {
     char b[8];
-    int was = vol_row(v_val);
+    int was = vol_open(v_val);
     v_val = v < 0 ? 0 : v > VOL_MAX ? VOL_MAX : v;
     if (!v_num) return;
     snprintf(b, sizeof b, "%d", v_val);
     ot_put(v_num, b);
-    int now = vol_row(v_val);
+    int now = vol_open(v_val), lo = LV_MIN(now, was), hi = LV_MAX(now, was) + ROUND;
     if (now == was) return;
-    lv_area_t a;
+    lv_area_t a, m;
     lv_obj_get_coords(v_sheet, &a);
-    lv_area_set(&a, a.x1, a.y1 + LV_MIN(now, was), a.x2, a.y1 + LV_MAX(now, was));
-    lv_obj_invalidate_area(v_sheet, &a);
+    for (int i = 0; i < 8; i++) {                   /* only the ends that moved */
+        int x = a.x1 + 2 + i * 45;
+        if (i & 1) lv_area_set(&m, x, a.y1 + lo, x + 40, a.y1 + hi);
+        else lv_area_set(&m, x, a.y2 - hi, x + 40, a.y2 - lo);
+        lv_obj_invalidate_area(v_sheet, &m);
+    }
 }
 static void vol_cb(lv_event_t *e) {                 /* runs before the owner's handler, which reads the value */
     static int y0, x0, v0, moved;

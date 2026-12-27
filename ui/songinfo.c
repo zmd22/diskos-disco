@@ -39,7 +39,7 @@ static lv_obj_t *g_key[F_COUNT];
 static lv_obj_t *g_cell[F_COUNT];   /* whole rows, so a not-applicable one (e.g. Narrated by for music) can be hidden */
 static lv_obj_t *g_header;
 static int g_pinned;
-static char g_pin_path[256];   /* another song's details are pinned until Song Info opens for the playing track */
+static char g_pin_path[TRACK_PATH];   /* another song's details are pinned until Song Info opens for the playing track */
 static lv_obj_t *g_ring, *g_cover, *g_cover_img, *g_cover_note, *g_title, *g_artist;   /* the header: cover in its ring, title, artist */
 
 /* ---- value formatting (pure; ASCII only) ---------------------------------------------------------------------- */
@@ -246,7 +246,7 @@ static void si_probe(const char *path, int track, si_tech_t *t) {
 
 /* ---- per-track worker: the result is applied by songinfo_set on a later tick ---------------------------------- */
 static pthread_mutex_t g_si_mu = PTHREAD_MUTEX_INITIALIZER;
-static char      g_si_path[256];        /* the track the page is showing (under g_si_mu) ... */
+static char      g_si_path[TRACK_PATH];        /* the track the page is showing (under g_si_mu) ... */
 static int       g_si_track;            /* ... and its CUE/ISO sub-track (0 = a plain file) */
 static unsigned  g_si_gen;              /* bumps when the (path, track) identity changes */
 static int       g_si_running;
@@ -256,7 +256,7 @@ static int g_si_applied = 1;
 static void *si_worker(void *arg) {
     (void)arg;
     for (;;) {
-        char path[256];
+        char path[TRACK_PATH];
         int track;
         unsigned gen;
         si_tech_t t;
@@ -804,7 +804,7 @@ void songinfo_set(const track_state_t *st)
     si_tech_t tech;
     int changed = 0;
     /* which CUE/ISO track is playing: the queue row (a2 pos_id) names it; re-asked only when the row or file changes */
-    static char tk_path[256];
+    static char tk_path[TRACK_PATH];
     static int tk_pos = -1, tk_track;
     if (tk_pos != st->pos_id || strcmp(tk_path, st->path) != 0) {
         int trk = 0;

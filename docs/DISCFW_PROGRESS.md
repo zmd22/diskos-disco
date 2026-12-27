@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 26 December 2026, for 5.3.0.
+Last updated 27 December 2026, for 5.3.1.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -42,6 +42,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | The smaller image installs over Wi-Fi where the one before it didn't fit | `cd9889b` |
 | Smart Playlists, scan at full speed: about 53 songs a minute, both cores together 86 % busy, at least 43 MB of memory available, no playback errors, battery from 33.0 to 34.5 °C in 3 minutes | `cd9889b` |
 | Smart Playlists, Only When Charging: goes on 4 to 8 seconds after plugging in, stops 6 to 10 seconds after unplugging, keeps its count. Tried once each | `cd9889b` |
+| Smart Playlists with 40 % of 28,000 songs scanned: the picks sound great | 5.3.0 or a test after it |
+| Weather over an encrypted connection, quick taps, covers, Peek's volume bars, Browse Files asking after deleting | `c9f312d` |
 | **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, in the test version after it | `cd9889b` |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
 
@@ -50,7 +52,9 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | What | State |
 |---|---|
 | Peek's strips in time with Bluetooth headphones, and with an equalizer preset on (5.3.0) | Not tried. In a processor emulator, the Disc's own sound programs give the same sound bit for bit with and without Peek's library. |
-| Smart Playlists (5.3.0): Background speed, a whole scan, how good the picks are | Simulator only, or not tried at all. |
+| "Mix", the shorter name of Instant Mix (5.3.1) | Simulator only. |
+| Fixes in 5.3.1: Import Playlists, library after a rescan, garbled titles, very long names, Reset Disco Settings, Sendspin at rest | Tests and simulator only. |
+| Smart Playlists (5.3.0): Background speed, a whole scan, and the varied lists of 5.3.1 | Simulator only, or not tried at all. |
 | Japanese in every theme (5.3.0) | Simulator only; the test version with it runs on a real Disc, without a word on this yet. |
 | Rescan When Charging, and the fix for a late low-battery countdown (5.3.0) | Tests and simulator only. In the simulator, music started before, during and after a rescan of 16,000 songs. |
 | Skip Limit Once, Gentle charging, Heat Limit and the countdown on an empty battery (5.2.0) | Simulator only, with a made-up battery. |
@@ -107,6 +111,9 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.2.0 test | 26 Dec | yes | `cd9889b`: the one before didn't fit: it needed 36 MB free on the Disc, 5.2.0 needed 32. The same with unused parts of discfw left out: it needs 29 MB. Runs on a real Disc. |
 | 5.2.0 test | 26 Dec | yes | `a8d087c`: the one before plus: Peek's strips at 30 pictures a second and the cover on every strip of its Quick Settings, a notice when the sound scan pauses, and dragging to the end of a FLAC. Runs on a real Disc. |
 | **5.3.0** | 26 Dec | release | `a8d087c` plus Rescan When Charging, "experimental" beside the switch for Smart Playlists, and two fixes: the late low-battery countdown, and Smart Playlists that kept saying "Finding..." after a restart once every song was scanned. Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| 5.3.0 test | 27 Dec | yes | `c9f312d`: 5.3.0 plus Peek's volume bars, Browse Files asking before a rescan, and ten fixes from going through the code (all in the [changelog](../CHANGELOG.md) under 5.3.1). Checked by running the Disc's own program in the simulator. |
+| 5.3.0 test | 27 Dec | yes | `2b08de7`, then `f6d706b`: plus Instant Mix, a shorter menu for held songs, and playlists that vary. Checked by running the Disc's own program in the simulator. |
+| **5.3.1** | 27 Dec | release | `f6d706b` with Instant Mix renamed to Mix. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.

@@ -45,7 +45,6 @@
 #include "crashlog.h"
 #include "fwcaps.h"
 #include "musicdb.h"
-#include "prof.h"
 #include "lvgl/src/drivers/evdev/lv_evdev.h"
 #include "config.h"
 #include "discfw.h"
@@ -536,7 +535,7 @@ int ui_audio_running(void);                              /* sound really going o
 /* Music held back while the codec switches (set by ui_route_bt, released by route_hold_tick or the user). */
 static uint32_t g_hold_since, g_hold_settle;
 static char g_hold_mac[20];
-static char g_hold_path[256];
+static char g_hold_path[TRACK_PATH];
 static int g_hold_pos_id;
 static unsigned g_hold_path_seq, g_hold_gen;
 static void route_hold_start(const char *mac) {
@@ -1324,7 +1323,7 @@ static uint32_t g_play_pending = 0;
 static uint32_t g_rg_until, g_rg_still;
 static unsigned g_rg_generation, g_rg_path_seq;
 static int g_rg_pos_id, g_rg_reason, g_rg_resumed;
-static char g_rg_mac[20], g_rg_path[256];
+static char g_rg_mac[20], g_rg_path[TRACK_PATH];
 void ui_resume_guard_cancel(void) {
     g_rg_until = 0;
 }
@@ -1378,7 +1377,7 @@ static void resume_guard_tick(int playing) {
     fflush(stderr);
     ui_toast("Playback paused - press Play to resume");
 }
-static char g_play_initpath[256] = "";   /* track path at play-initiation (for the pending-clear) */
+static char g_play_initpath[TRACK_PATH] = "";   /* track path at play-initiation (for the pending-clear) */
 static char g_play_inittitle[160] = "";  /* title at play-init: tracks of one CUE/ISO share a path, so a title change also confirms */
 static int g_play_initposid = 0;         /* a2 pos_id (LIST_SONG_0.ID) at play-init: a change is a row change even inside one shared file */
 static long g_play_initpos = 0;          /* position at play-init: a backward jump = restart (same-track replay) */
@@ -1553,8 +1552,12 @@ static void scan_when_charging(void) {
     if (scanner_active() || mdb_load_busy() || !ui_local_playback_allowed() || !sd_io_allowed() || !storage_media_local() || modes_current() != 0) return;
     if (scanner_start_quiet() == 0) done = 1;
 }
+static int g_reread_tries;     /* > 0: the last reread found the database locked and is due again */
+static uint32_t g_reread_at;
 static void library_reread(void) {
     mdb_load();               /* reload the in-memory library (also invalidates the group caches) */
+    g_reread_tries = mdb_load_failed() && g_reread_tries < 10 ? g_reread_tries + 1 : 0;
+    g_reread_at = lv_tick_get();
     library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
     library_refresh();        /* rebuild whatever Library view is showing */
     albumwall_prewarm_seed(); /* queue covers for any newly-scanned albums (no Album-view visit required) */
@@ -1578,6 +1581,10 @@ static void scanner_poll(lv_timer_t *t) {
         }
         quiet_new = -1;
     }
+    if (g_reread_tries && !scanner_active() && lv_tick_elaps(g_reread_at) > 3000) {
+        library_reread();
+        if (!mdb_load_failed()) ui_toast("Library updated");
+    }
     if (finished && !scanner_quiet()) {
         quiet_new = -1;
         library_reread();
@@ -1587,7 +1594,7 @@ static void scanner_poll(lv_timer_t *t) {
         int unsup = scanner_unsupported();   /* AAC/M4A/OGG/... present but not indexable yet */
         char b[80];
         int oc = scanner_outcome();
-        if (mdb_load_failed()) snprintf(b, sizeof b, "Library busy - reopen to refresh");  /* DB error on RELOAD (busy/IO): the shown list is stale/empty, so don't claim the scan's count */
+        if (mdb_load_failed()) snprintf(b, sizeof b, "Library busy, trying again");  /* the shown list is the old one: don't claim the scan's count */
         else if (oc == SCAN_OUT_CANCELLED) snprintf(b, sizeof b, "Scan cancelled");   /* rolled back: the library is exactly as it was */
         else if (oc == SCAN_OUT_NO_SD)  snprintf(b, sizeof b, "Insert an SD card to scan");    /* SD not mounted; library kept */
         else if (oc == SCAN_OUT_FAILED) snprintf(b, sizeof b, "Scan failed - library kept");   /* before any count branch: a failure with 0 files counted is not "No music found" */
@@ -2054,7 +2061,7 @@ int ui_play_favorite(int love_id, int pos1) {
         return 0;
     }
     /* prove this exact track starts before caching scope; a row gone since the list filled would only be refused */
-    char lpath[256];
+    char lpath[TRACK_PATH];
     if (!mdb_love_path(love_id, lpath, sizeof lpath)) {
         ui_toast("Couldn't find that song");
         return 0;
@@ -2152,6 +2159,43 @@ int ui_play_plan(mdb_plan_t *plan, int song_id) {
     }
     return ui_play_list_ex(plan->list_type, plan->name, pos, -1);
 }
+int ui_follow_plan(mdb_plan_t *plan, int song_id) {
+#ifdef DISKOS_DISCFW
+    if (modes_output_busy()) {
+        ui_toast("Switching output - try again");
+        return 0;
+    }
+    if (!ui_local_playback_allowed()) {
+        ui_toast("Return to local playback first");
+        return 0;
+    }
+    if (g_play_pending) {
+        ui_toast("Queue is updating - try again");
+        return 0;
+    }
+    int pos = plan && mdb_plan_materialize(plan) ? mdb_plan_pos(plan, song_id) : 0;
+    if (pos < 1) {
+        ui_toast("Couldn't play that list");
+        return 0;
+    }
+    ui_cancel_book_resume();
+    ui_disarm_book_eoc();
+    if (g_book_single_mode) send_play_mode(simple_cfg_get_int("work_mode", 0));   /* a book had forced Single */
+    g_book_single_mode = 0;
+    int playing = g_playing;
+    if (ipc_list_follow(pos - 1) != 0) {
+        ui_toast("Couldn't start playback");
+        return 0;
+    }
+    g_active_pid = g_ctx_pid = 0;
+    g_ctx_type = 5;
+    g_ctx_name[0] = 0;
+    if (!playing) ui_transport_command("0201000C0000");
+    return 1;
+#else
+    return ui_play_plan(plan, song_id);                     /* FiiO's player can't change its list behind a song */
+#endif
+}
 /* Favourite/unfavourite the CURRENT song (0104: 1=love -> MY_LOVE, 0=unlove). */
 void ui_set_favorite(int on) {
     ipc_send_cmd(on ? "0104000C0001" : "0104000C0000");
@@ -2245,7 +2289,7 @@ int ui_play_folder_song(const char *path) {
  * actually load this book (not a blind delay), applies the resume seek once, then checkpoints at a ~10s
  * cadence and detects the end. Ending the session on any explicit track change keeps the last save. */
 static lv_timer_t *g_t_book;              /* book_tick: 400 ms during a book session, 1 s otherwise */
-static char     g_book_sess[256];        /* the book of the active session ("" = none) */
+static char     g_book_sess[TRACK_PATH];        /* the book of the active session ("" = none) */
 static long     g_book_resume_ms = -1;   /* resume position owed, or <=0 = none */
 static int      g_book_resume_done;      /* 1 once resume is applied (or not needed) -> checkpoint may run */
 static int      g_book_confirmed;        /* 1 once the player reports this book as the current track */
@@ -2565,7 +2609,7 @@ void ui_set_workmode(int mode) {
  * current chapter ends (end-of-chapter mode, for audiobooks). The two modes are mutually exclusive. */
 static uint32_t g_sleep_start = 0, g_sleep_ms = 0;
 static long     g_sleep_eoc = -1;        /* >=0 = pause when the book position reaches this ms */
-static char     g_sleep_eoc_path[256];   /* the book the EOC target belongs to (disarm if the track changes) */
+static char     g_sleep_eoc_path[TRACK_PATH];   /* the book the EOC target belongs to (disarm if the track changes) */
 static long     g_sleep_eoc_lastpos = -1; /* last position seen on the EOC book: if the track rolls over while this was near the target, the chapter completed -> fulfil the sleep instead of just disarming */
 static int      g_sleep_eoc_atend = 0;    /* 1 iff the EOC target is the book's FILE END (last / chapterless chapter). Only then can a track rollover fulfil the sleep; a mid-book chapter target is always reached on-path, so a path change there is the user navigating away, never a rollover. */
 /* Disarm any armed end-of-chapter sleep. Called on every EXPLICIT navigation (ui_play_list, and the
@@ -4844,8 +4888,9 @@ int main(int argc, char **argv) {
     }
     /* Start the SSH server at boot (if installed) so a wedged USB serial can never
      * strand dev access again: dropbear listens once wlan0 gets an address. Harmless
-     * if /usr/data/sshd isn't present; start-ssh.sh no-ops if already running. */
-    system("[ -x /usr/data/sshd/start-ssh.sh ] && /usr/data/sshd/start-ssh.sh >/dev/null 2>&1 &");
+     * if /usr/data/sshd isn't present; start-ssh.sh no-ops if already running. Not on discfw: it has its own SSH,
+     * which Debug Mode turns on, so nothing may open another way in. */
+    if (!ON_DISCFW) system("[ -x /usr/data/sshd/start-ssh.sh ] && /usr/data/sshd/start-ssh.sh >/dev/null 2>&1 &");
     (void)fw_os_ver();  /* populate fwcaps' static cache on this (main) thread before coldplug_start()
                          * creates the worker - pthread_create is a memory barrier, so the worker reads
                          * the already-initialised cache (no first-init data race between the threads). */
@@ -4923,7 +4968,7 @@ int main(int argc, char **argv) {
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
     playstate_t g_ps = { -1, 0 };
     int last_playing = -1;   /* play/pause inference (playstate.c, host-tested) */
-    char np_last_path[256] = "";   /* last track whose art/backdrop was pushed - so a mere position tick doesn't re-invalidate the 360px backdrop */
+    char np_last_path[TRACK_PATH] = "";   /* last track whose art/backdrop was pushed - so a mere position tick doesn't re-invalidate the 360px backdrop */
     /* screensaver + screen-off timeouts come from the Settings cyclers (index ->
      * seconds via TMAP), re-read each loop so changes apply live. */
     static const int TMAP[5] = {0, 30, 60, 120, 300};
@@ -5097,7 +5142,7 @@ int main(int argc, char **argv) {
             const char *np_title = st.have_track ? st.title : NULL;
             static char np_numbered[200];
             if (np_title && ((th_disco_family() && simple_cfg_get_int("disco_trackno", 0)) || (th_null() && simple_cfg_get_int("null_trackno", 0)))) {
-                static char tn_path[256];
+                static char tn_path[TRACK_PATH];
                 static int tn_posid = -1, tn_no;
                 if (strcmp(tn_path, st.path) || tn_posid != st.pos_id) {
                     snprintf(tn_path, sizeof tn_path, "%s", st.path);
@@ -5266,7 +5311,7 @@ int main(int argc, char **argv) {
                                                          * (only on its own screen: Search, Queue or QS opened from it sit on top) */
                     sleep_touch = ui_volume_overlay_visible() || ui_np_overlay_active() || azjump_owns_point(p.x, p.y)   /* latch: the sleep popover owns this whole gesture, */
                                || ((screen_current() == SCR_EQ_EDITOR || screen_current() == SCR_EQ_BAND) && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
-                               || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's marker */
+                               || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's card pages */
                     seek_touch = dhome_owns_point(p.x, p.y) || simple_owns_point(p.x, p.y);
                     if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
                     if (fsart_touch || sleep_touch || shade_touch) {
@@ -5284,8 +5329,10 @@ int main(int argc, char **argv) {
                         if (rim_state == RIM_IDLE && screen_current() == SCR_ALBUMWALL && sy >= 106 && !BACK_EDGE(sx))
                             albumwall_drag_begin(sx);   /* CENTRE press -> linear drag. Rim-band press is rim-only, and */
                     }                                   /* the left edge is reserved for the back-swipe (not armed as a drag) */
-                    fprintf(stderr, "TAP x=%d y=%d\n", sx, sy);
-                    fflush(stderr);
+                    if (g_dbg || debug_is_on()) {        /* a write to the flash for each touch: only while someone looks */
+                        fprintf(stderr, "TAP x=%d y=%d\n", sx, sy);
+                        fflush(stderr);
+                    }
                     if (g_dbg && g_dbgdot) {
                         lv_obj_set_pos(g_dbgdot, sx-13, sy-13);
                         lv_obj_clear_flag(g_dbgdot, LV_OBJ_FLAG_HIDDEN);
@@ -5498,8 +5545,10 @@ int main(int argc, char **argv) {
                             } else if (horiz && SIDE_DX(dx) > 0 && adx >= g_swipe_thresh && dt < 700 &&
                                       BACK_EDGE(sx)) {
                                 onboarding_discovered(HINT_BACK);
-                                fprintf(stderr, "BACK swipe sx=%d dx=%d dy=%d dt=%u\n", sx, dx, dy, dt);
-                                fflush(stderr);
+                                if (g_dbg || debug_is_on()) {
+                                    fprintf(stderr, "BACK swipe sx=%d dx=%d dy=%d dt=%u\n", sx, dx, dy, dt);
+                                    fflush(stderr);
+                                }
                                 /* inside Library, step through its sub-views first */
                                 {
                                     if (!(cur == SCR_LIBRARY && library_back()) && !(cur == SCR_FOLDER && folderbrowser_pick_back())) screen_back();
@@ -5697,6 +5746,7 @@ int main(int argc, char **argv) {
          * so we wake even when LVGL coalesced the whole tap into a no-press-edge RELEASED (the reason
          * a dark panel needed many taps to wake). Drained every loop (even awake) so it never backs
          * up; only acts when the panel is dimmed/off (bl_state != 0). */
+        int touched = 0;      /* the raw fd held something: LVGL's own copy of it may not be read yet, so no rest now */
         if (g_touch_raw >= 0) {
             struct input_event ev[32];
             ssize_t n;
@@ -5708,10 +5758,12 @@ int main(int argc, char **argv) {
                     else if (ev[k].type == EV_ABS && ev[k].code == ABS_MT_TRACKING_ID) lifted = ev[k].value < 0;
                 }
             }
+            touched = any;
             if (any && bl_state) {
                 last_activity = lv_tick_get();
                 ui_backlight(ui_effective_brightness());
                 bl_state = 0;
+                if (g_touch) lv_evdev_forget(g_touch);   /* a whole tap may be waiting for LVGL: it only wakes */
                 player_blanked = 0;   /* touch woke it; don't let the PW-10 poll re-restore */
                 int saver = screen_current() == SCR_SAVER;   /* LVGL may still get this press: it would land on the screen below */
                 if (saver) screen_back();
@@ -5812,6 +5864,8 @@ int main(int argc, char **argv) {
          * swallows its own waking tap), LVGL gets no touch at all; a touch only wakes it (the raw path above), and
          * the buttons listen again once that finger has lifted (or after 3 s, so touch can never stay dead). */
         if (g_touch) {
+            /* what LVGL can't take now (dark screen, one screen sliding in) is not carried out later */
+            if (touch_gate_on || lv_display_get_screen_prev(NULL)) lv_evdev_forget(g_touch);
             int gate = bl_state == 2 || (bl_state == 1 && screen_current() != SCR_SAVER);
             if (touch_gate_wake && lv_tick_elaps(touch_gate_wake) > 3000) touch_gate_wake = 0;
             int want_off = gate || touch_gate_wake;
@@ -5842,7 +5896,7 @@ int main(int argc, char **argv) {
         int busy = lv_anim_count_running() > 0 || prev_ts == LV_INDEV_STATE_PRESSED;
         /* Rest (see ui_loop_wake): no finger down and a raw touch fd to wake on. Disc Shelf keeps the old cadence
          * (its tick applies network results), and so do frames waiting for a busy player. */
-        int rest = bl_state != 2 && g_touch && g_touch_raw >= 0 && prev_ts != LV_INDEV_STATE_PRESSED &&
+        int rest = bl_state != 2 && g_touch && g_touch_raw >= 0 && prev_ts != LV_INDEV_STATE_PRESSED && !touched && !lv_evdev_has_more(g_touch) &&
                    !lv_indev_get_scroll_obj(g_touch) && screen_current() != SCR_SHELF && !ipc_tx_waiting();
         if (bl_state == 2) {
             /* deep idle (panel off): sleep ~5x/s REGARDLESS of any running animation. Nothing is
@@ -5856,14 +5910,6 @@ int main(int argc, char **argv) {
             uint32_t cap = busy ? 5 : 30;
             if (wait > cap) wait = cap;
         }
-#ifdef DISKOS_PROFILE
-        {
-            struct timespec pc;
-            clock_gettime(CLOCK_MONOTONIC, &pc);
-            unsigned long long body = (unsigned long long)(pc.tv_sec - pa.tv_sec) * 1000000000ULL + (unsigned long long)(pc.tv_nsec - pa.tv_nsec) - prof_h;
-            prof_loop(busy, bl_state, lv_anim_count_running(), prof_h, body);
-        }
-#endif
         if (rest) loop_rest();
         else if (g_touch_raw >= 0 && bl_state == 2) {   /* screen off: same 200 ms rhythm, but a touch wakes at once */
             struct pollfd pf = { .fd = g_touch_raw, .events = POLLIN };

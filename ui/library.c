@@ -810,6 +810,18 @@ static void song_cb(lv_event_t *e) {
 /* ---- Smart Playlists (sonic.h): made from the song in the player ---- */
 static void reload_async(void *p);
 static int g_smart_ids[128], g_smart_n, g_smart_kind, g_from_smart;
+static int *g_smart_songs, g_smart_ends[128], g_smart_row[128];      /* the albums' songs; which album a row shows */
+static int g_smart_alb, g_smart_part;               /* the album that is open; 1 = its name belongs to another album too, so the player's list by name is wrong */
+static int smart_album_has(int alb, int id) {
+    for (int i = alb > 0 ? g_smart_ends[alb - 1] : 0; g_smart_songs && i < g_smart_ends[alb]; i++) if (g_smart_songs[i] == id) return 1;
+    return 0;
+}
+/* Keep only the open album's own songs of those with its name */
+static int smart_album_songs(const mdb_row_t **buf, int n, int alb) {
+    int m = 0;
+    for (int i = 0; i < n; i++) if (smart_album_has(alb, buf[i]->id)) buf[m++] = buf[i];
+    return m > 0 ? m : n;                           /* (a rescan gave them new numbers) */
+}
 /* Play the shown smart playlist from this song: its songs as an exact queue */
 static int smart_play(int song_id) {
     mdb_plan_t plan = { .list_type = 5, .count = g_count };
@@ -826,7 +838,7 @@ static void smart_song_cb(lv_event_t *e) {
     smart_play((int)(uintptr_t)lv_event_get_user_data(e));
 }
 static lv_event_cb_t song_view_cb(void) {
-    return g_view == VIEW_GROUP && g_drill_kind == DRILL_SMART ? smart_song_cb : song_cb;
+    return g_view == VIEW_GROUP && (g_drill_kind == DRILL_SMART || g_smart_part) ? smart_song_cb : song_cb;
 }
 static int smart_songs(void) {                      /* the picked songs as rows; one deleted since is left out */
     int n = 0;
@@ -847,12 +859,12 @@ static int smart_albums(void) {
         snprintf(g_gartists[n], MDB_STR, "%s", so->artist_group);
         g_gcounts[n] = 0;
         if (g_zrep) g_zrep[n] = so->id;
-        n++;
+        g_smart_row[n++] = i;
     }
     int total = mdb_song_count();
     for (int k = 0; k < total; k++) {
         const mdb_row_t *so = mdb_song(k);
-        for (int i = 0; so && i < n; i++) if (!strcmp(so->album, g_gnames[i])) {
+        for (int i = 0; so && i < n; i++) if (!strcmp(so->album, g_gnames[i]) && smart_album_has(g_smart_row[i], so->id)) {
             g_gcounts[i] += !mdb_album_hides(k);
             break;
         }
@@ -869,7 +881,7 @@ static smart_page_t *g_smart_page;
 static int smart_seed(char *title, int tn, char *album, int an) {      /* the song in the player, playing or paused */
     track_state_t st;
     ipc_get_state(&st);
-    int id = st.have_track ? mdb_song_id_by_path(st.path) : 0;
+    int id = st.have_track ? mdb_song_id_playing(st.path, st.pos_id) : 0;
     const mdb_row_t *so = id > 0 ? mdb_song_by_id(id) : NULL;
     snprintf(title, (size_t)tn, "%s", so ? so->title[0] ? so->title : "Untitled" : "");
     snprintf(album, (size_t)an, "%s", so ? so->album : "");
@@ -919,10 +931,11 @@ static void smart_done(void) {                      /* the list is there, or it 
     int s = sonic_pick_state();
     if (s == PICK_BUSY || s == PICK_IDLE) return;
     p->busy = -1;
+    free(g_smart_songs);
+    g_smart_songs = sonic_pick_songs(g_smart_ends);
     g_smart_n = sonic_pick_take(g_smart_ids, 128);
     if (s != PICK_READY) {
-        ui_toast(s == PICK_NO_SONG ? "This song isn't in the library" : s == PICK_UNREADABLE ? "Can't read this song's sound" :
-                 s == PICK_FEW ? "Not enough songs scanned yet" : "Couldn't do that - try again");
+        ui_toast(sonic_pick_error(s));
         return;
     }
     g_from_smart = 0;
@@ -968,10 +981,12 @@ static void smart_cb(lv_event_t *e) {
         ui_toast("Play a song first");
         return;
     }
-    static const int COUNT[] = { 20, 30, 50, 100 };
-    int c = cfg_get_int("smart_count", 1);
+    if (instant_mix_busy()) {
+        ui_toast("Still finding songs");
+        return;
+    }
     (void)sonic_pick_take(g_smart_ids, 0);          /* a result nobody waited for */
-    if (!sonic_pick_start(i, id, i == SONIC_ALBUMS ? 20 : COUNT[c < 0 || c > 3 ? 1 : c])) {
+    if (!sonic_pick_start(i, id, i == SONIC_ALBUMS ? 20 : sonic_count())) {
         ui_toast("Still finding songs");
         return;
     }
@@ -1129,6 +1144,7 @@ static void group_cb(lv_event_t *e) {
         return;
     }
     g_from_smart = g_view == VIEW_SMART_ALBUMS;
+    if (g_from_smart) g_smart_alb = g_smart_row[gi];
     g_drill_kind = (g_view == VIEW_ALBUMS || g_from_smart) ? 1 : (g_view == VIEW_GENRES) ? 3 : 2;
     snprintf(g_drill, MDB_STR, "%s", g_gnames[gi]);
     g_scope_from_albums = 0;
@@ -1143,6 +1159,22 @@ static void group_cb(lv_event_t *e) {
  * (saves drilling in + tapping Play All). Short tap still drills in. */
 /* Play group gi of the current view (the original long-press action; now the menu's Play / Shuffle). */
 static int scope_play_album(const char *album, int song_id);
+static int smart_album_play(int gi, int shuffle) {   /* exactly its songs: another album may have the same name */
+    int n = mdb_song_count(), ok = 0;
+    const mdb_row_t **v = n > 0 ? malloc((size_t)n * sizeof *v) : NULL;
+    mdb_plan_t plan = { .list_type = 5 };
+    if (v) {
+        n = mdb_album_songs(g_gnames[gi], v, n);
+        plan.count = n = smart_album_songs(v, n, g_smart_row[gi]);
+        plan.ids = n > 0 ? malloc((size_t)n * sizeof *plan.ids) : NULL;
+        for (int i = 0; plan.ids && i < n; i++) plan.ids[i] = v[i]->id;
+        if (plan.ids) ok = ui_play_plan(&plan, plan.ids[shuffle ? rand() % n : 0]);
+    }
+    if (!plan.ids) ui_toast("Couldn't play that list");
+    mdb_plan_free(&plan);
+    free(v);
+    return ok;
+}
 static void group_play(int gi, int shuffle) {
     int all  = (g_view == VIEW_ARTIST_ALBUMS && gi == 0);   /* "All Songs" row = the whole artist */
     int kind = (g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS || (g_view == VIEW_ARTIST_ALBUMS && !all)) ? 1 : (g_view == VIEW_GENRES) ? 3 : 2;
@@ -1159,6 +1191,8 @@ static void group_play(int gi, int shuffle) {
         ok = ui_play_plan(&plan, plan.ids[i]);
         mdb_plan_free(&plan);
         if (!ok) return;                        /* refused or not sent: ui_play_plan already said why; stay on the list */
+    } else if (g_view == VIEW_SMART_ALBUMS) {
+        if (!smart_album_play(gi, shuffle)) return;
     } else if (!ui_play_list(lt, all ? g_artist : g_gnames[gi], 1)) return;
     screen_show(SCR_NOWPLAYING);
 }
@@ -2089,7 +2123,7 @@ static void play_list_mode(int mode) {
         if (scope_play_album(g_scope_album, mode == 1 ? -2 : -1)) screen_show(SCR_NOWPLAYING);
         return;
     }
-    if (g_view == VIEW_GROUP && g_drill_kind == DRILL_SMART) {
+    if (g_view == VIEW_GROUP && (g_drill_kind == DRILL_SMART || g_smart_part)) {
         if (g_count <= 0) return;
         simple_cfg_set_int("work_mode", mode);
         ui_set_workmode(mode);
@@ -2200,6 +2234,12 @@ static void wheel_pill_btn(lv_obj_t *r, int cx, int y, const char *glyph, const 
 static int g_album_wheel_hdr;
 #define AWH_H 164        /* 156 of content and 8 clear below the artist (curvelist keeps the songs below its drawn bottom) */
 #define AWH_RAISE 20     /* how far under the list's top edge it rests: just past the soft top fade */
+static int album_cover_ids(const char *album, int *ids, int cap) {     /* songs to take the open album's cover from */
+    if (!g_smart_part) return mdb_album_track_ids(album, ids, cap);
+    int from = g_smart_alb > 0 ? g_smart_ends[g_smart_alb - 1] : 0, n = 0;
+    while (n < cap && from < g_smart_ends[g_smart_alb]) ids[n++] = g_smart_songs[from++];
+    return n;
+}
 static void add_album_wheel_header(const char *album, const char *artist) {
     lv_obj_t *r = lv_obj_create(g_list);
     lv_obj_remove_style_all(r);
@@ -2216,7 +2256,7 @@ static void add_album_wheel_header(const char *album, const char *artist) {
     const int CX = 180 - (la.x1 + la.x2) / 2;
     /* the cover through the thumbnail worker (decoded to 96 px in memory: a file image cannot be scaled here) */
     int ids[6];
-    int n = mdb_album_track_ids(album, ids, 6);
+    int n = album_cover_ids(album, ids, 6);
     lv_obj_t *ph = lv_obj_create(r);
     lv_obj_remove_style_all(ph);
     lv_obj_set_size(ph, 96, 96);
@@ -2274,7 +2314,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
     char src[64];
     src[0] = 0;
     int ids[6];
-    int n = mdb_album_track_ids(album, ids, 6);
+    int n = album_cover_ids(album, ids, 6);
     for (int i = 0; i < n; i++) {
         char track[512];
         track[0] = 0;
@@ -3357,6 +3397,7 @@ static void hold_hint_cb(lv_timer_t *t) {
 }
 static void library_reload_inner(void) {
     if (!g_list) return;
+    g_smart_part = 0;
     if (!sonic_enabled() && (g_view == VIEW_SMART || g_view == VIEW_SMART_ALBUMS || (g_view == VIEW_GROUP && (g_drill_kind == DRILL_SMART || (g_drill_kind == 1 && g_from_smart))))) {
         g_view = VIEW_MENU;                       /* switched off while its page was open */
         g_drill_kind = 0;
@@ -3492,6 +3533,11 @@ static void library_reload_inner(void) {
             n = mdb_song_count();
             if (n > g_alloc_n) n = g_alloc_n;
             for (int i = 0; i < n; i++) g_buf[i] = mdb_song(i);
+        }
+        if (g_view == VIEW_GROUP && g_drill_kind == 1 && g_from_smart && n > 0) {
+            int own = smart_album_songs(g_buf, n, g_smart_alb);
+            g_smart_part = own < n;
+            n = own;
         }
         if (n <= 0) {
             empty_scan(tr("No songs found"));
@@ -3780,7 +3826,7 @@ void library_kit_done(lv_obj_t *root) {
  * track within that list. Returns 0 when in a flat view (Songs/Search/Favs),
  * where the caller falls back to the song's own album. */
 int library_drill_context(int *list_type, char *name, int cap) {
-    if (g_view != VIEW_GROUP || g_drill_kind == DRILL_SMART) return 0;
+    if (g_view != VIEW_GROUP || g_drill_kind == DRILL_SMART || g_smart_part) return 0;
     int lt = (g_drill_kind == 1) ? 3 : (g_drill_kind == 3) ? 10 : 2;
     if (list_type) *list_type = lt;
     if (name && cap > 0) snprintf(name, cap, "%s", g_drill);
