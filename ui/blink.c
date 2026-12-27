@@ -7,6 +7,7 @@
  * Faces are drawn by hand into LVGL's buffer: one object paints skin, eyes, mouth and tongue, and only the part that
  * changed (one eye, a strip of tongue) is painted again. Everything inside a mouth is ordinary light on dark, so every
  * screen not drawn here is Dunkel's (th_dunkel() is true) in Blink's colours; lists get a strip of skin above them. */
+#include "ma.h"
 #include "sendsign.h"
 #include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
@@ -674,7 +675,7 @@ static int strip_foot(int scr) {
         case SCR_EQ: case SCR_EQ_BAND: case SCR_EQ_LIST: case SCR_APPSHELF: case SCR_DEBUG: return 64;
         case SCR_EQ_EDITOR: return ON_DISCFW ? 64 : 72;
         case SCR_SEARCH: return 74;
-        case SCR_MA: return 48;
+        case SCR_MA: return ma_send_supported() ? 26 : 48;                  /* the In / Out switch stands right below it */
         case SCR_WORKMODE: return 58;
         case SCR_QUEUE: case SCR_APPPICK: return 80;
         case SCR_STATS: return 86;
