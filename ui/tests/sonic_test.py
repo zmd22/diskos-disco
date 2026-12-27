@@ -17,21 +17,22 @@ with tempfile.TemporaryDirectory(prefix='sonic-') as tmp:
     subprocess.run(['gcc', '-O1', '-w', '-DSQLITE_THREADSAFE=1', '-DSQLITE_OMIT_LOAD_EXTENSION', '-c', str(UI / 'sqlite3.c'), '-o', str(t / 'sqlite3.o')], check=True)
     mem, pages = t / 'meminfo', t / 'pagetypeinfo'
     mem.write_text('MemAvailable:   40000 kB\n'); pages.write_text('')
-    cc('run', f'-DSONIC_MEMINFO="{mem}"', f'-DPAGETYPE_PATH="{pages}"', f'-DSONIC_HELPER="{t}/helper"', f'-DSONIC_FILE="{store}"', f'-DSONIC_DB="{t}/song.db"', str(UI / 'tests/sonic_test.c'), str(UI / 'sonic.c'), str(t / 'sqlite3.o'))
+    for out, vary in (('run', 0), ('vary', 1)): cc(out, f'-DSONIC_VARY={vary}', f'-DSONIC_MEMINFO="{mem}"', f'-DPAGETYPE_PATH="{pages}"', f'-DSONIC_HELPER="{t}/helper"', f'-DSONIC_FILE="{store}"', f'-DSONIC_DB="{t}/song.db"', str(UI / 'tests/sonic_test.c'), str(UI / 'sonic.c'), str(t / 'sqlite3.o'))
     db = sqlite3.connect(t / 'song.db')
-    db.execute('CREATE TABLE SONG(ID INTEGER PRIMARY KEY,PATH TEXT,OFFSET INTEGER,DURATION INTEGER,IS_ISO INTEGER,IS_DSD INTEGER,TITLE TEXT,ARTIST TEXT,ALBUM TEXT)')
+    db.execute('CREATE TABLE SONG(ID INTEGER PRIMARY KEY,PATH TEXT,OFFSET INTEGER,DURATION INTEGER,IS_ISO INTEGER,IS_DSD INTEGER,TITLE TEXT,ARTIST TEXT,ALBUM TEXT,ALBUM_ARTIST TEXT)')
+    db.execute('CREATE TABLE PLAY_LOG(ID INTEGER PRIMARY KEY,AT INTEGER,MS INTEGER,PATH TEXT,TITLE TEXT)')
     F, N = {}, 300
     def song(i, f, title=None, artist=None, album=None, dur=200000, dsd=0):
         p = card / f'{i}.flac'; p.write_text(f if isinstance(f, str) else ' '.join('%.6f' % x for x in f)); F[i] = f
-        db.execute('INSERT OR REPLACE INTO SONG VALUES(?,?,0,?,0,?,?,?,?)', (i, str(p), dur, dsd, title or f'T{i}', artist or f'A{i % 40}', album or f'B{i // 10}'))
+        db.execute('INSERT OR REPLACE INTO SONG VALUES(?,?,0,?,0,?,?,?,?,NULL)', (i, str(p), dur, dsd, title or f'T{i}', artist or f'A{i % 40}', album or f'B{i // 10}'))
     for i in range(1, N + 1):
         g = (i // 10) % 6                                     # albums of ten; six kinds of sound
         song(i, [random.gauss([-.6, -.3, 0, .3, .6, .8][g] if k % 3 else 0, .15) for k in range(23)])
     song(41, F[40], title='T40', artist='A0')                 # the same song on another album
     song(50, 'bad'); song(51, 'crash'); song(52, [0] * 23, dsd=1); song(53, F[40], dur=5000)
     db.commit()
-    def run(*cmds, kill=None):
-        p = subprocess.Popen([str(t / 'run')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    def run(*cmds, exe='run'):
+        p = subprocess.Popen([str(t / exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         out, err = p.communicate('\n'.join(cmds) + '\n', timeout=120)
         assert p.returncode == 0 and 'ERROR' not in err, err[-3000:]
         return [l.split('|') for l in out.splitlines()]
@@ -114,6 +115,36 @@ with tempfile.TemporaryDirectory(prefix='sonic-') as tmp:
         want = sorted((a for a in mean if a != own), key=lambda a: dist(mean[own], mean[a]))[:8]
         assert got == want, (got, want)
     print('PASS closest songs, journey and albums match a second calculation; no song twice, three per artist')
+    ids = lambda r: [int(x) for x in r[3].split()]
+    near = sorted((i for i in ok if i != 133), key=lambda i: dist(F[133], F[i]))
+    for kind in (0, 1):
+        r = [ids(x) for x in run(*[f'pick {kind} 133 20'] * 2 + ['sleep 5'] + [f'pick {kind} 133 20'] * 6, exe='vary')]
+        assert len({tuple(x) for x in r}) > 4 and all(x[0] == 133 and len(set(x)) == 20 for x in r), r
+        if not kind: assert all(near.index(i) < 80 for x in r for i in x[1:]), r         # (doubles and the three per artist use places too)
+        songs = [(rows[i][0], rows[i][1]) for i in r[0]]; assert len(set(songs)) == 20 and max(sum(a == b for _, b in songs) for _, a in songs) <= 3
+    first = ids(run('pick 0 133 20')[0])[1:11]
+    db.executemany('INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE) SELECT 0,1000,PATH,TITLE FROM SONG WHERE ID=?', [(i,) for i in first]); db.commit()
+    for exe in ('run', 'vary'):
+        for kind in (0, 1): assert not set(first) & set(ids(run(f'pick {kind} 133 20', exe=exe)[0])), (exe, kind)
+    db.execute('INSERT INTO PLAY_LOG(AT,MS,PATH,TITLE) SELECT 0,1000,PATH,TITLE FROM SONG'); db.commit()
+    assert len(ids(run('pick 0 133 20', exe='vary')[0])) == 20
+    db.execute('DELETE FROM PLAY_LOG'); db.commit()
+    print('PASS another list each time, from the closest songs; songs heard lately stay out while there are others')
+
+    # two albums with one name; a compilation without an album artist; one album in two folders
+    old = db.execute('SELECT ID,PATH,ALBUM,ARTIST FROM SONG').fetchall()
+    db.execute('UPDATE SONG SET ALBUM="Hits",ALBUM_ARTIST="X",PATH=replace(PATH,"/card/","/card/../card/") WHERE ID BETWEEN 100 AND 109')
+    db.execute('UPDATE SONG SET ALBUM="Hits",ALBUM_ARTIST="Y" WHERE ID BETWEEN 110 AND 119')
+    for i in range(110, 115): (card / 'two').mkdir(exist_ok=True); (card / 'two' / f'{i}.flac').write_text(' '.join('%.6f' % x for x in F[i])); db.execute('UPDATE SONG SET PATH=? WHERE ID=?', (str(card / 'two' / f'{i}.flac'), i))
+    db.commit(); r = run('tick 1 1 0', 'until 8 9000', 'pick 2 133 40')[1]
+    got = [{int(x) for x in a.split(',')} for a in r[4].split()]
+    assert len(got) == len(ids(r)) and all(i in a for i, a in zip(ids(r), got)), r
+    assert set(range(100, 110)) in got and set(range(110, 120)) in got and set(range(120, 130)) in got, got
+    got = [{int(x) for x in a.split(',')} for a in run('pick 2 101 40')[0][4].split()]
+    assert set(range(110, 120)) in got and not any(101 in a for a in got), got
+    for i, p, a, b in old: db.execute('UPDATE SONG SET PATH=?,ALBUM=?,ARTIST=?,ALBUM_ARTIST=NULL WHERE ID=?', (p, a, b, i))
+    db.commit(); run('tick 1 1 0', 'until 8 9000')
+    print('PASS albums that share a name stay apart; compilations and albums in two folders stay whole')
     n = len(heard()); r = run('tick 1 1 0', 'until 8 9000', 'pick 0 40 10', 'stop')      # a restart with every song scanned already
     assert int(r[0][1]) == DONE and r[1][2] == '2' and len(heard()) == n, r
     print('PASS picks after a restart with nothing left to scan')

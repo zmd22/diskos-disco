@@ -101,12 +101,15 @@ int main(void) {
             } while ((w[0] == 'u' ? s.state != a : s.done < a) && mono_ms() - t < b);
             show(w);
         } else if (!strcmp(w, "pick")) {
-            int ids[128];
+            int ids[128], ends[128];
             printf("pick|%d", sonic_pick_start(a, b, d));
             while (sonic_pick_state() == PICK_BUSY) usleep(1000);
             printf("|%d|", sonic_pick_state());
-            int n = sonic_pick_take(ids, 128);
+            int *songs = sonic_pick_songs(ends), n = sonic_pick_take(ids, 128);
             for (int i = 0; i < n; i++) printf("%d ", ids[i]);
+            printf("|");
+            for (int i = 0, k = 0; songs && i < n; i++) for (; k < ends[i]; k++) printf("%d%s", songs[k], k + 1 < ends[i] ? "," : " ");
+            free(songs);
             printf("\n");
             fflush(stdout);
         }
