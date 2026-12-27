@@ -10,6 +10,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   play have in common counts more. The song a mix starts from still leads.
 - **Reset in the equalizer:** at the bottom of the editor. It asks first, then sets the five sliders or every PEQ gain to 0 and switches cuts off.
   Bands stay where they are, and the other mode keeps its values.
+- **New Sendspin screen:** a record that turns into the cover, with waves that follow the sound, in every theme. The gear at the bottom opens the
+  Sendspin settings. Working mode now says **Sendspin In** for playing Music Assistant's sound on the Disc.
 
 ## 5.3.1
 
