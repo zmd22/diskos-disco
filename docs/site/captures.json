@@ -1,328 +1,9 @@
 {
-  "release": "v3.6.1",
-  "source_commit": "c4ff8e83eb6f6dfb24d7a6ab9ebf5d78eb357b96",
+  "release": "v5.3.1",
+  "source_commit": "9905f1d556661e071b05e1c23fd0cd05aecbcdb9",
   "renderer": "LVGL host-render; production screen code with sample catalog and listening history",
   "artwork": "Original geometric demo sleeves, not official album artwork",
   "captures": [
-    {
-      "file": "zune/magenta-menu.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-home",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "ZHFOCUS": "0"
-      }
-    },
-    {
-      "file": "zune/magenta-music.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-np",
-      "options": {
-        "SITE_ACCENT": "ec008c"
-      }
-    },
-    {
-      "file": "zune/magenta-coverflow.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "ALBUM_VIEW": "2",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/magenta-wall.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "ALBUM_VIEW": "1",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/magenta-quick.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-quick",
-      "options": {
-        "SITE_ACCENT": "ec008c"
-      }
-    },
-    {
-      "file": "zune/magenta-stats.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "statsapp",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "STATS_WRAP": "0"
-      }
-    },
-    {
-      "file": "zune/magenta-immersive.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-immersive",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "SITE_IMM_CONTROLS": "1"
-      }
-    },
-    {
-      "file": "zune/cyan-menu.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-home",
-      "options": {
-        "SITE_ACCENT": "00b7d8",
-        "ZHFOCUS": "0"
-      }
-    },
-    {
-      "file": "zune/cyan-music.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-np",
-      "options": {
-        "SITE_ACCENT": "00b7d8"
-      }
-    },
-    {
-      "file": "zune/cyan-coverflow.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "00b7d8",
-        "ALBUM_VIEW": "2",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/cyan-wall.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "00b7d8",
-        "ALBUM_VIEW": "1",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/cyan-quick.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-quick",
-      "options": {
-        "SITE_ACCENT": "00b7d8"
-      }
-    },
-    {
-      "file": "zune/cyan-stats.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "statsapp",
-      "options": {
-        "SITE_ACCENT": "00b7d8",
-        "STATS_WRAP": "0"
-      }
-    },
-    {
-      "file": "zune/cyan-immersive.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-immersive",
-      "options": {
-        "SITE_ACCENT": "00b7d8",
-        "SITE_IMM_CONTROLS": "1"
-      }
-    },
-    {
-      "file": "zune/orange-menu.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-home",
-      "options": {
-        "SITE_ACCENT": "ff751f",
-        "ZHFOCUS": "0"
-      }
-    },
-    {
-      "file": "zune/orange-music.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-np",
-      "options": {
-        "SITE_ACCENT": "ff751f"
-      }
-    },
-    {
-      "file": "zune/orange-coverflow.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "ff751f",
-        "ALBUM_VIEW": "2",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/orange-wall.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "ff751f",
-        "ALBUM_VIEW": "1",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/orange-quick.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-quick",
-      "options": {
-        "SITE_ACCENT": "ff751f"
-      }
-    },
-    {
-      "file": "zune/orange-stats.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "statsapp",
-      "options": {
-        "SITE_ACCENT": "ff751f",
-        "STATS_WRAP": "0"
-      }
-    },
-    {
-      "file": "zune/orange-immersive.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-immersive",
-      "options": {
-        "SITE_ACCENT": "ff751f",
-        "SITE_IMM_CONTROLS": "1"
-      }
-    },
-    {
-      "file": "zune/lime-menu.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-home",
-      "options": {
-        "SITE_ACCENT": "9bd238",
-        "ZHFOCUS": "0"
-      }
-    },
-    {
-      "file": "zune/lime-music.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-np",
-      "options": {
-        "SITE_ACCENT": "9bd238"
-      }
-    },
-    {
-      "file": "zune/lime-coverflow.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "9bd238",
-        "ALBUM_VIEW": "2",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/lime-wall.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "9bd238",
-        "ALBUM_VIEW": "1",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
-    {
-      "file": "zune/lime-quick.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-quick",
-      "options": {
-        "SITE_ACCENT": "9bd238"
-      }
-    },
-    {
-      "file": "zune/lime-stats.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "statsapp",
-      "options": {
-        "SITE_ACCENT": "9bd238",
-        "STATS_WRAP": "0"
-      }
-    },
-    {
-      "file": "zune/lime-immersive.webp",
-      "theme": 13,
-      "variant": 0,
-      "scene": "preview-immersive",
-      "options": {
-        "SITE_ACCENT": "9bd238",
-        "SITE_IMM_CONTROLS": "1"
-      }
-    },
-    {
-      "file": "zune/light-music.webp",
-      "theme": 13,
-      "variant": 1,
-      "scene": "preview-np",
-      "options": {
-        "SITE_ACCENT": "ec008c"
-      }
-    },
-    {
-      "file": "zune/light-menu.webp",
-      "theme": 13,
-      "variant": 1,
-      "scene": "preview-home",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "ZHFOCUS": "0"
-      }
-    },
-    {
-      "file": "zune/light-wall.webp",
-      "theme": 13,
-      "variant": 1,
-      "scene": "preview-albums",
-      "options": {
-        "SITE_ACCENT": "ec008c",
-        "ALBUM_VIEW": "1",
-        "ZUNE_LIBRARY_FIXTURE": "1",
-        "PREVIEW_SETTLE": "3200"
-      }
-    },
     {
       "file": "screens/disco-music.webp",
       "theme": 10,
@@ -835,6 +516,325 @@
       "options": {},
       "source_commit": "ec0b9002deca540128f574fe6f238d9076e45ee7",
       "release": "v5.2.0"
+    },
+    {
+      "file": "zune/magenta-menu.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-home",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "ZHFOCUS": "0"
+      }
+    },
+    {
+      "file": "zune/magenta-music.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "SITE_ACCENT": "ec008c"
+      }
+    },
+    {
+      "file": "zune/magenta-coverflow.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "ALBUM_VIEW": "2",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/magenta-wall.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "ALBUM_VIEW": "1",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/magenta-quick.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {
+        "SITE_ACCENT": "ec008c"
+      }
+    },
+    {
+      "file": "zune/magenta-stats.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "statsapp",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "STATS_WRAP": "0"
+      }
+    },
+    {
+      "file": "zune/magenta-immersive.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-immersive",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "SITE_IMM_CONTROLS": "1"
+      }
+    },
+    {
+      "file": "zune/cyan-menu.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-home",
+      "options": {
+        "SITE_ACCENT": "00b7d8",
+        "ZHFOCUS": "0"
+      }
+    },
+    {
+      "file": "zune/cyan-music.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "SITE_ACCENT": "00b7d8"
+      }
+    },
+    {
+      "file": "zune/cyan-coverflow.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "00b7d8",
+        "ALBUM_VIEW": "2",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/cyan-wall.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "00b7d8",
+        "ALBUM_VIEW": "1",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/cyan-quick.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {
+        "SITE_ACCENT": "00b7d8"
+      }
+    },
+    {
+      "file": "zune/cyan-stats.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "statsapp",
+      "options": {
+        "SITE_ACCENT": "00b7d8",
+        "STATS_WRAP": "0"
+      }
+    },
+    {
+      "file": "zune/cyan-immersive.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-immersive",
+      "options": {
+        "SITE_ACCENT": "00b7d8",
+        "SITE_IMM_CONTROLS": "1"
+      }
+    },
+    {
+      "file": "zune/orange-menu.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-home",
+      "options": {
+        "SITE_ACCENT": "ff751f",
+        "ZHFOCUS": "0"
+      }
+    },
+    {
+      "file": "zune/orange-music.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "SITE_ACCENT": "ff751f"
+      }
+    },
+    {
+      "file": "zune/orange-coverflow.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "ff751f",
+        "ALBUM_VIEW": "2",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/orange-wall.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "ff751f",
+        "ALBUM_VIEW": "1",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/orange-quick.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {
+        "SITE_ACCENT": "ff751f"
+      }
+    },
+    {
+      "file": "zune/orange-stats.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "statsapp",
+      "options": {
+        "SITE_ACCENT": "ff751f",
+        "STATS_WRAP": "0"
+      }
+    },
+    {
+      "file": "zune/orange-immersive.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-immersive",
+      "options": {
+        "SITE_ACCENT": "ff751f",
+        "SITE_IMM_CONTROLS": "1"
+      }
+    },
+    {
+      "file": "zune/lime-menu.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-home",
+      "options": {
+        "SITE_ACCENT": "9bd238",
+        "ZHFOCUS": "0"
+      }
+    },
+    {
+      "file": "zune/lime-music.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-np",
+      "options": {
+        "SITE_ACCENT": "9bd238"
+      }
+    },
+    {
+      "file": "zune/lime-coverflow.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "9bd238",
+        "ALBUM_VIEW": "2",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/lime-wall.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "9bd238",
+        "ALBUM_VIEW": "1",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
+    },
+    {
+      "file": "zune/lime-quick.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-quick",
+      "options": {
+        "SITE_ACCENT": "9bd238"
+      }
+    },
+    {
+      "file": "zune/lime-stats.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "statsapp",
+      "options": {
+        "SITE_ACCENT": "9bd238",
+        "STATS_WRAP": "0"
+      }
+    },
+    {
+      "file": "zune/lime-immersive.webp",
+      "theme": 13,
+      "variant": 0,
+      "scene": "preview-immersive",
+      "options": {
+        "SITE_ACCENT": "9bd238",
+        "SITE_IMM_CONTROLS": "1"
+      }
+    },
+    {
+      "file": "zune/light-music.webp",
+      "theme": 13,
+      "variant": 1,
+      "scene": "preview-np",
+      "options": {
+        "SITE_ACCENT": "ec008c"
+      }
+    },
+    {
+      "file": "zune/light-menu.webp",
+      "theme": 13,
+      "variant": 1,
+      "scene": "preview-home",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "ZHFOCUS": "0"
+      }
+    },
+    {
+      "file": "zune/light-wall.webp",
+      "theme": 13,
+      "variant": 1,
+      "scene": "preview-albums",
+      "options": {
+        "SITE_ACCENT": "ec008c",
+        "ALBUM_VIEW": "1",
+        "ZUNE_LIBRARY_FIXTURE": "1",
+        "PREVIEW_SETTLE": "3200"
+      }
     }
   ]
 }
