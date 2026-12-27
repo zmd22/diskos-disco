@@ -45,6 +45,8 @@ The light on the cover is worked out again every two seconds, on a coarse grid t
 around the sun are drawn, once a second. Nothing moves while the music is paused.
 
 Counted with the Disc's own build in an emulator: about 6 million instructions a second for the whole interface while a song plays, against 14
-for Tide in the same test. On a real Disc the interface used 1.2 % of one of the two processor cores (54 seconds on Now Playing, screen on).
+for Tide in the same test. On a real Disc the interface used 1.2 % of one of the two processor cores (54 seconds on Now Playing, screen on),
+and 25 % on average, 67 % at the most, while someone was busily tapping, dragging and skipping for 90 seconds. The volume screen draws only the
+part of the moon that changes.
 
 In the settings files Ring is preset 8 and its keys start with `ring_`. The code is in `ui/ring.c`.

@@ -530,7 +530,7 @@ static uint32_t moon_ink(void) {
     return mix(g_night, 0x000000, 180);
 }
 /* pass 0, below the words: the dark side, and black where it is lit; pass 1, above them: the lit side, with what is white turned to dark */
-static void moon_draw(lv_obj_t *o, lv_layer_t *layer, const moon_t *m, int pass) {
+static FAST void moon_draw(lv_obj_t *o, lv_layer_t *layer, const moon_t *m, int pass) {
     lv_area_t box = { m->x - m->r - 1, m->y - m->r - 1, m->x + m->r, m->y + m->r }, a;
     if (!layer->draw_buf || (pass && m->level <= 0) || !lv_area_intersect(&a, &box, &layer->_clip_area) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
     if (lv_color_format_get_size(layer->color_format) != 4) return;
@@ -542,17 +542,20 @@ static void moon_draw(lv_obj_t *o, lv_layer_t *layer, const moon_t *m, int pass)
         int dy = 2 * (y - m->y) + 1, room = (2 * r + 1) * (2 * r + 1) - dy * dy;
         if (room <= 0) continue;
         int half = ot_isqrt32((uint32_t)LV_MAX(0, 4 * r * r - dy * dy) * 1024), edge = m->x * 64 + half * (m->level * 2 - 256) / 256;   /* 1/64 px: where the light ends */
-        for (int x = a.x1; x <= a.x2; x++) {
-            int dx = 2 * (x - m->x) + 1, q = dx * dx + dy * dy, in = 256, on = m->level >= 256 ? 256 : m->level <= 0 ? 0 : ot_clamp256((edge - x * 64) * 4);
+        int full = m->level >= 256, none = m->level <= 0, last = pass && !full ? LV_MIN(a.x2, edge / 64 + 1) : a.x2;
+        for (int x = a.x1; x <= last; x++) {
+            int dx = 2 * (x - m->x) + 1, q = dx * dx + dy * dy, in = 256, on = full ? 256 : none ? 0 : ot_clamp256((edge - x * 64) * 4);
             if (q >= (2 * r + 1) * (2 * r + 1)) continue;
             if (pass && !on) continue;
             if (q > (2 * r - 3) * (2 * r - 3)) in = ot_clamp256((2 * r + 1) * 128 - ot_isqrt32((uint32_t)q * 1024) * 4);
             uint32_t p = d[x] & 0xFFFFFFu, c;
             if (!pass) {
-                c = m->glass ? mix(dark, p, 150) : mix(dark, 0x000000, 256 - ot_clamp256((dx + dy) * 60 / (2 * r) + 40));
-                if (m->glass && q > (2 * r - 4) * (2 * r - 4)) c = mix(line, c, 70);
-                if (on >= 256) c = 0;
-                else if (on) c = mix(0, c, on);
+                if (on >= 256) c = 0;                   /* the lit side: black, for the words the second pass reads */
+                else {
+                    c = m->glass ? mix(dark, p, 150) : mix(dark, 0x000000, 256 - ot_clamp256((dx + dy) * 60 / (2 * r) + 40));
+                    if (m->glass && q > (2 * r - 4) * (2 * r - 4)) c = mix(line, c, 70);
+                    if (on) c = mix(0, c, on);
+                }
             } else {
                 int t = (int)(p >> 8 & 255), s = (dx * 5 + dy * 6) * 32 / r / 8;      /* white words are 255 on black; the moon is a little darker on its far side */
                 if (on < 256) t = t < 128 ? 0 : 255;                                /* on the line between light and dark: word or not */
@@ -1423,12 +1426,33 @@ static void ring_volume_set(int v) {
     v_val = v < 0 ? 0 : v > VOL_MAX ? VOL_MAX : v;
     if (!v_num || v_val == was) return;
     snprintf(b, sizeof b, "%d", v_val);
+    /* The number: only where its figures are. The label itself would ask for a box twice as wide and high, which is most of
+     * the moon, at every step while a volume key is held. */
+    lv_display_t *disp = lv_obj_get_display(v_num);
+    lv_area_t n0, n1;
+    lv_font_glyph_dsc_t g;
+    lv_obj_update_layout(v_num);                    /* what others still have to lay out draws itself as always */
+    lv_obj_get_coords(v_num, &n0);
+    lv_display_enable_invalidation(disp, false);
     ot_put(v_num, b);
-    int x0 = 360 * LV_MIN(was, v_val) / VOL_MAX, x1 = 360 * LV_MAX(was, v_val) / VOL_MAX;   /* the light's edge swept from here to there, more so in the middle */
-    lv_area_t a;
-    lv_obj_get_coords(v_light, &a);
-    lv_area_set(&a, a.x1 + LV_MIN(x0, 180) - 2, a.y1, a.x1 + LV_MAX(x1, 180) + 2, a.y2);
-    lv_obj_invalidate_area(v_light, &a);
+    lv_obj_update_layout(v_num);
+    lv_display_enable_invalidation(disp, true);
+    lv_obj_get_coords(v_num, &n1);
+    if (lv_font_get_glyph_dsc(&font_ring_152, &g, '0', 0)) {
+        int top = n1.y1 + lv_font_get_line_height(&font_ring_152) - font_ring_152.base_line - g.ofs_y - g.box_h;
+        lv_area_t ink = { LV_MIN(n0.x1, n1.x1) - 2, top - 4, LV_MAX(n0.x2, n1.x2) + 2, top + g.box_h + 4 };
+        lv_obj_invalidate_area(v_light, &ink);
+    } else lv_obj_invalidate(v_light);
+    /* only what the edge of the light swept over, in strips: it is curved, one box around it would be most of the moon */
+    lv_area_t box;
+    lv_obj_get_coords(v_light, &box);
+    int l0 = LV_MIN(was, v_val) * 256 / VOL_MAX * 2 - 256, l1 = LV_MAX(was, v_val) * 256 / VOL_MAX * 2 - 256;
+    for (int y = 0; y < W; y += 24) {
+        int d0 = abs(y - 180), d1 = abs(y + 24 - 180), h[2] = { ot_isqrt32((uint32_t)(180 * 180 - LV_MIN(d0, d1) * LV_MIN(d0, d1))), ot_isqrt32((uint32_t)(180 * 180 - LV_MAX(d0, d1) * LV_MAX(d0, d1))) };
+        int x0 = LV_MIN(h[0] * l0, h[1] * l0) / 256, x1 = LV_MAX(h[0] * l1, h[1] * l1) / 256;
+        lv_area_t a = { box.x1 + 180 + x0 - 3, box.y1 + y, box.x1 + 180 + x1 + 3, box.y1 + y + 23 };
+        lv_obj_invalidate_area(v_light, &a);
+    }
 }
 static void vol_cb(lv_event_t *e) {                 /* runs before the owner's handler, which reads the value */
     static int y0, x0, v0, moved;
