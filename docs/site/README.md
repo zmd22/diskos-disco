@@ -31,7 +31,7 @@ and `site.js`. Link to a release by its tag: Disco 4 and 5 install differently.
 
 - `themes/` has Now Playing in all twelve themes, rendered from 5.0.5 (Braun, Disco and Tide from 5.2.0) with `host-render` and enlarged to 720 pixels.
 - `themes/peek.webp` and the GIFs in `peek/` are from 5.3.0: 240 pictures from `host-render`, 30 a second, with `soundtap_levels()` reading a made-up
-  song of 8 seconds that repeats. The other pictures in `peek/` and those in `smart/` are the interface in the simulator, with invented music.
+  song of 8 seconds that repeats. `peek/volume.webp` and `smart/mix.webp` are from 5.3.1. The other pictures in `peek/` and those in `smart/` are the interface in the simulator, with invented music.
 - `tide/` and `blink/` are cut from renders of the real interface (test versions `f5fb452` and `b994aed`), not from the concept drawings.
 - `big/` holds four pictures from `screens/` and `smart/`, enlarged to 720 pixels.
 - `share.jpg` is the preview picture for links: the ball while it turns, at 1600 × 900.
