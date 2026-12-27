@@ -134,7 +134,7 @@ static int unescape(const char *s, int n, char *dst, int dstsz) {
  * Swap in the scanner's tag TITLE (mdb_tag_title_by_path) as the track is PUBLISHED, so consumers never see the
  * title change mid-track (a title change reads as a new track to the play-start confirm and to Last.fm). One
  * lookup per path, cached whether or not it found a title. Caller must hold g_mu. */
-static char g_tfix_path[256], g_tfix_title[160];
+static char g_tfix_path[TRACK_PATH], g_tfix_title[160];
 static int  g_tfix_ok;
 static void fix_filename_title(char *title, int cap, const char *path) {
     const char *base = strrchr(path, '/');
@@ -266,7 +266,7 @@ static void parse_a2_frame(const char *payload, int len) {
     int nt = jsmn_parse(&p, payload, len, tk, 64);
     if (nt < 1) return;
     pthread_mutex_lock(&g_mu);
-    char oldpath[256];
+    char oldpath[TRACK_PATH];
     snprintf(oldpath, sizeof oldpath, "%s", g_state.path);   /* detect a track-identity change */
     int v;
     v = find_val(payload, tk, nt, "state");

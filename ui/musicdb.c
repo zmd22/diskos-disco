@@ -16,6 +16,7 @@
 #include <pthread.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/prctl.h>
 #include <time.h>
 #include <stdatomic.h>
 #include <unistd.h>
@@ -734,13 +735,28 @@ void mdb_load_start(void) {
     if (!g_ld.pending) mdb_load();
 }
 
+/* Holds off writers until songs_end, so that the song list can't turn out locked halfway. 0 = it is locked now. */
+static int songs_begin(sqlite3 *d, int *ours) {
+    if (!d) return 0;
+    *ours = sqlite3_get_autocommit(d) && sqlite3_exec(d, "BEGIN;", 0, 0, 0) == SQLITE_OK;
+    if (total_of(d, "SELECT COUNT(*) FROM (SELECT 1 FROM SONG LIMIT 1);") >= 0) return 1;
+    if (*ours) sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
+    return 0;
+}
 int mdb_load(void) {
     mdb_load_wait();
+    sqlite3 *d = db() ? db_read_wait(1000) : NULL;
+    int ours = 0;
+    if (!songs_begin(d, &ours)) {  /* the list there is stays: it was fine a moment ago */
+        g_load_err = 1;
+        return g_n;
+    }
     g_total = -1;
     groups_free();                 /* library reloaded -> drop cached Artists/Albums/Genres */
     int old = g_n;
     songset_t set = { .v = g_songs, .cap = g_cap };
-    songs_read(db() ? db_read() : NULL, &set);
+    songs_read(d, &set);
+    if (ours) sqlite3_exec(d, "COMMIT;", 0, 0, 0);
     /* a list still on screen may point at rows that are gone now: they read as empty, never as freed text */
     for (int i = set.n; i < old && i < set.cap; i++) set.v[i] = (mdb_row_t){ 0, "", "", "", "", "", 0, 0, 0, 0, 0, 0, 0, 0 };
     strs_free(g_strs);
@@ -2834,7 +2850,7 @@ static sqlite3_int64 mdb_scalar_i64(sqlite3 *d, const char *sql, int *ok) {
  * overflow. A UID handed out here is never reused for the life of the DB.
  *
  * THREADING: the read and the bump are two calls on the shared g_db connection. That is safe only because
- * playlist creation/import is UI-thread-only (mdb_playlist_create from npmenus, mdb_import_m3u_* from
+ * playlist creation/import is UI-thread-only (mdb_playlist_create from npmenus, mdb_import_step from
  * settings - both LVGL handlers on the one UI thread; the scanner thread never creates playlists). This is
  * not a new constraint: mdb_playlist_create already opens a SAVEPOINT on g_db, and SQLite cannot run two
  * transactions on one connection, so concurrent creation was never supported. Any future off-thread
@@ -3128,7 +3144,13 @@ long mdb_playlist_create(const char *name) {
  * 0 otherwise. `hard_err` (optional) distinguishes a real DB failure (prepare/step error) from a
  * benign 0-row result (path not in SONG, or already a member): *hard_err is set to 1 only on a real
  * failure, so an importer can tell "nothing to add" from "the DB write failed mid-import". */
-int mdb_playlist_add_song_ex(long pid, const char *path, int *hard_err) {
+/* The rows of one file are looked for between these two IDs only (inclusive): SONG has no index on PATH, so without it every
+ * lookup reads the whole table. */
+typedef struct {
+    int lo, hi;
+} id_span_t;
+static const id_span_t ANY_ID = { 0, INT_MAX };
+static int playlist_add_song_in(long pid, const char *path, id_span_t in, int *hard_err) {
     if (hard_err) *hard_err = 0;
     if (pid <= 0 || !path || !path[0]) return 0;
     sqlite3 *d = db();
@@ -3138,13 +3160,15 @@ int mdb_playlist_add_song_ex(long pid, const char *path, int *hard_err) {
     }
     sqlite3_stmt *st;
     const char *sql = "INSERT OR IGNORE INTO CUSTOM_PLAYLIST (" PL_COLS ") "
-                      "SELECT ?1," PL_SRC " FROM SONG S WHERE S.PATH=?2 " PL_NODUP " GROUP BY S.PATH,IFNULL(S.TRACK,0) ORDER BY MIN(S.ID);";
+                      "SELECT ?1," PL_SRC " FROM SONG S WHERE S.PATH=?2 AND S.ID BETWEEN ?3 AND ?4 " PL_NODUP " GROUP BY S.PATH,IFNULL(S.TRACK,0) ORDER BY MIN(S.ID);";
     if (sqlite3_prepare_v2(d, sql, -1, &st, NULL) != SQLITE_OK) {
         if (hard_err) *hard_err = 1;
         return 0;
     }
     sqlite3_bind_int64(st, 1, pid);
     sqlite3_bind_text(st, 2, path, -1, SQLITE_STATIC);
+    sqlite3_bind_int(st, 3, in.lo);
+    sqlite3_bind_int(st, 4, in.hi);
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
     if (rc != SQLITE_DONE) {
@@ -3154,6 +3178,9 @@ int mdb_playlist_add_song_ex(long pid, const char *path, int *hard_err) {
     /* OR IGNORE + SELECT-from-SONG can succeed (DONE) yet insert 0 rows (path not in
      * SONG, or already present) - report a real add only when a row changed. */
     return (sqlite3_changes(d) > 0) ? 1 : 0;
+}
+int mdb_playlist_add_song_ex(long pid, const char *path, int *hard_err) {
+    return playlist_add_song_in(pid, path, ANY_ID, hard_err);
 }
 int mdb_playlist_add_song(long pid, const char *path) {
     return mdb_playlist_add_song_ex(pid, path, NULL);
@@ -3210,7 +3237,7 @@ int mdb_song_multi(const char *path) {
 }
 /* Add exactly the (path, track) sub-track (a CUE or ISO row) to a playlist. Returns 1 if a row was inserted; *hard_err as
  * in mdb_playlist_add_song_ex. */
-int mdb_playlist_add_subtrack(long pid, const char *path, int track, int *hard_err) {
+static int playlist_add_subtrack_in(long pid, const char *path, int track, id_span_t in, int *hard_err) {
     if (hard_err) *hard_err = 0;
     if (pid <= 0 || !path || !path[0]) return 0;
     sqlite3 *d = db();
@@ -3220,7 +3247,7 @@ int mdb_playlist_add_subtrack(long pid, const char *path, int track, int *hard_e
     }
     sqlite3_stmt *st;
     const char *sql = "INSERT OR IGNORE INTO CUSTOM_PLAYLIST (" PL_COLS ") "
-                      "SELECT ?1," PL_SRC " FROM SONG S WHERE S.PATH=?2 AND IFNULL(S.TRACK,0)=?3 "
+                      "SELECT ?1," PL_SRC " FROM SONG S WHERE S.PATH=?2 AND S.ID BETWEEN ?4 AND ?5 AND IFNULL(S.TRACK,0)=?3 "
                       "AND (IFNULL(S.IS_CUE,0)<>0 OR IFNULL(S.IS_ISO,0)<>0) " PL_NODUP " ORDER BY S.ID LIMIT 1;";
     if (sqlite3_prepare_v2(d, sql, -1, &st, NULL) != SQLITE_OK) {
         if (hard_err) *hard_err = 1;
@@ -3229,6 +3256,8 @@ int mdb_playlist_add_subtrack(long pid, const char *path, int track, int *hard_e
     sqlite3_bind_int64(st, 1, pid);
     sqlite3_bind_text(st, 2, path, -1, SQLITE_STATIC);
     sqlite3_bind_int(st, 3, track);
+    sqlite3_bind_int(st, 4, in.lo);
+    sqlite3_bind_int(st, 5, in.hi);
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
     if (rc != SQLITE_DONE) {
@@ -3236,6 +3265,9 @@ int mdb_playlist_add_subtrack(long pid, const char *path, int track, int *hard_e
         return 0;
     }
     return (sqlite3_changes(d) > 0) ? 1 : 0;
+}
+int mdb_playlist_add_subtrack(long pid, const char *path, int track, int *hard_err) {
+    return playlist_add_subtrack_in(pid, path, track, ANY_ID, hard_err);
 }
 /* 1 if the playlist already holds that exact sub-track. */
 int mdb_playlist_has_subtrack(long pid, const char *path, int track) {
@@ -4069,120 +4101,108 @@ static long playlist_id_by_file_name(const char *stem) {
     sqlite3_finalize(st);
     return hits == 1 ? id : 0;   /* "A?" and "A*" both read "A_": ambiguous -> not treated as already imported */
 }
-/* Resolve an m3u entry to a real SONG.PATH: exact match first, else by filename
- * (so m3u files with relative paths or a different root still resolve). 1=found. */
-/* Escape LIKE metachars (% _ \) so a filename can't wildcard-match the wrong song. Returns 1 on
- * success, 0 if the escaped form would not fit (caller must then reject the match rather than use a
- * silently-truncated pattern that could match the wrong path). */
-static int like_escape(const char *s, char *out, int cap) {
-    int j = 0;
-    for (; *s; s++) {
-        int need = (*s == '%' || *s == '_' || *s == '\\') ? 2 : 1;
-        if (j + need > cap - 1) return 0;                 /* would truncate -> fail */
-        if (need == 2) out[j++] = '\\';
-        out[j++] = *s;
-    }
-    out[j] = 0;
-    return 1;
+/* Every song's file name as a number, with its row: a playlist line finds its song in here instead of in a search through
+ * the whole table (up to six of them for a line whose song is missing). Read once per import. */
+typedef struct {
+    uint32_t h;
+    int id;
+} m3u_name_t;
+static struct {
+    m3u_name_t *v;
+    int n;
+} g_names;
+static uint32_t name_hash(const char *path) {              /* the part after the last '/', small and capital a-z alike */
+    const char *b = strrchr(path, '/');
+    uint32_t h = 2166136261u;
+    for (b = b ? b + 1 : path; *b; b++) h = (h ^ (uint32_t)(*b >= 'A' && *b <= 'Z' ? *b + 32 : (unsigned char)*b)) * 16777619u;
+    return h;
 }
-/* Fill out[] and return 1 iff EXACTLY ONE song PATH matches the LIKE pattern (unambiguous). LIMIT 2
- * so a second row means "ambiguous" -> reject. Uniqueness is only established when the step after the
- * single row is SQLITE_DONE (an error there leaves it unproven). A path too long for out[cap] is also
- * rejected rather than silently truncated (it would fail playlist insertion). */
-/* `herr` (optional) is set to 1 on a real DB error (prepare/bind/step failure) so a caller can tell it
- * apart from a genuine no-match/ambiguous/too-long reject (all of which leave *herr untouched). */
-static int resolve_like(sqlite3 *d, const char *like, char *out, int cap, int *herr) {
+static int name_cmp(const void *a, const void *b) {
+    const m3u_name_t *x = a, *y = b;
+    return x->h != y->h ? (x->h < y->h ? -1 : 1) : (x->id > y->id) - (x->id < y->id);
+}
+static int names_read(sqlite3 *d, m3u_name_t **out) {      /* how many, -1 = failed */
     sqlite3_stmt *st;
-    if (sqlite3_prepare_v2(d, "SELECT PATH FROM SONG WHERE PATH LIKE ? ESCAPE '\\' LIMIT 2;", -1, &st, NULL) != SQLITE_OK) {
-        if (herr) *herr = 1;
+    m3u_name_t *v = NULL;
+    int n = 0, cap = 0, rc;
+    if (!d || sqlite3_prepare_v2(d, "SELECT ID,PATH FROM SONG;", -1, &st, NULL) != SQLITE_OK) return -1;
+    while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+        if (n == cap) {
+            cap = cap ? cap * 2 : 4096;
+            m3u_name_t *g = realloc(v, (size_t)cap * sizeof *v);
+            if (!g) break;
+            v = g;
+        }
+        v[n].id = sqlite3_column_int(st, 0);
+        v[n++].h = name_hash(colt(st, 1));
+    }
+    sqlite3_finalize(st);
+    if (rc != SQLITE_DONE) {
+        free(v);
+        return -1;
+    }
+    if (n) qsort(v, (size_t)n, sizeof *v, name_cmp);
+    *out = v;
+    return n;
+}
+/* The one song file whose path is `want` (whole = 1) or ends in "/" + want, a-z in either case; 1 = found. The rows of one
+ * CUE sheet or ISO are one file. Two different files, or a path too long for out: 0. *herr = 1: the database failed. */
+static int name_find(sqlite3 *d, const char *want, int whole, char *out, int cap, id_span_t *span, int *herr) {
+    sqlite3_stmt *st;
+    uint32_t h = name_hash(want);
+    size_t wl = strlen(want);
+    int lo = 0, hi = g_names.n, found = 0, many = 0;
+    while (lo < hi) {
+        int m = lo + (hi - lo) / 2;
+        if (g_names.v[m].h < h) lo = m + 1;
+        else hi = m;
+    }
+    if (lo == g_names.n || g_names.v[lo].h != h) return 0;
+    if (sqlite3_prepare_v2(d, "SELECT PATH FROM SONG WHERE ID=?;", -1, &st, NULL) != SQLITE_OK) {
+        *herr = 1;
         return 0;
     }
-    if (sqlite3_bind_text(st, 1, like, -1, SQLITE_STATIC) != SQLITE_OK) {
-        sqlite3_finalize(st);
-        if (herr) *herr = 1;
-        return 0;
+    for (int i = lo; i < g_names.n && g_names.v[i].h == h && !many && !*herr; i++) {
+        sqlite3_bind_int(st, 1, g_names.v[i].id);
+        int rc = sqlite3_step(st);
+        if (rc == SQLITE_ROW) {
+            const char *p = (const char *)sqlite3_column_text(st, 0);
+            size_t pl = p ? strlen(p) : 0;
+            int fits = whole ? p && !strcmp(p, want) : pl > wl && p[pl - wl - 1] == '/' && !strcasecmp(p + pl - wl, want);
+            if (!p) *herr = 1;                             /* no memory: not an empty path */
+            else if (fits && found) {
+                if (strcmp(out, p)) many = 1;
+                span->hi = g_names.v[i].id;                /* the IDs come in rising order */
+            } else if (fits && pl >= (size_t)cap) many = 1;
+            else if (fits) {
+                memcpy(out, p, pl + 1);
+                span->lo = span->hi = g_names.v[i].id;
+                found = 1;
+            }
+        } else if (rc != SQLITE_DONE) *herr = 1;           /* DONE: a rescan took the song out meanwhile */
+        sqlite3_reset(st);
     }
-    int r1 = sqlite3_step(st);
-    if (r1 != SQLITE_ROW) {
-        sqlite3_finalize(st);
-        if (r1 != SQLITE_DONE && herr) *herr = 1;
-        return 0;
-    }   /* DONE=no match; else DB error */
-    const char *p = (const char *)sqlite3_column_text(st, 0);   /* NULL here = OOM conversion error, not a real path */
-    if (!p || !p[0]) {
-        sqlite3_finalize(st);
-        if (herr) *herr = 1;
-        return 0;
-    }
-    int plen = (int)strlen(p);
-    int fits = (plen < cap);
-    if (fits) memcpy(out, p, (size_t)plen + 1);          /* copy while the row pointer is still valid */
-    int r2 = sqlite3_step(st);                          /* SQLITE_DONE proves uniqueness; ROW=ambiguous; else error */
-    int fz = sqlite3_finalize(st);
-    if (r2 != SQLITE_DONE || !fits) {
-        if ((r2 != SQLITE_DONE && r2 != SQLITE_ROW) && herr) *herr = 1;   /* a step error (not the benign ambiguous ROW) */
-        if (cap > 0) out[0] = 0;
-        return 0;
-    }
-    if (fz != SQLITE_OK) {
-        if (herr) *herr = 1;
-        if (cap > 0) out[0] = 0;
-        return 0;
-    }   /* deferred error at finalize */
-    return 1;
+    sqlite3_finalize(st);
+    return found && !many && !*herr;
 }
 /* Resolve an m3u entry to a real SONG.PATH: exact match first, then the most SPECIFIC path suffix the
  * entry provides (the full relative path - disambiguates the same basename in different album dirs),
  * then a bare basename. A suffix/basename match is accepted only if UNambiguous; otherwise we reject
  * rather than add the wrong track to a playlist (L36). 1=found. */
-static int song_resolve(const char *entry, char *out, int cap, int *herr) {
+static int song_resolve(const char *entry, char *out, int cap, id_span_t *span, int *herr) {
     sqlite3 *d = db_read();
     if (!d) {
-        if (herr) *herr = 1;
+        *herr = 1;
         return 0;
     }
-    sqlite3_stmt *st;
-    int got = 0;
-    if (sqlite3_prepare_v2(d, "SELECT PATH FROM SONG WHERE PATH=? LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
-        int rc;
-        if (sqlite3_bind_text(st, 1, entry, -1, SQLITE_STATIC) != SQLITE_OK) {
-            if (herr) *herr = 1;
-            rc = SQLITE_ERROR;
-        }
-        else rc = sqlite3_step(st);
-        if (rc == SQLITE_ROW) {
-            const char *pth = (const char *)sqlite3_column_text(st, 0);   /* NULL = OOM conversion error, not a real empty path */
-            if (pth && pth[0]) {
-                snprintf(out, cap, "%s", pth);
-                got = 1;
-            }
-            else if (herr) *herr = 1;
-        } else if (rc != SQLITE_DONE && herr) *herr = 1;      /* a step error, not a clean no-match */
-        if (sqlite3_finalize(st) != SQLITE_OK && herr) *herr = 1;   /* a deferred error surfaces at finalize */
-    } else if (herr) *herr = 1;                               /* prepare failed -> DB error */
-    if (got) return 1;
-    if (herr && *herr) return 0;                           /* stop probing once the DB is erroring */
+    if (name_find(d, entry, 1, out, cap, span, herr)) return 1;
     /* strip a leading "/" or "./" so a relative entry ("Album/Track.flac") reads as a path suffix */
     const char *rel = entry;
     while (rel[0] == '/' || (rel[0] == '.' && rel[1] == '/')) rel += (rel[0] == '/') ? 1 : 2;
-    if (!rel[0]) return 0;
-    char esc[600], like[608];
-    /* 1) most-specific: the full relative path (only if it carries directory components) */
-    if (strchr(rel, '/') && like_escape(rel, esc, sizeof esc)) {
-        snprintf(like, sizeof like, "%%/%s", esc);
-        if (resolve_like(d, like, out, cap, herr)) return 1;
-        if (herr && *herr) return 0;
-    }
-    /* 2) bare basename - accepted only if unambiguous */
     const char *base = strrchr(rel, '/');
-    base = base ? base+1 : rel;
-    if (!base[0]) return 0;
-    if (like_escape(base, esc, sizeof esc)) {
-        snprintf(like, sizeof like, "%%/%s", esc);
-        if (resolve_like(d, like, out, cap, herr)) return 1;
-    }
-    if (!(herr && *herr))
-        fprintf(stderr, "m3u resolve: '%s' unresolved (no match, ambiguous, or too long)\n", entry);
+    if (!rel[0] || (base && !base[1])) return 0;
+    if (!*herr && base && name_find(d, rel, 0, out, cap, span, herr)) return 1;
+    if (!*herr && name_find(d, base ? base + 1 : rel, 0, out, cap, span, herr)) return 1;
     return 0;
 }
 /* Import one .m3u/.m3u8 file as a playlist. The name is the file's own "#PLAYLIST:" directive if present
@@ -4208,13 +4228,15 @@ static int playlist_same_members(sqlite3 *d, long a, long b) {
     return same;
 }
 /* 1 if SONG has a CUE/ISO row (path, track). */
-static int song_subtrack_exists(sqlite3 *d, const char *path, int track) {
+static int song_subtrack_exists(sqlite3 *d, const char *path, int track, id_span_t in) {
     sqlite3_stmt *st;
     int yes = 0;
-    if (sqlite3_prepare_v2(d, "SELECT 1 FROM SONG WHERE PATH=?1 AND IFNULL(TRACK,0)=?2 AND (IFNULL(IS_CUE,0)<>0 OR IFNULL(IS_ISO,0)<>0) LIMIT 1;",
+    if (sqlite3_prepare_v2(d, "SELECT 1 FROM SONG WHERE PATH=?1 AND ID BETWEEN ?3 AND ?4 AND IFNULL(TRACK,0)=?2 AND (IFNULL(IS_CUE,0)<>0 OR IFNULL(IS_ISO,0)<>0) LIMIT 1;",
                           -1, &st, NULL) != SQLITE_OK) return 0;
     sqlite3_bind_text(st, 1, path, -1, SQLITE_STATIC);
     sqlite3_bind_int(st, 2, track);
+    sqlite3_bind_int(st, 3, in.lo);
+    sqlite3_bind_int(st, 4, in.hi);
     yes = (sqlite3_step(st) == SQLITE_ROW);
     sqlite3_finalize(st);
     return yes;
@@ -4381,7 +4403,7 @@ static int import_m3u_file(const char *m3u_path) {
     }
     long pid = 0;
     int added = 0;
-    int db_err = 0;
+    int db_err = 0, missing = 0;
     char line[700];
     int pend_track = 0, has_pend = 0;   /* "#DISKOS-TRACK:n" applies to the next entry line only */
     while (fgets(line, sizeof line, fp)) {
@@ -4424,14 +4446,18 @@ static int import_m3u_file(const char *m3u_path) {
         int entry_ok = (en > 0 && en < (int)sizeof entry);   /* joined path fits (don't resolve a truncated one) */
         char songpath[700];
         int rherr = 0;
-        int found = (entry_ok && song_resolve(entry, songpath, sizeof songpath, &rherr));
-        if (!found && !rherr) found = song_resolve(p, songpath, sizeof songpath, &rherr);   /* still try the intact relative entry */
+        id_span_t in = ANY_ID;
+        int found = (entry_ok && song_resolve(entry, songpath, sizeof songpath, &in, &rherr));
+        if (!found && !rherr) found = song_resolve(p, songpath, sizeof songpath, &in, &rherr);   /* still try the intact relative entry */
         if (rherr) {
             db_err = 1;
             break;
         }   /* a resolver DB error (not a clean miss) -> abandon, don't commit a partial */
-        if (!found) continue;              /* genuine no-match / ambiguous -> skip this line */
-        if (want_track && !song_subtrack_exists(d, songpath, track_no)) {
+        if (!found) {                      /* genuine no-match / ambiguous -> skip this line */
+            missing++;
+            continue;
+        }
+        if (want_track && !song_subtrack_exists(d, songpath, track_no, in)) {
             fprintf(stderr, "m3u import: '%s' track %d not in the library - import incomplete, rolled back\n", songpath, track_no);
             db_err = 1;
             break;   /* a tagged track that can't be found: never commit the rest as if it were whole */
@@ -4445,7 +4471,7 @@ static int import_m3u_file(const char *m3u_path) {
         }
         int aerr = 0;
         /* a tagged entry is ONE CUE/ISO track; an untagged path adds every row of that file (foreign M3U: only the file is known) */
-        if (want_track ? mdb_playlist_add_subtrack(pid, songpath, track_no, &aerr) : mdb_playlist_add_song_ex(pid, songpath, &aerr)) added++;
+        if (want_track ? playlist_add_subtrack_in(pid, songpath, track_no, in, &aerr) : playlist_add_song_in(pid, songpath, in, &aerr)) added++;
         if (aerr) {
             db_err = 1;
             break;
@@ -4453,6 +4479,7 @@ static int import_m3u_file(const char *m3u_path) {
     }
     int read_err = ferror(fp);
     fclose(fp);
+    if (missing) fprintf(stderr, "m3u import: %d line(s) of '%s' name no song in the library, or more than one\n", missing, m3u_path);
     /* Commit only a complete import (at least one track resolved+added, no read error, no DB error, and
      * the COMMIT itself succeeds). Anything else rolls the whole transaction back - no partial playlist
      * persists, so the next scan retries this file cleanly. */
@@ -4475,69 +4502,109 @@ static int import_m3u_file(const char *m3u_path) {
     sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
     return 0;
 }
-/* Scan a directory (one level) for *.m3u / *.m3u8 and import each new one.
- * Returns the number of new playlists imported. */
-/* budget (may be NULL = unlimited): [0] M3U files still allowed, [1] directory entries still allowed */
-static int import_m3u_dir_budget(const char *dir, int *budget) {
-    DIR *d = opendir(dir);
-    if (!d) return 0;
-    int total = 0;
-    struct dirent *e;
-    while ((!budget || (budget[0] > 0 && budget[1] > 0)) && (e = readdir(d))) {
-        if (budget) budget[1]--;
-        const char *n = e->d_name;
-        int L = (int)strlen(n);
-        int ism3u = (L > 4 && !strcasecmp(n+L-4, ".m3u")) || (L > 5 && !strcasecmp(n+L-5, ".m3u8"));
-        if (!ism3u) continue;
-        char path[600];
-        if (snprintf(path, sizeof path, "%s/%s", dir, n) >= (int)sizeof path) continue;   /* too long: skip, never truncate */
-        if (budget) budget[0]--;
-        if (import_m3u_file(path) > 0) total++;
-    }
-    closedir(d);
-    return total;
-}
-static int mdb_import_m3u_dir_leased(const char *dir) {
-    return import_m3u_dir_budget(dir, NULL);
-}
-
-/* Import .m3u/.m3u8 from anywhere on the card, like stock V2.57 (its M3U collector recurses: P257@0x4676a8). Bounded so
- * a huge or looping tree can't hang the UI: at most M3U_WALK_DEPTH levels below <root> and M3U_WALK_DIRS folders.
- * Hidden folders (".x"), "System Volume Information" and symlinks are never entered (a link can loop back up the tree).
- * Folders are visited in readdir order; a playlist whose name already exists is skipped (import_m3u_file), so a
- * repeat import only adds new ones. Returns total playlists imported. */
+/* Import .m3u/.m3u8 from anywhere on the card, like stock V2.57 (its M3U collector recurses: P257@0x4676a8). A thread walks
+ * the card and reads the songs' names, which takes seconds on a full card; then the UI thread imports one file per
+ * mdb_import_step, since playlists are only ever written there. Bounded so a huge or looping tree ends: at most
+ * M3U_WALK_DEPTH levels below <root> and M3U_WALK_DIRS folders. Hidden folders (".x"), "System Volume Information" and
+ * symlinks are never entered (a link can loop back up the tree). Folders are visited in readdir order; a playlist that is
+ * there already is skipped (import_m3u_file), so a repeat import only adds new ones. */
 #define M3U_WALK_DEPTH   8
 #define M3U_WALK_DIRS    4096
 #define M3U_WALK_FILES   512     /* M3U files opened per import */
-#define M3U_WALK_ENTRIES 65536   /* directory entries read per import (both passes) */
-/* budget: [0] folders, [1] M3U files, [2] directory entries still allowed */
-static void import_m3u_walk(const char *dir, int depth, int *budget, int *total) {
-    if (budget[0] <= 0 || budget[1] <= 0 || budget[2] <= 0) return;
-    budget[0]--;
-    *total += import_m3u_dir_budget(dir, budget + 1);
-    if (depth >= M3U_WALK_DEPTH) return;
+#define M3U_WALK_ENTRIES 65536   /* directory entries read per import */
+static struct {
+    pthread_t th;
+    int running;                 /* UI thread only */
+    atomic_int done;
+    char root[64];
+    int dirs, entries;           /* still allowed */
+    char *file[M3U_WALK_FILES];
+    int nfile, next, total;
+} g_imp;
+static void import_m3u_walk(const char *dir, int depth) {
+    if (g_imp.dirs <= 0 || g_imp.entries <= 0 || g_imp.nfile >= M3U_WALK_FILES) return;
+    g_imp.dirs--;
     DIR *d = opendir(dir);
     if (!d) return;
+    char (*sub)[256] = NULL;                               /* folders wait until this one is read: one open folder at a time */
+    int nsub = 0, cap = 0;
     struct dirent *e;
-    while (budget[0] > 0 && budget[2] > 0 && (e = readdir(d))) {
-        budget[2]--;
+    while (g_imp.entries > 0 && g_imp.nfile < M3U_WALK_FILES && (e = readdir(d))) {
+        g_imp.entries--;
         const char *nm = e->d_name;
-        if (nm[0] == '.' || !strcasecmp(nm, "System Volume Information")) continue;
+        size_t L = strlen(nm);
         char path[600];
         if (snprintf(path, sizeof path, "%s/%s", dir, nm) >= (int)sizeof path) continue;   /* too long: skip, never truncate */
+        if ((L > 4 && !strcasecmp(nm + L - 4, ".m3u")) || (L > 5 && !strcasecmp(nm + L - 5, ".m3u8"))) {
+            char *f = strdup(path);
+            if (f) g_imp.file[g_imp.nfile++] = f;
+            continue;
+        }
+        if (depth >= M3U_WALK_DEPTH || nm[0] == '.' || !strcasecmp(nm, "System Volume Information") || L >= sizeof *sub) continue;
         int isdir = e->d_type == DT_DIR;
         if (e->d_type == DT_UNKNOWN) {
             struct stat st;
             isdir = lstat(path, &st) == 0 && S_ISDIR(st.st_mode);
         }   /* lstat: a link is not a dir */
-        if (isdir) import_m3u_walk(path, depth + 1, budget, total);
+        if (!isdir) continue;
+        if (nsub == cap) {
+            void *g = realloc(sub, (size_t)(cap + 32) * sizeof *sub);
+            if (!g) break;
+            sub = g;
+            cap += 32;
+        }
+        memcpy(sub[nsub++], nm, L + 1);
     }
     closedir(d);
+    for (int i = 0; i < nsub; i++) {
+        char path[600];
+        snprintf(path, sizeof path, "%s/%s", dir, sub[i]);
+        import_m3u_walk(path, depth + 1);
+    }
+    free(sub);
 }
-static int mdb_import_m3u_sd_leased(const char *root) {
-    int budget[3] = { M3U_WALK_DIRS, M3U_WALK_FILES, M3U_WALK_ENTRIES }, total = 0;
-    import_m3u_walk(root, 0, budget, &total);
-    return total;
+static void *import_worker(void *arg) {
+    (void)arg;
+    prctl(PR_SET_NAME, (unsigned long)"playlist-find", 0, 0, 0);     /* named in the crash log */
+    if (sd_io_begin()) {
+        import_m3u_walk(g_imp.root, 0);
+        sd_io_end();
+        if (g_imp.nfile) g_names.n = names_read(db_read_wait(4000), &g_names.v);
+    }
+    atomic_store(&g_imp.done, 1);
+    return NULL;
+}
+int mdb_import_start(const char *root) {
+    if (g_imp.running) return -1;
+    memset(&g_imp, 0, sizeof g_imp);
+    snprintf(g_imp.root, sizeof g_imp.root, "%s", root);
+    g_imp.dirs = M3U_WALK_DIRS;
+    g_imp.entries = M3U_WALK_ENTRIES;
+    g_names.v = NULL;
+    g_names.n = 0;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setstacksize(&at, 512 * 1024);            /* SQLite on musl's 128 KB default would be tight */
+    g_imp.running = pthread_create(&g_imp.th, &at, import_worker, NULL) == 0;
+    pthread_attr_destroy(&at);
+    return g_imp.running ? 0 : -1;
+}
+int mdb_import_step(int *total) {
+    if (!g_imp.running) return 0;
+    if (!atomic_load(&g_imp.done)) return 1;
+    if (g_names.n > 0 && g_imp.next < g_imp.nfile && sd_io_begin()) {
+        if (import_m3u_file(g_imp.file[g_imp.next++]) > 0) g_imp.total++;
+        sd_io_end();
+        return 1;
+    }
+    pthread_join(g_imp.th, NULL);
+    for (int i = 0; i < g_imp.nfile; i++) free(g_imp.file[i]);
+    free(g_names.v);
+    g_names.v = NULL;
+    *total = g_names.n < 0 ? -1 : g_imp.total;             /* -1: the library couldn't be read */
+    g_names.n = 0;
+    g_imp.running = 0;
+    return 0;
 }
 
 /* number of playlists - lets callers size a dynamic buffer to the real count (no fixed cap). */
@@ -4785,19 +4852,6 @@ int mdb_search(const char *text, const mdb_row_t **out, int cap) {
     return total;
 }
 
-int mdb_import_m3u_dir(const char *dir) {
-    if (!sd_io_begin()) return 0;
-    int result = mdb_import_m3u_dir_leased(dir);
-    sd_io_end();
-    return result;
-}
-
-int mdb_import_m3u_sd(const char *root) {
-    if (!sd_io_begin()) return 0;
-    int result = mdb_import_m3u_sd_leased(root);
-    sd_io_end();
-    return result;
-}
 
 int mdb_playlist_export(long pid, const char *name, char *outname, int cap) {
     if (!sd_io_begin()) return 0;

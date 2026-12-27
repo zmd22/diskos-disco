@@ -6,6 +6,20 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 - **Peek's volume opens and closes:** every other bar slides up and the rest down as the volume rises, and they shut again towards 0. The cover shows
   faintly through the bars.
+- **Browse Files asks before a rescan.** After you delete, rename, move or copy something, you choose whether to look through the card now.
+- **Import Playlists no longer freezes the screen**, however large the library and the lists. It runs in the background and says what it found.
+- **Covers take far less room on the card.** Songs with the same cover now share one stored picture instead of keeping up to 1 MB each. Covers
+  stored by older versions are taken over as their songs come up.
+- **Less work for battery and flash memory:** touches are written to the log only while Debug Mode is on, and Sendspin wakes up about four
+  times a second instead of 27 while it is connected and nothing plays.
+- **The weather is asked for over an encrypted connection**, so others on the network no longer see your place.
+- **Removed:** a leftover from development that could start remote access at every start, if its file was there. Debug Mode is the only way.
+- **Fixed:** quick taps got lost while the screen was busy.
+- **Fixed:** the library could look empty after a rescan, until the next restart. It now keeps what it has and tries again.
+- **Fixed:** songs with very long file and folder names (from about 85 Japanese or 125 Cyrillic letters) counted as a new song every few seconds
+  and couldn't be queued.
+- **Fixed:** titles, artists and albums came out as rubbish with some MP3 tags ("unsynchronised" ones). Rescan Library once to correct them.
+- **Fixed:** Reset Disco Settings left out about 70 settings, most of them from the newer themes.
 - **Fixed:** the one-time hint on Peek's volume page is no longer painted over when the volume changes.
 
 ## 5.3.0

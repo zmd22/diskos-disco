@@ -56,7 +56,7 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static track_state_t g_state;
 static struct {
     int on, speed;
-    char title[160], artist[160], album[160], path[256];
+    char title[160], artist[160], album[160], path[TRACK_PATH];
     long dur, pos;
     long long at_ms;
     unsigned bump, path_seq;
@@ -743,6 +743,7 @@ static void publish_song(long mpd_dur, int rate) {
     else if (!row || song_read(row, &s) != 0) return;
     size_t len = strlen(s.path);
     g_book = len > 4 && !strcasecmp(s.path + len - 4, ".m4b");
+    s.path[sizeof g_state.path - 1] = 0;                   /* as Disco knows it, or a longer one is a new song at every look */
     pthread_mutex_lock(&g_mu);
     int new_path = strcmp(g_state.path, s.path) != 0 || g_state.queued != g_playq.uid;   /* the same song again is a new play */
     int changed = new_path || g_state.pos_id != base || strcmp(g_state.title, s.title) != 0;
@@ -750,7 +751,7 @@ static void publish_song(long mpd_dur, int rate) {
     snprintf(g_state.title, sizeof g_state.title, "%s", s.title);
     snprintf(g_state.artist, sizeof g_state.artist, "%s", s.artist);
     snprintf(g_state.album, sizeof g_state.album, "%s", s.album);
-    snprintf(g_state.path, sizeof g_state.path, "%.255s", s.path);
+    snprintf(g_state.path, sizeof g_state.path, "%s", s.path);
     if (base) snprintf(g_state.playing_num, sizeof g_state.playing_num, "%d/%d", g_order[g_cur] + 1, g_n);
     else g_state.playing_num[0] = 0;
     g_state.pos_id = base;
@@ -841,7 +842,7 @@ static void adopt(void) {
     FILE *f = fopen(SAVED_AT, "r");
     if (f) {
         if (fscanf(f, "%d %d", &mode, &cur) != 2) cur = -1;
-        else if (fscanf(f, "%d %d %d %255[^\n]", &q.track, &q.cue, &q.iso, q.path) == 4) q.uid = -1;   /* a queued song played */
+        else if (fscanf(f, "%d %d %d %511[^\n]", &q.track, &q.cue, &q.iso, q.path) == 4) q.uid = -1;   /* a queued song played */
         fclose(f);
     }
     if (mode >= MODE_SEQ && mode <= MODE_SINGLE) g_mode = mode;
