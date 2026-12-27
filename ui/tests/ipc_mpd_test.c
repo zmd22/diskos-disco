@@ -12,6 +12,11 @@
 
 void ma_yield(void) {                                      /* Sendspin (ma.c) is not part of this */
 }
+int ma_send_unlimited(void) {                              /* nor is Sendspin Out (ma_send.c) */
+    return 0;
+}
+void ma_send_volume_seen(void) {
+}
 void ma_send(const char *cmd) {
     (void)cmd;
 }
