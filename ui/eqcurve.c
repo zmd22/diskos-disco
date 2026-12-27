@@ -249,7 +249,6 @@ static void smooth(const short *v, int w, float y0, float k, float *y) {
 
 /* ================================ words and small widgets ================================ */
 static const char *const FADER[EQ_NS] = { "Bass", "Warmth", "Voice", "Detail", "Air" };
-static const char *const HINT[EQ_NS] = { "Kick and bass", "Body and fullness", "Singers, speech", "Attack, clarity", "Cymbals, sparkle" };
 static const char *const TYPE[EQT_COUNT] = { "Bell", "Low shelf", "High shelf", "Low cut", "High cut" };
 
 static const lv_font_t *face(int px) {
@@ -738,7 +737,7 @@ static void page_show(void) {
 #define G0 78
 #define GK 6.0f
 #define GLIM 70.0f
-static lv_obj_t *g_val, *g_hint, *g_flab[EQ_NS], *g_bandl, *g_bv[3], *g_hit;
+static lv_obj_t *g_val, *g_flab[EQ_NS], *g_bandl, *g_bv[3], *g_hit, *g_reset;
 
 static float fader_y(int i) {
     return G0 - (float)E.s.simple[i] / 10 * GK;
@@ -804,10 +803,11 @@ static void graph_paint(void) {
 }
 static void values_paint(void) {
     char b[40];
+    lv_color_t back = K.water ? K.fg : K.bg, ink = K.water ? K.bg : K.mut;
+    lv_obj_set_style_text_color(g_reset, eqset_level(&E.s) ? theme_color_mix(ink, back, 110) : ink, 0);   /* faint: nothing to reset */
     if (!E.s.peq) {
         fmt_gain(b, sizeof b, E.s.simple[E.sel], 1, 0);
         put(g_val, b);
-        say(g_hint, HINT[E.sel]);
         for (int i = 0; i < EQ_NS; i++) lv_obj_set_style_text_color(g_flab[i], K.water ? K.bg : i == E.sel ? K.acc : K.mut, 0);
         return;
     }
@@ -943,6 +943,28 @@ static void band_add(lv_event_t *e) {                      /* a new band in the 
     changed();
     lv_async_call(editor_later, NULL);
 }
+static struct {
+    int p, peq;
+} g_ask;                                                   /* what the question was about */
+static void reset_yes(void) {
+    if (screen_current() != SCR_EQ_EDITOR || E.p != g_ask.p || E.s.peq != g_ask.peq || !make_own()) return;
+    eqset_reset(&E.s);
+    for (int k = 0; E.s.peq && k < E.s.nb; k++) curve_band(k);
+    graph_paint();
+    values_paint();
+    changed();
+}
+static void reset_ask(lv_event_t *e) {                     /* it is saved at once, so it asks first */
+    (void)e;
+    if (eqset_level(&E.s)) return;
+    g_ask.p = E.p;
+    g_ask.peq = E.s.peq;
+    fileops_confirm(E.s.peq ? "Reset all bands?" : "Reset all sliders?", E.p < EQ_OWN ? "In a copy of this preset" : "Sets everything to 0 dB", "Reset", reset_yes);
+}
+static void reset_button(lv_obj_t *box, int cx, int cy, int w, lv_color_t c) {
+    g_reset = text(box, E.s.peq ? "Reset" : "Reset all", cx, cy, face(K.pix ? 14 : 18), c);
+    touch(box, cx, 340, w, 36, reset_ask, LV_EVENT_CLICKED, 0, "eq.reset");
+}
 static void pad_open(lv_event_t *e);
 static void editor_show(void) {
     if (loading(V_EDIT)) return;
@@ -975,7 +997,7 @@ static void editor_show(void) {
         stepper(box, '+', 276, 286, 25, fader_step, "eq.plus");
         g_val = text(box, "", 180, 284, face(36), acc);
         touch(box, 180, 284, 120, 50, pad_open, LV_EVENT_CLICKED, 1, "eq.type");
-        g_hint = text(box, "", 180, 326, face(K.pix ? 14 : 16), mut);
+        reset_button(box, 180, 332, 110, mut);   /* at the rim, away from the faders, - and + */
     } else {
         static const char *const TICK[3] = { "100", "1k", "10k" };
         for (int i = 0; i < 3; i++) put(text(box, "", (int)hz_x(100 * pow(10, i)), 234, face(14), mut), TICK[i]);
@@ -991,9 +1013,10 @@ static void editor_show(void) {
             }
         } else text(box, "No bands yet", 180, 280, face(20), mut);
         if (E.s.nb < EQ_NB) {                              /* "of 10" above says it when there is no room */
-            text(box, "+ Add band", 180, 331, face(18), mut);
-            touch(box, 180, 336, 150, 40, band_add, LV_EVENT_CLICKED, 0, "eq.band.add");
+            text(box, "+ Band", 142, 334, face(K.pix ? 14 : 18), mut);
+            touch(box, 132, 340, 84, 36, band_add, LV_EVENT_CLICKED, 0, "eq.band.add");
         }
+        reset_button(box, E.s.nb < EQ_NB ? 220 : 180, 334, 84, mut);
     }
     values_paint();
     graph_paint();

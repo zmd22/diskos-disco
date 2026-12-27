@@ -8,6 +8,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
   and the next hours over a temperature line. Tapping the place to type a city works again, and the forecast follows a new place right away.
 - **Mix can follow your mood:** with **Follow Recent Songs** on (Settings › Library › Smart Playlists, off by default), what the last songs you let
   play have in common counts more. The song a mix starts from still leads.
+- **Reset in the equalizer:** at the bottom of the editor. It asks first, then sets the five sliders or every PEQ gain to 0 and switches cuts off.
+  Bands stay where they are, and the other mode keeps its values.
 
 ## 5.3.1
 
