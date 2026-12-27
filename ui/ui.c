@@ -180,7 +180,7 @@ static unsigned imm_lyric_revision, imm_lyr_tap_revision;
 static long imm_lyr_tap_ms;
 
 static lv_color_t accent;
-static char last_path[256];
+static char last_path[TRACK_PATH];
 static int g_art_force;
 void ui_art_retry(void) {
     last_path[0] = 0;
@@ -191,12 +191,12 @@ int ui_take_art_force(void) {
     g_art_force = 0;
     return f;
 }
-static char g_stat_path[256];   /* last track counted in play history (count once per new track) */
+static char g_stat_path[TRACK_PATH];   /* last track counted in play history (count once per new track) */
 /* Art cache key = album title + the track's PARENT DIRECTORY (not artist). This reuses art
  * within a real album AND within a compilation/various-artists album (same folder), but does
  * not reuse across two genuinely-different albums that merely share a title in different
  * folders. For a flat library it degrades to album-only - no worse than before. */
-static char last_art_key[420];
+static char last_art_key[700];
 static char simple_art_album[160], simple_art_artist[160];
 static int simple_art_reusable;
 void ui_art_redo(void) {
@@ -204,7 +204,7 @@ void ui_art_redo(void) {
     last_art_key[0] = 0;
     g_art_force = 1;
 }  /* key of the art currently shown */
-static char want_art_key[420];  /* key the CURRENT track wants; a finished decode applies only if it matches */
+static char want_art_key[700];  /* key the CURRENT track wants; a finished decode applies only if it matches */
 static char last_seed_a[160];
 static char last_seed_b[160];
 static char cover_src[48];
@@ -719,7 +719,7 @@ static int transport_now(const char *cmd)
     if ((is_prev || (is_next && queue_count() == 0)) && !now.queued && ui_play_mode_now() == 1) {   /* shuffle: Previous goes back to what played (FiiO's player
                                                             * picks another song), Next retraces that before shuffling on */
         int id = 0;
-        char p[256];
+        char p[TRACK_PATH];
         if (is_prev ? sh_back(&id, p, sizeof p) : sh_forward(&id, p, sizeof p)) {
             int ord = id > 0 ? mdb_queue_ord(id, p) : 0;
             if (ord > 0 && ui_queue_jump(ord) == 0) {
@@ -768,7 +768,7 @@ static void transport_cb(lv_event_t *e)
  * main-loop swipe gesture (-> SCR_NPHUB). */
 static int g_cover_px, g_cover_py;
 /* ---- full-screen album art (stock cover.png reuse) ---------------------------------------- */
-static char fsart_path[256];
+static char fsart_path[TRACK_PATH];
 static void fsart_reload_img(void) {
     if (!fsart_img) return;
     lv_image_set_src(fsart_img, NULL);                 /* cache off -> force a fresh decode */
@@ -2031,7 +2031,7 @@ static void zi_controls(int on) {                           /* at once; a tap an
 }
 /* Visible-control metadata: one DB lookup/stat per track, never a per-frame probe. */
 static void imm_tech_text(const track_state_t *st, char *out, size_t size) {
-    static char path[256];
+    static char path[TRACK_PATH];
     static int loaded, br, sr;
     static long long bytes;
     if (!st || !st->have_track) {
@@ -4911,13 +4911,13 @@ static void art_pixels_free(art_pixels_t *p) {
     }
 }
 typedef struct {
-    char track[256];
+    char track[TRACK_PATH];
     art_pixels_t *pixels; /* worker-owned until published; main consumes/frees */
     uint32_t canvas;
     int disco, variant, rgb;
     int  idx;
     char out[40], tout[40], bout[40], sharp[40];
-    char art_key[420];       /* album+dir reuse/staleness key (see last_art_key) */
+    char art_key[700];       /* album+dir reuse/staleness key (see last_art_key) */
     char artist[160], album[160], title[160];
     int online, from_net, noart;                 /* noart: no cover anywhere, the default artwork is shown */
     int  is_clear;           /* "no track" - handled on the main thread; worker skips */
@@ -5299,7 +5299,7 @@ static void art_request_clear(void)
 #define NP_MAXCHAP 256   /* a chpl count is a single byte (<=255) - cover every declared chapter */
 static chapter_t g_chaps[NP_MAXCHAP];
 static int       g_nchaps;
-static char      g_chap_path[256];
+static char      g_chap_path[TRACK_PATH];
 
 /* Build the Now Playing secondary line for a BOOK. Returns 1 if st is a book (out is set - possibly
  * empty when the book carries no chapters), 0 if it isn't a book (caller shows the album line). */
@@ -5505,7 +5505,7 @@ static void make_art_key(const track_state_t *st, char *out, int cap)
         snprintf(out, cap, "%s", st->path);
         return;
     }
-    char dir[256];
+    char dir[TRACK_PATH];
     snprintf(dir, sizeof dir, "%s", st->path);
     char *slash = strrchr(dir, '/');
     if (slash) *slash = '\0';
@@ -5530,7 +5530,7 @@ static void art_settle_tick(void) {                     /* the cover timer: post
 static void update_cover_for_path(const track_state_t *st)
 {
     if (strcmp(last_path, st->path) == 0) return;
-    char art_key[420];
+    char art_key[700];
     make_art_key(st, art_key, sizeof art_key);
     copy_cstr(want_art_key, sizeof want_art_key, art_key);   /* what the live track wants now */
 
@@ -5896,7 +5896,7 @@ static void *art_prewarm_worker(void *arg)
             }
         }
 
-        char path[300];
+        char path[TRACK_PATH];
         if (!mdb_prewarm_next(id, &id, path, sizeof path)) {   /* swept the whole library */
             id = 0;
             pw_sleep(did_work ? 60 : 1800);
@@ -6746,7 +6746,7 @@ void ui_history_tick(const track_state_t *st)
      * through tracks while paused, would inflate play counts + recency for songs never really played. */
     /* only once a song has really been playing for a moment: songs flown past in a burst of skips aren't written
      * to the play history (one fewer database write competing with the player's own per skip) */
-    static char seen[256];
+    static char seen[TRACK_PATH];
     static uint32_t seen_at;
     if (strcmp(seen, st->path)) {
         copy_cstr(seen, sizeof seen, st->path);

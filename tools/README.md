@@ -75,7 +75,6 @@ Notes and limits:
 ## Playback / IPC debugging
 - Player log: `/usr/data/fiio/log/fiio_player.log`
 - PCM state: `/proc/asound/card*/pcm*p/sub*/status` (`RUNNING` = playing)
-- Raw `/player` frame: `/usr/data/psend <FRAME>` (on device)
 
 ## Notes
 - 2.4 GHz Wi-Fi only; SSH drops occasionally. Scripts use short timeouts; just rerun.

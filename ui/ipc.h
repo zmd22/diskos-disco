@@ -2,13 +2,14 @@
 /* Copyright (C) 2026 diskOS contributors */
 #ifndef IPC_H
 #define IPC_H
+#define TRACK_PATH 512    /* a song's path: 256 cut the names of files in scripts that take 2 or 3 bytes a letter */
 typedef struct {
     char title[160];
     char artist[160];
     char album[160];
     char playing_num[24];
     char work_mode[24];
-    char path[256];
+    char path[TRACK_PATH];
     long duration_ms;
     long position_ms;
     int  state;       /* RAW A2 metadata when returned by ipc_get_state() - UNRELIABLE (reports 0 while
@@ -59,11 +60,13 @@ int  ipc_player_mode(void);            /* last a607 player mode this gen: -1=non
 typedef struct {
     int uid;          /* names this entry; never 0 */
     int track, cue, iso;                                   /* which song of the file; track -1 = any */
-    char path[256];
+    char path[TRACK_PATH];
 } ipc_qsong_t;
 void ipc_queue_set(const ipc_qsong_t *q, int n);           /* all waiting songs, in play order */
 int  ipc_queue_play(int uid);                              /* this one now; those before it are skipped. 0=sent */
 int  ipc_queue_took(void);                                 /* the last waiting song that was started or passed over */
+int  ipc_list_follow(int start);                           /* the reserved slot becomes the list and the playing song goes on as its song `start` (from 0) */
+unsigned ipc_list_rev(void);                               /* bumps when that is done */
 #endif
 unsigned ipc_generation(void);         /* bumps on each /ui reattach (player restart) - v2.40 one-shot re-arm */
 #endif

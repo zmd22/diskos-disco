@@ -38,7 +38,7 @@ APP_SRCS += $(APP)/tide.c $(APP)/font_tide_14.c $(APP)/font_tide_16.c $(APP)/fon
 APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_bold_28.c $(APP)/font_dunkel_bold_32.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_12.c $(APP)/font_dunkel_text_14.c $(APP)/font_dunkel_text_16.c $(APP)/font_dunkel_text_18.c $(APP)/font_dunkel_text_20.c $(APP)/font_dunkel_text_24.c $(APP)/font_dunkel_semibold_22.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
 APP_SRCS += $(APP)/peek.c $(APP)/soundtap.c $(APP)/font_peek_14.c $(APP)/font_peek_16.c $(APP)/font_peek_18.c $(APP)/font_peek_20.c $(APP)/font_peek_22.c $(APP)/font_peek_25.c $(APP)/font_peek_29.c $(APP)/font_peek_38.c $(APP)/font_peek_96.c
 APP_SRCS += $(APP)/runner.c
-APP_SRCS += $(APP)/sonic.c
+APP_SRCS += $(APP)/sonic.c $(APP)/instantmix.c
 APP_SRCS += $(APP)/gif_saver.c
 APP_SRCS += $(APP)/volume_overlay.c
 APP_SRCS += $(APP)/discshelf/ui.c $(APP)/discshelf/landing.c $(APP)/discshelf/style.c $(APP)/discshelf/setup.c $(APP)/discshelf/lifecycle.c $(APP)/discshelf/engine.c $(APP)/discshelf/net.c $(APP)/discshelf/json.c $(APP)/discshelf/connection.c $(APP)/discshelf/smb.c $(APP)/discshelf/smb_publish.c
@@ -104,23 +104,6 @@ mq_ui: $(OBJS)
 	   echo "src_md5: $$(cat $(APP_SRCS) $(APP)/*.h $(APP)/vendor/aptx/bluealsa $(APP)/vendor/aptx/libfreeaptx.so.0 2>/dev/null | md5sum | cut -d' ' -f1)"; \
 	 } > $@.manifest
 	@cat $@.manifest
-
-# SongSphere (ui/songsphere): an add-on app, its own program (/usr/data/apps/songsphere/app). It links LVGL, SQLite,
-# mq_ui's screen driver (fb_pan.c) and the Inter fonts, and takes its colours from /tmp/diskos-app-env (written by mq_ui),
-# so it carries no theme engine. On a PC (make CROSS=) the same program draws pictures (SS_SHOT) and times dragging
-# (SS_BENCH) instead of opening the screen.
-SS_SRCS := $(APP)/songsphere/app.c $(APP)/songsphere/sphere.c $(APP)/songsphere/mood.c $(APP)/songsphere/ssdb.c $(APP)/songsphere/platform.c \
-  $(APP)/fb_pan.c $(APP)/font_inter_medium_12.c $(APP)/font_inter_medium_14.c $(APP)/font_inter_medium_16.c \
-  $(APP)/font_inter_medium_20.c $(APP)/font_inter_bold_16.c $(APP)/font_inter_bold_18.c $(APP)/font_inter_bold_22.c
-SS_OBJS := $(patsubst $(APP)/%.c,$(APP)/songsphere/build/%.o,$(SS_SRCS))
-$(APP)/songsphere/build/%.o: $(APP)/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -O2 -c $< -o $@
-songsphere: $(LVGL_SRCS:.c=.o) $(SS_OBJS) $(APP)/sqlite3.o
-	$(CC) $(LDFLAGS) -o $(APP)/songsphere/songsphere $^ $(LDLIBS)
-	cp -f $(APP)/songsphere/songsphere $(APP)/songsphere/songsphere.debug
-	$(CROSS)strip $(APP)/songsphere/songsphere || true
-	@ls -l $(APP)/songsphere/songsphere
 
 # Boot-selector probe (installed read-only at /opt/diskos/bin/diskos-bootprobe by the installer).
 diskos-bootprobe: $(APP)/tools/diskos_bootprobe.c

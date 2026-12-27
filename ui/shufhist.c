@@ -6,7 +6,7 @@
 #include <string.h>
 typedef struct {
     int pos_id;
-    char path[256];
+    char path[512];                                          /* TRACK_PATH */
 } sh_t;
 static sh_t g_h[SH_MAX];
 static int g_n, g_cur = -1, g_exp = -1;

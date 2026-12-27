@@ -57,7 +57,8 @@ A few gestures:
 - **Search:** leave out accents and punctuation if you like; "acdc" finds AC/DC. Words can come from the title, the artist and the album.
 - **Tag music by mood:** hold a song, album or artist, choose **Mood**, and push the cover towards one of the eight moods, or tap the mood. To play one: Library › Moods.
 - **Let chance pick an album:** Apps › Album Roulette. [More](ALBUM_ROULETTE_INSTALL.md)
-- **Play a song next:** hold it in the library, then **Play next**. It works for albums, artists, genres and folders too.
+- **Play a song next:** hold it in the library, then **Play next**. It works for albums, artists, genres and folders too. With Smart Playlists
+  on, a song has **Mix** there instead: that song, then songs that sound like it.
 
 **Queue** holds songs you added yourself. **Up Next** shows them first, then what the player plays anyway.
 

@@ -21,6 +21,7 @@
 #endif /*BSD*/
 #include "../../misc/lv_assert.h"
 #include "../../misc/lv_math.h"
+#include "../../tick/lv_tick.h"
 #include "../../stdlib/lv_mem.h"
 #include "../../stdlib/lv_string.h"
 #include "../../display/lv_display.h"
@@ -43,7 +44,16 @@ typedef struct {
     int root_y;
     int key;
     lv_indev_state_t state;
+    /*diskOS: touches are handed on one press or release at a time*/
+    bool more;              /*stopped early: the queue may hold more*/
+    bool owed_release;      /*the finger moved and lifted since the last read: the move went out first, the lift is next*/
+    int sent_x;
+    int sent_y;
+    uint32_t read_at;
 } lv_evdev_t;
+
+/*diskOS: after a longer pause than this (ms) old taps are dropped, not carried out one after the other*/
+#define TAP_STALE_MS 1000
 
 /**********************
  *   STATIC FUNCTIONS
@@ -113,6 +123,20 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
     lv_evdev_t * dsc = lv_indev_get_driver_data(indev);
     LV_ASSERT_NULL(dsc);
 
+    /*diskOS: a press and its release that both waited in the queue (one slow frame is enough) are two reads, or the tap
+     *would be lost. Neither read sets continue_reading: the main loop looks at the state between them too.*/
+    bool step = lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER && lv_tick_elaps(dsc->read_at) <= TAP_STALE_MS;
+    dsc->read_at = lv_tick_get();
+    dsc->more = false;
+    if(dsc->owed_release) {
+        dsc->owed_release = false;
+        dsc->more = true;
+        data->state = LV_INDEV_STATE_RELEASED;
+        data->point = _evdev_process_pointer(indev, dsc->root_x, dsc->root_y);
+        return;
+    }
+    lv_indev_state_t was = dsc->state;
+
     /*Update dsc with buffered events*/
     struct input_event in = { 0 };
     while(read(dsc->fd, &in, sizeof(in)) > 0) {
@@ -142,6 +166,10 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
                 }
             }
         }
+        else if(step && in.type == EV_SYN && in.code == SYN_REPORT && dsc->state != was) {
+            dsc->more = true;
+            break;
+        }
     }
 
     /*Process and store in data*/
@@ -153,6 +181,12 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
         case LV_INDEV_TYPE_POINTER:
             data->state = dsc->state;
             data->point = _evdev_process_pointer(indev, dsc->root_x, dsc->root_y);
+            if(dsc->more && dsc->state == LV_INDEV_STATE_RELEASED && (dsc->root_x != dsc->sent_x || dsc->root_y != dsc->sent_y)) {
+                data->state = LV_INDEV_STATE_PRESSED;      /*a swipe, not a tap where it began*/
+                dsc->owed_release = true;
+            }
+            dsc->sent_x = dsc->root_x;
+            dsc->sent_y = dsc->root_y;
             break;
         default:
             break;
@@ -212,6 +246,24 @@ err_after_open:
 err_after_malloc:
     lv_free(dsc);
     return NULL;
+}
+
+bool lv_evdev_has_more(lv_indev_t * indev)
+{
+    lv_evdev_t * dsc = lv_indev_get_driver_data(indev);
+    LV_ASSERT_NULL(dsc);
+    return dsc->more;
+}
+
+void lv_evdev_forget(lv_indev_t * indev)
+{
+    lv_evdev_t * dsc = lv_indev_get_driver_data(indev);
+    LV_ASSERT_NULL(dsc);
+    dsc->read_at = lv_tick_get() - TAP_STALE_MS - 1;
+    lv_indev_data_t data;
+    dsc->owed_release = false;
+    lv_memzero(&data, sizeof(data));
+    _evdev_read(indev, &data);
 }
 
 void lv_evdev_set_swap_axes(lv_indev_t * indev, bool swap_axes)

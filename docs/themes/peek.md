@@ -47,6 +47,11 @@ at the foot of a strip is light when it's on and dark when it's off. Drag up or 
 the level. Tap to switch, hold to open the settings. The battery is at the top. To change the fourth strip, remove it in
 **Quick Items** and add another.
 
+## Volume
+
+Eight bars lie over the cover. As the volume rises, every other one slides up and the rest down, until the cover is open at the loudest; at 0 they
+are shut. They are 80 % opaque, so the cover shows faintly through them.
+
 ## What it costs
 
 The strips need the sound. A small library sits in front of discfw's equalizer and copies the music in a coarse form into memory, but only

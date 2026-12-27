@@ -144,6 +144,9 @@ static int pw_store(const char *pw) {
 
 }
 
+int debug_is_on(void) {
+    return access(PWFILE, F_OK) == 0;
+}
 static void refresh(void) {
     char b[96];
     if (g_on) {
@@ -275,7 +278,7 @@ void debug_open(void) {
     /* ON if dropbear is up OR the overlay is still mounted (a partial/stuck state must not read as OFF,
      * so the user can Disable again to fully tear it down). */
     if (!g_busy) {
-        g_on = ON_DISCFW ? access(PWFILE, F_OK) == 0 : ssh_running() || overlay_mounted();
+        g_on = ON_DISCFW ? debug_is_on() : ssh_running() || overlay_mounted();
         if (g_on) pw_load();
         else g_pwtext[0] = 0;
         refresh();

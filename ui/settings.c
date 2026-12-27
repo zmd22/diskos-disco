@@ -558,13 +558,25 @@ static void apply_shutdown(int v) {
     (void)v;
     fileops_confirm("Shut down player?", "Switches the player off", "Shut down", do_shutdown);
 }
-static void apply_import_m3u(int v) {
-    (void)v;
-    int n = mdb_import_m3u_sd("/tmp/sdcard");   /* every folder on the card (bounded walk), like stock V2.57 */
+static void import_tick(lv_timer_t *t) {
+    int n = 0;
+    if (mdb_import_step(&n)) return;
+    lv_timer_delete(t);
     char b[48];
-    if (n <= 0) snprintf(b, sizeof b, "No new playlists found");
+    if (n < 0) snprintf(b, sizeof b, "Library busy - try again");
+    else if (!n) snprintf(b, sizeof b, "No new playlists found");
     else       snprintf(b, sizeof b, "Imported %d playlist%s", n, n == 1 ? "" : "s");
     ui_toast(b);
+}
+static void apply_import_m3u(int v) {
+    (void)v;
+    if (scanner_active()) ui_toast("Wait for the scan to finish");
+    else if (!sd_io_allowed()) ui_toast("SD card is not ready");
+    else if (mdb_import_start("/tmp/sdcard") != 0) ui_toast("Already looking for playlists");    /* every folder on the card, like stock V2.57 */
+    else {
+        lv_timer_create(import_tick, 50, NULL);
+        ui_toast("Looking for playlists...");
+    }
 }
 static void apply_wifi(int v) {
     (void)v;

@@ -18,7 +18,8 @@ c = r'''
 #include <unistd.h>
 #include <sys/stat.h>
 typedef struct lv_timer_t { int unused; } lv_timer_t;
-typedef struct {int have_track;char path[256];long position_ms;} track_state_t;
+#define TRACK_PATH 512
+typedef struct {int have_track;char path[TRACK_PATH];long position_ms;} track_state_t;
 enum { OUT_INTERNAL, OUT_SPDIF, OUT_USB };
 static char root[128],card[256],pcm[256],idpath[300],playpath[300],subpath[350],usbstatus[400];
 #define OUT_USB_CARD card
