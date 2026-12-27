@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='settings-alignment-') as tmp:
    assert has('Display','Outdoor mode')==(theme!=13),(theme,'Outdoor mode must be there to turn off')
    assert has('Playback','Up Next')==(theme in [6,8,15]),theme
    assert ('Help' in pages)==(theme in MENU)!=has('System','How to'),theme
-   assert has('Screensaver & lock','Screensaver style')==(theme in [6,8]),theme
+   assert has('Screensaver & lock','Screensaver style'),theme
    all_cases.append({'theme':theme,'variant':variant,'roots':actual_roots,'pages':pages})
    print(f'PASS theme {theme}/{variant}: common roots, {sum(map(len,pages.values()))} settings rows, ordering and real navigation',flush=True)
 # Optional export supports the review document without changing production settings.

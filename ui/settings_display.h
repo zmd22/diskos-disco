@@ -34,7 +34,7 @@ static const display_entry_t LAYOUT[] = {
     {"imm_style", NULL, NULL, "Lyrics & Immersive", "Immersive style"},
 
     {"saver_idx", NULL, NULL, "Screensaver & lock", "Screensaver delay"},
-    {"saver_style", NULL, NULL, "Screensaver & lock", "Screensaver style"},
+    {SAVER_STYLE_KEY, NULL, NULL, "Screensaver & lock", "Screensaver style"},
     {"zlock_src", NULL, NULL, "Screensaver & lock", NULL},
     {"zlock_tint", NULL, NULL, "Screensaver & lock", NULL},
     {"saver_gif", NULL, NULL, "Screensaver & lock", NULL},
@@ -247,7 +247,7 @@ static int has_music_page(void) {
 static int own_hidden(const setting_t *s) {
     static const char *const keys[] = {"disco_controls", "simple_background", "simple_play_state", "simple_play_mode", "np_font", "np_style",
         "disco_title_al", "disco_progress", "disco_prog_shape", "disco_sheen", "disco_eq", "disco_vol", "disco_side_pick", "disco_qs_style",
-        "disco_scroll", "saver_style"};
+        "disco_scroll"};
     if (s->apply == apply_open_colorpick || s->apply == apply_grp_musicscreen ||
         s->apply == apply_grp_discocolours) return 1;
     if (s->cfg_key) for (size_t i = 0; i < sizeof keys/sizeof keys[0]; i++) if (!strcmp(s->cfg_key, keys[i])) return 1;
@@ -262,7 +262,6 @@ static int display_variant_hidden(const setting_t *s) {
     if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
     if (s->cfg_key && (!strcmp(s->cfg_key, "braun2_controls") || !strcmp(s->cfg_key, "braun_layout")) && !th_braun()) return 1;   /* Braun Music options, only there */
-    if (s->cfg_key && th_zune() && !strcmp(s->cfg_key, "saver_style")) return 1;
     if (s->cfg_key && !th_classic() && (!strcmp(s->cfg_key, "classic_backlight") || !strcmp(s->cfg_key, "classic_bars"))) return 1;
     if (th_classic() && (s->apply == apply_open_colorpick || s->apply == apply_grp_musicscreen)) return 1;   /* Classic: ink accent, one Music layout */
     if (th_classic() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "qs_style"))) return 1;
@@ -297,7 +296,7 @@ static const char *display_disabled_reason(const setting_t *s) {
     if (!strncmp(k, "null_", 5) && !th_null()) return "This option is available in Null.";
     if (!strcmp(k, "simple_background") && !th_simple()) return "This theme uses its own artwork background.";
     if (!strncmp(k, "simple_play_", 12) && !th_simple()) return "These indicators belong to the Squash music screen.";
-    if (!strcmp(k, "saver_style") && (th_braun() || th_disco_family() || th_null())) return "This theme has its own screensaver design.";
+    if (!strcmp(k, SAVER_STYLE_KEY) && gif_saver_chosen()) return "A screensaver GIF is on. Turn it off to use a style.";
     if ((!strcmp(k, "np_style") || !strcmp(k, "disc_colour")) && (th_disco_family() || th_null())) return "This theme uses its own Music and startup design.";
     if (th_dunkel()) {
         if (!strcmp(k, "disco_sheen")) return "Dunkel draws no borders.";

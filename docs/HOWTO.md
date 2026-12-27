@@ -28,6 +28,7 @@ hidden.
 | Send the Disc's music to a Music Assistant speaker | Audio › Working mode › Sendspin Out (first time: allow the Disc in Music Assistant and choose a speaker) |
 | Let MPD apps control the player | Connectivity › MPD Remote Control |
 | Set screensaver and screen-off delays | Display › Screensaver & lock |
+| Choose another screensaver | Display › Screensaver & lock › Screensaver style |
 | Lock the screen when it turns off | Display › Screensaver & lock › Lock on timeout |
 | Set a sleep timer | Playback › Sleep timer |
 | Stop charging at 80 % (or any limit from 50 %) | Battery & power › Charging › Charging Limit |

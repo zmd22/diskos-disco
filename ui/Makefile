@@ -39,7 +39,7 @@ APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold
 APP_SRCS += $(APP)/peek.c $(APP)/soundtap.c $(APP)/font_peek_14.c $(APP)/font_peek_16.c $(APP)/font_peek_18.c $(APP)/font_peek_20.c $(APP)/font_peek_22.c $(APP)/font_peek_25.c $(APP)/font_peek_29.c $(APP)/font_peek_38.c $(APP)/font_peek_96.c
 APP_SRCS += $(APP)/runner.c
 APP_SRCS += $(APP)/sonic.c $(APP)/instantmix.c
-APP_SRCS += $(APP)/gif_saver.c
+APP_SRCS += $(APP)/gif_saver.c $(APP)/saver_style.c $(APP)/font_saver_100.c
 APP_SRCS += $(APP)/volume_overlay.c
 APP_SRCS += $(APP)/discshelf/ui.c $(APP)/discshelf/landing.c $(APP)/discshelf/style.c $(APP)/discshelf/setup.c $(APP)/discshelf/lifecycle.c $(APP)/discshelf/engine.c $(APP)/discshelf/net.c $(APP)/discshelf/json.c $(APP)/discshelf/connection.c $(APP)/discshelf/smb.c $(APP)/discshelf/smb_publish.c
 # Monocypher (BSD-2-Clause / CC0, vendor/monocypher/README.md): X25519, ChaCha20-Poly1305 and SHA-512 for MA Sendspin

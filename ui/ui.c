@@ -5978,12 +5978,6 @@ const char *ui_current_thumb_src(void)
     return thumb_valid ? thumb_src : NULL;
 }
 
-/* Full-screen blurred backdrop path (for the screensaver), or NULL. */
-const char *ui_current_backdrop_src(void)
-{
-    return backdrop_valid ? backdrop_src : NULL;
-}
-
 /* Montserrat covers Latin + Latin-Extended only; it has no Cyrillic/Greek (issue #3:
  * "Ленинград" rendered as boxes) and no CJK ("北京"). Build a per-size fallback chain:
  *   Montserrat(size) -> font_intl(size) [Cyrillic/Greek/Latin-ext, Noto, uncompressed]

@@ -98,7 +98,7 @@ info and scrolling. This doesn't replace on-device audio testing or a target bui
 | Battery & power | Battery details; Battery percentage; Charging (FiiO's firmware: Charging Limit); Idle Power-off; Restart; Shut down |
 | Charging | Charging Limit; Skip Limit Once; Charging Speed; Heat Limit |
 | System | Update; Language; Date & Time; Volume Keys; Default UI; Help; Debug Mode; Reset Disco Settings; About |
-| Screensaver & lock | Screensaver delay; style or lock screen; Screensaver GIF; Clock on GIF; Lock on timeout; Screen-off delay |
+| Screensaver & lock | Screensaver delay; Screensaver style; Zune's lock screen; Screensaver GIF; Clock on GIF; Lock on timeout; Screen-off delay |
 | Menus & gestures | Menu items; Quick Settings items, style and layout; Shortcuts; Navigation side; Menu timeout; Gestures |
 | Theme settings | Colours, Music screen (with Show on screen) and the theme's own switches |
 

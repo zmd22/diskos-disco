@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "gif_saver.h"
+#include "saver_style.h"
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "own_theme.h"
@@ -1123,10 +1124,7 @@ void settings_apply_startup(void) {
         if (simple_cfg_get_int("np_style", -1) < 0) simple_cfg_set_int("np_style", 2);
         simple_cfg_set_int("np_poster_v1", 1);
     }
-    if (!simple_cfg_get_int("saver_ring_v1", 0)) {             /* the Dim Ring clock becomes the screensaver once */
-        if (simple_cfg_get_int("saver_style", -1) < 0) simple_cfg_set_int("saver_style", 5);
-        simple_cfg_set_int("saver_ring_v1", 1);
-    }
+    saver_style_migrate();
     if (!simple_cfg_get_int("accent_red_v1", 0)) {
         if (simple_cfg_get_int("accent_mode", -1) < 0) simple_cfg_set_int("accent_mode", 1);
         if (simple_cfg_get_int("accent_color", -1) < 0) simple_cfg_set_int("accent_color", UI_RED);
@@ -1175,7 +1173,6 @@ static const char *const OPT_NPFONT[] = {"Original", "Inter Semibold", "Nunito B
 static const char *const OPT_FONTSIZE[] = { "Small", "Medium", "Large" };
 static const char *const OPT_ALBUMVIEW[] = { "List", "Wall", "Coverflow" };
 #define GIF_SAVER_HELP "Add your own: Screensavers folder on the SD card."
-static const char *const OPT_SAVERSTYLE[] = { "Cover", "Analog", "Minimal", "Digital", "Vinyl", "Ring" };
 static const char *const OPT_ZLOCK[] = { "Album Art", "Clock Only" };                 /* Zune lock screen (Figma 78) */
 static const char *const OPT_ZLOCK_D[] = { "The cover, time and song while music plays.", "Always the big clock." };
 static const char *const OPT_ZTINT[] = { "White", "All Accent", "Minutes", "Colon", "Hours" };
@@ -1362,8 +1359,8 @@ static const setting_t TABLE[] = {
     {"Control action", ST_CYCLER, "imm_scrub_action", 0, 0, 1, OPT_IMM_CONTROL, 2, NULL, apply_imm_control, 0, "Duration seeks on release and holds lyrics during the drag. Volume adjusts live.", NULL},
     { "Screensaver", ST_CYCLER, "saver_idx",  0, 0, 0, OPT_POWER, 5, NULL, NULL, 2,
       "Idle time before the clock screensaver appears and the screen dims.", NULL },
-    { "Saver Style", ST_CYCLER, "saver_style", 0, 0, 0, OPT_SAVERSTYLE, 6, NULL, NULL, 0,
-      "Choose Cover, Analog, Minimal, Digital, Vinyl or Ring screensaver.", NULL },
+    { "Saver Style", ST_CYCLER, SAVER_STYLE_KEY, 0, 0, 0, saver_style_names, SAVER_STYLES, NULL, NULL, 0,
+      "Theme is the theme's own screensaver. Cover and Vinyl show the time while nothing plays.", NULL },
     { "Screensaver GIF", ST_CHOICE, "saver_gif", 0, 0, 0, gif_saver_names, GIF_SAVER_MAX, NULL, NULL, 0,
       GIF_SAVER_HELP, NULL },
     { "Clock on GIF", ST_TOGGLE, "saver_gif_clock", 0, 1, 1, NULL, 0, NULL, NULL, 1,

@@ -3800,8 +3800,8 @@ int main(int argc, char **argv) {
             usage_note_battery(10, 0);
         } else if (!strcmp(page, "charging")) home_set_status(67, 1, 1, 1);
         else if (!strncmp(page, "saver", 5)) {
-            cfg_set_int_deferred("saver_style", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 5);
-            saver_set_track(st.title, st.artist, NULL, st.path);
+            cfg_set_int_deferred("saver_look", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 6);
+            saver_set_track(st.title, st.artist);
             saver_set_clock("10:09", "Saturday, 3 October");
             saver_set_weather("\xEF\x86\x85  18°C Clear");
             scr = SCR_SAVER;
@@ -4184,7 +4184,7 @@ int main(int argc, char **argv) {
             nav_wait(100);
         }
         if (getenv("ZSAVER_IDLE")) {
-            saver_set_track(NULL, NULL, NULL, NULL);
+            saver_set_track(NULL, NULL);
         }
         if (getenv("ZSAVER_T")) {
             saver_set_clock(getenv("ZSAVER_T"), "");
