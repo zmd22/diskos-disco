@@ -12,6 +12,7 @@
 #include "curvelist.h"
 #include "library.h"
 #include "ui.h"
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -187,18 +188,24 @@ static void unbind_cb(lv_event_t *e) {
     for (int k = 0; k < ZT_BIND; k++) if (g_bind[k].img == lv_event_get_target(e)) g_bind[k].img = NULL;
 }
 static void apply(lv_obj_t *img, const zt_entry_t *c) {
-    size_t n = (size_t)c->px * c->px * 2;
-    zt_pix_t *p = malloc(sizeof *p + n);
+    size_t n = (size_t)c->px * c->px * 2, k = th_ring() && lv_obj_get_style_radius(img, 0) == LV_RADIUS_CIRCLE ? n / 2 : 0;   /* round: with an edge of its own */
+    zt_pix_t *p = malloc(sizeof *p + n + k);
     if (!p) return;
     memcpy(p->px, c->buf, n);
+    for (size_t i = 0; i < k; i++) {
+        int x = 2 * (int)(i % (size_t)c->px) + 1 - c->px, y = 2 * (int)(i / (size_t)c->px) + 1 - c->px;
+        float in = ((float)c->px - sqrtf((float)(x * x + y * y))) / 2 + 0.5f;
+        ((uint8_t *)p->px)[n + i] = (uint8_t)(in <= 0 ? 0 : in >= 1 ? 255 : in * 255);
+    }
     memset(&p->dsc, 0, sizeof p->dsc);
     p->dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-    p->dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+    p->dsc.header.cf = k ? LV_COLOR_FORMAT_RGB565A8 : LV_COLOR_FORMAT_RGB565;
     p->dsc.header.w = c->px;
     p->dsc.header.h = c->px;
     p->dsc.header.stride = c->px * 2;
     p->dsc.data = p->px;
-    p->dsc.data_size = (uint32_t)n;
+    p->dsc.data_size = (uint32_t)(n + k);
+    if (k) lv_obj_set_style_bg_opa(img, LV_OPA_TRANSP, 0);
     lv_image_set_src(img, &p->dsc);
     lv_obj_remove_flag(img, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(img, img_del, LV_EVENT_DELETE, p);

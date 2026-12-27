@@ -22,6 +22,7 @@
 #include "theme_kit.h"
 #include "ui.h"
 #include "peek.h"
+#include "ring.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -532,9 +533,9 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     return b;
 }
 static void menu_list(void) {
-    int blink = th_blink(), top = blink ? 104 : 26, head = blink ? 4 : 46;    /* Blink: the eyes are above, looking at the rows */
+    int blink = th_blink(), ring = th_ring(), top = blink ? 104 : ring ? 0 : 26, head = blink ? 4 : ring ? 0 : 46;    /* Blink: the eyes are above, looking at the rows */
     lv_obj_t *p = sheet_new(top);
-    if (!blink) menu_status(p, 20);
+    lv_obj_t *status = blink ? NULL : menu_status(p, ring ? 14 : 20);
     lv_obj_t *l = g_menu_list = lv_obj_create(p);
     lv_obj_remove_style_all(l);
     lv_obj_set_pos(l, 0, head);
@@ -553,6 +554,17 @@ static void menu_list(void) {
     while (*w && ((unsigned char)*w >= 0x80 || *w == ' ')) {
         if ((unsigned char)*w >= 0xF0) w += 4; else if ((unsigned char)*w >= 0xE0) w += 3;
         else if ((unsigned char)*w >= 0xC0) w += 2; else w++;
+    }
+    if (th_ring()) {
+        menu_np_hit(ring_menu_row(l, 0, LV_SYMBOL_PLAY, &font_dunkel_icons_22, "Now Playing", song));
+        for (int i = 0; i < NMENU; i++)
+            ui_on(ring_menu_row(l, i + 1, MENU[i].glyph, &font_dunkel_icons_22, MENU[i].name, MENU[i].open == weather_app_open ? w : NULL),
+                  menu_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, MENU[i].action, UI_DECORATIVE);
+        ring_menu_done(l, NMENU + 1);
+        ring_veil(p, 0, 34, 1);
+        ring_veil(p, 360 - top - 40, 40, 0);
+        lv_obj_move_foreground(status);
+        return;
     }
     int y = 0;
     lv_obj_t *np = list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song);
@@ -724,18 +736,21 @@ void dunkel_next_up_bar(lv_obj_t *root) {
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
     kit_bare(bar);                                              /* styled here, also when the theme restyles the screen */
-    lv_obj_t *f = lv_obj_create(root);                          /* the last row fades out instead of ending at the icons */
-    lv_obj_remove_style_all(f);
-    lv_obj_set_pos(f, 0, UN_BAR_Y - 22);
-    lv_obj_set_size(f, 360, 22);
-    lv_obj_set_style_bg_color(f, TC(CANVAS), 0);
-    lv_obj_set_style_bg_grad_color(f, TC(CANVAS), 0);
-    lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_main_opa(f, 0, 0);
-    lv_obj_set_style_bg_grad_opa(f, 255, 0);
-    lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(f, LV_OBJ_FLAG_CLICKABLE);
-    kit_bare(f);
+    if (th_ring()) ring_veil(root, UN_BAR_Y - 22, 22, 0);       /* the last row fades out instead of ending at the icons */
+    else {
+        lv_obj_t *f = lv_obj_create(root);
+        lv_obj_remove_style_all(f);
+        lv_obj_set_pos(f, 0, UN_BAR_Y - 22);
+        lv_obj_set_size(f, 360, 22);
+        lv_obj_set_style_bg_color(f, TC(CANVAS), 0);
+        lv_obj_set_style_bg_grad_color(f, TC(CANVAS), 0);
+        lv_obj_set_style_bg_grad_dir(f, LV_GRAD_DIR_VER, 0);
+        lv_obj_set_style_bg_main_opa(f, 0, 0);
+        lv_obj_set_style_bg_grad_opa(f, 255, 0);
+        lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
+        lv_obj_clear_flag(f, LV_OBJ_FLAG_CLICKABLE);
+        kit_bare(f);
+    }
     int dot = 37 + lv_font_get_line_height(TF(UI_12));
     g_un_mode[0] = icon_cell(bar, 50, 0, 84, 62, LV_SYMBOL_SHUFFLE, "Shuffle", TF(UI_12), 36, dot);   /* along the rim: the sides sit higher */
     g_un_mode[1] = icon_cell(bar, 226, 0, 84, 62, LV_SYMBOL_LOOP, "Repeat", TF(UI_12), 36, dot);
@@ -782,8 +797,15 @@ void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     lv_obj_set_style_radius(t, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(t, th_blink() ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-    lv_obj_set_size(t, W, H);
-    lv_obj_set_pos(t, X, y);
+    if (th_ring()) {                                                   /* a small moon, along the glass */
+        float a = (-42.0f + 84.0f * (float)position / (float)total) * 3.14159265f / 180;
+        lv_obj_set_size(t, 12, 12);
+        lv_obj_set_pos(t, (int)(174 + 166 * cosf(a)), (int)(174 + 166 * sinf(a)));
+        lv_obj_set_style_bg_color(t, TC(ACCENT_PRIMARY), 0);
+    } else {
+        lv_obj_set_size(t, W, H);
+        lv_obj_set_pos(t, X, y);
+    }
     lv_obj_remove_flag(t, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(t);
     lv_anim_delete(t, thumb_opa_cb);

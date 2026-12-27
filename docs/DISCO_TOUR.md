@@ -32,7 +32,8 @@ Choose one in **Settings › Display › Theme**. Light or dark, accent colours,
 | **Braun** | Inspired by Dieter Rams: a wall-clock Home, a radio dial for the song, round keys with lamps and one orange accent. [More](themes/braun.md) |
 | **Null** | Pixel type and electric palettes, always dark. [More](themes/null.md) |
 | **Squash** | Big type and easy touches. [More](themes/squash.md) |
-| **Ring, Stone** | The original themes, still available. |
+| **[Ring](themes/ring.md)** | The cover is a planet, and a sun on its orbit shows how far the song is. |
+| **Stone** | The original theme, still available. |
 
 ## Now playing
 

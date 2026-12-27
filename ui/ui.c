@@ -5034,6 +5034,10 @@ static int poster_load_raw(const char *path) {
     return 0;
 }
 
+static int g_art_default;
+int ui_art_is_default(void) {
+    return g_art_default;
+}
 static void apply_art(const art_req_t *job)
 {
     unsigned applied_at = art_clock_ms();
@@ -5042,6 +5046,7 @@ static void apply_art(const art_req_t *job)
     snprintf(thumb_src,    sizeof thumb_src,    "A:/tmp/thumb%d.bmp",    job->idx);
     snprintf(backdrop_src, sizeof backdrop_src, "A:/tmp/backdrop%d.bmp", job->idx);
     g_art_revision++;
+    g_art_default = job->noart;
     if (job->pixels) {
         memcpy(g_coverbuf, job->pixels->cover, sizeof g_coverbuf);
         memset(&g_coverdsc, 0, sizeof g_coverdsc);
@@ -5999,7 +6004,7 @@ static void ui_fonts_init(void)
     th20 = font_thai_20;
     th20.fallback = &font_ja_20;
     th18 = font_thai_18;
-    th18.fallback = th_tide() || th_blink() || th_peek() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
+    th18.fallback = th_tide() || th_blink() || th_peek() || th_ring() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
     th16 = font_thai_16;
     th16.fallback = &font_ja_16;
     th14 = font_thai_14;
@@ -6060,7 +6065,7 @@ static void ui_fonts_init(void)
             disco_font(head[i], px[i], &chain[i]);
         }
     }
-    if (th_tide() || th_blink() || th_peek()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
+    if (th_tide() || th_blink() || th_peek() || th_ring()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         LV_FONT_DECLARE(font_tide_27)
         LV_FONT_DECLARE(font_tide_22)
         LV_FONT_DECLARE(font_tide_20)
@@ -6079,12 +6084,19 @@ static void ui_fonts_init(void)
         LV_FONT_DECLARE(font_peek_18)
         LV_FONT_DECLARE(font_peek_16)
         LV_FONT_DECLARE(font_peek_14)
+        LV_FONT_DECLARE(font_ring_27)
+        LV_FONT_DECLARE(font_ring_23)
+        LV_FONT_DECLARE(font_ring_21)
+        LV_FONT_DECLARE(font_ring_19)
+        LV_FONT_DECLARE(font_ring_17)
+        LV_FONT_DECLARE(font_ring_15)
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
         const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
         const lv_font_t *const blink[7] = {&font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16};
         const lv_font_t *const peek[7] = {&font_peek_25, &font_peek_25, &font_peek_22, &font_peek_20, &font_peek_18, &font_peek_16, &font_peek_14};
-        const lv_font_t *const *face = th_blink() ? blink : th_peek() ? peek : tide;
+        const lv_font_t *const ring[7] = {&font_ring_27, &font_ring_27, &font_ring_23, &font_ring_21, &font_ring_19, &font_ring_17, &font_ring_15};
+        const lv_font_t *const *face = th_blink() ? blink : th_peek() ? peek : th_ring() ? ring : tide;
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
             *head[i] = *face[i];

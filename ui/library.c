@@ -483,6 +483,7 @@ static void curve_apply(lv_obj_t *r, int w, int shift) {
             lv_obj_set_user_data(c, (void *)orig);
         }
         int ox = (int)(orig >> 16), ow = (int)(orig & 0xFFFF);
+        if (th_ring() && lv_label_get_long_mode(c) == LV_LABEL_LONG_SCROLL_CIRCULAR) lv_label_set_long_mode(c, LV_LABEL_LONG_DOT);
         if (ox >= 150) lv_obj_set_x(c, ox - d);                       /* right-hand value: slide in */
         else          lv_obj_set_width(c, ow - d > 40 ? ow - d : 40);/* title / subtitle: narrow */
     }
@@ -1675,6 +1676,7 @@ static void row_cover(lv_obj_t *r, int i) {
     lv_obj_set_pos(img, 4, (ROW_H - 48) / 2);
     lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
+    if (th_ring()) lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);   /* small planets */
     if (g_zrep) zthumb_bind(img, g_zrep[i], 48);
     row_two(r, g_gnames[i], g_gartists[i], NULL);
     for (uint32_t k = 1; k < lv_obj_get_child_count(r); k++) {
@@ -1759,8 +1761,8 @@ static void add_row(int i) {
                 lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
                 lv_obj_set_size(img, 40, 40);
                 lv_obj_set_pos(img, 8, (ROW_H - 40) / 2);
-                lv_obj_set_style_radius(img, th_null() ? 0 : 6, 0);
-                lv_obj_set_style_clip_corner(img, !th_null(), 0);
+                lv_obj_set_style_radius(img, th_ring() ? LV_RADIUS_CIRCLE : th_null() ? 0 : 6, 0);
+                lv_obj_set_style_clip_corner(img, !th_null() && !th_ring(), 0);
                 lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
                 lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
                 zthumb_force(1);
@@ -2192,9 +2194,9 @@ static void hdr_btn(lv_obj_t *row, int x, const char *txt, lv_event_cb_t cb) {
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, th_braun() ? 112 : 128, 44);
     lv_obj_set_pos(b, x, 4);   /* Braun: a pair that fits inside the circle */
-    lv_obj_set_style_radius(b, th_braun() ? 22 : 12, 0);
+    lv_obj_set_style_radius(b, th_braun() || th_ring() ? 22 : 12, 0);
     int br = th_braun();                                            /* Braun: flat off-white keys, dark type */
-    lv_obj_set_style_bg_color(b, TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(b, th_ring() ? TC(SURFACE_RAISED) : TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(b, br ? TC(SURFACE_PRESSED) : TC(SURFACE_RAISED), LV_STATE_PRESSED);
     lv_obj_add_flag(b, LV_OBJ_FLAG_USER_4);                         /* Braun's row pass leaves this key's colours alone */
@@ -2263,8 +2265,8 @@ static void add_album_wheel_header(const char *album, const char *artist) {
     lv_obj_align(ph, LV_ALIGN_TOP_MID, CX - 58, 4);   /* cover left, the buttons in a column on its right */
     lv_obj_set_style_bg_color(ph, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(ph, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(ph, 10, 0);
-    lv_obj_set_style_clip_corner(ph, true, 0);
+    lv_obj_set_style_radius(ph, th_ring() ? LV_RADIUS_CIRCLE : 10, 0);
+    lv_obj_set_style_clip_corner(ph, !th_ring(), 0);
     lv_obj_t *in = lv_label_create(ph);
     char init[8] = { album && album[0] ? album[0] : '?', 0 };
     lv_label_set_text(in, init);
@@ -2274,6 +2276,7 @@ static void add_album_wheel_header(const char *album, const char *artist) {
     if (n > 0) {
         lv_obj_t *img = lv_image_create(ph);
         lv_obj_center(img);
+        if (th_ring()) lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
         zthumb_force(1);
         zthumb_bind(img, ids[0], 96);
     }   /* covers the letter once loaded */
@@ -2326,7 +2329,14 @@ static void add_album_cover_header(const char *album, const char *artist) {
             break;
         }
     }
-    if (src[0]) {
+    if (src[0] && th_ring()) {                              /* a planet, as on Now Playing */
+        lv_obj_t *img = lv_image_create(r);
+        lv_obj_set_size(img, 148, 148);
+        lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
+        lv_obj_align(img, LV_ALIGN_TOP_MID, CX, 10);
+        zthumb_force(1);
+        zthumb_bind(img, ids[0], 148);
+    } else if (src[0]) {
         lv_obj_t *img = lv_image_create(r);
         lv_image_set_src(img, src);                         /* native 148x148 BMP (no scale/rotate: SW renderer) */
         lv_obj_align(img, LV_ALIGN_TOP_MID, CX, 10);
@@ -2337,7 +2347,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
         lv_obj_align(ph, LV_ALIGN_TOP_MID, CX, 10);
         lv_obj_set_style_bg_color(ph, TC(SURFACE_RAISED), 0);
         lv_obj_set_style_bg_opa(ph, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(ph, 12, 0);
+        lv_obj_set_style_radius(ph, th_ring() ? LV_RADIUS_CIRCLE : 12, 0);
         if (th_braun()) kit_keep(ph);                       /* the tile shows on the white panel */
         lv_obj_t *in = lv_label_create(ph);
         char init[8] = {0};   /* one WHOLE UTF-8 code point (a bare first byte tofus Cyrillic/CJK) */

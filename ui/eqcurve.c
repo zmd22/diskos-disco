@@ -39,7 +39,7 @@ static void look(void) {
     K.bg = TC(CANVAS);
     K.fg = TC(TEXT_PRIMARY);
     K.mut = TC(TEXT_SECONDARY);
-    K.acc = th_null() || th_classic() ? K.fg : ui_current_accent();
+    K.acc = th_null() || th_classic() ? K.fg : th_ring() ? TC(ACCENT_PRIMARY) : ui_current_accent();
     K.on = th_null() || th_classic() ? K.bg : theme_on_color(K.acc);
     K.surf = TC(SURFACE);
     if (abs(K.surf.green - K.bg.green) < 12 || th_disco()) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */

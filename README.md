@@ -70,7 +70,7 @@ Release notes: [5.3.1](docs/releases/v5.3.1.md) (Mix, playlists that vary, Peek'
 
 ## What you get
 
-- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, [Peek](docs/themes/peek.md), Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, Ring and Stone.
+- **Twelve themes:** [Dunkel](docs/themes/dunkel.md) (the default), Tide, Blink, [Peek](docs/themes/peek.md), Disco, Zune, Graphite, [Braun](docs/themes/braun.md), Null, Squash, [Ring](docs/themes/ring.md) and Stone.
 - **A library built around artwork:** albums as a list, a wall of covers or Coverflow; Wheel scrolling; A–Z jumps.
 - **Search** that doesn't mind missing accents or punctuation: "beyonce" finds Beyoncé.
 - **Smart Playlists** (highly experimental), offline: songs and albums that sound like the one you're hearing. Off by default; turn it off again at any time, or never use it. [More](docs/SMART_PLAYLISTS.md)

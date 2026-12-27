@@ -4,6 +4,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 ## Next version
 
+- **Ring is a new theme:** the cover is a planet, and a sun travels around it from the start of the song to its end. The light on the cover
+  follows, golden in the morning and evening and brightest at noon, and the buttons throw small shadows. Drag the sun to move in the song.
+  Levels are phases of the moon. Now Playing is the home screen and the menu is a swipe up, as in Dunkel and Tide. It replaces the old Ring.
 - **Six screensavers for every theme:** Cover, Analog, Minimal, Digital, Vinyl and Ring were only there in Ring and Stone. Now every theme offers
   them next to its own (Display › Screensaver & lock › Screensaver style), redrawn, in the theme's type and accent. Vinyl is a real record now,
   with the cover as its turning label. Your theme's own screensaver stays until you pick another.

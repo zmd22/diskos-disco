@@ -89,7 +89,8 @@ When the battery runs empty, a 30 second countdown shows before the Disc switche
 | **Braun** | Dark, Light or Auto; Now Playing controls (Buttons or Gestures) and layout (Record or Radio); its own eight Quick Settings keys. The orange accent is fixed. |
 | **Null** | Three palettes (Cyan/Yellow, Red/Lime, Matrix); its own Now Playing background, font and alignment; menu options; Text or Icons Quick Settings. Always dark, no custom accent. |
 | **Squash** | Plain, Blur or Cover background; its own Now Playing font; playback state and mode indicators. No custom accent. |
-| **Ring, Stone** | Their own appearance and Now Playing options. (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
+| **Ring** | Controls, Daylight, clock and times. See [Ring](themes/ring.md). (The **Ring** Now Playing layout in other themes has nothing to do with the Ring theme.) |
+| **Stone** | Its own appearance and Now Playing options. |
 
 ## Elsewhere
 

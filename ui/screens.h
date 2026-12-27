@@ -490,6 +490,7 @@ int  ui_np_fsart_active(void);   /* 1 while the full-screen art is up (suppress 
 void ui_np_fsart_drop(void);     /* end Immersive without its exit animation (Home reached over it) */
 void ui_imm_edge_open(int which); /* Immersive edge: 1 Quick Settings, 2 Queue / Up Next, 3 Search */
 const char *ui_current_cover_src(void);
+int ui_art_is_default(void);               /* no cover anywhere: the shared picture with the note is shown */
 const void *ui_current_backdrop_img(void);  /* the blurred backdrop decoded in RAM, else its file path */
 void ui_np_rescroll(void);                  /* Now Playing shown: let a long title scroll again */
 const void *ui_current_cover_dsc(void);   /* 148 px cover, ARGB8888 */

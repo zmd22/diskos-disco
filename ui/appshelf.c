@@ -7,6 +7,7 @@
  * (appicon.c). The five choices are kept by the app's id (its folder), as apps_p1..apps_p5; until you choose,
  * the first five apps are shown. "Choose apps" (the pill under the list) opens the picker: tap to add or remove,
  * the number says the order. */
+#include "ring.h"
 #include "screens.h"
 #include "applist.h"
 #include "own_theme.h"
@@ -329,18 +330,20 @@ void appshelf_pick_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     g_pick_list = list_make(root, &g_pcl, 84);
-    lv_obj_t *hd = lv_obj_create(root);
-    lv_obj_remove_style_all(hd);              /* the header sits over the list */
-    lv_obj_set_size(hd, 360, 84);
-    lv_obj_set_style_bg_color(hd, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(hd, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_grad_color(hd, TC(CANVAS), 0);
-    lv_obj_set_style_bg_main_opa(hd, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_grad_opa(hd, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_bg_main_stop(hd, 170, 0);
-    lv_obj_set_style_bg_grad_stop(hd, 255, 0);
-    lv_obj_set_style_bg_grad_dir(hd, LV_GRAD_DIR_VER, 0);   /* fades into the list */
-    lv_obj_remove_flag(hd, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *hd = th_ring() ? ring_veil(root, 0, 84, 1) : lv_obj_create(root);
+    if (!th_ring()) {
+        lv_obj_remove_style_all(hd);              /* the header sits over the list */
+        lv_obj_set_size(hd, 360, 84);
+        lv_obj_set_style_bg_color(hd, TC(CANVAS), 0);
+        lv_obj_set_style_bg_opa(hd, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_grad_color(hd, TC(CANVAS), 0);
+        lv_obj_set_style_bg_main_opa(hd, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_grad_opa(hd, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_main_stop(hd, 170, 0);
+        lv_obj_set_style_bg_grad_stop(hd, 255, 0);
+        lv_obj_set_style_bg_grad_dir(hd, LV_GRAD_DIR_VER, 0);   /* fades into the list */
+        lv_obj_remove_flag(hd, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    }
     lv_obj_t *title = ui_header_cb(root, "Choose apps", pick_back_cb);
     lv_obj_update_layout(root);
     int y = lv_obj_get_y(title) + lv_obj_get_height(title) + 2;   /* under the title, wherever this theme's header puts it */
