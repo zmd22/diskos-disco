@@ -105,23 +105,6 @@ mq_ui: $(OBJS)
 	 } > $@.manifest
 	@cat $@.manifest
 
-# SongSphere (ui/songsphere): an add-on app, its own program (/usr/data/apps/songsphere/app). It links LVGL, SQLite,
-# mq_ui's screen driver (fb_pan.c) and the Inter fonts, and takes its colours from /tmp/diskos-app-env (written by mq_ui),
-# so it carries no theme engine. On a PC (make CROSS=) the same program draws pictures (SS_SHOT) and times dragging
-# (SS_BENCH) instead of opening the screen.
-SS_SRCS := $(APP)/songsphere/app.c $(APP)/songsphere/sphere.c $(APP)/songsphere/mood.c $(APP)/songsphere/ssdb.c $(APP)/songsphere/platform.c \
-  $(APP)/fb_pan.c $(APP)/font_inter_medium_12.c $(APP)/font_inter_medium_14.c $(APP)/font_inter_medium_16.c \
-  $(APP)/font_inter_medium_20.c $(APP)/font_inter_bold_16.c $(APP)/font_inter_bold_18.c $(APP)/font_inter_bold_22.c
-SS_OBJS := $(patsubst $(APP)/%.c,$(APP)/songsphere/build/%.o,$(SS_SRCS))
-$(APP)/songsphere/build/%.o: $(APP)/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -O2 -c $< -o $@
-songsphere: $(LVGL_SRCS:.c=.o) $(SS_OBJS) $(APP)/sqlite3.o
-	$(CC) $(LDFLAGS) -o $(APP)/songsphere/songsphere $^ $(LDLIBS)
-	cp -f $(APP)/songsphere/songsphere $(APP)/songsphere/songsphere.debug
-	$(CROSS)strip $(APP)/songsphere/songsphere || true
-	@ls -l $(APP)/songsphere/songsphere
-
 # Boot-selector probe (installed read-only at /opt/diskos/bin/diskos-bootprobe by the installer).
 diskos-bootprobe: $(APP)/tools/diskos_bootprobe.c
 	$(CC) -Os -static -Wall -Wextra -Werror $(FP_FLAGS) -o $@ $<
