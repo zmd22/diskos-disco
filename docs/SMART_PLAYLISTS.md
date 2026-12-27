@@ -36,6 +36,14 @@ list with **+ Playlist**. **Playlist Length** sets 20, 30, 50 or 100 songs.
 
 ## The sound scan
 
+**The first scan is slow, but it only happens once.** Disco has to listen to every song before it can compare them, and that is a lot of work for the
+Disc's processor. With 28,000 songs it takes about 9 hours at Full speed, and by calculation days at Background, the speed it starts with. After that,
+only new and changed songs are scanned.
+
+- **You don't have to wait for the end.** The playlists use the songs scanned so far. On our Disc with 28,000 songs, the picks already sounded great at 40 %.
+- **Leave the Disc plugged in overnight.** It scans while it charges and goes on where it stopped.
+- **In a hurry?** Set **Settings › Library › Smart Playlists › Scan Speed** to **Full speed**.
+
 Disco has to hear every song once. The last row of the page shows how far it is and how long the rest will take, and a tap pauses it or lets
 it go on. The playlists work from the start, with the songs scanned so far, and the scan jumps about in your library, so every part of it is there early on.
 The song in the player is heard on the spot if it hasn't been yet.
@@ -68,7 +76,7 @@ On one real Disc with 27,922 songs, at **Full speed** with **30 seconds** per so
 Plugging in and unplugging was tried once each: the scan went on after 4 to 8 seconds and stopped after 6 to 10, and kept its count.
 
 **Not known yet:** how long **Background** takes on a Disc (by calculation, days for a library this size), what a whole scan does to battery and
-temperature, and how good the picks are in a large library.
+temperature. How good the picks are is a matter of taste: on this Disc they sounded great with 40 % of the songs scanned.
 
 ## How it works
 

@@ -1,6 +1,6 @@
 # How-to
 
-Where to find things. Every path starts in **Settings** and is for 5.3.0 or later. Options that don't apply to your theme are
+Where to find things. Every path starts in **Settings** and is for 5.3.1 or later. Options that don't apply to your theme are
 hidden.
 
 | To… | Go to |
@@ -35,6 +35,7 @@ hidden.
 | Turn online covers, lyrics or weather on or off | Connectivity › Online services |
 | Use the 24-hour clock | System › Date & Time |
 | Turn Smart Playlists on or off (highly experimental, off by default) | Library › Smart Playlists |
+| Get through the first Smart Playlists scan faster ([why it's slow](SMART_PLAYLISTS.md#the-sound-scan)) | Library › Smart Playlists › Scan Speed › Full speed |
 | Look for new music on the card | Library › Rescan Library |
 | Look for new music by itself when you plug the Disc in | Library › Rescan When Charging |
 | See which version you're running | System › About |

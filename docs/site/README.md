@@ -6,16 +6,21 @@ GitHub Pages serves `docs/` from `main`, so site changes go live when they reach
 ## Layout
 
 The page is black, white and grey. All colour comes from the screens, and in the ball and the list no theme is
-favoured: same size, alphabetical order, and the ball starts on a random one. Text is plain and factual, no slogans.
+favoured: same size, alphabetical order, and the ball starts on a random one. Peek and Smart Playlists are the exception: they are the
+stars and come first. **Readers own a Disc** and know FiiO's software, so never explain the hardware; say what Disco does and what it's like to use. Name the
+feature and say what it does in ordinary sentences: no scene-setting ("Some evenings…"), no clipped drama, no clever headings, no slogans. Every claim has to be true.
 
 1. **Hero:** the mirror ball (WebGL, in `site.js`). The half that faces you carries one theme, the half behind it the next. At rest the
    sphere is flat and the exact screen is shown. The flecks of light turn with it and take their tint from the screen. With reduced
    motion or without WebGL or JavaScript it is a still picture. Below it, Peek's three main screens as one GIF (`peek/`) over three rims drawn in CSS;
    phones get their own GIF, reduced motion and the Pause button a still picture.
-2. **What Disco is,** for people who have never heard of it.
-3. **Peek and Smart Playlists** (always marked as highly experimental, off by default and optional), **twelve themes, features, discfw underneath** with the battery measurements.
-4. **Install,** with what is lost and the known limits. **Questions,** including Disco 4 owners (`#switch`). **Thanks and docs.**
-5. **Happy listening!**
+2. **What changes on your Disc.**
+3. **Peek,** with `peek/peek.gif` cut to one Disc and three buttons that move it. **Smart Playlists,** always marked as highly experimental, off by default and
+   optional, with the slow first scan (`#scan`).
+4. **More features:** Album Roulette (its rim turns), Immersive and Listening Stats large, the other features beside them. **Twelve themes. discfw underneath**
+   with the battery measurements.
+5. **Install,** with what is lost and the known limits. **Questions,** including Disco 4 owners (`#switch`). **Thanks and docs.**
+6. **Happy listening!**
 
 Speed and battery numbers are the discfw author's. Say so wherever they appear, and don't claim them for Disco without a measurement.
 
@@ -28,6 +33,7 @@ and `site.js`. Link to a release by its tag: Disco 4 and 5 install differently.
 - `themes/peek.webp` and the GIFs in `peek/` are from 5.3.0: 240 pictures from `host-render`, 30 a second, with `soundtap_levels()` reading a made-up
   song of 8 seconds that repeats. The other pictures in `peek/` and those in `smart/` are the interface in the simulator, with invented music.
 - `tide/` and `blink/` are cut from renders of the real interface (test versions `f5fb452` and `b994aed`), not from the concept drawings.
+- `big/` holds four pictures from `screens/` and `smart/`, enlarged to 720 pixels.
 - `share.jpg` is the preview picture for links: the ball while it turns, at 1600 × 900.
 - Zune and library captures are from 3.2.2; their settings and revision are in `captures.json`. Graphite is from 3.6.1. `dunkel5-*` and `eq-*` are from 5.0.4, `disco51-*` from 5.1.0, `disco52-*`,
   `tide52-*`, `braun-*` and `dunkel5-settings` from 5.2.0 (`disco52-charging` is the Disc's own program in the simulator);

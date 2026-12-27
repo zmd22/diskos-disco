@@ -31,6 +31,30 @@
     stop.setAttribute('aria-pressed', String(on));
   });
 
+  /* Peek's three main screens share one GIF; the buttons move it behind the round window. */
+  const film = document.getElementById('film'), hold = document.getElementById('film-pause'),
+    picks = [...film.querySelectorAll('button')].filter(b => b !== hold), moving = film.querySelector('img');
+  hold.hidden = calm.matches;
+  hold.addEventListener('click', () => {
+    const on = hold.textContent === 'Pause';
+    moving.src = `site/peek/peek${on ? '-still.webp' : '.gif'}`;
+    hold.textContent = on ? 'Play' : 'Pause';
+    hold.setAttribute('aria-label', on ? 'Play the moving picture' : 'Pause the moving picture');
+  });
+  picks.forEach((b, i) => b.addEventListener('click', () => {
+    film.style.setProperty('--at', i);
+    picks.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  }));
+
+  /* Album Roulette: the rim of the picture turns, the cover in the middle stays. */
+  const wheel = document.getElementById('wheel'), ring = wheel.querySelector('.ring');
+  let turns = 0;
+  wheel.querySelector('.tap').hidden = calm.matches;
+  wheel.querySelector('button').addEventListener('click', () => { ring.style.transform = `rotate(${turns += 1080}deg)`; });
+  ring.addEventListener('transitionend', () => {
+    wheel.querySelector('.tap span').textContent = 'This demo always stops on the same album.';
+  });
+
   /* An answer that is linked to opens itself. */
   const openAnswer = () => {
     const d = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
