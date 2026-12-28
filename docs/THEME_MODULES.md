@@ -44,7 +44,6 @@ from what is a program (screens). A downloaded theme may only ever bring values.
 
 | Theme | |
 |---|---|
-| Blink, Ring | in their folders |
-| Peek, Tide | next: they draw their own screens already, through `own_theme.h` |
-| Graphite, Stone, Zune, Braun, Null, Disco | after that, each with its own screens and many small differences |
+| Tide, Blink, Peek, Ring | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use |
+| Graphite, Stone, Zune, Braun, Null, Disco | next, each with its own screens and many small differences |
 | Squash, Dunkel | last: other themes are built on them, so what is shared has to be separated from what is theirs |

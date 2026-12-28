@@ -9,6 +9,7 @@
 #include "../screens.h"
 #include "../theme.h"
 #include "../theme_kit.h"
+#include "../theme_module.h"
 #include <string.h>
 
 #define CX 180
@@ -153,7 +154,7 @@ static void knob_x(void *o, int32_t x) {                      /* each name chang
     for (int i = 0; i < 2; i++) ink(g_seg[i], i == (x > SW_W/4) ? theme_on_color(TC(ACCENT_PRIMARY)) : TC(TEXT_SECONDARY));
 }
 static void switch_paint(int slide) {
-    int outline = th_null() || th_classic() || th_tide(), x = g_side ? SW_W/2 : 0;
+    int outline = th_null() || th_classic() || themed()->outlined_switch, x = g_side ? SW_W/2 : 0;
     fill(g_sw, TC(SURFACE_RAISED));
     opa(g_sw, outline ? LV_OPA_TRANSP : LV_OPA_COVER);
     lv_obj_set_style_outline_width(g_sw, outline ? 2 : 0, 0);

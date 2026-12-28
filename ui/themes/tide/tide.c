@@ -3,14 +3,14 @@
 /* Tide: every amount is water. The song fills Music as it plays, the volume fills the screen, the battery stands in
  * standby, a list drains as it scrolls, and a Quick settings bubble is full when it is on.
  *
- * Two colours at a time (theme.c picks the pair from the cover): water with air-coloured text under the surface, and
+ * Two colours at a time (two_tone.c picks the pair from the cover): water with air-coloured text under the surface, and
  * the reverse above it. Screens are built as if they were all under water. An overlay on top of them then turns the
  * pixels above the surface round: every pixel there is a mix of the two colours, so air + water - pixel is the same
  * mix the other way, anti-aliasing included. That costs no second set of labels and redraws only the strip that moved.
  *
  * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
 #include "sendsign.h"
-#include "own_theme.h"
+#include "themes/tide/tide.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
 #include "disco.h"
@@ -38,7 +38,7 @@ LV_FONT_DECLARE(font_tide_112)
 LV_FONT_DECLARE(font_tide_170)
 LV_FONT_DECLARE(font_dunkel_icons_26)
 LV_FONT_DECLARE(font_dunkel_icons_52)
-LV_FONT_DECLARE(font_tide_icons_66)
+LV_FONT_DECLARE(font_skip_icons_66)
 extern const lv_font_t font_weather16;
 
 /* ---- the water ---------------------------------------------------------------------------------------------------- */
@@ -522,7 +522,7 @@ static void fx_done(lv_anim_t *a) {
 }
 static void fx(const char *g, int way) {
     lv_label_set_text(h_sign, g);
-    lv_obj_align(h_sign, LV_ALIGN_TOP_MID, 0, FX_MID - lv_font_get_line_height(&font_tide_icons_66) / 2);
+    lv_obj_align(h_sign, LV_ALIGN_TOP_MID, 0, FX_MID - lv_font_get_line_height(&font_skip_icons_66) / 2);
     h_way = way;
     for (int i = 0; i < 5; i++) {
         int d = way ? SWIM[i].d : RISE[i].d, x = way ? -way * SWIM[i].x : RISE[i].x;
@@ -749,7 +749,7 @@ static void tide_home_create(lv_obj_t *root) {
     h_dsc.data = h_px;
     h_fx = ot_plain(h_root, 0, FX_Y, FX_W, FX_H);
     lv_obj_add_flag(h_fx, LV_OBJ_FLAG_HIDDEN);
-    h_sign = ot_text(h_fx, LV_SYMBOL_NEXT, &font_tide_icons_66);
+    h_sign = ot_text(h_fx, LV_SYMBOL_NEXT, &font_skip_icons_66);
     for (int i = 0; i < 5; i++) {
         h_bub[i] = ot_plain(h_fx, 0, 0, 10, 10);
         lv_obj_set_style_radius(h_bub[i], LV_RADIUS_CIRCLE, 0);
@@ -1169,7 +1169,7 @@ static void tide_saver_create(lv_obj_t *root) {
 static int sheet_edge(int top) {
     return top - TIDE_CREST;
 }
-const own_theme_t theme_own_tide = {
+const own_theme_t tide_own = {
     tide_home_create, tide_home_track, tide_home_art, tide_home_apply, tide_home_owns, tide_screen,
     tide_pair_changed, tide_list, tide_crest, sheet_edge,
     tide_qs_create, tide_qs_build, tide_qs_refresh, tide_qs_owns,

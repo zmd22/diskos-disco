@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "setup.h"
 #include "app_theme.h"
+#include "../theme_module.h"
 #include "stage.h"
 #include "connection.h"
 #include "screens.h"
@@ -193,7 +194,7 @@ void ds_setup_open(void(*saved)(void)) {
     form->root = lv_obj_create(screen_get_root(SCR_SHELF));
     lv_obj_remove_style_all(form->root);
     lv_obj_set_size(form->root, 360, 360);
-    if (th_tide()) lv_obj_move_to_index(form->root, -2);      /* the water, always last, colours what lies under it */
+    if (themed()->overlay_last) lv_obj_move_to_index(form->root, -2);      /* the water, always last, colours what lies under it */
     shelf_stage_visible(0);                                   /* on the theme's own background */
     lv_obj_remove_flag(form->root, LV_OBJ_FLAG_SCROLLABLE);
     kit_keep(form->root);

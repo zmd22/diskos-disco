@@ -72,13 +72,13 @@ static const qs_item_t CATALOG[Q_COUNT] = {
     [Q_SLEEP] = {"t", "Sleep", "\xEF\x86\x86", "SLEEP"},
 };
 static const char *qs_config_key(void) {
-    return th_peek() ? "peek_qs_items" : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return themed()->qs_cfg ? themed()->qs_cfg : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
 }
 int quicksettings_item_limit(void) {
-    return th_peek() ? 4 : themed()->qs_places ? themed()->qs_places : th_tide() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
+    return themed()->qs_places ? themed()->qs_places : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -107,7 +107,7 @@ int quicksettings_items_load(int *out) {
         if (!duplicate) all[n++] = id;
         break;
     }
-    if (th_peek()) {                                             /* three stay, and one is chosen */
+    if (themed()->qs_one_free) {                                             /* three stay, and one is chosen */
         int own = Q_EQ;
         for (int k = 0; k < n; k++) if (all[k] != T_WIFI && all[k] != T_BT && all[k] != T_SET) {
             own = all[k];
@@ -123,7 +123,7 @@ int quicksettings_items_load(int *out) {
         /* One set in one order for every theme. Those with fewer places leave out Search, then Sleep. */
         static const int defaults[] = {T_WIFI, T_BT, Q_EQ, T_MODE, Q_SHUFFLE, Q_SLEEP, Q_SEARCH, T_SET};
         for (int i = 0; i < (int)(sizeof defaults/sizeof *defaults); i++) {
-            if (th_tide() || themed()->qs_places ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
+            if (themed()->qs_places ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
             out[n++] = defaults[i];
         }
         return n;

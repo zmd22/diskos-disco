@@ -46,7 +46,7 @@ static void look(void) {
     K.line = theme_color_mix(K.fg, K.bg, th_zune() ? 45 : th_classic() ? 90 : 55);
     K.fill = 56;
     K.lw = 4;
-    if (th_tide()) {
+    if (themed()->eq == THEME_EQ_WATER) {
         K.water = 1;
         K.acc = K.fg = TC(ACCENT_PRIMARY);
         K.mut = K.fg;

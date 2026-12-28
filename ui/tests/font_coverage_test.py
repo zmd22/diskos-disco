@@ -29,10 +29,8 @@ uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t cf){
 /* the theme: argv[1] */
 static int theme;
 static int th_disco(void){ return 0; }               /* its faces are checked in disco.c */
-static int th_tide(void){ return theme==1; }
-static int th_peek(void){ return theme==3; }
 /* the ones with a folder of their own: their faces come from their table (themes/NAME/theme.c) */
-typedef struct { const lv_font_t *const *names; } theme_module_t;
+typedef struct { const lv_font_t *const *names; const uint8_t *names_room; } theme_module_t;
 TABLES
 static const theme_module_t *themed(void){ return &MODULES[theme]; }
 static void disco_font(lv_font_t *out,int px,const lv_font_t *symbols){ (void)px; *out=*symbols; }
@@ -50,13 +48,14 @@ static const lv_font_t *theme_font_original(int px){
     }
 }
 '''
-FOLDERS={2:'blink',4:'ring'}                    # argv[1] and the folder
-tables,faces='',[]
+FOLDERS={1:'tide',2:'blink',3:'peek',4:'ring'}                    # argv[1] and the folder
+tables,faces,rooms='',[],{}
 for n in FOLDERS.values():
-    t=(app/f'themes/{n}/theme.c').read_text(); a=t.index('static const lv_font_t *const NAMES'); t=t[a:t.index(';',a)+1].replace('NAMES','NAMES_'+n)
+    t=(app/f'themes/{n}/theme.c').read_text(); whole=t; a=t.index('static const lv_font_t *const NAMES'); t=t[a:t.index(';',a)+1].replace('NAMES','NAMES_'+n)
     mine=sorted(set(re.findall(r'font_\w+(?= *[,}])',t))); faces+=[app/f'themes/{n}/{f}.c' for f in mine]
-    tables+=''.join(f'LV_FONT_DECLARE({f})\n' for f in mine)+t+'\n'
-tables+='static const theme_module_t MODULES[10] = { '+', '.join(f'[{k}] = {{ NAMES_{n} }}' for k,n in FOLDERS.items())+' };'
+    room=re.search(r'NAMES_ROOM\[7\] = \{[^}]*\};',whole); rooms[n]=room and room.group(0)
+    tables+=''.join(f'LV_FONT_DECLARE({f})\n' for f in mine)+t+'\n'+(f'static const uint8_t {rooms[n]}\n'.replace('NAMES_ROOM','ROOM_'+n) if rooms[n] else '')
+tables+='static const theme_module_t MODULES[10] = { '+', '.join(f'[{k}] = {{ NAMES_{n}, {"ROOM_"+n if rooms[n] else "NULL"} }}' for k,n in FOLDERS.items())+' };'
 header=header.replace('TABLES',tables,1)
 test=r'''
 int main(int argc,char **argv){
@@ -110,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix='diskos-font-test-') as tmp:
     for size in [16,20,28]: sources += [app/f'font_ja_{size}.c']
     for size in [14,16,18,20,22,24,28]: sources += [lvgl/f'src/font/lv_font_montserrat_{size}.c']
     for name in ['medium_14','medium_16','bold_18','bold_22']: sources += [app/f'font_inter_{name}.c']
-    sources += [app/f'font_tide_{s}.c' for s in (14,16,18,20,22,27)] + faces + [app/f'font_peek_{s}.c' for s in (14,16,18,20,22,25)]
+    sources += faces
     cmd=[os.environ.get('CC','cc'),'-g','-O1','-ffunction-sections','-fdata-sections','-fsanitize=address,undefined','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(app),'-I'+str(app.parent),*[str(x) for x in sources],'-Wl,--gc-sections','-o',str(p/'test')]
     subprocess.run(cmd,check=True);
     for theme in '01234':                     # the default faces, Tide, Blink, Peek, Ring

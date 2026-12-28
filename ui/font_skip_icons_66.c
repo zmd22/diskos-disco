@@ -6,11 +6,11 @@
 #include "lvgl/lvgl.h"
 #endif
 
-#ifndef FONT_TIDE_ICONS_66
-#define FONT_TIDE_ICONS_66 1
+#ifndef FONT_SKIP_ICONS_66
+#define FONT_SKIP_ICONS_66 1
 #endif
 
-#if FONT_TIDE_ICONS_66
+#if FONT_SKIP_ICONS_66
 
 static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     0x2c, 0xff, 0xff, 0xfe, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -367,9 +367,9 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
     .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0,
 };
 LV_FONT_DECLARE(font_dunkel_icons_52)
-const lv_font_t font_tide_icons_66 = {
+const lv_font_t font_skip_icons_66 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 67, .base_line = 10, .subpx = LV_FONT_SUBPX_NONE,
     .underline_position = 0, .underline_thickness = 0, .dsc = &font_dsc, .fallback = &font_dunkel_icons_52, .user_data = NULL,
 };
-#endif /* FONT_TIDE_ICONS_66 */
+#endif /* FONT_SKIP_ICONS_66 */

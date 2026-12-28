@@ -1197,7 +1197,7 @@ static void sub_open(int k) {
         kit_default_header(g_sub, t, sub_back_cb);
     } else ui_header_cb(g_sub, t, sub_back_cb);
     lv_obj_update_layout(g_sub);                                                 /* the rows start below this theme's title */
-    int top = themed()->title_low ? themed()->title_low : th_tide() ? 88 : th_peek() ? 84 : 64;
+    int top = themed()->title_low ? themed()->title_low : 64;
     for (uint32_t i = 0; i < lv_obj_get_child_count(g_sub); i++) {
         lv_obj_t *c = lv_obj_get_child(g_sub, (int32_t)i);
         int low = lv_obj_get_y(c) + lv_obj_get_height(c);

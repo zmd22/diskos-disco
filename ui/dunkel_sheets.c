@@ -23,7 +23,6 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "ui.h"
-#include "peek.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -73,7 +72,7 @@ static void slide_cb(void *o, int32_t v) {
 /* a new sheet whose panel starts at y = top; returns the panel */
 static lv_obj_t *sheet_new(int top) {
     if (g_n >= DK_MAX) dunkel_sheet_pop();
-    int own = own_theme() && !th_peek();                        /* Peek's sheets look like Dunkel's */
+    int own = own_theme() && !themed()->plain_sheets;
     /* the dimming matches the scrims below: 200 and 150 of 255 */
     int moved = !screen_get_anim() || fbpan_glide(FBPAN_SHEET_UP, own_theme() ? own_theme()->sheet_edge(top) : top, own ? 256 : g_n ? 106 : 56, 140);
     lv_obj_t *s = lv_obj_create(lv_layer_top());
@@ -497,8 +496,8 @@ static void menu_np_hit(lv_obj_t *b) {
 /* the menu: one scrolling column of 56 px rows: the glyph in a fixed slot, the name, a live line where there is one */
 static lv_obj_t *g_menu_list;
 static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, const char *name, const char *sub) {
-    int peek = th_peek(), tx = peek ? 66 : 56;
-    lv_obj_t *cover = peek ? peek_strip(l, -12, y + 3, 116, 50) : NULL;    /* Peek: the cover beside the row, the glyph on it */
+    lv_obj_t *cover = themed()->menu.beside ? themed()->menu.beside(l, y) : NULL;       /* the glyph then sits on it */
+    int tx = cover ? 66 : 56;
     lv_obj_t *b = menu_hit(l, 48, y, 264, 56);
     lv_obj_set_style_radius(b, 12, 0);
     lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
@@ -771,7 +770,7 @@ static void thumb_opa_cb(void *o, int32_t v) {
 }
 void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     if (count < 1 || !parts[0]) return;
-    if (th_tide()) {                                                    /* the water level says where the list is */
+    if (own_theme() && own_theme()->list) {                             /* the theme shows it in its own way */
         for (int i = 0; i < count; i++) if (parts[i] && !lv_obj_has_flag(parts[i], LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
         own_theme()->list(lv_obj_get_parent(parts[0]), position, total);
         return;

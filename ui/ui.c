@@ -5870,7 +5870,7 @@ static void ui_fonts_init(void)
     th20 = font_thai_20;
     th20.fallback = &font_ja_20;
     th18 = font_thai_18;
-    th18.fallback = themed()->names || th_tide() || th_peek() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
+    th18.fallback = themed()->names ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
     th16 = font_thai_16;
     th16.fallback = &font_ja_16;
     th14 = font_thai_14;
@@ -5931,33 +5931,14 @@ static void ui_fonts_init(void)
             disco_font(head[i], px[i], &chain[i]);
         }
     }
-    if (themed()->names || th_tide() || th_peek()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
-        LV_FONT_DECLARE(font_tide_27)
-        LV_FONT_DECLARE(font_tide_22)
-        LV_FONT_DECLARE(font_tide_20)
-        LV_FONT_DECLARE(font_tide_18)
-        LV_FONT_DECLARE(font_tide_16)
-        LV_FONT_DECLARE(font_tide_14)
-        LV_FONT_DECLARE(font_peek_25)
-        LV_FONT_DECLARE(font_peek_22)
-        LV_FONT_DECLARE(font_peek_20)
-        LV_FONT_DECLARE(font_peek_18)
-        LV_FONT_DECLARE(font_peek_16)
-        LV_FONT_DECLARE(font_peek_14)
+    if (themed()->names) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
-        const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
-        const lv_font_t *const peek[7] = {&font_peek_25, &font_peek_25, &font_peek_22, &font_peek_20, &font_peek_18, &font_peek_16, &font_peek_14};
-        const lv_font_t *const *face = themed()->names ? themed()->names : th_peek() ? peek : tide;
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
-            *head[i] = *face[i];
+            *head[i] = *themed()->names[i];
             head[i]->fallback = &chain[i];
-        }
-        if (th_peek()) {            /* room for the marks on top of Japanese letters */
-            s_font28.line_height += 1;
-            s_font18.line_height += 1;
-            s_font14.line_height += 2;
+            if (themed()->names_room) head[i]->line_height += themed()->names_room[i];
         }
     }
 }

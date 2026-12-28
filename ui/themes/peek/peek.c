@@ -8,9 +8,8 @@
  * the same place uses the same numbers, so it can repaint any part at any time.
  *
  * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. The two
- * colours come from the cover or from a fixed mix, as in Tide (theme.c). */
+ * colours come from the cover or from a fixed mix, as in Tide (two_tone.c). */
 #include "sendsign.h"
-#include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
 #include "disco.h"
@@ -18,7 +17,7 @@
 #include "dunkel.h"
 #include "fb_pan.h"
 #include "ipc.h"
-#include "peek.h"
+#include "themes/peek/peek.h"
 #include "quicksettings.h"
 #include "screens.h"
 #include "state.h"
@@ -41,7 +40,7 @@ LV_FONT_DECLARE(font_peek_29)
 LV_FONT_DECLARE(font_peek_96)
 LV_FONT_DECLARE(font_dunkel_icons_26)
 LV_FONT_DECLARE(font_dunkel_icons_52)
-LV_FONT_DECLARE(font_tide_icons_66)
+LV_FONT_DECLARE(font_skip_icons_66)
 extern const lv_font_t font_weather16;
 
 #define W 360
@@ -1117,7 +1116,10 @@ static void peek_saver_create(lv_obj_t *root) {
     state_watch_status(s_strips, saver_batt_show);
 }
 
-const own_theme_t theme_own_peek = {
+lv_obj_t *peek_menu_strip(lv_obj_t *list, int y) {
+    return peek_strip(list, -12, y + 3, 116, 50);
+}
+const own_theme_t peek_own = {
     peek_home_create, peek_home_track, peek_home_art, peek_home_apply, peek_home_owns, peek_screen,
     peek_colours, NULL, peek_sheet, sheet_edge,
     peek_qs_create, peek_qs_build, peek_qs_refresh, peek_qs_owns,

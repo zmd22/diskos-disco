@@ -1425,7 +1425,7 @@ static void cover_show(lv_obj_t *root) {
     disco_art_changed();
 }
 void dhome_create(lv_obj_t *root) {
-    if (own_theme()) {                                                   /* its own Music screen (tide.c) */
+    if (own_theme()) {                                                   /* its own Music screen */
         lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
         own_theme()->home_create(root);
