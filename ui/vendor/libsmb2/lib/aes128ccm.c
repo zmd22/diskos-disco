@@ -31,6 +31,10 @@
 #include <string.h>
 
 #include "compat.h"
+#include "aes128ccm-msa.h"
+#ifdef CCM_HAVE_MSA
+#include <sys/auxv.h>
+#endif
 
 #include "portable-endian.h"
 
@@ -365,6 +369,51 @@ static inline void ccm_stream(const struct ccm_aes *aes, const uint32_t *ctr, ui
         ccm_block(aes, s);
 }
 
+/* The whole blocks at p, in place */
+static void ccm_blocks(const struct ccm_aes *aes, int encrypt, uint32_t *y, const uint32_t *ctr,
+                       uint32_t *i, unsigned char **p, size_t *plen)
+{
+        uint32_t s[4], w;
+        int j;
+
+        for (; *plen >= 16; *p += 16, *plen -= 16) {
+                ccm_stream(aes, ctr, (*i)++, s);
+                for (j = 0; j < 4; j++) {
+                        w = ccm_load(*p + 4 * j);
+                        y[j] ^= encrypt ? w : w ^ s[j];
+                        ccm_store(*p + 4 * j, w ^ s[j]);
+                }
+                ccm_block(aes, y);
+        }
+}
+
+#ifdef CCM_HAVE_MSA
+/* The kernel reports the vector unit, and it gives the same result as the tables here. Asked once. */
+static int ccm_msa_works(const struct ccm_aes *aes)
+{
+        static int works = -1;
+        struct ccm_msa_key fast;
+        unsigned char a[64], b[64], *p = b;
+        uint32_t ya[4] = {1, 2, 3, 4}, yb[4] = {1, 2, 3, 4}, ctr[4] = {5, 6, 7, 0}, i = 0xfe;
+        size_t n = sizeof(b);
+        int j;
+
+        if (works < 0) {
+                works = 0;
+                if (getauxval(AT_HWCAP) & (1 << 1)) {   /* HWCAP_MIPS_MSA */
+                        for (j = 0; j < 64; j++) {
+                                a[j] = b[j] = (unsigned char)(j * 37);
+                        }
+                        ccm_msa_set_key(&fast, aes->rk);
+                        ccm_msa_run(&fast, 0, ya, ctr, i, a, 4);
+                        ccm_blocks(aes, 0, yb, ctr, &i, &p, &n);
+                        works = !memcmp(a, b, sizeof(a)) && !memcmp(ya, yb, sizeof(ya));
+                }
+        }
+        return works;
+}
+#endif
+
 /* Encrypts or decrypts p in place. mac: mlen bytes of the message's authentication value. */
 static void ccm_run(int encrypt, unsigned char *key,
                     unsigned char *nonce, size_t nlen,
@@ -374,7 +423,7 @@ static void ccm_run(int encrypt, unsigned char *key,
 {
         struct ccm_aes aes;
         unsigned char b[16], a[16];
-        uint32_t y[4] = {0}, ctr[4], s[4], w, i = 1;
+        uint32_t y[4] = {0}, ctr[4], s[4], i = 1;
         size_t n;
         uint16_t l;
         int j;
@@ -404,15 +453,19 @@ static void ccm_run(int encrypt, unsigned char *key,
                 ctr[j] = ccm_load(b + 4 * j);
         }
 
-        for (; plen >= 16; p += 16, plen -= 16) {
-                ccm_stream(&aes, ctr, i++, s);
-                for (j = 0; j < 4; j++) {
-                        w = ccm_load(p + 4 * j);
-                        y[j] ^= encrypt ? w : w ^ s[j];
-                        ccm_store(p + 4 * j, w ^ s[j]);
-                }
-                ccm_block(&aes, y);
+#ifdef CCM_HAVE_MSA
+        if (plen >= 64 && ccm_msa_works(&aes)) {
+                struct ccm_msa_key fast;
+
+                n = plen / 16;
+                ccm_msa_set_key(&fast, aes.rk);
+                ccm_msa_run(&fast, encrypt, y, ctr, i, p, n);
+                i += (uint32_t)n;
+                p += 16 * n;
+                plen -= 16 * n;
         }
+#endif
+        ccm_blocks(&aes, encrypt, y, ctr, &i, &p, &plen);
         if (plen) {
                 ccm_stream(&aes, ctr, i, s);
                 for (j = 0; j < 4; j++) {

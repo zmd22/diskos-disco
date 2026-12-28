@@ -6,6 +6,9 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 
 In test versions so far.
 
+- **Faster Disc Shelf downloads,** mostly from a network share (SMB): receiving and saving now happen at the same time, and decryption uses the
+  processor's vector unit. Navidrome downloads no longer wait for the card as long at the end of every song. How much faster on a real Disc isn't measured yet.
+- **Music goes first during a download:** Disc Shelf gives way to the player on the processor and on the card.
 - **A pause made elsewhere shows at once,** for example from an MPD app. Before, the button changed after 1.6 seconds.
 - **Fixed:** the Disc said "Shutting down" when it restarts, for example into Bluetooth DAC. It says "Restarting" now, and the menu no longer shows through that screen.
 - **Fixed:** a queued song from a CUE sheet showed the length of the whole file instead of its own.

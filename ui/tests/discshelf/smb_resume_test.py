@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix='shelf-resume-') as temporary:
     subprocess.run(['cc', f'-I{ui}/vendor/libsmb2/include', str(here/'smb_fixture_server.c'), lib, '-o', str(root/'server')], check=True)
     (share/'Album').mkdir(parents=True)
     card.mkdir()
-    for name in ('Album/01.flac', 'Album/02.flac', 'Album/03.flac', 'Album/04.flac', 'single.flac', 'saving.flac'):
+    for name in ('Album/01.flac', 'Album/02.flac', 'Album/03.flac', 'Album/04.flac', 'single.flac', 'saving.flac', 'full.flac'):
         (share/name).write_bytes(b'fLaC' + os.urandom(6*MB))
     with socket.socket() as s:                                # one port throughout: it is part of the source's name
         s.bind(('127.0.0.1', 0))
@@ -66,6 +66,14 @@ with tempfile.TemporaryDirectory(prefix='shelf-resume-') as temporary:
     got[100] ^= 255
     assert got == (share/'single.flac').read_bytes()
     print('PASS a stopped file stays, only the rest is fetched the next time')
+
+    os.environ['CARD_SPACE'] = str(2*MB)
+    said = download('full.flac')
+    del os.environ['CARD_SPACE']
+    assert said[0] == "Didn't finish" and said[1].startswith('Write to SD failed: No space left') and not parts(), said
+    said = download('full.flac')
+    assert said == ['Finished', '1 saved', 'saved=1'] and same('full.flac') and not parts(), said
+    print('PASS a full card is named and nothing stays behind')
 
     said = download('saving.flac', 'saving.flac', 'Saving')
     assert said[0] in ('Finished', 'Stopped') and said[-1] == 'saved=1' and same('saving.flac') and not parts(), said

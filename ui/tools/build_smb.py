@@ -16,12 +16,15 @@ if not key.exists() or key.read_text()!=identity:
  config.write_text('\n'.join(defines)+'\n');key.write_text(identity)
 cm=(root/'lib/CMakeLists.txt').read_text();sources=re.search(r'else\(\)\s*set\(SOURCES (.*?)\)\s*endif',cm,re.S).group(1)
 names=re.findall(r'(?<![\w-])([\w-]+\.c)',sources)
+# AES decides how fast a download is. The vector version is an addition of ours; it checks at run time whether the processor has the unit.
+extra={'aes128ccm.c':['-O2'],'aes128ccm-msa.c':['-O2']+(['-mmsa'] if subprocess.check_output(cc+['-dumpmachine'],text=True).startswith('mips') else [])}
+names.append('aes128ccm-msa.c')
 incs=['-I'+str(out),'-I'+str(root/'include'),'-I'+str(root/'include/smb2'),'-I'+str(root/'lib')]
 headers=list((root/'include').rglob('*.h'))+list((root/'lib').glob('*.h'))+[config]
 newest=max(x.stat().st_mtime for x in headers)
 def compile_one(name):
  src=root/'lib'/name;obj=out/(src.stem+'.o')
- if not obj.exists() or obj.stat().st_size==0 or obj.stat().st_mtime<max(src.stat().st_mtime,newest):subprocess.run(cc+flags+incs+['-c',str(src),'-o',str(obj)],check=True)
+ if not obj.exists() or obj.stat().st_size==0 or obj.stat().st_mtime<max(src.stat().st_mtime,newest):subprocess.run(cc+flags+extra.get(name,[])+incs+['-c',str(src),'-o',str(obj)],check=True)
  return obj
 with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:objects=list(pool.map(compile_one,names))
 lib=out/'libsmb2.a'
