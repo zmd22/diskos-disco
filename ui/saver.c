@@ -17,6 +17,7 @@
 #include "theme_kit.h"
 #include "braun_saver.h"
 #include "disco_saver.h"
+#include "state.h"
 #include "zune_saver.h"
 #include <stdio.h>
 #include <string.h>
@@ -24,6 +25,7 @@
 static int g_theme_built;
 static lv_obj_t *g_root;
 
+static void song_show(lv_obj_t *root);
 static void theme_create(lv_obj_t *root) {
     g_theme_built = 1;
     if (th_null()) null_saver_create(root);
@@ -37,6 +39,7 @@ void saver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(SCRIM), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     if (!gif_saver_chosen() && saver_style_get() == SAVER_THEME) theme_create(root);
+    state_watch_song(root, song_show);
 }
 /* The screensaver has opened: what lies over the theme's own. */
 void saver_entered(lv_obj_t *root) {
@@ -45,6 +48,7 @@ void saver_entered(lv_obj_t *root) {
     if (!gif_saver_on()) saver_style_show(root);
     if (gif_saver_on() || saver_style_on() || g_theme_built) return;
     theme_create(root);                                  /* the setting changed, or the GIF can't be shown */
+    song_show(root);
     ui_screen_built(SCR_SAVER);
     kit_pass(root);
 }
@@ -93,6 +97,10 @@ int saver_song(long *pos_ms, long *dur_ms, int *playing) {
 /* Outside Playback the screensaver shows the mode on line 1 (with rate or codec) and the song, if known, on line 2.
  * Back in Playback it shows the current song again. */
 static void saver_put(const char *title, const char *artist);
+static void song_put(void) {
+    const disc_song_t *s = state_song();
+    saver_put(s->have ? s->title : NULL, s->have ? s->artist : NULL);
+}
 static void saver_mode_sync(void)
 {
     static int was;
@@ -111,9 +119,7 @@ static void saver_mode_sync(void)
         return;
     }
     last[0] = 0;
-    track_state_t st;
-    ipc_get_state(&st);
-    saver_put(st.have_track ? st.title : NULL, st.have_track ? st.artist : NULL);
+    song_put();
 }
 void saver_show_sync(void) {
     if (screen_built(SCR_SAVER)) saver_mode_sync();
@@ -131,10 +137,14 @@ void saver_tick(void) {
 }
 
 /* Outside Playback, a song update redraws the mode lines instead of showing the local song. */
-void saver_set_track(const char *title, const char *artist) {
-    if (!screen_built(SCR_SAVER)) return;
-    if (!saver_mode_active()) saver_put(title, artist);
+static void song_show(lv_obj_t *root) {
+    (void)root;
+    if (!saver_mode_active()) song_put();
     else if (screen_current() == SCR_SAVER) saver_mode_sync();
+}
+/* the cover is painted with the song, in the themes and styles that show one */
+void saver_art_changed(void) {
+    if (screen_built(SCR_SAVER)) song_show(NULL);
 }
 static void saver_put(const char *title, const char *artist) {
     saver_style_track(title, artist);

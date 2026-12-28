@@ -1608,7 +1608,7 @@ static int g_asked;                                                 /* the playe
 static void song_show(lv_obj_t *w) {
     (void)w;
     const disc_song_t *s = state_song();
-    const char *title = s->have ? s->title : NULL, *artist = s->artist;
+    const char *title = s->have ? s->home_title : NULL, *artist = s->artist;
     int playing = state_play()->icon;
     g_have = s->have;
     g_asked = 1;

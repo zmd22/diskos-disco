@@ -90,7 +90,7 @@ const disc_song_t *state_song(void) {
     return &g_song;
 }
 void state_set_song(const disc_song_t *s) {
-    if (g_song_known && s->have == g_song.have && !strcmp(s->title, g_song.title) && !strcmp(s->artist, g_song.artist) &&
+    if (g_song_known && s->have == g_song.have && !strcmp(s->title, g_song.title) && !strcmp(s->home_title, g_song.home_title) && !strcmp(s->artist, g_song.artist) &&
         !strcmp(s->album, g_song.album) && !strcmp(s->path, g_song.path)) return;
     g_song = *s;
     g_song_known = 1;

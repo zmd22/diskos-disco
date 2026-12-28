@@ -51,9 +51,7 @@ static void fav_refresh(void) {
     if (g_fav_lbl) lv_label_set_text(g_fav_lbl, g_fav ? "Remove from Favourites" : "Add to Favourites");
     if (g_orb.n) orbit_set_on(&g_orb, g_orb_fav, g_fav, ui_current_accent());   /* a favourite fills the heart button */
 }
-void npmenu_set(const track_state_t *st, int playing, const void *thumb_src) {
-    (void)playing;
-    (void)thumb_src;
+void npmenu_set(const track_state_t *st) {
     if (g_orb.ring && st && st->have_track && st->duration_ms > 0) {      /* the cover's ring: the track's progress */
         int v = (int)((long long)st->position_ms * 1000 / st->duration_ms);
         if (abs(v - lv_arc_get_value(g_orb.ring)) >= 3) orbit_hub_ring(&g_orb, ORBIT_RING_PROGRESS, ui_media_accent(), v);
@@ -689,7 +687,7 @@ static void zune_dial_pick(int k) {
 }
 static void zune_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
-    npmenu_set(st, 1, NULL);                                    /* the track this menu acts on */
+    npmenu_set(st);                                    /* the track this menu acts on */
     lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
     g_zfirst = !instant_mix_shown();
@@ -723,7 +721,7 @@ static void sheet_pick(lv_event_t *e) {
 }
 __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
-    npmenu_set(st, 1, NULL);
+    npmenu_set(st);
     static const char *const names[] = {"Mix", "Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Lyrics", "Immersive", "Song info", "Tags", "Play mode", "Equalizer", "Sleep timer", "View queue"};
     static const char *const icons[] = {"@mix", LV_SYMBOL_PLUS, LV_SYMBOL_PLUS, TH_IC_HEART, "@sphere", LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_AUDIO, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_SETTINGS, LV_SYMBOL_POWER, LV_SYMBOL_LIST};
     _Static_assert(sizeof names/sizeof names[0] == SHEET_N && sizeof icons/sizeof icons[0] == SHEET_N, "sheet tables");
@@ -747,7 +745,7 @@ static void classic_pick(lv_event_t *e) {
 }
 static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
     g_zbox = box;
-    npmenu_set(st, 1, NULL);
+    npmenu_set(st);
     g_cl_fav = NULL;
     lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
@@ -801,7 +799,7 @@ static void build_menu(lv_obj_t *box) {
     if (th_zune() && g_zsleep_direct) {
         g_zsleep_direct = 0;
         g_zbox = box;
-        npmenu_set(&st, 1, NULL);
+        npmenu_set(&st);
         lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
         zune_sleep(box);
@@ -905,7 +903,7 @@ static void build_menu(lv_obj_t *box) {
     orbit_hub_ring(&g_orb, ORBIT_RING_PROGRESS, ui_media_accent(), 0);
     if (book) g_fav = 0;
     fav_refresh();
-    npmenu_set(&st, 1, NULL);                                   /* title + ring right away */
+    npmenu_set(&st);                                   /* title + ring right away */
     npmenu_refresh_art_now();
     if (th_braun()) {
         if (g_menu_bg) lv_obj_add_flag(g_menu_bg, LV_OBJ_FLAG_HIDDEN);

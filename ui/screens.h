@@ -118,18 +118,17 @@ lv_obj_t *screen_get_root(int which);
 /* screensaver (saver.c) */
 void saver_create(lv_obj_t *root);
 void saver_tick(void);                    /* every 10 s while the screen is on: what has no event of its own */
-void saver_set_track(const char *title, const char *artist);
+void saver_art_changed(void);
 void saver_entered(lv_obj_t *root);       /* the screensaver is on the screen now: GIF or style over the theme's own */
 void saver_left(void);
 /* quick settings (quicksettings.c) */
 void ui_screen_built(int which);     /* main.c: hand a screen built after startup the current state */
-void ui_publish_art_surfaces(const track_state_t *st, int playing); /* shared decoder-completion publication */
+void ui_publish_art_surfaces(void); /* shared decoder-completion publication */
 void quicksettings_create(lv_obj_t *root);
 void quicksettings_build(void);            /* rebuild the drawer from config (called on every open) */
 void qsconfig_create(lv_obj_t *root);      /* SCR_QSCONFIG: pick which drawer tiles appear */
 void qsconfig_refresh(void);
-void quicksettings_refresh(int playing);
-void quicksettings_set_now_playing(const char *title, const char *artist, int playing);
+void quicksettings_refresh(void);
 void quicksettings_set_art(const void *cover_dsc, const void *backdrop);   /* orbit hub cover + wash (path or RAM image) */
 /* song info (songinfo.c) */
 void songinfo_create(lv_obj_t *root);
@@ -171,7 +170,7 @@ void modes_open(void);                     /* refresh selection + show SCR_WORKM
 int  ui_set_source_mode(int mode);         /* 0 this Disc, 1 USB DAC, 2 Bluetooth DAC, 3 USB storage: the Disc restarts into it. -1 = couldn't */
 int  ui_get_source_mode(void);
 int ui_local_playback_allowed(void);
-void npmenu_set(const track_state_t *st, int playing, const void *thumb_src);
+void npmenu_set(const track_state_t *st);
 void npmenu_close_transients(void);   /* dismiss lv_layer_top popups on navigation */
 void songmenu_close(void);            /* hold menu (songmenu.c) */
 void fileops_rescan(void);            /* start a rescan unless one runs */

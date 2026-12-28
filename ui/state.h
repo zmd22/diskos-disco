@@ -41,7 +41,8 @@ void state_watch_weather(lv_obj_t *widget, void (*show)(lv_obj_t *widget));
 /* the song that plays or is paused. Its position isn't here: a screen that shows it asks once a second while it is seen. */
 typedef struct {
     int have;                   /* 0 = no song, and the texts are "" */
-    char title[200];            /* "3. Title" where Track Number is on (Disco, Null) */
+    char title[200];
+    char home_title[200];       /* for Home: "3. Title" where Track Number is on (Disco, Null) */
     char artist[160], album[160];
     char path[TRACK_PATH];
 } disc_song_t;
