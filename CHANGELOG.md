@@ -11,6 +11,7 @@ In test versions so far.
 - **Fixed:** a queued song from a CUE sheet showed the length of the whole file instead of its own.
 - **Fixed:** Reset Disco Settings left Ring's settings behind.
 - **Fixed:** Album Art Cache on "Idle & Charging" never prepared any covers.
+- **Fixed:** the hint "Tap title for more" kept coming back after you had done it.
 
 ## 5.4.1
 
