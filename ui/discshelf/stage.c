@@ -18,7 +18,7 @@
 #define LIFT 14                       /* how far the picture and its words move up when the switch isn't there */
 #define SW_W 192
 #define SW_H 28
-#define SW_Y 43
+#define SW_Y 59                       /* clear of the top 40, where a touch pulls the shade down */
 #define SW_MS 180
 #define STEP_MS 160
 
@@ -189,8 +189,8 @@ void shelf_stage_show(const shelf_face_t *f) {
     }
     txt(g_top, f->top);
     ink(g_top, TC(TEXT_SECONDARY));
-    lv_obj_set_y(g_top, (f->sources ? 16 : 30)-lv_font_get_line_height(lv_obj_get_style_text_font(g_top, 0))/2);
-    lv_obj_set_y(g_body, f->sources ? 0 : -LIFT);
+    lv_obj_set_y(g_top, 30-lv_font_get_line_height(lv_obj_get_style_text_font(g_top, 0))/2);
+    lv_obj_set_y(g_body, f->sources ? 2 : -LIFT);
     for (int i = 0; i < 3; i++) {
         txt(g_line[i], f->line[i]);
         ink(g_line[i], i ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY));

@@ -412,7 +412,7 @@ void ui_history_tick(const track_state_t *st);
 void ui_update(const track_state_t *st);
 void ui_art_poll(lv_timer_t *t);          /* apply a finished album-art decode (main thread) */
 void ui_start_art_prewarm(void);          /* spawn the background cover/accent prewarm sweep */
-int  ui_prewarm_enqueue(const char *path); /* MAIN thread: queue a track path for background cover decode; 1=queued/dup, 0=full */
+int  ui_prewarm_enqueue(const char *path, uint64_t album); /* MAIN thread: queue a track path (album: artcache_album_key) for background cover decode; 1=queued/dup, 0=full */
 void ui_set_accent_config(int mode, int rgb);  /* 0=dynamic / 1=static(rgb); applies immediately */
 int  ui_accent_is_static(void);
 lv_color_t ring_border_color(void);   /* Ring button rings: the theme accent, or the picked Accent colour */

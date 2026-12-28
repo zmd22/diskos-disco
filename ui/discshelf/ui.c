@@ -13,6 +13,7 @@
 #include "sdio.h"
 #include "onboarding.h"
 #include "theme_module.h"
+#include "own_theme.h"
 #include "simple_theme.h"
 #include "fonts_intl.h"
 #include "screens.h"
@@ -644,6 +645,20 @@ static int offline(const char *text) {
 static int bluetooth_sound(void) {
     return preview_mode ? preview_bt : ui_route_mac()[0] != 0;
 }
+/* Braun's panel and Tide's water begin below the switch, or their edge would cross it */
+static int switch_shows;
+static void stage_ground(int sources) {
+    if (sources == switch_shows) return;
+    switch_shows = sources;
+    if (plate()) {                                            /* its panel is the lowest child: curvelist_attach() */
+        int y = sources ? 76 : lv_obj_get_style_y(content, 0)-6;
+        lv_obj_set_y(lv_obj_get_child(root, 0), y);
+    }
+    if (own_theme() && own_theme()->list) own_theme()->list(root, 0, 0);
+}
+int discshelf_switch_shows(void) {
+    return switch_shows;
+}
 static void stage_update(void) {
     char text[256], part[3][160], amount[96], percent[16];
     int64_t bytes, total;
@@ -713,6 +728,7 @@ static void stage_update(void) {
         }
     }
     shelf_stage_show(&f);
+    stage_ground(f.sources);
 }
 static void report_close(void) {
     reporting = 0;
@@ -771,6 +787,7 @@ static void render(void) {
         return;
     }
     shelf_stage_visible(0);
+    stage_ground(0);
     for (int i = 0; i < 8 && header_more[i]; i++) lv_obj_remove_flag(header_more[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(content, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(heading, LV_OBJ_FLAG_HIDDEN);
@@ -869,6 +886,7 @@ static void tick(lv_timer_t *timer) {
 
 static void build(void) {
     root = host_root;
+    switch_shows = 0;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     static const shelf_stage_cb_t CB = {stage_button, stage_foot, stage_source};

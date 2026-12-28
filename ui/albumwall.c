@@ -583,10 +583,8 @@ static void aw_rebake_new_covers(void) {
 
 /* ---- background album-cover prewarm seed (decoupled from the Cover Flow view) --------------------
  * Enumerates the album list on the MAIN thread (mdb in-memory caches are not thread-safe) and enqueues
- * the representative track of every album lacking a cached cover, for the ui.c worker to decode. Runs
- * incrementally off its own timer so it never hitches boot/scan, re-walks the whole list each start
- * (cheap: one indexed lookup per album - the WORKER skips albums whose cover is already cached, so no SD
- * file checks run on the UI thread) so it catches same-count library changes, and needs no visit to the
+ * the representative track of every album not yet on the list of finished ones (artcache_album_done), for the ui.c worker to
+ * decode. Runs incrementally off its own timer so it never hitches boot/scan, and needs no visit to the
  * Album view. Started at boot, after each scan, and on Cover Flow open. */
 static char (*g_seed_names)[MDB_STR], (*g_seed_artists)[MDB_STR];
 static int *g_seed_counts, g_seed_cap;
@@ -626,7 +624,7 @@ static void aw_seed_cb(lv_timer_t *t) {
                 track[0] = 0;
                 if (mdb_song_path(ids[i], track, sizeof track) && track[0]) {
                     found = 1;
-                    if (!ui_prewarm_enqueue(track)) {            /* queue full: the worker isn't draining it right now
+                    if (!ui_prewarm_enqueue(track, artcache_album_key(g_seed_names[g_seed_cur], g_seed_rep[g_seed_cur]))) {   /* queue full: the worker isn't draining it right now
                                                                  * (heat, card access, a live decode) - retry this album
                                                                  * slowly instead of re-querying it 20x a second */
                         lv_timer_set_period(t, 2000);
@@ -662,6 +660,13 @@ void albumwall_prewarm_seed(void) {                          /* MAIN thread: (re
     g_seed_artists = NULL;
     free(g_seed_counts);
     g_seed_counts = NULL;
+    int left = 0;                                           /* only those that weren't looked at yet */
+    for (int i = 0; i < g_seed_n; i++) {
+        if (artcache_album_done(artcache_album_key(g_seed_names[i], g_seed_rep[i]), g_seed_n)) continue;
+        if (left != i) memcpy(g_seed_names[left], g_seed_names[i], MDB_STR);
+        g_seed_rep[left++] = g_seed_rep[i];
+    }
+    g_seed_n = left;
     if (g_seed_n > 0 && !g_seed_timer) g_seed_timer = lv_timer_create(aw_seed_cb, 50, NULL);
     if (!g_seed_timer) aw_seed_free();
 }
