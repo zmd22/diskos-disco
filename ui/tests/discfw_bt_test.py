@@ -245,7 +245,7 @@ with tempfile.TemporaryDirectory() as t:
     check("and headphones gone: stays paused", music(ui.state()) == PAUSED, ui.state())
     ui.do("music 1")
     d.control("headset %s late" % A)
-    ui.until(lambda s: d.out == "bt")
+    ui.until(lambda s: s["route"] == A)
     away()
     check("switched off while the song waits for them: stays paused", music(ui.state()) == PAUSED, ui.state())
     d.control("headset %s late" % A)

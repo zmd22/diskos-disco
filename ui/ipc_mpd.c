@@ -786,8 +786,10 @@ static void refresh(void) {
         mpd_cmd(NULL, NULL, "stop");                       /* the song ended: MPD then waits, paused, at the next one */
         s.state = ST_STOP;
     }
+    static long long failed_at = -1000;                    /* MPD writes its answer in two steps: "play" can still stand beside the error */
+    if (s.error) failed_at = mono_ms();
     if (s.state != ST_PAUSE) held_set(0);
-    else if (was == ST_PLAY && s.error) held_set(IPC_HELD_ERROR);
+    else if (was == ST_PLAY && mono_ms() - failed_at < 500) held_set(IPC_HELD_ERROR);
     g_play_state = s.state;
     g_pos = s.elapsed;
     g_pos_at = mono_ms();

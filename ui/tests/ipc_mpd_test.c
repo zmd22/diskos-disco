@@ -454,7 +454,6 @@ int main(int argc, char **argv) {
     ipc_transport(PLAYER_TOGGLE);
     plays("Many 0005", 2000);
     raw("disableoutput 0\n");                              /* what a Bluetooth channel that breaks down looks like to MPD */
-    raw("seekcur 2\n");
     for (int i = 0; i < 40 && !ipc_held(NULL); i++) usleep(50000);
     check(still(300) && ipc_held(NULL) == IPC_HELD_ERROR, "hold: MPD paused because its output is gone");
     raw("enableoutput 0\n");
