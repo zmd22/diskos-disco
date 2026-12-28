@@ -20,9 +20,12 @@ REPRO_FLAGS := -ffile-prefix-map=$(APP)/= -ffile-prefix-map=$(LVGL)/=lvgl/
 # Implicit declarations are errors (-Werror=implicit-function-declaration): an undeclared call compiles against a guessed
 # int-returning prototype and can crash at run time.
 FP_FLAGS := -ffp-contract=off
+# Notice a write past the end of an array on the stack and stop there (it lands in the crash log) instead of running on. Not in
+# LVGL and SQLite, which are called most and read nothing from outside by themselves. Left out on purpose: docs/WHY.md.
+GUARD := -fstack-protector-strong
 CFLAGS := -Os -pipe -std=gnu11 -static -pthread -D_GNU_SOURCE -DLV_CONF_INCLUDE_SIMPLE \
   -ffunction-sections -fdata-sections \
-  -I$(APP) -I$(NUI) -I$(APP)/vendor/libsmb2/include -Wall -Werror=implicit-function-declaration -MMD -MP $(REPRO_FLAGS) $(FP_FLAGS)
+  -I$(APP) -I$(NUI) -I$(APP)/vendor/libsmb2/include -Wall -Werror=implicit-function-declaration -Werror=format-security $(GUARD) -MMD -MP $(REPRO_FLAGS) $(FP_FLAGS)
 CFLAGS += $(EXTRA_CFLAGS)
 # --gc-sections drops every provably-unreferenced function/data section at link (unused LVGL fonts,
 # widgets, draw backends, sqlite fns) with NO behavior change - only unreachable symbols are removed.
@@ -99,7 +102,7 @@ mq_ui: $(OBJS)
 # Artwork helper (installed at /opt/diskos/bin/diskos-artdec): extracts and decodes covers in its own process, so a broken
 # picture or a very large one can't take the interface down. stb_image.h is vendored.
 diskos-artdec: $(APP)/tools/diskos_artdec.c $(APP)/tools/stb_image.h
-	$(CC) -O2 -static -Wall -Wextra -Werror $(REPRO_FLAGS) $(FP_FLAGS) -o $@ $< -lm
+	$(CC) -O2 -static -Wall -Wextra -Werror $(GUARD) $(REPRO_FLAGS) $(FP_FLAGS) -o $@ $< -lm
 	$(CROSS)strip $@ || true
 	@md5sum $@
 
@@ -123,6 +126,7 @@ $(APP)/sqlite3.o: $(APP)/sqlite3.c
 $(APP)/boomshine/%.o: $(APP)/boomshine/%.c $(APP)/boomshine/game.h $(APP)/boomshine/fonts.h
 	$(CC) $(BOOM_FLAGS) -c $< -o $@
 
+$(LVGL)/src/%.o: CFLAGS += -fno-stack-protector
 # the loops that touch every pixel: speed before size
 $(LVGL)/src/draw/sw/%.o: CFLAGS += -O2
 $(LVGL)/src/libs/gif/%.o: CFLAGS += -O2
@@ -186,4 +190,4 @@ robot: $(ROBOT_OBJS)
 -include $(HOST_DIR)/*.d
 
 $(APP)/vendor/smb-build/libsmb2.a: $(wildcard $(APP)/vendor/libsmb2/lib/*.c) $(wildcard $(APP)/vendor/libsmb2/include/smb2/*.h) $(APP)/tools/build_smb.py
-	python3 $(APP)/tools/build_smb.py --cc '$(CC)' --flags '$(REPRO_FLAGS) $(FP_FLAGS)' --out $(APP)/vendor/smb-build
+	python3 $(APP)/tools/build_smb.py --cc '$(CC)' --flags '$(GUARD) $(REPRO_FLAGS) $(FP_FLAGS)' --out $(APP)/vendor/smb-build
