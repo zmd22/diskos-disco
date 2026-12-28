@@ -15,6 +15,7 @@
 #include "config.h"
 #include "disco.h"
 #include "disco_home.h"
+#include "discshelf.h"
 #include "dunkel.h"
 #include "ipc.h"
 #include "quicksettings.h"
@@ -784,6 +785,7 @@ static void sea_gone(lv_event_t *e) {
 /* where the water of an unscrolled list stands: under the title, or under what else a screen keeps above its list */
 static int list_full(lv_obj_t *root) {
     static const struct { uint8_t scr, y; } deep[] = {{SCR_QUEUE, 78}, {SCR_APPPICK, 78}, {SCR_STATS, 84}};
+    if (discshelf_switch_shows() && screen_get_root(SCR_SHELF) == root) return 84;
     for (unsigned i = 0; i < sizeof deep / sizeof deep[0]; i++) if (screen_get_root(deep[i].scr) == root) return deep[i].y;
     return LIST_FULL;
 }

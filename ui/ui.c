@@ -3106,6 +3106,7 @@ void ui_np_rescroll(void) {
 void ui_set_np_style(int style)
 {
     if (!cover) return;
+    if (themed()->np.layout) style = 0;                    /* a layout of its own: the style another theme chose would show through */
     if (th_ringlike()) style = 3;
     int vinyl = (style == 1);
     g_np_poster = (style == 2);
@@ -3793,8 +3794,8 @@ static void np_layout(int poster) {
         lv_label_set_long_mode(title, poster ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_align(title, LV_ALIGN_TOP_MID, 0, poster ? 146 : 198);
     }
-    SHOW(title_sh, poster && !themed()->np.layout);
-    SHOW(artist_sh, poster && !themed()->np.layout);   /* a theme's own, smaller title: these would show behind it */
+    SHOW(title_sh, poster);
+    SHOW(artist_sh, poster);
     SHOW(np_mid_btn, poster);
     if (title) lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
     if (title_sh) {
