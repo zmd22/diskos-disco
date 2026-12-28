@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 void ma_yield(void) {                                      /* Sendspin (ma.c) is not part of this */
@@ -77,6 +79,14 @@ static int sql_int(const char *sql) {
     return v;
 }
 
+static void raw(const char *cmd) {                         /* another program's command to MPD */
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", getenv("DISCO_MPD_SOCK"));
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    char b[256];
+    if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 && read(fd, b, sizeof b) > 0 && write(fd, cmd, strlen(cmd)) > 0 && read(fd, b, sizeof b) > 0) {}
+    close(fd);
+}
 static int g_uid;
 /* hand over up to three waiting songs by title ("Cue" = the second track of the CUE file, a path = that file) */
 static void qset(const char *a, const char *b, const char *c) {
@@ -408,6 +418,48 @@ int main(int argc, char **argv) {
     usleep(300000);
     ipc_transport(PLAYER_TOGGLE);
     check(plays("Many 0001", 3000) && st.position_ms < 2500, "mix: after the end Play starts it");
+
+    uint32_t ms;
+    play(5, 2, "Many");
+    plays("Many 0005", 3000);
+    ipc_hold();
+    usleep(300000);
+    check(still(500) && ipc_held(&ms) == IPC_HELD_ASKED && ms >= 500, "hold: the song waits");
+    ipc_hold_end(1);
+    check(plays("Many 0005", 2000) && !ipc_held(NULL), "hold: and goes on");
+    ipc_hold();
+    usleep(300000);
+    ipc_hold_end(0);
+    usleep(300000);
+    check(still(500) && !ipc_held(NULL), "hold: ended without playing, it stays paused");
+    ipc_hold();
+    usleep(300000);
+    ipc_hold_end(1);
+    usleep(300000);
+    check(still(500), "hold: a song the user has paused is never started");
+    ipc_transport(PLAYER_TOGGLE);
+    plays("Many 0005", 2000);
+    ipc_hold();
+    ipc_transport(PLAYER_TOGGLE);
+    ipc_transport(PLAYER_TOGGLE);
+    usleep(300000);
+    ipc_hold_end(1);
+    usleep(300000);
+    check(still(500) && !ipc_held(NULL), "hold: the user's own pause meanwhile counts");
+    ipc_transport(PLAYER_TOGGLE);
+    plays("Many 0005", 2000);
+    raw("pause 1\n");
+    usleep(300000);
+    check(still(300) && !ipc_held(NULL), "hold: a pause from elsewhere isn't a fault");
+    ipc_transport(PLAYER_TOGGLE);
+    plays("Many 0005", 2000);
+    raw("disableoutput 0\n");                              /* what a Bluetooth channel that breaks down looks like to MPD */
+    raw("seekcur 2\n");
+    for (int i = 0; i < 40 && !ipc_held(NULL); i++) usleep(50000);
+    check(still(300) && ipc_held(NULL) == IPC_HELD_ERROR, "hold: MPD paused because its output is gone");
+    raw("enableoutput 0\n");
+    ipc_hold_end(1);
+    check(plays("Many 0005", 3000) && !ipc_held(NULL), "hold: and goes on once it is back");
 
     play(4, 2, "Many");
     plays("Many 0004", 3000);

@@ -18,7 +18,8 @@ In test versions so far.
 - **Fixed:** Album Art Cache on "Idle & Charging" never prepared any covers.
 - **Fixed:** in Zune and Graphite, Quick Settings kept saying that Bluetooth is starting while no music played, also when it was on already.
 - **Bluetooth headphones that connect while a song plays:** their sound could break down right away and stay on the wired output until you
-  disconnected and reconnected them. Disco now asks for it again by itself after a few seconds. Playback is paused by then. Not confirmed on a Disc yet.
+  disconnected and reconnected them. The song now waits a few seconds until they are ready, then goes on in them by itself. A song you paused
+  stays paused, and one that loses its headphones doesn't go on out loud. Not confirmed on a Disc yet.
 - **Fixed:** the hint "Tap title for more" kept coming back after you had done it.
 - **Fixed:** a playlist's menu stayed open over the next screen when you swiped back. The same goes for the questions "Remove from Favourites?" and "Restart now?", and for Sendspin's pairing token.
 

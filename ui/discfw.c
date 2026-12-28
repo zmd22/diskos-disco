@@ -140,6 +140,10 @@ int discfw_take_key(void) {
     pthread_mutex_unlock(&g_mu);
     return k;
 }
+static void (*g_headphones_cb)(void);
+void discfw_on_headphones(void (*cb)(void)) {
+    g_headphones_cb = cb;
+}
 void discfw_on_volume(void (*cb)(int pct)) {
     g_vol_cb = cb;
 }
@@ -291,7 +295,10 @@ static void on_line(const char *line) {
     if (is_state && discfw_field(line, "mode", v, sizeof v)) snprintf(g_st.mode, sizeof g_st.mode, "%.15s", v);
     if (is_state || !strcmp(tag, "!uac")) g_st.uac_rate = field_int(line, is_state ? "uacrate" : "rate", 0);
     if (is_state || !strcmp(tag, "!ota")) ota_line(line);
+    char mac[sizeof g_bt.mac];
+    snprintf(mac, sizeof mac, "%s", g_bt.mac);
     bt_line(tag, line);
+    int headphones = !strcmp(tag, "!bt") && g_bt.mac[0] && strcmp(mac, g_bt.mac) && !g_bt.codec[0] && !strcmp(g_st.mode, "player") && !strcmp(g_st.out, "dac");
     if ((!strcmp(tag, "!set") || !strcmp(tag, "ok")) && discfw_field(line, "key", v, sizeof v) && !strcmp(v, "wifi.enabled"))
         g_wifi = field_int(line, "val", -1);
     if (!strcmp(tag, "!set") || !strcmp(tag, "ok")) charge_line(line);
@@ -307,6 +314,7 @@ static void on_line(const char *line) {
     }
     pthread_mutex_unlock(&g_mu);
     if (vol >= 0 && g_vol_cb) g_vol_cb(vol);
+    if (headphones && g_headphones_cb) g_headphones_cb();
     ui_loop_wake();
 }
 
