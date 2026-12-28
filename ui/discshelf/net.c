@@ -99,6 +99,19 @@ static int transfer_write(int fd, const unsigned char *data, size_t count) {
     }
     return 1;
 }
+/* Starts writing what is new every 2 MB and waits for the 2 MB before that, so the card is never far behind: unwritten
+ * data fills the Disc's little memory, and a song that is only flushed at its end keeps the network waiting there. */
+void ds_card_flush(int fd, uint64_t *flushed, uint64_t pos) {
+#ifdef SYNC_FILE_RANGE_WRITE
+    if (pos-*flushed < 2*1024*1024) return;
+    sync_file_range(fd, 0, *flushed, SYNC_FILE_RANGE_WAIT_BEFORE|SYNC_FILE_RANGE_WRITE|SYNC_FILE_RANGE_WAIT_AFTER);
+    posix_fadvise(fd, 0, *flushed, POSIX_FADV_DONTNEED);   /* nobody reads it now; the memory keeps the playing song instead */
+    sync_file_range(fd, *flushed, pos-*flushed, SYNC_FILE_RANGE_WRITE);
+    *flushed = pos;
+#else
+    (void)fd; (void)flushed; (void)pos;
+#endif
+}
 static int magic_ok(const unsigned char *b, size_t n) {
     return n >= 12 &&
                   (!memcmp(b, "fLaC", 4) || !memcmp(b, "ID3", 3) ||
@@ -158,6 +171,7 @@ int ds_api_fetch(const char *endpoint, const char *args, const char *path,
         unlink(path);
         return 0;
     }
+    fcntl(pipes[0], F_SETPIPE_SZ, 512*1024);   /* receiving goes on while the card is busy; the usual 64 KB last 10 ms */
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_adddup2(&actions, pipes[1], 1);
@@ -185,7 +199,7 @@ int ds_api_fetch(const char *endpoint, const char *args, const char *path,
     }
     unsigned char head[16];
     size_t hn = 0, pending = 0;
-    uint64_t flushed = mono_ms(), reported = flushed;
+    uint64_t flushed = mono_ms(), reported = flushed, on_card = 0;
     int64_t total = 0, checked = 0;
     pthread_mutex_lock(&ds_shared.mu);
     ds_shared.transfer_serial++;
@@ -250,6 +264,7 @@ int ds_api_fetch(const char *endpoint, const char *args, const char *path,
             }
             pending = 0;
             flushed = now;
+            ds_card_flush(fd, &on_card, total);
             if (eof || total == expected || now - reported >= 200) {
                 pthread_mutex_lock(&ds_shared.mu);
                 ds_shared.byte_done = total;

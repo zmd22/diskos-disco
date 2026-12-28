@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "shelf.h"
+#include "net.h"
 #include "smb_publish.h"
 #include <time.h>
 #include <stddef.h>
@@ -21,9 +22,9 @@
 extern char ds_server[1024], ds_username[256], ds_password[256], ds_download_root[1024], ds_state_dir[1100];
 #define PATHCAP 1024
 #define MAX_ENTRIES 100000
-#define FLUSH (2*1024*1024)
 #define CHUNK (128*1024)      /* one read request */
-#define READS 2               /* requests on their way at once: the next one arrives while this one is written */
+#define READS 3               /* requests on their way at once: the next ones arrive while one is decrypted */
+#define SLOTS (READS+2)       /* the other ones wait for the card */
 #define PARTIALS 8            /* unfinished files kept on the card for later, the newest ones */
 /* One read request of a download */
 typedef struct {
@@ -39,7 +40,7 @@ typedef struct {
     char source[33];
     int done, status;
     void *result;
-    slot_t slot[READS];
+    slot_t slot[SLOTS];
     int saved, present, unfinished;   /* this download: finished files, files that were there already, kept partial files */
     uint8_t dir_id[SMB2_FD_SIZE];
     int query_end, entries;
@@ -542,14 +543,70 @@ static int partial_keep(smb_state_t *s, const char *path, const struct smb2_stat
     sqlite3_progress_handler(s->db, 1000, sql_stop, NULL);
     return ok;
 }
-static int write_all(smb_state_t *s, int fd, const uint8_t *data, size_t size) {
+/* The card has a thread of its own, so that receiving and decrypting go on while it writes. The slots are a ring: the
+ * worker fills them in order, this thread empties them in order. */
+typedef struct {
+    pthread_t thread;
+    pthread_mutex_t mu;
+    pthread_cond_t moved;
+    const slot_t *slot;
+    int fd, last, error;          /* last: nothing more is coming; error: errno of a failed write, nothing is written after it */
+    unsigned filled, written;     /* slots so far */
+    uint64_t pos, flushed;        /* bytes of the file on the card */
+} writer_t;
+static int write_all(int fd, const uint8_t *data, size_t size) {
     for (size_t at = 0; at < size;) {
         ssize_t n = write(fd, data+at, size-at);
         if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) return fail_errno(s, n < 0 ? errno : EIO);
+        if (n <= 0) return n < 0 ? errno : EIO;
         at += n;
     }
-    return 1;
+    return 0;
+}
+static void *writer(void *arg) {
+    writer_t *w = arg;
+    pthread_mutex_lock(&w->mu);
+    while (!w->error) {
+        while (w->written == w->filled && !w->last) pthread_cond_wait(&w->moved, &w->mu);
+        if (w->written == w->filled) break;
+        const slot_t *r = &w->slot[w->written%SLOTS];
+        pthread_mutex_unlock(&w->mu);
+        int error = write_all(w->fd, r->data, r->want);
+        uint64_t pos = w->pos+(error ? 0 : r->want);
+        if (!error) ds_card_flush(w->fd, &w->flushed, pos);
+        pthread_mutex_lock(&ds_shared.mu);
+        ds_shared.byte_done = pos;
+        pthread_mutex_unlock(&ds_shared.mu);
+        pthread_mutex_lock(&w->mu);
+        w->pos = pos;
+        w->error = error;
+        if (!error) w->written++;
+        pthread_cond_signal(&w->moved);
+    }
+    pthread_mutex_unlock(&w->mu);
+    return NULL;
+}
+static int writer_start(writer_t *w, const slot_t *slot, int fd, uint64_t pos) {
+    *w = (writer_t){.slot = slot, .fd = fd, .pos = pos, .flushed = pos};
+    pthread_mutex_init(&w->mu, NULL);
+    pthread_cond_init(&w->moved, NULL);
+    pthread_attr_t small;
+    pthread_attr_init(&small);
+    pthread_attr_setstacksize(&small, 64*1024);
+    int error = pthread_create(&w->thread, &small, writer, w);
+    pthread_attr_destroy(&small);
+    return error;
+}
+/* What has arrived is still written, also after a stop. Returns errno of a failed write or 0. */
+static int writer_finish(writer_t *w) {
+    pthread_mutex_lock(&w->mu);
+    w->last = 1;
+    pthread_cond_signal(&w->moved);
+    pthread_mutex_unlock(&w->mu);
+    pthread_join(w->thread, NULL);
+    pthread_cond_destroy(&w->moved);
+    pthread_mutex_destroy(&w->mu);
+    return w->error;
 }
 static void read_cb(struct smb2_context *c, int status, void *data, void *arg) {
     (void)c;
@@ -569,12 +626,16 @@ static int copy_data(smb_state_t *s, struct smb2fh *fh, int fd, uint64_t size, u
     uint32_t max = smb2_get_max_read_size(s->client);
     if (max > CHUNK) max = CHUNK;
     if (!max) return fail_text(s, "SMB server returned an invalid read limit.");
-    uint64_t next = *pos, flushed = *pos;
-    int head = 0, flying = 0, window = 1, ok = 1;   /* the second request waits for the first answer, which brings credits */
-    while (ok && *pos < size) {
+    writer_t w;
+    int error = writer_start(&w, s->slot, fd, *pos);
+    if (error) return fail_errno(s, error);
+    uint64_t next = *pos;
+    unsigned started = 0, received = 0, window = 1, written = 0;   /* more requests wait for the first answer, which brings credits */
+    int ok = 1;
+    while (ok && (next < size || received < started)) {
         s->operation = "Read SMB file";
-        while (ok && flying < window && next < size) {
-            slot_t *r = &s->slot[(head+flying)%READS];
+        while (ok && next < size && started-received < window && started-written < SLOTS) {
+            slot_t *r = &s->slot[started%SLOTS];
             r->at = next;
             r->want = size-next < max ? (uint32_t)(size-next) : max;
             r->got = 0;
@@ -582,41 +643,41 @@ static int copy_data(smb_state_t *s, struct smb2fh *fh, int fd, uint64_t size, u
             ok = !cancelled() && read_start(s, fh, r);
             if (ok) {
                 next += r->want;
-                flying++;
+                started++;
             }
         }
-        slot_t *r = &s->slot[head];
-        ok = ok && !cancelled() && wait_for(s, &r->done, &r->status);
-        if (!ok) break;
-        if ((uint32_t)r->status > r->want-r->got || (!r->status && r->empty++)) {
-            ok = fail_text(s, "SMB file ended before the expected size. Retry download.");
-            break;
+        slot_t *r = &s->slot[received%SLOTS];
+        if (ok && received < started) {
+            ok = !cancelled() && wait_for(s, &r->done, &r->status);
+            if (!ok) break;
+            if ((uint32_t)r->status > r->want-r->got || (!r->status && r->empty++)) {
+                ok = fail_text(s, "SMB file ended before the expected size. Retry download.");
+                break;
+            }
+            r->got += r->status;
+            if (r->got < r->want) {   /* a short answer: ask for the rest before going on */
+                ok = read_start(s, fh, r);
+                continue;
+            }
+            received++;
+            window = READS;
         }
-        r->got += r->status;
-        if (r->got < r->want) {   /* a short answer: ask for the rest before going on */
-            ok = read_start(s, fh, r);
-            continue;
-        }
+        pthread_mutex_lock(&w.mu);
+        w.filled = received;
+        pthread_cond_signal(&w.moved);
+        /* Every slot is full and nothing is on its way: the card is slower than the network */
+        while (ok && !w.error && received == started && started-w.written == SLOTS) pthread_cond_wait(&w.moved, &w.mu);
+        written = w.written;
+        if (w.error) ok = 0;
+        pthread_mutex_unlock(&w.mu);
+    }
+    error = writer_finish(&w);
+    *pos = w.pos;
+    if (error) {
         s->operation = "Write to SD";
-        if (!write_all(s, fd, r->data, r->want)) {
-            *local = 1;
-            ok = 0;
-            break;
-        }
-        *pos += r->want;
-#ifdef SYNC_FILE_RANGE_WRITE
-        if (*pos-flushed >= FLUSH) {   /* never more than twice this waits for the card: unwritten data fills the Disc's little memory */
-            sync_file_range(fd, 0, flushed, SYNC_FILE_RANGE_WAIT_BEFORE|SYNC_FILE_RANGE_WRITE|SYNC_FILE_RANGE_WAIT_AFTER);
-            sync_file_range(fd, flushed, *pos-flushed, SYNC_FILE_RANGE_WRITE);
-            flushed = *pos;
-        }
-#endif
-        head = (head+1)%READS;
-        flying--;
-        window = READS;
-        pthread_mutex_lock(&ds_shared.mu);
-        ds_shared.byte_done = *pos;
-        pthread_mutex_unlock(&ds_shared.mu);
+        s->failure[0] = 0;
+        *local = 1;
+        ok = fail_errno(s, error);
     }
     if (!ok) drop(s);
     return ok;
@@ -829,9 +890,9 @@ void *ds_smb_worker(void *unused) {
     (void)unused;
     smb_state_t *s = calloc(1, sizeof *s);
     if (!s) goto fail_no_state;
-    s->buffer = malloc(READS*CHUNK);
+    s->buffer = malloc(SLOTS*CHUNK);
     if (!s->buffer) goto fail;
-    for (int i = 0; i < READS; i++) s->slot[i].data = s->buffer+i*CHUNK;
+    for (int i = 0; i < SLOTS; i++) s->slot[i].data = s->buffer+i*CHUNK;
     char name[1200], identity[2800];
     snprintf(identity, sizeof identity, "%s\n%s\n%s\n%s\n%s", ds_server, ds_smb_share, ds_username, ds_smb_domain, ds_download_root);
     md5_hex(identity, strlen(identity), s->source);
