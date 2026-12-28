@@ -129,6 +129,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.4.0 test | 28 Dec | yes | `6455ce4`, then `412b350`: 5.4.0 plus the new Disc Shelf, then fewer looks for work with the screen off (PR 170). Runs on a real Disc. |
 | **5.4.1** | 28 Dec | release | `412b350` with the new number. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 | 5.4.1 test | 28 Dec | yes | `2643825`: 5.4.1 after the cleanup: Disco 4's leftovers are gone, and sound, volume, buttons and playback go straight to discfw and MPD (PR 178, 179). Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| 5.4.1 test | 28 Dec | yes | `7defc80`: the one before plus artist albums by year, battery, screen light and clock through discfw, "Restarting" on restarts, and what the robots found (PR 180 to 187). All tests and both robots pass. Runs on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
