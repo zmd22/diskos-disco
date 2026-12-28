@@ -238,7 +238,7 @@ static int flac_has_picture(const flac_t *f) {
 static int vc_rebuild(const uint8_t *d, uint32_t len, const char *lrc, bb_t *out) {
     static const char VENDOR[] = "diskOS";
     uint32_t vlen = 0, cnt = 0;
-    const uint8_t *p = d, *e = d + len;
+    const uint8_t *p = d, *e = len ? d + len : d;
     if (d && len >= 8) {
         vlen = rle32(p);
         if (vlen > len - 8) return -1;

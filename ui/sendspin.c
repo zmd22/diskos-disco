@@ -660,6 +660,7 @@ static void tf_update(tfilt_t *f, long long meas, long long max_err, long long t
     f->use_drift = f->drift * f->drift > 4.0 * f->pdd;                          /* threshold 2.0, squared */
 }
 static long long rnd(double x) {
+    if (!(fabs(x) < 4e18)) return x < 0 ? -4000000000000000000 : 4000000000000000000;   /* a server's wild clock doesn't fit */
     return (long long)(x < 0 ? x - 0.5 : x + 0.5);
 }
 static long long tf_to_local(const tfilt_t *f, long long t_server) {

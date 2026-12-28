@@ -23,5 +23,5 @@ Paths are relative to the repo root.
 | Built-in apps ([guide](APPS.md)) | `ui/applist.c` (the list), `ui/appicon.c`, `ui/applanding.c`, `ui/apps.c`, `ui/appshelf.c`, `ui/discshelf/`, `ui/boomshine/`, SongSphere (`ui/sphere_ui.c` its screen, `ui/mood_draw.c` its pictures, `ui/moodtag.c` the tags in memory, `ui/songsphere/` data and colours) and Roulette modules |
 | Artwork and caches | `ui/art.c`, `ui/artcache.c`, `ui/artdec_inproc.c` and helper/tool sources |
 | Build and packaging | `ui/Makefile`, `tools/disco`, `discfw/build-image.sh`, `.github/workflows/publish.yml` |
-| Tests | `ui/tests/` |
+| Tests | `ui/tests/`; damaged files for every reader: `ui/tests/broken/` |
 | Third-party and legal source | `ui/lvgl/`, `ui/vendor/`, `licenses/`, `NOTICE.md` |
