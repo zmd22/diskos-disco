@@ -59,7 +59,8 @@ with tempfile.TemporaryDirectory(prefix='disco-smb-test-') as temp:
   assert digest.hexdigest()==wanted,relative
  print('PASS completed 21/33 MiB album tracks and final short reads match exact SHA-256')
  assert (dest/'ZZ-large.bin').read_bytes()==b'ORIGINAL'
- assert not list(dest.rglob('*.part'))
+ left=list(dest.rglob('*.part'));assert len(left)<=1  # the cancelled file, to go on with
+ for part in left:assert part.stat().st_size and set(part.read_bytes())=={ord('X')}
  run_case('reject',version='0x210')
  run_case('reject',password='wrong-test-password')
  print('PASS SMB2-only and bad-password connections rejected; no protocol downgrade')

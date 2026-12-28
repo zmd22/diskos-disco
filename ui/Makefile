@@ -42,7 +42,7 @@ APP_SRCS += $(APP)/runner.c
 APP_SRCS += $(APP)/sonic.c $(APP)/instantmix.c
 APP_SRCS += $(APP)/gif_saver.c $(APP)/saver_style.c $(APP)/font_saver_100.c
 APP_SRCS += $(APP)/volume_overlay.c
-APP_SRCS += $(APP)/discshelf/ui.c $(APP)/discshelf/landing.c $(APP)/discshelf/style.c $(APP)/discshelf/setup.c $(APP)/discshelf/lifecycle.c $(APP)/discshelf/engine.c $(APP)/discshelf/net.c $(APP)/discshelf/json.c $(APP)/discshelf/connection.c $(APP)/discshelf/smb.c $(APP)/discshelf/smb_publish.c
+APP_SRCS += $(APP)/discshelf/ui.c $(APP)/discshelf/stage.c $(APP)/discshelf/style.c $(APP)/discshelf/setup.c $(APP)/discshelf/lifecycle.c $(APP)/discshelf/engine.c $(APP)/discshelf/net.c $(APP)/discshelf/json.c $(APP)/discshelf/connection.c $(APP)/discshelf/smb.c $(APP)/discshelf/smb_publish.c
 # Monocypher (BSD-2-Clause / CC0, vendor/monocypher/README.md): X25519, ChaCha20-Poly1305 and SHA-512 for MA Sendspin
 APP_SRCS += $(APP)/vendor/monocypher/monocypher.c $(APP)/vendor/monocypher/monocypher-ed25519.c
 APP_SRCS += $(APP)/lyrics_fx.c
