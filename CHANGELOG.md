@@ -21,6 +21,8 @@ In test versions so far.
   the Disc asked them for their codecs while they were still setting up the sound. It no longer does, so they keep the codec they chose
   themselves; your choice in Bluetooth Codec counts when you connect them from the Disc. Bluetooth now runs at 44.1 kHz throughout. A song that plays while they connect waits a few
   seconds, then goes on in them. A song you paused stays paused, and one that loses its headphones doesn't go on out loud.
+- **Less work with the screen off:** Disco remembers which albums it has prepared covers for and only looks at new ones. Before, it checked every album again
+  after each start and each change of theme, and with 4,000 albums it read the card for minutes. The first check after this update is a full one.
 - **Disc Shelf:** the title and the Navidrome | SMB switch sit lower, away from the edge where a pull down opens Quick Settings.
 - **Fixed:** Graphite's Music screen was hard to read when another theme was set to the full cover.
 - **Fixed:** the hint "Tap title for more" kept coming back after you had done it.

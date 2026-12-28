@@ -505,3 +505,93 @@ void artcache_put_if(const char *track, const char *fp_before, const char *cover
     artcache_put_leased(track, fp_before, cover, thumb, bg);
     sd_io_end();
 }
+
+/* ---- the albums that are done ---- */
+#define DONE_FILE CACHE_ROOT "/albums"
+static pthread_mutex_t g_done_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t *g_done, g_done_new[32];                    /* sorted; and those the card doesn't have yet */
+static int g_done_n = -1, g_done_cap, g_done_fresh;         /* -1: not read yet */
+uint64_t artcache_album_key(const char *name, int song) {
+    uint64_t h = 1469598103934665603ULL ^ ART_RECIPE_VER;
+    for (; *name; name++) h = (h ^ (unsigned char)*name) * 1099511628211ULL;
+    for (int i = 0; i < 4; i++) h = (h ^ ((unsigned)song >> (i * 8) & 0xff)) * 1099511628211ULL;
+    return h;
+}
+static int done_at(uint64_t key) {                          /* where it is, or would be */
+    int lo = 0, hi = g_done_n;
+    while (lo < hi) {
+        int mid = (lo + hi) / 2;
+        if (g_done[mid] < key) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+static void done_read(int albums) {
+    struct stat st;
+    if (!sd_io_begin()) return;                             /* no card now: look again next time */
+    g_done_n = 0;
+    int fd = open(DONE_FILE, O_RDONLY | O_CLOEXEC);
+    if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0) {
+        if (st.st_size / 8 > 4LL * albums + 1000) {         /* mostly albums that are gone */
+            if (sd_write_begin()) {
+                unlink(DONE_FILE);
+                sd_write_end();
+            }
+        } else if ((g_done = malloc((size_t)st.st_size))) {
+            ssize_t got = read(fd, g_done, (size_t)st.st_size);
+            g_done_n = g_done_cap = got > 0 ? (int)(got / 8) : 0;
+            qsort(g_done, (size_t)g_done_n, sizeof *g_done, u64_cmp);
+        }
+    }
+    if (fd >= 0) close(fd);
+    sd_io_end();
+}
+int artcache_album_done(uint64_t key, int albums) {
+    pthread_mutex_lock(&g_done_mu);
+    if (g_done_n < 0) done_read(albums);
+    int at = done_at(key), has = at < g_done_n && g_done[at] == key;
+    pthread_mutex_unlock(&g_done_mu);
+    return has;
+}
+static void done_write(void) {
+    if (!g_done_fresh || !sd_io_begin()) return;
+    if (sd_write_begin()) {
+        struct stat st;
+        mkdir(ART_SD_ROOT "/.diskos", 0755);
+        mkdir(CACHE_ROOT, 0755);
+        int fd = open(DONE_FILE, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+        if (fd >= 0) {
+            size_t n = (size_t)g_done_fresh * 8;
+            if (fstat(fd, &st) == 0 && pwrite(fd, g_done_new, n, st.st_size - st.st_size % 8) == (ssize_t)n) g_done_fresh = 0;   /* over a torn end */
+            close(fd);
+        }
+        sd_write_end();
+    }
+    sd_io_end();
+}
+void artcache_album_add(uint64_t key) {
+    pthread_mutex_lock(&g_done_mu);
+    int at = g_done_n < 0 ? 0 : done_at(key);
+    if (g_done_n >= 0 && !(at < g_done_n && g_done[at] == key)) {
+        if (g_done_n == g_done_cap) {
+            uint64_t *p = realloc(g_done, (size_t)(g_done_cap + 512) * sizeof *p);
+            if (p) {
+                g_done = p;
+                g_done_cap += 512;
+            }
+        }
+        if (g_done_n < g_done_cap) {
+            memmove(g_done + at + 1, g_done + at, (size_t)(g_done_n - at) * sizeof *g_done);
+            g_done[at] = key;
+            g_done_n++;
+            if (g_done_fresh < 32) g_done_new[g_done_fresh++] = key;
+        }
+    }
+    if (g_done_fresh == 32) done_write();
+    pthread_mutex_unlock(&g_done_mu);
+}
+void artcache_album_flush(void) {
+    pthread_mutex_lock(&g_done_mu);
+    done_write();
+    pthread_mutex_unlock(&g_done_mu);
+}

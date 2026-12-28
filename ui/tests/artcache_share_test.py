@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory(prefix='disco-artcache-') as td:
     sd.mkdir()
     (root / 'm.c').write_text(r'''
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "artcache.h"
 int sd_io_begin(void){return 1;} void sd_io_end(void){}
@@ -27,6 +28,15 @@ int sd_write_begin(void){return 1;} void sd_write_end(void){}
 /* put SONG c t b sharp | get SONG c t b sharp | has SONG | key SONG */
 int main(int n, char **v) {
     char fp[24];
+    if (!strcmp(v[1], "albums")) {                          /* albums FROM TO FLUSH COUNT: how many were done before; then they are */
+        int had = 0;
+        for (int i = atoi(v[2]); i < atoi(v[3]); i++) had += artcache_album_done(artcache_album_key("Album", i), atoi(v[5]));
+        for (int i = atoi(v[2]); i < atoi(v[3]); i++) artcache_album_add(artcache_album_key("Album", i));
+        if (atoi(v[4])) artcache_album_flush();
+        for (int i = atoi(v[2]); i < atoi(v[3]); i++) if (!artcache_album_done(artcache_album_key("Album", i), atoi(v[5]))) return 8;
+        printf("%d", had);
+        return 0;
+    }
     if (artcache_key(v[2], fp, sizeof fp)) return 9;
     if (!strcmp(v[1], "key")) { puts(fp); return 0; }
     if (!strcmp(v[1], "has")) return !artcache_has(v[2]);
@@ -100,5 +110,14 @@ int main(int n, char **v) {
     check('and is mended for all its songs', got(other, 20) and got(s, 20))
     shutil.rmtree(d)
     check('a deleted picture too', run('has', other).returncode == 1 and got(album[2], 10))
+    # the list of albums the background job is done with
+    done = cache / 'albums'
+    had = lambda *a: int(run('albums', *a).stdout or -1)
+    check('no album is done at first', had(0, 1000, 1, 1000) == 0 and done.stat().st_size == 8000)
+    check('after a restart all are, and only a new one is left', had(0, 1001, 1, 1000) == 1000 and done.stat().st_size == 8008)
+    check('switched off in the middle, few are looked at again', had(2000, 2100, 0, 1000) == 0 and had(2000, 2100, 1, 1000) == 96)
+    with open(done, 'ab') as x: x.write(b'torn')
+    check('a torn end does no harm', had(3000, 3001, 1, 1000) == 0 and had(3000, 3001, 1, 1000) == 1 and done.stat().st_size % 8 == 0)
+    check('a list full of albums that are gone starts anew', had(0, 10, 1, 10) == 0 and done.stat().st_size == 80)
 print('artcache_share: ' + (f'{fails} failed' if fails else 'all passed'))
 raise SystemExit(bool(fails))

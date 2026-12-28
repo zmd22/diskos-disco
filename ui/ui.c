@@ -4341,9 +4341,10 @@ void ui_decode_unlock(void) {
  * and the enumerator then pauses rather than dropping albums. */
 #define PWQ_MAX 48   /* the worker drains at ~2/s; the seed self-throttles on a full queue (resumes the same album), so a small ring is plenty */
 static char            pwq[PWQ_MAX][512];
+static uint64_t        pwq_album[PWQ_MAX];
 static int             pwq_head, pwq_tail;
 static pthread_mutex_t pwq_mu = PTHREAD_MUTEX_INITIALIZER;
-int ui_prewarm_enqueue(const char *path) {          /* MAIN thread; returns 1 if queued, 0 if full/dup */
+int ui_prewarm_enqueue(const char *path, uint64_t album) {   /* MAIN thread; returns 1 if queued, 0 if full/dup */
     if (!path || !path[0]) return 1;
     int ok = 0;
     pthread_mutex_lock(&pwq_mu);
@@ -4357,6 +4358,7 @@ int ui_prewarm_enqueue(const char *path) {          /* MAIN thread; returns 1 if
         if (dup) ok = 1;
         else {
             copy_cstr(pwq[pwq_tail], sizeof pwq[pwq_tail], path);
+            pwq_album[pwq_tail] = album;
             pwq_tail = nt;
             ok = 1;
         }
@@ -4364,11 +4366,12 @@ int ui_prewarm_enqueue(const char *path) {          /* MAIN thread; returns 1 if
     pthread_mutex_unlock(&pwq_mu);
     return ok;
 }
-static int pwq_pop(char *out, int cap) {            /* worker thread; 1 if an item was dequeued */
+static int pwq_pop(char *out, int cap, uint64_t *album) {            /* worker thread; 1 if an item was dequeued */
     int got = 0;
     pthread_mutex_lock(&pwq_mu);
     if (pwq_head != pwq_tail) {
         copy_cstr(out, cap, pwq[pwq_head]);
+        *album = pwq_album[pwq_head];
         pwq_head = (pwq_head+1)%PWQ_MAX;
         got = 1;
     }
@@ -5224,19 +5227,20 @@ static void *art_prewarm_worker(void *arg)
          * the non-thread-safe album/track caches); the worker only pops + decodes here, so no mdb
          * in-memory cache is touched off the UI thread. Runs regardless of the idle gate (users want
          * covers while browsing) but stays temp-throttled and serialized with the live NP decoder. */
-        char qpath[512];
-        if (ui_main_is_idle() && pwq_pop(qpath, sizeof qpath)) {
+        char qpath[512], fp0[24];
+        uint64_t album;
+        if (ui_main_is_idle() && pwq_pop(qpath, sizeof qpath, &album)) {
             pw_wait_window(&hot);                        /* heat gate + yields to the live decode */
-            if (artcache_has(qpath)) {
-                usleep(15*1000);
-                continue;
-            }   /* already cached (the UI thread no longer checks) */
-            char fp0[24];
-            if (!artcache_has(qpath) && artcache_key(qpath, fp0, sizeof fp0) == 0) {
-                int r = pw_decode(qpath, PC, PT, PB, &hot);
-                if (r == 0) artcache_put_if(qpath, fp0, PC, PT, PB);
+            int done = artcache_has(qpath), had = done;
+            if (!done && artcache_key(qpath, fp0, sizeof fp0) == 0) {
+                if (pw_decode(qpath, PC, PT, PB, &hot) == 0) {
+                    artcache_put_if(qpath, fp0, PC, PT, PB);
+                    done = artcache_has(qpath);          /* not when the card is full */
+                } else done = sd_io_allowed();           /* no picture in it; a card that went says nothing */
             }
-            usleep(120*1000);                            /* light pace; the temp gate is the real limiter */
+            if (done) artcache_album_add(album);
+            if (!pwq_pending()) artcache_album_flush();
+            usleep(had ? 15*1000 : 120*1000);            /* light pace; the temp gate is the real limiter */
             continue;
         }
         /* PHASE 2: per-track idle sweep (accents + any remaining covers), gated on the user setting. */
