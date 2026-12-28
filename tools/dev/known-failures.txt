@@ -1,8 +1,2 @@
 # Tests that fail on unmodified code, with the reason. `tools/disco test` counts them apart. One line each: name, space, why.
 # A name leaves this list when the test passes again or is deleted. Nothing is added to hide a new failure.
-discshelf_backend_test expects a new session where the reworked Disc Shelf keeps the old one
-display_pass_test expects a settings page that has moved
-lyrics_motion_test expects a setting's old value
-render_test crashes in its migration case
-review_ui_test not looked into
-theme_efficiency_test compares Stone with an old picture

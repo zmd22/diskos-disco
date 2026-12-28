@@ -1098,6 +1098,7 @@ static void ov_mood_pill(lv_obj_t *p, int y) {
     }
 }
 static void ov_open(void) {
+    onboarding_discovered(HINT_MUSIC);
     if (th_dunkel()) {
         dunkel_track_menu();
         return;
@@ -1109,7 +1110,6 @@ static void ov_open(void) {
     if (!g_have || g_ov) return;
     int mood = sphere_ui_enabled(), lift = mood ? 28 : 0;                 /* SongSphere on: smaller buttons, moved up for the mood pill */
     g_ov = lv_obj_create(lv_layer_top());
-    if (g_ov) onboarding_discovered(HINT_MUSIC);
     lv_obj_remove_style_all(g_ov);
     lv_obj_set_size(g_ov, 360, 360);
     lv_obj_set_style_bg_color(g_ov, TC(CANVAS), 0);
@@ -1201,6 +1201,7 @@ static void ov_open(void) {
 /* Null shares the track popup without constructing or updating Disco's Home widgets. */
 void disco_track_overlay_open(void) {
     if (th_disco() || sq() || th_null()) {
+        onboarding_discovered(HINT_MUSIC);
         screen_show(SCR_NPMENU);
         return;
     }
