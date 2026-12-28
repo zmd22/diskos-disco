@@ -1,0 +1,31 @@
+---
+name: disco-ship
+description: Use when the maintainer orders a test version for their Disc or a release of Disco for everyone. Covers checks, version numbers, the Publish job and what to record.
+---
+# Getting Disco onto Discs
+
+Only on the maintainer's word, each time. A **test version** goes to their Disc (pre-release `discfw-dev`) and keeps the last release's number with "test".
+A **release** gets a new number and goes to everyone. The details are in `docs/DISCFW.md`, "Publish"; this is the order that has worked.
+
+## Test version
+1. Ask in the project whether another thread is about to merge. Then take the newest `dev-discfw`; everything in it goes along.
+2. `tools/disco upstream`: is there a new discfw release, or a fix that touches us? Mention it, don't slip it in.
+3. `tools/disco test`, then `tools/disco versions` (it must say that builds call themselves "test").
+4. `tools/disco build disc` on a committed, pushed tree. Run that build once in the simulator (project files, `simulator/disc-build/README.md`):
+   faults of the Disc's own compiler show only there.
+5. Start the Publish job, `ref=dev-discfw`:
+   `gh api -X POST repos/zmd22/diskos-disco/actions/workflows/publish.yml/dispatches -f ref=dev-discfw -f 'inputs[kind]=test' -f 'inputs[version]=X.Y.Z' -f 'inputs[commit]=FULL_COMMIT' -f 'inputs[sha256]=SHA_OF_MQ_UI'`
+   It takes about 3 minutes, builds again and stops if the result differs.
+6. Download `ota.txt` and the image from `discfw-dev` and compare the SHA-256.
+7. Tell the maintainer: what is new, what to try, the id About shows, which version to go back to, what no real Disc has run yet.
+
+## Release
+1. New number in `ui/version.h`, `DISCO_TEST_LABEL` to `""`, `docs/releases/vX.Y.Z.md`, changelog, README, guides, website. `tools/disco versions X.Y.Z` finds
+   what is missing. The number is the only difference to the build the maintainer tested, unless they agreed to more.
+2. Publish as `kind=test`, check the download, then `kind=release` with the SHA-256 of the image (in its `.txt` file).
+3. Check "latest", merge `dev-discfw` into `main`, look at the website, then set the label back to `"test"` on `dev-discfw`.
+4. Copy the image, `ota.txt` and sums to the project files.
+
+## Always
+Add a row to `docs/DISCFW_PROGRESS.md` and to project memory: commit, id, contents, what is untested. If publishing fails, keep the built files in the project
+files under `unpushed/` with a note, and say so.

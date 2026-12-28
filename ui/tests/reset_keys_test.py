@@ -21,7 +21,7 @@ for f in glob.glob(UI + "/*.c") + glob.glob(UI + "/*.h"):
     keys |= set(re.findall(r'#define \w+_CFG_\w+\s+"(\w+)"', t))
 assert len(keys) > 150, len(keys)
 # names put together while running (theme prefixes, numbered slots)
-MADE = ["dunkel_title_al", "tide_app1", "blink_hint_menu", "peek_mnu", "sm_app3", "dk_app1", "nm_app2", "dm_app1", "sc1", "sc12", "apps_p5", "simple_accent_color"]
+MADE = ["dunkel_title_al", "tide_app1", "blink_hint_menu", "peek_mnu", "ring_hint_menu", "rg_app2", "sm_app3", "dk_app1", "nm_app2", "dm_app1", "sc1", "sc12", "apps_p5", "simple_accent_color"]
 MADE_KEEP = ["eq_name3", "eq0_t4", "eq1_f2", "search_r2", "bt_codecs_001122334455", "scan", "sco", "theme"]
 with tempfile.TemporaryDirectory() as t:
     open(t + "/m.c", "w").write('#include <stdio.h>\nint sys_reset_match(const char *k);\n'

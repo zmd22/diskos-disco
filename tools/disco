@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 diskOS contributors
+"""The steps of working on Disco that come back every time, as one command. For a Linux work machine, as root.
+
+    tools/disco setup                              tools, compiler and simulator, if they aren't there yet
+    tools/disco build sim|disc                     the interface for the simulator, or for the Disc (prints its SHA-256)
+    tools/disco sim start [SCREEN] [--theme T] [--size 0-2] [--set KEY=VALUE]
+    tools/disco sim do tap X Y / hold X Y / swipe X Y X Y / wait S / shot [FILE] ...
+    tools/disco sim stop
+    tools/disco shots SCREEN... [--themes all|Dunkel,Ring] [--sizes 0,1,2] [--before REF] [--do "tap 180 180 wait 1"] [--out DIR]
+    tools/disco test [NAME...] [--list]            the tests, each on its own, against the list of known failures
+    tools/disco upstream [--fetch-only]            what discfw did since we last looked, and if our changes still fit
+    tools/disco versions [X.Y.Z]                   does every page and file name the same version
+
+How and when: CLAUDE.md. SCREEN is a name main() in ui/main.c knows: home library nowplaying settings quick eq lyrics upnext search saver ...
+"""
+import argparse
+import concurrent.futures as futures
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+TOP = Path(__file__).resolve().parents[1]
+UI = TOP / "ui"
+HERE = TOP / "tools" / "dev"
+SHARED = Path(os.environ.get("DISCO_FILES", "/mnt/project-files"))
+WORK = Path(os.environ.get("DISCO_WORK", "/var/tmp/disco"))      # trees and results that may be thrown away
+SIM = Path("/tmp/sim")                                           # the simulator's programs have this path inside
+UPSTREAM = "https://github.com/olegantonyan/discfw"
+CONF = Path("/usr/data/diskos.conf")
+CROSS = "mipsel-linux-musl-"
+SIZES = {"0": "Normal", "1": "Medium", "2": "Large"}
+SIM_MAKE = ["CROSS=", "DISCFW=1", "LDFLAGS=-pthread -no-pie -Wl,--gc-sections", "LDLIBS=-lm -lrt -lcrypt"]
+
+
+NO_TIPS = {k + "_hints": 2 for k in "disco null simple dunkel tide blink peek ring".split()}
+
+
+def die(text):
+    sys.exit(f"disco: {text}")
+
+
+def run(*cmd, **kw):
+    return subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def out(*cmd, **kw):
+    return run(*cmd, capture_output=True, text=True, **kw).stdout.strip()
+
+
+def logged(log, *cmd, **kw):
+    """make's lines are very long: they go to a file, and only the errors come here."""
+    with open(log, "w") as f:
+        rc = subprocess.run([str(c) for c in cmd], stdout=f, stderr=subprocess.STDOUT, **kw).returncode
+    if rc:
+        lines = Path(log).read_text(errors="replace").splitlines()
+        bad = [x for x in lines if re.search(r"\berror:|undefined reference|\*\*\*|FAIL", x) and not x.startswith(("gcc ", CROSS))]
+        die("failed, all of it is in %s\n%s" % (log, "\n".join(x[:300] for x in bad[:15])))
+
+
+# ---------------------------------------------------------------- setup
+
+def setup(_=None):
+    if not shutil.which("ccache") or not shutil.which("unsquashfs") or not Path("/opt/mipsel-n2008-musl-cross").is_dir():
+        print("installing the tools (about 100 seconds)")
+        run("bash", HERE / "setup-machine.sh", cwd=TOP.parent)
+    if not (SIM / "bin" / "discsys").exists():
+        tar = SHARED / "disco-on-discfw/simulator/sim.tar.gz"
+        if not tar.exists():
+            die(f"the simulator isn't at {tar}")
+        SIM.mkdir(parents=True, exist_ok=True)
+        run("tar", "xzf", tar, "-C", SIM)
+    if not (SIM / "state" / "touch1").exists() or not CONF.exists() or not Path("/etc/asound.conf").exists():
+        run("bash", SIM / "setup.sh", stdout=subprocess.DEVNULL)
+    if subprocess.run([sys.executable, "-c", "import av, unicorn, aiosendspin"], stderr=subprocess.DEVNULL).returncode or not shutil.which("ip"):
+        run(sys.executable, "-m", "pip", "install", "-q", "--root-user-action=ignore", "aiosendspin[server]", "unicorn")      # for the tests
+        run("apt-get", "install", "-y", "-q", "iproute2", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not (WORK / "base/usr/sbin/discd").exists():          # a program of the discfw release Disco is built on, for its test
+        want = re.search(r"^BASE_SHA256=(\w+)", (TOP / "discfw/build-image.sh").read_text(), re.M).group(1)
+        image = WORK / f"discfw-{base_version()}.squashfs"
+        WORK.mkdir(parents=True, exist_ok=True)
+        run("curl", "-fsSL", "-o", image, f"{UPSTREAM}/releases/download/{base_version()}/{image.name}")
+        if hashlib.sha256(image.read_bytes()).hexdigest() != want:
+            die(f"{image} isn't the image discfw/build-image.sh expects")
+        run("unsquashfs", "-no-progress", "-f", "-d", WORK / "base", image, "usr/sbin/discd", stdout=subprocess.DEVNULL)
+    first_song()
+    print("ready")
+
+
+def base_version():
+    return re.search(r"^BASE_VERSION=(\S+)", (TOP / "discfw/build-image.sh").read_text(), re.M).group(1)
+
+
+def first_song():
+    """Pictures need a song with a cover: Disco starts one itself and remembers it over restarts."""
+    if (SIM / ".song").exists():
+        return
+    exe = build_ui(TOP, "sim")
+    sim_stop()
+    set_conf({**NO_TIPS, "theme_preset": presets()["Dunkel"], "font_size": 2})
+    env = sim_services()
+    sim_ui(exe, "home", env)
+    act("tap 130 257 wait 2".split())                        # Shuffle all
+    run("mpc", "-q", "pause", env={**env, "MPD_HOST": "/run/mpd.sock"})
+    time.sleep(2)
+    song = out("mpc", "current", env={**env, "MPD_HOST": "/run/mpd.sock"})
+    sim_stop()
+    if not song:
+        die("Disco didn't start a song in the simulator: tools/disco sim start home, then look")
+    (SIM / ".song").write_text(song)
+
+
+# ---------------------------------------------------------------- build
+
+def build_ui(tree, kind):
+    """Objects of the two compilers must never meet: when the target changes, the old ones go (ccache brings them back quickly)."""
+    ui = Path(tree) / "ui"
+    stamp = ui / ".built-for"
+    WORK.mkdir(parents=True, exist_ok=True)
+    if not stamp.exists() or stamp.read_text() != kind:
+        for o in ui.rglob("*.o"):
+            o.unlink()
+        shutil.rmtree(ui / "vendor/smb-build", ignore_errors=True)
+        (Path(tree) / "discfw/soundtap/libdisco-soundtap.so").unlink(missing_ok=True)
+        stamp.write_text(kind)
+    jobs = f"-j{os.cpu_count()}"
+    log = WORK / f"build-{kind}.log"
+    if kind == "sim":
+        logged(log, "make", "-C", ui, *SIM_MAKE, jobs, "mq_ui")
+    else:
+        logged(log, "make", "-C", ui, f"CROSS={CROSS}", "DISCFW=1", jobs, "mq_ui")
+        logged(log, "make", "-C", ui, f"CROSS={CROSS}", "diskos-artdec")
+    return ui / "mq_ui"
+
+
+def build(a):
+    t = time.time()
+    exe = build_ui(TOP, a.target)
+    data = exe.read_bytes()
+    print(f"{exe}  {len(data)} bytes, {time.time() - t:.0f} s")
+    if a.target == "disc":
+        print("sha256", hashlib.sha256(data).hexdigest())
+        print("About shows", hashlib.md5(data).hexdigest()[:8])
+
+
+# ---------------------------------------------------------------- simulator
+
+def presets():
+    """name -> saved number of every theme that can be chosen, read from the code."""
+    head = (UI / "theme.h").read_text()
+    ids = dict(re.findall(r"^#define (THEME_PRESET_\w+)\s+(\w+)", head, re.M))
+    names = {n.capitalize(): int(i) for i, n in re.findall(r'\[(\d+)\] = "(\w+)"', re.search(
+        r"^#define THEME_PRESET_NAMES_GENERATED.*", (UI / "theme_presets.inc").read_text(), re.M).group(0))}
+    for line in (UI / "theme.c").read_text().splitlines():
+        if "[THEME_PRESET_" in line and '] = "' in line:
+            names |= {n: int(ids.get(ids[k], ids[k])) for k, n in re.findall(r'\[(THEME_PRESET_\w+)\] = "([^"]+)"', line)}
+    return names or die("no themes found in ui/theme.c")
+
+
+def theme_ids(text):
+    known = presets()
+    if text == "all":
+        return known
+    low = {n.lower(): n for n in known}
+    want = [t.strip().lower() for t in text.split(",")]
+    for t in want:
+        if t not in low:
+            die(f"no theme {t!r}; there are: {', '.join(known)}")
+    return {low[t]: known[low[t]] for t in want}
+
+
+def set_conf(values):
+    old = CONF.read_text().splitlines() if CONF.exists() else []
+    keep = [x for x in old if x.split("=")[0] not in values]
+    CONF.write_text("\n".join(keep + [f"{k}={v}" for k, v in values.items()]) + "\n")
+
+
+def screen_bytes():
+    return (SIM / "state/fb").read_bytes()
+
+
+def picture():
+    from PIL import Image
+    return Image.frombuffer("RGB", (360, 360), screen_bytes(), "raw", "BGRX", 0, 1).transpose(Image.ROTATE_180)
+
+
+def settled(least, most=7.0, still=0.6):
+    """Waits until the screen has stood still for a moment; a theme that always moves is taken as it is after `most` seconds."""
+    start = last = time.time()
+    was = b""
+    while time.time() - start < most:
+        now = screen_bytes()
+        if now != was:
+            was, last = now, time.time()
+        if time.time() - start > least and time.time() - last > still:
+            return
+        time.sleep(0.05)
+
+
+def touch(events):
+    data = b"".join(struct.pack("llHHi", 0, 0, *e) for e in events)
+    for name in ("touch0", "touch1"):
+        fd = os.open(SIM / "state" / name, os.O_RDWR | os.O_NONBLOCK)
+        os.write(fd, data)
+        os.close(fd)
+
+
+def at(x, y):
+    return [(3, 0x35, 359 - x), (3, 0x36, 359 - y)]
+
+
+def act(words):
+    """tap X Y, hold X Y, swipe X Y X Y, wait S, shot [FILE]"""
+    words, shots = list(words), 0
+    down, up, sync = (1, 330, 1), (1, 330, 0), (0, 0, 0)
+    while words:
+        w = words.pop(0)
+        try:
+            if w in ("tap", "hold"):
+                x, y = int(words.pop(0)), int(words.pop(0))
+                touch(at(x, y) + [down, sync])
+                time.sleep(0.9 if w == "hold" else 0.08)
+                touch([up, sync])
+                settled(0.4, 3)
+            elif w == "swipe":
+                x0, y0, x1, y1 = (int(words.pop(0)) for _ in range(4))
+                touch(at(x0, y0) + [down, sync])
+                for i in range(1, 13):
+                    time.sleep(0.016)
+                    touch(at(x0 + (x1 - x0) * i // 12, y0 + (y1 - y0) * i // 12) + [sync])
+                touch([up, sync])
+                settled(0.6, 3)
+            elif w == "wait":
+                time.sleep(float(words.pop(0)))
+            elif w == "shot":
+                name = words.pop(0) if words and words[0].endswith(".png") else WORK / f"shot{shots}.png"
+                WORK.mkdir(parents=True, exist_ok=True)
+                picture().save(name)
+                print(name)
+                shots += 1
+            else:
+                die(f"don't know {w!r}; there are tap, hold, swipe, wait, shot")
+        except (IndexError, ValueError):
+            die(f"{w} needs numbers: tap X Y, hold X Y, swipe X Y X Y, wait S")
+
+
+def sim_stop():
+    for name in ("mq_ui", "discsys", "mpd"):
+        subprocess.run(["pkill", "-x", name])
+    for _ in range(40):
+        if subprocess.run(["pgrep", "-x", "mq_ui|discsys|mpd"], stdout=subprocess.DEVNULL).returncode:
+            return
+        time.sleep(0.05)
+    die("a program of the simulator doesn't stop")
+
+
+def sim_services():
+    env = {**os.environ, "SIM": str(SIM / "state"), "DISC_RUN_DIR": "/run", "DISC_DATA_DIR": str(SIM / "data"), "DISC_SHARE_DIR": str(SIM / "share"),
+           "DISC_LIBEXEC_DIR": str(SIM / "lib"), "DISC_RELEASE": str(SIM / "release"), "DISC_MUSIC_ROOT": "/media/sd",
+           "PATH": os.environ["PATH"] + f":{SIM}/bin"}
+    run("sh", SIM / "bin/mpd.sh", SIM / "mpd.conf", cwd=SIM)
+    subprocess.Popen([SIM / "bin/discsys", "--fake-hw"], env=env, cwd=SIM, stdout=open(SIM / "discsys.log", "w"), stderr=subprocess.STDOUT,
+                     start_new_session=True)
+    time.sleep(0.7)
+    subprocess.run(["mpc", "-q", "pause"], env={**env, "MPD_HOST": "/run/mpd.sock"}, stderr=subprocess.DEVNULL)
+    return env
+
+
+def sim_ui(exe, screen, env):
+    args = [str(exe)] + ([screen] if screen else [])         # the program has to be called mq_ui, or stopping misses it
+    p = subprocess.Popen(args, env={**env, "LD_PRELOAD": str(SIM / "shim.so")}, cwd=SIM, stdout=open(SIM / "ui.log", "w"),
+                         stderr=subprocess.STDOUT, start_new_session=True)
+    settled(2.6)
+    if p.poll() is not None:
+        die(f"the interface ended with {p.returncode}: see {SIM}/ui.log")
+    return p
+
+
+def pairs(items):
+    for x in items:
+        if "=" not in x:
+            die(f"--set wants KEY=VALUE, not {x!r}")
+    return dict(x.split("=", 1) for x in items)
+
+
+def sim(a):
+    if a.what == "stop":
+        return sim_stop()
+    if a.what == "do":
+        return act(a.words)
+    exe = UI / "mq_ui"
+    if not exe.exists() or not (UI / ".built-for").exists() or (UI / ".built-for").read_text() != "sim":
+        die("build it first: tools/disco build sim")
+    if len(a.words) > 1:
+        die("start takes one screen name")
+    sim_stop()
+    values = pairs(a.set)
+    if a.theme:
+        ids = theme_ids(a.theme)
+        if len(ids) != 1:
+            die("start takes one theme")
+        values["theme_preset"] = next(iter(ids.values()))
+    if a.size:
+        values["font_size"] = a.size
+    set_conf({**NO_TIPS, **values})
+    sim_ui(exe, a.words[0] if a.words else None, sim_services())
+    print(f"running; messages in {SIM}/ui.log")
+
+
+# ---------------------------------------------------------------- pictures
+
+def shots_worker(a):
+    """Inside its own namespaces: takes the pictures of one list, one after the other."""
+    jobs = json.loads(Path(a.jobs).read_text())
+    base = CONF.read_text()
+    env = sim_services()
+    for j in jobs:
+        CONF.write_text(base)
+        set_conf(j["conf"])
+        p = sim_ui(j["exe"], j["screen"], env)
+        act(j["do"])
+        picture().save(j["file"])
+        p.kill()
+        p.wait()
+
+
+PRIVATE = """set -e
+mount --make-rprivate /
+s=$(mktemp -d); mount -t tmpfs s "$s"
+mkdir -p "$s/tmp/sdcard" "$s/run"; cp -a /tmp/sim "$s/tmp/sim"; cp -a /usr/data "$s/data"
+mount --bind "$s/data" /usr/data; mount --bind "$s/run" /run; mount --bind /media/sd "$s/tmp/sdcard"
+mount --rbind "$s/tmp" /tmp                                  # its own /tmp too: the interface keeps a lock there
+exec python3 "$1" _shots "$2"
+"""
+
+
+def shots(a):
+    if not (SIM / ".song").exists():
+        setup()
+    subprocess.run(["pkill", "-x", "mq_ui"])
+    dest = Path(a.out or WORK / "shots")
+    dest.mkdir(parents=True, exist_ok=True)
+    sizes = a.sizes.split(",")
+    if not set(sizes) <= set(SIZES):
+        die("sizes are 0 (Normal), 1 (Medium) and 2 (Large)")
+    themes, extra = theme_ids(a.themes), pairs(a.set)
+    trees = [("after", TOP)]
+    if a.before:
+        old = WORK / "before"
+        commit = out("git", "-C", TOP, "rev-parse", "--verify", a.before + "^{commit}")
+        if not (old / ".git").exists():
+            run("git", "-C", TOP, "worktree", "prune")
+            run("git", "-C", TOP, "worktree", "add", "-f", "--detach", old, commit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            run("git", "-C", old, "checkout", "-q", "-f", "--detach", commit)
+        trees.insert(0, ("before", old))
+    jobs, files = [], []
+    WORK.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="shots-", dir=WORK) as tmp:      # not in /tmp: each worker has one of its own
+        for tag, tree in trees:
+            (Path(tmp) / tag).mkdir()
+            exe = Path(tmp) / tag / "mq_ui"
+            shutil.copy2(build_ui(tree, "sim"), exe)         # a copy: a later build can't change it under the simulator
+            for name, preset in themes.items():
+                for size in sizes:
+                    for screen in a.screens:
+                        f = dest / f"{screen}-{name}-{size}-{tag}.png"
+                        f.unlink(missing_ok=True)
+                        conf = {**NO_TIPS, **extra, "theme_preset": preset, "font_size": size}
+                        jobs.append({"exe": str(exe), "screen": screen, "conf": conf, "do": a.do.split(), "file": str(Path(tmp) / f.name)})
+                        files.append((screen, name, size, tag, f))
+        n = min(a.workers, len(jobs))
+        running = []
+        for i in range(n):
+            lst = Path(tmp) / f"jobs{i}.json"
+            lst.write_text(json.dumps(jobs[i::n]))
+            log = open(dest / f"worker{i}.log", "w")
+            running.append(subprocess.Popen(["unshare", "-mpf", "--kill-child", "--mount-proc", "bash", "-c", PRIVATE, "-", __file__, str(lst)],
+                                            stdout=log, stderr=log))
+        for p in running:
+            p.wait()
+        for *_, f in files:
+            if (Path(tmp) / f.name).exists():
+                shutil.move(Path(tmp) / f.name, f)
+    lost = [f.name for *_, f in files if not f.exists()]
+    if lost:
+        die(f"no picture for {', '.join(lost[:6])}: see {dest}/worker*.log")
+    for i in range(n):
+        (dest / f"worker{i}.log").unlink()
+    for b in boards(dest, a.screens, themes, sizes, [t for t, _ in trees]):
+        print(b)
+
+
+def boards(dest, screens, themes, sizes, tags):
+    """One picture per screen: a column per theme (at most six side by side), rows for the text sizes, before above after."""
+    from PIL import Image, ImageDraw, ImageFont
+    face = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font = ImageFont.truetype(face, 22) if Path(face).exists() else ImageFont.load_default(22)
+    mask = Image.new("L", (1440, 1440))
+    ImageDraw.Draw(mask).ellipse((0, 0, 1439, 1439), fill=255)
+    mask = mask.resize((360, 360))
+    names, made = list(themes), []
+    for screen in screens:
+        rows = [(part, size, tag) for part in range(0, len(names), 6) for size in sizes for tag in tags]
+        w = Image.new("RGB", (20 + 380 * min(6, len(names)), 10 + 410 * len(rows)), (58, 60, 66))
+        d = ImageDraw.Draw(w)
+        for r, (part, size, tag) in enumerate(rows):
+            for c, name in enumerate(names[part:part + 6]):
+                x, y = 20 + 380 * c, 10 + 410 * r
+                label = name + (f", {SIZES[size]}" if len(sizes) > 1 else "") + (f", {tag}" if len(tags) > 1 else "")
+                d.text((x + 180, y + 16), label, font=font, fill="white" if tag == "after" else (185, 185, 192), anchor="mm")
+                w.paste(Image.open(dest / f"{screen}-{name}-{size}-{tag}.png"), (x, y + 34), mask)
+        f = dest / f"{screen}.png"
+        w.save(f)
+        made.append(f)
+    return made
+
+
+# ---------------------------------------------------------------- tests
+
+def known_failures():
+    known = {}
+    for line in (HERE / "known-failures.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, _, why = line.partition(" ")
+            known[name] = why.strip()
+    return known
+
+
+ALONE = """mount --make-rprivate /
+o=$(mktemp -d); mount -t tmpfs o "$o"; mkdir "$o/u" "$o/w" "$o/tmp" "$o/run" "$o/data"
+mount -t overlay -o "lowerdir=$1,upperdir=$o/u,workdir=$o/w" ov "$1" || exit 97
+exec 3> "$3"
+mount --bind "$o/run" /run; mkdir -p /usr/data; mount --bind "$o/data" /usr/data; mount --bind "$o/tmp" /tmp; mkdir /tmp/sdcard; ip link set lo up
+cd "$1/ui" && exec timeout 240 python3 "tests/$2.py" $4 >&3 2>&1
+"""
+
+
+# what a test wants to be started with
+WITH = {n: "tests/host_build/sendspin" for n in ("sendspin_connect_test", "sendspin_interop_test", "sendspin_output_test", "sendspin_source_test")}
+WITH["dac_filter_test"] = str(WORK / "base/usr/sbin/discd")
+
+
+def test_tree():
+    """A copy of the working tree with its own objects, so that a build for the Disc can't get between."""
+    tree = WORK / "tests"
+    tree.mkdir(parents=True, exist_ok=True)
+    skip = ("corresponding-source/", "spl-src/", "docs/site/", "docs/releases/", "windows/")
+    names = [n for n in out("git", "-C", TOP, "ls-files", "-co", "--exclude-standard").splitlines()
+             if not n.startswith(skip) and (TOP / n).is_file()]
+    lst = tree / ".files"
+    for gone in set(lst.read_text().splitlines() if lst.exists() else []) - set(names):
+        (tree / gone).unlink(missing_ok=True)
+    lst.write_text("\n".join(names) + "\n")
+    run("tar", "cf", WORK / "tests.tar", "--verbatim-files-from", "-T", lst, cwd=TOP)
+    run("tar", "xf", WORK / "tests.tar", "-C", tree, "--keep-newer-files", stderr=subprocess.DEVNULL)
+    (WORK / "tests.tar").unlink()
+    logged(WORK / "build-tests.log", "make", "-C", tree / "ui", "CROSS=", "DISCFW=1", f"-j{os.cpu_count()}", "host-render", "sendspin-host", "mq_ui")
+    return tree
+
+
+def test(a):
+    every = sorted(p.stem for p in (UI / "tests").glob("*_test.py"))
+    known = known_failures()
+    if a.list:
+        for n in every:
+            print(n, " (known: " + known[n] + ")" if n in known else "")
+        return
+    names = [n.removesuffix(".py").removesuffix("_test") + "_test" for n in a.names] or every
+    for n in names:
+        if n not in every:
+            die(f"no test {n}; see tools/disco test --list")
+    tree = test_tree()
+    logs = WORK / "test-logs"
+    logs.mkdir(exist_ok=True)
+    times = WORK / "test-times.json"
+    took = json.loads(times.read_text()) if times.exists() else {}
+    env = {**os.environ, "DISCFW": "1", "CROSS": ""}         # tests that call make themselves must get discfw's build too
+
+    def one(name):
+        t = time.time()
+        rc = subprocess.run(["unshare", "-mpfn", "--kill-child", "--mount-proc", "bash", "-c", ALONE, "-", str(tree), name, str(logs / f"{name}.log"),
+                             WITH.get(name, "")],
+                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        return name, rc, time.time() - t
+
+    names.sort(key=lambda n: -took.get(n, 200 if n == "ipc_mpd_test" else 30))   # the long ones first
+    start, new, old, fixed, unrun = time.time(), [], [], [], []
+    with futures.ThreadPoolExecutor(a.jobs) as pool:
+        for name, rc, s in pool.map(one, names):
+            took[name] = round(s, 1)
+            text = (logs / f"{name}.log").read_text(errors="replace") if (logs / f"{name}.log").exists() else ""
+            if re.search(r"^(needs:|SKIP|skipped)", text, re.M | re.I):
+                unrun.append(name)
+            elif rc:
+                (old if name in known else new).append(name)
+            elif name in known:
+                fixed.append(name)
+    times.write_text(json.dumps(took, indent=1))
+    print(f"{len(names)} tests in {time.time() - start:.0f} s: {len(names) - len(new) - len(old) - len(unrun)} pass, {len(new)} fail, "
+          f"{len(old)} fail as known, {len(unrun)} not run (something is missing here)")
+    for n in new:
+        tail = [x for x in (logs / f"{n}.log").read_text(errors="replace").splitlines() if x.strip()][-1:] or ["no output"]
+        print(f"FAIL {n}: {tail[0][:200]}\n     {logs / n}.log")
+    for n in fixed:
+        print(f"passes again, take it out of tools/dev/known-failures.txt: {n}")
+    if unrun:
+        print("not run:", ", ".join(unrun))
+    sys.exit(bool(new))
+
+
+# ---------------------------------------------------------------- discfw
+
+OURS = {   # what of discfw is in Disco's image, and what it means here
+    "src/discd/": "sound chip, charger, USB DAC (in our image)",
+    "src/discsys/": "buttons, radios, volume, power (in our image)",
+    "src/common/": "settings and equalizer (in our image)",
+    "src/ota/": "updates over Wi-Fi (in our image, patched)",
+    "board/disc/": "startup scripts (in our image, partly patched)",
+    "patches/": "MPD, Bluetooth and other fixes (in our image)",
+    "package/": "what gets built (in our image)",
+    "configs/": "what gets built (in our image)",
+    "src/discui/": "their interface: ideas only, Disco replaces it",
+    "test/": "how they test", "scripts/": "how they work", ".github/": "how they build and publish",
+    "docs/": "what they found out", "CHANGELOG.md": "news",
+}
+
+
+def upstream(a):
+    mark = HERE / "discfw-seen"
+    seen = mark.read_text().split()[0]
+    src = WORK / "discfw"
+    if (src / ".git").exists():
+        run("git", "-C", src, "fetch", "-q", "--tags", "--force", "origin")
+    else:
+        WORK.mkdir(parents=True, exist_ok=True)
+        run("git", "clone", "-q", UPSTREAM, src)
+    git = ("git", "-C", src)
+    new = out(*git, "rev-parse", "origin/HEAD")
+    base = base_version()
+    tags = [t for t in out(*git, "tag", "--sort=-v:refname").splitlines() if re.fullmatch(r"[\d.]+", t)]
+    print(f"discfw is in {src}. Newest release {tags[0]}; Disco is built on {base}." + ("" if tags[0] == base else "  <- a NEWER RELEASE is out"))
+    if a.fetch_only:
+        return
+    log = out(*git, "log", "--no-merges", "--date=short", "--format=%h %ad %s", f"{seen}..{new}")
+    print(f"\nSince we last looked ({seen[:7]}): {len(log.splitlines())} changes")
+    print(log)
+    files = out(*git, "diff", "--name-only", seen, new).splitlines()
+    for part, what in OURS.items():
+        hit = [f for f in files if f.startswith(part)]
+        if hit:
+            print(f"  {part:14} {len(hit):3} files  {what}")
+    print("\nNot in our image yet, their list since", base)
+    text = out(*git, "show", f"{new}:CHANGELOG.md")
+    print(text.split(f"## [{base}]")[0].strip())
+    fits(src, new)
+    print(f"\nRead what matters, note it in docs/WHY.md, then: echo {new} > tools/dev/discfw-seen")
+
+
+def fits(src, new):
+    """Do our changes to discfw's scripts still apply to their newest source?"""
+    print("\nOur changes to their files (discfw/rootfs.patch) on their newest source:")
+    parts = re.split(r"^(?=diff -ru )", (TOP / "discfw/rootfs.patch").read_text(), flags=re.M)
+    with tempfile.TemporaryDirectory() as tmp:
+        for part in filter(None, parts):
+            name = re.search(r"^\+\+\+ b/(\S+)", part, re.M).group(1)
+            f = Path(tmp) / name
+            for place in (f"board/disc/rootfs-overlay/{name}", "src/ota/" + Path(name).name):
+                r = subprocess.run(["git", "-C", src, "show", f"{new}:{place}"], capture_output=True)
+                if r.returncode == 0:
+                    break
+            else:
+                print(f"  {name}: made while discfw is built, look at it in a finished image")
+                continue
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(r.stdout)
+            r = subprocess.run(["patch", "--dry-run", "-f", "-p1", "-d", tmp], input=part, capture_output=True, text=True)
+            print(f"  {name}: " + ("fits" if r.returncode == 0 else "DOESN'T FIT\n" + r.stdout))
+
+
+# ---------------------------------------------------------------- versions
+
+def versions(a):
+    head = (UI / "version.h").read_text()
+    code = re.search(r'#define DISCO_VERSION +"([\d.]+)"', head).group(1)
+    label = re.search(r'#define DISCO_TEST_LABEL +"(\w*)"', head).group(1)
+    v = a.version or code
+    e = re.escape(v)
+    checks = [
+        ("ui/version.h", rf'DISCO_VERSION +"{e}"', 1), ("README.md", rf"releases/(?:tag|download)/v{e}\b", 3), ("README.md", rf"Disco!-{e}-", 1),
+        ("README.md", rf"docs/releases/v{e}\.md", 1), ("docs/INSTALL.md", rf"download/v{e}/discfw-disco-{e}\.squashfs", 1),
+        ("docs/README.md", rf"releases/v{e}\.md", 2), ("docs/index.html", rf"download/v{e}/discfw-disco-{e}\.squashfs", 1),
+        ("docs/index.html", rf"releases/tag/v{e}\b", 1), ("docs/index.html", rf"<p>Disco! {e}\.", 1), ("CHANGELOG.md", rf"^## {e}$", 1),
+        (f"docs/releases/v{v}.md", rf"^# Disco! {e}$", 1), ("docs/DISCFW_PROGRESS.md", rf"\b{e}\b", 1),
+    ]
+    bad = 0
+    for name, pattern, least in checks:
+        f = TOP / name
+        n = len(re.findall(pattern, f.read_text(), re.M)) if f.exists() else 0
+        if n < least:
+            bad += 1
+            print(f"{name}: {pattern!r} found {n} times, expected {least}")
+    print(f"{v}: " + ("every place agrees" if not bad else f"{bad} places to correct") + (f"; builds call themselves \"{code} {label}\"" if label else "; the test label is empty: this is a release build"))
+    sys.exit(bool(bad))
+
+
+def main():
+    p = argparse.ArgumentParser(prog="tools/disco", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+    s.add_parser("setup").set_defaults(go=setup)
+    c = s.add_parser("build"); c.add_argument("target", choices=["sim", "disc"]); c.set_defaults(go=build)
+    c = s.add_parser("sim"); c.add_argument("what", choices=["start", "do", "stop"]); c.add_argument("words", nargs="*")
+    c.add_argument("--theme"); c.add_argument("--size", choices=list(SIZES)); c.add_argument("--set", action="append", default=[]); c.set_defaults(go=sim)
+    c = s.add_parser("shots"); c.add_argument("screens", nargs="+"); c.add_argument("--themes", default="all"); c.add_argument("--sizes", default="2")
+    c.add_argument("--before", metavar="REF"); c.add_argument("--do", default=""); c.add_argument("--out"); c.add_argument("--set", action="append", default=[])
+    c.add_argument("--workers", type=int, default=os.cpu_count()); c.set_defaults(go=shots)
+    c = s.add_parser("test"); c.add_argument("names", nargs="*"); c.add_argument("--list", action="store_true")
+    c.add_argument("--jobs", type=int, default=os.cpu_count()); c.set_defaults(go=test)
+    c = s.add_parser("upstream"); c.add_argument("--fetch-only", action="store_true"); c.set_defaults(go=upstream)
+    c = s.add_parser("versions"); c.add_argument("version", nargs="?"); c.set_defaults(go=versions)
+    c = s.add_parser("_shots"); c.add_argument("jobs"); c.set_defaults(go=shots_worker)
+    a = p.parse_args()
+    a.go(a)
+
+
+if __name__ == "__main__":
+    main()

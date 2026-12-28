@@ -1,10 +1,6 @@
-# Build, verify and deliver
+# Build, verify and deliver (Disco 4)
 
-Work on `dev`. Before starting, check the branch, local changes and payload manifest. Keep host-render and MIPS
-objects in separate build trees.
-
-Disco 5 is developed on `dev-discfw`; its build, image and updates are in [How Disco 5 is built](DISCFW.md#build). The device build and
-delivery below are for Disco 4 on FiiO's firmware. The host checks apply to both.
+**Disco 5 is developed on `dev-discfw`: start with [CLAUDE.md](../CLAUDE.md) and `tools/disco`.** This page is kept for Disco 4 on FiiO's firmware, branch `dev`.
 
 ## Device build
 

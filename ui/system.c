@@ -333,8 +333,8 @@ static const char *const RESET_KEYS[] = {
 };
 /* Whole families: each theme's own settings, first-use hints and menu order, the apps those menus name, the shortcuts */
 static const char *const RESET_FAMILIES[] = {
-    "blink_", "braun_", "braun2_", "classic_", "disco_", "dunkel_", "null_", "peek_", "simple_", "tide_", "zune_",
-    "clock_", "imm_", "zlock_", "hint_", "apps_p", "bk_app", "dk_app", "dm_app", "nm_app", "pk_app", "sm_app", "td_app", NULL
+    "blink_", "braun_", "braun2_", "classic_", "disco_", "dunkel_", "null_", "peek_", "ring_", "simple_", "tide_", "zune_",
+    "clock_", "imm_", "zlock_", "hint_", "apps_p", "bk_app", "dk_app", "dm_app", "nm_app", "pk_app", "rg_app", "sm_app", "td_app", NULL
 };
 int sys_reset_match(const char *key) {
     if (!key) return 0;

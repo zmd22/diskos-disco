@@ -1,3 +1,8 @@
+# Tools
+
+`tools/disco` is the one command for daily work on Disco 5: build, simulator, pictures, tests, discfw check, versions. `tools/disco --help`,
+and [CLAUDE.md](../CLAUDE.md) for when to use which. The rest of this page is about Disco 4 on FiiO's firmware.
+
 # diskOS device tools
 
 Host scripts for screenshots and touch input over SSH. Install builds via [signed SD updates](../docs/UPDATING.md);
