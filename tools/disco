@@ -275,16 +275,18 @@ def first_song():
 # ---------------------------------------------------------------- build
 
 def build_ui(tree, kind, target="mq_ui"):
-    """Objects of the two compilers must never meet: when the target changes, the old ones go (ccache brings them back quickly)."""
+    """Objects of the two compilers must never meet: when the target changes, the old ones go (ccache brings them back quickly).
+    The same when the Makefile changes: make doesn't see new flags, and a program with old parts isn't the one Publish builds."""
     ui = Path(tree) / "ui"
     stamp = ui / ".built-for"
     WORK.mkdir(parents=True, exist_ok=True)
-    if not stamp.exists() or stamp.read_text() != kind:
+    now = f"{kind} {hashlib.sha256((ui / 'Makefile').read_bytes()).hexdigest()}"
+    if not stamp.exists() or stamp.read_text() != now:
         for o in ui.rglob("*.o"):
             o.unlink()
         shutil.rmtree(ui / "vendor/smb-build", ignore_errors=True)
         (Path(tree) / "discfw/soundtap/libdisco-soundtap.so").unlink(missing_ok=True)
-        stamp.write_text(kind)
+        stamp.write_text(now)
     jobs = f"-j{os.cpu_count()}"
     log = WORK / f"build-{kind}.log"
     if kind == "sim":
@@ -479,7 +481,7 @@ def sim(a):
     exe = disc_ui() if a.disc else UI / "mq_ui"
     if a.disc:
         pass
-    elif not exe.exists() or not (UI / ".built-for").exists() or (UI / ".built-for").read_text() != "sim":
+    elif not exe.exists() or not (UI / ".built-for").exists() or (UI / ".built-for").read_text().split()[:1] != ["sim"]:
         die("build it first: tools/disco build sim")
     if len(a.words) > 1:
         die("start takes one screen name")
