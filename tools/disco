@@ -9,6 +9,7 @@
     tools/disco sim do tap X Y / hold X Y / swipe X Y X Y / wait S / shot [FILE] ...
     tools/disco sim stop
     tools/disco shots SCREEN... [--themes all|Dunkel,Ring] [--sizes 0,1,2] [--before REF] [--do "tap 180 180 wait 1"] [--out DIR]
+    tools/disco same --before REF [PAGE...] [--themes T]      nothing should look different: draws some 200 pages in every theme and compares them
     tools/disco test [NAME...] [--list]            the tests, each on its own, against the list of known failures
     tools/disco robot crawl|monkey [--themes T] [--seconds 120] [--seed 1] [--runs 1]   opens everything there is, or touches at random, in every theme
     tools/disco upstream [--fetch-only]            what discfw did since we last looked, and if our changes still fit
@@ -72,6 +73,82 @@ def logged(log, *cmd, **kw):
         lines = Path(log).read_text(errors="replace").splitlines()
         bad = [x for x in lines if re.search(r"\berror:|undefined reference|\*\*\*|FAIL", x) and not x.startswith(("gcc ", CROSS))]
         die("failed, all of it is in %s\n%s" % (log, "\n".join(x[:300] for x in bad[:15])))
+
+
+# ---------------------------------------------------------------- same
+
+PREVIEWS = """home np library albums search queue upnext modes shortcuts quick settings howto eq bands info stats weather bt wifi wifiinfo colorpick
+    network system zdate zmove lastfm battery charging immersive lyrics""".split()
+MORE_PAGES = "volume shade actions app-all app-shortcuts app-builtin:shelf splash-200 splash-600 splash-1200 splash-1500 splash-2450".split()
+
+
+def same_pages(preset):
+    """What the test program can draw: (page, the variable it wants). Not About: it shows which program it is."""
+    table = (UI / "settings.c").read_text() + "".join(t for t in (f.read_text() for f in UI.glob("themes/*/theme.c")) if f".id = {preset}," in t)
+    layout = (UI / "settings_display.h").read_text()
+    layout = layout[layout.index("LAYOUT[]"):]
+    keys = sorted(set(re.findall(r'\bST_\w+, *"(\w+)"', table)))
+    groups = sorted(set(re.findall(r'(?m)^    \{[^,]*,[^,]*,[^,]*, "([^"]+)"', layout[:layout.index("\n};")])))
+    return ([("preview-" + p, "") for p in PREVIEWS] + [(p, "") for p in MORE_PAGES] + [(f"hint-{i}", "") for i in range(12)] +
+            [("lib-" + p, "") for p in ("Songs", "Albums", "Artists", "Genres", "Playlists", "History")] +
+            [("preview-setkey", "SETKEY=" + k) for k in keys] + [("preview-group", "SETGROUP=" + g) for g in groups if g != "About"])
+
+
+def same_one(job):
+    preset, light, (page, var), trees, places = job
+    seen = []
+    for tag, tree in trees:
+        here = places / f"{tag}-{preset}-{light}-{page}-{var}".replace("/", "_").replace(" ", "_").replace(":", "_")
+        here.mkdir()                                                # settings and caches of its own, or two at a time would meet
+        (here / "diskos-artdec").symlink_to(places / tag / "diskos-artdec")
+        env = {**os.environ, **dict([var.split("=", 1)] if var else [])}
+        cmd = 'mount --bind "$1" "$2/tests/host_build"; mount --bind "$1" /tmp; cd "$2"; exec "$3" "$4" "$5" "$6" 0 /tmp/o.ppm'
+        try:
+            r = subprocess.run(["unshare", "-mn", "sh", "-c", cmd, "-", here, tree / "ui", places / tag / "host-render", str(preset), str(light), page], env=env,
+                               capture_output=True, timeout=90).returncode
+        except subprocess.TimeoutExpired:
+            r = "too long"
+        picture = here / "o.ppm"
+        seen.append((r, picture.read_bytes() if picture.exists() else None))
+        shutil.rmtree(here)
+    return job[:3], seen
+
+
+def same(a):
+    """Quicker than shots, and thousands of pages: the test program of two versions draws each, in one thread and without a player."""
+    trees = [("before", before_tree(a.before)), ("after", TOP)]
+    themes = theme_ids(a.themes)
+    dest = Path(a.out or WORK / "same")
+    dest.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="same-", dir="/dev/shm") as tmp:
+        for tag, tree in trees:
+            build_ui(tree, "sim", "host-render")
+            (Path(tmp) / tag).mkdir()
+            for f in ("host-render", "diskos-artdec"):
+                shutil.copy2(tree / "ui/tests/host_build" / f, Path(tmp) / tag)
+        jobs = [(p, v, page, trees, Path(tmp)) for p in themes.values() for v in (0, 1) for page in ([(x, "") for x in a.pages] or same_pages(p))]
+        names, bad, blank = {v: k for k, v in themes.items()}, 0, set()
+        with futures.ThreadPoolExecutor(3 * os.cpu_count()) as pool:     # some pages wait for something
+            for (preset, light, (page, var)), (old, new) in pool.map(same_one, jobs):
+                if old != new:
+                    bad += 1
+                    name = f"{names[preset]}{'-light' if light else ''} {page} {var}".strip()
+                    if old[1] and new[1]:
+                        from PIL import Image
+                        import io
+                        both = [Image.open(io.BytesIO(x[1])) for x in (old, new)]
+                        board = Image.new("RGB", (730, 360), "grey")
+                        board.paste(both[0], (0, 0))
+                        board.paste(both[1], (370, 0))
+                        board.save(dest / (re.sub(r"\W+", "-", name) + ".png"))
+                    print(f"{name}: " + ("another picture" if old[0] == new[0] else f"ends with {old[0]} before, {new[0]} after"))
+                elif not old[1]:
+                    blank.add(f"{page} {var}".strip())
+    print(f"{len(jobs) - bad} of {len(jobs)} are the same, pixel by pixel" + (f"; before and after beside each other: {dest}" if bad else ""))
+    if blank:
+        print("drew nothing, in at least one theme:", ", ".join(sorted(blank)))
+    if bad:
+        sys.exit(1)
 
 
 # ---------------------------------------------------------------- setup
@@ -194,7 +271,7 @@ def first_song():
 
 # ---------------------------------------------------------------- build
 
-def build_ui(tree, kind):
+def build_ui(tree, kind, target="mq_ui"):
     """Objects of the two compilers must never meet: when the target changes, the old ones go (ccache brings them back quickly)."""
     ui = Path(tree) / "ui"
     stamp = ui / ".built-for"
@@ -208,7 +285,7 @@ def build_ui(tree, kind):
     jobs = f"-j{os.cpu_count()}"
     log = WORK / f"build-{kind}.log"
     if kind == "sim":
-        logged(log, "make", "-C", ui, *SIM_MAKE, jobs, "mq_ui")
+        logged(log, "make", "-C", ui, *SIM_MAKE, jobs, target)
     else:
         logged(log, "make", "-C", ui, f"CROSS={CROSS}", jobs, "mq_ui")
         logged(log, "make", "-C", ui, f"CROSS={CROSS}", "diskos-artdec")
@@ -450,6 +527,17 @@ exec python3 "$1" _shots "$2"
 """
 
 
+def before_tree(ref):
+    old = WORK / "before"
+    commit = out("git", "-C", TOP, "rev-parse", "--verify", ref + "^{commit}")
+    if not (old / ".git").exists():
+        run("git", "-C", TOP, "worktree", "prune")
+        run("git", "-C", TOP, "worktree", "add", "-f", "--detach", old, commit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        run("git", "-C", old, "checkout", "-q", "-f", "--detach", commit)
+    return old
+
+
 def shots(a):
     if not (SIM / ".song").exists():
         setup()
@@ -463,14 +551,7 @@ def shots(a):
     themes, extra = theme_ids(a.themes), pairs(a.set)
     trees = [("after", TOP)]
     if a.before:
-        old = WORK / "before"
-        commit = out("git", "-C", TOP, "rev-parse", "--verify", a.before + "^{commit}")
-        if not (old / ".git").exists():
-            run("git", "-C", TOP, "worktree", "prune")
-            run("git", "-C", TOP, "worktree", "add", "-f", "--detach", old, commit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        else:
-            run("git", "-C", old, "checkout", "-q", "-f", "--detach", commit)
-        trees.insert(0, ("before", old))
+        trees.insert(0, ("before", before_tree(a.before)))
     if a.still:
         WORK.mkdir(parents=True, exist_ok=True)
         run("gcc", "-shared", "-fPIC", "-o", WORK / "still.so", HERE / "still.c")
@@ -839,6 +920,8 @@ def main():
     c.add_argument("--before", metavar="REF"); c.add_argument("--still", action="store_true", help="stop the clock and, with --before, compare pixel by pixel")
     c.add_argument("--do", default=""); c.add_argument("--out"); c.add_argument("--set", action="append", default=[])
     c.add_argument("--workers", type=int, default=os.cpu_count()); c.set_defaults(go=shots)
+    c = s.add_parser("same"); c.add_argument("pages", nargs="*"); c.add_argument("--before", required=True, metavar="REF"); c.add_argument("--themes", default="all")
+    c.add_argument("--out"); c.set_defaults(go=same)
     c = s.add_parser("test"); c.add_argument("names", nargs="*"); c.add_argument("--list", action="store_true")
     c.add_argument("--jobs", type=int, default=os.cpu_count()); c.set_defaults(go=test)
     c = s.add_parser("robot"); c.add_argument("what", choices=["crawl", "monkey"]); c.add_argument("--themes", default="all")

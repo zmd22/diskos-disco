@@ -18,7 +18,6 @@
 #include "menu_apps.h"
 #include "md5.h"
 #include "disco.h"
-#include "classic.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -347,7 +346,7 @@ void appshelf_pick_create(lv_obj_t *root) {
     lv_obj_t *title = ui_header_cb(root, "Choose apps", pick_back_cb);
     lv_obj_update_layout(root);
     int y = lv_obj_get_y(title) + lv_obj_get_height(title) + 2;   /* under the title, wherever this theme's header puts it */
-    if (th_classic()) y = CLASSIC_LIST_Y;                           /* ... and under Graphite's rule */
+    if (themed()->column) y = themed()->column->y;                  /* ... and under the line below it */
     if (y < 52) y = 52;
     g_pick_sub = label(root, "", 80, y, 200, TF(UI_14), TC(ACCENT_PRIMARY), LV_TEXT_ALIGN_CENTER);
     int top = y + lv_font_get_line_height(TF(UI_14)) + 8;

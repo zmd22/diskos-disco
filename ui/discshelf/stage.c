@@ -154,12 +154,12 @@ static void knob_x(void *o, int32_t x) {                      /* each name chang
     for (int i = 0; i < 2; i++) ink(g_seg[i], i == (x > SW_W/4) ? theme_on_color(TC(ACCENT_PRIMARY)) : TC(TEXT_SECONDARY));
 }
 static void switch_paint(int slide) {
-    int outline = th_null() || th_classic() || themed()->outlined_switch, x = g_side ? SW_W/2 : 0;
+    int outline = th_null() || themed()->framed || themed()->outlined_switch, x = g_side ? SW_W/2 : 0;
     fill(g_sw, TC(SURFACE_RAISED));
     opa(g_sw, outline ? LV_OPA_TRANSP : LV_OPA_COVER);
     lv_obj_set_style_outline_width(g_sw, outline ? 2 : 0, 0);
     lv_obj_set_style_outline_pad(g_sw, -2, 0);
-    lv_obj_set_style_outline_color(g_sw, th_classic() ? TC(TEXT_SECONDARY) : TC(ACCENT_PRIMARY), 0);
+    lv_obj_set_style_outline_color(g_sw, themed()->framed ? TC(TEXT_SECONDARY) : TC(ACCENT_PRIMARY), 0);
     fill(g_knob, TC(ACCENT_PRIMARY));
     if (slide) {
         lv_anim_t a;
@@ -253,7 +253,7 @@ lv_obj_t *shelf_stage_create(lv_obj_t *parent, const shelf_stage_cb_t *cb) {
     g_line[1] = text(g_body, TF(USER_16), 261, 254);
     g_line[2] = text(g_body, TF(USER_14), 281, 270);
     g_top = text(p, TF(UI_14), 16, 150);
-    int round = th_null() ? 0 : th_classic() ? 6 : LV_RADIUS_CIRCLE;
+    int round = th_null() ? 0 : themed()->framed ? 6 : LV_RADIUS_CIRCLE;
     g_sw = box(p, CX, SW_Y, SW_W, SW_H, round);
     g_knob = box(g_sw, SW_W/4, SW_H/2, SW_W/2, SW_H, round);
     lv_obj_set_style_bg_opa(g_knob, LV_OPA_COVER, 0);

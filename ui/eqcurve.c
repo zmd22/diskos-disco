@@ -39,11 +39,11 @@ static void look(void) {
     K.bg = TC(CANVAS);
     K.fg = TC(TEXT_PRIMARY);
     K.mut = TC(TEXT_SECONDARY);
-    K.acc = th_null() || th_classic() ? K.fg : ui_current_accent();
-    K.on = th_null() || th_classic() ? K.bg : theme_on_color(K.acc);
+    K.acc = th_null() || themed()->one_ink ? K.fg : ui_current_accent();
+    K.on = th_null() || themed()->one_ink ? K.bg : theme_on_color(K.acc);
     K.surf = TC(SURFACE);
     if (abs(K.surf.green - K.bg.green) < 12 || th_disco()) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
-    K.line = theme_color_mix(K.fg, K.bg, th_zune() ? 45 : th_classic() ? 90 : 55);
+    K.line = theme_color_mix(K.fg, K.bg, th_zune() ? 45 : themed()->eq == THEME_EQ_DITHER ? 90 : 55);
     K.fill = 56;
     K.lw = 4;
     if (themed()->eq == THEME_EQ_WATER) {
@@ -61,7 +61,7 @@ static void look(void) {
         K.hair = 1;
         K.fill = 0;
         K.lw = 2;
-    } else if (th_classic()) {
+    } else if (themed()->eq == THEME_EQ_DITHER) {
         K.dither = K.sq = 1;
         K.lw = 3;
     } else if (th_null()) {

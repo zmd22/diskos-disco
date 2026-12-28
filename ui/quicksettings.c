@@ -32,7 +32,6 @@ LV_FONT_DECLARE(font_weather20)                            /* has the moon (Slee
 #include <time.h>
 #include "zune_dial.h"
 #include "discshelf.h"
-#include "classic.h"
 
 /* Quick Settings, "orbit on rails": six round toggles orbit a hub showing the playing cover inside its
  * progress ring (the Ring Now Playing motif). Brightness is a control arc on the top rim; the battery is
@@ -72,7 +71,7 @@ static const qs_item_t CATALOG[Q_COUNT] = {
     [Q_SLEEP] = {"t", "Sleep", "\xEF\x86\x86", "SLEEP"},
 };
 static const char *qs_config_key(void) {
-    return themed()->qs_cfg ? themed()->qs_cfg : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return themed()->qs_cfg ? themed()->qs_cfg : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
@@ -215,7 +214,7 @@ static void paint_radios(void) {
         zqs_paint();
         return;
     }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_paint();
         return;
     }
@@ -715,7 +714,7 @@ static void theme_create(lv_obj_t *root)
         zqs_create(root);
         return;
     }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_create(root);
         return;
     }
@@ -904,7 +903,7 @@ void quicksettings_refresh(void)
         zqs_paint();
         return;
     }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_paint();
         return;
     }
@@ -939,7 +938,7 @@ void quicksettings_build(void) {
         zqs_paint();
         return;
     }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_items_build();
         cqs_paint();
         return;
@@ -996,7 +995,7 @@ lv_obj_t *quicksettings_test_button(int slot) {
     if (th_simple()) return simple_test_qs_button(slot);
     if (th_null()) return null_test_qs_field(slot);
     if (th_zune()) return zqs_test_button(slot);
-    if (th_classic()) {
+    if (themed()->column) {
         return cqs_test_button(slot);
     }
     if (th_braun()) return slot >= 0 && slot < g_nitems ? g_brqs_btn[slot] : NULL;
@@ -1370,9 +1369,9 @@ static void brqs_create(lv_obj_t *root) {
     brqs_build();
 }
 
-/* ==== Classic: the drawer as a settings list - name left, state right, the pressed row inverted - and brightness as
- * the theme's pill bar between a small and a large sun. Taps and holds act as in Zune. ==== */
-enum { CQ_ROW_H = 30, CQ_TOP = 78 };
+/* ==== A theme with a column: the drawer as a settings list - name left, state right - and brightness as
+ * a pill bar between a small and a large sun. Taps and holds act as in Zune. ==== */
+enum { CQ_ROW_H = 30 };
 static lv_obj_t *g_cq_row[QS_TILES_MAX + 2], *g_cq_val[QS_TILES_MAX + 2], *g_cq_list, *g_cq_bright;
 static const char *cq_name(int id) {
     static const char *const names[Q_COUNT] = {[T_WIFI] = "Wi-Fi", [T_BT] = "Bluetooth", [T_LIB] = "Library", [T_RESCAN] = "Rescan", [T_MODE] = "Modes", [T_SET] = "Settings", [Q_EQ] = "Equalizer", [Q_SEARCH] = "Search", [Q_QUEUE] = "Queue", [Q_UPNEXT] = "Up Next", [Q_SHORTCUTS] = "Shortcuts", [Q_WEATHER] = "Weather", [Q_LYRICS] = "Lyrics", [Q_INFO] = "Song Info", [Q_IMMERSIVE] = "Immersive", [Q_FOLDERS] = "Folders", [Q_FAVS] = "Favourites", [Q_PLAYBACK] = "Play Mode", [Q_SHUFFLE] = "Shuffle", [Q_SLEEP] = "Sleep"};
@@ -1406,9 +1405,9 @@ static void cqs_items_build(void) {
     memset(g_cq_val, 0, sizeof g_cq_val);
     g_nitems = quicksettings_items_load(g_items);
     for (int i = 0; i < g_nitems && i < QS_TILES_MAX + 2; i++) {
-        lv_obj_t *r = classic_row(g_cq_list, cq_name(g_items[i]), 0);
+        lv_obj_t *r = themed()->column->row(g_cq_list, cq_name(g_items[i]), 0);
         lv_obj_set_height(r, CQ_ROW_H);
-        ui_on(r, cq_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.classic.item", UI_CORE);
+        ui_on(r, cq_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.column.item", UI_CORE);
         lv_obj_add_event_cb(r, zq_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
         lv_obj_t *v = lv_label_create(r);
         kit_keep(v);
@@ -1442,12 +1441,13 @@ static void cqs_create(lv_obj_t *root) {
     g_root = root;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_t *t = classic_header(root, "Quick Settings", NULL);
+    const int top = themed()->column->y;
+    lv_obj_t *t = ui_header(root, "Quick Settings");
     if (t && lv_obj_get_index(t) > 0) lv_obj_add_flag(lv_obj_get_child(root, lv_obj_get_index(t) - 1), LV_OBJ_FLAG_HIDDEN);   /* a drawer: no back */
-    g_cq_list = classic_list(root, CQ_TOP, CQ_ROW_H * 6);
+    g_cq_list = themed()->column->list(root, top, CQ_ROW_H * 6);
     lv_obj_set_style_pad_bottom(g_cq_list, 0, 0);
     cqs_items_build();
-    int y = CQ_TOP + CQ_ROW_H * 6 + 14;
+    int y = top + CQ_ROW_H * 6 + 14;
     cq_sun(root, 70, y + 7, 4);
     cq_sun(root, 290, y + 7, 7);
     lv_obj_t *s = lv_slider_create(root);
@@ -1466,7 +1466,7 @@ static void cqs_create(lv_obj_t *root) {
     lv_obj_set_style_radius(s, 4, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_ext_click_area(s, 16);
-    ui_on(s, cq_bright_change, LV_EVENT_VALUE_CHANGED, NULL, "qs.classic.brightness", UI_CORE);
+    ui_on(s, cq_bright_change, LV_EVENT_VALUE_CHANGED, NULL, "qs.column.brightness", UI_CORE);
     lv_obj_add_event_cb(s, cq_bright_release, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s, cq_bright_release, LV_EVENT_PRESS_LOST, NULL);
     g_cq_bright = s;

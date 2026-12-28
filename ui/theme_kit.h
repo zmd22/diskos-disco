@@ -71,7 +71,8 @@ typedef struct {
  * DECORATIVE: backdrop, cover art, dots, the separator. The cover's tap box follows wherever the cover is. */
 typedef struct {
     lv_obj_t *root, *backdrop, *ring, *cover, *cover_img, *cover_note, *fav, *fav_icon, *sleep, *sleep_icon, *mode,
-             *mode_icon, *mode_one, *title, *artist, *album, *prev, *pp, *next, *elapsed, *sep, *remain, *dots[2];
+             *mode_icon, *mode_one, *title, *artist, *album, *prev, *pp, *next, *elapsed, *sep, *remain, *dots[2],
+             *queue, *middle;     /* the button for the queue; the tap area over the title */
 } np_parts_t;
 
 /* The Quick Settings drawer (quicksettings.c), rebuilt on every open. CORE: every tile (short + long press), the

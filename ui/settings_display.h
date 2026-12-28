@@ -72,8 +72,6 @@ static const display_entry_t LAYOUT[] = {
     {THEME_ROWS, NULL, NULL, "Theme settings", NULL},                       /* all rows the running theme brings along, in its order */
     {"braun2_controls", NULL, NULL, "Theme settings", NULL},
     {"braun_layout", NULL, NULL, "Theme settings", NULL},
-    {"classic_backlight", NULL, NULL, "Theme settings", NULL},
-    {"classic_bars", NULL, NULL, "Theme settings", NULL},
 
     {NULL, apply_open_colorpick, NULL, "Colours", "Accent colour"},
     {"disco_progress", NULL, NULL, "Colours", "Progress colour"},
@@ -243,14 +241,11 @@ static int own_hidden(const setting_t *s) {
 static int display_variant_hidden(const setting_t *s) {
     if (s->cfg_key && !strcmp(s->cfg_key, "saver_gif_clock") && !gif_saver_chosen()) return 1;   /* no GIF, nothing to put it on */
     if (own_theme() && own_hidden(s)) return 1;
-    if (s->cfg_key && themed()->hides)
-        for (const char *const *k = themed()->hides; *k; k++) if (!strcmp(s->cfg_key, *k)) return 1;
+    if (themed()->hides)
+        for (const char *const *k = themed()->hides; *k; k++) if (!strcmp(s->cfg_key ? s->cfg_key : s->label, *k)) return 1;
     if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
     if (s->cfg_key && (!strcmp(s->cfg_key, "braun2_controls") || !strcmp(s->cfg_key, "braun_layout")) && !th_braun()) return 1;   /* Braun Music options, only there */
-    if (s->cfg_key && !th_classic() && (!strcmp(s->cfg_key, "classic_backlight") || !strcmp(s->cfg_key, "classic_bars"))) return 1;
-    if (th_classic() && (s->apply == apply_open_colorpick || s->apply == apply_grp_musicscreen)) return 1;   /* Classic: ink accent, one Music layout */
-    if (th_classic() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "qs_style"))) return 1;
     if (s->cfg_key && th_zune() && !strcmp(s->cfg_key, "np_style")) return 1;
     if (s->cfg_key && !th_zune() && !strncmp(s->cfg_key, "zune_", 5)) return 1;
     if (s->cfg_key && !th_zune() && (!strcmp(s->cfg_key, "zune_nav_hold") || !strncmp(s->cfg_key, "zlock_", 6))) return 1;
@@ -333,7 +328,6 @@ static const char *settings_page_title(const char *page) {
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";
     if (th_zune()) return "Zune settings";
-    if (th_classic()) return "Graphite settings";
     if (th_braun()) return "Braun settings";
     return theme_custom_active() ? "Custom settings" : "Stone settings";
 }

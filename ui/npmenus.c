@@ -9,7 +9,7 @@
 #include "orbit.h"
 #include "curvelist.h"
 #include "theme.h"
-#include "classic.h"
+#include "theme_module.h"
 #include <stdlib.h>
 #include <string.h>
 #include "anim.h"
@@ -727,14 +727,14 @@ __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_sta
     _Static_assert(sizeof names/sizeof names[0] == SHEET_N && sizeof icons/sizeof icons[0] == SHEET_N, "sheet tables");
     track_sheet_build(box, st->title, st->artist, ui_current_cover_dsc(), names, icons, SHEET_N, sheet_pick, close_cb);
 }
-/* Graphite: the actions as its menu - title bar, one row each, the pressed row inverted */
-static void classic_book_pick(lv_event_t *e) {
+/* a column: the actions as the theme's menu, title bar and one row each */
+static void column_book_pick(lv_event_t *e) {
     static lv_event_cb_t const CB[4] = { hub_chapters_cb, ctx_info_cb, hub_eq_open_cb, hub_fsart_cb };
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i >= 0 && i < 4) CB[i](e);
 }
 static lv_obj_t *g_cl_fav;
-static void classic_pick(lv_event_t *e) {
+static void column_pick(lv_event_t *e) {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
     if (k >= 0 && k < SHEET_N && SHEET_ORDER[k] == ZA_FAV) {
         zune_run(ctx_fav_cb);
@@ -743,28 +743,29 @@ static void classic_pick(lv_event_t *e) {
     }
     sheet_pick(e);
 }
-static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
+static void column_actions(lv_obj_t *box, const track_state_t *st, int book) {
     g_zbox = box;
     npmenu_set(st);
     g_cl_fav = NULL;
     lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-    classic_header(box, book ? "Audiobook" : "Actions", close_cb);
-    lv_obj_t *list = classic_list(box, CLASSIC_LIST_Y, CLASSIC_LIST_H);
+    ui_header_cb(box, book ? "Audiobook" : "Actions", close_cb);
+    const theme_column_t *col = themed()->column;
+    lv_obj_t *list = col->list(box, col->y, col->end - col->y);
     if (book) {
         static const char *const bn[4] = { "Chapters", "Details", "Equalizer", "Full art" };
         for (int i = 0; i < 4; i++) {
-            lv_obj_t *r = classic_row(list, bn[i], 1);
-            ui_on(r, classic_book_pick, LV_EVENT_CLICKED, (void *)(intptr_t)i, "npmenu.classic.book", UI_CORE);
+            lv_obj_t *r = col->row(list, bn[i], 1);
+            ui_on(r, column_book_pick, LV_EVENT_CLICKED, (void *)(intptr_t)i, "npmenu.column.book", UI_CORE);
         }
         return;
     }
     static const char *const names[] = {"Mix", "Add to Queue", "Add to Playlist", "Favourite", "Mood", "Go to Album", "Go to Artist", "Lyrics", "Immersive", "Song Info", "Tags", "Play Mode", "Equalizer", "Sleep Timer", "View Queue"};
-    _Static_assert(sizeof names / sizeof names[0] == SHEET_N, "classic action names");
+    _Static_assert(sizeof names / sizeof names[0] == SHEET_N, "column action names");
     for (int k = 0; k < SHEET_N; k++) {
         if ((SHEET_ORDER[k] == ZA_MOOD && !sphere_ui_enabled()) || (SHEET_ORDER[k] == ZA_MIX && !instant_mix_shown())) continue;
         const char *ml = SHEET_ORDER[k] == ZA_MOOD ? mood_label(st, "Mood", 0) : NULL;
-        lv_obj_t *r = classic_row(list, ml ? ml : names[k], SHEET_ORDER[k] != ZA_FAV && SHEET_ORDER[k] != ZA_ADDQ && SHEET_ORDER[k] != ZA_MIX);
+        lv_obj_t *r = col->row(list, ml ? ml : names[k], SHEET_ORDER[k] != ZA_FAV && SHEET_ORDER[k] != ZA_ADDQ && SHEET_ORDER[k] != ZA_MIX);
         if (SHEET_ORDER[k] == ZA_FAV) {
             lv_obj_t *v = lv_label_create(r);
             lv_label_set_text(v, st->is_favorite ? "On" : "Off");
@@ -773,7 +774,7 @@ static void classic_actions(lv_obj_t *box, const track_state_t *st, int book) {
             lv_obj_set_style_text_color(v, TC(TEXT_PRIMARY), 0);
             lv_obj_align(v, LV_ALIGN_RIGHT_MID, -10, 0);
         }
-        ui_on(r, classic_pick, LV_EVENT_CLICKED, (void *)(intptr_t)k, "npmenu.classic.item", UI_CORE);
+        ui_on(r, column_pick, LV_EVENT_CLICKED, (void *)(intptr_t)k, "npmenu.column.item", UI_CORE);
     }
 }
 static int g_zsleep_direct;
@@ -806,8 +807,8 @@ static void build_menu(lv_obj_t *box) {
         return;
     }
     int ring = !book && (th_disco() || th_simple() || th_null());   /* the round menu, as the Library's album menu */
-    if (th_classic()) {
-        classic_actions(box, &st, book);
+    if (themed()->column) {
+        column_actions(box, &st, book);
         return;
     }
     if (th_zune() && !book) {

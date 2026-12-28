@@ -3,6 +3,7 @@
 #include "screens.h"
 #include "theme_kit.h"
 #include "theme.h"
+#include "theme_module.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -54,7 +55,7 @@ static void bk_paint(void) {
             lv_obj_t *l = g_bk.lbl[r][c];
             char t[2] = { ch, 0 };
             if (ch == ' ') {
-                lv_label_set_text(l, th_classic() ? "SPC" : "space");
+                lv_label_set_text(l, themed()->space_key ? themed()->space_key : "space");
                 lv_obj_set_style_text_font(l, TF(UI_12), 0);
                 lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
             }

@@ -11,7 +11,6 @@
  * Other text entry (Wi-Fi passwords, playlist names) keeps the full QWERTY keyboard in kbinput.c. */
 #include "screens.h"
 #include "theme_kit.h"
-#include "classic.h"
 #include "theme.h"
 #include "musicdb.h"
 #include "curvelist.h"
@@ -353,7 +352,7 @@ static void query_changed(void) {
         br_depth(g_go);
     }
     if (th_null()) lv_obj_set_style_bg_opa(g_go, LV_OPA_TRANSP, 0);
-    if (th_classic()) {   /* Graphite: a framed button, filled ink once there is something to search */
+    if (themed()->framed) {   /* a framed button, filled ink once there is something to search */
         lv_obj_set_style_bg_color(g_go, TC(TEXT_PRIMARY), 0);
         lv_obj_set_style_bg_opa(g_go, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_color(g_go, on ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), 0);
@@ -533,7 +532,7 @@ static void paint_keys(void) {
             char s[2] = { ch, 0 };
             lv_obj_t *l = g_key_lbl[r][c];
             if (ch == '_') {
-                lv_label_set_text(l, th_classic() ? "SPC" : "space");
+                lv_label_set_text(l, themed()->space_key ? themed()->space_key : "space");
                 lv_obj_set_style_text_font(l, TF(UI_12), 0);
                 lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
             }
@@ -746,7 +745,7 @@ void search_create(lv_obj_t *root) {
     lv_obj_set_style_text_font(g_mode_lbl, TF(UI_14), 0);
     lv_obj_set_style_text_color(g_mode_lbl, TC(TEXT_SECONDARY), 0);
     lv_obj_center(g_mode_lbl);
-    if (th_classic()) {   /* Graphite: framed field and button, its own face */
+    if (themed()->framed) {   /* framed field and button, the theme's own face */
         lv_obj_set_size(g_field, 184, 36);
         lv_obj_align(g_field, LV_ALIGN_TOP_MID, 0, 32);
         lv_obj_set_width(g_query_box, 130);
@@ -792,7 +791,7 @@ void search_create(lv_obj_t *root) {
     lv_obj_set_style_text_align(g_res_count, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(g_res_count, ui_font_cjk(14), 0);
     lv_obj_set_style_text_color(g_res_count, TC(TEXT_MUTED), 0);
-    int drop = own_theme() ? 13 : th_classic() ? 9 : 0;   /* these headers reach lower */
+    int drop = own_theme() ? 13 : themed()->column ? 9 : 0;   /* these headers reach lower */
     lv_obj_align(g_res_count, LV_ALIGN_TOP_MID, 0, 66 + drop);
     g_res_list = lv_obj_create(g_res_page);
     lv_obj_remove_style_all(g_res_list);

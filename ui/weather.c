@@ -4,6 +4,7 @@
 #include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "config.h"
 #include <stdio.h>
@@ -528,7 +529,7 @@ static int wx_kind_text(const char *glyph, const char *cond, int night) {
 }
 
 static int wx_pixels(void) {                                 /* the theme's type is made of pixels: so are the pictures */
-    return th_null() || th_classic();
+    return th_null() || themed()->pixels;
 }
 
 /* ---- the pictures: distances to simple shapes on a 24 x 24 grid ---- */
@@ -858,7 +859,7 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     ui_header(root, th_zune() ? "weather" : "Weather");
-    int low = th_zune() ? 22 : th_classic() ? 5 : 0, top = low > 10 ? 10 : low;   /* a heading that reaches further down */
+    int low = th_zune() ? 22 : themed()->column ? 5 : 0, top = low > 10 ? 10 : low;   /* a heading that reaches further down */
     g_wx_loc = wlabel(root, TF(USER_16), TC(TEXT_SECONDARY), 180, 69 + low, 230);   /* tap = change, hold = automatic */
     lv_label_set_long_mode(g_wx_loc, LV_LABEL_LONG_DOT);
     lv_obj_set_height(g_wx_loc, lv_font_get_line_height(TF(USER_16)));

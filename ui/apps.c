@@ -4,7 +4,7 @@
 #include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
-#include "classic.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "anim.h"
 #include "braun.h"
@@ -99,7 +99,7 @@ static const scdef_t SC[] = {
 /* Ring, Braun and Stone have no main menu of their own: Shortcuts offers it as two pages, with the entries,
  * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
 int apps_menu_entry(void) {
-    return !(th_disco_family() || th_null() || th_zune() || th_classic());
+    return !(th_disco_family() || th_null() || th_zune() || themed()->column);
 }
 static void mm_library(void) { screen_show(SCR_LIBRARY); }
 static void mm_search(void) { screen_show(SCR_SEARCH); }
@@ -433,9 +433,9 @@ static void br_build(void) {
         kit_keep(cap);
     }
 }
-/* Graphite: Shortcuts / All apps as its menu, every entry on one scrolling list */
-/* Graphite: the built-in pastimes (Cat Dash, Disc Shelf) move up to the 4th and 5th rows; absent ones are skipped */
-static void classic_promote(void) {
+/* A theme with a column of menu rows (theme_module.h): Shortcuts and All apps are one scrolling list */
+/* the built-in pastimes (Cat Dash, Disc Shelf) move up to the 4th and 5th rows; absent ones are skipped */
+static void column_promote(void) {
     static const char *const FEAT[] = { "builtin:cat-dash", APP_BUILTIN_SHELF };
     int at = 3;
     for (int f = 0; f < 2; f++) for (int i = 0; i < g_nitems; i++) {
@@ -449,9 +449,9 @@ static void classic_promote(void) {
         break;
     }
 }
-static void classic_build(void) {
+static void column_build(void) {
     g_page = 0;
-    classic_header(g_box, "Shortcuts", NULL);
+    ui_header(g_box, "Shortcuts");
     if (g_nitems < 1) {
         lv_obj_t *l = lv_label_create(g_box);
         lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
@@ -460,9 +460,10 @@ static void classic_build(void) {
         lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
         return;
     }
-    lv_obj_t *list = classic_list(g_box, CLASSIC_LIST_Y, CLASSIC_LIST_H);
+    const theme_column_t *col = themed()->column;
+    lv_obj_t *list = col->list(g_box, col->y, col->end - col->y);
     for (int i = 0; i < g_nitems; i++) {
-        lv_obj_t *r = classic_row(list, g_items[i].name, 1);
+        lv_obj_t *r = col->row(list, g_items[i].name, 1);
         ui_on(r, br_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
     }
 }
@@ -474,8 +475,8 @@ static void build_page(void) {
         zune_build();
         return;
     }
-    if (th_classic()) {
-        classic_build();
+    if (themed()->column) {
+        column_build();
         return;
     }
     if (th_braun()) {
@@ -544,7 +545,7 @@ void apps_reload(void) {
             const char *gl;
             int f;
             snprintf(g_sckey[s2], sizeof g_sckey[s2], "%s", k);
-            if (!k[0] || (th_classic() && !strcmp(k, "allapps")) || (!apps_menu_entry() && !strcmp(k, "menu")) || !sc_describe(k, &gl, g_items[g_nitems].name, sizeof g_items[0].name, &f)) continue;
+            if (!k[0] || (themed()->column && !strcmp(k, "allapps")) || (!apps_menu_entry() && !strcmp(k, "menu")) || !sc_describe(k, &gl, g_items[g_nitems].name, sizeof g_items[0].name, &f)) continue;
             g_items[g_nitems].icon = gl;
             g_items[g_nitems].font = f;
             g_items[g_nitems].kind = 3;
@@ -561,12 +562,12 @@ void apps_reload(void) {
             sc_describe("menu", &a->icon, a->name, sizeof a->name, &a->font);
             a->kind = 5;
         }
-        if (!th_classic()) {
+        if (!themed()->column) {
             build_page();
             return;
         }
     }
-    /* All apps: Last.fm, the homebrew apps, Settings (Graphite: after the shortcuts, on the same list) */
+    /* All apps: Last.fm, the homebrew apps, Settings (in a column: after the shortcuts, on the same list) */
     g_items[g_nitems].icon = LFM_ICON;
     g_items[g_nitems].font = 1;
     snprintf(g_items[g_nitems].name, sizeof g_items[0].name, "Last.fm");
@@ -587,7 +588,7 @@ void apps_reload(void) {
     g_items[g_nitems].kind = 2;
     g_items[g_nitems].idx = -1;
     g_nitems++;
-    if (th_classic()) classic_promote();
+    if (themed()->column) column_promote();
     build_page();
 }
 

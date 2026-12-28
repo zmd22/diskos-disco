@@ -3,6 +3,7 @@
 #include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "braun.h"
 #include "theme_kit.h"
 #include "zune_dial.h"
@@ -408,7 +409,7 @@ void songinfo_create(lv_obj_t *root)
         zsi_build(root, list);
         return;
     }
-    if (th_classic()) {   /* Classic: under the title bar, a square cover stamp beside the title and artist, then the fields */
+    if (themed()->column) {   /* under the title bar, a square cover stamp beside the title and artist, then the fields */
         lv_obj_add_flag(g_ring, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_size(g_cover, 52, 52);
         lv_obj_align(g_cover, LV_ALIGN_TOP_LEFT, 58, 80);

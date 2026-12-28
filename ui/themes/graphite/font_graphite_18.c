@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 18 px
  * Bpp: 4
- * Opts: --font fonts/classic/ChicagoFLF.ttf --size 18 --bpp 4 --format lvgl --range 0x20-0x7E,0xA0-0xAC,0xAE-0xFF,0x2018-0x201D,0x2026,0x2022,0x203A --no-compress --force-fast-kern-format --lv-font-name font_classic_18 -o font_classic_18.c
+ * Opts: --font fonts/ChicagoFLF.ttf --size 18 --bpp 4 --format lvgl --range 0x20-0x7E,0xA0-0xAC,0xAE-0xFF,0x2018-0x201D,0x2026,0x2022,0x203A --no-compress --force-fast-kern-format --lv-font-name font_graphite_18 -o font_graphite_18.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -10,11 +10,11 @@
 #include "lvgl/lvgl.h"
 #endif
 
-#ifndef FONT_CLASSIC_18
-#define FONT_CLASSIC_18 1
+#ifndef FONT_GRAPHITE_18
+#define FONT_GRAPHITE_18 1
 #endif
 
-#if FONT_CLASSIC_18
+#if FONT_GRAPHITE_18
 
 /*-----------------
  *    BITMAPS
@@ -2268,9 +2268,9 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
 
 /*Initialize a public general font descriptor*/
 #if LVGL_VERSION_MAJOR >= 8
-const lv_font_t font_classic_18 = {
+const lv_font_t font_graphite_18 = {
 #else
-lv_font_t font_classic_18 = {
+lv_font_t font_graphite_18 = {
 #endif
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,    /*Function pointer to get glyph's data*/
     .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,    /*Function pointer to get glyph's bitmap*/
@@ -2292,4 +2292,4 @@ lv_font_t font_classic_18 = {
 
 
 
-#endif /*#if FONT_CLASSIC_18*/
+#endif /*#if FONT_GRAPHITE_18*/

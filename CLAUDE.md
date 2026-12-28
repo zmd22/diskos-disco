@@ -69,6 +69,7 @@ and release notes describe the change and stand on their own:
 | `build sim`, `build disc` | Keeps the two compilers' files apart. `disc` prints the SHA-256 the Publish job wants and the id About shows. |
 | `sim start SCREEN --theme Ring --size 2`, `sim do tap 180 300 shot`, `sim stop` | The real interface with a real MPD and discfw's own service. `--disc` runs the Disc's own build. |
 | `shots SCREEN... --before REF` | Every theme side by side, before above after, four at a time. `--still` compares pixel by pixel. `--sizes 0,1,2`, `--do "swipe 180 300 180 60"`. |
+| `same --before REF` | For a change that must not show: some 200 pages in every theme, drawn by both versions and compared pixel by pixel. About 6 minutes, `--themes Zune` half a minute. |
 | `test [NAME...]` | All tests, each with its own files and network. About 3 minutes, before a test version; one name takes seconds. |
 | `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. Before a test version, `--seconds 180`; for both at once give one an `--out` of its own. `--seed` repeats a run. |
 | `offered SHA256` | Downloads the test version that is online and checks that it is whole and holds the program you tested. |

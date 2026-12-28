@@ -10,7 +10,6 @@
 /* the Zune theme's Home (zune_home.c) */
 #include "own_theme.h"
 #include "theme.h"
-#include "classic.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>

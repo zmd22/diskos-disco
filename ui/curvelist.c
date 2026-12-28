@@ -6,7 +6,6 @@
 #include "dunkel.h"
 #include "theme.h"
 #include "theme_module.h"
-#include "classic.h"
 #include "braun.h"
 #include "config.h"
 #include "screens.h"
@@ -396,7 +395,7 @@ static void curve(curvelist_t *c) {
         }
         return;
     }
-    if (th_classic()) {                                                    /* Graphite: one straight column, rows invert */
+    if (themed()->column) {                                                /* one straight column in the theme's own row style */
         uint32_t n = lv_obj_get_child_count(c->list);
         for (uint32_t i = 0; i < n; i++) {
             lv_obj_t *r = lv_obj_get_child(c->list, i);
@@ -405,7 +404,7 @@ static void curve(curvelist_t *c) {
             lv_obj_get_coords(r, &a);
             if (a.y2 < -40 || a.y1 > 400) continue;
             if (lv_obj_get_width(r) != c->full_w) lv_obj_set_width(r, c->full_w);
-            classic_row_style(r);
+            themed()->column->row_style(r);
         }
         return;
     }
@@ -509,13 +508,13 @@ static void curve(curvelist_t *c) {
 }
 static void dots(curvelist_t *c) {
     if (th_braun()) return;                                       /* Braun: no position dots */
-    if (th_classic()) {
+    if (themed()->column) {
         if (c->cur != -3) {
             c->cur = -3;
             for (int k = 0; k < 11; k++) if (c->dot[k]) lv_obj_add_flag(c->dot[k], LV_OBJ_FLAG_HIDDEN);
         }
         return;
-    }   /* Graphite: none */
+    }   /* a column: none */
     if (th_dunkel()) {
         int32_t y = lv_obj_get_scroll_y(c->list);
         dunkel_scroll_thumb(c->dot, 11, y, y + lv_obj_get_scroll_bottom(c->list));

@@ -5,6 +5,7 @@
 #include "screenmgr.h"
 #include "app_theme.h"
 #include "theme_kit.h"
+#include "../theme_module.h"
 #include "azjump.h"
 #include "discshelf.h"
 #include "multipick.h"
@@ -496,7 +497,7 @@ static void download_text(void) {
         font = next;
     }
     lv_obj_set_style_text_font(lv_obj_get_child(download, 0), font, 0);
-    lv_obj_set_width(heading, nselected && !th_zune() ? th_classic() ? 94 : 118 : title_width);
+    lv_obj_set_width(heading, nselected && !th_zune() ? themed()->column ? 94 : 118 : title_width);
     if ((selecting || nselected) && view != HOME && !busy)
         lv_obj_remove_flag(clearbtn, LV_OBJ_FLAG_HIDDEN);
     else
@@ -938,7 +939,7 @@ static void build(void) {
     azjump_create(&alphabet, root, jump_to_letter, "shelf");
     az = alphabet.btn;
     letters = alphabet.grid;
-    clearbtn = button(root, LV_SYMBOL_CLOSE, th_classic() ? 234 : 258, 22, 32, 32, clear_cb, NULL);
+    clearbtn = button(root, LV_SYMBOL_CLOSE, themed()->column ? 234 : 258, 22, 32, 32, clear_cb, NULL);
     render();
 
 }

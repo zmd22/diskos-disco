@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <math.h>
 #include "volume_overlay.h"
+#include "theme_module.h"
 
 /* ---- volume overlay: a draggable arc on lv_layer_top (shows over any screen).
  * It appears on a hardware-volume change (a714) and is also touch-adjustable -
@@ -50,12 +51,12 @@ static void vol_needle(int v) {                               /* Braun: an orang
     lv_line_set_points(g_vol_needle, g_vol_np, 2);
 }
 static void dvol_paint(int v);
-static lv_obj_t *g_cvol_bar;   /* Graphite: the pill bar in the box; drives the (invisible) rim arc */
+static lv_obj_t *g_vol_bar;   /* a theme's own bar; drives the (invisible) rim arc */
 static void vol_arc_cb(lv_event_t *e);
-static void cvol_bar_cb(lv_event_t *e) {
+static void vol_bar_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
     if (g_vol_suppress || !g_vol_arc) return;
-    lv_arc_set_value(g_vol_arc, lv_slider_get_value(g_cvol_bar));
+    lv_arc_set_value(g_vol_arc, lv_slider_get_value(g_vol_bar));
     lv_obj_send_event(g_vol_arc, code, NULL);
 }
 static void vol_arc_cb(lv_event_t *e)
@@ -431,58 +432,17 @@ void ui_show_volume(int vol)
             lv_obj_t *mid = lv_obj_get_child(g_vol_panel, 1);
             (void)mid;
         }
-        if (th_classic()) {   /* Graphite: a framed box - "Volume", a small and a loud speaker, the theme's pill bar */
-            lv_obj_set_style_bg_color(g_vol_panel, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(g_vol_panel, 140, 0);
+        if (themed()->volume_bar) {   /* a bar of the theme's own drives the arc, which stays unseen */
             lv_obj_set_style_arc_opa(g_vol_arc, LV_OPA_TRANSP, LV_PART_MAIN);
             lv_obj_set_style_arc_opa(g_vol_arc, LV_OPA_TRANSP, LV_PART_INDICATOR);
             lv_obj_set_style_bg_opa(g_vol_arc, LV_OPA_TRANSP, LV_PART_KNOB);
             lv_obj_set_style_border_width(g_vol_arc, 0, LV_PART_KNOB);
             lv_obj_add_flag(lv_obj_get_parent(g_vol_num), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_t *box = lv_obj_create(g_vol_panel);
-            lv_obj_remove_style_all(box);
-            lv_obj_set_size(box, 280, 68);
-            lv_obj_align(box, LV_ALIGN_CENTER, 0, 20);
-            lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-            lv_obj_set_style_border_width(box, 2, 0);
-            lv_obj_set_style_border_color(box, TC(TEXT_PRIMARY), 0);
-            lv_obj_set_style_radius(box, 6, 0);
-            lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_t *cap = lv_label_create(box);
-            lv_label_set_text(cap, "Volume");
-            lv_obj_set_style_text_font(cap, TF(UI_14), 0);
-            lv_obj_set_style_text_color(cap, TC(TEXT_PRIMARY), 0);
-            lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 6);
-            lv_obj_t *lo = lv_label_create(box);
-            lv_label_set_text(lo, LV_SYMBOL_VOLUME_MID);
-            lv_obj_set_style_text_font(lo, TF(UI_14), 0);
-            lv_obj_set_style_text_color(lo, TC(TEXT_PRIMARY), 0);
-            lv_obj_align(lo, LV_ALIGN_BOTTOM_LEFT, 10, -10);
-            lv_obj_t *hi = lv_label_create(box);
-            lv_label_set_text(hi, LV_SYMBOL_VOLUME_MAX);
-            lv_obj_set_style_text_font(hi, TF(UI_20), 0);
-            lv_obj_set_style_text_color(hi, TC(TEXT_PRIMARY), 0);
-            lv_obj_align(hi, LV_ALIGN_BOTTOM_RIGHT, -8, -8);
-            g_cvol_bar = lv_slider_create(box);
-            lv_obj_remove_style_all(g_cvol_bar);
-            lv_obj_set_size(g_cvol_bar, 192, 14);
-            lv_obj_align(g_cvol_bar, LV_ALIGN_BOTTOM_MID, -2, -12);
-            lv_slider_set_range(g_cvol_bar, 0, VOL_MAX);
-            lv_obj_set_style_border_width(g_cvol_bar, 2, LV_PART_MAIN);
-            lv_obj_set_style_border_color(g_cvol_bar, TC(TEXT_PRIMARY), LV_PART_MAIN);
-            lv_obj_set_style_radius(g_cvol_bar, 7, LV_PART_MAIN);
-            lv_obj_set_style_pad_all(g_cvol_bar, 3, LV_PART_MAIN);
-            lv_obj_set_style_bg_opa(g_cvol_bar, LV_OPA_COVER, LV_PART_INDICATOR);
-            lv_obj_set_style_bg_color(g_cvol_bar, TC(TEXT_PRIMARY), LV_PART_INDICATOR);
-            lv_obj_set_style_radius(g_cvol_bar, 4, LV_PART_INDICATOR);
-            lv_obj_set_style_bg_opa(g_cvol_bar, LV_OPA_TRANSP, LV_PART_KNOB);
-            lv_obj_set_ext_click_area(g_cvol_bar, 16);
-            lv_obj_add_event_cb(g_cvol_bar, cvol_bar_cb, LV_EVENT_VALUE_CHANGED, NULL);
-            lv_obj_add_event_cb(g_cvol_bar, cvol_bar_cb, LV_EVENT_RELEASED, NULL);
-            lv_obj_add_event_cb(g_cvol_bar, cvol_bar_cb, LV_EVENT_PRESS_LOST, NULL);
-            kit_keep(box);
-            kit_keep(g_cvol_bar);
+            g_vol_bar = themed()->volume_bar(g_vol_panel);
+            lv_slider_set_range(g_vol_bar, 0, VOL_MAX);
+            lv_obj_add_event_cb(g_vol_bar, vol_bar_cb, LV_EVENT_VALUE_CHANGED, NULL);
+            lv_obj_add_event_cb(g_vol_bar, vol_bar_cb, LV_EVENT_RELEASED, NULL);
+            lv_obj_add_event_cb(g_vol_bar, vol_bar_cb, LV_EVENT_PRESS_LOST, NULL);
         }
     }
     if (th_zune() && !g_zvol_cap) zvol_build();
@@ -491,7 +451,7 @@ void ui_show_volume(int vol)
         zvol_paint();
         lv_obj_set_style_bg_color(g_zvol_mark, ui_current_accent(), 0);
     }
-    if (!th_braun() && !th_classic()) {
+    if (!th_braun() && !themed()->one_ink) {
         lv_color_t acc = ui_current_accent();       /* follow an accent change (Braun: always orange) */
         lv_obj_set_style_arc_color(g_vol_arc, acc, LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(g_vol_arc, acc, LV_PART_KNOB);
@@ -502,10 +462,10 @@ void ui_show_volume(int vol)
     /* Don't yank the arc out from under an active finger drag: while the arc is
      * pressed, vol_arc_cb already tracks the live value, and a lagging a714 echo
      * would jump it back. Skip the programmatic value/number set in that case. */
-    if (!(lv_obj_get_state(g_vol_arc) & LV_STATE_PRESSED) && !(g_cvol_bar && (lv_obj_get_state(g_cvol_bar) & LV_STATE_PRESSED))) {
+    if (!(lv_obj_get_state(g_vol_arc) & LV_STATE_PRESSED) && !(g_vol_bar && (lv_obj_get_state(g_vol_bar) & LV_STATE_PRESSED))) {
         g_vol_suppress = 1;
         lv_arc_set_value(g_vol_arc, vol);
-        if (g_cvol_bar) lv_slider_set_value(g_cvol_bar, vol, LV_ANIM_OFF);
+        if (g_vol_bar) lv_slider_set_value(g_vol_bar, vol, LV_ANIM_OFF);
         vol_needle(vol);
         dvol_paint(vol);
         g_vol_suppress = 0;

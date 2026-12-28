@@ -4,7 +4,6 @@
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "screens.h"
-#include "classic.h"
 #include "own_theme.h"
 #include "theme.h"
 #include "theme_module.h"
@@ -286,9 +285,10 @@ void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
     kit_keep(row);
     lv_obj_set_pos(row, 24, 76);
     lv_obj_set_size(row, 312, 26);
-    if (th_classic()) {
-        lv_obj_set_pos(row, 40, CLASSIC_LIST_Y+(CLASSIC_ROW_H-28)/2);
-        lv_obj_set_size(row, 280, 28);   /* the menu box's first row */
+    const theme_column_t *col = themed()->column;
+    if (col) {
+        lv_obj_set_pos(row, 40, col->y+(col->row_h-28)/2);
+        lv_obj_set_size(row, 280, 28);   /* the column's first row */
         lv_obj_add_flag(row, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     }
     lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
@@ -304,7 +304,7 @@ void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
         lv_obj_set_style_text_align(l, d < 0 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_size(l, 130, 24);
         lv_obj_set_pos(l, d < 0 ? 0 : 182, 0);
-        if (th_classic()) {   /* Graphite: finger-sized targets under the title bar */
+        if (col) {   /* finger-sized targets under the title bar */
             lv_obj_set_style_text_font(l, TF(UI_18), 0);
             lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
             lv_obj_set_size(l, 130, lv_font_get_line_height(TF(UI_18)));
@@ -337,10 +337,11 @@ static void category_refresh(void) {
         lv_obj_set_width(g_list, 360);
         lv_obj_set_x(g_list, 0);
     }
-    else if (th_classic()) {   /* Graphite: the menu box - whole rows, ending where every other menu ends */
-        int y = k >= 0 ? CLASSIC_LIST_Y+CLASSIC_ROW_H : CLASSIC_LIST_Y;   /* under the category row */
+    else if (themed()->column) {   /* whole rows, ending where every other menu ends */
+        const theme_column_t *col = themed()->column;
+        int y = k >= 0 ? col->y+col->row_h : col->y;   /* under the category row */
         lv_obj_set_y(g_list, y);
-        lv_obj_set_height(g_list, CLASSIC_LIST_END-y);
+        lv_obj_set_height(g_list, col->end-y);
     }
 }
 
@@ -355,7 +356,7 @@ int library_wall_active(void) {
 static int lib_row_h(void) {
     if (th_braun()) return 56;
     if (library_wall_active()) return 98;
-    if (th_classic()) return 30;                       /* Graphite: + the 4 px gap = its 34 px menu pitch */
+    if (themed()->column) return themed()->column->row_h - 4;      /* + the 4 px gap = the column's pitch */
     if (!th_zune()) return th_null() ? 60 : 52;
     if (lib_zalbum()) return theme_font_size() == 2 ? 36 : 30;                             /* compact track rows under the album header */
     return theme_font_size() == 2 ? 66 : 58;
@@ -555,7 +556,7 @@ static void wheel_settle_rows(lv_timer_t *t) {
 static void curve_rows(void) {
     if (!g_list) return;
     if (library_wall_active()) return;
-    if (th_classic()) return;                          /* Graphite: straight rows, like its menus */
+    if (themed()->column) return;                      /* straight rows, like the theme's menus */
     if (th_zune()) {
         zcurve_rows();
         return;
@@ -650,14 +651,14 @@ static void pdots_update(void) {
         if (fraction < 0) fraction = 0;
         if (fraction > 1) fraction = 1;
         float angle = (212-64*fraction)*3.14159265f/180;
-        int straight = th_null() || th_classic();   /* Null, Graphite: a straight rail instead of the rim */
+        int straight = th_null() || themed()->column;   /* Null, a column: a straight rail instead of the rim */
         int x = straight ? 30 : disco_mx((int)(180+153*cosf(angle))-14, 28)+14;
         int y = straight ? 108+(int)(140*fraction) : (int)(180+153*sinf(angle));
         int at = row;   /* the selected row: the top one, or in Wheel the one in the middle (its padding makes scroll 0 = row 0 centred) */
         azjump_index(&g_az, g_first, g_count, g_first[at]);   /* the pickers: which letters exist, and the selected row's letter */
         azjump_position(&g_az, g_first[at], x, y);
     }
-    if (th_null() || th_classic()) {
+    if (th_null() || themed()->column) {
         null_scroll_line(g_pdot, N_PDOTS, sy, tot);
         return;
     }
@@ -706,7 +707,7 @@ static void curve_scroll_cb(lv_event_t *e) {
 static lv_obj_t *base_row(void) {
     lv_obj_t *r = lv_obj_create(g_list);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, th_zune() ? 300 : th_classic() ? 260 : 268, ROW_H);
+    lv_obj_set_size(r, th_zune() ? 300 : themed()->column ? themed()->column->w : 268, ROW_H);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                         /* eligible for the curve */
     lv_obj_set_style_radius(r, 10, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
@@ -721,7 +722,7 @@ static const lv_font_t *lib_font(int small_px) {
     return th_null() ? theme_font(small_px >= 18 ? THEME_FONT_USER_20 : THEME_FONT_USER_18) : ui_font_cjk(small_px + 2 * theme_font_size());
 }
 static int *g_arep, g_arep_cap;   /* Artist -> Albums: one song id per album row, for its cover */
-/* Graphite: one line like its menus (title, value on the right); the row inverts while pressed */
+/* a row of a column: one line like the menus (title, value on the right) */
 static void crow_one(lv_obj_t *r, const char *top, const char *right) {
     int vw = 0;
     if (right && right[0]) {
@@ -738,17 +739,17 @@ static void crow_one(lv_obj_t *r, const char *top, const char *right) {
     lv_label_set_text(t, top);
     lv_obj_set_style_text_font(t, TF(UI_20), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_size(t, 260 - 20 - vw, lv_font_get_line_height(TF(UI_20)));
+    lv_obj_set_size(t, themed()->column->w - 20 - vw, lv_font_get_line_height(TF(UI_20)));
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);   /* one line, ends in ... */
     lv_obj_align(t, LV_ALIGN_LEFT_MID, 10, 0);
-    classic_row_style(r);
+    themed()->column->row_style(r);
 }
 static void row_two(lv_obj_t *r, const char *top, const char *sub, const char *right) {
     if (th_zune()) {
         zrow_two(r, top, sub, right, 0);
         return;
     }
-    if (th_classic()) {
+    if (themed()->column) {
         crow_one(r, top, right);
         return;
     }
@@ -896,18 +897,18 @@ static void smart_row(int i) {                      /* writes a row's text, when
         int id = smart_seed(title, sizeof title, album, sizeof album);
         snprintf(top, sizeof top, "%s", tr(NAME[i]));
         snprintf(sub, sizeof sub, "%s", p->busy == i ? tr("Finding...") : !id ? tr("Play a song first") : i == 2 && album[0] ? album : title);
-        if (th_classic() && p->busy == i) snprintf(right, sizeof right, "...");
+        if (themed()->column && p->busy == i) snprintf(right, sizeof right, "...");
     } else {
         sonic_status_t s;
         sonic_status_text(top, sizeof top, sub, sizeof sub);
         sonic_status(&s);
-        if (th_classic() && s.total > 0 && s.done < s.total) snprintf(right, sizeof right, "%d%%", (int)((long long)s.done * 100 / s.total));
+        if (themed()->column && s.total > 0 && s.done < s.total) snprintf(right, sizeof right, "%d%%", (int)((long long)s.done * 100 / s.total));
     }
     snprintf(key, sizeof key, "%.60s|%.80s|%s", top, sub, right);
     if (!strcmp(key, p->said[i])) return;
     int first = !p->said[i][0];
     strcpy(p->said[i], key);
-    if (!first && !th_classic()) {                  /* the same labels: a long line keeps its place while it scrolls */
+    if (!first && !themed()->column) {              /* the same labels: a long line keeps its place while it scrolls */
         lv_obj_t *a = NULL, *b = NULL;
         for (uint32_t k = 0; k < lv_obj_get_child_count(p->row[i]) && !b; k++) {    /* a theme may have put its own things in the row */
             lv_obj_t *c = lv_obj_get_child(p->row[i], k);
@@ -1635,7 +1636,7 @@ static void mood_dot(lv_obj_t *r, int i) {
     lv_obj_remove_style_all(d);
     kit_keep(d);
     lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    int px = cover ? 12 : th_classic() ? 6 : 7;
+    int px = cover ? 12 : themed()->column ? 6 : 7;
     lv_obj_set_size(d, px, px);
     lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(d, sphere_ui_mood_colour(x, y), 0);
@@ -1645,7 +1646,7 @@ static void mood_dot(lv_obj_t *r, int i) {
         lv_obj_set_style_border_color(d, TC(CANVAS), 0);
         lv_obj_set_pos(d, 43, (ROW_H + 48) / 2 - 9);
     } else if (th_zune()) lv_obj_align(d, LV_ALIGN_RIGHT_MID, -1, kind == 1 ? 16 : 0);   /* its names start at the row's very edge: under the number */
-    else lv_obj_align(d, LV_ALIGN_LEFT_MID, th_classic() ? 0 : 1, 0);
+    else lv_obj_align(d, LV_ALIGN_LEFT_MID, themed()->column ? 0 : 1, 0);
 }
 static void lib_pick_az(int show) {
     az_show(show ? g_count >= 20 : 0);
@@ -2412,8 +2413,8 @@ static void add_play_header(int centered) {
         g_has_header = 1;
         return;
     }
-    if (th_classic()) {                             /* Graphite: the pair fills one menu row */
-        lv_obj_set_width(r, 260);
+    if (themed()->column) {                         /* the pair fills one menu row */
+        lv_obj_set_width(r, themed()->column->w);
         cpill_btn(r, 0, 128, tr_sym(LV_SYMBOL_PLAY, "Play All"), 1, play_all_cb);
         cpill_btn(r, 136, 124, tr_sym(LV_SYMBOL_SHUFFLE, "Shuffle"), 0, shuffle_all_cb);
         g_has_header = 1;
@@ -3487,7 +3488,7 @@ static void library_reload_inner(void) {
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
             if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
-            if (th_classic()) {
+            if (themed()->column) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
                 lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
@@ -3512,7 +3513,7 @@ static void library_reload_inner(void) {
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
             if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
-            if (th_classic()) {
+            if (themed()->column) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
                 lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
