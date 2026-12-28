@@ -3466,10 +3466,10 @@ int main(int argc, char **argv) {
         }
         g_bl_idle = (bl_state >= 1);   /* prewarm worker reads this: only work while dimmed/off */
         int busy = lv_anim_count_running() > 0 || prev_ts == LV_INDEV_STATE_PRESSED;
-        /* Rest (see ui_loop_wake): no finger down and a raw touch fd to wake on. Disc Shelf keeps the old cadence
-         * (its tick applies network results), and so do frames waiting for a busy player. */
+        /* Rest (see ui_loop_wake): no finger down and a raw touch fd to wake on. Frames waiting for a busy
+         * player keep the old cadence. */
         int rest = bl_state != 2 && g_touch && g_touch_raw >= 0 && prev_ts != LV_INDEV_STATE_PRESSED && !touched && !lv_evdev_has_more(g_touch) &&
-                   !lv_indev_get_scroll_obj(g_touch) && screen_current() != SCR_SHELF;
+                   !lv_indev_get_scroll_obj(g_touch);
         if (bl_state != 2) {
             uint32_t cap = busy ? 5 : 30;
             if (wait > cap) wait = cap;
