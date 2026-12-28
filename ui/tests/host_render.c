@@ -18,6 +18,7 @@
 #include "lvgl/src/misc/lv_timer_private.h"
 #include "null_theme.h"
 #include "screens.h"
+#include "state.h"
 #include "screenmgr.h"
 #include "own_theme.h"
 #include "lyrics_fx.h"
@@ -103,6 +104,9 @@ int __wrap_art_make_all_sharp(const char *path, const char *c, const char *t, co
     return __real_art_make_all_sharp(path, c, t, b, s, made, cancel, gen);
 }
 
+static void test_status(int batt, int charging) {
+    state_set_status((disc_status_t){ batt, charging, 1, 1 });
+}
 static int test_panel_off, test_state_reads, test_track_override;
 static track_state_t test_track_state;
 int __real_ui_display_is_off(void);
@@ -3611,8 +3615,7 @@ int main(int argc, char **argv) {
         home_set_now_playing(st.title, st.artist, ui_current_accent(), true);
         home_set_clock("10:09", "Saturday, 3 October");
         home_set_weather("\xEF\x86\x85  18\xC2\xB0" "C  Clear");
-        home_set_status(67, 0, 1, 1);
-        quicksettings_set_battery(getenv("QS_BATT") ? atoi(getenv("QS_BATT")) : 67, getenv("QS_CHARGE") ? atoi(getenv("QS_CHARGE")) : 0);
+        test_status(getenv("QS_BATT") ? atoi(getenv("QS_BATT")) : 67, getenv("QS_CHARGE") ? atoi(getenv("QS_CHARGE")) : 0);
         quicksettings_set_now_playing(st.title, st.artist, 1);
         const char *page = argv[3]+(art_race ? 17 : (long_names ? 13 : 8));
         int scr = SCR_HOME;
@@ -3734,10 +3737,10 @@ int main(int argc, char **argv) {
             }
         }
         else if (!strcmp(page, "low")) {
-            home_set_status(10, 0, 1, 1);
+            test_status(10, 0);
             void usage_test_battery(int, int);
             usage_test_battery(10, 0);
-        } else if (!strcmp(page, "charging")) home_set_status(67, 1, 1, 1);
+        } else if (!strcmp(page, "charging")) test_status(67, 1);
         else if (!strncmp(page, "saver", 5)) {
             cfg_set_int_deferred("saver_look", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 6);
             saver_set_track(st.title, st.artist);
@@ -4388,11 +4391,11 @@ int main(int argc, char **argv) {
             }
             assert(bar);
             lv_obj_t *fill = lv_obj_get_child(bar, 0), *flow = lv_obj_get_child(bar, 2);
-            null_qs_battery(14, 0);
+            test_status(14, 0);
             assert(lv_color_eq(lv_obj_get_style_bg_color(fill, 0), TC(STATUS_DANGER)));
-            null_qs_battery(15, 0);
+            test_status(15, 0);
             assert(lv_color_eq(lv_obj_get_style_bg_color(fill, 0), TC(TEXT_PRIMARY)));
-            null_qs_battery(67, 1);
+            test_status(67, 1);
             assert(lv_color_eq(lv_obj_get_style_bg_color(fill, 0), TC(STATUS_SUCCESS)));
             nav_wait(100);
             int y = lv_obj_get_y(flow), height = lv_obj_get_height(flow);
@@ -6546,7 +6549,7 @@ int main(int argc, char **argv) {
         home_create(root);
         home_set_clock("10:09", "Saturday, 3 October");
         home_set_now_playing("Long title to check the round panel", "Artist", TC(ACCENT_PRIMARY), false);
-        home_set_status(67, 0, 1, 1);
+        test_status(67, 0);
         lv_obj_update_layout(root);
         lv_obj_t *fav = ui_action_find("home.favourites"), *up = ui_action_find("home.upnext");
         assert(!fav && up);
@@ -7657,22 +7660,22 @@ int main(int argc, char **argv) {
         assert(cfg_get_int("brightness", 16) == old);
         lv_obj_send_event(bright, LV_EVENT_RELEASED, NULL);
         assert(cfg_get_int("brightness", 0) == 30);
-        quicksettings_set_battery(67, 1);
+        test_status(67, 1);
         nav_wait(250);
         assert(find_visible_text(root, LV_SYMBOL_CHARGE));
-        quicksettings_set_battery(67, 0);
+        test_status(67, 0);
         assert(lv_obj_get_style_arc_opa(batt, LV_PART_INDICATOR) == 255);
-        quicksettings_set_battery(14, 0);
+        test_status(14, 0);
         assert(lv_color_eq(lv_obj_get_style_arc_color(batt, LV_PART_INDICATOR), TC(STATUS_DANGER)));
-        quicksettings_set_battery(-1, 0);
+        test_status(-1, 0);
         assert(lv_color_eq(lv_obj_get_style_arc_color(batt, LV_PART_INDICATOR), TC(TEXT_DISABLED)));
         assert(lv_arc_get_value(batt) == 0 && find_visible_text(root, "?"));
         assert(lv_arc_get_mode(batt) == LV_ARC_MODE_REVERSE);
-        quicksettings_set_battery(25, 0);
+        test_status(25, 0);
         assert(lv_arc_get_angle_start(batt) == 114 && lv_arc_get_angle_end(batt) == 138);
-        quicksettings_set_battery(75, 0);
+        test_status(75, 0);
         assert(lv_arc_get_angle_start(batt) == 66);
-        quicksettings_set_battery(100, 0);
+        test_status(100, 0);
         assert(lv_arc_get_angle_start(batt) == 42);
         simple_refresh_budget(0);
         assert(lv_display_get_refr_timer(lv_display_get_default())->period == 33);

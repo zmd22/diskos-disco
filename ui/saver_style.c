@@ -12,6 +12,7 @@
 #include "ipc.h"
 #include "own_theme.h"
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "ui.h"
@@ -507,8 +508,8 @@ static void minimal_new(void) {
 static void battery_put(void) {                      /* under the weather, or in its place */
     if (!g_battl) return;
     char b[32] = "";
-    int charging = 0, pct = ui_battery(&charging);
-    if (pct >= 0) snprintf(b, sizeof b, "%s  %d%%", ot_batt_glyph(pct, charging), LV_MIN(pct, 100));
+    int charging = state_status()->charging, pct = state_status()->batt;
+    if (pct >= 0) snprintf(b, sizeof b, "%s  %d%%", ot_batt_glyph(pct, charging), pct);
     ot_put(g_battl, b);
     lv_obj_set_y(g_battl, g_wx[0] ? 276 : 246);
 }

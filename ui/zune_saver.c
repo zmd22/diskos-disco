@@ -4,6 +4,7 @@
  * type-only clock as big as the glass allows, the weekday and date hugging the curve under it. The battery as "82%"
  * at the top. Redraws once a minute. */
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "zune_dial.h"
@@ -184,7 +185,7 @@ void zsaver_set_clock(const char *t) {
     int day = tm.tm_year*366+tm.tm_yday, tint_now = zlock_tint(), source = simple_cfg_get_int("zlock_src", 0);
     uint32_t ac_now = lv_color_to_u32(TC(ACCENT_PRIMARY));
     char battery[16] = "";
-    int bp = zhome_battery_pct();
+    int bp = state_status()->batt;
     if (bp >= 0) snprintf(battery, sizeof battery, "%d%%", bp);
     if (strcmp(lv_label_get_text(Z.batt), battery)) lv_label_set_text(Z.batt, battery);
     if (Z.clock_ready && !strcmp(Z.t, input) && Z.day_key == day && Z.tint_key == tint_now && Z.source_key == source && Z.accent_key == ac_now) return;
@@ -267,7 +268,7 @@ void zsaver_set_clock(const char *t) {
     lv_label_set_text(Z.iday, WD[tm.tm_wday]);
     snprintf(b, sizeof b, "%s %d", MO[tm.tm_mon], tm.tm_mday);
     lv_label_set_text(Z.idate, b);
-    int p = zhome_battery_pct();
+    int p = state_status()->batt;
     if (p >= 0) {
         snprintf(b, sizeof b, "%d%%", p);
         lv_label_set_text(Z.batt, b);

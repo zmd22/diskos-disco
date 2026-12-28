@@ -5,7 +5,6 @@
 #define DISCO_SAVER_H
 #include "lvgl/lvgl.h"
 
-void dsaver_set_status(int, int, int, int);
 void dsaver_create(lv_obj_t *root);
 void dsaver_set_clock(const char *t);
 void dsaver_set_weather(const char *s);

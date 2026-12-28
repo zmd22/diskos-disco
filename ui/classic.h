@@ -16,7 +16,6 @@ void classic_style(lv_obj_t *o, kit_role_t role);
 void classic_row_style(lv_obj_t *r);
 void chome_create(lv_obj_t *root);
 void chome_set_clock(const char *t);
-void chome_set_status(int batt, int charging);
 void chome_set_now_playing(const char *title, const char *artist, int playing);
 void classic_np_chrome(lv_obj_t *scr);
 void classic_np_num(const char *num);

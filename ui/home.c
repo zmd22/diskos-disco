@@ -3,6 +3,7 @@
 #include "null_theme.h"
 #include "battery.h"
 #include "screens.h"
+#include "state.h"
 #include "fork_theme.h"
 #include "theme_kit.h"
 #include "braun.h"
@@ -27,8 +28,7 @@ static lv_font_t s_wfont;   /* montserrat_14 with the weather-icon font as fallb
 static lv_obj_t *g_clock;
 static lv_obj_t *g_clock_sub;
 static lv_obj_t *g_home_bg;      /* full-screen blurred album backdrop (matches Now Playing) */
-static lv_obj_t *g_batt_arc;     /* fine battery arc across the top rim (red + pulsing when low) */
-static battery_arc_t g_battery;
+static battery_arc_t g_battery;  /* fine battery arc across the top rim, red when low */
 static int       g_np_frac = -1; /* now-playing progress 0..1000 drawn round the capsule, -1 = none */
 static lv_obj_t *g_home_scrim;   /* dark overlay over the backdrop so text stays readable */
 static lv_obj_t *g_status;       /* top status row: wifi / bt / battery */
@@ -160,13 +160,10 @@ void home_set_settings_click_cb(home_settings_click_cb_t cb)
     g_settings_cb = cb;
 }
 
-/* the last status the Home screens were given, for anything else that shows it (Dunkel's menu) */
+/* the last time and weather the Home screens were given, for anything else that shows them (Dunkel's menu) */
 static char g_st_time[24], g_st_wx[96];
-static int g_st_batt = -1, g_st_chg;
-void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t wn) {
+void home_status_now(char *t, size_t tn, char *wx, size_t wn) {
     if (t) snprintf(t, tn, "%s", g_st_time);
-    if (batt) *batt = g_st_batt;
-    if (chg) *chg = g_st_chg;
     if (wx) snprintf(wx, wn, "%s", g_st_wx);
 }
 void home_set_clock(const char *time_text, const char *sub_text)
@@ -236,8 +233,6 @@ void home_set_weather(const char *text)
     if (g_weather) lv_label_set_text(g_weather, s);          /* icon + temperature, above the clock */
 }
 
-/* Update the top status row. batt 0-100, charging/wifi/bt are booleans. */
-
 /* ---- battery arc: glow when low -------------------------------------------------------------------- */
 /* ---- now-playing progress traced round the capsule --------------------------------------------------
  * Starts at the art circle (left end, mid-height), runs right along the top, round the right end, back
@@ -300,53 +295,19 @@ static void np_progress_tick(lv_timer_t *t) {
     }
 }
 
-void home_set_status(int batt, int charging, int wifi, int bt)
-{
-    g_st_batt = batt;
-    g_st_chg = charging;
-    if (th_braun()) {
-        bhome_set_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (th_classic()) {
-        chome_set_status(batt, charging);
-        return;
-    }
-    if (th_null()) {
-        null_home_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (th_disco_family()) {
-        dsaver_set_status(batt, charging, wifi, bt);
-        if (own_theme()) own_theme()->saver_battery(batt, charging);
-        dhome_set_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (!g_status) return;
+static void status_show(lv_obj_t *l) {
+    const disc_status_t *s = state_status();
+    const char *bs = s->batt >= 90 ? LV_SYMBOL_BATTERY_FULL :
+                     s->batt >= 65 ? LV_SYMBOL_BATTERY_3 :
+                     s->batt >= 40 ? LV_SYMBOL_BATTERY_2 :
+                     s->batt >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
     char buf[80];
-    char *p = buf;
-    *p = 0;
-    if (wifi) {
-        p += sprintf(p, LV_SYMBOL_WIFI "  ");
-    }
-    if (bt)   {
-        p += sprintf(p, LV_SYMBOL_BLUETOOTH "  ");
-    }
-    const char *bs = batt >= 90 ? LV_SYMBOL_BATTERY_FULL :
-                     batt >= 65 ? LV_SYMBOL_BATTERY_3 :
-                     batt >= 40 ? LV_SYMBOL_BATTERY_2 :
-                     batt >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-    /* while charging show just the bolt + % (the % gives the level); a bolt jammed against the
+    /* while charging show just the bolt (the arc gives the level); a bolt jammed against the
      * battery glyph looked mashed. Not charging -> the battery-level glyph. */
-    if (batt >= 0) p += sprintf(p, "%s", charging ? LV_SYMBOL_CHARGE : bs);   /* the arc shows the level */
-    if (strcmp(lv_label_get_text(g_status), buf)) lv_label_set_text(g_status, buf);
-    if (g_batt_arc && batt >= 0) {
-        battery_arc_set(&g_battery, batt, charging);
-    }
+    snprintf(buf, sizeof buf, "%s%s%s", s->wifi ? LV_SYMBOL_WIFI "  " : "", s->bt ? LV_SYMBOL_BLUETOOTH "  " : "",
+             s->batt < 0 ? "" : s->charging ? LV_SYMBOL_CHARGE : bs);
+    if (strcmp(lv_label_get_text(l), buf)) lv_label_set_text(l, buf);
+    battery_arc_set(&g_battery, s->batt, s->charging);
 }
 
 static lv_obj_t *g_hb_lib, *g_hb_srch;   /* Library / Search, recoloured with the album */
@@ -538,9 +499,8 @@ void home_create(lv_obj_t *root)
 
     g_status_arc = NULL;   /* decorative status arc removed (read as a stray progress line) */
 
-    /* fine battery arc across the top rim; level via home_set_status(), red at 15% and below, green while charging */
+    /* fine battery arc across the top rim; level via status_show(), red at 15% and below, green while charging */
     battery_arc_create(&g_battery, root, 328, 3, 236, 304, 0);
-    g_batt_arc = g_battery.arc;
 
     /* status glyphs in one row under the arc: Wi-Fi / Bluetooth when on, battery (no percentage) */
     g_status = make_label(root, "", TF(UI_14), TC(TEXT_MUTED));
@@ -659,6 +619,7 @@ void home_create(lv_obj_t *root)
     lv_obj_set_style_text_color(g_np_state, g_accent, 0);
     lv_obj_center(g_np_state);
 
+    state_watch_status(g_status, status_show);
     home_shortcuts_create(root);
     g_np_capsule = g_ring;                                   /* the progress tick below keys off this */
     lv_timer_create(np_progress_tick, 1000, NULL);

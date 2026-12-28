@@ -12,6 +12,7 @@
  * Opening, closing and pulling further are glides (fb_pan.h): drawn once, then moved as finished pictures. */
 #include "npshade.h"
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "ipc.h"
@@ -110,12 +111,12 @@ static void refresh(void) {
     if (simple_cfg_get_int("time_24h", 1)) snprintf(c, sizeof c, "%d:%02d", lt.tm_hour, lt.tm_min);   /* the clock setting, as everywhere */
     else snprintf(c, sizeof c, "%d:%02d %s", lt.tm_hour % 12 ? lt.tm_hour % 12 : 12, lt.tm_min, lt.tm_hour < 12 ? "AM" : "PM");
     set_text(g_clock, c);
-    int chg = 0, pct = ui_battery(&chg);   /* the battery beside the clock */
+    int chg = state_status()->charging, pct = state_status()->batt;   /* the battery beside the clock */
     const char *bg = chg ? LV_SYMBOL_CHARGE : pct < 0 ? LV_SYMBOL_BATTERY_3 : pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
                    : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 12 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
     if (pct >= 0) {
         char bb[24];
-        snprintf(bb, sizeof bb, "%s %d%%", chg ? LV_SYMBOL_CHARGE : bg, pct > 100 ? 100 : pct);
+        snprintf(bb, sizeof bb, "%s %d%%", bg, pct);
         set_text(g_batt, bb);
     }
     else set_text(g_batt, bg);

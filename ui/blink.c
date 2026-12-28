@@ -18,6 +18,7 @@
 #include "ipc.h"
 #include "quicksettings.h"
 #include "screens.h"
+#include "state.h"
 #include "discfw.h"
 #include "simple_theme.h"
 #include "theme.h"
@@ -281,7 +282,7 @@ static mouth_t *h_mouth;
 static eye_t h_eye[2] = { { 112, 110, 62, 8, 14, 40, HALF }, { 248, 110, 62, 8, 14, 40, HALF } };
 static int h_shut[2], h_base = HALF, h_lookx = 8, h_looky = 14, h_wait = 5, h_away;
 static lv_timer_t *h_move, *h_tick;
-static int h_have, h_isidle, h_playing, h_drag, h_pos, h_batt = 100, h_chg, h_seen;
+static int h_have, h_isidle, h_playing, h_drag, h_pos, h_seen;
 static char h_t[16] = "--:--", h_wx[24], h_ttl[256], h_art[256];
 static uint8_t *h_px;                               /* the cover at the size of a pupil */
 static uint32_t h_sum;
@@ -428,7 +429,7 @@ static void title_fit(void) {
     baseline(h_artist, TF(MUSIC_ARTIST), S[k].artist - up - up / 4);
 }
 static void clock_paint(void) {
-    ot_music_clock(h_clock, h_t, h_wx, h_batt, h_chg);
+    ot_music_clock(h_clock, h_t, h_wx);
 }
 static void blink_home_clock(const char *t) {
     if (!t) return;
@@ -439,10 +440,9 @@ static void blink_home_weather(const char *s) {
     snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
     if (h_clock) clock_paint();
 }
-static void blink_home_status(int batt, int charging) {
-    h_batt = batt < 0 ? 100 : batt;
-    h_chg = charging;
-    if (h_clock) clock_paint();
+static void status_show(lv_obj_t *clock) {
+    (void)clock;
+    clock_paint();
 }
 static void home_parts(void) {
     ot_show(h_clock, simple_cfg_get_int("disco_clock", 1));
@@ -621,7 +621,7 @@ static void blink_home_create(lv_obj_t *root) {
     ui_on(o, drag_cb, LV_EVENT_ALL, (void *)(intptr_t)ON_TONGUE, "np.seek", UI_CORE);
     snprintf(h_ttl, sizeof h_ttl, "%s", "Not Playing");
     title_fit();
-    clock_paint();
+    state_watch_status(h_clock, status_show);
     h_move = lv_timer_create(move_tick, FRAME_MS, NULL);
     lv_timer_pause(h_move);
     h_tick = lv_timer_create(home_tick, 1000, NULL);
@@ -735,7 +735,7 @@ typedef struct {
 static lv_obj_t *q_root, *q_face, *q_mouth, *q_batt;
 static tooth_t q_t[TEETH];
 static eye_t q_eye[2] = { { 130, 48, 38, 0, 14, 21, 0 }, { 230, 48, 38, 0, 14, 21, 0 } };
-static int q_n, q_pct = -1, q_chg, q_drag, q_bright = 20;
+static int q_n, q_drag, q_bright = 20;
 
 static void qs_draw(lv_event_t *e) {
     pen_t p;
@@ -880,13 +880,11 @@ static void blink_qs_build(void) {
     blink_qs_refresh();
     painted(q_mouth, 0, MH, gum_draw, NULL, 0);
 }
-static void blink_qs_battery(int pct, int charging) {
-    q_pct = pct;
-    q_chg = charging;
-    if (!q_batt) return;
+static void qs_batt_show(lv_obj_t *l) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, charging), pct > 100 ? 100 : pct);
-    ot_put(q_batt, b);
+    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, state_status()->charging), pct);
+    ot_put(l, b);
 }
 static void blink_qs_create(lv_obj_t *root) {
     q_root = root;
@@ -904,7 +902,7 @@ static void blink_qs_create(lv_obj_t *root) {
     lv_obj_t *hit = touch(root, BX - 36, BY - 16, BW + 60, 34);
     lv_obj_remove_flag(hit, LV_OBJ_FLAG_GESTURE_BUBBLE);
     ui_on(hit, bright_cb, LV_EVENT_ALL, NULL, "qs.brightness", UI_CORE);
-    blink_qs_battery(q_pct, q_chg);
+    state_watch_status(q_batt, qs_batt_show);
     blink_qs_build();
 }
 static int blink_qs_owns(int x, int y) {
@@ -989,7 +987,6 @@ static lv_obj_t *blink_volume_build(lv_obj_t *sheet, void (*close)(void)) {
 
 /* ---- standby: asleep ---------------------------------------------------------------------------------------------- */
 static lv_obj_t *s_clock, *s_date, *s_batt, *s_track;
-static int s_pct = -1, s_chg;
 static void saver_draw(lv_event_t *e) {
     static const bow_t SHUT[2] = { { 62, 96, 104, 44, 11 }, { 202, 96, 104, 44, 11 } };
     pen_t p;
@@ -997,13 +994,11 @@ static void saver_draw(lv_event_t *e) {
     box(&p, 0, 0, W, W, ink(NIGHT));
     for (int k = 0; k < 2; k++) bow(&p, &SHUT[k], 0, SHUT[k].len, ink(MOON));
 }
-static void blink_saver_battery(int pct, int charging) {
-    s_pct = pct;
-    s_chg = charging;
-    if (!s_batt) return;
+static void saver_batt_show(lv_obj_t *l) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? " " : charging ? "Charging %d%%" : "Battery %d%%", pct > 100 ? 100 : pct);
-    ot_put(s_batt, b);
+    snprintf(b, sizeof b, pct < 0 ? " " : state_status()->charging ? "Charging %d%%" : "Battery %d%%", pct);
+    ot_put(l, b);
 }
 static void blink_saver_clock(const char *t, const char *date) {
     if (!s_clock) return;
@@ -1034,13 +1029,13 @@ static void blink_saver_create(lv_obj_t *root) {
     lv_obj_set_size(s_track, 230, lv_font_get_line_height(TF(UI_18)));
     lv_obj_set_style_text_align(s_track, LV_TEXT_ALIGN_CENTER, 0);
     s_batt = night(root, TF(UI_14), 324);
-    blink_saver_battery(s_pct, s_chg);
+    state_watch_status(s_batt, saver_batt_show);
 }
 
 const own_theme_t theme_own_blink = {
-    blink_home_create, blink_home_clock, blink_home_weather, blink_home_status, blink_home_track, blink_home_art, blink_home_apply, blink_home_owns, blink_screen,
+    blink_home_create, blink_home_clock, blink_home_weather, blink_home_track, blink_home_art, blink_home_apply, blink_home_owns, blink_screen,
     blink_colours, NULL, blink_sheet, sheet_edge,
-    blink_qs_create, blink_qs_build, blink_qs_refresh, blink_qs_battery, blink_qs_owns,
+    blink_qs_create, blink_qs_build, blink_qs_refresh, blink_qs_owns,
     blink_volume_build, blink_volume_get, blink_volume_set,
-    blink_saver_create, blink_saver_clock, blink_saver_battery, blink_saver_track
+    blink_saver_create, blink_saver_clock, blink_saver_track
 };

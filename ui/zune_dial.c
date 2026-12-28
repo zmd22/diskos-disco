@@ -3,6 +3,7 @@
  * line at y 180, Light 46 / 32 / 24 by distance, opacity 1 -> 0.3, every row inset from the bezel curve. */
 #include "zune_dial.h"
 #include "screens.h"
+#include "state.h"
 #include "ui.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -468,8 +469,8 @@ static void show_if(lv_obj_t *o, int on) {
 static void zst_paint(int k) {
     if (!g_zst[k].row) return;
     char t[32];
-    int pct = -1, chg = 0;
-    zhome_status_parts(t, sizeof t, &pct, &chg);
+    int pct = state_status()->batt, chg = state_status()->charging;
+    snprintf(t, sizeof t, "%s", zhome_time());
     if (g_zst[k].scr == SCR_QUICK && pct >= 0) {
         char clock[32];
         snprintf(clock, sizeof clock, "%s", t);

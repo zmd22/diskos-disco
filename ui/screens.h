@@ -133,7 +133,6 @@ void qsconfig_refresh(void);
 void quicksettings_refresh(int playing);
 void quicksettings_set_now_playing(const char *title, const char *artist, int playing);
 void quicksettings_set_art(const void *cover_dsc, const void *backdrop);   /* orbit hub cover + wash (path or RAM image) */
-void quicksettings_set_battery(int pct, int charging);                          /* bottom-rim battery arc */
 /* song info (songinfo.c) */
 void songinfo_create(lv_obj_t *root);
 void songinfo_set(const track_state_t *st);
@@ -324,8 +323,7 @@ void ui_art_set_pending(int pending); /* temporarily faster delivery while artwo
 int  ui_art_settling(void);           /* ui.c: a cover is waiting out its settle time */
 void ui_art_wake(void);               /* main.c: a cover started settling - poll at the settle cadence */
 void ui_loop_wake(void);              /* main.c: wake a resting main loop (safe from any thread) */
-int  ui_net_up(void);
-int  ui_battery(int *charging);       /* main.c: battery percent (-1 unknown) and charging, from the last status poll */                 /* main.c: Wi-Fi has a link/address (last status poll) */
+int  ui_net_up(void);               /* main.c: Wi-Fi has a link/address (last status poll) */
 void ui_perf_note(const char *stage); /* opt-in DISKOS_PERF diagnostics, no idle polling */
 void tune_refresh(void);      /* re-sync Tune panel Play Mode/EQ labels on show */
 
@@ -469,9 +467,8 @@ void home_shortcuts_create(lv_obj_t *root);
 void home_shortcuts_refresh(void);
 void home_set_clock(const char *t, const char *s);
 void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
-void home_set_status(int batt, int charging, int wifi, int bt);
 void home_set_weather(const char *text);
-void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t wn);   /* the last clock / battery / weather given */
+void home_status_now(char *t, size_t tn, char *wx, size_t wn);   /* the last clock / weather given */
 /* weather.c */
 void weather_fetch_async(void);
 void weather_poll(lv_timer_t *t);
@@ -513,7 +510,6 @@ void disco_menu_open(void);                       /* Settings > Display > Menus 
 void dhome_create(lv_obj_t *root);                /* the Disco Music/Home screen (disco_home.c) */
 void dhome_set_clock(const char *t, const char *sub);
 void dhome_set_weather(const char *s);
-void dhome_set_status(int batt, int charging, int wifi, int bt);
 void dhome_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing);
 void dhome_art_changed(void);
 void dhome_set_accent(lv_color_t accent);

@@ -18,6 +18,7 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
 
 - **One way per thing.** Extend the shared table or function instead of adding a parallel one: settings rows in `LAYOUT[]` (`ui/settings_display.h`), themes like
   Tide and Ring in `ui/own_theme.h`, popups in `ui/dunkel_sheets.c`, apps in `ui/applist.c`.
+- **Screens show, they don't find out.** Battery, Wi-Fi and Bluetooth come from `ui/state.h`; more moves there piece by piece ([docs/STATE.md](docs/STATE.md)). No new copies in a theme.
 - **Only discfw.** There is no build for FiiO's firmware any more. What discfw does itself is asked for directly (`discfw_set`, `discfw_send`); what needs
   the player's order of things goes through a named function in `ui/ipc.h`. No new text commands of our own.
 - **A workaround is documented or it goes.** One line in the code (what goes wrong otherwise, where that was seen) and, if it looks odd, one in WHY.md.

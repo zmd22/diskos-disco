@@ -6,6 +6,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
+#include "state.h"
 #include "config.h"
 #include "quicksettings.h"
 #include "ipc.h"
@@ -491,7 +492,7 @@ void simple_nav_screen(int scr) {
 /* ---- Eight controls around circular artwork; rim arcs retain shared brightness/battery behaviour. ---- */
 static lv_obj_t *qs_root, *qs_grid, *qs_bright, *qs_batt, *qs_batt_icon, *qs_pp_icon, *qs_pp_badge, *qs_cover, *qs_cover_img, *qs_progress;
 static lv_obj_t *qs_tiles[8], *qs_glyphs[8], *qs_names[8], *qs_dots[8];
-static int qs_ids[8], qs_n, qs_percent = -1, qs_charging;
+static int qs_ids[8], qs_n;
 static lv_timer_t *qs_timer;
 static int qs_last_playing = -1, qs_last_progress = -1, qs_last_mode = -1, qs_active[8];
 static uint32_t qs_radio_tick;
@@ -550,14 +551,9 @@ static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
     kit_keep(a);
     return a;
 }
-void simple_qs_battery(int pct, int charging) {
-    pct = pct < 0 ? -1 : pct > 100 ? 100 : pct;
-    charging = !!charging;
-    if (qs_percent == pct && qs_charging == charging && qs_batt) return;
-    qs_percent = pct;
-    qs_charging = charging;
-    if (own_theme()) own_theme()->qs_battery(pct, charging);
-    if (!qs_batt) return;
+static void qs_batt_show(lv_obj_t *l) {
+    (void)l;
+    int pct = state_status()->batt, charging = state_status()->charging;
     lv_arc_set_value(qs_batt, pct < 0 ? 0 : pct);
     lv_obj_set_style_arc_opa(qs_batt, 255, LV_PART_INDICATOR);
     lv_color_t c = charging ? TC(STATUS_SUCCESS) : pct < 0 ? TC(TEXT_DISABLED) : pct < 15 ? TC(STATUS_DANGER) : TC(ACCENT_PRIMARY);
@@ -669,7 +665,7 @@ static void qs_tick(lv_timer_t *t) {
     (void)t;
     if (ui_display_is_off() || screen_current() != SCR_QUICK) return;
     simple_qs_refresh(ui_is_playing());
-    if (qs_batt && qs_charging && qs_percent >= 0) {
+    if (qs_batt && state_status()->charging && state_status()->batt >= 0) {
         int phase = lv_tick_get()%1600;
         lv_obj_set_style_arc_opa(qs_batt, 140+115*(phase < 800 ? phase : 1600-phase)/800, LV_PART_INDICATOR);
     }
@@ -726,7 +722,6 @@ void simple_qs_create(lv_obj_t *r) {
     qs_root = r;
     if (own_theme()) {
         own_theme()->qs_create(r);
-        own_theme()->qs_battery(qs_percent, qs_charging);
         if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 500, NULL);
         simple_qs_visible(screen_current() == SCR_QUICK);
         return;
@@ -773,11 +768,7 @@ void simple_qs_create(lv_obj_t *r) {
     ui_on(qs_cover, qs_music, LV_EVENT_SHORT_CLICKED, NULL, "qs.music", UI_CORE);
     ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)PLAYER_TOGGLE, "qs.pp", UI_CORE);
     simple_qs_art(ui_current_cover_dsc() ? ui_current_cover_dsc() : ui_current_sharp_img());
-    {
-        int pct = qs_percent, charging = qs_charging;
-        qs_percent = -2;
-        simple_qs_battery(pct, charging);
-    }
+    state_watch_status(qs_batt, qs_batt_show);
     simple_qs_refresh(ui_is_playing());
     if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 100, NULL);
     simple_qs_visible(screen_current() == SCR_QUICK);
