@@ -852,7 +852,8 @@ int ui_play_list(int list_type, const char *name, int pos1) {
     }
     return ui_play_list_ex(list_type, name, pos1, -1);
 }
-void ui_shutdown_screen(void) {
+void ui_shutdown_screen(int restart) {
+    const char *title = restart ? "Restarting" : "Shutting down";
     if (g_sd_ov) {
         lv_obj_move_foreground(g_sd_ov);
         return;
@@ -871,7 +872,7 @@ void ui_shutdown_screen(void) {
         br_key(k);
         br_key_on(k, lv_obj_get_child(k, 0), br_lamp(k, 14), 1);
         br_keep_tree(k);
-        lv_obj_t *t = br_label(o, "Shutting down", br_font(22, 1), BR_TXT);
+        lv_obj_t *t = br_label(o, title, br_font(22, 1), BR_TXT);
         lv_obj_align(t, LV_ALIGN_CENTER, 0, 58);
         lv_obj_t *s = br_label(o, "Saving...", br_font(14, 0), BR_TXT2);
         lv_obj_align(s, LV_ALIGN_CENTER, 0, 88);
@@ -891,7 +892,7 @@ void ui_shutdown_screen(void) {
         lv_obj_set_style_text_color(ic, TC(TEXT_PRIMARY), 0);
         lv_obj_align(ic, LV_ALIGN_CENTER, 0, -34);
         lv_obj_t *t = lv_label_create(o);
-        lv_label_set_text(t, "Shutting down");
+        lv_label_set_text(t, title);
         lv_obj_set_style_text_font(t, TH_F_TITLE, 0);
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
         lv_obj_align(t, LV_ALIGN_CENTER, 0, 58);
@@ -2672,7 +2673,7 @@ static void discfw_tick(void) {
         stats_flush();
         eqstore_flush();
         usage_save();
-        ui_shutdown_screen();
+        ui_shutdown_screen(d.shutting_down == 2);
     }
 }
 int main(int argc, char **argv) {

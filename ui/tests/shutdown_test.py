@@ -32,7 +32,7 @@ static int idle_allow_shutdown(void *c, int handoff){(void)c;(void)handoff;retur
 void stats_flush(void){}
 void eqstore_flush(void){}
 static char message[128];
-void ui_shutdown_screen(void){assert(order==0);order=1;shown++;}
+void ui_shutdown_screen(int restart){assert(!restart);assert(order==0);order=1;shown++;}
 void usage_save(void){assert(order==1);order=2;saves++;}
 void ui_shutdown_hide(void){hidden++;}
 void ui_toast(const char *m){snprintf(message,sizeof message,"%s",m);}
