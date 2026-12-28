@@ -39,7 +39,7 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 - **Nine places opened FiiO's settings database** on their own. Now `sysconfig.c` does.
 - Gone with that: retries, health checks and waiting times for FiiO's player, and the takeover of its idle power-off.
 - **Tests nobody could trust.** 13 "always failed", so nobody ran them all. Most of the noise was the way they were started: against FiiO's build, sharing files,
-  without the Sendspin library. `tools/disco test` runs all of them separately in about 3 minutes; the ones that fail for known reasons are in `tools/dev/known-failures.txt`.
+  without the Sendspin library. `tools/disco test` runs all of them separately in about 3 minutes; since then the last six that failed were brought up to date, so a red test means something.
 - That run found a real fault: **Reset Disco Settings left Ring's settings behind.** Fixed.
 - **Three ways to take a picture,** each with fixed themes and paths: replaced by `tools/disco shots`.
 - **Pages that sent people to the wrong branch:** `CLAUDE.md` is the one place to start.

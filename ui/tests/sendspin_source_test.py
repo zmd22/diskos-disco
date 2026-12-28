@@ -122,7 +122,9 @@ class Disc:
                     self.idle.append(w)
                     continue
             elif line == "noidle":
-                self.idle = [i for i in self.idle if i is not w]
+                if w not in self.idle:
+                    continue                               # the idle was answered meanwhile: MPD says nothing more
+                self.idle.remove(w)
             else:
                 self.said.append(line)
                 if line == "pause 1" and self.state == "play": self.do("pause")

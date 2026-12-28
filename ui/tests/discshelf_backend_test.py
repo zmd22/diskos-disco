@@ -36,9 +36,10 @@ int main(int argc,char**argv){
  ds_shared.replace=1;fail=1;assert(!download_track(r,&saved,&skipped));check(path,"fLaC0001");fail=0;
  cancel=1;assert(!download_track(r,&saved,&skipped));check(path,"fLaC0001");cancel=0;atomic_store(&ds_abort_job,0);
  assert(download_track(r,&saved,&skipped));check(path,"fLaC0003");assert(saved==2);
- /* A local tag match does not grant overwrite ownership. */
- assert(sqlite3_prepare_v2(db,"INSERT INTO local VALUES('other','artist','album',?)",-1,&q,NULL)==SQLITE_OK);sqlite3_bind_text(q,1,path,-1,SQLITE_TRANSIENT);assert(sqlite3_step(q)==SQLITE_DONE);sqlite3_finalize(q);
- strcpy(r.id,"two");strcpy(r.name,"Other");int oldserial=serial;assert(download_track(r,&saved,&skipped));assert(serial==oldserial);check(path,"fLaC0003");
+ /* The user's own file with the same tags is neither downloaded again nor overwritten. */
+ char mine[1600];snprintf(mine,sizeof mine,"%s/mine.flac",argv[1]);{FILE*f=fopen(mine,"w");assert(f);fputs("fLaCmine",f);fclose(f);}
+ assert(sqlite3_prepare_v2(db,"INSERT INTO local VALUES('other','artist','album',?)",-1,&q,NULL)==SQLITE_OK);sqlite3_bind_text(q,1,mine,-1,SQLITE_TRANSIENT);assert(sqlite3_step(q)==SQLITE_DONE);sqlite3_finalize(q);
+ strcpy(r.id,"two");strcpy(r.name,"Other");int oldserial=serial;assert(download_track(r,&saved,&skipped));assert(serial==oldserial);check(mine,"fLaCmine");check(path,"fLaC0003");
  /* Missing member of a partial album is still downloaded. */
  ds_shared.replace=0;strcpy(r.id,"three");strcpy(r.name,"Missing");assert(download_track(r,&saved,&skipped));assert(saved==3);
  shelf_close();free(ds_context);puts("PASS partial album missing track, default skip, exact-ID atomic replacement, failure/cancel retain original, tag-only match preserved");

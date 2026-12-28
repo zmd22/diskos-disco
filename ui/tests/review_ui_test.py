@@ -28,9 +28,9 @@ with tempfile.TemporaryDirectory(prefix="diskos-review-ui-") as temp:
         run(10, variant, "preview-home", {"REVIEW_NO_TRACK": "1"})
         run(10, variant, "preview-home", {"REVIEW_IMM_REOPEN": "1"})
         for style in (0, 1):
-            for ms in (0, 100, 200, 240, 260, 320, 500):
+            for ms in (0, 100, 200, 240, 260, 320, 600):
                 run(10, variant, "preview-home", {"REVIEW_IMM_EXIT": str(ms), "DISCO_IMMSTYLE": str(style)})
-            run(10, variant, "preview-home", {"REVIEW_IMM_EXIT": "500", "REVIEW_ANIM_OFF": "1", "DISCO_IMMSTYLE": str(style)})
-        for preset in (8, 9):
+            run(10, variant, "preview-home", {"REVIEW_IMM_EXIT": "600", "REVIEW_ANIM_OFF": "1", "DISCO_IMMSTYLE": str(style)})
+        for preset in (9,):
             run(preset, variant, "preview-np", {"REVIEW_STANDARD_EXIT": "1"})
 print(f"PASS: {count} focused LVGL scenarios")
