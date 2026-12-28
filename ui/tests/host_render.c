@@ -5589,13 +5589,13 @@ int main(int argc, char **argv) {
             lv_obj_send_event(banner, LV_EVENT_CLICKED, NULL);
             assert(null_transport_calls == calls+2);
             assert(!find_visible_text(banner, "resume"));
-            quicksettings_zune_visible(0);
+            quicksettings_visible(0);
             nav_wait(50);
             lv_obj_t *row = lv_obj_get_child(banner, 0);
             int x = lv_obj_get_x(row);
             nav_wait(2500);
             assert(lv_obj_get_x(row) == x);
-            quicksettings_zune_visible(1);
+            quicksettings_visible(1);
             nav_wait(2200);
             assert(lv_obj_get_x(row) < 0);
             /* Unchanged playback refreshes must not restart the animation. */
@@ -5622,7 +5622,19 @@ int main(int argc, char **argv) {
             before = lv_obj_get_x(row);
             nav_wait(200);
             assert(lv_obj_get_x(row) < before);
-            quicksettings_zune_visible(0);
+            /* Bluetooth comes up while nothing plays: "starting" stayed until the player reported something */
+            int bt_was = qs_bt, radios[] = {0, 1};
+            assert(quicksettings_items_save(radios, 2) == 0);
+            quicksettings_build();
+            qs_bt = BT_TURNING_ON;
+            quicksettings_refresh();
+            nav_wait(100);
+            assert(find_visible_text(screen_get_root(SCR_QUICK), "starting"));
+            qs_bt = BT_ON;
+            nav_wait(1100);
+            assert(find_visible_text(screen_get_root(SCR_QUICK), "on"));
+            qs_bt = bt_was;
+            quicksettings_visible(0);
             for (int id = 0; id < quicksettings_item_count(); id++) {
                 int one[] = {id};
                 assert(quicksettings_items_save(one, 1) == 0);
@@ -5638,12 +5650,12 @@ int main(int argc, char **argv) {
                 lv_obj_get_coords(b, &a);
                 assert(a.x1 >= 38 && a.x2 <= 181);
             }
-            int six[] = {0, 1, 6, 19, 20, 4};
+            int six[] = {0, 1, 6, 18, 19, 4};
             assert(quicksettings_items_save(six, 6) == 0);
             quicksettings_build();
             setenv("NP_PLAYING", "1", 1);
             test_song(&st, 1);
-            quicksettings_zune_visible(1);
+            quicksettings_visible(1);
             test_song(NULL, 0);
             assert(find_visible_text(banner, "no music"));
             test_song(&st, 1);
@@ -7637,7 +7649,7 @@ int main(int argc, char **argv) {
     if (th_simple() && getenv("REVIEW_SIMPLE_PERF")) {
         screen_home();
         nav_wait(250);
-        assert(simple_test_qs_paused());
+        assert(!quicksettings_test_looking());
         simple_nav_open(1);
         nav_wait(250);
         int bindings = simple_test_nav_bindings();
@@ -7655,7 +7667,7 @@ int main(int argc, char **argv) {
         nav_wait(250);
         screen_show(SCR_QUICK);
         nav_wait(250);
-        assert(!simple_test_qs_paused());
+        assert(quicksettings_test_looking());
         lv_obj_t *root = screen_get_root(SCR_QUICK), *bright = NULL, *batt = NULL;
         for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
             lv_obj_t *c = lv_obj_get_child(root, i);
@@ -7706,7 +7718,7 @@ int main(int argc, char **argv) {
         assert(screen_current() == SCR_HOME && null_transport_calls == before+1);
         assert_visible_icon_glyphs(root);
         screen_home();
-        assert(simple_test_qs_paused());
+        assert(!quicksettings_test_looking());
         printf("PASS: Squash cached launcher content (%d unchanged bindings over 40 frames), clean return geometry, QS timer pause, brightness 1..40/save-on-release, charge/unplug/low/unknown battery and icon glyphs\n", bindings);
         return 0;
     }

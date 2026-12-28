@@ -135,8 +135,8 @@ static void transition(int from, int to, int dir)
     if (th_zune() && from != to) {
         zune_overlays_close();
         zsaver_set_visible(to == SCR_SAVER);
-        quicksettings_zune_visible(to == SCR_QUICK && !ui_display_is_off());
     }
+    quicksettings_visible(to == SCR_QUICK && !ui_display_is_off());
     if (from == SCR_NOWPLAYING && to != SCR_NOWPLAYING) ui_imm_control_cancel();
     if (to != SCR_NOWPLAYING && ui_np_fsart_active()) {            /* Immersive left open under Queue/Search/QS: once Back can't */
         int keep = 0;

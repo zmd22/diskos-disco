@@ -16,6 +16,7 @@ In test versions so far.
 - **Fixed:** a queued song from a CUE sheet showed the length of the whole file instead of its own.
 - **Fixed:** Reset Disco Settings left Ring's settings behind.
 - **Fixed:** Album Art Cache on "Idle & Charging" never prepared any covers.
+- **Fixed:** in Zune and Graphite, Quick Settings kept saying that Bluetooth is starting while no music played, also when it was on already.
 - **Fixed:** the hint "Tap title for more" kept coming back after you had done it.
 - **Fixed:** a playlist's menu stayed open over the next screen when you swiped back. The same goes for the questions "Remove from Favourites?" and "Restart now?", and for Sendspin's pairing token.
 

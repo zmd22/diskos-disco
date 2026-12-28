@@ -2847,7 +2847,6 @@ int main(int argc, char **argv) {
                 snprintf(np_last_path, sizeof np_last_path, "%s", idnow);
                 state_cover_changed();
             }
-            quicksettings_refresh();
             /* Song Info's file/DB probes are deferred until the page is visible. */
             npmenu_set(st.have_track ? &st : NULL);
         }
@@ -3044,7 +3043,6 @@ int main(int argc, char **argv) {
                     } else if (down && sy < 40 && (cur == SCR_HOME || (th_squash() && cur != SCR_QUICK && cur != SCR_SAVER && cur != SCR_NOWPLAYING && !npshade_style()))) {
                         onboarding_discovered(HINT_QUICK);
                         screen_show(SCR_QUICK);
-                        quicksettings_refresh();
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
                         screen_back();
@@ -3062,7 +3060,6 @@ int main(int argc, char **argv) {
                         if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();
                         else {
                             screen_show(SCR_QUICK);
-                            quicksettings_refresh();
                         }
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
@@ -3176,7 +3173,6 @@ int main(int argc, char **argv) {
                                 if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();   /* QS style "Shade": now playing first */
                                 else {
                                     screen_show(SCR_QUICK);
-                                    quicksettings_refresh();
                                 }       /* pull down from top edge */
                             } else if (cur == SCR_NOWPLAYING) {
                                 /* On Now Playing a nav swipe must be a LONG, STRAIGHT,
@@ -3430,9 +3426,9 @@ int main(int argc, char **argv) {
         g_screen_off = (bl_state == 2);
         if (was_screen_off != g_screen_off) g_dark_brisk_at = lv_tick_get();
         if (was_screen_off && !g_screen_off) ui_clock_refresh();
-        if (th_zune() && was_screen_off != g_screen_off) {
-            zsaver_set_visible(!g_screen_off && screen_current() == SCR_SAVER);
-            quicksettings_zune_visible(!g_screen_off && screen_current() == SCR_QUICK);
+        if (was_screen_off != g_screen_off) {
+            if (th_zune()) zsaver_set_visible(!g_screen_off && screen_current() == SCR_SAVER);
+            quicksettings_visible(!g_screen_off && screen_current() == SCR_QUICK);
         }
         /* A's day/night appearance switches at an idle boundary, preserving the user's manual variant. */
         if (bl_state == 2 && theme_auto_supported() && (simple_cfg_get_int("theme_variant", 0) == 2) && !theme_outdoor()) {
