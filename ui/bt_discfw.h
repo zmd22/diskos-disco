@@ -20,9 +20,9 @@ static struct {
     uint32_t start_at, stop_at, sent_at, asked_at;         /* 0 = not running */
     unsigned lists;            /* the device list last handled */
     char mac[18];              /* the headphones' link last handled */
-    uint32_t link_at, up_at;
+    uint32_t link_at, up_at, mute_at;                      /* mute_at: connected without sound since */
     char first_codec[12];
-    int announced, calls;
+    int announced, calls, sound_calls;
     int connecting;
     uint32_t connect_at, fail_at;
     int fail;
@@ -154,6 +154,8 @@ static void dfw_link(const discfw_bt_t *b) {
         D.link_at = lv_tick_get();
         D.announced = 0;
         D.first_codec[0] = 0;
+        D.sound_calls = 0;
+        D.mute_at = 0;
         dfw_list_soon();
     }
     if (!b->mac[0] || !b->on_air) {
@@ -188,6 +190,25 @@ static void dfw_call_last(const discfw_bt_t *b) {
     if (lv_tick_elaps(D.up_at) < (D.calls ? 50000u : 25000u)) return;
     D.calls++;
     discfw_send("bt connect %s", d->mac);
+}
+/* Headphones that connect while a song plays can lose their sound channel within seconds and stay connected without one.
+ * Seen on a Disc with a MOMENTUM TW 4: discfw 1.0.2 moves the sound over at once, BlueALSA then asks for the song's sample
+ * rate while the headphones still set up the link, that times out, and the sound is back on the wired output for good.
+ * discfw also turns their sound service down when they aren't marked as trusted (read, not seen). "connect" on a link that
+ * is up opens what is missing. By then playback is paused, so nothing disturbs it. At most twice per connection. */
+static void dfw_call_sound(const discfw_bt_t *b) {
+    const discfw_btdev_t *d = b->mac[0] && !b->codec[0] && !b->on_air ? dfw_dev(b, b->mac) : NULL;
+    int leaving = g_disc_mac[0] && !strcasecmp(b->mac, g_disc_mac);               /* disconnected by the user */
+    if (!d || !d->paired || !d->connected || leaving || D.connecting || ui_get_source_mode() != 0) {
+        D.mute_at = 0;
+        return;
+    }
+    if (!D.mute_at) D.mute_at = dfw_now();
+    if (D.sound_calls >= 2 || lv_tick_elaps(D.mute_at) < (D.sound_calls ? 25000u : 8000u)) return;
+    D.sound_calls++;
+    D.mute_at = dfw_now();
+    fprintf(stderr, "bt: %s connected without sound, asking for it (%d)\n", b->mac, D.sound_calls);
+    discfw_send("bt connect %s", b->mac);
 }
 static int dfw_listed(const discfw_btdev_t *d) {
     return d->audio && (d->paired || d->connected || d->name[0]);
@@ -261,6 +282,7 @@ static void dfw_tick(lv_timer_t *t) {
         dfw_requests(&b);
         dfw_link(&b);
         dfw_call_last(&b);
+        dfw_call_sound(&b);
         if (b.lists != D.lists) {
             D.lists = b.lists;
             dfw_codecs(&b);

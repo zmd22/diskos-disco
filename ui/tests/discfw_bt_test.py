@@ -59,6 +59,7 @@ static const char *bt_codec_display(const char *c) { return c; }
 static void dfw_scan(void);
 static void start_scan(void) { list_msg("Scanning"); dfw_scan(); }
 void ui_loop_wake(void) {}
+static int ui_get_source_mode(void) { return 0; }
 #include "bt_discfw.h"
 static void cmd(char *l) {
     char a[32] = "", b[18] = "";
@@ -191,6 +192,28 @@ with tempfile.TemporaryDirectory() as t:
     d.control("headset %s on" % A)
     st = ui.until(lambda s: s["route"] == A and s["rows"][0].endswith("1 aptX"))
     check("they reconnect by themselves on aptX", st and st["last"] == A, ui.state())
+    check("sound that came by itself isn't asked for", not any(l.startswith("bt connect") for l in d.log), d.log)
+    d.control("headset %s off" % A)
+    ui.until(lambda s: not s["route"])
+    d.log.clear()
+    d.control("headset %s mute" % A)
+    ui.until(lambda s: s["rows"][0].endswith("1 "))
+    time.sleep(0.4)
+    check("connected without sound: waited for at first", d.out == "dac" and "bt connect " + A not in d.log, (d.out, d.log))
+    st = ui.until(lambda s: s["route"] == A and s["rows"][0].endswith("1 aptX"), 3)
+    check("then asked for once, and the sound moves over", st and d.log.count("bt connect " + A) == 1, (st, d.log))
+    d.log.clear()
+    d.silent(A)                                  # the channel breaks down while they stay connected
+    st = ui.until(lambda s: not s["route"], 3) and ui.until(lambda s: s["route"] == A, 5)
+    check("lost again on the same connection: asked for a second time", st and d.log.count("bt connect " + A) == 1, (st, d.log))
+    d.log.clear()
+    d.silent(A)
+    time.sleep(4)
+    check("but not for ever", "bt connect " + A not in d.log, d.log)
+    d.control("headset %s off" % A)
+    ui.until(lambda s: not s["rows"][0].endswith("1 "))
+    d.control("headset %s on" % A)
+    ui.until(lambda s: s["route"] == A and s["rows"][0].endswith("1 aptX"))
     d.log.clear()
     ui.do("screen home")
     ui.do("screen bt")
