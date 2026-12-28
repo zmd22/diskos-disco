@@ -122,6 +122,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.3.1 test | 27 Dec | yes | `d40010c`, then `7a5a107`: 5.3.1 plus one weather screen, Reset in the equalizer, Follow Recent Songs, the new Sendspin screen and Sendspin Out, then the speaker's own volume. Runs on a real Disc. |
 | 5.3.1 test | 27 Dec | yes | `44c0f99`: the one before plus the new Ring, screensaver styles for every theme, and a Zune that's easier to read. Runs on a real Disc. |
 | **5.4.0** | 27 Dec | release | `44c0f99` with less work for the volume in Ring. Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| 5.4.0 test | 28 Dec | yes | `6455ce4`: 5.4.0 plus the new Disc Shelf. Then the same plus fewer looks for work with the screen off (PR 170). Checked by running the Disc's own program in the simulator. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
