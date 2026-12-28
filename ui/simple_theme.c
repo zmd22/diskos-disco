@@ -480,7 +480,6 @@ void simple_nav_screen(int scr) {
         nav_on = 0;
         lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
     }
-    simple_qs_visible(scr == SCR_QUICK);
     if (own_theme()) own_theme()->screen(scr);
     if (!nav_hub) return;
     int show = scr == SCR_HOME && !th_dunkel();   /* Dunkel: no D! hub; swipe up for the menu */
@@ -493,18 +492,11 @@ void simple_nav_screen(int scr) {
 static lv_obj_t *qs_root, *qs_grid, *qs_bright, *qs_batt, *qs_batt_icon, *qs_pp_icon, *qs_pp_badge, *qs_cover, *qs_cover_img, *qs_progress;
 static lv_obj_t *qs_tiles[8], *qs_glyphs[8], *qs_names[8], *qs_dots[8];
 static int qs_ids[8], qs_n;
-static lv_timer_t *qs_timer;
 static int qs_last_playing = -1, qs_last_progress = -1, qs_last_mode = -1, qs_active[8];
 static uint32_t qs_radio_tick;
 static int qs_radio_valid;
-void simple_qs_visible(int visible) {
-    if (qs_timer) {
-        if (visible) {
-            lv_timer_resume(qs_timer);
-            lv_timer_ready(qs_timer);
-        } else lv_timer_pause(qs_timer);
-    }
-    if (visible) qs_radio_valid = 0;
+void simple_qs_entering(void) {
+    qs_radio_valid = 0;
 }
 static void qs_tile(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -662,10 +654,7 @@ static void qs_art_show(lv_obj_t *img) {
     lv_obj_center(qs_cover_img);
     lv_obj_remove_flag(qs_cover_img, LV_OBJ_FLAG_HIDDEN);
 }
-static void qs_tick(lv_timer_t *t) {
-    (void)t;
-    if (ui_display_is_off() || screen_current() != SCR_QUICK) return;
-    simple_qs_refresh();
+void simple_qs_pulse(void) {
     if (qs_batt && state_status()->charging && state_status()->batt >= 0) {
         int phase = lv_tick_get()%1600;
         lv_obj_set_style_arc_opa(qs_batt, 140+115*(phase < 800 ? phase : 1600-phase)/800, LV_PART_INDICATOR);
@@ -723,8 +712,6 @@ void simple_qs_create(lv_obj_t *r) {
     qs_root = r;
     if (own_theme()) {
         own_theme()->qs_create(r);
-        if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 500, NULL);
-        simple_qs_visible(screen_current() == SCR_QUICK);
         return;
     }
     lv_obj_set_style_bg_color(r, TC(CANVAS), 0);
@@ -772,8 +759,6 @@ void simple_qs_create(lv_obj_t *r) {
     state_watch_status(qs_batt, qs_batt_show);
     state_watch_play(badge, qs_play_show);
     simple_qs_refresh();
-    if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 100, NULL);
-    simple_qs_visible(screen_current() == SCR_QUICK);
 }
 /* Scoped component styler: keep inherited Disco geometry; change only this theme's surfaces. */
 /* 1 = the Squash family's own code styled o (its labels, controls, Music and the nav orbit): a styler leaves it */
@@ -898,9 +883,6 @@ int simple_test_nav_bindings(void) {
 }
 int simple_test_nav_y(void) {
     return nav_panel ? lv_obj_get_y(nav_panel) : 360;
-}
-int simple_test_qs_paused(void) {
-    return !qs_timer || lv_timer_get_paused(qs_timer);
 }
 int simple_test_selection(void) {
     return nav_selected;

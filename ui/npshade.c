@@ -148,7 +148,6 @@ void npshade_grow(void) {
     if (anim_was) fbpan_glide(FBPAN_SHADE_ON, SHADE_H, 0, GROW_MS);
     screen_set_anim(0);
     screen_show(SCR_QUICK);
-    quicksettings_refresh();
     screen_set_anim(anim_was);
     destroy();
 }

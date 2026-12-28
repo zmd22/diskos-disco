@@ -10,6 +10,7 @@ app = Path(__file__).resolve().parents[1]
 subprocess.run(["make", "-s", "-C", str(app), "CROSS=", "host-render", "-j2"], check=True)
 build_renderer = app / "tests/host_build/host-render"
 fixture = app.parent / "docs/disco/modes.png"
+ZUNE = 13
 count = 0
 with tempfile.TemporaryDirectory(prefix="diskos-review-ui-") as temp:
     # Keep one immutable executable for the suite, even if the workspace is rebuilt.
@@ -33,4 +34,6 @@ with tempfile.TemporaryDirectory(prefix="diskos-review-ui-") as temp:
             run(10, variant, "preview-home", {"REVIEW_IMM_EXIT": "600", "REVIEW_ANIM_OFF": "1", "DISCO_IMMSTYLE": str(style)})
         for preset in (9,):
             run(preset, variant, "preview-np", {"REVIEW_STANDARD_EXIT": "1"})
+        for check in ("REVIEW_ZQS_BANNER", "REVIEW_ZUNE_QS_REDRAW", "REVIEW_ZUNE_STANDBY_WORK"):
+            run(ZUNE, variant, "preview-home", {check: "1"})
 print(f"PASS: {count} focused LVGL scenarios")

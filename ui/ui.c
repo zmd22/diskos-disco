@@ -2208,7 +2208,6 @@ void ui_imm_edge_open(int which) {
     else if (which == IMM_PULL_TOP) {
         onboarding_discovered(HINT_QUICK);
         screen_show(SCR_QUICK);
-        quicksettings_refresh();
     }   /* straight to QS: no Shade over Immersive */
 }
 static void imm_controls_build(lv_obj_t *fs) {

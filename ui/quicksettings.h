@@ -16,7 +16,8 @@ int quicksettings_items_load(int *items);
 int quicksettings_items_save(const int *items, int count);
 void disco_qs_menu_open(void);
 void quicksettings_null_action(int, int);
-void quicksettings_zune_visible(int on);
+void quicksettings_visible(int on);           /* opened or left, and when the screen goes off or on */
+int quicksettings_test_looking(void);
 
 
 #endif

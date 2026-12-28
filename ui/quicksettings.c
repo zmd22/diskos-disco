@@ -16,6 +16,7 @@ LV_FONT_DECLARE(font_weather20)                            /* has the moon (Slee
 #include "braun.h"
 
 #include "orbit.h"
+#include "own_theme.h"
 #include "ipc.h"
 #include "config.h"
 #include <math.h>
@@ -160,7 +161,6 @@ static lv_obj_t *g_controls, *g_root;
 static orbit_t g_orb;
 static lv_obj_t *g_bright, *g_bg, *g_dim;
 static lv_obj_t *g_cover_clip, *g_cover_img, *g_cover_note, *g_prog, *g_pp, *g_pp_glyph;
-static lv_timer_t *g_prog_timer;
 static battery_arc_t g_battery;
 static lv_obj_t *g_batt_icon, *g_sun;
 static int g_scanning = -1;
@@ -201,6 +201,7 @@ static void brqs_build(void);
 static void brqs_create(lv_obj_t *);
 static lv_obj_t *g_brqs_btn[QS_MAX_ITEMS], *g_brqs_status;
 static void zqs_paint(void);
+static void zq_visible(int on);
 static void cqs_paint(void);
 static void cqs_items_build(void);
 static void cqs_create(lv_obj_t *root);
@@ -371,17 +372,33 @@ static void base_build(void) {
     paint_radios();
 }
 
-/* the hub's progress ring follows the track (1 s poll; only redraws on a visible change) */
-static void prog_tick(lv_timer_t *t) {
+/* What is on, the brightness and the mode have no event of their own, and other screens and discfw change them too. So one
+ * timer looks after them, only while Quick Settings are open and the screen is lit. Null has its own (heartbeat). */
+static lv_timer_t *g_look;
+static void look_tick(lv_timer_t *t) {
     (void)t;
-    if (!g_prog || screen_current() != SCR_QUICK) return;
+    quicksettings_refresh();
+    if (th_simple()) simple_qs_pulse();
+    if (!g_prog) return;
     rescan_show(scanner_active() ? 1 : 0);                     /* also picks up a scan started elsewhere */
-    quicksettings_refresh();                                    /* Bluetooth comes up in the background, brightness and mode change elsewhere */
-    dq_paint();
     track_state_t st;
     ipc_get_state(&st);
     int v = (st.have_track && st.duration_ms > 0) ? (int)((long long)st.position_ms * 1000 / st.duration_ms) : 0;
     if (abs(v - lv_arc_get_value(g_prog)) >= 3) lv_arc_set_value(g_prog, v);
+}
+void quicksettings_visible(int on) {
+    if (!screen_built(SCR_QUICK) || th_null()) return;
+    if (th_zune()) zq_visible(on);
+    if (!g_look && on) g_look = lv_timer_create(look_tick, own_theme() ? 500 : th_simple() ? 100 : 1000, NULL);   /* 100: the charging arc breathes */
+    if (!g_look) return;
+    if (on) {
+        if (th_simple()) simple_qs_entering();
+        lv_timer_resume(g_look);
+        lv_timer_ready(g_look);
+    } else lv_timer_pause(g_look);
+}
+int quicksettings_test_looking(void) {
+    return g_look && !lv_timer_get_paused(g_look);
 }
 /* rescan: while the library scan runs, the Rescan icon turns red and spins (1 turn/s) */
 static void rescan_show(int on) {
@@ -831,7 +848,6 @@ static void theme_create(lv_obj_t *root)
 
     state_watch_status(g_batt_icon, batt_show);
     state_watch_play(g_pp_glyph, pp_show);
-    if (!g_prog_timer) g_prog_timer = lv_timer_create(prog_tick, 1000, NULL);
     if (th_disco_family()) disco_layout(root);
     state_watch_cover(g_cover_img, art_show);
 }
@@ -839,6 +855,7 @@ static void theme_create(lv_obj_t *root)
 void quicksettings_create(lv_obj_t *root) {
     theme_create(root);
     state_watch_accent(root, accent_show);
+    quicksettings_visible(screen_current() == SCR_QUICK && !ui_display_is_off());
 }
 
 /* the cover (RAM decode, scaled into the hub) and the blurred backdrop */
@@ -1031,8 +1048,7 @@ static void zq_scroll_update(void) {
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&a);
 }
-void quicksettings_zune_visible(int on) {
-    if (!screen_built(SCR_QUICK)) return;
+static void zq_visible(int on) {
     g_zq_visible = on;
     zq_scroll_update();
 }
@@ -1270,10 +1286,6 @@ static void brqs_paint(void) {
     if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED)) lv_arc_set_value(g_bright, ui_get_brightness());
     brqs_brightness_label();
 }
-static void brqs_timer(lv_timer_t *t) {
-    (void)t;
-    if (screen_current() == SCR_QUICK) brqs_paint();
-}
 static const lv_font_t *brqs_font(int id) {   /* the face that has this item's glyph */
     return id == Q_SEARCH ? &font_theme_20 : id == Q_SLEEP ? &font_weather20 : id == Q_WEATHER || id == Q_FAVS ? TF(ICON_20) : id == Q_EQ ? br_font(16, 1) : TF(UI_20);
 }
@@ -1355,7 +1367,6 @@ static void brqs_create(lv_obj_t *root) {
     g_brqs_num = br_label(row, "", br_font(16, 1), BR_TXT);
     kit_keep(g_brqs_num);
     brqs_build();
-    lv_timer_create(brqs_timer, 1000, NULL);
 }
 
 /* ==== Classic: the drawer as a settings list - name left, state right, the pressed row inverted - and brightness as
