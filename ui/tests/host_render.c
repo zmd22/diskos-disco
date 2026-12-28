@@ -29,6 +29,7 @@ lv_obj_t *quicksettings_test_button(int slot);
 #include "ui.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "theme_module.h"
 #include "fork_theme.h"
 #include "config.h"
 #include "system.h"
@@ -2307,7 +2308,7 @@ int main(int argc, char **argv) {
         }
         int retired = prior == 0 || prior == 2 || prior == 7;                          /* themes that are gone: Disco */
         int want = retired ? THEME_PRESET_DISCO : prior == THEME_PRESET_BRAUN2 ? THEME_PRESET_BRAUN : prior >= 0 ? prior :
-                   prior == -2 ? (variant == 0 ? THEME_PRESET_RING : THEME_PRESET_BRAUN) : THEME_PRESET_DUNKEL;
+                   prior == -2 ? (variant == 0 ? 8 : THEME_PRESET_BRAUN) : THEME_PRESET_DUNKEL;
         int light = prior >= 0 ? (variant >= 0 ? variant : 0) :
                   (prior == -2 && variant != 0 && variant != 2 ? 1 : 0);
         if (!strcmp(argv[3], "reset")) {
@@ -2390,7 +2391,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "theme-retirement")) {
         int requested = atoi(argv[1]), expected = theme_preset_available(requested) ? requested : THEME_PRESET_DISCO;
         assert(theme_preset() == expected && cfg_get_int("theme_preset", -1) == expected);
-        assert(THEME_PRESET_RING == 8 && THEME_PRESET_BRAUN == 9 && THEME_PRESET_STONE == 6);
+        assert(THEME_PRESET_BRAUN == 9 && THEME_PRESET_STONE == 6);
         assert(!theme_def_find("something") && !theme_def_find("hi-fi") && !theme_def_find("terminal") && !theme_def_find("bauhaus") && !theme_def_find("blueprint") && !theme_def_find("zine"));
         puts("PASS: retired theme IDs migrate safely to Disco; visible IDs and definitions retained");
         return 0;
@@ -3470,7 +3471,7 @@ int main(int argc, char **argv) {
         screen_set_anim(0);
         screens_init();
         ui_set_accent_config(getenv("ACCENT") ? 1 : 0, getenv("ACCENT") ? (int)strtol(getenv("ACCENT"), NULL, 16) : 0);
-        ui_set_np_style(theme_preset() == THEME_PRESET_RING ? 3 : 1);
+        ui_set_np_style(theme_preset() == 8 ? 3 : 1);
         track_state_t st = {0};
         snprintf(st.path, sizeof st.path, "%s", getenv("ZNP_PATH") ? getenv("ZNP_PATH") : argv[5]);
         char *dot = strrchr(st.path, '.');
@@ -5108,7 +5109,9 @@ int main(int argc, char **argv) {
                     }
                 }
                 assert(settings_back_consumed());
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : th_ring() ? "Ring settings" : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
+                char own[40];
+                snprintf(own, sizeof own, "%s settings", themed()->def.name ? themed()->def.name : "");
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : themed()->def.name ? own : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
             }
             settings_open_group("Colours");
             if (th_null()) {

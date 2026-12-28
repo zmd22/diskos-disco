@@ -32,7 +32,7 @@ _Static_assert(sizeof limits/sizeof *limits == HINT_COUNT, "hint limits");
 _Static_assert(sizeof text/sizeof *text == HINT_COUNT, "hint text");
 const char *onboarding_gesture_text(int id) {
     if (id < 0 || id >= HINT_COUNT) return "";
-    const char *own = theme_module() && theme_module()->hint ? theme_module()->hint(id) : NULL;
+    const char *own = themed()->hint ? themed()->hint(id) : NULL;
     if (own) return own;
     if (th_tide()) {
         if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
@@ -47,13 +47,6 @@ const char *onboarding_gesture_text(int id) {
         if (id == HINT_SEEK) return "Drag the line to move in the song.";
         if (id == HINT_CLOCK) return "Tap the clock for the weather.";
         if (id == HINT_MUSIC_GESTURES && cfg_get_int("peek_controls", 0) == 1) return "Swipe the title right for next, left for previous. Double-tap it to play or pause.";
-    }
-    if (th_ring()) {
-        if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
-        if (id == HINT_BRIGHTNESS) return "Drag the middle moon up or down for brightness.";
-        if (id == HINT_SEEK) return "Drag the sun to move in the song.";
-        if (id == HINT_CLOCK) return "Tap the clock for the weather.";
-        if (id == HINT_MUSIC_GESTURES && cfg_get_int("ring_controls", 0) == 1) return "Swipe the title right for next, left for previous. Double-tap it to play or pause.";
     }
     if (th_dunkel()) {   /* Dunkel: its own gestures and words */
         if (id == HINT_MENU) return "Swipe up on Music for the menu.";
@@ -165,7 +158,7 @@ static void offer(lv_timer_t *t) {
     else if (id < 0 && (current == SCR_HOME || current == SCR_LIBRARY)) {
         track_state_t st;
         ipc_get_state(&st);
-        if (current == SCR_HOME && theme_module() && theme_module()->play_hint_first && st.have_track && eligible(HINT_MUSIC_GESTURES)) id = HINT_MUSIC_GESTURES;
+        if (current == SCR_HOME && themed()->play_hint_first && st.have_track && eligible(HINT_MUSIC_GESTURES)) id = HINT_MUSIC_GESTURES;
         else if (eligible(HINT_MENU)) id = HINT_MENU;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_LIBRARY)) id = HINT_LIBRARY;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_PICK)) id = HINT_PICK;

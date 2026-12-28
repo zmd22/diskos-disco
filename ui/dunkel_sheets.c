@@ -24,7 +24,6 @@
 #include "theme_kit.h"
 #include "ui.h"
 #include "peek.h"
-#include "ring.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -106,7 +105,7 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_clear_flag(grab, LV_OBJ_FLAG_CLICKABLE);
     kit_keep(grab);
     if (own_theme()) own_theme()->sheet(s, top);
-    if (theme_module() && theme_module()->no_grabber) lv_obj_add_flag(grab, LV_OBJ_FLAG_HIDDEN);
+    if (themed()->no_grabber) lv_obj_add_flag(grab, LV_OBJ_FLAG_HIDDEN);
     g_scrim[g_n] = s;
     g_panel[g_n] = p;
     g_n++;
@@ -532,10 +531,10 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     return b;
 }
 static void menu_list(void) {
-    const theme_module_t *m = theme_module();
-    int own = m && m->menu.top, plain = own && m->menu.plain, ring = th_ring(), top = own ? m->menu.top : ring ? 0 : 26, head = own ? m->menu.head : ring ? 0 : 46;
+    const theme_module_t *m = themed();
+    int own = m->menu.top || m->menu.row, top = own ? m->menu.top : 26, head = own ? m->menu.head : 46;
     lv_obj_t *p = sheet_new(top);
-    lv_obj_t *status = plain ? NULL : menu_status(p, ring ? 14 : 20);
+    lv_obj_t *status = m->menu.plain ? NULL : menu_status(p, m->menu.row ? 14 : 20);
     lv_obj_t *l = g_menu_list = lv_obj_create(p);
     lv_obj_remove_style_all(l);
     lv_obj_set_pos(l, 0, head);
@@ -552,20 +551,20 @@ static void menu_list(void) {
         if ((unsigned char)*w >= 0xF0) w += 4; else if ((unsigned char)*w >= 0xE0) w += 3;
         else if ((unsigned char)*w >= 0xC0) w += 2; else w++;
     }
-    if (th_ring()) {
-        menu_np_hit(ring_menu_row(l, 0, LV_SYMBOL_PLAY, &font_dunkel_icons_22, "Now Playing", song));
+    if (m->menu.row) {
+        menu_np_hit(m->menu.row(l, 0, LV_SYMBOL_PLAY, &font_dunkel_icons_22, "Now Playing", song));
         for (int i = 0; i < NMENU; i++)
-            ui_on(ring_menu_row(l, i + 1, MENU[i].glyph, &font_dunkel_icons_22, MENU[i].name, MENU[i].open == weather_app_open ? w : NULL),
+            ui_on(m->menu.row(l, i + 1, MENU[i].glyph, &font_dunkel_icons_22, MENU[i].name, MENU[i].open == weather_app_open ? w : NULL),
                   menu_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, MENU[i].action, UI_DECORATIVE);
-        ring_menu_done(l, NMENU + 1);
-        ring_veil(p, 0, 34, 1);
-        ring_veil(p, 360 - top - 40, 40, 0);
+        m->menu.done(l, NMENU + 1);
+        m->veil(p, 0, 34, 1);
+        m->veil(p, 360 - top - 40, 40, 0);
         lv_obj_move_foreground(status);
         return;
     }
     int y = 0;
     lv_obj_t *np = list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song);
-    if (own && m->menu.song_on_accent) {
+    if (m->menu.song_on_accent) {
         lv_obj_set_style_radius(np, 27, 0);
         lv_obj_set_style_bg_color(np, TC(ACCENT_PRIMARY), 0);
         lv_obj_set_style_bg_opa(np, LV_OPA_COVER, 0);
@@ -582,7 +581,7 @@ static void menu_list(void) {
     lv_obj_set_pos(pad, 0, y);
     lv_obj_set_size(pad, 1, 60);
     kit_keep(pad);
-    for (int k = plain; k < 2; k++) {                                 /* soft edges: rows fade in and out, so it reads as scrolling */
+    for (int k = m->menu.plain; k < 2; k++) {                                 /* soft edges: rows fade in and out, so it reads as scrolling */
         lv_obj_t *f = lv_obj_create(p);
         lv_obj_remove_style_all(f);
         lv_obj_set_size(f, 360, k ? 44 : 14);
@@ -733,7 +732,7 @@ void dunkel_next_up_bar(lv_obj_t *root) {
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
     kit_bare(bar);                                              /* styled here, also when the theme restyles the screen */
-    if (th_ring()) ring_veil(root, UN_BAR_Y - 22, 22, 0);       /* the last row fades out instead of ending at the icons */
+    if (themed()->veil) themed()->veil(root, UN_BAR_Y - 22, 22, 0);       /* the last row fades out instead of ending at the icons */
     else {
         lv_obj_t *f = lv_obj_create(root);
         lv_obj_remove_style_all(f);
@@ -793,8 +792,8 @@ void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     kit_keep(t);
     lv_obj_set_style_radius(t, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(t, theme_module() && theme_module()->thumb_accent ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-    if (th_ring()) {                                                   /* a small moon, along the glass */
+    lv_obj_set_style_bg_color(t, themed()->thumb_accent ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
+    if (themed()->rows_on_rim) {                                           /* a small moon, along the glass like the rows */
         float a = (-42.0f + 84.0f * (float)position / (float)total) * 3.14159265f / 180;
         lv_obj_set_size(t, 12, 12);
         lv_obj_set_pos(t, (int)(174 + 166 * cosf(a)), (int)(174 + 166 * sinf(a)));

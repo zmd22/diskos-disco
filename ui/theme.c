@@ -335,11 +335,10 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_TIDE[2][THEME_CLR_COUNT], FORK_PEEK[2][THEME_CLR_COUNT], FORK_ORBIT[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_TIDE[2][THEME_CLR_COUNT], FORK_PEEK[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
     THEME_PRESETS_GENERATED
-    [THEME_PRESET_RING] = { "Ring", FORK_ORBIT[0], FORK_ORBIT[1] },
     [THEME_PRESET_BRAUN] = { "Braun", FORK_BRAUN[0], FORK_BRAUN[1] },
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
@@ -353,11 +352,11 @@ static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
  THEME_PRESET_NAMES_GENERATED,
- [THEME_PRESET_RING] = "Ring", [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_TIDE] = "Tide", [THEME_PRESET_PEEK] = "Peek", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
+ [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_TIDE] = "Tide", [THEME_PRESET_PEEK] = "Peek", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
 }
-static const uint32_t *preset_palette(int preset, int variant) {
+const uint32_t *theme_preset_palette(int preset, int variant) {
     const theme_module_t *m = theme_module_id(preset);
     return m ? m->pal[variant ? 1 : 0] : variant ? PRESETS[preset].light : PRESETS[preset].dark;
 }
@@ -365,7 +364,7 @@ static const uint32_t *preset_palette(int preset, int variant) {
 static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
-    {10, THEME_PRESET_DUNKEL}, {20, THEME_PRESET_TIDE}, {40, THEME_PRESET_PEEK}, {50, THEME_PRESET_RING}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
+    {10, THEME_PRESET_DUNKEL}, {20, THEME_PRESET_TIDE}, {40, THEME_PRESET_PEEK}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
     {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}, {100, THEME_PRESET_BRAUN}, {110, THEME_PRESET_STONE}, {120, THEME_PRESET_CLASSIC}
 };
 static int g_nshown;
@@ -400,6 +399,10 @@ static void preset_set(int preset) {
 }
 const theme_module_t *theme_module(void) {
     return g_module;
+}
+const theme_module_t *themed(void) {
+    static const theme_module_t none;
+    return g_module ? g_module : &none;
 }
 const uint32_t *theme_default_dark(void) {
     return DEFAULT_DARK;
@@ -884,16 +887,14 @@ int theme_squash_follows_accent(void) {
     return th_dunkel() || cfg_get_int("squash_accent", 0) == 1;
 }
 static void lvgl_colours(void);
-#define ORBIT_IDLE 0xFFC98A                         /* Ring with no song ... */
-#define ORBIT_GREY 0xEFD3B2                         /* ... and with a cover that has no colour: moonlight */
 static int tide_live_accent(uint32_t rgb);
 int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel) {
     if (!th_simple() || !theme_squash_follows_accent()) return 0;
     if (th_pairs()) return tide_live_accent(lv_color_to_u32(c)&0xFFFFFFu);
     if (g_module && g_module->cover_colour) return g_module->cover_colour(lv_color_to_u32(c)&0xFFFFFFu);
-    uint32_t *p = th_ring() ? FORK_ORBIT[0] : th_dunkel() ? FORK_DUNKEL[0] : FORK_SIMPLE[g_variant ? 1 : 0];
+    uint32_t *p = g_module ? g_module->pal[0] : th_dunkel() ? FORK_DUNKEL[0] : FORK_SIMPLE[g_variant ? 1 : 0];
     if (g_pal != p) return 0;
-    if (th_ring() && !ui_accent_is_static() && LV_MAX3(c.red, c.green, c.blue) - LV_MIN3(c.red, c.green, c.blue) < 28) c = lv_color_hex(ORBIT_GREY);
+    if (themed()->grey_accent && !ui_accent_is_static() && LV_MAX3(c.red, c.green, c.blue) - LV_MIN3(c.red, c.green, c.blue) < 28) c = lv_color_hex(themed()->grey_accent);
     uint32_t rgb = lv_color_to_u32(theme_accent_from_rgb(lv_color_to_u32(c)&0xFFFFFFu))&0xFFFFFFu;
     if (p[THEME_CLR_ACCENT_PRIMARY] == rgb) return 0;
     if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
@@ -964,27 +965,6 @@ static void dunkel_palettes_init(void) {
         p[THEME_CLR_ON_ACCENT] = 0x000000;
         p[THEME_CLR_TOAST_SURFACE] = 0x1A1A1A;
         p[THEME_CLR_TOAST_BORDER] = 0x1A1A1A;
-    }
-}
-/* Ring: Dunkel's roles over the blurred cover (ring.c): near-black space with a little blue in it, moonlight for type and glass for
- * surfaces. The accent is the cover's; with no song it is the sun's. */
-static void orbit_palettes_init(void) {
-    for (int v = 0; v < 2; v++) {
-        uint32_t *p = FORK_ORBIT[v];
-        memcpy(p, FORK_DUNKEL[v], sizeof FORK_ORBIT[v]);
-        p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = 0x08090D;
-        p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_ART_PLACEHOLDER] = p[THEME_CLR_TOAST_SURFACE] = p[THEME_CLR_TOAST_BORDER] = 0x1B1C24;
-        p[THEME_CLR_SURFACE_STRONG] = p[THEME_CLR_RAISED_PRESSED] = p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x34353F;
-        p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = p[THEME_CLR_SURFACE_PRESSED] = 0x2A2B35;
-        p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = 0x34353F;
-        p[THEME_CLR_BORDER_STRONG] = 0x5A5B66;
-        p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_TEXT_LYRICS] = 0xD9D7DC;
-        p[THEME_CLR_TEXT_DISABLED] = 0x85848C;
-        p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = 0xA9A8B0;
-        p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_SWITCH_OFF] = p[THEME_CLR_PAGE_DOT_INACTIVE] = 0x55565F;
-        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = ORBIT_IDLE;
-        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = ORBIT_IDLE;
-        p[THEME_CLR_SWITCH_ON] = p[THEME_CLR_SIGNAL_ACTIVE] = p[THEME_CLR_WIDGET_PRIMARY] = ORBIT_IDLE;
     }
 }
 /* Tide, and Peek with it: two colours at a time. Water is the canvas, air the ink, and both swap at the waterline (tide.c). The cover's
@@ -1176,10 +1156,10 @@ int theme_squash_reset_palette(uint32_t *old_acc, uint32_t *old_sel) {
     if (!th_simple()) return 0;
     if (th_pairs()) return tide_live_accent(TIDE_PAIRS[0].air);
     if (g_module && g_module->cover_colour) return g_module->cover_colour(g_module->pal[0][THEME_CLR_ACCENT_PRIMARY]);
-    const uint32_t *p = th_ring() ? FORK_ORBIT[0] : th_dunkel() ? FORK_DUNKEL[0] : FORK_SIMPLE[g_variant ? 1 : 0];
+    const uint32_t *p = g_module ? g_module->pal[0] : th_dunkel() ? FORK_DUNKEL[0] : FORK_SIMPLE[g_variant ? 1 : 0];
     if (old_acc) *old_acc = p[THEME_CLR_ACCENT_PRIMARY];
     if (old_sel) *old_sel = p[THEME_CLR_SURFACE_SELECTED];
-    if (th_ring()) orbit_palettes_init();
+    if (g_module) g_module->palettes();
     else if (th_dunkel()) dunkel_palettes_init();
     else simple_palettes_init();
     return 1;
@@ -1197,7 +1177,7 @@ static void fork_config_migrate(void) {
             if (cfg_get_int("disco_prog_shape", -1) < 0) cfg_set_int("disco_prog_shape", 0);
             if (cfg_get_int("disco_trackno", -1) < 0) cfg_set_int("disco_trackno", 0);
         } else {
-            cfg_set_int("theme_preset", old == 0 ? THEME_PRESET_RING : THEME_PRESET_BRAUN);
+            cfg_set_int("theme_preset", old == 0 ? 8 /* Ring */ : THEME_PRESET_BRAUN);
             cfg_set_int("theme_variant", (old == 0 || old == 2) ? 0 : 1);
         }
     } else if (cfg_get_int("theme_variant", -1) < 0) {
@@ -1214,7 +1194,6 @@ void theme_init(void) {
     null_palettes_init();
     simple_palettes_init();
     dunkel_palettes_init();
-    orbit_palettes_init();
     tide_palettes_init(0);
     tide_palettes_init(1);
     zune_palettes_init();
@@ -1253,7 +1232,7 @@ void theme_init(void) {
         g_pal = g_variant ? FORK_DISCO[1] : FORK_DISCO[0];
         g_def = theme_def_find("Disco");
     } else {
-        g_pal = preset_palette(g_preset, g_variant);
+        g_pal = theme_preset_palette(g_preset, g_variant);
         g_def = g_module ? &g_module->def : theme_def_find(PRESETS[g_preset].name);   /* NULL for Default */
     }
     /* fixed identities (brand, QR, splash, debug) are the same in every palette; a palette that changes one is
@@ -1287,7 +1266,7 @@ int theme_custom_active(void) {
 }
 lv_color_t theme_preset_color(int preset, theme_color_role_t role) {
     if (!theme_preset_available(preset) || (unsigned)role >= THEME_CLR_COUNT) return lv_color_hex(0xFF00FF);
-    return lv_color_hex(preset_palette(preset, g_variant)[role]);
+    return lv_color_hex(theme_preset_palette(preset, g_variant)[role]);
 }
 
 uint32_t theme_rgb(theme_color_role_t role) {
@@ -1779,16 +1758,13 @@ int th_squash(void) {
     return g_preset == THEME_PRESET_SIMPLE;
 }
 int th_dunkel(void) {
-    return g_preset == THEME_PRESET_DUNKEL || g_preset == THEME_PRESET_TIDE || (g_module && g_module->base == THEME_PRESET_DUNKEL) || g_preset == THEME_PRESET_PEEK || g_preset == THEME_PRESET_RING;
+    return g_preset == THEME_PRESET_DUNKEL || g_preset == THEME_PRESET_TIDE || (g_module && g_module->base == THEME_PRESET_DUNKEL) || g_preset == THEME_PRESET_PEEK;
 }
 int th_tide(void) {
     return g_preset == THEME_PRESET_TIDE;
 }
 int th_peek(void) {
     return g_preset == THEME_PRESET_PEEK;
-}
-int th_ring(void) {
-    return g_preset == THEME_PRESET_RING;
 }
 int th_pairs(void) {
     return th_tide() || th_peek();

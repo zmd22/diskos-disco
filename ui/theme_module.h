@@ -24,17 +24,29 @@ typedef struct theme_module {
     void (*palettes)(void);
     int (*cover_colour)(uint32_t rgb);          /* the cover's colour is another one: 1 if that changed something */
     int fixed_accent;                           /* the accent stays the palette's, whatever the cover is */
+    uint32_t grey_accent;                       /* the accent for a cover without colour, 0 = the cover's own grey */
     int repaints;                               /* what follows the cover is drawn by the theme itself: nothing to recolour for it */
     theme_color_role_t dot;                     /* the second dot in Settings > Theme; 0 = SURFACE_RAISED */
 
     /* screens */
     const own_theme_t *own;                     /* Music, Quick Settings, volume, standby */
+    void (*ground)(lv_obj_t *root);             /* paints a screen's background, NULL = the plain CANVAS */
+    lv_obj_t *(*veil)(lv_obj_t *p, int y, int h, int down);     /* that background again over rows y..y+h-1, clear at its lower (down) or upper edge */
+    int scrim;                                  /* how dark it gets behind a popup, 0 = 235 of 255 */
     struct {                                    /* the menu that comes up from the bottom; all 0 = Dunkel's */
         int top, head;                          /* where the sheet begins on the glass, where the rows begin on the sheet */
         int plain;                              /* no line with the time above the rows */
         int song_on_accent;                     /* the playing song's row is filled with the accent */
+        lv_obj_t *(*row)(lv_obj_t *list, int k, const char *glyph, const lv_font_t *face, const char *name, const char *sub);   /* its own rows ... */
+        void (*done)(lv_obj_t *list, int rows); /* ... and what follows the last one; needs veil */
     } menu;
     int no_grabber;                             /* sheets show in another way that they can be pulled */
+    int rows_on_rim;                            /* rows and position mark of every list follow the glass; long names end in "..." instead of running */
+    int round_covers;                           /* covers in lists are discs */
+    int pill_keys;                              /* the two buttons above a list are round and raised */
+    int song_row_opa;                           /* Next up: the playing song's row, 0 = full */
+    int qs_places;                              /* how many Quick Settings there are, 0 = 8; the first set then leaves out Search and Shuffle */
+    int search_text_w, search_glass_y;          /* Search before the first letter: 0 = 220 wide, glass at 196 */
     int thumb_accent;                           /* a list's position mark has the accent's colour */
     int title_low, page_top;                    /* Listening stats: the lowest a title ends, the first free row (0 = as in Dunkel) */
     theme_eq_t eq;
@@ -52,6 +64,7 @@ typedef struct theme_module {
 } theme_module_t;
 
 const theme_module_t *theme_module(void);       /* the running theme's, NULL when it has no folder yet */
+const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a theme without a folder is empty */
 const theme_module_t *theme_module_id(int id);  /* any theme's */
 extern const theme_module_t *const theme_modules[];             /* all of them, NULL at the end */
 #endif

@@ -13,7 +13,7 @@
 
 const own_theme_t *own_theme(void) {
     if (theme_module()) return theme_module()->own;
-    return th_tide() ? &theme_own_tide : th_peek() ? &theme_own_peek : th_ring() ? &theme_own_ring : NULL;
+    return th_tide() ? &theme_own_tide : th_peek() ? &theme_own_peek : NULL;
 }
 void own_theme_changed(int v) {
     (void)v;

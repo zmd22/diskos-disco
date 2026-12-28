@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* Themes built on Dunkel that draw their own Music, Quick settings, volume and standby: Tide (tide.c), Peek (peek.c),
- * Ring (ring.c), and themes with a folder of their own (theme_module.h).
+/* Themes built on Dunkel that draw their own Music, Quick settings, volume and standby: Tide (tide.c), Peek (peek.c), and themes with a folder of their own (theme_module.h).
  * own_theme() is the running one's functions, NULL in every other theme. */
 #ifndef OWN_THEME_H
 #define OWN_THEME_H
@@ -33,7 +32,7 @@ typedef struct {
     void (*saver_create)(lv_obj_t *root);
     void (*saver_track)(const char *title, const char *artist);
 } own_theme_t;
-extern const own_theme_t theme_own_tide, theme_own_peek, theme_own_ring;
+extern const own_theme_t theme_own_tide, theme_own_peek;
 const own_theme_t *own_theme(void);
 void own_theme_changed(int v);                      /* for a setting that changes how its Music screen looks */
 

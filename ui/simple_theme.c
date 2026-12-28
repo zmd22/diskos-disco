@@ -26,7 +26,7 @@ LV_FONT_DECLARE(diskos_splash_disco_72)
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
     const theme_module_t *m = theme_module();
-    const char *ns = m ? m->cfg : th_tide() ? "tide_" : th_peek() ? "peek_" : th_ring() ? "ring_" : th_dunkel() ? "dunkel_" : "simple_";
+    const char *ns = m ? m->cfg : th_tide() ? "tide_" : th_peek() ? "peek_" : th_dunkel() ? "dunkel_" : "simple_";
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
         snprintf(buf, n, "%s%s", ns, key);
@@ -41,7 +41,7 @@ static const char *scope(const char *key, char *buf, size_t n) {
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "%s%s", m ? m->cfg_app : th_tide() ? "td_app" : th_peek() ? "pk_app" : th_ring() ? "rg_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
+        snprintf(buf, n, "%s%s", m ? m->cfg_app : th_tide() ? "td_app" : th_peek() ? "pk_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
         return buf;
     }
     return key;
@@ -1247,7 +1247,7 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
 }
 void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
     if (!th_simple()) return;
-    if (theme_module() && theme_module()->repaints) {
+    if (themed()->repaints) {
         own_theme()->colours_changed();
         return;
     }

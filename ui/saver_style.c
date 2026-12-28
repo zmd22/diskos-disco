@@ -27,7 +27,6 @@ LV_FONT_DECLARE(font_saver_100)
 LV_FONT_DECLARE(font_tide_112)
 LV_FONT_DECLARE(font_peek_96)
 
-LV_FONT_DECLARE(font_ring_104)
 LV_FONT_DECLARE(font_disco_76)
 LV_FONT_DECLARE(font_zune_light_96)
 LV_FONT_DECLARE(font_classic_64)
@@ -63,8 +62,8 @@ int saver_style_get(void) {
 }
 void saver_style_migrate(void) {
     if (cfg_get_int(SAVER_STYLE_KEY, -1) >= 0) return;
-    int old = cfg_get_int("saver_style", 5), used = theme_preset() == THEME_PRESET_RING || theme_preset() == THEME_PRESET_STONE || theme_custom_active();
-    /* everyone has the old key at 5 (Ring), but only these themes ever showed it: elsewhere the theme's own stays */
+    int old = cfg_get_int("saver_style", 5), used = theme_preset() == 8 || theme_preset() == THEME_PRESET_STONE || theme_custom_active();
+    /* everyone has the old key at 5 (Ring), but only these themes (8 is the one called Ring) ever showed it: elsewhere the theme's own stays */
     cfg_set_int(SAVER_STYLE_KEY, used && old >= 0 && old < 5 ? old + 1 : SAVER_THEME);
 }
 
@@ -82,8 +81,8 @@ static lv_color_t accent(void) {
 }
 /* the theme's largest numerals */
 static const lv_font_t *clock_face(void) {
-    if (theme_module() && theme_module()->saver_clock) return theme_module()->saver_clock;
-    return th_tide() ? &font_tide_112 : th_peek() ? &font_peek_96 : th_ring() ? &font_ring_104 : th_disco() ? &font_disco_76 :
+    if (themed()->saver_clock) return themed()->saver_clock;
+    return th_tide() ? &font_tide_112 : th_peek() ? &font_peek_96 : th_disco() ? &font_disco_76 :
            th_zune() ? &font_zune_light_96 : th_classic() ? &font_classic_64 : th_null() ? &null_pixel_70 :
            th_squash() || theme_preset() == THEME_PRESET_STONE ? &diskos_stone_clk_64 : &font_saver_100;
 }

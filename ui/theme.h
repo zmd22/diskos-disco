@@ -98,8 +98,6 @@ int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel)
 int th_disco_family(void);
 #define THEME_PRESET_NULL 11
 int th_null(void);
-#define THEME_PRESET_RING 8       /* the cover is a planet and the song its day: Dunkel's structure, its own look (ring.c) */
-int th_ring(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_BRAUN 9
@@ -113,6 +111,7 @@ int         theme_shown(int row);                   /* ... and the preset in eac
 int         theme_preset(void);                     /* the active preset index (THEME_PRESET_CUSTOM = the saved one) */
 #define THEME_PRESET_CUSTOM 100                     /* cfg theme_preset value: use /usr/data/diskos-custom-theme.json */
 int         theme_custom_active(void);              /* 1 = this run uses the saved custom theme */
+const uint32_t *theme_preset_palette(int preset, int variant);         /* a preset's own colours; a theme built on another starts from them */
 lv_color_t  theme_preset_color(int preset, theme_color_role_t role);   /* preview: a preset's colour, active variant */
 
 /* Component traits: how a theme draws some things, beyond colour (screens ask; the default theme has none). */

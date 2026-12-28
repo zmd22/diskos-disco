@@ -9,6 +9,7 @@
 #include "folderbrowser.h"
 LV_FONT_DECLARE(font_weather20)                            /* has the moon (Sleep) */
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "screens.h"
 #include "state.h"
@@ -77,7 +78,7 @@ int quicksettings_item_count(void) {
     return Q_COUNT;
 }
 int quicksettings_item_limit(void) {
-    return th_peek() ? 4 : th_tide() || th_ring() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
+    return th_peek() ? 4 : themed()->qs_places ? themed()->qs_places : th_tide() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -122,7 +123,7 @@ int quicksettings_items_load(int *out) {
         /* One set in one order for every theme. Those with fewer places leave out Search, then Sleep. */
         static const int defaults[] = {T_WIFI, T_BT, Q_EQ, T_MODE, Q_SHUFFLE, Q_SLEEP, Q_SEARCH, T_SET};
         for (int i = 0; i < (int)(sizeof defaults/sizeof *defaults); i++) {
-            if (th_tide() || th_ring() ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
+            if (th_tide() || themed()->qs_places ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
             out[n++] = defaults[i];
         }
         return n;

@@ -5,6 +5,7 @@
 #include "i18n.h"
 #include "own_theme.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "zune_dial.h"
 #include "textutil.h"
 #include "theme_kit.h"
@@ -137,7 +138,7 @@ static void un_dunkel_row(int i) {
     lv_obj_set_size(r, 304, th + sh + 2);
     lv_obj_set_style_radius(r, own ? LV_RADIUS_CIRCLE : 12, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_RAISED), 0);
-    lv_obj_set_style_bg_opa(r, cur && own ? (th_ring() ? LV_OPA_50 : LV_OPA_COVER) : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(r, cur && own ? (themed()->song_row_opa ? themed()->song_row_opa : LV_OPA_COVER) : LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_color(r, TC(RAISED_PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);

@@ -15,10 +15,10 @@ settings in `settings.c`, tips in `onboarding.c`, single measures in the screen 
 | `ui/theme_module.h` | One struct, `theme_module_t`: all that Disco asks a theme. An empty field means "as in the theme it is built on". |
 | `ui/themes/NAME/theme.c` | Fills it in: number, name, colours, fonts, settings, tips, measures. |
 | `ui/themes/NAME/` | Its own screens, its fonts, and the script and sources they are made from. |
-| `theme_module()` | The running theme's struct, or NULL while it has no folder yet. |
+| `theme_module()`, `themed()` | The running theme's struct. While it has no folder yet the first is NULL and the second an empty one. |
 
 - **The build finds the folders** and writes the list (`ui/themes/list.inc`). There is no table to add a theme to.
-- **Shared code never names a theme with a folder.** It asks for a property: `theme_module()->thumb_accent`, not "is it Blink". The theme picks from what the shared
+- **Shared code never names a theme with a folder.** It asks for a property: `themed()->thumb_accent`, not "is it Blink". The theme picks from what the shared
   code offers, or brings a function of its own.
 - **The number in `theme_preset` never changes** and is never given to another theme, or saved choices would show a different one. `theme.h` lists those taken.
 - **Settings keep their keys.** `cfg` is what they begin with. The list for Reset Disco Settings (`system.c`) stays complete, also for a theme that is taken out:
@@ -44,7 +44,7 @@ from what is a program (screens). A downloaded theme may only ever bring values.
 
 | Theme | |
 |---|---|
-| Blink | in its folder |
-| Ring, Peek, Tide | next: they draw their own screens already, through `own_theme.h` |
+| Blink, Ring | in their folders |
+| Peek, Tide | next: they draw their own screens already, through `own_theme.h` |
 | Graphite, Stone, Zune, Braun, Null, Disco | after that, each with its own screens and many small differences |
 | Squash, Dunkel | last: other themes are built on them, so what is shared has to be separated from what is theirs |

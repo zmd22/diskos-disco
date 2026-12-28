@@ -49,4 +49,4 @@ for Tide in the same test. On a real Disc the interface used 1.2 % of one of the
 and 25 % on average, 67 % at the most, while someone was busily tapping, dragging and skipping for 90 seconds. The volume screen draws only the
 part of the moon that changes.
 
-In the settings files Ring is preset 8 and its keys start with `ring_`. The code is in `ui/ring.c`.
+In the settings files Ring is preset 8 and its keys start with `ring_`. The code is in `ui/themes/ring/`.
