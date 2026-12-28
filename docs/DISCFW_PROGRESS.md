@@ -56,6 +56,7 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 |---|---|
 | Disc Shelf: Continue after a stop, music and memory during a download, power loss while saving (5.4.1) | Tests, a real Samba server and the simulator only. |
 | Longer rests with the screen off, and the buttons then (5.4.1) | Simulator only. Any effect on the battery is an estimate: too small to measure. |
+| Playback, volume, sound settings and buttons after the cleanup (5.4.1 test) | Tests and the simulator only. |
 | Less work for the volume in Ring (5.4.0) | Processor emulator only: 54 instead of 140 million instructions a second while it changes, with the same pixels as before. |
 | Screensaver styles, Weather, Zune's new type, the equalizer's Reset, Follow Recent Songs (5.4.0) | The test versions with them ran on a real Disc, without a word on these yet. |
 | Sendspin Out to Bluetooth or USB headphones' levels, and its processor load (5.4.0) | Not tried on a real Disc. |
@@ -127,6 +128,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | **5.4.0** | 27 Dec | release | `44c0f99` with less work for the volume in Ring. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 | 5.4.0 test | 28 Dec | yes | `6455ce4`, then `412b350`: 5.4.0 plus the new Disc Shelf, then fewer looks for work with the screen off (PR 170). Runs on a real Disc. |
 | **5.4.1** | 28 Dec | release | `412b350` with the new number. Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| 5.4.1 test | 28 Dec | yes | `2643825`: 5.4.1 after the cleanup: Disco 4's leftovers are gone, and sound, volume, buttons and playback go straight to discfw and MPD (PR 178, 179). Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
