@@ -70,8 +70,6 @@ static const display_entry_t LAYOUT[] = {
     {NULL, apply_grp_discocolours, NULL, "Theme settings", "Colours"},
     {NULL, apply_grp_musicscreen, NULL, "Theme settings", "Music screen"},
     {THEME_ROWS, NULL, NULL, "Theme settings", NULL},                       /* all rows the running theme brings along, in its order */
-    {"braun2_controls", NULL, NULL, "Theme settings", NULL},
-    {"braun_layout", NULL, NULL, "Theme settings", NULL},
 
     {NULL, apply_open_colorpick, NULL, "Colours", "Accent colour"},
     {"disco_progress", NULL, NULL, "Colours", "Progress colour"},
@@ -243,9 +241,6 @@ static int display_variant_hidden(const setting_t *s) {
     if (own_theme() && own_hidden(s)) return 1;
     if (themed()->hides)
         for (const char *const *k = themed()->hides; *k; k++) if (!strcmp(s->cfg_key ? s->cfg_key : s->label, *k)) return 1;
-    if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
-    if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
-    if (s->cfg_key && (!strcmp(s->cfg_key, "braun2_controls") || !strcmp(s->cfg_key, "braun_layout")) && !th_braun()) return 1;   /* Braun Music options, only there */
     if (s->cfg_key && th_zune() && !strcmp(s->cfg_key, "np_style")) return 1;
     if (s->cfg_key && !th_zune() && !strncmp(s->cfg_key, "zune_", 5)) return 1;
     if (s->cfg_key && !th_zune() && (!strcmp(s->cfg_key, "zune_nav_hold") || !strncmp(s->cfg_key, "zlock_", 6))) return 1;
@@ -268,7 +263,7 @@ static const char *display_disabled_reason(const setting_t *s) {
     if (s->apply == apply_sound_scan && !sonic_enabled()) return "Turn on Smart Playlists first.";
     if (!strcmp(k, "zune_nav_hold") && !th_zune()) return "This action belongs to the Zune main menu.";
     if (!strcmp(k, "imm_scrub_action") && !simple_cfg_get_int("imm_scrub", 0)) return "Enable Circular control first.";
-    if (s->apply == apply_open_colorpick && (th_null() || th_braun())) return accent_disabled_reason();
+    if (s->apply == apply_open_colorpick && (th_null() || themed()->no_accent)) return accent_disabled_reason();
     if (!strcmp(k, "disco_qs_style") && th_zune()) return "Zune uses six circular quick actions. Choose and reorder them in Items.";
     if (!strcmp(k, "theme_variant") && th_null()) return "Null uses a fixed dark appearance. Choose a colour scheme instead.";
     if (!strcmp(k, "null_side")) return "Null keeps its navigation on the right.";
@@ -328,7 +323,6 @@ static const char *settings_page_title(const char *page) {
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";
     if (th_zune()) return "Zune settings";
-    if (th_braun()) return "Braun settings";
     return "Custom settings";
 }
 /* The page's name in the header line, where the round glass leaves room for about 14 letters. */

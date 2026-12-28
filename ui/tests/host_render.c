@@ -2307,8 +2307,8 @@ int main(int argc, char **argv) {
             if (variant >= 0) assert(!cfg_set_int_deferred("theme_variant", variant));
         }
         int retired = prior == 0 || prior == 2 || prior == 7;                          /* themes that are gone: Disco */
-        int want = retired ? THEME_PRESET_DISCO : prior == THEME_PRESET_BRAUN2 ? THEME_PRESET_BRAUN : prior >= 0 ? prior :
-                   prior == -2 ? (variant == 0 ? 8 : THEME_PRESET_BRAUN) : THEME_PRESET_DUNKEL;
+        int want = retired ? THEME_PRESET_DISCO : prior == 14 ? 9 : prior >= 0 ? prior :
+                   prior == -2 ? (variant == 0 ? 8 : 9) : THEME_PRESET_DUNKEL;
         int light = prior >= 0 ? (variant >= 0 ? variant : 0) :
                   (prior == -2 && variant != 0 && variant != 2 ? 1 : 0);
         if (!strcmp(argv[3], "reset")) {
@@ -2391,7 +2391,6 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "theme-retirement")) {
         int requested = atoi(argv[1]), expected = theme_preset_available(requested) ? requested : THEME_PRESET_DISCO;
         assert(theme_preset() == expected && cfg_get_int("theme_preset", -1) == expected);
-        assert(THEME_PRESET_BRAUN == 9);
         assert(!theme_def_find("something") && !theme_def_find("hi-fi") && !theme_def_find("terminal") && !theme_def_find("bauhaus") && !theme_def_find("blueprint") && !theme_def_find("zine"));
         puts("PASS: retired theme IDs migrate safely to Disco; visible IDs and definitions retained");
         return 0;
@@ -3422,7 +3421,7 @@ int main(int argc, char **argv) {
         cfg_set_int_deferred("eq_preset", 11);
         cfg_set_int_deferred("eq_last", 11);
         cfg_set_str("eq_name11", "Warm analogue");
-        if (getenv("QS_ITEMS")) simple_cfg_set_str_deferred(th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items", getenv("QS_ITEMS"));
+        if (getenv("QS_ITEMS")) simple_cfg_set_str_deferred((theme_preset() == 9) ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items", getenv("QS_ITEMS"));
         if (getenv("ALBUM_VIEW")) cfg_set_int_deferred("album_view", atoi(getenv("ALBUM_VIEW")));
         if (getenv("DISCO_QS")) cfg_set_int_deferred("disco_qs_style", atoi(getenv("DISCO_QS")));
         if (getenv("DISCO_PROG")) cfg_set_int_deferred("disco_progress", atoi(getenv("DISCO_PROG")));
@@ -4756,7 +4755,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (getenv("REVIEW_BRAUN")) {
-            assert(th_braun() && theme_preset() == THEME_PRESET_BRAUN);
+            assert(theme_preset() == 9);
             qs_wifi = qs_bt = 0;
             int items[QS_MAX_ITEMS];
             assert(quicksettings_items_load(items) == 8);
@@ -6084,7 +6083,7 @@ int main(int argc, char **argv) {
                 usage_test_battery(pct[j], charging);
                 usage_refresh();
                 assert(lv_arc_get_value(arc) == pct[j]);
-                lv_color_t want = charging ? (th_braun() ? TC(ACCENT_PRIMARY) : TC(STATUS_SUCCESS)) : pct[j] <= 15 ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : ui_current_accent();
+                lv_color_t want = charging ? ((theme_preset() == 9) ? TC(ACCENT_PRIMARY) : TC(STATUS_SUCCESS)) : pct[j] <= 15 ? TC(STATUS_DANGER) : (theme_preset() == 9) ? TC(TEXT_PRIMARY) : ui_current_accent();
                 assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), want));
             }
             puts("PASS: Battery geometry, mirrored sweep, centred title, pill layering and charge states");
@@ -6525,8 +6524,8 @@ int main(int argc, char **argv) {
             theme_upper(saver_title, sizeof saver_title, st.title);
             lv_obj_t *title = find_text(screen_get_root(scr), th_null() ? saver_title : st.title), *artist = find_text(screen_get_root(scr), st.artist);
             assert(title && artist);
-            assert(lv_label_get_long_mode(title) == ((th_simple() || th_braun()) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
-            assert(lv_label_get_long_mode(artist) == ((th_simple() || th_braun()) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
+            assert(lv_label_get_long_mode(title) == ((th_simple() || (theme_preset() == 9)) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
+            assert(lv_label_get_long_mode(artist) == ((th_simple() || (theme_preset() == 9)) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
             int extra = atoi(page+5);
             for (int i = 0; i < extra/10; i++) {
                 lv_tick_inc(10);
@@ -6586,7 +6585,7 @@ int main(int argc, char **argv) {
         assert(!fav && up);
         assert_round_target(up);
         int enabled = cfg_get_int("up_next", 0);
-        int never = th_braun();                            /* its Up Next is in the queue */
+        int never = (theme_preset() == 9);                            /* its Up Next is in the queue */
         assert(lv_obj_has_flag(up, LV_OBJ_FLAG_HIDDEN) == (never || !enabled));
         cfg_set_int_deferred("up_next", !enabled);
         home_shortcuts_refresh();

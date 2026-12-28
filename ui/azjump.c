@@ -17,7 +17,6 @@
 #include <ctype.h>
 #include "config.h"
 #include "null_theme.h"
-#include "braun.h"
 
 #include <stdlib.h>
 
@@ -76,7 +75,7 @@ static char wheel_glyph(char c) {
     return th_zune() && c >= 'A' && c <= 'Z' ? (char)(c+32) : c;
 }
 static const lv_font_t *wheel_font(int big) {
-    if (th_braun()) return big ? TF(UI_36) : TF(UI_22);   /* Braun: a larger wheel; Inter with letters at 36 */
+    if (plate()) return big ? TF(UI_36) : TF(UI_22);   /* Plate: a larger wheel; Inter with letters at 36 */
     if (th_null()) return big ? TF(UI_36) : TF(UI_16);
     if (th_zune()) {
         LV_FONT_DECLARE(font_zune_light_50)
@@ -92,7 +91,7 @@ static void wheel_paint(azjump_t *a) {
     if (!focus_positions_ready) {
         for (int i = 0; i < 27; i++) {
             float angle = (-90+i*360.0f/27)*3.14159265f/180;
-            int half = th_braun() ? 18 : 14;   /* the letter cell's half size */
+            int half = plate() ? 18 : 14;   /* the letter cell's half size */
             focus_x[i] = 180-half+(int)lroundf(134*cosf(angle));
             focus_y[i] = 180-half+(int)lroundf(134*sinf(angle));
         }
@@ -492,8 +491,8 @@ static void wheel_open(azjump_t *a) {
     a->focus = lv_obj_create(a->wheel);
     lv_obj_remove_style_all(a->focus);
     kit_keep(a->focus);
-    int b2 = th_braun(), cell = b2 ? 36 : 28, fd = b2 ? 44 : 34;
-    if (b2) br_face(a->wheel);   /* Braun: the plain body, an orange focus key */
+    int b2 = plate(), cell = b2 ? 36 : 28, fd = b2 ? 44 : 34;
+    if (b2) plate()->face(a->wheel);   /* Plate: the plain body, an orange focus key */
     lv_obj_set_size(a->focus, fd, fd);
     lv_obj_set_pos(a->focus, 180-fd/2, 46-fd/2);
     lv_obj_set_style_radius(a->focus, th_null() ? 3 : LV_RADIUS_CIRCLE, 0);
@@ -513,7 +512,7 @@ static void wheel_open(azjump_t *a) {
         lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(ring, TC(SURFACE_STRONG), 0);
         lv_obj_set_style_bg_opa(ring, LV_OPA_COVER, 0);
-        br_depth(ring);
+        plate()->depth(ring);
         lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
     }
     const lv_font_t *small = wheel_font(0);

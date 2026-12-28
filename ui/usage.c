@@ -18,7 +18,7 @@
 #include "zune_dial.h"
 #include "config.h"
 #include "theme.h"
-#include "braun.h"
+#include "theme_module.h"
 #include "battcycle.h"
 #include "battmodel.h"
 #include "discfw.h"
@@ -472,8 +472,8 @@ static void draw(void) {
     lv_label_set_text(g_pct, b);
     lv_arc_set_value(g_ring, pct >= 0 ? pct : 0);
     int on_power = ps != PS_BATTERY;
-    lv_color_t acc = th_braun() ? TC(ACCENT_PRIMARY) : ui_current_accent();
-    lv_color_t c = on_power ? (th_braun() ? acc : TC(STATUS_SUCCESS)) : (pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : acc;
+    lv_color_t acc = plate() ? TC(ACCENT_PRIMARY) : ui_current_accent();
+    lv_color_t c = on_power ? (plate() ? acc : TC(STATUS_SUCCESS)) : (pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : plate() ? TC(TEXT_PRIMARY) : acc;
     lv_obj_set_style_arc_color(g_ring, c, LV_PART_INDICATOR);
     if (on_power) lv_obj_remove_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
@@ -627,7 +627,7 @@ static void zu_draw(void) {
     else snprintf(b, sizeof b, "-");
     lv_label_set_text(g_pct, b);
     lv_arc_set_value(g_ring, pct >= 0 ? pct : 0);
-    lv_color_t c = (power_state() == PS_BATTERY && pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY);
+    lv_color_t c = (power_state() == PS_BATTERY && pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : plate() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY);
     lv_obj_set_style_arc_color(g_ring, c, LV_PART_INDICATOR);
     if (lim) {
         zu_limit(lim);
@@ -774,7 +774,7 @@ void usage_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun()) br_face(root);
+    if (plate()) plate()->face(root);
     int centered = th_simple() || th_null();
     int left = centered ? 0 : disco_mirror(), dx = centered ? 0 : (left ? 30 : -30);
     g_start = centered ? 130 : (left ? 220 : 40);

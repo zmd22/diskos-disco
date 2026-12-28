@@ -22,7 +22,7 @@ typedef struct {
     lv_obj_t *ring, *hub, *hub_icon, *hub_cap;
     orbit_pick_cb pick;
     int first_deg;                       /* where button 0 sits (LVGL degrees) */
-    lv_obj_t *lamp[8];   /* Braun: the lamp in the key */
+    lv_obj_t *lamp[8];   /* Plate: the lamp in the key */
 } orbit_t;
 void disco_menu_glass(orbit_t *o, lv_obj_t *ov);   /* disco.c: a long-press menu in Disco's glass look (no-op elsewhere) */
 /* buttons clockwise from first_deg (LVGL angles: 0 = 3 o'clock, clockwise), evenly spaced */

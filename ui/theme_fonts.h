@@ -4,7 +4,6 @@
 #ifndef THEME_FONTS_H
 #define THEME_FONTS_H
 #include "lvgl/lvgl.h"
-LV_FONT_DECLARE(diskos_hifi_ui_24) /* shared Braun title face */
 LV_FONT_DECLARE(diskos_stone_clk_64)
 LV_FONT_DECLARE(diskos_splash_disco_72)   /* the boot splash's "Disco!" (Monoton) */
 #endif

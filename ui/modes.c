@@ -3,7 +3,6 @@
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "screens.h"
-#include "braun.h"
 
 #include <string.h>
 #include "orbit.h"
@@ -121,13 +120,13 @@ static void disco_paint(int slot, int pending) {
     }
 }
 static void zmodes_paint(int slot, int pending);
-/* Braun: the modes as push keys with their names - a lamp on the active one, its icon turning while it switches. */
+/* Plate: the modes as push keys with their names - a lamp on the active one, its icon turning while it switches. */
 static lv_obj_t *g_b2key[N_MODES], *g_b2lamp[N_MODES], *g_b2ic[N_MODES];
 static void b2modes_paint(int slot, int pending) {
     for (int i = 0; i < N_MODES; i++) {
         if (!g_b2key[i]) continue;
         int on = i == slot;
-        br_key_on(g_b2key[i], g_b2ic[i], g_b2lamp[i], on);
+        plate()->key_on(g_b2key[i], g_b2ic[i], g_b2lamp[i], on);
         icon_spin(g_b2ic[i], on && pending);
         lv_obj_set_style_text_color(lv_obj_get_child(g_b2key[i], 2), on ? TC(CANVAS) : TC(TEXT_SECONDARY), 0);
     }
@@ -135,7 +134,7 @@ static void b2modes_paint(int slot, int pending) {
 static void b2modes_tap(lv_event_t *e);
 static void mark_selected(void);
 static void b2modes_create(lv_obj_t *root) {
-    br_face(root);
+    plate()->face(root);
     ui_header(root, "Working mode");
     for (int k = 0; k < mode_count(); k++) {
         int i = mode_slot(k);
@@ -151,15 +150,15 @@ static void b2modes_create(lv_obj_t *root) {
         lv_obj_set_pos(b, x, y);
         lv_obj_set_size(b, wide ? 120 : 88, six ? 72 : 80);
         lv_obj_set_style_radius(b, 14, 0);
-        br_key(b);
-        g_b2ic[i] = br_label(b, MODES[i].glyph, TF(QS_ICON_28), BR_TXT);
+        plate()->key(b);
+        g_b2ic[i] = plate()->label(b, MODES[i].glyph, TF(QS_ICON_28), theme_rgb(THEME_CLR_TEXT_PRIMARY));
         sendout_icon(i, g_b2ic[i], 28);
         lv_obj_align(g_b2ic[i], LV_ALIGN_CENTER, 0, -10);
-        g_b2lamp[i] = br_disc(b, wide ? 106 : 74, 13, 3, BR_ACC);
-        lv_obj_t *cap = br_label(b, MODES[i].name, br_font(14, 0), BR_TXT2);
+        g_b2lamp[i] = plate()->disc(b, wide ? 106 : 74, 13, 3, theme_rgb(THEME_CLR_ACCENT_PRIMARY));
+        lv_obj_t *cap = plate()->label(b, MODES[i].name, plate()->font(14, 0), theme_rgb(THEME_CLR_TEXT_SECONDARY));
         lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -8);
         ui_on(b, b2modes_tap, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
-        br_keep_tree(b);
+        plate()->keep_tree(b);
     }
     mark_selected();
 }
@@ -168,7 +167,7 @@ static int orbit_index(int slot) {
     return -1;
 }
 static void paint(int slot, const char *glyph) {
-    if (th_braun()) {
+    if (plate()) {
         b2modes_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }
@@ -423,7 +422,7 @@ void modes_create(lv_obj_t *root) {
     /* back button (kept out of the clipped top-left corner) */
     /* no header: the wheel fills the panel and its hub is the way back */
 
-    if (th_braun()) {
+    if (plate()) {
         b2modes_create(root);
         return;
     }
@@ -516,7 +515,7 @@ void modes_create(lv_obj_t *root) {
 
 /* ================================================================== the active mode's screen (SCR_MODEINFO)
  * One screen for USB DAC / USB storage / BT DAC: a big icon in a status ring (Ring) or
- * on a large key with its lamp (Braun), the mode name, one status line and one detail line, and two buttons:
+ * on a large key with its lamp (a plate), the mode name, one status line and one detail line, and two buttons:
  * Modes (the picker) and Local (back to normal playback). Everything shown is read from the system in
  * cheap, non-blocking ways once a second while the screen is up. */
 static lv_obj_t *g_mi_ring, *g_mi_glyph, *g_mi_knob, *g_mi_lamp, *g_mi_title, *g_mi_status, *g_mi_detail1, *g_mi_detail2;
@@ -577,7 +576,7 @@ static void mi_set_wait(int wait) {                           /* Ring: a turning
     if (wait == g_mi_wait) return;
     g_mi_wait = wait;
     if (g_mi_knob) {
-        br_key_on(g_mi_knob, g_mi_glyph, g_mi_lamp, !wait);
+        plate()->key_on(g_mi_knob, g_mi_glyph, g_mi_lamp, !wait);
         return;
     }
     if (!g_mi_ring) return;
@@ -699,7 +698,7 @@ static lv_obj_t *mi_pill(lv_obj_t *root, const char *txt, int x, int primary, lv
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, txt);
-    lv_obj_set_style_text_font(l, th_braun() ? br_font(14, 0) : TH_F_DETAIL, 0);
+    lv_obj_set_style_text_font(l, plate() ? plate()->font(14, 0) : TH_F_DETAIL, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
     return b;
@@ -718,15 +717,15 @@ static lv_obj_t *mi_label(lv_obj_t *root, const lv_font_t *font, uint32_t col, i
 void modeinfo_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    int br = th_braun();
-    if (br) br_face(root);
+    int br = plate() != NULL;
+    if (br) plate()->face(root);
     if (br) {
-        g_mi_knob = br_button(root, 180, 108, 56, LV_SYMBOL_USB, TF(UI_48), 0);
+        g_mi_knob = plate()->button(root, 180, 108, 56, LV_SYMBOL_USB, TF(UI_48), 0);
         lv_obj_remove_flag(g_mi_knob, LV_OBJ_FLAG_CLICKABLE);
-        br_key(g_mi_knob);
+        plate()->key(g_mi_knob);
         g_mi_glyph = lv_obj_get_child(g_mi_knob, 0);
-        g_mi_lamp = br_lamp(g_mi_knob, 14);
-        br_keep_tree(g_mi_knob);
+        g_mi_lamp = plate()->lamp(g_mi_knob, 14);
+        plate()->keep_tree(g_mi_knob);
     } else {
         g_mi_ring = lv_arc_create(root);
         lv_obj_remove_style(g_mi_ring, NULL, LV_PART_KNOB);
@@ -746,10 +745,10 @@ void modeinfo_create(lv_obj_t *root) {
         lv_obj_set_style_text_color(g_mi_glyph, TC(TEXT_PRIMARY), 0);
         lv_obj_align(g_mi_glyph, LV_ALIGN_CENTER, 0, -76);
     }
-    g_mi_title   = mi_label(root, br ? br_font(22, 1) : TH_F_TITLE,  br ? BR_TXT  : TH_TXT1, 6,  260);
-    g_mi_status  = mi_label(root, br ? br_font(16, 0) : TF(UI_16), br ? BR_ACC : TH_ACCENT, 36, 260);
-    g_mi_detail1 = mi_label(root, br ? br_font(14, 0) : TH_F_DETAIL, br ? BR_TXT2 : TH_TXT2, 64, 250);
-    g_mi_detail2 = mi_label(root, br ? br_font(14, 0) : TH_F_DETAIL, br ? BR_TXT3 : TH_TXT3, 86, 250);
+    g_mi_title   = mi_label(root, br ? plate()->font(22, 1) : TH_F_TITLE,  br ? theme_rgb(THEME_CLR_TEXT_PRIMARY)  : TH_TXT1, 6,  260);
+    g_mi_status  = mi_label(root, br ? plate()->font(16, 0) : TF(UI_16), br ? theme_rgb(THEME_CLR_ACCENT_PRIMARY) : TH_ACCENT, 36, 260);
+    g_mi_detail1 = mi_label(root, br ? plate()->font(14, 0) : TH_F_DETAIL, br ? theme_rgb(THEME_CLR_TEXT_SECONDARY) : TH_TXT2, 64, 250);
+    g_mi_detail2 = mi_label(root, br ? plate()->font(14, 0) : TH_F_DETAIL, br ? theme_rgb(THEME_CLR_TEXT_DISABLED) : TH_TXT3, 86, 250);
     mi_pill(root, "Modes", 0, 0, mi_modes_cb);                       /* back to Playback: from the Modes list */
     g_mi_timer = lv_timer_create(mi_tick, 1000, NULL);
 }

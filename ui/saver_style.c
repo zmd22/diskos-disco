@@ -55,7 +55,7 @@ int saver_style_get(void) {
     int v = cfg_get_int(SAVER_STYLE_KEY, SAVER_THEME);
     if (v <= SAVER_THEME || v >= SAVER_STYLES) v = SAVER_THEME;
     /* a theme without one of its own: Ring is its screensaver */
-    if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !th_braun() && !th_zune() && !themed()->saver.create) return SAVER_RING;
+    if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !th_zune() && !themed()->saver.create) return SAVER_RING;
     return v;
 }
 void saver_style_migrate(void) {

@@ -22,7 +22,7 @@ void ui_zune_art_sync(void);
 unsigned ui_art_revision(void);
 void ui_shufhist_tick(const track_state_t *);
 int ui_np_gz_owns(int x, int y);   /* Braun's gesture zone: its swipes skip tracks */
-void ui_braun_np_apply(void);
+void ui_np_layout_again(void);              /* a setting of the theme's Music changed */
 void ui_imm_style_apply(void);
 void kit_fork_np_zune(void);
 

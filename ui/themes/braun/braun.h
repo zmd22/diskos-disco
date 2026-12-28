@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Braun theme (Settings > Display > Theme), after Dieter Rams' hi-fi and clocks for Braun: a warm matte body, a white
- * panel for what you read, printed scales, honest keys. Orange means one thing: on, now, or the main key. It took over
- * from the first Braun and Braun (docs/themes/braun.md). Used only while th_braun(). */
+/* Braun, after Dieter Rams' hi-fi and clocks: a warm matte body, a white panel for what you read, printed scales, honest keys. Orange
+ * means one thing: on, now, or the main key. It took over from the first Braun and Braun 2.0 (docs/themes/braun.md). */
 #pragma once
 #include "lvgl/lvgl.h"
 #include "theme.h"
@@ -16,7 +15,6 @@ int  br_dark(void);                                         /* 1 in the dark var
 #define BR_TXT2 theme_rgb(THEME_CLR_TEXT_SECONDARY)
 #define BR_TXT3 theme_rgb(THEME_CLR_TEXT_DISABLED)
 #define BR_ACC theme_rgb(THEME_CLR_ACCENT_PRIMARY)
-int  th_braun(void);
 const lv_font_t *br_font(int size, int bold);               /* Inter; up to 22 px it follows Font Size */
 void br_face(lv_obj_t *root);                               /* the plain matte body */
 void br_grille(lv_obj_t *root);                             /* the body with the speaker grille (behind objects, not text) */
@@ -40,4 +38,20 @@ const lv_font_t *br_weather_font(void);
 void br_keep_tree(lv_obj_t *o);                             /* the styling pass leaves o and everything in it alone */
 void br_style(lv_obj_t *o, kit_role_t role);
 lv_obj_t *br_header(lv_obj_t *root, const char *text, lv_event_cb_t cb);
-void kit_fork_np_braun(void);
+void br_row(lv_obj_t *row);
+void br_watch(lv_obj_t *list, int on);
+/* its screens */
+void braun_home(lv_obj_t *root);                                             /* home.c */
+void braun_saver_create(lv_obj_t *root);                                     /* saver.c */
+void braun_saver_track(const char *title, const char *artist);
+lv_obj_t *braun_np_layout(const np_parts_t *parts);                          /* music.c */
+void braun_np_text(const char *title, const char *artist, const char *album);
+void braun_np_seek(int v);
+void braun_np_glyphs(int book);
+int  braun_np_owns(int x, int y);
+void braun_qs_create(lv_obj_t *root);                                        /* quick.c */
+void braun_qs_build(void);
+void braun_qs_paint(void);
+lv_obj_t *braun_qs_button(int slot);
+void braun_volume_dress(lv_obj_t *panel, lv_obj_t *arc, lv_obj_t *number);   /* volume.c */
+void braun_volume_level(int v, int max);

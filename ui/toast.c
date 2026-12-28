@@ -10,7 +10,7 @@
 #include "theme.h"
 #include "anim.h"
 #include "scanner.h"
-#include "braun.h"
+#include "theme_module.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -53,7 +53,7 @@ void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg)
     }
     g_toast = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(g_toast);
-    int br = th_braun();                                       /* Braun: an off-white panel, dark text, an orange lamp */
+    int br = plate() != NULL;                                       /* Plate: an off-white panel, dark text, an orange lamp */
     lv_obj_set_style_bg_color(g_toast, TC(TOAST_SURFACE), 0);
     lv_obj_set_style_bg_opa(g_toast, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(g_toast, TC(TOAST_BORDER), 0);
@@ -93,14 +93,18 @@ void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg)
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_max_width(l, 172, 0);                   /* the pill stays inside the upper chord */
     lv_obj_set_width(l, LV_SIZE_CONTENT);
-    static lv_font_t tf;
+    extern const lv_font_t font_inter_medium_12, font_inter_medium_14, font_inter_medium_16;
+    static lv_font_t tf, inter;
     static int tf_init;                   /* Montserrat -> Inter (has \xC2\xB7 \xE2\x80\x9C \xE2\x80\xA6) -> the international fonts */
     if (!tf_init) {
         tf = *theme_font_original(14);
-        tf.fallback = br_font(14, 0);
+        int fs = theme_font_size();
+        inter = fs == 0 ? font_inter_medium_12 : fs == 2 ? font_inter_medium_16 : font_inter_medium_14;
+        inter.fallback = ui_font_cjk(fs == 2 ? 16 : 14);
+        tf.fallback = &inter;
         tf_init = 1;
     }
-    lv_obj_set_style_text_font(l, br ? br_font(14, 0) : own_theme() ? TF(UI_16) : th_disco() ? ui_font_cjk(14) : &tf, 0);   /* some toasts embed a filename/name */
+    lv_obj_set_style_text_font(l, br ? plate()->font(14, 0) : own_theme() ? TF(UI_16) : th_disco() ? ui_font_cjk(14) : &tf, 0);   /* some toasts embed a filename/name */
     lv_obj_set_style_text_color(l, br ? TC(TEXT_PRIMARY) : TC(TEXT_PRIMARY), 0);
 
     g_toast_timer = lv_timer_create(toast_hide_cb, 2400, NULL);
@@ -119,7 +123,7 @@ static int g_orb_on;
 static uint32_t g_orb_t0;
 static void orb_place(void) {
     float a0 = (float)lv_tick_elaps(g_orb_t0) * 0.18f - 90.0f;      /* one lap every 2 s */
-    if (th_braun()) a0 = (float)((int)(a0 / 7.5f)) * 7.5f;           /* Braun: steps, like an indicator lamp */
+    if (plate()) a0 = (float)((int)(a0 / 7.5f)) * 7.5f;           /* Plate: steps, like an indicator lamp */
     for (int k = 0; k < ORB_N; k++) {
         float a = (a0 - k * 3.4f) * 0.0174533f;
         int sz = lv_obj_get_width(g_orb[k]);
@@ -155,7 +159,7 @@ void ui_scan_orbit(int on) {
             lv_obj_set_style_border_color(g_orb[k], ui_current_accent(), 0);
             if (on) lv_obj_move_foreground(g_orb[k]);
         }
-        if (th_braun()) lv_obj_set_style_bg_color(g_orb[k], k == 0 ? TC(ACCENT_PRIMARY) : TC(TOAST_ORB), 0);
+        if (plate()) lv_obj_set_style_bg_color(g_orb[k], k == 0 ? TC(ACCENT_PRIMARY) : TC(TOAST_ORB), 0);
         else lv_obj_set_style_bg_color(g_orb[k], k == 0 ? TC(TEXT_PRIMARY) : ui_current_accent(), 0);
         if (on) lv_obj_remove_flag(g_orb[k], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_orb[k], LV_OBJ_FLAG_HIDDEN);

@@ -18,7 +18,7 @@ The full texts for what Disco contains. Which part is under which: [`../NOTICE.m
 | Noto Sans (Latin/Greek/Cyrillic and Vietnamese fallback fonts in `mq_ui`) and Noto Sans Thai (Thai fallback, tone marks repositioned) | OFL-1.1 | [`OFL-1.1-NotoSans.txt`](OFL-1.1-NotoSans.txt) |
 | Noto Sans CJK KR (Korean fallback, 2,350 syllables, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-SourceHanSans.txt`](OFL-1.1-SourceHanSans.txt) |
 | Doto (source of Null's `null_dot`, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Doto.txt`](OFL-1.1-Doto.txt) |
-| Inter (converted as `diskos_hifi_ui`, hi-fi theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Inter.txt`](OFL-1.1-Inter.txt) |
+| Inter (converted as `diskos_braun_ui`, hi-fi theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Inter.txt`](OFL-1.1-Inter.txt) |
 | Outfit (converted as `font_disco`, Disco theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Outfit.txt`](OFL-1.1-Outfit.txt) |
 | Gabarito (converted as `font_tide`, Tide theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Gabarito.txt`](OFL-1.1-Gabarito.txt) |
 | Hanken Grotesk (converted as `font_peek`, Peek theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-HankenGrotesk.txt`](OFL-1.1-HankenGrotesk.txt) |

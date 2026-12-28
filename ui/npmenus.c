@@ -5,7 +5,6 @@
 #include "screens.h"
 #include "i18n.h"
 #include "theme_kit.h"
-#include "braun.h"
 #include "orbit.h"
 #include "curvelist.h"
 #include "theme.h"
@@ -215,10 +214,10 @@ static void npmenu_refresh_art_now(void) {
         lv_image_set_src(g_menu_bg, NULL);
         if (bd) {
             lv_image_set_src(g_menu_bg, bd);
-            if (!th_braun()) lv_obj_remove_flag(g_menu_bg, LV_OBJ_FLAG_HIDDEN);
+            if (!plate()) lv_obj_remove_flag(g_menu_bg, LV_OBJ_FLAG_HIDDEN);
         } else lv_obj_add_flag(g_menu_bg, LV_OBJ_FLAG_HIDDEN);
     }
-    if (g_orb.hub && !th_braun()) lv_obj_set_style_bg_color(g_orb.hub, ui_media_accent(), 0);
+    if (g_orb.hub && !plate()) lv_obj_set_style_bg_color(g_orb.hub, ui_media_accent(), 0);
 }
 /* ---- the options orbit: one design for the swipe menu (SCR_NPHUB) and the "..." menu (SCR_NPMENU) ----
  * Built fresh each time either is shown, for the current track: music gets eight actions round the cover,
@@ -825,10 +824,10 @@ static void build_menu(lv_obj_t *box) {
     lv_obj_set_style_bg_color(dim, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(dim, 215, 0);
     lv_obj_clear_flag(dim, LV_OBJ_FLAG_CLICKABLE);
-    if (th_braun()) {
+    if (plate()) {
         lv_obj_add_flag(dim, LV_OBJ_FLAG_HIDDEN);
-        br_face(box);
-    }   /* Braun: the plain body, no album wash */
+        plate()->face(box);
+    }   /* Plate: the plain body, no album wash */
     g_menu_title = lv_label_create(box);
     lv_label_set_text(g_menu_title, "");
     lv_label_set_long_mode(g_menu_title, LV_LABEL_LONG_SCROLL_CIRCULAR);
@@ -858,7 +857,7 @@ static void build_menu(lv_obj_t *box) {
         lv_event_cb_t cb[8];
         memcpy(use, th_null() ? nit : it, sizeof use);
         memcpy(cb, CB, sizeof cb);
-        if (th_braun()) use[4].cap = "Queue";                /* the short word fits: no marquee */
+        if (plate()) use[4].cap = "Queue";                /* the short word fits: no marquee */
         if (mood) {
             use[6] = (orbit_item_t){ LV_SYMBOL_GPS, "Mood" };
             cb[6] = ctx_mood_cb;
@@ -906,11 +905,11 @@ static void build_menu(lv_obj_t *box) {
     fav_refresh();
     npmenu_set(&st);                                   /* title + ring right away */
     npmenu_refresh_art_now();
-    if (th_braun()) {
+    if (plate()) {
         if (g_menu_bg) lv_obj_add_flag(g_menu_bg, LV_OBJ_FLAG_HIDDEN);
         if (g_menu_title) {
             lv_obj_set_style_text_color(g_menu_title, TC(TEXT_PRIMARY), 0);
-            lv_obj_set_style_text_font(g_menu_title, br_font(14, 0), 0);
+            lv_obj_set_style_text_font(g_menu_title, plate()->font(14, 0), 0);
         }
     }
 }

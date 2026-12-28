@@ -24,7 +24,6 @@
 #include "disco.h"
 #include "search.h"
 #include "null_theme.h"
-#include "braun.h"
 
 #define MAX_RESULTS 80
 #define KEY_H 46
@@ -205,7 +204,7 @@ static lv_obj_t *res_label(lv_obj_t *r, const char *text, int x, int y, int w, c
     return l;
 }
 static const lv_font_t *name_font(void) {          /* the Library's faces; other scripts by fallback */
-    return th_dunkel() ? TF(USER_20) : th_braun() ? br_font(20, 0) : ui_font_user(18);
+    return th_dunkel() ? TF(USER_20) : plate() ? plate()->font(20, 0) : ui_font_user(18);
 }
 static void res_row(const mdb_row_t *s) {
     lv_obj_t *r = lv_obj_create(g_res_list);
@@ -218,7 +217,7 @@ static void res_row(const mdb_row_t *s) {
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     ui_on(r, result_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)s->id, "search.result", UI_CORE);
     ui_on(r, result_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)s->id, "search.result.long", UI_CORE);
-    const lv_font_t *ft = th_zune() ? TF(UI_24) : name_font(), *fs = th_zune() ? zune_font(&font_zune_regular_12) : th_dunkel() ? TF(UI_16) : th_braun() ? br_font(14, 0) : ui_font_user(16);
+    const lv_font_t *ft = th_zune() ? TF(UI_24) : name_font(), *fs = th_zune() ? zune_font(&font_zune_regular_12) : th_dunkel() ? TF(UI_16) : plate() ? plate()->font(14, 0) : ui_font_user(16);
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), h = h1 + h2 + 8;
     if (h < RES_ROW_H) h = RES_ROW_H;
     lv_obj_set_size(r, RES_W, h);
@@ -271,7 +270,7 @@ static void res_artist(int i) {
     }
 }
 static void res_rule(void) {                                       /* the line between artists and songs */
-    if (th_braun()) return;                                        /* every row has its own */
+    if (plate()) return;                                        /* every row has its own */
     lv_obj_t *l = lv_obj_create(g_res_list);
     lv_obj_remove_style_all(l);
     lv_obj_set_size(l, RES_W - 40, 1);
@@ -347,9 +346,9 @@ static void query_changed(void) {
     int on = g_query[0] != 0;                                   /* Search is live only with something typed */
     lv_obj_set_style_bg_color(g_go, on ? ui_current_accent() : TC(SURFACE), 0);
     if (th_simple()) lv_obj_set_style_bg_color(g_go, theme_color_mix(TC(ACCENT_PRIMARY), TC(CANVAS), on ? 60 : 24), 0);
-    if (th_braun()) {
+    if (plate()) {
         lv_obj_set_style_bg_color(g_go, on ? TC(ACCENT_PRIMARY) : TC(CONTROL_KNOB), 0);
-        br_depth(g_go);
+        plate()->depth(g_go);
     }
     if (th_null()) lv_obj_set_style_bg_opa(g_go, LV_OPA_TRANSP, 0);
     if (themed()->framed) {   /* a framed button, filled ink once there is something to search */
@@ -783,7 +782,7 @@ void search_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(g_res_page, LV_OPA_COVER, 0);
     lv_obj_clear_flag(g_res_page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g_res_page, LV_OBJ_FLAG_CLICKABLE);
-    if (th_braun()) kit_keep(g_res_page);               /* a page of its own, not a card */
+    if (plate()) kit_keep(g_res_page);               /* a page of its own, not a card */
     ui_header_cb(g_res_page, "Results", res_back_cb);
     g_res_count = lv_label_create(g_res_page);
     lv_label_set_long_mode(g_res_count, LV_LABEL_LONG_DOT);

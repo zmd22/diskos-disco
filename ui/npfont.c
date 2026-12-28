@@ -2,6 +2,7 @@
 #include "screens.h"
 #include "config.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "simple_theme.h"
 LV_FONT_DECLARE(font_np_inter_30)
 LV_FONT_DECLARE(font_np_inter_22)
@@ -80,7 +81,7 @@ void ui_music_scroll(lv_obj_t *label) {
     static lv_anim_t motion;
     static int ready;
     if (!label) return;
-    if (th_braun()) {
+    if (plate()) {
         lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
         return;
     }   /* Braun wraps or truncates; nothing scrolls */

@@ -335,10 +335,9 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
-    [THEME_PRESET_BRAUN] = { "Braun", FORK_BRAUN[0], FORK_BRAUN[1] },
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
     [THEME_PRESET_SIMPLE] = { "Squash", FORK_SIMPLE[0], FORK_SIMPLE[1] },
@@ -347,7 +346,7 @@ static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
- [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_ZUNE] = "Zune" };
+ [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_ZUNE] = "Zune" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
 }
@@ -360,7 +359,7 @@ static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
     {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
-    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}, {100, THEME_PRESET_BRAUN}
+    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}
 };
 static int g_nshown;
 static void theme_modules_init(void) {
@@ -484,8 +483,8 @@ static void theme_fonts_install(void) {
             small.fallback = ui_font_cjk(14);
         }
         g_tf[r].fallback = px <= 12 ? &small : ui_font_cjk_behind(face, px);
-        if (th_zune() || th_braun()) {
-            /* Open Sans (Zune) and Inter (Braun) lack the shared magnifier and several app symbols.
+        if (th_zune() || themed()->bare_type) {
+            /* Open Sans (Zune) and Inter lack the shared magnifier and several app symbols.
              * Reuse Squash's icon faces before the existing language fallback. */
             static lv_font_t symbols[THEME_FONT_COUNT];
             extern const lv_font_t font_theme_20, font_theme_24;
@@ -579,29 +578,21 @@ static int g_outdoor;   /* Outdoor mode was on at startup */
 static void theme_install_lvgl(void);
 /* Preserve upstream numeric IDs; fork presets are appended. */
 static void fork_palettes_init(void) {
-    static const uint32_t base[3][9] = {
-        {0x000000, 0x1C1C1E, 0x2C2C2E, 0x3A3A3C, 0xFFFFFF, 0xAEAEB2, 0x636366, 0xE4122C, 0x8E8E93},
-        {0xECE8E0, 0xDED8CD, 0xCFC8BC, 0xDED8CD, 0x1C1B19, 0x68645E, 0x96928B, 0xE85A16, 0x7A766F},
-        {0x1F1E1C, 0x34332F, 0x3E3D39, 0x34332F, 0xECE8E0, 0xA8A39A, 0x77736C, 0xE85A16, 0x8A867E}
-    };
+    static const uint32_t b[9] = {0x000000, 0x1C1C1E, 0x2C2C2E, 0x3A3A3C, 0xFFFFFF, 0xAEAEB2, 0x636366, 0xE4122C, 0x8E8E93};
     for (int v = 0; v < 2; v++) {
-        memcpy(FORK_RING[v], v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof DEFAULT_DARK);
-        memcpy(FORK_BRAUN[v], v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof DEFAULT_DARK);
-        for (int family = 0; family < 2; family++) {
-            uint32_t *pal = family ? FORK_BRAUN[v] : FORK_RING[v];
-            const uint32_t *b = base[family ? (v ? 1 : 2) : 0];
-            pal[THEME_CLR_CANVAS] = b[0];
-            pal[THEME_CLR_SURFACE] = b[1];
-            pal[THEME_CLR_SURFACE_RAISED] = b[2];
-            pal[THEME_CLR_CONTROL_TRACK] = b[3];
-            pal[THEME_CLR_TEXT_PRIMARY] = b[4];
-            pal[THEME_CLR_TEXT_SECONDARY] = b[5];
-            pal[THEME_CLR_TEXT_DISABLED] = b[6];
-            pal[THEME_CLR_TEXT_MUTED] = b[8];
-            pal[THEME_CLR_ACCENT_PRIMARY] = pal[THEME_CLR_ACCENT_EMPHASIS] = pal[THEME_CLR_ACCENT_IDLE] = b[7];
-            pal[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-            pal[THEME_CLR_TEXT_LYRICS] = family ? (v ? 0x55524C : 0xC8C4BB) : 0xC7C7CC;
-        }
+        uint32_t *pal = FORK_RING[v];
+        memcpy(pal, v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof DEFAULT_DARK);
+        pal[THEME_CLR_CANVAS] = b[0];
+        pal[THEME_CLR_SURFACE] = b[1];
+        pal[THEME_CLR_SURFACE_RAISED] = b[2];
+        pal[THEME_CLR_CONTROL_TRACK] = b[3];
+        pal[THEME_CLR_TEXT_PRIMARY] = b[4];
+        pal[THEME_CLR_TEXT_SECONDARY] = b[5];
+        pal[THEME_CLR_TEXT_DISABLED] = b[6];
+        pal[THEME_CLR_TEXT_MUTED] = b[8];
+        pal[THEME_CLR_ACCENT_PRIMARY] = pal[THEME_CLR_ACCENT_EMPHASIS] = pal[THEME_CLR_ACCENT_IDLE] = b[7];
+        pal[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
+        pal[THEME_CLR_TEXT_LYRICS] = 0xC7C7CC;
         if (v) {
             uint32_t *p = FORK_RING[v];
             p[THEME_CLR_CANVAS] = 0xF5F4EE;
@@ -617,66 +608,6 @@ static void fork_palettes_init(void) {
             p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = 0xA6CF22;
             p[THEME_CLR_ON_ACCENT] = 0x242622;
         }
-        FORK_BRAUN[v][THEME_CLR_VOLUME_TICK_MAJOR] = v ? 0xECE8E0 : 0x2A2926;
-        FORK_BRAUN[v][THEME_CLR_VOLUME_TICK_MINOR] = v ? 0x96928B : 0x6A6862;
-        FORK_BRAUN[v][THEME_CLR_VOLUME_DIGITS] = v ? 0xF8F5EE : 0x1C1B19;
-        FORK_BRAUN[v][THEME_CLR_VOLUME_CAPTION] = v ? 0xB0ACA4 : 0x55534E;
-        FORK_BRAUN[v][THEME_CLR_EQ_ZERO] = v ? 0xBAB4AA : 0x55534E;
-        FORK_BRAUN[v][THEME_CLR_EQ_SLOT] = v ? 0x282624 : 0x0E0E0D;
-        FORK_BRAUN[v][THEME_CLR_EQ_CAP_DISABLED] = v ? 0x96928B : 0x6A6862;
-        FORK_BRAUN[v][THEME_CLR_EQ_FADER] = v ? 0xC8C4BC : 0x4A4945;
-        FORK_BRAUN[v][THEME_CLR_EQ_FADER_DISABLED] = v ? 0xDCD8D0 : 0x8A867E;
-        FORK_BRAUN[v][THEME_CLR_TOAST_SURFACE] = v ? 0xF5F2EC : 0x2A2926;
-        FORK_BRAUN[v][THEME_CLR_TOAST_BORDER] = v ? 0xC4BEB4 : 0x3A3935;
-        FORK_BRAUN[v][THEME_CLR_TOAST_ORB] = v ? 0x8E897F : 0x77736C;
-        FORK_BRAUN[v][THEME_CLR_ORBIT_PRESSED] = v ? 0x2A2927 : 0x2A2927;
-        FORK_BRAUN[v][THEME_CLR_ORBIT_SHADOW] = v ? 0xA8A296 : 0xA8A296;
-        FORK_BRAUN[v][THEME_CLR_ORBIT_POINTER] = v ? 0xC8C4BC : 0xC8C4BC;
-        FORK_BRAUN[v][THEME_CLR_ORBIT_HUB] = v ? 0xF5F2EC : 0x2A2926;
-        FORK_BRAUN[v][THEME_CLR_USAGE_GRID] = v ? 0xD6D0C6 : 0x3A3935;
-        FORK_BRAUN[v][THEME_CLR_USAGE_TEXT] = v ? 0x1C1B19 : 0xECE8E0;
-        FORK_BRAUN[v][THEME_CLR_USAGE_AMBER] = v ? 0x68645E : 0xA8A39A;
-        FORK_BRAUN[v][THEME_CLR_USAGE_FAINT] = v ? 0xE4DED4 : 0x2A2926;
-        FORK_BRAUN[v][THEME_CLR_PRIMARY_PRESSED] = v ? 0xC84C12 : 0xC84C12;
-        FORK_BRAUN[v][THEME_CLR_SWITCH_SELECTED] = v ? 0xF3C7AE : 0x6A3518;
-        FORK_BRAUN[v][THEME_CLR_ART_PLACEHOLDER] = v ? 0xDCD6CB : 0x33322E;
-        FORK_BRAUN[v][THEME_CLR_USAGE_CHARGE_BAND] = v ? 0xC6DEC9 : 0x22352A;
-        FORK_BRAUN[v][THEME_CLR_USAGE_BAND] = v ? 0xD2CCC2 : 0x3E3D39;
-        /* Braun component colours are palette roles too: the renderer never owns a second palette. */
-        static const struct {
-            theme_color_role_t role;
-            uint32_t light, dark;
-        } parts[] = {
-            {THEME_CLR_CANVAS, 0xE9E5DB, 0x1B1A18},                  /* the matte body */
-            {THEME_CLR_SURFACE_STRONG, 0xF9F6EF, 0x272623},          /* the panel, dials, cards */
-            {THEME_CLR_SURFACE, 0xDFD9CD, 0x3A3833},                 /* flat keys on the panel, wells */
-            {THEME_CLR_SURFACE_RAISED, 0xD3CCBF, 0x45433D},
-            {THEME_CLR_SURFACE_PRESSED, 0xD3CCBF, 0x4A4842},
-            {THEME_CLR_SURFACE_SELECTED, 0xDFD9CD, 0x3A3833},
-            {THEME_CLR_LIST_PRESSED, 0xDFD9CD, 0x3A3833},
-            {THEME_CLR_CONTROL_TRACK, 0xCFC8BA, 0x4A4842},
-            {THEME_CLR_BORDER, 0xCDC6B8, 0x3F3D38},
-            {THEME_CLR_DOT_GRID, 0xBDB6A8, 0x0D0C0B},                /* the grille's holes */
-            {THEME_CLR_TEXT_PRIMARY, 0x1C1B19, 0xEDE9E0},
-            {THEME_CLR_TEXT_SECONDARY, 0x5F5B54, 0xACA79D},
-            {THEME_CLR_TEXT_MUTED, 0x6B675F, 0x9A958B},
-            {THEME_CLR_TEXT_DISABLED, 0xA8A296, 0x67635C},           /* unlit ticks, off */
-            {THEME_CLR_CONTROL_KNOB, 0xF6F2E9, 0x35332F},            /* a key's cap, and its glyph */
-            {THEME_CLR_ON_CONTROL, 0x1C1B19, 0xEDE9E0},
-            {THEME_CLR_CONTROL_FILL, 0x2E2D2A, 0xE4DFD5},            /* the cap of a key that is on */
-            {THEME_CLR_GRABBER, 0xC8C4BC, 0x5E5C57},
-            {THEME_CLR_ACTION_SHADOW, 0x8F897C, 0x000000},
-            {THEME_CLR_ACCENT_PRIMARY, 0xE85A16, 0xEF6A24},
-            {THEME_CLR_ACCENT_EMPHASIS, 0xE85A16, 0xEF6A24},
-            {THEME_CLR_ACCENT_IDLE, 0xE85A16, 0xEF6A24},
-            {THEME_CLR_SWITCH_ON, 0xE85A16, 0xEF6A24},
-            {THEME_CLR_STATUS_SUCCESS, 0xE85A16, 0xEF6A24},
-            {THEME_CLR_STATUS_DANGER, 0xE85A16, 0xEF6A24},
-            {THEME_CLR_PRIMARY_PRESSED, 0xC84C12, 0xD85A18},
-            {THEME_CLR_ORBIT_HUB, 0xF9F6EF, 0x272623}
-        };
-        for (unsigned i = 0; i < sizeof parts/sizeof *parts; i++)
-            FORK_BRAUN[v][parts[i].role] = v ? parts[i].light : parts[i].dark;
     }
 }
 /* Disco: the Ring palette re-tuned for text over the album cover (dark: white on a darkened cover; light: dark grey
@@ -936,7 +867,7 @@ static void fork_config_migrate(void) {
             if (cfg_get_int("disco_prog_shape", -1) < 0) cfg_set_int("disco_prog_shape", 0);
             if (cfg_get_int("disco_trackno", -1) < 0) cfg_set_int("disco_trackno", 0);
         } else {
-            cfg_set_int("theme_preset", old == 0 ? 8 /* Ring */ : THEME_PRESET_BRAUN);
+            cfg_set_int("theme_preset", old == 0 ? 8 /* Ring */ : 9 /* Braun */);
             cfg_set_int("theme_variant", (old == 0 || old == 2) ? 0 : 1);
         }
     } else if (cfg_get_int("theme_variant", -1) < 0) {
@@ -956,7 +887,7 @@ void theme_init(void) {
     zune_palettes_init();
     theme_modules_init();
     fork_config_migrate();
-    if (cfg_get_int("theme_preset", -1) == THEME_PRESET_BRAUN2) cfg_set_int("theme_preset", THEME_PRESET_BRAUN);   /* the two became one */
+    if (cfg_get_int("theme_preset", -1) == 14) cfg_set_int("theme_preset", 9);   /* Braun 2.0 became Braun */
     /* Import the retired toggle once; the three-way setting owns all new changes. */
     if (cfg_get_int("theme_auto", 0)) {
         if (cfg_set_int("theme_variant", 2) == 0) cfg_set_int("theme_auto", 0);
@@ -1518,4 +1449,20 @@ int th_disco_family(void) {
 }
 int th_ringlike(void) {
     return g_preset == THEME_PRESET_DISCO || g_preset == THEME_PRESET_ZUNE || th_simple();
+}
+
+int th_night_now(void) {
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    return tm.tm_hour >= 19 || tm.tm_hour < 7;
+}
+/* ---- the colours behind fork_theme.h's names ---- */
+uint32_t th_hex(int token) {
+    static const theme_color_role_t roles[TH_C_COUNT] = {
+        THEME_CLR_CANVAS, THEME_CLR_SURFACE, THEME_CLR_SURFACE_RAISED, THEME_CLR_CONTROL_TRACK,
+        THEME_CLR_TEXT_PRIMARY, THEME_CLR_TEXT_SECONDARY, THEME_CLR_TEXT_DISABLED, THEME_CLR_ACCENT_PRIMARY,
+        THEME_CLR_TEXT_MUTED, THEME_CLR_TEXT_LYRICS, THEME_CLR_ON_ACCENT
+    };
+    return (token >= 0 && token < TH_C_COUNT) ? theme_rgb(roles[token]) : theme_rgb(THEME_CLR_STATUS_DANGER);
 }

@@ -433,6 +433,7 @@ int  ui_np_cover_hit(int x, int y);      /* 1 = (x,y) is on the visible NP cover
 void ui_np_seek_line(lv_obj_t *bar);     /* theme: seek on this straight bar/slider instead of the ring */
 void ui_np_backdrop_enabled(int on);     /* theme: 0 = no blurred cover behind Now Playing */
 int  ui_np_seek_move(int x, int y);
+void ui_np_hold(void);                     /* a hold on Music: what Title hold says */
 int  ui_np_seek_pending(void);              /* the press is, or may still become, a seek */
 int  ui_np_seek_release(int x, int y);
 /* full-screen album-art view (stock cover.png reuse): tap the NP cover to open */

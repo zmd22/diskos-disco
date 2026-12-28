@@ -2,10 +2,9 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* The standby screen in the Braun theme: the wall clock alone and large, hour marks only, no second hand, dimmed; the
  * date in its window, the weather under the centre, the track over the 6. The hands move when the minute changes, so it
- * redraws once a minute. saver.c forwards here when th_braun(). */
+ * redraws once a minute. */
 #include "screens.h"
-#include "braun.h"
-#include "braun_saver.h"
+#include "themes/braun/braun.h"
 #include "state.h"
 #include <math.h>
 #include <stdio.h>
@@ -59,7 +58,7 @@ static lv_obj_t *line_label(lv_obj_t *root, const lv_font_t *f, uint32_t col, in
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
     return l;
 }
-void bsaver_create(lv_obj_t *root) {
+void braun_saver_create(lv_obj_t *root) {
     br_face(root);
     br_clock_face(root, CX, CY, RD, 0);                       /* hour marks only */
     g_date = br_window(root, CX + 108, CY, 58, 24);
@@ -79,7 +78,7 @@ void bsaver_create(lv_obj_t *root) {
     state_watch_clock(g_hh, minute_show);
     state_watch_weather(g_wx, weather_show);
 }
-void bsaver_set_track(const char *title, const char *artist) {
+void braun_saver_track(const char *title, const char *artist) {
     int have = title != NULL;
     if (g_title) lv_label_set_text(g_title, have ? title : "");
     if (g_artist) lv_label_set_text(g_artist, have && artist ? artist : "");

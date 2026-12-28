@@ -9,13 +9,11 @@
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "screens.h"
-#include "braun.h"
 #include "own_theme.h"
 #include "theme.h"
 #include "theme_module.h"
 #include "ipc.h"
 #include "theme_kit.h"
-#include "braun_saver.h"
 #include "disco_saver.h"
 #include "state.h"
 #include "zune_saver.h"
@@ -31,7 +29,6 @@ static void theme_create(lv_obj_t *root) {
     if (th_null()) null_saver_create(root);
     else if (own_theme()) own_theme()->saver_create(root);
     else if (th_disco_family()) dsaver_create(root);     /* Disco: the Music screen at rest */
-    else if (th_braun()) bsaver_create(root);
     else if (th_zune()) zsaver_create(root);
     else if (themed()->saver.create) themed()->saver.create(root);
 }
@@ -150,7 +147,6 @@ static void saver_put(const char *title, const char *artist) {
     if (th_null()) null_saver_track(title, artist);
     else if (own_theme()) own_theme()->saver_track(title, artist);
     else if (th_disco_family()) dsaver_set_track(title, artist);
-    else if (th_braun()) bsaver_set_track(title, artist);
     else if (th_zune()) zsaver_set_track(title, artist);
     else if (themed()->saver.track) themed()->saver.track(title, artist);
 }

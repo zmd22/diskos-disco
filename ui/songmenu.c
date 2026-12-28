@@ -16,7 +16,6 @@
 #include "zune_thumbs.h"
 #include "theme.h"
 #include "theme_module.h"
-#include "braun.h"
 #include "orbit.h"
 #include "musicdb.h"
 #include "ipc.h"
@@ -354,7 +353,7 @@ static void open_menu(const char *title, const int *acts, int n) {
             lv_obj_set_style_text_font(g_orb.icon[i], &font_theme_20, 0);
             orbit_set_on(&g_orb, i, g_fav, ui_current_accent());
         }
-        if (g_act[i] == A_DELETE && !th_braun()) lv_obj_set_style_text_color(g_orb.icon[i], ui_current_accent(), 0);
+        if (g_act[i] == A_DELETE && !plate()) lv_obj_set_style_text_color(g_orb.icon[i], ui_current_accent(), 0);
     }
     if (library_lift() || g_song_ring) orbit_hub_create(&g_orb, g_ov, hub_cb, LV_SYMBOL_LEFT, "Back");   /* Back, not Cancel */
     else orbit_hub_create(&g_orb, g_ov, hub_cb, g_gcol[0] ? LV_SYMBOL_LIST : g_is_dir ? LV_SYMBOL_DIRECTORY : LV_SYMBOL_AUDIO, "Cancel");
@@ -373,7 +372,7 @@ static void open_menu(const char *title, const int *acts, int n) {
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_width(t, 220);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-    const lv_font_t *tf = th_braun() ? br_font(16, 1) : ui_font_cjk(18);   /* Braun: Inter, international fallback kept */
+    const lv_font_t *tf = plate() ? plate()->font(16, 1) : ui_font_cjk(18);   /* Plate: Inter, international fallback kept */
     lv_obj_set_style_text_font(t, tf, 0);
     lv_obj_set_height(t, lv_font_get_line_height(tf));     /* one line + "...", never wraps into the orbit */
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
