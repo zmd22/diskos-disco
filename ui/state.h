@@ -4,6 +4,7 @@
  * How it is meant and how a screen moves over: docs/STATE.md. Only for the interface's own thread. */
 #ifndef STATE_H
 #define STATE_H
+#include "ipc.h"
 #include "lvgl/lvgl.h"
 
 /* the status icons: battery, Wi-Fi, Bluetooth */
@@ -37,4 +38,22 @@ typedef struct {
 const disc_weather_t *state_weather(void);
 void state_set_weather(const char *line);
 void state_watch_weather(lv_obj_t *widget, void (*show)(lv_obj_t *widget));
+/* the song that plays or is paused. Its position isn't here: a screen that shows it asks once a second while it is seen. */
+typedef struct {
+    int have;                   /* 0 = no song, and the texts are "" */
+    char title[200];            /* "3. Title" where Track Number is on (Disco, Null) */
+    char artist[160], album[160];
+    char path[TRACK_PATH];
+} disc_song_t;
+const disc_song_t *state_song(void);
+void state_set_song(const disc_song_t *s);
+void state_watch_song(lv_obj_t *widget, void (*show)(lv_obj_t *widget));    /* not called before the player was asked once */
+
+typedef struct {
+    int playing;                /* as MPD says */
+    int icon;                   /* what a play / pause button shows: after a tap the expected answer, until the real one is due */
+} disc_play_t;
+const disc_play_t *state_play(void);
+void state_set_play(int playing, int icon);
+void state_watch_play(lv_obj_t *widget, void (*show)(lv_obj_t *widget));
 #endif

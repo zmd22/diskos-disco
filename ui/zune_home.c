@@ -12,6 +12,7 @@
 #include "zune_dial.h"
 #include "ui.h"
 #include "zune_home.h"
+#include "textutil.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -96,7 +97,6 @@ static const zitem_t ITEMS[] = {
 #define ZP (ZN * ZC)
 static lv_obj_t *g_dial, *g_row[ZP], *g_lbl[ZP], *g_sub[ZP], *g_status, *g_tick;
 static int g_size[ZP];                  /* the font step each label is on now (zune_step), -1 unset */
-static char g_np_caption[192];
 static const lv_font_t *small_font(void) {
     return zune_font(&font_zune_bold_14);
 }
@@ -225,6 +225,14 @@ static void weather_show(lv_obj_t *dial) {
     for (int c = 0; c < ZC; c++) weather_caption(g_sub[c * ZN + WX_IDX]);
     dial_layout();
 }
+static void song_show(lv_obj_t *dial) {
+    const disc_song_t *s = state_song();
+    char b[192];
+    (void)dial;
+    text_format(b, sizeof b, "%s%s%s", s->title, s->have && s->artist[0] ? " \xC2\xB7 " : "", s->artist);
+    for (int c = 0; c < ZC; c++) lv_label_set_text(g_sub[c * ZN + NP_IDX], b);
+    dial_layout();
+}
 static void status_show(lv_obj_t *status) {
     (void)status;                                            /* every Zune screen has its own; those that can be seen follow */
     zune_status_refresh();
@@ -310,20 +318,9 @@ void zhome_create(lv_obj_t *root) {
     state_watch_status(g_status, status_show);
     state_watch_clock(g_status, status_show);
     state_watch_weather(g_dial, weather_show);
+    state_watch_song(g_dial, song_show);
 }
 
-void zhome_set_now_playing(const char *title, const char *artist, bool playing) {
-    (void)playing;
-    if (!g_sub[NP_IDX]) return;
-    char b[192];
-    if (title && artist && artist[0]) snprintf(b, sizeof b, "%s \xC2\xB7 %s", title, artist);
-    else snprintf(b, sizeof b, "%s", title ? title : "");
-    if (strcmp(g_np_caption, b)) {
-        snprintf(g_np_caption, sizeof g_np_caption, "%s", b);
-        for (int c = 0; c < ZC; c++) if (g_sub[c * ZN + NP_IDX]) lv_label_set_text(g_sub[c * ZN + NP_IDX], b);
-        dial_layout();
-    }
-}
 
 lv_obj_t *zhome_test_subtext(void) {
     return g_sub[ZN+NP_IDX];

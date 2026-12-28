@@ -107,6 +107,18 @@ int __wrap_art_make_all_sharp(const char *path, const char *c, const char *t, co
 static void test_status(int batt, int charging) {
     state_set_status((disc_status_t){ batt, charging, 1, 1 });
 }
+static void test_song(const track_state_t *st, int playing) {   /* NULL: nothing plays */
+    disc_song_t song = { 0 };
+    if (st) {
+        song.have = 1;
+        snprintf(song.title, sizeof song.title, "%s", st->title);
+        snprintf(song.artist, sizeof song.artist, "%s", st->artist);
+        snprintf(song.album, sizeof song.album, "%s", st->album);
+        snprintf(song.path, sizeof song.path, "%s", st->path);
+    }
+    state_set_song(&song);
+    state_set_play(playing, playing);
+}
 static int test_panel_off, test_state_reads, test_track_override;
 static track_state_t test_track_state;
 int __real_ui_display_is_off(void);
@@ -3612,7 +3624,7 @@ int main(int argc, char **argv) {
             printf("PASS: controlled A -> B (blocked load) -> A; final artwork=%s\n", loaded ? "present" : "missing (baseline reproduction)");
         }
         ui_publish_art_surfaces(&st, 1);
-        home_set_now_playing(st.title, st.artist, ui_current_accent(), true);
+        test_song(&st, 1);
         state_set_clock("10:09", "Saturday, 3 October");
         state_set_weather("\xEF\x86\x85  18\xC2\xB0" "C  Clear");
         test_status(getenv("QS_BATT") ? atoi(getenv("QS_BATT")) : 67, getenv("QS_CHARGE") ? atoi(getenv("QS_CHARGE")) : 0);
@@ -4605,7 +4617,7 @@ int main(int argc, char **argv) {
             assert(!disco_track_overlay_visible());
             assert(screen_current() == SCR_HOME);
             if (th_null()) {
-                null_home_update(NULL, NULL, 0);
+                test_song(NULL, 0);
                 nav_wait(50);
                 nav_touch((lv_point_t){180, 125}, 60);
                 nav_wait(80);
@@ -6547,7 +6559,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "home")) {
         home_create(root);
         state_set_clock("10:09", "Saturday, 3 October");
-        home_set_now_playing("Long title to check the round panel", "Artist", TC(ACCENT_PRIMARY), false);
+        test_song(&(track_state_t){ .title = "Long title to check the round panel", .artist = "Artist" }, 0);
         test_status(67, 0);
         lv_obj_update_layout(root);
         lv_obj_t *fav = ui_action_find("home.favourites"), *up = ui_action_find("home.upnext");
@@ -7074,13 +7086,8 @@ int main(int argc, char **argv) {
         }
     }
     if (getenv("IDLE")) {
-        void dhome_set_now_playing(const char *, const char *, lv_color_t, bool);
         void disco_art_changed(void);   /* Disco Music with nothing playing */
-        dhome_set_now_playing(NULL, NULL, lv_color_hex(0x8080FF), false);
-        if (th_null()) {
-            void null_home_update(const char *, const char *, int);
-            null_home_update(NULL, NULL, 0);
-        }
+        test_song(NULL, 0);
         for (int i = 0; i < 30; i++) {
             lv_tick_inc(10);
             lv_timer_handler();
@@ -7580,7 +7587,7 @@ int main(int argc, char **argv) {
         snprintf(st.album, sizeof st.album, "An album with a deliberately long readable name");
         snprintf(st.path, sizeof st.path, "/fixture/scroll-test.flac");
         ipc_set_external(st.title, st.artist, st.album, st.path, st.duration_ms, st.position_ms, 0, 0);
-        home_set_now_playing(st.title, st.artist, ui_current_accent(), 1);
+        test_song(&st, 1);
         lv_obj_t *root = screen_get_root(SCR_HOME), *title = find_text(root, st.title), *artist = find_text(root, st.artist), *album = find_text(root, st.album);
         assert(title && artist && album);
         kit_pass(root);
@@ -7591,7 +7598,7 @@ int main(int argc, char **argv) {
             lv_anim_t *a = lv_anim_get(labels[i], NULL);
             assert(a && lv_anim_get_repeat_count(a) == 3);
         }
-        home_set_now_playing(st.title, st.artist, ui_current_accent(), 1);
+        test_song(&st, 1);
         nav_wait(120000);
         for (int i = 0; i < 3; i++) {
             assert(lv_label_get_long_mode(labels[i]) == LV_LABEL_LONG_CLIP);
@@ -7602,7 +7609,7 @@ int main(int argc, char **argv) {
         }
         snprintf(st.path, sizeof st.path, "/fixture/next-track.flac");
         ipc_set_external(st.title, st.artist, st.album, st.path, st.duration_ms, st.position_ms, 0, 0);
-        home_set_now_playing(st.title, st.artist, ui_current_accent(), 1);
+        test_song(&st, 1);
         for (int i = 0; i < 3; i++) assert(lv_label_get_long_mode(labels[i]) == LV_LABEL_LONG_SCROLL_CIRCULAR);
         const char *g[] = {LV_SYMBOL_PLAY, LV_SYMBOL_PAUSE, LV_SYMBOL_NEXT, LV_SYMBOL_PREV};
         for (int i = 0; i < 4; i++) {
@@ -7616,7 +7623,7 @@ int main(int argc, char **argv) {
         snprintf(st.album, sizeof st.album, "Album");
         snprintf(st.path, sizeof st.path, "/fixture/short.flac");
         ipc_set_external(st.title, st.artist, st.album, st.path, st.duration_ms, st.position_ms, 0, 0);
-        home_set_now_playing(st.title, st.artist, ui_current_accent(), 1);
+        test_song(&st, 1);
         nav_wait(50);
         for (int i = 0; i < 3; i++) assert(lv_obj_get_style_text_align(labels[i], 0) == (cfg_get_int("simple_title_al", 0) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER));
         puts("PASS: Squash long metadata scrolls three cycles and settles at the first character; new short text restores saved alignment; identity restart and action feedback preserved");
@@ -7805,8 +7812,7 @@ int main(int argc, char **argv) {
         screen_home();
         nav_wait(250);
         simple_cfg_set_int_deferred("memory_play", 0);
-        void dhome_set_now_playing(const char *, const char *, lv_color_t, bool);
-        dhome_set_now_playing(NULL, NULL, TC(ACCENT_PRIMARY), false);
+        test_song(NULL, 0);
         nav_wait(100);
         nav_touch((lv_point_t){180, 205}, 50);
         nav_wait(250);

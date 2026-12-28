@@ -652,6 +652,7 @@ static void library_reread(void) {
     g_reread_at = lv_tick_get();
     library_ensure_capacity(); /* grow row buffers if a clean first-boot 1-song alloc just gained thousands */
     library_refresh();        /* rebuild whatever Library view is showing */
+    dhome_songs_changed();
     albumwall_prewarm_seed(); /* queue covers for any newly-scanned albums (no Album-view visit required) */
 }
 static void scanner_poll(lv_timer_t *t) {
@@ -2829,6 +2830,7 @@ int main(int argc, char **argv) {
             st.position_ms + 1500 < g_play_initpos)) {
             g_play_pending = 0;
         }
+        if (bl_state != 2) state_set_play(playing, ui_pp_icon_playing(playing));
         int card = sd_io_allowed();                         /* once it opens, a paused song's details can be read from the file */
         if (bl_state != 2 && (st.seq != last || playing != last_playing || card != last_card || ui_take_art_force())) {
             last = st.seq;
@@ -2836,10 +2838,14 @@ int main(int argc, char **argv) {
             last_playing = playing;
             if (strcmp(st.have_track ? st.path : "", np_last_path)) ui_perf_note("track-reported");
             ui_update(&st);
+            static disc_song_t song;                             /* static: a kilobyte */
+            song.have = st.have_track;
+            snprintf(song.title, sizeof song.title, "%s", st.have_track ? st.title : "");
+            snprintf(song.artist, sizeof song.artist, "%s", st.have_track ? st.artist : "");
+            snprintf(song.album, sizeof song.album, "%s", st.have_track ? st.album : "");
+            snprintf(song.path, sizeof song.path, "%s", st.have_track ? st.path : "");
             /* Disco Options > Track Number: "3. Title" (the number from the tags, looked up once per track) */
-            const char *np_title = st.have_track ? st.title : NULL;
-            static char np_numbered[200];
-            if (np_title && ((th_disco_family() && simple_cfg_get_int("disco_trackno", 0)) || (th_null() && simple_cfg_get_int("null_trackno", 0)))) {
+            if (st.have_track && ((th_disco_family() && simple_cfg_get_int("disco_trackno", 0)) || (th_null() && simple_cfg_get_int("null_trackno", 0)))) {
                 static char tn_path[TRACK_PATH];
                 static int tn_posid = -1, tn_no;
                 if (strcmp(tn_path, st.path) || tn_posid != st.pos_id) {
@@ -2850,14 +2856,9 @@ int main(int argc, char **argv) {
                     if (st.pos_id > 0 && mdb_song_subtrack(st.path, st.pos_id, &sub, &cue, &iso) == 1) tn_no = sub;   /* a CUE/ISO track */
                     else if (!ipc_external_active()) tn_no = mdb_track_no_by_path(st.path);
                 }
-                if (tn_no > 0) {
-                    snprintf(np_numbered, sizeof np_numbered, "%d. %s", tn_no, np_title);
-                    np_title = np_numbered;
-                }
+                if (tn_no > 0) snprintf(song.title, sizeof song.title, "%d. %s", tn_no, st.title);
             }
-            home_set_now_playing(np_title,
-                                 st.have_track ? st.artist : NULL,
-                                 ui_current_accent(), playing);
+            state_set_song(&song);
             /* The art + backdrop surfaces only change on a TRACK change (or when a decode completes -
              * re-pushed below), not on every position tick. Re-setting the 360px backdrop image each
              * second re-invalidated the whole screen and defeated partial rendering. Track identity is

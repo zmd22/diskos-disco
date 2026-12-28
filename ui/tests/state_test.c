@@ -67,6 +67,33 @@ int main(void) {
     state_set_weather("");                          /* switched off */
     assert(!state_weather()->temp[0] && !state_weather()->brief[0]);
 
+    /* the song: silence until the player was asked, then as the others */
+    calls[1] = 0;
+    b = lv_obj_create(root);
+    state_watch_song(b, show_b);
+    assert(calls[1] == 0);
+    state_set_song(&(disc_song_t){ 0 });            /* "no song" is an answer too */
+    assert(calls[1] == 1);
+    disc_song_t song = { .have = 1, .title = "Title", .artist = "Artist", .path = "/a.flac" };
+    state_set_song(&song);
+    state_set_song(&song);
+    assert(calls[1] == 2 && !strcmp(state_song()->title, "Title"));
+    strcpy(song.path, "/b.flac");                   /* another file with the same tags */
+    state_set_song(&song);
+    assert(calls[1] == 3);
+    state_watch_song(root, show_b);                 /* built late */
+    assert(calls[1] == 4);
+
+    /* playing or paused, and the button after a tap that came to nothing */
+    calls[1] = 0;
+    state_watch_play(b, show_b);
+    state_set_play(0, 0);
+    assert(calls[1] == 1);
+    state_set_play(0, 1);
+    assert(calls[1] == 2 && !state_play()->playing && state_play()->icon);
+    state_set_play(0, 0);
+    assert(calls[1] == 3 && !state_play()->icon);
+
     puts("ok");
     return 0;
 }

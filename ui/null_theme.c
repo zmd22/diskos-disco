@@ -594,6 +594,8 @@ void null_clockinfo_apply(void)
             lv_obj_add_flag(music_weather, LV_OBJ_FLAG_HIDDEN);
     }
 }
+static void song_show(lv_obj_t *l);
+static void play_show(lv_obj_t *screen);
 void null_home_create(lv_obj_t *r)
 {
     home = r;
@@ -670,6 +672,8 @@ void null_home_create(lv_obj_t *r)
     state_watch_status(music_status, status_show);
     state_watch_clock(music_clock, music_clock_show);
     state_watch_weather(music_weather, music_weather_show);
+    state_watch_song(title, song_show);
+    state_watch_play(r, play_show);
 }
 /* Nothing playing: the size of the library under the title, and Shuffle all / Browse where the progress line was */
 static lv_obj_t *idle_row;
@@ -713,30 +717,31 @@ static void idle_apply(void)
         lv_obj_move_foreground(idle_row);
     }
 }
-void null_home_update(const char *t, const char *a, int p)
+static void song_show(lv_obj_t *l)
 {
-    have = t != NULL;
-    playing = !!p;
+    const disc_song_t *s = state_song();
+    char b[192];
+    have = s->have;
     idle_apply();
-    if (!t)
-        a = idle_count;
-    if (title) {
-        char b[192];
-        theme_upper(b, sizeof b, t ? t : "NOT PLAYING");   /* the wide face: "nothing playing" would have to scroll */
-        if (strcmp(last_title, b)) {
-            snprintf(last_title, sizeof last_title, "%s", b);
-            text_set(title, b);
-            ui_music_scroll(title);
-            ui_music_scroll(artist);
-            ui_music_scroll(album);
-        }
-        theme_upper(b, sizeof b, a ? a : "");
-        if (strcmp(last_artist, b)) {
-            snprintf(last_artist, sizeof last_artist, "%s", b);
-            text_set(artist, b);
-            ui_music_scroll(artist);
-        }
+    theme_upper(b, sizeof b, have ? s->title : "NOT PLAYING");   /* the wide face: "nothing playing" would have to scroll */
+    if (strcmp(last_title, b)) {
+        snprintf(last_title, sizeof last_title, "%s", b);
+        text_set(l, b);
+        ui_music_scroll(l);
+        ui_music_scroll(artist);
+        ui_music_scroll(album);
     }
+    theme_upper(b, sizeof b, have ? s->artist : idle_count);
+    if (strcmp(last_artist, b)) {
+        snprintf(last_artist, sizeof last_artist, "%s", b);
+        text_set(artist, b);
+        ui_music_scroll(artist);
+    }
+}
+static void play_show(lv_obj_t *screen)
+{
+    (void)screen;
+    playing = state_play()->icon;
     controls_paint();
 }
 /* The cover decoder owns source pixels. Copy/average once per art publication

@@ -82,6 +82,15 @@ static void radio_show(lv_obj_t *l) {
     snprintf(r, sizeof r, "%s%s%s", wifi ? LV_SYMBOL_WIFI : "", wifi && bt ? " " : "", bt ? LV_SYMBOL_BLUETOOTH : "");
     if (strcmp(lv_label_get_text(l), r)) lv_label_set_text(l, r);
 }
+static void song_show(lv_obj_t *l) {
+    const disc_song_t *s = state_song();
+    lv_label_set_text(l, s->have ? s->title : "Not playing");
+    lv_obj_set_style_text_color(l, s->have ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
+    lv_label_set_text(g_artist, s->artist);
+}
+static void play_show(lv_obj_t *button) {
+    ui_pp_glyph(lv_obj_get_child(button, 0), state_play()->icon);
+}
 /* "Thu 17 Sep" -> "THU 17" */
 static void date_show(lv_obj_t *l) {
     const char *date = state_clock()->date, *d = date + strcspn(date, "0123456789");
@@ -138,21 +147,8 @@ void bhome_create(lv_obj_t *root) {
     state_watch_status(g_radio, radio_show);
     state_watch_clock(g_date, date_show);
     state_watch_weather(g_wx, weather_show);
+    state_watch_song(g_title, song_show);
+    state_watch_play(g_pp, play_show);
     lv_timer_create(tick_cb, 1000, NULL);
     hands();                                                             /* first paint even before Home shows */
-}
-void bhome_set_now_playing(const char *title, const char *artist, bool playing) {
-    static char last[2][160];                    /* labels in "..." mode rewrite their text, so compare with what was set */
-    const char *want[2] = { title ? title : "Not playing", artist ? artist : "" };
-    lv_obj_t *lab[2] = { g_title, g_artist };
-    for (int i = 0; i < 2; i++) if (lab[i] && strncmp(last[i], want[i], sizeof last[i] - 1)) {
-        snprintf(last[i], sizeof last[i], "%s", want[i]);
-        lv_label_set_text(lab[i], want[i]);
-    }
-    if (g_title) lv_obj_set_style_text_color(g_title, title ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-    if (g_pp) {
-        lv_obj_t *l = lv_obj_get_child(g_pp, 0);
-        const char *g = playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY;
-        if (l && strcmp(lv_label_get_text(l), g)) lv_label_set_text(l, g);
-    }
 }

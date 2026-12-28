@@ -237,57 +237,36 @@ static void status_show(lv_obj_t *l) {
 }
 
 static lv_obj_t *g_hb_lib, *g_hb_srch;   /* Library / Search, recoloured with the album */
-void home_set_now_playing(const char *title, const char *artist,
-                          lv_color_t accent, bool playing)
-{
-    if (th_braun()) {
-        bhome_set_now_playing(title, artist, playing);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_now_playing(title, artist, playing);
-        return;
-    }
-    if (th_classic()) {
-        chome_set_now_playing(title, artist, playing);
-        return;
-    }
-    if (th_null()) {
-        null_home_update(title, artist, playing);
-        return;
-    }
-    if (th_disco_family()) {
-        dhome_set_now_playing(title, artist, accent, playing);
-        return;
-    }
-    g_accent = accent;
+static void accent_paint(void) {
+    if (!g_np_title) return;
+    g_accent = ui_current_accent();
     ring_button_style(g_hb_lib);
-    ring_button_style(g_hb_srch);   /* the buttons follow the album colour */
-
-    if (g_np_title) {
-        const char *nt = title ? title : "Not Playing";
-        if (strcmp(lv_label_get_text(g_np_title), nt)) {
-            lv_label_set_text(g_np_title, nt);
-            ui_music_scroll(g_np_title);
-            ui_music_scroll(g_np_artist);
-
-        }
-        lv_obj_set_style_text_color(g_np_title, title ? accent : TC(TEXT_DISABLED), 0);   /* idle: quiet grey */
+    ring_button_style(g_hb_srch);
+    lv_obj_set_style_text_color(g_np_title, state_song()->have ? g_accent : TC(TEXT_DISABLED), 0);   /* idle: quiet grey */
+    lv_obj_set_style_arc_color(g_ring, g_accent, LV_PART_INDICATOR);
+    lv_obj_set_style_text_color(g_np_state, g_accent, 0);
+    lv_obj_set_style_bg_color(g_np_thumb, g_accent, 0);
+    if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, g_accent, LV_PART_INDICATOR);
+}
+static void song_show(lv_obj_t *l) {
+    const disc_song_t *s = state_song();
+    const char *title = s->have ? s->title : "Not Playing";
+    int another = strcmp(lv_label_get_text(l), title);
+    if (another) {
+        lv_label_set_text(l, title);
+        ui_music_scroll(l);
     }
-    if (g_ring) lv_obj_set_style_arc_color(g_ring, accent, LV_PART_INDICATOR);
-    if (g_np_state) lv_obj_set_style_text_color(g_np_state, accent, 0);
-    if (g_np_artist && strcmp(lv_label_get_text(g_np_artist), artist ? artist : "")) {
-        lv_label_set_text(g_np_artist, artist ? artist : "");
+    if (another || strcmp(lv_label_get_text(g_np_artist), s->artist)) {
+        lv_label_set_text(g_np_artist, s->artist);
         ui_music_scroll(g_np_artist);
     }
-    if (g_np_state) lv_label_set_text(g_np_state, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-
-    if (g_np_thumb) lv_obj_set_style_bg_color(g_np_thumb, accent, 0);
-    if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, accent, LV_PART_INDICATOR);
+    accent_paint();
+}
+static void play_show(lv_obj_t *l) {
+    ui_pp_glyph(l, state_play()->icon);
 }
 
-/* repaint the now-playing capsule with the live accent (called from ui.c apply_accent so
- * Home tracks the same colour as Now Playing - static or album-dynamic). */
+/* The accent is another one (ui.c): Home shows the same as Now Playing. */
 void home_set_accent(lv_color_t accent)
 {
     if (th_zune()) {
@@ -299,12 +278,7 @@ void home_set_accent(lv_color_t accent)
         dhome_set_accent(accent);
         return;
     }
-    g_accent = accent;
-    if (g_ring) lv_obj_set_style_arc_color(g_ring, accent, LV_PART_INDICATOR);
-    if (g_np_title) lv_obj_set_style_text_color(g_np_title, accent, 0);
-    if (g_np_state) lv_obj_set_style_text_color(g_np_state, accent, 0);
-    if (g_np_thumb) lv_obj_set_style_bg_color(g_np_thumb, accent, 0);
-    if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, accent, LV_PART_INDICATOR);
+    accent_paint();
 }
 
 /* full-screen blurred backdrop (the 360px gblur'd cover), or NULL to clear -> black */
@@ -540,6 +514,8 @@ void home_create(lv_obj_t *root)
     state_watch_status(g_status, status_show);
     state_watch_clock(g_clock, clock_show);
     state_watch_weather(g_weather, weather_show);
+    state_watch_song(g_np_title, song_show);
+    state_watch_play(g_np_state, play_show);
     home_shortcuts_create(root);
     g_np_capsule = g_ring;                                   /* the progress tick below keys off this */
     lv_timer_create(np_progress_tick, 1000, NULL);
