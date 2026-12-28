@@ -72,8 +72,9 @@ Disc Shelf’s native integration is part of the GPL-3.0-or-later UI.
 
 SMB3 uses libsmb2 6.3, upstream commit
 `2bcb014b23a8c8cccf534eea8bda2fe5df453cfd`, under LGPL-2.1-or-later.
-Unmodified corresponding source and upstream notices/licence texts are retained
-in `ui/vendor/libsmb2/`; the compile recipe is `ui/tools/build_smb.py`.
+Its source and upstream notices/licence texts are in `ui/vendor/libsmb2/`. Changed by Disco:
+AES-128-CCM (`lib/aes128ccm.c`, new `lib/aes128ccm-msa.c`), which uses the vector permute method of
+[Mike Hamburg](https://shiftleft.org/papers/vector_aes/) with tables of our own (`ui/tools/aes_msa_tables.py`), no code taken over; the compile recipe is `ui/tools/build_smb.py`.
 The full tagged repository supplies the UI and library sources needed to rebuild
 and relink this static executable; use the repository toolchain/build guide.
 No SMB server, Kerberos or discovery utility is included in the firmware.
