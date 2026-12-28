@@ -614,6 +614,7 @@ mount --make-rprivate /
 s=$(mktemp -d); mount -t tmpfs s "$s"
 mkdir -p "$s/tmp/sdcard" "$s/run"; cp -a /tmp/sim "$s/tmp/sim"; cp -a /usr/data "$s/data"; mkdir "$s/sd"; mount -t tmpfs sd "$s/sd"; cp -a /media/sd/. "$s/sd"
 mount --bind "$s/data" /usr/data; mount --bind "$s/run" /run; mount --bind "$s/sd" /media/sd; mount --bind "$s/sd" "$s/tmp/sdcard"
+case $3 in /tmp/*) mkdir -p "$s$3"; mount --bind "$3" "$s$3";; esac     # --out there, or it is hidden
 mount --rbind "$s/tmp" /tmp; ip link set lo up
 exec setpriv --bounding-set=-sys_time,-sys_boot,-sys_module python3 "$1" "$2"    # Date & Time would set this machine's clock
 """
@@ -628,7 +629,7 @@ def robot(a):
     logged(WORK / "build-robot.log", "make", "-C", tree / "ui", "CROSS=", f"EXTRA_CFLAGS={ROBOT_FLAGS}", "LDLIBS=-lm -lrt -lcrypt",
            "LDFLAGS=-pthread -no-pie -Wl,--gc-sections -fsanitize=address", f"-j{os.cpu_count()}", "robot")
     logged(WORK / "build-robot-art.log", "make", "-C", tree / "ui", "CROSS=", "diskos-artdec")
-    dest = Path(a.out or WORK / "robots")
+    dest = Path(a.out or WORK / "robots").resolve()
     dest.mkdir(parents=True, exist_ok=True)
     for f in dest.glob(f"{a.what}-*"):                       # the last run's
         f.unlink()
@@ -642,7 +643,7 @@ def robot(a):
         job.write_text(json.dumps({"what": a.what, "exe": str(exe), "out": str(f), "seconds": a.seconds, "seed": seed,
                                    "conf": {**NO_TIPS, "theme_preset": themes[theme], "font_size": a.size, "screenoff_idx": 0, "idle_off_idx": 0}}))
         with open(dest / f"worker-{name}.txt", "w") as log:
-            subprocess.run(["unshare", "-mpfn", "--kill-child", "--mount-proc", "bash", "-c", ALONE_SIM, "-", str(HERE / "robot.py"), str(job)],
+            subprocess.run(["unshare", "-mpfn", "--kill-child", "--mount-proc", "bash", "-c", ALONE_SIM, "-", str(HERE / "robot.py"), str(job), str(dest)],
                            stdout=log, stderr=log, timeout=a.seconds + 300)
         job.unlink()
         return name, json.loads(f.read_text()) if f.exists() else {"ok": False, "why": f"the robot itself failed: {dest}/worker-{name}.txt"}
