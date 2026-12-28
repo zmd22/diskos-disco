@@ -287,7 +287,7 @@ static void open_menu(const char *title, const int *acts, int n) {
         dunkel_menu(title, acts, n);
         return;
     }
-    if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || th_null())) {
+    if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || blocks())) {
         static const int order[] = {A_MIX, A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
         static const char *const names[] = {"Mix", "Play next", "Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
         static const char *const icons[] = {"@mix", LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_PLUS, TH_IC_HEART, "@sphere", LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
@@ -332,10 +332,10 @@ static void open_menu(const char *title, const int *acts, int n) {
         static const char *const NCAP[A_N] = { [A_QUEUE] = "+Queue", [A_PLAYLIST] = "+List", [A_FAV] = "Fav", [A_ALBUM] = "Album",
                                                [A_ARTIST] = "Artist", [A_INFO] = "Info", [A_TAGS] = "Tags", [A_LYRICS] = "Lyrics", [A_VQUEUE] = "Queue", [A_MIX] = "Mix" };   /* Null: its wide face */
         for (int i = 0; i < g_nact; i++) {
-            const char *const *c = th_null() ? NCAP : SCAP;
+            const char *const *c = blocks() ? NCAP : SCAP;
             if (c[g_act[i]]) it[i].cap = c[g_act[i]];
             if (g_act[i] == A_LYRICS) it[i].glyph = LV_SYMBOL_AUDIO;
-            if (g_act[i] == A_VQUEUE) it[i].glyph = th_null() ? LV_SYMBOL_RIGHT : LV_SYMBOL_BARS;
+            if (g_act[i] == A_VQUEUE) it[i].glyph = blocks() ? LV_SYMBOL_RIGHT : LV_SYMBOL_BARS;
         }
     }
     g_sel = g_sel_next;
@@ -439,7 +439,7 @@ void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {
     snprintf(g_name, sizeof g_name, "%s", name);
     static const int M[10] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
     int A[10], n = 0;
-    int list = pivot() || th_dunkel() || th_disco() || th_simple() || th_null();   /* a ring of eight has no room for Mood */
+    int list = pivot() || th_dunkel() || th_disco() || th_simple() || blocks();   /* a ring of eight has no room for Mood */
     for (int i = 0; i < 10; i++) if (((list && sphere_ui_enabled()) || M[i] != A_MOOD) && (pivot() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? song_first() : M[i];
     open_menu(name, A, n);
 }

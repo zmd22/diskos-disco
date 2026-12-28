@@ -5,7 +5,6 @@
 #include "azjump.h"
 #include "discshelf.h"
 #include "theme_module.h"
-#include "null_theme.h"
 #include "lvgl/src/indev/lv_indev_private.h"   /* long_pr_sent: was the press that sent this click a long press? */
 #include "screens.h"
 #include "discfw.h"
@@ -37,8 +36,8 @@ static int s_current = SCR_HOME;
 static int s_popping;
 static int s_stack[16];
 static int s_sp = 0;
-#define PUSH_MS (th_simple()?180:th_null()?200:pivot()?200:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
-#define POP_MS (th_simple()?140:th_null()?180:pivot()?160:240) //   /* exit faster than entrance - a premium-motion reflex */
+#define PUSH_MS (th_simple()?180:blocks()?200:pivot()?200:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
+#define POP_MS (th_simple()?140:blocks()?180:pivot()?160:240) //   /* exit faster than entrance - a premium-motion reflex */
 static int s_anim = 1;   /* slide transitions; disabled by /usr/data/anim_off */
 static int s_skip;       /* the next change shows at once: the caller animates it itself (Disco immersive) */
 
@@ -146,9 +145,9 @@ static void transition(int from, int to, int dir)
     azjump_close_active();
     albumwall_visible(to == SCR_ALBUMWALL);
     crash_crumb(to);
-    if (!th_disco_family() && !th_null()) disco_editor_back();
-    if (th_null()) null_screen_leaving();
-    if (th_null() && to == SCR_QUICK) {
+    if (!th_disco_family() && !blocks()) disco_editor_back();
+    if (blocks()) blocks()->leaving();
+    if (blocks() && to == SCR_QUICK) {
         npmenu_close_transients();
         songmenu_close();
         fileops_close();
@@ -156,25 +155,25 @@ static void transition(int from, int to, int dir)
         quicksettings_build();
         lv_obj_remove_flag(s_roots[to], LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(s_roots[to]);
-        null_qs_slide(1);
-        null_screen_entered(to);
+        blocks()->qs_slide(1);
+        blocks()->entered(to);
         return;
     }
-    if (th_null() && from == SCR_QUICK) {
+    if (blocks() && from == SCR_QUICK) {
         s_skip = 1;
         transition_core(from, to, dir);
         root_rest(s_roots[from]);
         lv_obj_remove_flag(s_roots[from], LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(s_roots[from]);
-        null_qs_slide(0);
-        null_screen_entered(to);
+        blocks()->qs_slide(0);
+        blocks()->entered(to);
         return;
     }                             /* the crash recorder's trail of screens */
     if (th_disco_family()) disco_screen_entering(to);   /* picker visibility first: the lists curve around it */
     if (from == SCR_SAVER) saver_left();
     transition_core(from, to, dir);
-    if (th_disco_family() || th_null()) onboarding_screen(to, 0);
-    if (th_null()) null_screen_entered(to);
+    if (th_disco_family() || blocks()) onboarding_screen(to, 0);
+    if (blocks()) blocks()->entered(to);
     if (th_disco_family()) disco_screen_entered(to, (to >= 0 && to < SCR_COUNT) ? s_roots[to] : NULL);   /* backdrop, glass, picker on top */
     if (to == SCR_SAVER) saver_entered(s_roots[to]);
 }
@@ -338,7 +337,7 @@ static void transition_core(int from, int to, int dir)
 void screen_show(int which)
 {
     if (which < 0 || which >= SCR_COUNT) return;
-    if ((th_disco_family() || th_null()) && which == SCR_NOWPLAYING && !disco_np_wanted()) {
+    if ((th_disco_family() || blocks()) && which == SCR_NOWPLAYING && !disco_np_wanted()) {
         screen_home();
         return;
     }   /* Disco/Null: ordinary playback routes to Music; only explicit Immersive enters the shared NP root. */
@@ -634,7 +633,7 @@ void screens_init(void)
     ui_create(s_roots[SCR_NOWPLAYING]);
     boot_step("now playing");
     fbpan_glide_enable(1);
-    if (th_null()) null_init(parent);
+    if (blocks()) blocks()->init(parent);
     if (th_disco_family()) disco_init(parent);   /* the cover backdrops, the sheen and the menu picker */
 
     screen_show(SCR_HOME);

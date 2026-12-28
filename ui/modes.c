@@ -174,7 +174,7 @@ static void paint(int slot, const char *glyph) {
         zmodes_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }   /* slot = orbit index, or -1 for none */
-    if ((th_disco_family() || th_null() || themed()->column)) {
+    if ((th_disco_family() || blocks() || themed()->column)) {
         disco_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }
@@ -317,7 +317,7 @@ static void squash_modes_create(lv_obj_t *root) {
     for (int k = 0; k < mode_count(); k++) {
         int i = mode_slot(k);
         /* six rows: Dunkel (its straight column) and Null (its large face) scroll; Squash tightens to fit the panel */
-        int roomy = th_dunkel() || th_null();
+        int roomy = th_dunkel() || blocks();
         int tight = mode_count() > 5;
         int y = roomy ? 60 + k * 54 : tight ? 58 + k * 44 : 60 + k * 48, h = roomy ? 50 : tight ? 41 : 44;
         lv_obj_t *r = squash_menu_row_at(root, y, h, MODES[i].glyph, TF(UI_24), MODES[i].name, NULL, NULL);
@@ -325,7 +325,7 @@ static void squash_modes_create(lv_obj_t *root) {
         sendout_icon(i, lv_obj_get_child(r, 0), 24);
         ui_on(r, disco_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
     }
-    if (th_dunkel() || th_null()) {                                     /* the last row scrolls up into view */
+    if (th_dunkel() || blocks()) {                                     /* the last row scrolls up into view */
         lv_obj_add_flag(root, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_scroll_dir(root, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
@@ -425,7 +425,7 @@ void modes_create(lv_obj_t *root) {
         b2modes_create(root);
         return;
     }
-    if (th_simple() || th_null()) {
+    if (th_simple() || blocks()) {
         squash_modes_create(root);
         return;
     }
@@ -447,7 +447,7 @@ void modes_create(lv_obj_t *root) {
         mark_selected();
         return;
     }
-    if ((th_disco_family() || th_null())) {
+    if ((th_disco_family() || blocks())) {
         disco_title(root, "Working mode");
             memset(g_drow, 0, sizeof g_drow);
         for (int k = 0; k < mode_count(); k++) {

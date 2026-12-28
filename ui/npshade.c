@@ -14,6 +14,7 @@
 #include "screens.h"
 #include "state.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "ipc.h"
 #include "simple_theme.h"
@@ -50,7 +51,7 @@ int npshade_active(void) {
 }
 
 static void text_for_theme(char *out, int cap, const char *s) {
-    if (th_null()) theme_upper(out, cap, s);
+    if (blocks()) theme_upper(out, cap, s);
     else snprintf(out, (size_t)cap, "%s", s);
 }
 static char g_cover_path[TRACK_PATH];   /* the song the cover was set for: the cover buffer is reused, so a new song (or a
@@ -232,7 +233,7 @@ static void nudge(void *o, int32_t v) {
 static void tab(lv_color_t ink) {
     lv_obj_t *b = box(g_ov, 180 - TAB_W / 2, SHADE_H - TAB_H / 2, TAB_W, TAB_H + TAB_H / 2, TC(SURFACE_RAISED));
     lv_obj_move_to_index(b, 1);   /* behind the buttons: only its lower part shows */
-    lv_obj_set_style_radius(b, th_null() ? 0 : TAB_H / 2, 0);
+    lv_obj_set_style_radius(b, blocks() ? 0 : TAB_H / 2, 0);
     lv_obj_set_ext_click_area(b, 24);
     lv_obj_add_event_cb(b, tab_ev, LV_EVENT_SHORT_CLICKED, NULL);
     g_tab = lv_obj_create(b);
@@ -248,7 +249,7 @@ static void tab(lv_color_t ink) {
         lv_line_set_points(l, v, 3);
         lv_obj_set_pos(l, 7, 5 + i * 11);
         lv_obj_set_style_line_width(l, 4, 0);
-        lv_obj_set_style_line_rounded(l, !th_null(), 0);
+        lv_obj_set_style_line_rounded(l, !blocks(), 0);
         lv_obj_set_style_line_color(l, i ? ink : theme_color_mix(ink, TC(SURFACE_RAISED), 130), 0);
     }
     lv_anim_t a;
@@ -293,8 +294,8 @@ void npshade_open(void) {
     lv_obj_align(g_batt, LV_ALIGN_LEFT_MID, 184, 4);
 
     lv_obj_t *fr = box(g_ov, COVER_X, COVER_Y, COVER, COVER, TC(SURFACE_RAISED));   /* an image's own radius does not clip it */
-    lv_obj_set_style_radius(fr, th_null() ? 0 : 10, 0);
-    lv_obj_set_style_clip_corner(fr, !th_null(), 0);
+    lv_obj_set_style_radius(fr, blocks() ? 0 : 10, 0);
+    lv_obj_set_style_clip_corner(fr, !blocks(), 0);
     lv_obj_remove_flag(fr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_center(text(fr, theme_font_default(THEME_FONT_UI_36), TC(TEXT_DISABLED), LV_SYMBOL_AUDIO));   /* no cover: a note */
     g_cover = lv_image_create(fr);
@@ -308,7 +309,7 @@ void npshade_open(void) {
     const lv_font_t *ft = TF(UI_24), *fa = TF(UI_18);
     if (ft->dsc == theme_font_default(THEME_FONT_UI_24)->dsc) ft = ui_font_cjk(24);
     if (fa->dsc == theme_font_default(THEME_FONT_UI_18)->dsc) fa = ui_font_cjk(18);
-    g_title = text(g_ov, th_null() ? TF(UI_20) : ft, tx, "");
+    g_title = text(g_ov, blocks() ? TF(UI_20) : ft, tx, "");
     g_artist = text(g_ov, fa, TC(TEXT_SECONDARY), "");
     place_text();
 

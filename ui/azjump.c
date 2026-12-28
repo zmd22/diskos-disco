@@ -16,7 +16,6 @@
 #include <string.h>
 #include <ctype.h>
 #include "config.h"
-#include "null_theme.h"
 
 #include <stdlib.h>
 
@@ -76,7 +75,7 @@ static char wheel_glyph(char c) {
 }
 static const lv_font_t *wheel_font(int big) {
     if (plate()) return big ? TF(UI_36) : TF(UI_22);   /* Plate: a larger wheel; Inter with letters at 36 */
-    if (th_null()) return big ? TF(UI_36) : TF(UI_16);
+    if (blocks()) return big ? TF(UI_36) : TF(UI_16);
     if (pivot()) {
         
         
@@ -107,7 +106,7 @@ static void wheel_paint(azjump_t *a) {
 /* The letter wheel as a rim index: a few letters stand along the right edge, the current one on an accent disc at three
  * o'clock. They follow the finger continuously, and the list behind stays in view and jumps along. */
 static int rim_mode(void) {
-    return th_disco_family() || th_null() || pivot();
+    return th_disco_family() || blocks() || pivot();
 }   /* every theme but Ring and Braun */
 static int rim_left(void) {
     return disco_mirror();
@@ -222,12 +221,12 @@ static void rim_draw(lv_event_t *e) {
     int cx = 180+side*(RIM_DOT_R+out);
     lv_draw_rect_dsc_t dot;
     lv_draw_rect_dsc_init(&dot);
-    dot.radius = th_null() ? 4 : LV_RADIUS_CIRCLE;
+    dot.radius = blocks() ? 4 : LV_RADIUS_CIRCLE;
     dot.bg_color = TC(ACCENT_PRIMARY);
     dot.bg_opa = (lv_opa_t)r->show;
     lv_area_t box = {cx-RIM_DOT, 180-RIM_DOT, cx+RIM_DOT, 180+RIM_DOT};
     lv_draw_rect(layer, &dot, &box);
-    rim_letter(layer, text[r->current], th_null() ? TF(UI_28) : TF(UI_24), TC(ON_ACCENT), r->show, cx, 180+(int)lroundf(((float)r->current-r->pos)*8));
+    rim_letter(layer, text[r->current], blocks() ? TF(UI_28) : TF(UI_24), TC(ON_ACCENT), r->show, cx, 180+(int)lroundf(((float)r->current-r->pos)*8));
 }
 static void rim_refresh(rim_t *r, int all) {
     if (all) {
@@ -495,7 +494,7 @@ static void wheel_open(azjump_t *a) {
     if (b2) plate()->face(a->wheel);   /* Plate: the plain body, an orange focus key */
     lv_obj_set_size(a->focus, fd, fd);
     lv_obj_set_pos(a->focus, 180-fd/2, 46-fd/2);
-    lv_obj_set_style_radius(a->focus, th_null() ? 3 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(a->focus, blocks() ? 3 : LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(a->focus, TC(ACCENT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(a->focus, 255, 0);
     lv_obj_set_style_shadow_color(a->focus, TC(ACCENT_PRIMARY), 0);
@@ -568,7 +567,7 @@ void azjump_position(azjump_t *a, char letter, int x, int y) {
         }
         lv_obj_set_size(a->btn, 34, 34);
         lv_obj_set_pos(a->btn, px-17, py-17);
-        lv_obj_set_style_radius(a->btn, th_null() ? 3 : LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_radius(a->btn, blocks() ? 3 : LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(a->btn, TC(SURFACE_RAISED), 0);
         lv_obj_set_style_bg_opa(a->btn, 110, 0);
         lv_obj_set_style_border_width(a->btn, 1, 0);
@@ -587,7 +586,7 @@ void azjump_position(azjump_t *a, char letter, int x, int y) {
     }
     lv_obj_set_size(a->btn, 28, 28);
     lv_obj_set_pos(a->btn, x-14, y-14);
-    lv_obj_set_style_radius(a->btn, th_null() ? 0 : themed()->framed ? 4 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(a->btn, blocks() ? 0 : themed()->framed ? 4 : LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(a->btn, TC(ACCENT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(a->btn, LV_OPA_COVER, 0);
     kit_keep(a->btn);
@@ -733,8 +732,8 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
     lv_obj_set_pos(a->btn, 308, 158);
     lv_obj_set_size(a->btn, 44, 44);
     lv_obj_set_style_radius(a->btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(a->btn, th_null() ? TC(FIXED_MEDIA_BLACK) : TC(SURFACE_RAISED), 0);
-    lv_obj_set_style_bg_opa(a->btn, th_null() ? 128 : LV_OPA_90, 0);
+    lv_obj_set_style_bg_color(a->btn, blocks() ? TC(FIXED_MEDIA_BLACK) : TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(a->btn, blocks() ? 128 : LV_OPA_90, 0);
     lv_obj_set_style_bg_color(a->btn, TC(SURFACE_SELECTED), LV_STATE_PRESSED);
     lv_obj_set_ext_click_area(a->btn, 10);
     lv_obj_add_flag(a->btn, LV_OBJ_FLAG_PRESS_LOCK);
@@ -743,7 +742,7 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
     lv_obj_t *azl = lv_label_create(a->btn);
     lv_label_set_text(azl, "A-Z");
     lv_obj_set_style_text_font(azl, TF(UI_14), 0);
-    if (th_disco_family() || th_null()) {
+    if (th_disco_family() || blocks()) {
         lv_obj_set_pos(a->btn, 138, 316);
         lv_obj_set_size(a->btn, 84, 36);
         lv_label_set_text(azl, "A - Z");
@@ -759,8 +758,8 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
     lv_obj_set_user_data(a->grid, a);
     lv_obj_set_size(a->grid, 360, 360);
     lv_obj_set_pos(a->grid, 0, 0);
-    lv_obj_set_style_bg_color(a->grid, th_null() ? TC(FIXED_MEDIA_BLACK) : TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(a->grid, th_null() ? 128 : th_simple() ? 255 : LV_OPA_80, 0);
+    lv_obj_set_style_bg_color(a->grid, blocks() ? TC(FIXED_MEDIA_BLACK) : TC(CANVAS), 0);
+    lv_obj_set_style_bg_opa(a->grid, blocks() ? 128 : th_simple() ? 255 : LV_OPA_80, 0);
     lv_obj_add_flag(a->grid, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(a->grid, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(a->grid, grid_bg_cb, LV_EVENT_CLICKED, NULL);
@@ -834,10 +833,10 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
             lv_obj_t *cell = lv_obj_get_child(a->grid, (int32_t)(i + 1));   /* child 0 is the "Jump to" label */
             lv_obj_set_size(cell, 42, 42);
             lv_obj_set_pos(cell, cx - 21, cy - 21);
-            lv_obj_set_style_radius(cell, th_null() || themed()->framed ? 4 : LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_radius(cell, blocks() || themed()->framed ? 4 : LV_RADIUS_CIRCLE, 0);
             lv_obj_set_style_bg_color(cell, TC(SURFACE_RAISED), 0);
             lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
-            if (th_null()) {
+            if (blocks()) {
                 lv_obj_set_style_border_width(cell, 1, 0);
                 lv_obj_set_style_border_color(cell, TC(BORDER), 0);
             }
@@ -883,12 +882,12 @@ void azjump_show(azjump_t *a, int on) {
         } else
             if (!wheel_mode(a)) {
                 lv_obj_t *l = lv_obj_get_child(a->btn, 0);
-                int pill = th_disco_family() || th_null();
+                int pill = th_disco_family() || blocks();
                 lv_obj_set_pos(a->btn, pill ? 138 : 308, pill ? 316 : 158);
                 lv_obj_set_size(a->btn, pill ? 84 : 44, pill ? 36 : 44);
                 lv_obj_set_style_radius(a->btn, LV_RADIUS_CIRCLE, 0);
-                lv_obj_set_style_bg_color(a->btn, th_null() ? TC(FIXED_MEDIA_BLACK) : TC(SURFACE_RAISED), 0);
-                lv_obj_set_style_bg_opa(a->btn, th_null() ? 128 : LV_OPA_90, 0);
+                lv_obj_set_style_bg_color(a->btn, blocks() ? TC(FIXED_MEDIA_BLACK) : TC(SURFACE_RAISED), 0);
+                lv_obj_set_style_bg_opa(a->btn, blocks() ? 128 : LV_OPA_90, 0);
                 lv_label_set_text(l, pill ? "A - Z" : "A-Z");
                 lv_obj_set_style_text_font(l, pill ? TF(UI_16) : TF(UI_14), 0);
                 lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);

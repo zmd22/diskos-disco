@@ -11,16 +11,7 @@
 
 #include <string.h>
 #include <stdio.h>
-#include "null_theme.h"
 #include "ui.h"
-/* Learning is per theme, not shared with an already-used Disco setup. */
-static const char *hint_key(const char *key) {
-    if (!th_null()) return key;
-    static const char *const from[] = {"hint_menu", "hint_nav", "hint_library", "hint_music", "hint_shortcuts", "hint_lock", "hint_starts", "disco_nav_hint", "disco_hints", "hint_back", "hint_home", "hint_quick", "hint_radio_hold", "hint_seek", "hint_precision", "hint_music_gestures", "hint_clock", "hint_volume", "hint_az", "hint_flow", "hint_immersive", "hint_popup", "hint_handle", "hint_eq", "hint_rim", "hint_brightness", "hint_pick", "hint_shelf_pick"};
-    static const char *const to[] = {"null_hint_menu", "null_hint_nav", "null_hint_library", "null_hint_music", "null_hint_shortcuts", "null_hint_lock", "null_hint_starts", "null_nav_hint", "null_hints", "null_hint_back", "null_hint_home", "null_hint_quick", "null_hint_radio_hold", "null_hint_seek", "null_hint_precision", "null_hint_music_gestures", "null_hint_clock", "null_hint_volume", "null_hint_az", "null_hint_flow", "null_hint_immersive", "null_hint_popup", "null_hint_handle", "null_hint_eq", "null_hint_rim", "null_hint_brightness", "null_hint_pick", "null_hint_shelf_pick"};
-    for (unsigned i = 0; i < sizeof from/sizeof *from; i++) if (!strcmp(key, from[i])) return to[i];
-    return key;
-}
 static const char *keys[] = {"hint_menu", "hint_nav", "hint_library", "hint_music", "hint_shortcuts", "hint_lock", "hint_back", "hint_home", "hint_quick", "hint_radio_hold", "hint_seek", "hint_precision", "hint_music_gestures", "hint_clock", "hint_volume", "hint_az", "hint_flow", "hint_immersive", "hint_popup", "hint_handle", "hint_eq", "hint_rim", "hint_brightness", "hint_pick", "hint_shelf_pick"};
 static const int limits[] = {2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 static const char *text[] = {NULL, "Arrows: sections\nTap icon: open", "Hold an item\nfor actions", "Tap title for more", NULL,
@@ -50,24 +41,24 @@ const char *onboarding_gesture_text(int id) {
     if (id == HINT_BACK) return disco_mirror() ? "Swipe left from the right edge to go back." : "Swipe right from the left edge to go back.";
     if (id == HINT_QUICK && simple_cfg_get_int("qs_style", 0) == 1) return "Pull down: what\'s playing.\nPull again for Quick Settings.";
     if (id == HINT_AZ && simple_cfg_get_int("library_seeking", 0) == 1) return "Tap the letter dot, then turn:\nclockwise on, counter-clockwise back.";
-    if (id == HINT_QUICK) return th_null() ? "Pull down from the top for QS. Swipe up beside the panel, tap outside, or tap its bottom arrow to close." : "Pull down from the top for QS; swipe up to close.";
-    if (id == HINT_NAV) return th_null() ? "Tap the side arrow for the menu. Drag text or the handle to browse; tap an item to open." : "Tap the side tab for the menu. Arrows browse; centre icon opens. Double-tap / hold shortcuts are configurable.";
+    if (id == HINT_QUICK) return blocks() ? "Pull down from the top for QS. Swipe up beside the panel, tap outside, or tap its bottom arrow to close." : "Pull down from the top for QS; swipe up to close.";
+    if (id == HINT_NAV) return blocks() ? "Tap the side arrow for the menu. Drag text or the handle to browse; tap an item to open." : "Tap the side tab for the menu. Arrows browse; centre icon opens. Double-tap / hold shortcuts are configurable.";
     if (id == HINT_HANDLE) {
         static const char *names[] = {"Music", "Search", "Queue", "Up Next", "Shortcuts", "Quick Settings", "Volume", "Screen off", "Play/Pause", "Next track", "Nothing", "Shuffle!"};
         _Static_assert(sizeof names/sizeof *names == DISCO_NAV_COUNT, "one hint per menu action");
         static char tip[192];
-        int tap = simple_cfg_get_int("null_nav_double", DISCO_NAV_SEARCH), hold = simple_cfg_get_int("null_nav_hold", DISCO_NAV_MUSIC);
+        int tap = simple_cfg_get_int(theme_key("disco_nav_double"), DISCO_NAV_SEARCH), hold = simple_cfg_get_int(theme_key("disco_nav_hold"), DISCO_NAV_MUSIC);
         if (tap < 0 || tap >= DISCO_NAV_COUNT) tap = DISCO_NAV_SEARCH;
         if (hold < 0 || hold >= DISCO_NAV_COUNT) hold = DISCO_NAV_MUSIC;
         snprintf(tip, sizeof tip, "Double-tap: %s\nHold centre: %s\nDrag to browse.\nHold ends to scroll.", names[tap], names[hold]);
         return tip;
     }
     if (id == HINT_MUSIC) {
-        int action = simple_cfg_get_int(th_null() ? "null_title_hold" : "disco_title_hold", 0);
+        int action = simple_cfg_get_int(theme_key("disco_title_hold"), 0);
         return action == 0 ? "Tap the title for track actions and Mood. Hold for Immersive." : action == 1 ? "Tap the title for track actions and Mood. Hold to favourite / unfavourite." : "Tap the title for track actions and Mood. Title hold is disabled.";
     }
     if (id == HINT_SHORTCUTS) return disco_mirror() ? "Swipe right across Music to open Shortcuts." : "Swipe left across Music to open Shortcuts.";
-    if (id == HINT_MUSIC_GESTURES) return th_null() ? "In Gestures mode: double-tap track text to play/pause; swipe right for next, left for previous." : "In Gestures mode: double-tap the lower field to play/pause; swipe right for next, left for previous.";
+    if (id == HINT_MUSIC_GESTURES) return blocks() ? "In Gestures mode: double-tap track text to play/pause; swipe right for next, left for previous." : "In Gestures mode: double-tap the lower field to play/pause; swipe right for next, left for previous.";
     if (id == HINT_CLOCK) return "Tap the clock for Weather. Hold the top strip to hide clock/status; hold it again to show.";
     if (id == HINT_IMMERSIVE) return simple_cfg_get_int("imm_scrub", 0)                      /* Circular control: taps don't close it */
         ? (simple_cfg_get_int("imm_scrub_action", 0) == 1 ? "Turn the artwork for volume.\nSwipe from the edge to return." : "Turn the artwork to seek.\nSwipe from the edge to return.")
@@ -95,12 +86,12 @@ void onboarding_dismiss(void) {
     }
 }
 static int eligible(int id) {
-    int mode = simple_cfg_get_int(hint_key("disco_hints"), 0);
-    if (!started || (!th_disco_family() && !th_null()) || mode == 2 || (shown & (1u<<id))) return 0;
+    int mode = simple_cfg_get_int(theme_key("disco_hints"), 0);
+    if (!started || (!th_disco_family() && !blocks()) || mode == 2 || (shown & (1u<<id))) return 0;
     if (mode == 1) return 1; /* explicitly On: once per context per session, even after learning */
-    if (id < HINT_BACK && id != HINT_LOCK && simple_cfg_get_int(hint_key("hint_starts"), 0) >= 5) return 0;   /* the lock tip is new in also for settled users */
-    int fallback = id == HINT_MENU && simple_cfg_get_int(hint_key("disco_nav_hint"), 0) ? 2 : 0;
-    return simple_cfg_get_int(hint_key(keys[id]), fallback) < limits[id];
+    if (id < HINT_BACK && id != HINT_LOCK && simple_cfg_get_int(theme_key("hint_starts"), 0) >= 5) return 0;   /* the lock tip is new in also for settled users */
+    int fallback = id == HINT_MENU && simple_cfg_get_int(theme_key("disco_nav_hint"), 0) ? 2 : 0;
+    return simple_cfg_get_int(theme_key(keys[id]), fallback) < limits[id];
 }
 static void show_pill(int id);
 static void onboarding_discovered_quiet(int id);
@@ -122,7 +113,7 @@ static void timeout(lv_timer_t *t) {
 static void menu_hint_cb(lv_event_t *e) {
     (void)e;
     onboarding_discovered(HINT_MENU);
-    if (th_null()) null_nav_set_open(1);
+    if (blocks()) blocks()->drawer(1);
     else disco_nav_set_open(1);
 }
 static void offer(lv_timer_t *t) {
@@ -139,7 +130,7 @@ static void offer(lv_timer_t *t) {
     }
     if (id < 0 && menu_open) {
         if (eligible(HINT_NAV)) id = HINT_NAV;
-        else if (th_null() && eligible(HINT_HANDLE)) id = HINT_HANDLE;
+        else if (blocks() && eligible(HINT_HANDLE)) id = HINT_HANDLE;
     }
     else if (id < 0 && (current == SCR_HOME || current == SCR_LIBRARY)) {
         track_state_t st;
@@ -155,8 +146,8 @@ static void offer(lv_timer_t *t) {
             for (unsigned i = 0; i < sizeof choices/sizeof *choices; i++) {
                 int h = choices[i];
                 if ((h == HINT_MUSIC || h == HINT_SEEK || h == HINT_PRECISION) && !st.have_track) continue;
-                if (h == HINT_PRECISION && th_null()) continue;
-                if (h == HINT_MUSIC_GESTURES && !th_dunkel() && simple_cfg_get_int(th_null() ? "null_controls" : "disco_controls", 0) != 2) continue;
+                if (h == HINT_PRECISION && blocks()) continue;
+                if (h == HINT_MUSIC_GESTURES && !th_dunkel() && simple_cfg_get_int(theme_key("disco_controls"), 0) != 2) continue;
                 if (h == HINT_MUSIC_GESTURES && th_dunkel() && !st.have_track) continue;   /* Dunkel: the cover's gestures */
                 if (eligible(h)) {
                     id = h;
@@ -199,7 +190,7 @@ static void show_pill(int id) {
         y = 104;
         x = 82;
         w = 196;
-        if (simple_cfg_get_int(th_null() ? "null_title_hold" : "disco_title_hold", 0) == 0) message = "Tap title for more\nHold it for full screen";
+        if (simple_cfg_get_int(theme_key("disco_title_hold"), 0) == 0) message = "Tap title for more\nHold it for full screen";
     }   /* Title Hold: Immersive */
     if (id == HINT_SHORTCUTS) {
         y = 104;
@@ -207,8 +198,8 @@ static void show_pill(int id) {
         w = 196;
         message = disco_mirror() ? "Swipe right for shortcuts" : "Swipe left for shortcuts";
     }
-    if (th_null() && id == HINT_NAV) message = "Drag text to browse\nHandle: double tap / hold";
-    if (th_null() && id == HINT_MENU) {
+    if (blocks() && id == HINT_NAV) message = "Drag text to browse\nHandle: double tap / hold";
+    if (blocks() && id == HINT_MENU) {
         x = disco_mirror() ? 54 : 148;
         message = disco_mirror() ? LV_SYMBOL_LEFT " Open drawer" : "Open drawer " LV_SYMBOL_RIGHT;
     }
@@ -241,7 +232,7 @@ static void show_pill(int id) {
     lv_obj_t *label = lv_label_create(pill);
     lv_label_set_text(label, message);
     lv_obj_set_style_text_font(label, th_dunkel() ? TF(UI_16) : TF(UI_18), 0);
-    lv_obj_set_style_text_color(label, th_null() || th_dunkel() ? TC(TEXT_PRIMARY) : TC(FIXED_MEDIA_WHITE), 0);
+    lv_obj_set_style_text_color(label, blocks() || th_dunkel() ? TC(TEXT_PRIMARY) : TC(FIXED_MEDIA_WHITE), 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     if (id == HINT_MENU && !th_dunkel()) {
         lv_obj_set_pos(pill, x, y);
@@ -287,7 +278,7 @@ static void show_pill(int id) {
     if (id >= HINT_BACK) onboarding_discovered_quiet(id);
 }
 static void schedule(void) {
-    if (!started || (!th_disco_family() && !th_null()) || simple_cfg_get_int(hint_key("disco_hints"), 0) == 2) return;
+    if (!started || (!th_disco_family() && !blocks()) || simple_cfg_get_int(theme_key("disco_hints"), 0) == 2) return;
     if (current == SCR_SAVER) return;
     cancel(&offer_timer);
     offer_timer = lv_timer_create(offer, 800, NULL);
@@ -313,25 +304,25 @@ void onboarding_library(int actionable) {
     }
 }
 static void onboarding_discovered_quiet(int id) {     /* count it as seen without taking the pill away */
-    int count = simple_cfg_get_int(hint_key(keys[id]), 0);
+    int count = simple_cfg_get_int(theme_key(keys[id]), 0);
     if (count >= limits[id]) return;
     cfg_begin();
-    simple_cfg_set_int_deferred(hint_key(keys[id]), count+1);
+    simple_cfg_set_int_deferred(theme_key(keys[id]), count+1);
     if (cfg_commit() < 0) {
-        simple_cfg_set_int_deferred(hint_key(keys[id]), count);
+        simple_cfg_set_int_deferred(theme_key(keys[id]), count);
         cfg_flush();
     }
 }
 void onboarding_discovered(int id) {
-    if (!started || (!th_disco_family() && !th_null()) || id < 0 || id >= HINT_COUNT) return;
+    if (!started || (!th_disco_family() && !blocks()) || id < 0 || id >= HINT_COUNT) return;
     onboarding_dismiss();
-    int fallback = id == HINT_MENU && simple_cfg_get_int(hint_key("disco_nav_hint"), 0) ? 2 : 0;
-    int count = simple_cfg_get_int(hint_key(keys[id]), fallback);
+    int fallback = id == HINT_MENU && simple_cfg_get_int(theme_key("disco_nav_hint"), 0) ? 2 : 0;
+    int count = simple_cfg_get_int(theme_key(keys[id]), fallback);
     if (count >= limits[id]) return;
     cfg_begin();
-    simple_cfg_set_int_deferred(hint_key(keys[id]), count+1);
+    simple_cfg_set_int_deferred(theme_key(keys[id]), count+1);
     if (cfg_commit() < 0) {
-        simple_cfg_set_int_deferred(hint_key(keys[id]), count);
+        simple_cfg_set_int_deferred(theme_key(keys[id]), count);
         cfg_flush();
     }
 }
@@ -355,19 +346,19 @@ static void input_cb(lv_event_t *e) {
 static void healthy_start(lv_timer_t *t) {
     startup_timer = NULL;
     lv_timer_delete(t);
-    int n = simple_cfg_get_int(hint_key("hint_starts"), 0);
+    int n = simple_cfg_get_int(theme_key("hint_starts"), 0);
     if (n < 5) {
         cfg_begin();
-        simple_cfg_set_int_deferred(hint_key("hint_starts"), n+1);
+        simple_cfg_set_int_deferred(theme_key("hint_starts"), n+1);
         if (cfg_commit() < 0) {
-            simple_cfg_set_int_deferred(hint_key("hint_starts"), n);
+            simple_cfg_set_int_deferred(theme_key("hint_starts"), n);
             cfg_flush();
         }
     }
-    if (simple_cfg_get_int(hint_key("disco_hints"), 0) == 0 && simple_cfg_get_int(hint_key("hint_starts"), 0) >= 5) onboarding_dismiss();
+    if (simple_cfg_get_int(theme_key("disco_hints"), 0) == 0 && simple_cfg_get_int(theme_key("hint_starts"), 0) >= 5) onboarding_dismiss();
 }
 void onboarding_start(void) {
-    if (started || (!th_disco_family() && !th_null())) return;
+    if (started || (!th_disco_family() && !blocks())) return;
     started = 1;
     current = screen_current();
     for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) lv_indev_add_event_cb(in, input_cb, LV_EVENT_PRESSED, NULL);
@@ -383,22 +374,22 @@ void onboarding_mode_changed(void) {
 }
 int onboarding_reset(void) {
     int old[HINT_COUNT+3];
-    old[0] = simple_cfg_get_int(hint_key("hint_starts"), 0);
-    old[1] = simple_cfg_get_int(hint_key("disco_nav_hint"), 0);
-    old[2] = simple_cfg_get_int(hint_key("disco_hints"), 0);
-    for (int i = 0; i < HINT_COUNT; i++) old[i+3] = simple_cfg_get_int(hint_key(keys[i]), i == HINT_MENU && old[1] ? 2 : 0);
+    old[0] = simple_cfg_get_int(theme_key("hint_starts"), 0);
+    old[1] = simple_cfg_get_int(theme_key("disco_nav_hint"), 0);
+    old[2] = simple_cfg_get_int(theme_key("disco_hints"), 0);
+    for (int i = 0; i < HINT_COUNT; i++) old[i+3] = simple_cfg_get_int(theme_key(keys[i]), i == HINT_MENU && old[1] ? 2 : 0);
     cfg_begin();
     int error = 0;
-    error |= simple_cfg_set_int_deferred(hint_key("hint_starts"), 0);
-    error |= simple_cfg_set_int_deferred(hint_key("disco_nav_hint"), 0);
-    error |= simple_cfg_set_int_deferred(hint_key("disco_hints"), 0);
-    for (int i = 0; i < HINT_COUNT; i++) error |= simple_cfg_set_int_deferred(hint_key(keys[i]), 0);
+    error |= simple_cfg_set_int_deferred(theme_key("hint_starts"), 0);
+    error |= simple_cfg_set_int_deferred(theme_key("disco_nav_hint"), 0);
+    error |= simple_cfg_set_int_deferred(theme_key("disco_hints"), 0);
+    for (int i = 0; i < HINT_COUNT; i++) error |= simple_cfg_set_int_deferred(theme_key(keys[i]), 0);
     int result = cfg_commit();
     if (error < 0 || result < 0) {
-        simple_cfg_set_int_deferred(hint_key("hint_starts"), old[0]);
-        simple_cfg_set_int_deferred(hint_key("disco_nav_hint"), old[1]);
-        simple_cfg_set_int_deferred(hint_key("disco_hints"), old[2]);
-        for (int i = 0; i < HINT_COUNT; i++) simple_cfg_set_int_deferred(hint_key(keys[i]), old[i+3]);
+        simple_cfg_set_int_deferred(theme_key("hint_starts"), old[0]);
+        simple_cfg_set_int_deferred(theme_key("disco_nav_hint"), old[1]);
+        simple_cfg_set_int_deferred(theme_key("disco_hints"), old[2]);
+        for (int i = 0; i < HINT_COUNT; i++) simple_cfg_set_int_deferred(theme_key(keys[i]), old[i+3]);
         cfg_flush();
         return -1;
     }

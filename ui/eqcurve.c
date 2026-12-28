@@ -37,8 +37,8 @@ static void look(void) {
     K.bg = TC(CANVAS);
     K.fg = TC(TEXT_PRIMARY);
     K.mut = TC(TEXT_SECONDARY);
-    K.acc = th_null() || themed()->one_ink ? K.fg : ui_current_accent();
-    K.on = th_null() || themed()->one_ink ? K.bg : theme_on_color(K.acc);
+    K.acc = blocks() || themed()->one_ink ? K.fg : ui_current_accent();
+    K.on = blocks() || themed()->one_ink ? K.bg : theme_on_color(K.acc);
     K.surf = TC(SURFACE);
     if (abs(K.surf.green - K.bg.green) < 12 || th_disco()) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
     K.line = theme_color_mix(K.fg, K.bg, pivot() ? 45 : themed()->eq == THEME_EQ_DITHER ? 90 : 55);
@@ -62,7 +62,7 @@ static void look(void) {
     } else if (themed()->eq == THEME_EQ_DITHER) {
         K.dither = K.sq = 1;
         K.lw = 3;
-    } else if (th_null()) {
+    } else if (blocks()) {
         K.pix = K.sq = 1;
         K.fill = 0;
     } else if (plate()) {
@@ -262,7 +262,7 @@ static const lv_font_t *face(int px) {
 static void say(lv_obj_t *l, const char *text) {           /* in the theme's own case */
     char b[96];
     if (pivot()) text_lower(b, sizeof b, text);
-    else if (th_null()) theme_upper(b, sizeof b, text);
+    else if (blocks()) theme_upper(b, sizeof b, text);
     else snprintf(b, sizeof b, "%s", text);
     if (strcmp(lv_label_get_text(l), b)) lv_label_set_text(l, b);
 }

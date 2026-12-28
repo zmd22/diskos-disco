@@ -335,17 +335,16 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
-    [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
     [THEME_PRESET_SIMPLE] = { "Squash", FORK_SIMPLE[0], FORK_SIMPLE[1] },
     [THEME_PRESET_DUNKEL] = { "Dunkel", FORK_DUNKEL[0], FORK_DUNKEL[1] },
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
- [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel" };
+ [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
 }
@@ -357,7 +356,7 @@ const uint32_t *theme_preset_palette(int preset, int variant) {
 static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
-    {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
+    {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO},
     {80, THEME_PRESET_SIMPLE}
 };
 static int g_nshown;
@@ -465,18 +464,7 @@ static void theme_fonts_install(void) {
             if (choice == 0) face = original[i];
             else if (choice == 1) face = inter[i];
         }
-        if (th_null() && cfg_get_int("null_music_fonts", 0) == 3) {
-            extern const lv_font_t null_dot_31, null_dot_36, null_vt323_18, null_vt323_24, null_vt323_27, null_vt323_30, null_vt323_33;
-            if (r == THEME_FONT_HEADER || r == THEME_FONT_CLOCK) face = &null_dot_31;
-            else if (r == THEME_FONT_HEADER_SM) face = &null_dot_31;
-            else if (px >= 28) face = &null_dot_36;
-            else if (px >= 22) face = &null_dot_31;
-            else if (px >= 20) face = &null_vt323_33;
-            else if (px >= 18) face = &null_vt323_30;
-            else if (px >= 16) face = &null_vt323_27;
-            else if (px >= 14) face = &null_vt323_24;
-            else face = &null_vt323_18;
-        }
+        if (themed()->face && themed()->face(r, px)) face = themed()->face(r, px);
         g_tf[r] = *face;
         /* the chain of the role's size; 12 px and under: Montserrat 12 (symbols) before it */
         static lv_font_t small;
@@ -510,7 +498,7 @@ const lv_font_t *theme_font_smaller(const lv_font_t *f) {   /* the theme's next 
     static const theme_font_role_t R[] = { THEME_FONT_UI_24, THEME_FONT_UI_20, THEME_FONT_UI_18, THEME_FONT_UI_16,
                                            THEME_FONT_UI_14, THEME_FONT_UI_12 };
     if (!g_def || !f) return NULL;
-    if (th_null()) {
+    if (blocks()) {
         const int px[] = {14, 16, 18, 20};
         for (int k = 0; k < 4; k++) if (f == ui_font_cjk(px[k])) return theme_font((theme_font_role_t)(THEME_FONT_USER_14+k));
     }
@@ -533,7 +521,7 @@ const lv_font_t *theme_font_substitute(const lv_font_t *f) {
         { &lv_font_montserrat_32, THEME_FONT_UI_24 }, { &lv_font_montserrat_36, THEME_FONT_UI_24 },
         { &lv_font_montserrat_40, THEME_FONT_UI_24 } };
     if (!g_def || !f) return NULL;
-    if (th_null() || themed()->own_names) {
+    if (blocks() || themed()->own_names) {
         const int px[] = {14, 16, 18, 20};
         for (int k = 0; k < 4; k++) if (f == ui_font_cjk(px[k])) return theme_font((theme_font_role_t)(THEME_FONT_USER_14+k));
     }
@@ -643,59 +631,6 @@ static void disco_palettes_init(void) {
             p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = 0xDDE1E6;
             p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = 0x0B8FAA;   /* cyan, darkened to read on light */
             p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-        }
-    }
-}
-static void null_palettes_init(void) {
-    int scheme = cfg_get_int("null_palette", 0);
-    int matrix = scheme == 2;
-    uint32_t off = matrix ? 0x39FF14 : scheme == 1 ? 0xFF3045 : 0x009FFF;
-    uint32_t on = matrix ? 0xFFFFFF : scheme == 1 ? 0xC5F56A : 0xFFE34D;
-    for (int v = 0; v < 2; v++) {
-        uint32_t *p = FORK_NULL[v];
-        memcpy(p, DEFAULT_DARK, sizeof FORK_NULL[v]);
-        for (int r = THEME_CLR_CANVAS; r <= THEME_CLR_RAISED_PRESSED; r++) p[r] = 0;
-        p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = 0x18232B;
-        p[THEME_CLR_OUTLINE_BRIGHT] = on;
-        p[THEME_CLR_TEXT_PRIMARY] = on;
-        p[THEME_CLR_TEXT_SECONDARY] = off;
-        p[THEME_CLR_TEXT_MUTED] = off;
-        p[THEME_CLR_TEXT_DISABLED] = 0x666B70;
-        p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = 0xC7BD76;
-        p[THEME_CLR_TEXT_LYRICS] = on;
-        p[THEME_CLR_TEXT_SEPARATOR] = off;
-        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = off;
-        p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_CONTROL_TRACK_STRONG] = off;
-        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = on;
-        p[THEME_CLR_CONTROL_FILL_MUTED] = off;
-        p[THEME_CLR_ON_CONTROL] = on;
-        p[THEME_CLR_CONTROL_OFF] = 0;
-        p[THEME_CLR_GRABBER] = off;
-        p[THEME_CLR_PAGE_DOT_ACTIVE] = on;
-        p[THEME_CLR_PAGE_DOT_INACTIVE] = off;
-        p[THEME_CLR_KEY_SURFACE] = 0;
-        p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x15212B;
-        p[THEME_CLR_KEY_TEXT] = off;
-        p[THEME_CLR_SWITCH_OFF] = off;
-        p[THEME_CLR_SWITCH_ON] = on;
-        p[THEME_CLR_SWITCH_KNOB] = 0;
-        p[THEME_CLR_INPUT_CURSOR] = on;
-        p[THEME_CLR_INPUT_PLACEHOLDER] = off;
-        p[THEME_CLR_ACTION_SURFACE] = 0;
-        p[THEME_CLR_ON_ACTION] = off;
-        p[THEME_CLR_ACTION_SHADOW] = 0;
-        p[THEME_CLR_WIDGET_PRIMARY] = on;
-        p[THEME_CLR_WIDGET_TRACK] = off;
-        p[THEME_CLR_ON_ACCENT] = 0;
-        p[THEME_CLR_SIGNAL_ACTIVE] = on;
-        p[THEME_CLR_STATUS_SUCCESS] = DEFAULT_DARK[THEME_CLR_STATUS_SUCCESS];
-        p[THEME_CLR_STATUS_INFO] = off;
-        p[THEME_CLR_FOLDER_ICON] = off;
-        if (matrix) {
-            p[THEME_CLR_BORDER] = p[THEME_CLR_BORDER_STRONG] = 0x12330D;
-            p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = off;
-            p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x10280B;
-            p[THEME_CLR_STATUS_SUCCESS] = off;
         }
     }
 }
@@ -845,7 +780,6 @@ static void fork_config_migrate(void) {
 void theme_init(void) {
     fork_palettes_init();
     disco_palettes_init();
-    null_palettes_init();
     simple_palettes_init();
     dunkel_palettes_init();
     theme_modules_init();
@@ -864,7 +798,7 @@ void theme_init(void) {
     int outdoor = cfg_get_int("outdoor", 0) == 1 && !themed()->pivot;
     g_outdoor = outdoor;
     g_variant = (outdoor || cfg_get_int("theme_variant", 0) == 1) ? 1 : 0;
-    if (g_preset == THEME_PRESET_NULL || th_dunkel()) g_variant = 0;   /* dark-only themes */
+    if (!theme_auto_supported()) g_variant = 0;   /* dark-only themes */
     if (theme_auto_supported() && cfg_get_int("theme_variant", 0) == 2 && !outdoor) {
         time_t now = time(NULL);
         struct tm tm;
@@ -1390,10 +1324,7 @@ int theme_ring_light(void) {
     return g_preset == THEME_PRESET_DISCO && g_variant == 1;
 }
 int theme_auto_supported(void) {
-    return g_preset != THEME_PRESET_NULL && !th_dunkel();
-}
-int th_null(void) {
-    return g_preset == THEME_PRESET_NULL;
+    return !th_dunkel() && !themed()->no_light;
 }
 int th_disco(void) {
     return g_preset == THEME_PRESET_DISCO;

@@ -387,7 +387,7 @@ void songinfo_create(lv_obj_t *root)
         g_cell[i] = cell;
 
         lv_obj_t *k = lv_label_create(cell);
-        lv_label_set_text(k, th_null() ? NULL_KEYS[i] : KEYS[i]);
+        lv_label_set_text(k, blocks() ? NULL_KEYS[i] : KEYS[i]);
         lv_obj_set_width(k, 78);
         lv_obj_set_style_text_align(k, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(k, TF(UI_12), 0);
@@ -498,7 +498,7 @@ void songinfo_create(lv_obj_t *root)
             lv_label_set_long_mode(g_val[i], LV_LABEL_LONG_WRAP);
         }
     }
-    if (th_null()) {
+    if (blocks()) {
         lv_obj_add_flag(g_ring, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_header, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_header, THEME_TITLE_STEPPED);
@@ -565,11 +565,11 @@ void songinfo_create(lv_obj_t *root)
         kit_keep(g_title);
         kit_keep(g_artist);
     }
-    if (!th_disco_family() && !th_null()) {   /* Zune and Graphite left above */
+    if (!th_disco_family() && !blocks()) {   /* Zune and Graphite left above */
         lv_obj_set_height(list, 308 - lv_obj_get_style_y(list, 0) - 4);
         autotag_button(root, 312);
     }
-    if (!th_null()) {   /* the key column fits its longest name ("Sample Rate" stayed on two lines); the value gives way */
+    if (!blocks()) {   /* the key column fits its longest name ("Sample Rate" stayed on two lines); the value gives way */
         int need = 0;
         for (int i = 0; i < F_COUNT; i++) {
             const char *t = lv_label_get_text(g_key[i]);
@@ -690,7 +690,7 @@ static void zsi_build(lv_obj_t *root, lv_obj_t *list) {
 static void header_update(const track_state_t *st) {         /* cover (the playing track's), ring, title, artist */
     if (!g_ring) return;
     int current = !g_pinned;
-    if (th_null()) {
+    if (blocks()) {
         char up[192];
         theme_upper(up, sizeof up, st->title[0] ? st->title : "Untitled");
         lv_label_set_text(g_title, up);
@@ -706,7 +706,7 @@ static void header_update(const track_state_t *st) {         /* cover (the playi
     if (dsc) {
         const lv_image_dsc_t *d = dsc;
         lv_image_set_src(g_cover_img, dsc);
-        if (d->header.w > 0) lv_image_set_scale(g_cover_img, (uint32_t)((plate() ? 96 : (th_disco_family() || th_null()) ? (th_null() ? 56 : 52) : 88) * 256 / d->header.w) + 2);
+        if (d->header.w > 0) lv_image_set_scale(g_cover_img, (uint32_t)((plate() ? 96 : (th_disco_family() || blocks()) ? (blocks() ? 56 : 52) : 88) * 256 / d->header.w) + 2);
         lv_obj_center(g_cover_img);
         lv_obj_remove_flag(g_cover_img, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_cover_note, LV_OBJ_FLAG_HIDDEN);
@@ -739,20 +739,20 @@ static void autotag_button(lv_obj_t *root, int y) {
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 132, 36);
     lv_obj_align(b, LV_ALIGN_TOP_MID, 0, y);
-    lv_obj_set_style_radius(b, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(b, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(b, th_null() ? 0 : 205, 0);
+    lv_obj_set_style_bg_opa(b, blocks() ? 0 : 205, 0);
     lv_obj_set_style_border_width(b, th_dunkel() ? 0 : 1, 0);
-    lv_obj_set_style_border_color(b, th_null() ? TC(TEXT_PRIMARY) : TC(BORDER), 0);
+    lv_obj_set_style_border_color(b, blocks() ? TC(TEXT_PRIMARY) : TC(BORDER), 0);
     if (th_dunkel()) lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE_RAISED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_set_ext_click_area(b, 6);
     lv_obj_add_event_cb(b, autotag_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, th_null() ? "AUTO-TAG" : LV_SYMBOL_DOWNLOAD "  Auto-tag");
+    lv_label_set_text(l, blocks() ? "AUTO-TAG" : LV_SYMBOL_DOWNLOAD "  Auto-tag");
     lv_obj_set_style_text_font(l, TF(UI_16), 0);
-    lv_obj_set_style_text_color(l, th_null() ? TC(TEXT_PRIMARY) : TC(TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_color(l, blocks() ? TC(TEXT_PRIMARY) : TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
 }
 /* Output row: "Bluetooth \xC2\xB7 LDAC" with the codec the headphones are really running (BlueALSA's word, read in the
@@ -897,14 +897,14 @@ void songinfo_set(const track_state_t *st)
     /* Audiobook: relabel to "Book details" and turn the Album slot into reading progress. */
     int book = mdb_is_book_path(st->path);
     if (g_header) {
-        if (th_null()) {
+        if (blocks()) {
             lv_label_set_text(g_header, book ? "BOOK INFO" : "TRACK INFO");
             lv_obj_set_style_text_font(g_header, TF(HEADER), 0);
         } else theme_title_text(g_header, book ? "Book details" : "Song Info");
     }
-    lv_label_set_text(g_key[F_ARTIST],   th_null() ? (book ? "AUTHOR" : "ARTIST") : (book ? "Author" : "Artist"));
-    lv_label_set_text(g_key[F_ALBUM],    th_null() ? (book ? "READ" : "ALBUM") : (book ? "Progress" : "Album"));
-    lv_label_set_text(g_key[F_DURATION], th_null() ? "LENGTH" : (book ? "Total length" : "Duration"));
+    lv_label_set_text(g_key[F_ARTIST],   blocks() ? (book ? "AUTHOR" : "ARTIST") : (book ? "Author" : "Artist"));
+    lv_label_set_text(g_key[F_ALBUM],    blocks() ? (book ? "READ" : "ALBUM") : (book ? "Progress" : "Album"));
+    lv_label_set_text(g_key[F_DURATION], blocks() ? "LENGTH" : (book ? "Total length" : "Duration"));
     if (pivot()) {                                                        /* its keys are lower case */
         static const int K[] = { F_ARTIST, F_ALBUM, F_DURATION };
         for (int k = 0; k < 3; k++) {

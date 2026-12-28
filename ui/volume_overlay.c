@@ -2,7 +2,6 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* The volume overlay: the arc (or each theme's own control) shown over any screen on a volume change. */
 #include "simple_theme.h"
-#include "null_theme.h"
 #include "screens.h"
 
 #include "onboarding.h"
@@ -19,7 +18,7 @@
 static lv_obj_t *g_vol_panel, *g_vol_arc, *g_vol_num;
 static lv_timer_t *g_vol_timer;
 int ui_volume_overlay_visible(void) {
-    return th_simple() ? simple_volume_visible() : th_null() ? null_volume_visible() : (g_vol_panel && !lv_obj_has_flag(g_vol_panel, LV_OBJ_FLAG_HIDDEN));
+    return th_simple() ? simple_volume_visible() : blocks() ? blocks()->volume_visible() : (g_vol_panel && !lv_obj_has_flag(g_vol_panel, LV_OBJ_FLAG_HIDDEN));
 }
 static int g_vol_suppress;   /* 1 while we set the arc programmatically (no echo loop) */
 static uint32_t g_vol_last_send;  /* throttle: tick of the last 0715 we sent */
@@ -137,9 +136,9 @@ void ui_show_volume(int vol)
         imm_volume_input_apply(simple_volume_root());
         return;
     }
-    if (th_null()) {
-        null_volume_show(vol);
-        imm_volume_input_apply(null_volume_root());
+    if (blocks()) {
+        blocks()->volume(vol);
+        imm_volume_input_apply(blocks()->volume_root());
         return;
     }
     if (!g_vol_panel) {

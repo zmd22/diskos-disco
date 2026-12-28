@@ -80,6 +80,24 @@ typedef struct {
     const char *sleep_key;                                                  /* where its sleep dial keeps the minutes */
 } theme_pivot_t;
 
+/* Its screens are blocks: square corners, frames instead of filled shapes, headings in capitals in a wide pixel face, a straight line for the
+ * place in a list, and a menu drawer that stays on the glass above every screen. Shared screens that find this lay themselves out that way. */
+typedef struct {
+    void (*init)(lv_obj_t *parent);                                         /* at the start, before any screen: the drawer */
+    void (*home)(lv_obj_t *root);                                           /* Music */
+    void (*entered)(int scr);                                               /* a screen came, or is about to go */
+    void (*leaving)(void);
+    int (*owns)(int x, int y);                                              /* a touch that begins there is the drawer's or the volume's */
+    void (*drawer)(int open);
+    void (*drawer_items)(void);                                             /* the user chose other menu items */
+    void (*drawer_sync)(void);                                              /* Search went to or left its keyboard, where the handle would cover a key */
+    void (*qs_slide)(int open);                                             /* Quick Settings slide over the screen below */
+    void (*volume)(int value);                                              /* shows it, on a panel of its own */
+    int (*volume_visible)(void);
+    lv_obj_t *(*volume_root)(void);
+    void (*clock_info)(void);                                               /* Clock and info changed: battery percentage, weather */
+} theme_blocks_t;
+
 typedef struct theme_module {
     /* who it is */
     int id;                                     /* what theme_preset saves: never changed, never given to another theme (theme.h) */
@@ -104,6 +122,7 @@ typedef struct theme_module {
     const theme_column_t *column;               /* its menus, see above */
     const theme_plate_t *plate;                 /* its panel and keys, see above */
     const theme_pivot_t *pivot;                 /* its words on a plain ground, see above */
+    const theme_blocks_t *blocks;               /* its blocks and its drawer, see above */
     struct {
         lv_obj_t *(*layout)(const np_parts_t *p);       /* places Music's parts (theme_kit.h); returns the bar to seek on */
         void (*track)(const track_state_t *st, const char *format);     /* another song: its place in the list, "FLAC / 1411 kbps ..." */
@@ -174,6 +193,7 @@ typedef struct theme_module {
     int thumb_accent;                           /* a list's position mark has the accent's colour */
     int title_low, page_top;                    /* Listening stats: the lowest a title ends, the first free row (0 = as in Dunkel) */
     theme_eq_t eq;
+    const lv_font_t *(*face)(int role, int px); /* another face for a role than def has, by a setting; px = its size. NULL = def's */
     const lv_font_t *saver_clock;               /* the shared screensaver styles' time */
     const lv_font_t *const *names;              /* faces for names from tags at 28, 24, 22, 20, 18, 16 and 14 px */
     const uint8_t *names_room;                  /* that many more pixels a line for them: the marks on top of Japanese letters */
@@ -182,6 +202,7 @@ typedef struct theme_module {
     const setting_t *settings;                  /* its own rows, on its own page in this order */
     int nsettings;
     const char *const *rows_beside;             /* row by row: the shared one (settings_display.h) after which it stands; NULL = its own page */
+    const char *(*key)(const char *shared);     /* where it saves what others save under shared, see theme_key() */
     const char *const *hides;                   /* shared rows that do nothing here, by key, or by label if they have none; NULL at the end */
     const char *(*hint)(int id);                /* a first-use tip in the theme's own words, NULL = the shared one */
     int play_hint_first;                        /* how to pause can't be seen: that tip comes before every other */
@@ -197,6 +218,12 @@ static inline const theme_plate_t *plate(void) {        /* the panel and keys of
 }
 static inline const theme_pivot_t *pivot(void) {        /* the running theme's words on a plain ground, NULL = it has none */
     return themed()->pivot;
+}
+static inline const theme_blocks_t *blocks(void) {      /* the running theme's blocks and drawer, NULL = it has none */
+    return themed()->blocks;
+}
+static inline const char *theme_key(const char *shared) {       /* the running theme's own key for a shared setting, or shared itself */
+    return themed()->key ? themed()->key(shared) : shared;
 }
 static inline const lv_font_t *pivot_face(pivot_face_t i) {
     return pivot() ? pivot()->face[i] : theme_font(THEME_FONT_UI_16);

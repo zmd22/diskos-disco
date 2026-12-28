@@ -23,4 +23,5 @@ void settings_diskos_id(char *buf, int n);
 void settings_restart_prompt(const char *note);
 void theme_reload_or_revert(const char *key);     /* from a row's apply: restart the screen with the new value; if that fails, the old one comes back */
 
+extern const char *OPT_DSCROLL[4], *OPT_DHOLD[3], *OPT_DCTRL[3];     /* List motion, Title hold, Controls: a theme with keys of its own offers the same */
 #endif

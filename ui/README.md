@@ -40,7 +40,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" diskos-ui-builder
   - **Source Han Sans** - Japanese and basic Chinese (`font_ja_16.c`, `font_ja_20.c`, `font_ja_28.c`, made by `tools/gen_japanese_font.py`) - [`licenses/OFL-1.1-SourceHanSans.txt`](../licenses/OFL-1.1-SourceHanSans.txt)
   - **Noto Sans** - Latin-extended / Greek / Cyrillic glyphs (`font_intl_14.c` .. `font_intl_20.c`) - [`licenses/OFL-1.1-NotoSans.txt`](../licenses/OFL-1.1-NotoSans.txt)
   - **Font Awesome 4.7.0** - UI + weather icon glyphs (`font_icons_20.c`, `font_icons_28.c`, `font_weather16.c`, `font_weather20.c`) - [`licenses/OFL-1.1-FontAwesome.txt`](../licenses/OFL-1.1-FontAwesome.txt)
-  - **Doto** (weight 700, square dots) - Null's larger date and time (`fonts/null/font_dot_28.c`, enlarged into `font_null_music.c`) - [`licenses/OFL-1.1-Doto.txt`](../licenses/OFL-1.1-Doto.txt)
+  - **Doto** (weight 700, square dots) - Null's larger date and time (`themes/null/fonts/font_dot_28.c`, enlarged into `themes/null/font_null_music.c`) - [`licenses/OFL-1.1-Doto.txt`](../licenses/OFL-1.1-Doto.txt)
   - **Inter** (SemiBold) - Braun's titles (`themes/braun/font_braun_ui_24.c`) - [`licenses/OFL-1.1-Inter.txt`](../licenses/OFL-1.1-Inter.txt)
   - **Nunito** (Bold / ExtraBold) - stone theme text and clock (`font_stone_*.c`) - [`licenses/OFL-1.1-Nunito.txt`](../licenses/OFL-1.1-Nunito.txt)
 

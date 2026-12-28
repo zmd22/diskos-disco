@@ -11,7 +11,7 @@ Paths are relative to the repo root.
 | Startup animation, screen glides, letter picker | `ui/splash.c`, `ui/fb_pan.c`, `ui/azjump.c` |
 | Queue and song menus | `ui/queue.c`, `ui/upnext.c`, `ui/songmenu.c`, `ui/npmenus.c` |
 | Playback IPC and persistence | `ui/ipc_mpd.c`, `ui/config.c`, `ui/musicdb.c` |
-| Music, Immersive and track actions | `ui/ui.c`, `ui/songinfo.c`, `ui/npmenus.c`, `ui/disco_home.c`, `ui/null_theme.c` |
+| Music, Immersive and track actions | `ui/ui.c`, `ui/songinfo.c`, `ui/npmenus.c`, `ui/disco_home.c`, `ui/themes/null/null.c` |
 | Navigation, Quick Settings and Shade | `ui/disco.c`, `ui/home.c`, `ui/quicksettings.c`, `ui/screenmgr.c` |
 | Library, albums, search and books | `ui/library.c`, `ui/albumwall.c`, `ui/search.c`, `ui/books.c`, `ui/playlistview.c`, `ui/scanner.c`, `ui/azjump.c` |
 | Smart Playlists ([guide](SMART_PLAYLISTS.md)) | `ui/sonic.c` (scan, store, picks), `ui/instantmix.c` (Mix), `sonic/` (the program that analyses a song) |

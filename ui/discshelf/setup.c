@@ -86,7 +86,7 @@ static void field_row(const char *name, const char *set, int missing, lv_event_c
     lv_obj_t *b = lv_button_create(form->list);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 268, 52);
-    lv_obj_set_style_radius(b, th_null() ? 0 : 14, 0);
+    lv_obj_set_style_radius(b, blocks() ? 0 : 14, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_STATE_PRESSED);

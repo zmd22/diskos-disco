@@ -59,7 +59,7 @@ void anim_fade(lv_obj_t *o, lv_opa_t from, lv_opa_t to, uint32_t ms, lv_anim_com
 
 /* Disco, Squash and Null use the motion tweaks below; Ring, Braun and Zune keep their own motion */
 static int polish_on(void) {
-    return (th_disco_family() || th_null()) && !pivot();
+    return (th_disco_family() || blocks()) && !pivot();
 }
 static void exec_ty(void *o, int32_t v) {
     lv_obj_set_style_translate_y((lv_obj_t *)o, (int)v, 0);

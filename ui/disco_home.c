@@ -12,6 +12,7 @@
 #include "screens.h"
 #include "state.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "config.h"
 #include "battery.h"
@@ -1037,7 +1038,7 @@ static void ov_mood_pill(lv_obj_t *p, int y) {
     float x = 0, yy = 0;
     int src = st.have_track ? sphere_ui_song_spot(st.path, NULL, NULL, &x, &yy) : 0;
     char t[64];
-    const lv_font_t *f = th_null() ? TF(HEADER_SM) : TF(UI_18), *fs = TF(UI_14);
+    const lv_font_t *f = blocks() ? TF(HEADER_SM) : TF(UI_18), *fs = TF(UI_14);
     snprintf(t, sizeof t, "%s", src ? sphere_ui_mood_name(x, yy) : "Set mood");
     const char *from = src == 2 ? "album" : src == 3 ? "artist" : NULL;
     lv_point_t a, b = { 0, 0 };
@@ -1095,7 +1096,7 @@ static void ov_mood_pill(lv_obj_t *p, int y) {
     lv_obj_set_style_text_color(ch, TC(TEXT_SECONDARY), 0);
     lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -16, 0);
     ui_on(pl, ov_mood_cb, LV_EVENT_CLICKED, NULL, "disco.track.mood", UI_REACHABLE);
-    if (th_null()) {
+    if (blocks()) {
         kit_keep(pl);
         for (uint32_t i = 0; i < lv_obj_get_child_count(pl); i++) kit_keep(lv_obj_get_child(pl, i));
     }
@@ -1106,7 +1107,7 @@ static void ov_open(void) {
         dunkel_track_menu();
         return;
     }
-    if (th_disco() || sq() || th_null()) {
+    if (th_disco() || sq() || blocks()) {
         screen_show(SCR_NPMENU);
         return;
     }
@@ -1131,7 +1132,7 @@ static void ov_open(void) {
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_size(t, sq() ? 220 : 250, 28);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(t, th_null() ? TF(HEADER_SM) : ui_font_cjk(22), 0);
+    lv_obj_set_style_text_font(t, blocks() ? TF(HEADER_SM) : ui_font_cjk(22), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 8);
     if (sq()) simple_keep_label(t);
@@ -1141,10 +1142,10 @@ static void ov_open(void) {
     lv_label_set_long_mode(ar, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_size(ar, sq() ? 210 : 230, 22);
     lv_obj_set_style_text_align(ar, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(ar, th_null() ? TF(UI_16) : ui_font_cjk(16), 0);
+    lv_obj_set_style_text_font(ar, blocks() ? TF(UI_16) : ui_font_cjk(16), 0);
     lv_obj_set_style_text_color(ar, TC(TEXT_SECONDARY), 0);
     lv_obj_align(ar, LV_ALIGN_TOP_MID, 0, 38);
-    if (th_null()) lv_obj_set_style_text_font(ar, TF(HEADER_SM), 0);
+    if (blocks()) lv_obj_set_style_text_font(ar, TF(HEADER_SM), 0);
     /* Scroll modes choose a vertical loop if the line is taller than a fixed box.
      * Content height guarantees a single full line: only over-wide text can animate. */
     lv_obj_set_height(t, LV_SIZE_CONTENT);
@@ -1185,7 +1186,7 @@ static void ov_open(void) {
         lv_obj_set_style_text_font(g_ov_cap[i], TF(UI_18), 0);
         lv_obj_set_style_text_color(g_ov_cap[i], TC(TEXT_PRIMARY), 0);
         if (mood) lv_obj_set_style_text_font(g_ov_cap[i], TF(UI_16), 0);
-        if (th_null()) {
+        if (blocks()) {
             static const char *const caps[OV_N] = {"FAV", "ALB", "ART", "QUE", "LYR", "INF"};
             lv_label_set_text(g_ov_cap[i], caps[i]);
             lv_obj_set_style_text_font(g_ov_cap[i], TF(HEADER_SM), 0);
@@ -1195,7 +1196,7 @@ static void ov_open(void) {
     }
     if (mood) ov_mood_pill(g_ov, 294);
     kit_pass(g_ov);
-    if (th_null()) lv_obj_set_style_bg_opa(g_ov, LV_OPA_COVER, 0);
+    if (blocks()) lv_obj_set_style_bg_opa(g_ov, LV_OPA_COVER, 0);
     ov_paint();
     onboarding_context(HINT_POPUP);
     ov_swipe_bubble(g_ov);
@@ -1203,14 +1204,14 @@ static void ov_open(void) {
 }
 /* Null shares the track popup without constructing or updating Disco's Home widgets. */
 void disco_track_overlay_open(void) {
-    if (th_disco() || sq() || th_null()) {
+    if (th_disco() || sq() || blocks()) {
         onboarding_discovered(HINT_MUSIC);
         screen_show(SCR_NPMENU);
         return;
     }
     track_state_t st;
     ipc_get_state(&st);
-    if ((!th_null() && !th_disco_family()) || !st.have_track) return;
+    if ((!blocks() && !th_disco_family()) || !st.have_track) return;
     if (th_disco_family()) {
         ov_open();
         return;

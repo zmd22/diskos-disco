@@ -97,7 +97,7 @@ static const scdef_t SC[] = {
 /* A theme on the shared Home (Braun, Stone) has no main menu of its own: Shortcuts offers it as two pages, with the entries,
  * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
 int apps_menu_entry(void) {
-    return !(th_disco_family() || th_null() || pivot() || themed()->column);
+    return !(th_disco_family() || blocks() || pivot() || themed()->column);
 }
 static void mm_library(void) { screen_show(SCR_LIBRARY); }
 static void mm_search(void) { screen_show(SCR_SEARCH); }
@@ -173,7 +173,7 @@ void shortcut_run(const char *key) {
     }
     if (!strcmp(key, "weather")) weather_app_open();
     else if (!strcmp(key, "immersive")) {
-        if (th_disco_family() || th_null()) disco_open_np_immersive();
+        if (th_disco_family() || blocks()) disco_open_np_immersive();
         else {
             screen_show(SCR_NOWPLAYING);
             ui_np_fsart_open();
@@ -223,7 +223,7 @@ static int sc_describe(const char *key, const char **glyph, char *name, size_t n
     return 0;
 }
 static void apps_pick(int i) {
-    int k = (g_all ? g_page * ((th_disco_family() || th_null()) ? 5 : PER_PAGE) : 0) + i;
+    int k = (g_all ? g_page * ((th_disco_family() || blocks()) ? 5 : PER_PAGE) : 0) + i;
     if (k < 0 || k >= g_nitems) return;
     switch (g_items[k].kind) {
         case 0:
@@ -252,7 +252,7 @@ static void hub_cb(lv_event_t *e) {
         screen_back();
         return;
     }
-    int per = (th_disco_family() || th_null()) ? 5 : PER_PAGE;
+    int per = (th_disco_family() || blocks()) ? 5 : PER_PAGE;
     int pages = (g_nitems + per - 1) / per;
     if (pages > 1 && g_page + 1 < pages) {
         g_page++;
@@ -297,7 +297,7 @@ static void disco_build(void) {
     }
     for (int i = 0; i < cnt; i++) {
         int f = g_items[first + i].font;
-        if (th_simple() || th_null()) {
+        if (th_simple() || blocks()) {
             lv_obj_t *r = squash_menu_row(g_box, i, g_items[first+i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_24), g_items[first+i].name, disco_pick_cb, (void *)(intptr_t)i);
             if (g_items[first+i].icon[0] == '@') disco_vec_icon(lv_obj_get_child(r, 0), g_items[first+i].icon, 26);
             continue;
@@ -481,7 +481,7 @@ static void build_page(void) {
         br_build();
         return;
     }
-    if ((th_disco_family() || th_null())) {
+    if ((th_disco_family() || blocks())) {
         disco_build();
         return;
     }

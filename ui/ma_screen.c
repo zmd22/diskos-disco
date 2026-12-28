@@ -238,7 +238,7 @@ static void knob_x(void *o, int32_t x) {                  /* each name changes c
 }
 /* the switch: a track with a filled half that slides to the side that shows (the equalizer's Simple / PEQ, moving) */
 static void switch_paint(int slide) {
-    int outline = th_null() || themed()->framed || themed()->outlined_switch, x = g_send ? SW_W / 2 : 0;
+    int outline = blocks() || themed()->framed || themed()->outlined_switch, x = g_send ? SW_W / 2 : 0;
     fill(g_sw, TC(SURFACE_RAISED));
     lv_obj_set_style_bg_opa(g_sw, outline ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_outline_width(g_sw, outline ? 2 : 0, 0);
@@ -405,13 +405,13 @@ void ma_refresh(void) {
         int a = (int)((pos > v->dur ? v->dur : pos) * 1000LL / v->dur);
         if (lv_arc_get_value(g_arc) != a) lv_arc_set_value(g_arc, a);
         lv_obj_set_style_arc_color(g_arc, TC(CONTROL_TRACK), LV_PART_MAIN);
-        lv_obj_set_style_arc_opa(g_arc, th_null() ? LV_OPA_30 : LV_OPA_COVER, LV_PART_MAIN);   /* Null: both parts share one blue */
+        lv_obj_set_style_arc_opa(g_arc, blocks() ? LV_OPA_30 : LV_OPA_COVER, LV_PART_MAIN);   /* Null: both parts share one blue */
         lv_obj_set_style_arc_color(g_arc, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     }
     g_pill_act = f.act;
     int quiet = f.act == act_off || f.act == act_send_off;   /* the accent is for what gets the music going */
     txt(g_pill_l, f.pill);
-    lv_obj_set_style_border_width(g_pill, quiet && th_null() ? 1 : 0, 0);
+    lv_obj_set_style_border_width(g_pill, quiet && blocks() ? 1 : 0, 0);
     lv_obj_set_style_border_color(g_pill, TC(ACCENT_PRIMARY), 0);
     fill(g_pill, quiet ? TC(SURFACE_RAISED) : TC(ACCENT_PRIMARY));
     ink(g_pill_l, quiet ? TC(TEXT_PRIMARY) : theme_on_color(TC(ACCENT_PRIMARY)));
@@ -436,7 +436,7 @@ void ma_create(lv_obj_t *root) {
     g_top = text(p, TF(UI_14), TC(TEXT_SECONDARY), 33, 176);
     g_top_y = 33;
     static const char *const SEG[2] = { "In", "Out" };
-    int round = th_null() ? 0 : themed()->framed ? 6 : LV_RADIUS_CIRCLE;
+    int round = blocks() ? 0 : themed()->framed ? 6 : LV_RADIUS_CIRCLE;
     g_sw = box(p, CX, SW_Y, SW_W, SW_H, round);
     g_knob = box(g_sw, SW_W / 4, SW_H / 2, SW_W / 2, SW_H, round);
     lv_obj_set_style_bg_opa(g_knob, LV_OPA_COVER, 0);
@@ -475,7 +475,7 @@ void ma_create(lv_obj_t *root) {
     for (int i = 0; i < 2; i++) {
         lv_obj_set_style_arc_opa(g_arc, LV_OPA_COVER, i ? LV_PART_INDICATOR : LV_PART_MAIN);
         lv_obj_set_style_arc_width(g_arc, 4, i ? LV_PART_INDICATOR : LV_PART_MAIN);
-        lv_obj_set_style_arc_rounded(g_arc, !th_null(), i ? LV_PART_INDICATOR : LV_PART_MAIN);
+        lv_obj_set_style_arc_rounded(g_arc, !blocks(), i ? LV_PART_INDICATOR : LV_PART_MAIN);
     }
     lv_obj_remove_flag(g_arc, LV_OBJ_FLAG_CLICKABLE);
     lv_arc_set_bg_angles(g_arc, 0, 360);
@@ -483,7 +483,7 @@ void ma_create(lv_obj_t *root) {
     lv_arc_set_range(g_arc, 0, 1000);
     g_l1 = text(p, TF(USER_20), TC(TEXT_PRIMARY), 239, 272);
     g_l2 = text(p, TF(USER_16), TC(TEXT_SECONDARY), 261, 250);
-    g_pill = box(p, CX, 295, 132, 40, th_null() ? 0 : LV_RADIUS_CIRCLE);
+    g_pill = box(p, CX, 295, 132, 40, blocks() ? 0 : LV_RADIUS_CIRCLE);
     lv_obj_add_flag(g_pill, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_pill, 3);
     lv_obj_set_style_bg_opa(g_pill, LV_OPA_COVER, 0);

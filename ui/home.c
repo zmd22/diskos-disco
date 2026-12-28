@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-#include "null_theme.h"
 #include "battery.h"
 #include "screens.h"
 #include "state.h"
@@ -338,8 +337,8 @@ static void weather_show(lv_obj_t *l) {
 
 void home_create(lv_obj_t *root)
 {
-    if (th_null()) {
-        null_home_create(root);
+    if (blocks()) {
+        blocks()->home(root);
         return;
     }
     if (th_disco_family()) {
