@@ -2095,30 +2095,13 @@ int ui_theme_reload(const char *screen) {
     ui_toast("Couldn't apply the theme now - it applies next start");
     return -1;
 }
-/* Publish completed artwork only on track/decode events, never on position ticks. */
-void ui_publish_art_surfaces(void) {
-    home_set_art_src(ui_current_thumb_src());
-    home_set_backdrop(ui_current_backdrop_img());
-    if (th_null()) null_art_changed();
-    if (th_disco_family()) disco_art_changed();   /* Disco's sharp cover + tinted backdrops */
-    quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
-    saver_art_changed();
-}
 /* A screen built after startup (screenmgr.c) starts with the state it missed. */
 void ui_screen_built(int which) {
     track_state_t st;
     ipc_get_state(&st);
-    if (which == SCR_QUICK) {
-        quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
-        quicksettings_refresh();
-    }
-    else if (which == SCR_SAVER) {
-        ui_clock_refresh();
-        saver_set_accent(ui_current_accent());
-    }
+    if (which == SCR_SAVER) ui_clock_refresh();
     else if (which == SCR_NPMENU) npmenu_set(st.have_track ? &st : NULL);
     else if (which == SCR_SONGINFO && st.have_track) songinfo_set(&st);
-    if (th_null() && (which == SCR_QUICK || which == SCR_SAVER)) null_art_changed();
 }
 /* Art poll cadence: 30 ms while a decode runs, 120 ms while a song's cover is settling, once a second otherwise
  * (only an online-art download, which takes seconds anyway, can land then). ui_art_wake() is called the moment a
@@ -2862,7 +2845,7 @@ int main(int argc, char **argv) {
             const char *idnow = st.have_track ? st.path : "";
             if (strcmp(idnow, np_last_path) != 0) {
                 snprintf(np_last_path, sizeof np_last_path, "%s", idnow);
-                ui_publish_art_surfaces();
+                state_cover_changed();
             }
             quicksettings_refresh();
             /* Song Info's file/DB probes are deferred until the page is visible. */
@@ -2873,7 +2856,7 @@ int main(int argc, char **argv) {
          * Test bl_state first so the one-shot flag is not consumed while the screen is
          * off (bl_state==2): it stays set and is applied on wake, else art goes stale. */
         if (bl_state != 2 && ui_take_art_applied()) {
-            ui_publish_art_surfaces();
+            state_cover_changed();
         }
         {
             static unsigned info_seq;

@@ -681,7 +681,12 @@ static void batt_show(lv_obj_t *icon) {
                       : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY);
     lv_obj_set_style_text_color(icon, charging ? TC(STATUS_SUCCESS) : pct <= 15 ? TC(STATUS_DANGER) : TC(TEXT_SECONDARY), 0);
 }
-void quicksettings_create(lv_obj_t *root)
+static void accent_show(lv_obj_t *root) {
+    (void)root;
+    quicksettings_refresh();
+}
+static void art_show(lv_obj_t *img);
+static void theme_create(lv_obj_t *root)
 {
     g_root = root;
     if (th_braun()) {
@@ -828,17 +833,19 @@ void quicksettings_create(lv_obj_t *root)
     state_watch_play(g_pp_glyph, pp_show);
     if (!g_prog_timer) g_prog_timer = lv_timer_create(prog_tick, 1000, NULL);
     if (th_disco_family()) disco_layout(root);
+    state_watch_cover(g_cover_img, art_show);
 }
 
-/* the cover (RAM decode, scaled into the hub) and the blurred backdrop; called on track / art changes */
-void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
+void quicksettings_create(lv_obj_t *root) {
+    theme_create(root);
+    state_watch_accent(root, accent_show);
+}
+
+/* the cover (RAM decode, scaled into the hub) and the blurred backdrop */
+static void art_show(lv_obj_t *img)
 {
-    if (!screen_built(SCR_QUICK)) return;
-    if (th_simple()) {
-        simple_qs_art(cover_dsc);
-        return;
-    }
-    if (!g_cover_img) return;
+    (void)img;
+    const void *cover_dsc = ui_current_cover_dsc(), *backdrop_src = ui_current_backdrop_img();
     lv_image_set_src(g_cover_img, NULL);
     if (cover_dsc) {
         const lv_image_dsc_t *d = cover_dsc;

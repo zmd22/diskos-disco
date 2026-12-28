@@ -3581,8 +3581,8 @@ int main(int argc, char **argv) {
                 usleep(1000);
             }
             assert(ui_art_revision() == revision && ui_current_cover_dsc());
-            ui_publish_art_surfaces();
-            ui_publish_art_surfaces();
+            state_cover_changed();
+            state_cover_changed();
             /* Rapid new albums must ultimately bind the LAST sharp pixels. */
             track_state_t next = st;
             for (int i = 0; i < 12; i++) {
@@ -3630,7 +3630,7 @@ int main(int argc, char **argv) {
             assert(loaded == (getenv("DISKOS_ART_RACE_EXPECT_MISSING") == NULL));
             printf("PASS: controlled A -> B (blocked load) -> A; final artwork=%s\n", loaded ? "present" : "missing (baseline reproduction)");
         }
-        ui_publish_art_surfaces();
+        state_cover_changed();
         test_song(&st, 1);
         state_set_clock("10:09", "Saturday, 3 October");
         state_set_weather("\xEF\x86\x85  18\xC2\xB0" "C  Clear");

@@ -22,6 +22,7 @@
 #include "artcache.h"   /* persistent decoded-cover cache on SD */
 #include "config.h"
 #include "screens.h"
+#include "state.h"
 #include "shufhist.h"
 #include "ma.h"
 #include "modes.h"
@@ -2838,11 +2839,7 @@ static void apply_accent(void)
         lv_obj_set_style_bg_color(spindle, accent, LV_PART_MAIN);
     }
 
-    /* keep the other accent-bearing surfaces in lockstep so no screen shows a stale
-     * (hardcoded-pink) accent: Home's now-playing capsule + the saver decorations. */
-    home_set_accent(accent);
-    quicksettings_refresh();
-    saver_set_accent(accent);
+    state_accent_changed();
     kit_accent_changed();
 }
 

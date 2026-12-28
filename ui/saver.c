@@ -35,11 +35,17 @@ static void theme_create(lv_obj_t *root) {
     else if (th_zune()) zsaver_create(root);
     else if (th_classic()) csaver_create(root);
 }
+static void accent_show(lv_obj_t *root) {
+    (void)root;
+    saver_style_accent();
+}
 void saver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(SCRIM), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     if (!gif_saver_chosen() && saver_style_get() == SAVER_THEME) theme_create(root);
     state_watch_song(root, song_show);
+    state_watch_cover(root, song_show);                  /* painted with the song, in the themes and styles that show one */
+    state_watch_accent(root, accent_show);
 }
 /* The screensaver has opened: what lies over the theme's own. */
 void saver_entered(lv_obj_t *root) {
@@ -62,10 +68,6 @@ int saver_wants_bright(void) {
     if (gif_saver_on()) return 1;
     if (saver_style_on()) return saver_style_bright();
     return th_zune();                                    /* Zune's lock screen stays readable until Screen Off */
-}
-void saver_set_accent(lv_color_t c) {
-    (void)c;
-    saver_style_accent();
 }
 void saver_vinyl_spin(int want) {
     saver_style_spin(want);
@@ -141,10 +143,6 @@ static void song_show(lv_obj_t *root) {
     (void)root;
     if (!saver_mode_active()) song_put();
     else if (screen_current() == SCR_SAVER) saver_mode_sync();
-}
-/* the cover is painted with the song, in the themes and styles that show one */
-void saver_art_changed(void) {
-    if (screen_built(SCR_SAVER)) song_show(NULL);
 }
 static void saver_put(const char *title, const char *artist) {
     saver_style_track(title, artist);

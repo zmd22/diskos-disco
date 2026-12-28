@@ -118,18 +118,15 @@ lv_obj_t *screen_get_root(int which);
 /* screensaver (saver.c) */
 void saver_create(lv_obj_t *root);
 void saver_tick(void);                    /* every 10 s while the screen is on: what has no event of its own */
-void saver_art_changed(void);
 void saver_entered(lv_obj_t *root);       /* the screensaver is on the screen now: GIF or style over the theme's own */
 void saver_left(void);
 /* quick settings (quicksettings.c) */
 void ui_screen_built(int which);     /* main.c: hand a screen built after startup the current state */
-void ui_publish_art_surfaces(void); /* shared decoder-completion publication */
 void quicksettings_create(lv_obj_t *root);
 void quicksettings_build(void);            /* rebuild the drawer from config (called on every open) */
 void qsconfig_create(lv_obj_t *root);      /* SCR_QSCONFIG: pick which drawer tiles appear */
 void qsconfig_refresh(void);
 void quicksettings_refresh(void);
-void quicksettings_set_art(const void *cover_dsc, const void *backdrop);   /* orbit hub cover + wash (path or RAM image) */
 /* song info (songinfo.c) */
 void songinfo_create(lv_obj_t *root);
 void songinfo_set(const track_state_t *st);
@@ -306,8 +303,6 @@ lv_color_t ui_disco_fit_accent(lv_color_t c);   /* Disco: readable accent on the
  * consistent header instead of per-screen copies. */
 lv_obj_t *ui_header(lv_obj_t *root, const char *title);
 lv_obj_t *ui_header_cb(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);  /* header with custom back */
-void home_set_accent(lv_color_t accent);
-void saver_set_accent(lv_color_t accent);
 void saver_show_sync(void);   /* another mode's lines, as the screensaver opens */
 int  saver_wants_bright(void);/* 1 = keep the user's brightness (GIF, Vinyl), don't dim */
 void ui_decode_lock(void);    /* serialize an ffmpeg artwork decode against the other decoders (OOM guard) */
@@ -473,8 +468,6 @@ void weather_app_open(void);               /* refresh + show the weather app */
 void lyrics_create(lv_obj_t *root);
 void lyrics_open(void);                     /* fetch current track lyrics + show */
 void lyrics_poll(lv_timer_t *t);            /* apply a finished fetch (main thread) */
-void home_set_art_src(const void *src);
-void home_set_backdrop(const void *src);   /* full-screen blurred album backdrop on Home (path or RAM image) */
 typedef void (*home_settings_click_cb_t)(void);
 void home_set_settings_click_cb(home_settings_click_cb_t cb);
 /* library */
@@ -498,12 +491,11 @@ void disco_init(lv_obj_t *parent);                /* after every screen exists (
 void disco_screen_entered(int which, lv_obj_t *root);
 void disco_screen_entering(int which);         /* before the screen refreshes: show / hide the picker */   /* every transition: backdrop, glass rows, picker */
 int  disco_np_wanted(void);                       /* 1 while Disco itself opens the Now Playing screen (immersive) */
-void disco_art_changed(void);                     /* new cover decoded (ui_publish_art_surfaces) */
+void disco_art_changed(void);                     /* new cover decoded (state_cover_changed) */
 void disco_menu_open(void);                       /* Settings > Display > Menus & gestures > Menu items */
 void dhome_create(lv_obj_t *root);                /* the Disco Music/Home screen (disco_home.c) */
 void dhome_art_changed(void);
 void dhome_songs_changed(void);
-void dhome_set_accent(lv_color_t accent);
 void dhome_show_clock(int on);
 void disco_open_np_immersive(void);
 int  disco_mirror(void);

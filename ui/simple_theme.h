@@ -28,7 +28,6 @@ int simple_test_selection(void);
 int simple_test_qs_count(void);
 void simple_qs_create(lv_obj_t *);
 void simple_qs_build(void);
-void simple_qs_art(const void *);
 void simple_action_feedback(void);
 void simple_playback_feedback(const char *);
 void simple_test_feedback_frame(int);

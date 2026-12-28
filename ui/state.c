@@ -119,3 +119,18 @@ void state_set_play(int playing, int icon) {
 void state_watch_play(lv_obj_t *widget, void (*show)(lv_obj_t *widget)) {
     watch(&g_play_subject, widget, show);
 }
+
+static lv_subject_t g_cover_subject, g_accent_subject;
+
+void state_cover_changed(void) {
+    lv_subject_notify(subject(&g_cover_subject));
+}
+void state_watch_cover(lv_obj_t *widget, void (*show)(lv_obj_t *widget)) {
+    watch(&g_cover_subject, widget, show);
+}
+void state_accent_changed(void) {
+    lv_subject_notify(subject(&g_accent_subject));
+}
+void state_watch_accent(lv_obj_t *widget, void (*show)(lv_obj_t *widget)) {
+    watch(&g_accent_subject, widget, show);
+}

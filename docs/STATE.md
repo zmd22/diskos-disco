@@ -46,7 +46,7 @@ open menu. The song's position isn't announced either, or every screen would wak
    Home's title came with every report of the player. With it came the play mode icon (now in the timer that moves the progress line), the page for
    "nothing playing" 10 seconds after the start, the number of songs on that page (now told by the scan and the song list), and the play button's way back
    after a tap that did nothing (`icon` in `disc_play_t`, which the main loop works out).
-   The screensaver's song came with every new cover, and it paints the cover too: that is `saver_art_changed()` until covers move (piece 5).
+   The screensaver's song came with every new cover, and it paints the cover too, so it watches both.
    Quick Settings still repaints its tiles with every report of the player (piece 6); song and play button no longer depend on it.
 4. Add the struct and its two functions, move **every** reader, and delete the old setters, copies and entries in `own_theme_t`. Two ways side by side are
    worse than the old one.
@@ -59,9 +59,12 @@ open menu. The song's position isn't announced either, or every screen would wak
 |---|---|---|
 | 1 | **Battery, charging, Wi-Fi, Bluetooth** (moved) | Small, in every theme, easy to compare. |
 | 2 | **Time, date and weather line** (moved) | Went the same way through `home.c` and `saver.c`. |
-| 3 | **Song and playing or paused**: Home, Quick Settings and the screensaver (moved). Next the screens that call `ipc_get_state()` | The big one, so split by screen. What asks the player right before an action keeps doing so. The play button's icon and what MPD says are two values: for 2 seconds after a tap the button shows the expected answer. |
-| 4 | Volume | Its sheets listen to a counter in the main loop. |
-| 5 | Cover and accent colour | Tied to when a cover has finished decoding; needs 3. |
+| 3 | **Song and playing or paused**: Home, Quick Settings, screensaver (moved) | The play button's icon and what MPD says are two values: for 2 seconds after a tap the button shows the expected answer. |
+| 4 | Volume (nothing to move) | It already goes one way: the main loop notices another level, `ui_show_volume()` shows it, and nobody else keeps it. |
+| 5 | **Cover and accent colour** (moved) | Only the word that they changed. Pictures and colour stay in `ui.c`, which makes them. |
 | 6 | Radios and working mode as Quick Settings show them | Lets the one-second repaints there go. |
 
-After that, `home.c` no longer has to ask which theme runs, and a theme can become a description plus its own screens.
+About 100 calls of `ipc_get_state()` remain, and they are meant to. They were looked through one by one (December 2026): they ask once, right before an
+action or when a menu opens, where the answer has to be the newest, or they ask for the position (and take the title along), for which there is no word on purpose.
+
+`home.c` no longer asks which theme runs to pass something on. After this a theme can become a description plus its own screens.

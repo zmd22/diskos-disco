@@ -1419,6 +1419,11 @@ static void weather_show(lv_obj_t *pill) {
     (void)pill;
     dl_text(&L_WX, state_weather()->brief);
 }
+static void accent_show(lv_obj_t *root);
+static void cover_show(lv_obj_t *root) {
+    (void)root;
+    disco_art_changed();
+}
 void dhome_create(lv_obj_t *root) {
     if (own_theme()) {                                                   /* its own Music screen (tide.c) */
         lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -1426,7 +1431,8 @@ void dhome_create(lv_obj_t *root) {
         own_theme()->home_create(root);
         lv_timer_t *it = lv_timer_create(idle_timer_cb, 10200, NULL);
         if (it) lv_timer_set_repeat_count(it, 1);
-        dhome_art_changed();
+        state_watch_cover(root, cover_show);
+        state_watch_accent(root, accent_show);
         state_watch_song(root, song_show);
         state_watch_play(root, play_show);
         return;
@@ -1542,6 +1548,8 @@ void dhome_create(lv_obj_t *root) {
     state_watch_status(g_pill, status_show);
     state_watch_clock(g_pill, clock_show);
     state_watch_weather(g_pill, weather_show);
+    state_watch_cover(root, cover_show);
+    state_watch_accent(root, accent_show);
     state_watch_song(g_trk, song_show);
     state_watch_play(g_btn[1], play_show);
 }
@@ -1654,8 +1662,9 @@ static void song_show(lv_obj_t *w) {
 static void play_show(lv_obj_t *w) {
     if (g_asked) song_show(w);
 }
-void dhome_set_accent(lv_color_t accent) {
-    g_acc = ui_disco_fit_accent(accent);
+static void accent_show(lv_obj_t *root) {
+    (void)root;
+    g_acc = ui_disco_fit_accent(ui_current_accent());
     acc_paint();
 }
 /* Settings > Display > Progress Bar: 0 Disco (rainbow), 1 Accent, 2 Off */
@@ -2467,11 +2476,10 @@ static void title_refit(void) {                                         /* the s
 }
 static void dk_text_place(void) {
     if (!g_trk || !L_TITLE.fg) return;
-    track_state_t st;
-    ipc_get_state(&st);
+    const char *on = state_song()->album;
     char now[sizeof g_dt_cur];
     int arc = pa_on(), left = simple_cfg_get_int("disco_title_al", 1) == 1;
-    snprintf(now, sizeof now, "%d%d%d|%s|%s", g_idle, arc, left, L_TITLE.cur, g_idle ? "" : st.album);
+    snprintf(now, sizeof now, "%d%d%d|%s|%s", g_idle, arc, left, L_TITLE.cur, g_idle ? "" : on);
     if (!strcmp(now, g_dt_cur)) return;                                 /* every position frame comes through here */
     snprintf(g_dt_cur, sizeof g_dt_cur, "%s", now);
     static lv_font_t artist;                                            /* one size up, other scripts as the 20 px one */
@@ -2485,7 +2493,7 @@ static void dk_text_place(void) {
         if ((lines = dt_lines(tf, w - send_sign_room())) <= 2) break;
     }
     if (lines > 2) lines = 2;                                           /* longer still: it ends in "..." */
-    int th = lines * lv_font_get_line_height(tf), ah = lv_font_get_line_height(af), bh = lines == 1 && !g_idle && st.album[0] ? 28 : 0;
+    int th = lines * lv_font_get_line_height(tf), ah = lv_font_get_line_height(af), bh = lines == 1 && !g_idle && on[0] ? 28 : 0;
     int top = dk_art_bottom() + 4, bottom = arc ? 292 : DK_SEEK_Y - 9;
     int y = g_idle ? dk_art_bottom() + 8 : top + (bottom - top - th - ah - bh) / 2;
     lv_obj_set_pos(g_trk, left ? 48 : 180 - w / 2, y);
@@ -2517,7 +2525,7 @@ static void dk_text_place(void) {
     lv_obj_set_style_text_align(g_dt_album, al, 0);
     lv_obj_set_size(g_dt_album, w, 24);
     lv_obj_align(g_dt_album, LV_ALIGN_TOP_LEFT, 0, th + ah + 3);
-    lv_label_set_text(g_dt_album, bh ? st.album : "");
+    lv_label_set_text(g_dt_album, bh ? on : "");
     dt_in();                                                            /* after a skip: the new text comes in */
 }
 /* Dunkel: no quiet row (shuffle and repeat are in the track menu, which a tap on the title opens). Gestures: the
