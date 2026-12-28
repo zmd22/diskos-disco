@@ -5,6 +5,7 @@
 static char test_database[256];
 #define DB_PATH test_database
 #include "../musicdb.c"
+#include "../sysconfig.c"
 static long long milliseconds(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);

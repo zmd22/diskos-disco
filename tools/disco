@@ -265,6 +265,8 @@ def sim_stop():
 
 
 def sim_services():
+    if not os.listdir("/tmp/sdcard"):                        # gone after a restart of the machine: then no song can play
+        run("mount", "--bind", "/media/sd", "/tmp/sdcard")
     env = {**os.environ, "SIM": str(SIM / "state"), "DISC_RUN_DIR": "/run", "DISC_DATA_DIR": str(SIM / "data"), "DISC_SHARE_DIR": str(SIM / "share"),
            "DISC_LIBEXEC_DIR": str(SIM / "lib"), "DISC_RELEASE": str(SIM / "release"), "DISC_MUSIC_ROOT": "/media/sd",
            "PATH": os.environ["PATH"] + f":{SIM}/bin"}

@@ -32,24 +32,6 @@ static inline void ctl_flush_default(uint8_t *base, uint32_t line, int W, int H,
 int  ctl_rot_get(void);                 /* the rotation the display is using */
 void ctl_rot_set(int v);                /* out-of-range values are ignored */
 
-/* ---- keys (pure) ---- */
-const char *ctl_key_tag(int key);       /* "0820" / "0821" / "0822", NULL if out of range */
-
-/* ---- frames and writes ---- */
-int  ctl_frame_rot(char *buf, size_t n, int v);            /* "0646000C000<v>"; 0 ok, -1 bad value */
-int  ctl_frame_key(char *buf, size_t n, int key, int act); /* "082<k>000C000<a>"; 0 ok, -1 bad */
-/* Send through `send` (ipc_send_cmd in the product); 0 = sent, -1 = not sent (bad value, no sender, refused send). */
-int  ctl_apply_rot_via(int (*send)(const char *), int v);
-int  ctl_apply_key_via(int (*send)(const char *), int key, int act);
-
-/* ---- the player's stored values (read-only SYSCONFIG) ---- */
-typedef struct {
-    int rot, key[CTL_KEY_N];
-} ctl_state_t;   /* -1 = unreadable */
-int  ctl_read_state(const char *db_path, ctl_state_t *st); /* 0 = row read, -1 = nothing readable */
-/* Copy into diskOS's setting mirror (cfg keys screen_rot, key_single, key_double, key_long): the rotation APPLIED (the
- * stored one, or the default when it could not be read), and each key value that is exactly 0 or 1. */
-void ctl_mirror_via(const ctl_state_t *st, void (*set_int)(const char *key, int v));
 /* Rotation rollback: a new orientation is kept only if confirmed within CTL_ROLLBACK_MS (pure state machine). */
 #define CTL_ROLLBACK_MS 10000
 typedef struct {
@@ -61,13 +43,12 @@ int  ctl_rb_left_ms(const ctl_rb_t *r, uint32_t now_ms);              /* 0 when 
 int  ctl_rb_expired(ctl_rb_t *r, uint32_t now_ms, int *revert_to);    /* 1 once, on timeout: revert_to = old value */
 int  ctl_rb_keep(ctl_rb_t *r, int *value);                            /* 1 if pending: value = the new rotation */
 int  ctl_rb_revert(ctl_rb_t *r, int *value);                          /* 1 if pending: value = the old rotation */
-#define CTL_SYSCONFIG "/usr/data/fiio/db/sysconfig.db"
 #define CTL_CFG_ROT "screen_rot"
 
 #ifndef CTL_CORE_ONLY
-void controls_boot_rotation(void);      /* fbpan_create: use the player's stored rotation from the first frame */
+void controls_boot_rotation(void);      /* fbpan_create: use the stored rotation from the first frame */
 void controls_startup_mirror(void);     /* read SYSCONFIG into cfg (settings_apply_startup) */
-int  ui_set_screen_rot(int v);          /* turn the display now and ask "Keep this orientation?"; 0 ok, -1 not. 0646 is sent on Keep. */
+int  ui_set_screen_rot(int v);          /* turn the display now and ask "Keep this orientation?"; 0 ok, -1 not. Stored on Keep. */
 void controls_tick(void);               /* rollback timeout (also driven by the prompt's own timer) */
 int  ctl_rotation_pending(void);
 void ctl_prompt_keep(void);

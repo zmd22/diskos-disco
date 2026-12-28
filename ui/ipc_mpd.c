@@ -2,8 +2,8 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* The player side of the interface (ipc.h): playback, the queue and the sound settings, on MPD and discfw.
  *
- * Disco speaks FiiO's player commands everywhere. Here a worker thread translates them for MPD, which does the
- * decoding and output, and for discsys (discfw.c), which has the volume and the DAC settings.
+ * MPD does the decoding and output. A worker thread has the connection to it; requests stand in line for that thread.
+ * discsys (discfw.c) has the volume, which goes there directly.
  *
  * The queue stays Disco's: a play builds LIST_SONG_0 (and LIST_SONG_3, the shuffle order) in song.db with the order
  * the screens expect, and MPD only holds a small window of it: the current song, a few before and some after, topped
@@ -14,7 +14,7 @@
  */
 #include "ipc.h"
 #include "discfw.h"
-#include "eqstore.h"
+#include "sysconfig.h"
 #include "ma.h"
 #include "musicdb.h"
 #include "jsmn.h"         /* the parser itself: musicdb.c only has the header part (as ipc.c on stock) */
@@ -37,11 +37,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#ifndef DISCFW_DATA                /* the tests use their own folder */
-#define DISCFW_DATA  "/usr/data"
-#endif
 #define SONG_DB      DISCFW_DATA "/fiio/db/song.db"
-#define SYSCONFIG_DB DISCFW_DATA "/fiio/db/sysconfig.db"
 #define SAVED_AT     DISCFW_DATA "/disco_queue_pos"
 #define AHEAD        12        /* songs kept in MPD after the current one */
 #define BEHIND       3
@@ -61,15 +57,18 @@ static struct {
     unsigned bump, path_seq;
 } g_ext;
 static void (*g_rx_notify)(void);
-static _Atomic unsigned g_rx_frames, g_generation;
-static _Atomic int g_ready, g_reconnected, g_send_err;
-static int g_quiet_n, g_quiet_fails;
+static _Atomic unsigned g_generation;
+static _Atomic int g_reconnected, g_send_err;
 static _Atomic int g_vol_cap = VOL_MAX;
 static int g_sent_vol = -1, g_sent_pct = -1;               /* 0..120 as Disco asked, and the percentage it became */
 
 #define CMDS 64
-typedef struct { char f[448]; } frame_t;
-static frame_t g_cmds[CMDS];
+enum { C_KEY, C_SEEK, C_LIST, C_AT, C_MODE, C_FAVOURITE, C_QUEUE, C_QUEUED, C_FOLLOW };
+typedef struct {
+    int what, a, b;
+    char name[384];                                        /* C_LIST: an artist and an album can be two times 160 */
+} cmd_t;
+static cmd_t g_cmds[CMDS];
 static int g_cmd_h, g_cmd_n;
 static int g_wake[2] = { -1, -1 };
 
@@ -79,10 +78,9 @@ static long long mono_ms(void) {
     return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 static void notify(void) {
-    atomic_fetch_add(&g_rx_frames, 1);
     if (g_rx_notify) g_rx_notify();
 }
-static void do_volume(int v);
+static int do_volume(int v);
 static int vol_cap(void) {
     return ma_send_unlimited() ? VOL_MAX : atomic_load(&g_vol_cap);
 }
@@ -276,17 +274,6 @@ static int db_exec(const char *sql) {
 #define LIST_COLS "PATH,NAME,TITLE,ALBUM,ARTIST,GENRE,DISC,TRACK,IS_CUE,IS_ISO,IS_DSD,OFFSET,DURATION,ALBUM_ARTIST"
 
 /* Disco reads a few settings back from FiiO's settings table to confirm them. */
-static void sysconfig_put(const char *column, int v) {
-    sqlite3 *c = NULL;
-    char sql[128];
-    snprintf(sql, sizeof sql, "UPDATE SYSCONFIG SET %s=%d WHERE ID=1 AND %s IS NOT %d;", column, v, column, v);
-    if (sqlite3_open(SYSCONFIG_DB, &c) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 3000);
-        if (sqlite3_exec(c, sql, NULL, NULL, NULL) != SQLITE_OK) fprintf(stderr, "settings: %s\n", sqlite3_errmsg(c));
-    }
-    sqlite3_close(c);
-}
-
 /* These orders are the ones Disco computes positions with (musicdb.c: mdb_play_pos, MDB_ALBUM_ORDER, MDB_FAV_ORDER). */
 #define ORDER_TITLE "CASE WHEN IS_CUE=0 AND IS_ISO=0 THEN 1 WHEN IS_CUE=1 OR IS_ISO=1 THEN 2 END," \
     "CASE WHEN (IS_CUE=0 AND IS_ISO=0) THEN CASE WHEN TITLE IS NOT NULL THEN TITLE_CODE ELSE NAME_CODE END END," \
@@ -296,17 +283,6 @@ static void sysconfig_put(const char *column, int v) {
     "CASE WHEN TITLE IS NOT NULL THEN TITLE_CODE ELSE NAME_CODE END"
 #define FROM_SONG(where) "FROM SONG WHERE " where " AND lower(PATH) NOT LIKE '%.m4b' "
 
-static int album_artist_mode(void) {
-    sqlite3 *c = NULL;
-    sqlite3_stmt *st = NULL;
-    int v = 0;
-    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK &&
-        sqlite3_prepare_v2(c, "SELECT ARTIST_CLASS_TYPE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK &&
-        sqlite3_step(st) == SQLITE_ROW) v = sqlite3_column_int(st, 0);
-    sqlite3_finalize(st);
-    sqlite3_close(c);
-    return v;
-}
 /* {"artist":"A", "album":"B"} or {"style":"G", "album":"B"}: Disco never sends a name with a quote in it */
 static int two_names(const char *json, char *a, char *b, size_t cap) {
     const char *p = strstr(json, "\":\""), *q = p ? strstr(p + 3, "\", \"album\":\"") : NULL;
@@ -477,13 +453,13 @@ static int queue_build(int type, int start, const char *name) {
     const char *src;
     switch (type) {
         case 1: src = FROM_SONG("1") "ORDER BY " ORDER_TITLE; break;
-        case 2: src = album_artist_mode() ? FROM_SONG("COALESCE(ALBUM_ARTIST,ARTIST)=?1") "ORDER BY " ORDER_TITLE
+        case 2: src = sysconfig_get("ARTIST_CLASS_TYPE") == 1 ? FROM_SONG("COALESCE(ALBUM_ARTIST,ARTIST)=?1") "ORDER BY " ORDER_TITLE
                                           : FROM_SONG("ARTIST=?1") "ORDER BY " ORDER_TITLE; break;
         case 3: src = FROM_SONG("ALBUM=?1") "ORDER BY " ORDER_ALBUM; break;
         case 4: src = FROM_SONG(MDB_FOLDER_WHERE) "ORDER BY " MDB_FOLDER_ORDER; break;
         case 5: src = "FROM CUSTOM_PLAYLIST WHERE PLAYLIST_ID=(SELECT LIST_ID FROM CUSTOM_PLAYLIST_INDEX ORDER BY LIST_ID LIMIT 1)"; break;
         case 6: src = "FROM MY_LOVE WHERE lower(PATH) NOT LIKE '%.m4b' ORDER BY " ORDER_TITLE; break;
-        case 7: src = album_artist_mode() ? FROM_SONG("COALESCE(ALBUM_ARTIST,ARTIST)=?1 AND ALBUM=?2") "ORDER BY " ORDER_ALBUM
+        case 7: src = sysconfig_get("ARTIST_CLASS_TYPE") == 1 ? FROM_SONG("COALESCE(ALBUM_ARTIST,ARTIST)=?1 AND ALBUM=?2") "ORDER BY " ORDER_ALBUM
                                           : FROM_SONG("ARTIST=?1 AND ALBUM=?2") "ORDER BY " ORDER_ALBUM; break;
         case 8: src = FROM_SONG("GENRE=?1 AND ALBUM=?2") "ORDER BY " ORDER_ALBUM; break;
         case 10: src = FROM_SONG("GENRE=?1") "ORDER BY " ORDER_TITLE; break;
@@ -763,7 +739,8 @@ static void publish_song(long mpd_dur, int rate) {
     g_state.list_id = row;
     g_state.is_dsd = s.dsd;
     g_state.is_favorite = s.loved;
-    g_state.duration_ms = mpd_dur > 0 ? mpd_dur : s.dur;
+    /* one track of a CUE sheet: until MPD has the file open it reports the whole file's length, and says nothing after */
+    g_state.duration_ms = mpd_dur > 0 && !(s.cue && s.dur > 0) ? mpd_dur : s.dur;
     if (rate > 0) g_state.sample_rate = rate;
     else if (changed) g_state.sample_rate = 0;
     g_state.have_track = 1;
@@ -894,21 +871,11 @@ static void adopt(void) {
 }
 
 /* ---------------------------------------------------------------- commands */
-static unsigned hex(const char *s, int n) {
-    unsigned v = 0;
-    for (int i = 0; i < n && s[i]; i++) {
-        char c = s[i];
-        int d = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-        if (d < 0) break;
-        v = v * 16 + (unsigned)d;
-    }
-    return v;
-}
 static void set_mode(int mode) {
     if (mode < MODE_SEQ || mode > MODE_SINGLE) return;
     int was = g_mode;
     g_mode = mode;
-    sysconfig_put("PLAY_MODE", mode);
+    sysconfig_set("PLAY_MODE", mode);
     if (g_n > 0 && g_cur >= 0 && (was == MODE_SHUFFLE) != (mode == MODE_SHUFFLE)) order_make(g_order[g_cur]);
     if (was != mode) {                                     /* what follows changed; the song playing is not touched */
         mpd_status_t s;
@@ -928,20 +895,16 @@ static void set_mode(int mode) {
     }
     mode_to_mpd();
 }
-static void do_play(const char *f) {
-    int start = (int)hex(f + 8, 4), type = (int)hex(f + 12, 4);
+static void do_play_at(int start) {                         /* a jump inside the list, by its place in it */
     ma_yield();
-    if (type == 0) {                                       /* a jump inside the queue, by its place in the list */
-        if (start < g_n) {
-            int at = start;
-            while (g_mode == MODE_SHUFFLE && at < g_n && g_order[at] != start) at++;
-            if (g_mode == MODE_SHUFFLE && at == g_n)
-                for (at = 0; at < g_n && g_order[at] != start;) at++;
-            if (at < g_n) play_at(at);
-        }
-        return;
-    }
-    int first = queue_build(type, start, f + 16);
+    if (start < 0 || start >= g_n) return;
+    int at = start;
+    if (g_mode == MODE_SHUFFLE) for (at = 0; at < g_n && g_order[at] != start;) at++;
+    if (at < g_n) play_at(at);
+}
+static void do_play_list(int type, int start, const char *name) {
+    ma_yield();
+    int first = queue_build(type, start, name);
     if (first < 0) return;                                 /* Disco reports "Couldn't start playback" when nothing plays */
     mpd_cmd(NULL, NULL, "clear");
     g_wn = 0;
@@ -984,15 +947,15 @@ static void do_follow(int start) {
 }
 static int skip_follows(void) {
     pthread_mutex_lock(&g_mu);
-    const char *f = g_cmd_n > 0 ? g_cmds[g_cmd_h].f : "";
-    int yes = !strcmp(f, "0201000C0001") || !strcmp(f, "0201000C0002");
+    const cmd_t *c = &g_cmds[g_cmd_h];
+    int yes = g_cmd_n > 0 && c->what == C_KEY && c->a != PLAYER_TOGGLE;
     pthread_mutex_unlock(&g_mu);
     return yes;
 }
-static void do_transport(int what) {
+static void do_transport(player_key_t key) {
     static int skipped = -1;                               /* where the presses so far lead, while more are waiting */
-    if (what || g_play_state != ST_PLAY) ma_yield();       /* Sendspin gives the output back first */
-    if (what == 0) {
+    if (key != PLAYER_TOGGLE || g_play_state != ST_PLAY) ma_yield();       /* Sendspin gives the output back first */
+    if (key == PLAYER_TOGGLE) {
         if (g_play_state == ST_PLAY) mpd_cmd(NULL, NULL, "pause 1");
         else if (g_play_state == ST_PAUSE) mpd_cmd(NULL, NULL, "pause 0");
         else if (g_cur >= 0 && g_cur < g_n) play_at(g_cur);
@@ -1000,13 +963,13 @@ static void do_transport(int what) {
             ipc_qsong_t q = g_playq;
             play_queued_song(&q);
         } else play_queued(0);
-    } else if (what == 1 && skipped < 0 && q_waiting() > 0) {   /* the queue comes first */
+    } else if (key == PLAYER_NEXT && skipped < 0 && q_waiting() > 0) {   /* the queue comes first */
         if (skip_follows()) q_take(0);
         else if (play_queued(0) != 0 && list_next() >= 0) play_at(list_next());
     } else if (g_n > 0 && g_cur >= 0) {
-        int from = skipped >= 0 && skipped < g_n ? skipped : g_cur, at = step_from(from, what == 1 ? 1 : -1);
-        if (g_playq.uid && skipped < 0 && (what != 1 || g_mode == MODE_REPEAT_ONE)) at = g_cur;   /* back to the song before the queue */
-        if (at < 0) at = what == 1 ? 0 : from;
+        int from = skipped >= 0 && skipped < g_n ? skipped : g_cur, at = step_from(from, key == PLAYER_NEXT ? 1 : -1);
+        if (g_playq.uid && skipped < 0 && (key != PLAYER_NEXT || g_mode == MODE_REPEAT_ONE)) at = g_cur;   /* back to the song before the queue */
+        if (at < 0) at = key == PLAYER_NEXT ? 0 : from;
         skipped = skip_follows() ? at : -1;                /* only the last of several quick presses starts a song */
         if (skipped < 0) play_at(at);
     }
@@ -1025,7 +988,7 @@ static void do_favourite(int on) {
     sqlite3_free(sql);
     sqlite3_free(which);
 }
-static void do_volume(int v) {
+static int do_volume(int v) {
     int cap = vol_cap();
     if (v > cap) v = cap;
     int pct = (v * 100 + VOL_MAX / 2) / VOL_MAX;
@@ -1035,77 +998,34 @@ static void do_volume(int v) {
     g_sent_vol = v;
     g_sent_pct = pct;
     pthread_mutex_unlock(&g_mu);
-    discfw_send("vol %d", pct);
+    return discfw_send("vol %d", pct);
 }
-/* The equalizer: discfw does the filtering. The chosen preset becomes one discfw preset, "Disco", used on every output.
- * live: only its values changed (a finger on the equalizer), the outputs have it already. */
-static void do_eq(int preset, int live) {
-    static const char *const OUT[] = { "jack35", "jack44", "spdif", "bt", "usb" };
-    char text[1700];
-    if (preset > 0) {
-        /* while the presets can't be read, discfw keeps what it had */
-        if (eqstore_load() != 0 || eqstore_text(preset, text, sizeof text) < 0) return;
-        if (discfw_send("eq put name=Disco text=%s", text) != 0 || live) return;
-    }
-    for (unsigned i = 0; i < sizeof OUT / sizeof *OUT; i++) discfw_send("set eq.%s %s", OUT[i], preset > 0 ? "my:Disco" : "");
+static void do_seek(long ms) {
+    pthread_mutex_lock(&g_mu);
+    long last = g_state.duration_ms - 1000;                /* MPD can't seek to the very end of a FLAC, and stops there */
+    pthread_mutex_unlock(&g_mu);
+    if (last > 0 && ms > last) ms = last;
+    if (g_play_state != ST_STOP) mpd_cmd(NULL, NULL, "seekcur %ld.%03ld", ms / 1000, ms % 1000);
 }
-static void run_frame(const char *f) {
-    char tag[5] = "";
-    snprintf(tag, sizeof tag, "%.4s", f);
-    int v = strlen(f) >= 12 ? (int)hex(f + 8, 4) : 0;
+static void run(const cmd_t *c) {
     q_sync();
-    if (!strcmp(tag, "0100") && strlen(f) >= 16) do_play(f);
-    else if (!strcmp(tag, "0201")) do_transport(v);
-    else if (!strcmp(tag, "0102")) set_mode(v);
-    else if (!strcmp(tag, "0103") && strlen(f) >= 16) {
-        unsigned ms = hex(f + 8, 8);
-        pthread_mutex_lock(&g_mu);
-        long last = g_state.duration_ms - 1000;            /* MPD can't seek to the very end of a FLAC, and stops there */
-        pthread_mutex_unlock(&g_mu);
-        if (last > 0 && ms > (unsigned long)last) ms = (unsigned)last;
-        if (g_play_state != ST_STOP) mpd_cmd(NULL, NULL, "seekcur %u.%03u", ms / 1000, ms % 1000);
+    switch (c->what) {
+        case C_KEY:       do_transport(c->a); break;
+        case C_SEEK:      do_seek(c->a); break;
+        case C_LIST:      do_play_list(c->a, c->b, c->name); break;
+        case C_AT:        do_play_at(c->a); break;
+        case C_MODE:      set_mode(c->a); break;
+        case C_FAVOURITE: do_favourite(c->a); break;
+        case C_FOLLOW:    do_follow(c->a); break;
+        case C_QUEUE:     break;                           /* q_sync has the new queue, the refresh lines it up */
+        case C_QUEUED: {
+            int i = q_find(c->a);
+            ma_yield();
+            if (i >= 0) play_queued(i);
+        }
     }
-    else if (!strcmp(tag, "0104")) do_favourite(v);
-    else if (!strcmp(tag, "0Q00")) return;                 /* the queue changed: q_sync has it, the refresh lines it up */
-    else if (!strcmp(tag, "0Q01")) {
-        int i = q_find((int)hex(f + 8, 8));
-        ma_yield();
-        if (i >= 0) play_queued(i);
-    }
-    else if (!strcmp(tag, "0Q02")) do_follow(v);
-    else if (!strcmp(tag, "0202")) return;                 /* "what's playing?": the refresh after every command answers */
-    else if (!strcmp(tag, "0715")) do_volume(v);
-    else if (!strcmp(tag, "0711")) {
-        /* a ceiling on Disco's scale; discfw's own maximum would stretch the whole scale instead */
-        discfw_state_t d;
-        atomic_store(&g_vol_cap, v > VOL_MAX ? VOL_MAX : v);
-        discfw_get_state(&d);
-        if (d.volume_pct >= 0) on_volume(d.volume_pct);
-    }
-    else if (!strcmp(tag, "0713")) discfw_set("audio.balance", v & 0x100 ? -(v & 0xFF) : v & 0xFF);
-    else if (!strcmp(tag, "0812")) discfw_set("audio.dre", v == 0);
-    else if (!strcmp(tag, "0653")) {
-        static const char *const FILTER[] = { "fast_ll", "slow_ll", "slow_pc", "fast_pc", "nos", "wideband" };
-        if (v >= 0 && v < 6) discfw_send("set audio.filter %s", FILTER[v]);
-    }
-    else if (!strcmp(tag, "0689")) do_eq(v & 0xFF, v >> 8);
-    else if (!strcmp(tag, "0718")) discfw_send("set play.replaygain %s", v == 1 ? "track" : v == 2 ? "album" : "off");
-    else if (!strcmp(tag, "0684")) discfw_send("set play.resume %s", v == 1 ? "position" : v == 2 ? "song" : "off");
-    else if (!strcmp(tag, "0648")) sysconfig_put("ARTIST_CLASS_TYPE", v == 1);
-    else if (!strcmp(tag, "0646")) sysconfig_put("SCREEN_ROT", v);
-    else if (!strncmp(tag, "082", 3) && tag[3] >= '0' && tag[3] <= '2') {
-        static const char *const KEY[] = { "KEY_SINGLE_CLICK_SLE", "KEY_DOUBLE_CLICK_SLE", "KEY_LONG_PRESS_SLE" };
-        sysconfig_put(KEY[tag[3] - '0'], v);
-        discfw_keys_send();
-    }
-    else if (!strcmp(tag, "0664")) sysconfig_put("POWER_SAVE", v);
-    else if (!strcmp(tag, "0808")) sysconfig_put("CHARGE_PROTECT", v == 1);   /* discfw has the limit itself (settings.c) */
-    else if (!strcmp(tag, "0806")) {
-        if (v > 0) discfw_send("poweroff");
-    }
-    /* 0642/0657/0666/06xx: FiiO's player modes and output routes, which discfw handles by itself */
 }
-static int frame_take(frame_t *out) {
+static int cmd_take(cmd_t *out) {
     pthread_mutex_lock(&g_mu);
     int have = g_cmd_n > 0;
     if (have) {
@@ -1132,7 +1052,6 @@ static void *worker(void *arg) {
         mode_to_mpd();
         refresh();
         atomic_fetch_add(&g_generation, 1);
-        atomic_store(&g_ready, 1);
         atomic_store(&g_reconnected, 1);                   /* also the first time: Disco then sends its audio settings */
         sessions++;
         fprintf(stderr, "mpd: connected (session %d, %d songs in the queue)\n", sessions, g_n);
@@ -1159,16 +1078,19 @@ static void *worker(void *arg) {
                 mpd_close();
                 break;
             }
-            frame_t f;
-            while (g_fd >= 0 && frame_take(&f)) {
-                run_frame(f.f);
-                if (strncmp(f.f, "07", 2)) refresh();      /* the next one may be a toggle: it needs the state now */
+            cmd_t c;
+            while (g_fd >= 0 && cmd_take(&c)) {
+                run(&c);
+                refresh();                                 /* the next one may be a toggle: it needs the state now */
             }
             refresh();
         }
         mpd_close();
         g_play_state = ST_STOP;
-        atomic_store(&g_ready, 0);
+        pthread_mutex_lock(&g_mu);
+        g_state.state = 1;                                 /* nothing plays without MPD, and it can't say so any more */
+        pthread_mutex_unlock(&g_mu);
+        notify();
         sleep(1);
     }
     return NULL;
@@ -1192,26 +1114,50 @@ int ipc_start(void) {
     started = 1;
     return 0;
 }
-static int send_frame(const char *frame) {
-    if (strlen(frame) >= sizeof g_cmds[0].f) return -1;
+static int cmd_put(int what, int a, int b, const char *name) {
+    if (strlen(name) >= sizeof g_cmds[0].name) return -1;
     pthread_mutex_lock(&g_mu);
     int ok = g_cmd_n < CMDS;
-    int last = (g_cmd_h + g_cmd_n - 1 + CMDS) % CMDS;
-    if (g_cmd_n > 0 && !strncmp(frame, "0715", 4) && !strncmp(g_cmds[last].f, "0715", 4)) {
-        snprintf(g_cmds[last].f, sizeof g_cmds[0].f, "%s", frame);   /* a volume drag: only the newest level matters */
-        ok = 1;
-    } else if (ok) snprintf(g_cmds[(g_cmd_h + g_cmd_n++) % CMDS].f, sizeof g_cmds[0].f, "%s", frame);
+    if (ok) {
+        cmd_t *c = &g_cmds[(g_cmd_h + g_cmd_n++) % CMDS];
+        c->what = what;
+        c->a = a;
+        c->b = b;
+        strcpy(c->name, name);
+    }
     pthread_mutex_unlock(&g_mu);
     char c = 1;
     ssize_t w = write(g_wake[1], &c, 1);
     (void)w;                                               /* a full pipe already means "wake up" */
+    if (!ok) atomic_store(&g_send_err, 1);
     return ok ? 0 : -1;
 }
-int ipc_send_cmd(const char *frame) {
-    int rc = send_frame(frame);
-    if (rc < 0 && g_quiet_n > 0) g_quiet_fails++;
-    else if (rc < 0) atomic_store(&g_send_err, 1);
-    return rc;
+int ipc_transport(player_key_t key) {
+    return cmd_put(C_KEY, (int)key, 0, "");
+}
+int ipc_seek(long ms) {
+    return cmd_put(C_SEEK, (int)ms, 0, "");
+}
+int ipc_play_list(int type, int start, const char *name) {
+    return cmd_put(C_LIST, type, start, name);
+}
+int ipc_play_at(int index) {
+    return cmd_put(C_AT, index, 0, "");
+}
+int ipc_play_mode(int mode) {
+    return cmd_put(C_MODE, mode, 0, "");
+}
+int ipc_favourite(int on) {
+    return cmd_put(C_FAVOURITE, on, 0, "");
+}
+int ipc_volume(int v) {
+    return do_volume(v);
+}
+void ipc_volume_max(int v) {
+    discfw_state_t d;
+    atomic_store(&g_vol_cap, v > VOL_MAX ? VOL_MAX : v);
+    discfw_get_state(&d);
+    if (d.volume_pct >= 0) on_volume(d.volume_pct);
 }
 void ipc_queue_set(const ipc_qsong_t *q, int n) {
     ipc_qsong_t *copy = n > 0 ? malloc((size_t)n * sizeof *copy) : NULL;
@@ -1221,69 +1167,24 @@ void ipc_queue_set(const ipc_qsong_t *q, int n) {
     free(g_q_new);
     g_q_new = copy;
     g_q_new_n = n;
+    int room = g_cmd_n < CMDS;
     pthread_mutex_unlock(&g_mu);
-    send_frame("0Q00000C0000");                            /* only a wake-up: the next command brings it along as well */
+    if (room) cmd_put(C_QUEUE, 0, 0, "");                  /* only a wake-up: with a full line the next request brings it along */
 }
 int ipc_queue_play(int uid) {
-    char f[20];
-    snprintf(f, sizeof f, "0Q010010%08X", (unsigned)uid);
-    return ipc_send_cmd(f);
+    return cmd_put(C_QUEUED, uid, 0, "");
 }
 int ipc_queue_took(void) {
     return atomic_load(&g_took);
 }
 int ipc_list_follow(int start) {
-    char f[24];
-    snprintf(f, sizeof f, "0Q02000C%04X", (unsigned)start & 0xFFFF);
-    return ipc_send_cmd(f);
+    return cmd_put(C_FOLLOW, start, 0, "");
 }
 unsigned ipc_list_rev(void) {
     return atomic_load(&g_list_rev);
 }
-int ipc_send_quiet(const char *frame) {
-    return send_frame(frame);
-}
-int ipc_send_probe(const char *frame) {
-    return ipc_is_ready() ? send_frame(frame) : 0;
-}
-void ipc_quiet_begin(void) {
-    g_quiet_n++;
-}
-int ipc_quiet_end(void) {
-    if (g_quiet_n > 0) g_quiet_n--;
-    int f = g_quiet_fails;
-    if (!g_quiet_n) g_quiet_fails = 0;
-    return f;
-}
-int ipc_drop_queued(const char *prefix) {
-    int dropped = 0;
-    size_t n = strlen(prefix);
-    pthread_mutex_lock(&g_mu);
-    int total = g_cmd_n;
-    g_cmd_n = 0;
-    for (int i = 0; i < total; i++) {                      /* move the rest up in place: never past the one being read */
-        frame_t *e = &g_cmds[(g_cmd_h + i) % CMDS];
-        if (!strncmp(e->f, prefix, n)) dropped++;
-        else {
-            frame_t *to = &g_cmds[(g_cmd_h + g_cmd_n++) % CMDS];
-            if (to != e) *to = *e;
-        }
-    }
-    pthread_mutex_unlock(&g_mu);
-    return dropped;
-}
-void ipc_tx_pump(void) {
-}
-int ipc_tx_waiting(void) {
-    return 0;
-}
-int ipc_is_ready(void) {
-    return atomic_load(&g_ready);
-}
 int ipc_take_send_error(void) {
     return atomic_exchange(&g_send_err, 0);
-}
-void ipc_health_check(void) {
 }
 int ipc_take_reconnected(void) {
     return atomic_exchange(&g_reconnected, 0);

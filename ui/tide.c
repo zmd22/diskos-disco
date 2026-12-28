@@ -553,13 +553,13 @@ static void fx(const char *g, int way) {
     lv_anim_start(&a);
 }
 static void skip(int dir) {
-    ui_transport_command(dir > 0 ? "0201000C0001" : "0201000C0002");
+    ui_transport_command(dir > 0 ? PLAYER_NEXT : PLAYER_PREV);
     fx(dir > 0 ? LV_SYMBOL_NEXT : LV_SYMBOL_PREV, dir);
     if (gestures()) text_out(dir);
 }
 static void play_pause(void) {
     fx(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY, 0);
-    ui_transport_command("0201000C0000");
+    ui_transport_command(PLAYER_TOGGLE);
 }
 /* the cover: drag it up or down to seek, swipe it for the next or previous song, tap twice to play or pause */
 static void art_cb(lv_event_t *e) {
@@ -620,7 +620,7 @@ static int tide_home_owns(int x, int y) {
     return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
 }
 static void press_cb(lv_event_t *e) {
-    ui_transport_command(lv_event_get_user_data(e));
+    ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e));
 }
 static void title_hold(void) {
     int h = simple_cfg_get_int("disco_title_hold", 0);
@@ -689,7 +689,7 @@ static void clock_cb(lv_event_t *e) {
     if (ui_press_travel() < 20 && simple_cfg_get_int("clock_weather", 1)) weather_app_open();
 }
 static void tide_home_create(lv_obj_t *root) {
-    static const char *const CMD[3] = { "0201000C0002", "0201000C0000", "0201000C0001" };
+    static const player_key_t CMD[3] = {PLAYER_PREV, PLAYER_TOGGLE, PLAYER_NEXT };
     static const char *const GL[3] = { LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT };
     static lv_font_t clock_face;
     h_root = ot_plain(root, 0, 0, W, W);
@@ -729,7 +729,7 @@ static void tide_home_create(lv_obj_t *root) {
         lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
         h_lbl[k] = ot_text(b, GL[k], f);
         lv_obj_center(h_lbl[k]);
-        ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
+        ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)(intptr_t)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
     }
     h_water = water_new(h_root, &h_w);
     h_time = ot_text(h_root, "0:00", &font_tide_20);

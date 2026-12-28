@@ -2090,7 +2090,7 @@ static int current_list_context(int *lt, char *name, int cap) {
     return 0;
 }
 /* Play the current list, setting the play-mode first (0=Sequential, 1=Shuffle).
- * Play-mode = 0102 (ground-truth captured 2026-06-25); ui_set_workmode applies it. */
+ * ui_set_workmode applies it. */
 /* Shared by Library > Songs and the menu shortcut: the stock all-songs list,
  * not whichever artist/album/favourites view was last opened. */
 static int play_all_songs(int mode) {

@@ -577,15 +577,14 @@ void ui_perf_note(const char *stage) {
     fprintf(stderr, "perf: %s at=%u since-tap=%ums\n", stage, art_clock_ms(),
             start ? art_clock_ms() - start : 0);
 }
-/* Skip pacing. Every Next/Previous makes FiiO's player rebuild playback and write its database, and makes Disco
- * start covers, lyrics, history and the queue check for the new song. A fast burst of skips piled all of that up,
- * and that is when the interface (or the player) went down. So on-screen skips go to the player at most once every
- * SKIP_GAP_MS: extra presses in between are counted (Next +1, Previous -1, so they cancel) and sent one by one at
- * that pace. Nothing is dropped: you land where you would have landed, just paced. Hardware keys go straight to the
- * player and aren't affected. */
+/* Skip pacing. Every Next/Previous makes Disco start the cover, lyrics, history and queue check of another song. A fast
+ * burst of skips piled all of that up, and that is when the interface went down (seen on a Disc with Disco 4; it has not
+ * been tried again on discfw, whose player no longer does the heavy part). So on-screen skips go out at most once every
+ * SKIP_GAP_MS: presses in between are counted (Next +1, Previous -1, so they cancel) and sent one by one at that pace.
+ * Nothing is dropped. Hardware keys go through discsys straight to MPD. */
 #define SKIP_GAP_MS 300
 #define SKIP_PENDING_MAX 8
-static int transport_now(const char *cmd);
+static int transport_now(player_key_t key);
 /* shuffle history (shufhist.c): fed with what plays, used by Previous/Next on shuffle */
 static uint32_t g_sh_jump_at;                              /* a history jump was sent (0 = none on its way) */
 void ui_shufhist_tick(const track_state_t *st) {
@@ -608,12 +607,11 @@ static void skip_pace_cb(lv_timer_t *t) {
     int dir = g_skip_pending > 0 ? 1 : -1;
     g_skip_pending -= dir;
     g_skip_last = lv_tick_get();
-    if (transport_now(dir > 0 ? "0201000C0001" : "0201000C0002") < 0) g_skip_pending = 0;   /* refused: drop the rest */
+    if (transport_now(dir > 0 ? PLAYER_NEXT : PLAYER_PREV) < 0) g_skip_pending = 0;   /* refused: drop the rest */
 }
-int ui_transport_command(const char *cmd)
+int ui_transport_command(player_key_t key)
 {
-    if (!cmd) return -1;
-    int skip = !strcmp(cmd, "0201000C0001") ? 1 : !strcmp(cmd, "0201000C0002") ? -1 : 0;
+    int skip = key == PLAYER_NEXT ? 1 : key == PLAYER_PREV ? -1 : 0;
     if (skip && !ma_controls() && (g_skip_pending != 0 || (g_skip_last && lv_tick_elaps(g_skip_last) < SKIP_GAP_MS))) {
         g_skip_pending += skip;
         if (g_skip_pending > SKIP_PENDING_MAX) g_skip_pending = SKIP_PENDING_MAX;
@@ -622,15 +620,14 @@ int ui_transport_command(const char *cmd)
         return 0;                                                   /* counted: it will be sent in turn */
     }
     if (skip) g_skip_last = lv_tick_get() | 1;
-    else if (!strcmp(cmd, "0201000C0000")) g_skip_pending = 0;       /* Play/Pause: stop any skips still waiting */
-    return transport_now(cmd);
+    else if (key == PLAYER_TOGGLE) g_skip_pending = 0;       /* Play/Pause: stop any skips still waiting */
+    return transport_now(key);
 }
-static int transport_now(const char *cmd)
+static int transport_now(player_key_t key)
 {
-    if (!cmd) return -1;
-    int is_next = !strcmp(cmd, "0201000C0001");
-    int is_prev = !strcmp(cmd, "0201000C0002");
-    int is_toggle = !strcmp(cmd, "0201000C0000");
+    int is_next = key == PLAYER_NEXT;
+    int is_prev = key == PLAYER_PREV;
+    int is_toggle = key == PLAYER_TOGGLE;
     if (!is_next && !is_prev && !is_toggle) return -1;
     if (is_next || is_prev) {
         atomic_store(&perf_started, art_clock_ms());
@@ -716,7 +713,7 @@ static int transport_now(const char *cmd)
         }                                                      /* nothing to go back to: the player's own */
     }
     /* (the hold and guard were already handled at the top: Play/Pause ends the hold, a skip makes it follow) */
-    if (ipc_send_cmd(cmd) < 0) {
+    if (ipc_transport(key) < 0) {
         ui_toast("Player busy - try again");
         return -1;
     }
@@ -733,7 +730,7 @@ static int transport_now(const char *cmd)
 }
 static void transport_cb(lv_event_t *e)
 {
-    ui_transport_command((const char *)lv_event_get_user_data(e));
+    ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e));
 }
 
 /* The cover opens Song Info on a TAP, but it is also where a horizontal
@@ -2099,7 +2096,7 @@ static void zi_tick(lv_timer_t *t) {
     if (lv_tick_elaps(g_zi_ctl_at) > g_zi_hide_ms) zi_controls_fade(0, 1);                     /* allow extra reading time for scrolling metadata */
 }
 static void zi_cmd_cb(lv_event_t *e) {
-    ui_transport_command((const char *)lv_event_get_user_data(e));
+    ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e));
     g_zi_ctl_at = lv_tick_get();
     zi_tick(NULL);
 }
@@ -2112,7 +2109,7 @@ static void zi_lyr_cb(lv_event_t *e) {
     g_zi_ctl_at = lv_tick_get();
     zi_lyrics_shown(0);
 }
-static lv_obj_t *zi_btn(lv_obj_t *par, const char *glyph, int x, int d, const char *cmd, const char *action, int main) {
+static lv_obj_t *zi_btn(lv_obj_t *par, const char *glyph, int x, int d, player_key_t cmd, const char *action, int main) {
     lv_obj_t *b = lv_button_create(par);
     lv_obj_remove_style_all(b);
     kit_keep(b);
@@ -2128,7 +2125,7 @@ static lv_obj_t *zi_btn(lv_obj_t *par, const char *glyph, int x, int d, const ch
     lv_obj_set_style_text_font(l, main ? theme_font_original(32) : theme_font_original(24), 0);     /* the symbols are the same in every face */
     lv_obj_set_style_text_color(l, TC(FIXED_MEDIA_WHITE), 0);
     lv_obj_center(l);
-    ui_on(b, zi_cmd_cb, LV_EVENT_CLICKED, (void *)cmd, action, UI_CORE);
+    ui_on(b, zi_cmd_cb, LV_EVENT_CLICKED, (void *)(intptr_t)cmd, action, UI_CORE);
     return b;
 }
 static void zi_scrub(long pos, long dur, int on) {          /* Figma the cover dims further, a big timestamp */
@@ -2238,9 +2235,9 @@ static void imm_controls_build(lv_obj_t *fs) {
     g_zi_title = zi_label(g_zi_ctl, info, TC(FIXED_MEDIA_WHITE), 226, 56);      /* zi_layout() sizes both */
     g_zi_artist = zi_label(g_zi_ctl, info, TC(FIXED_MEDIA_WHITE), 268, 120);
     lv_obj_set_style_text_opa(g_zi_artist, 217, 0);
-    g_zi_btn[0] = zi_btn(g_zi_ctl, LV_SYMBOL_PREV, -92, 60, "0201000C0002", "imm.zune.prev", 0);
-    g_zi_btn[1] = zi_btn(g_zi_ctl, LV_SYMBOL_PAUSE, 0, 80, "0201000C0000", "imm.zune.pp", 1);
-    g_zi_btn[2] = zi_btn(g_zi_ctl, LV_SYMBOL_NEXT, 92, 60, "0201000C0001", "imm.zune.next", 0);
+    g_zi_btn[0] = zi_btn(g_zi_ctl, LV_SYMBOL_PREV, -92, 60, PLAYER_PREV, "imm.zune.prev", 0);
+    g_zi_btn[1] = zi_btn(g_zi_ctl, LV_SYMBOL_PAUSE, 0, 80, PLAYER_TOGGLE, "imm.zune.pp", 1);
+    g_zi_btn[2] = zi_btn(g_zi_ctl, LV_SYMBOL_NEXT, 92, 60, PLAYER_NEXT, "imm.zune.next", 0);
     g_zi_pp = lv_obj_get_child(g_zi_btn[1], 0);
     g_zi_times = zi_label(g_zi_ctl, imm_face(imm_step(26, 31, 34), NULL, 0), TC(FIXED_MEDIA_WHITE), 0, 0);
     lv_obj_align(g_zi_times, LV_ALIGN_CENTER, 0, 256-180);
@@ -2758,12 +2755,12 @@ static void cover_click_cb(lv_event_t *e)
      * Options -> Full-screen Art). The PRESSED tracking above + main.c's cover-tap
      * seek-skip remain so a tap on the cover can't accidentally seek. */
 }
-static void make_clickable(lv_obj_t *o, const char *cmd)
+static void make_clickable(lv_obj_t *o, player_key_t cmd)
 {
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(o, 18);
     char name[40];
-    ui_on(o, transport_cb, LV_EVENT_CLICKED, (void *)cmd, ui_transport_action(cmd, "np", name, sizeof name), UI_CORE);
+    ui_on(o, transport_cb, LV_EVENT_CLICKED, (void *)(intptr_t)cmd, ui_transport_action(cmd, "np", name, sizeof name), UI_CORE);
 }
 
 /* The Poster style paints its controls in the ALBUM's colour even when the global accent is fixed.
@@ -2980,7 +2977,7 @@ static void fav_click_cb(lv_event_t *e)
     }
 }
 
-/* Play-mode toggle on Now Playing: cycles work_mode 0..4 via 0102 (ui_set_workmode).
+/* Play-mode toggle on Now Playing: cycles work_mode 0..4 (ui_set_workmode).
  * Stock order (ground-truth captured 2026-06-25): 0=Sequential, 1=Shuffle,
  * 2=Repeat One, 3=Repeat All, 4=Single (play one, stop). Icons (existing glyphs):
  *   0 arrow         (grey/inactive base)
@@ -3422,10 +3419,10 @@ static void br_gz_cb(lv_event_t *e) {
     if (adx >= 40 && adx > 2*ady && now-g_br_gz_t0 < 700) {
         g_br_gz_last = 0;   /* a swipe: right = next, left = previous */
         if (dx > 0) {
-            ui_transport_command("0201000C0001");
+            ui_transport_command(PLAYER_NEXT);
             br_gz_flash(LV_SYMBOL_NEXT);
         } else {
-            ui_transport_command("0201000C0002");
+            ui_transport_command(PLAYER_PREV);
             br_gz_flash(LV_SYMBOL_PREV);
         }
         return;
@@ -3434,7 +3431,7 @@ static void br_gz_cb(lv_event_t *e) {
     if (g_br_gz_last && now-g_br_gz_last < 400) {
         g_br_gz_last = 0;
         br_gz_flash(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-        ui_transport_command("0201000C0000");
+        ui_transport_command(PLAYER_TOGGLE);
     }
     else g_br_gz_last = now;
 }
@@ -6463,9 +6460,9 @@ void ui_create(lv_obj_t *root)
     lv_label_set_text(btn_next, LV_SYMBOL_NEXT);
     lv_obj_align(btn_next, LV_ALIGN_TOP_MID, 60, 284);
 
-    make_clickable(btn_prev, "0201000C0002");
-    make_clickable(btn_pp,   "0201000C0000");
-    make_clickable(btn_next, "0201000C0001");
+    make_clickable(btn_prev, PLAYER_PREV);
+    make_clickable(btn_pp,   PLAYER_TOGGLE);
+    make_clickable(btn_next, PLAYER_NEXT);
 
     /* Times sit as a centered pair below the transport buttons, inside the
      * arc's bottom gap so they never clash with the green progress fill. */

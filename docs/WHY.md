@@ -9,8 +9,6 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 |---|---|---|
 | **The DRE switch in Audio does nothing.** DRE is always on. | FiiO's kernel driver writes the wrong register, and discfw 1.0.2 used it. discfw fixed that on 2026-12-27 (`333540e`), after its last release. Read in both sources, not measured on a Disc. | Take discfw's next release (1.0.3) as the base. discfw then turns DRE off by default; Disco sends "on" (`audio_dre`, 1), because FiiO's player had it on. Decide which it should be. |
 | **`fix-dac-filter.py` changes machine code** inside discfw's finished program. | The filter fix existed only in discfw's source. | Goes with the same step. `rootfs.patch` and `slim-image.py` already work on the nightly image of 2026-12-27; nothing was started or published from it. |
-| **Disco still speaks FiiO's language.** A switch becomes `"0812000C0000"` (0 means on), and `ipc_mpd.c` translates it back. About 70 places send such frames. | Those were the commands of FiiO's player, found by taking it apart. The translator let the interface move over unchanged. | One named function per command, whenever that area is worked on. |
-| **Settings live in three places:** `diskos.conf`, discfw's own, and a database shaped like FiiO's that Disco creates for itself (`SYSCONFIG`, `discfw.c`) only to read values back. | FiiO's player owned that database. | discfw owns what discfw does, `diskos.conf` the rest. Needs care: play mode, rotation, volume keys and idle power-off are read back from it at start. |
 | **The simulator's programs have no recipe.** MPD and discsys come out of an archive in the project files, built by hand once. | Quickest way at the time. | Build them with discfw's own `scripts/host-build`, from the version in our image. |
 | **No test looks at every screen by itself.** | Disco's screens can only be touched by position. | discfw's interface has a socket for tests: "tap the row called X", "what is on screen", and a crawler that opens everything. The strongest idea to take over. |
 
@@ -18,6 +16,13 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 
 | What | Reason |
 |---|---|
+| Settings live in three places: `diskos.conf`, discfw's own, and a database shaped like FiiO's (`SYSCONFIG`). | Play mode, rotation, volume keys, the time server and idle power-off are kept in that database, so they survive going back to FiiO's firmware. discfw is told of them at the start. One pair of functions reads and writes it (`sysconfig.c`). The maintainer turned down moving settings around, so it stays. |
+| The charge limit is written there too (`CHARGE_PROTECT`), though Disco never reads it. | Only for someone who goes back to FiiO's firmware. |
+| Disco looks at the brightness file to learn that the power button darkened the screen, and answers with a press of its own. | discfw's button turns off the panel and touch, Disco's timer only the light, and neither knows of the other's. Without this a press on a screen that Disco had darkened left it black until a restart. |
+| Disco counts the idle time before power-off itself. | discfw's own timer knows MPD, Bluetooth and buttons, but not Sendspin or a Disc Shelf download, which must keep the Disc on too. And Disco closes the library before it asks discfw to switch off. discfw's timer is set to 0. |
+| On-screen skips go out at most every 300 ms. | Each new song starts a cover, lyrics and history. A burst of skips brought the interface down on a Disc with Disco 4; not tried again on discfw. |
+| Books (`.m4b`) are moved out of the song table and play from a hidden playlist (id below 0). | They must not turn up in Shuffle or All Songs. Libraries from FiiO's firmware or old versions still have them there, so it is checked at every start. |
+| Playlists have two tables of names. | One is FiiO's, one Disco's. Kept in step, so lists survive switching in both directions. |
 | Disco reads the card itself instead of using MPD's library. | Duplicates, books, moods, folder order and search need more than MPD offers, and Disco's list is made for 28,000 songs in 120 MB. |
 | The library is in `/usr/data/fiio/db/song.db`, in FiiO's format, and the card is also at `/tmp/sdcard`. | Libraries and favourites from Disco 4 stay valid. Only the name is old. |
 | Disco is installed as `discui`. | discfw starts, watches and updates its interface by that name. |
@@ -27,8 +32,14 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 
 ## Cleared up on 2026-12-28
 
+- **Disco spoke FiiO's language.** A switch became `"0812000C0000"` (0 meant on), and `ipc_mpd.c` translated it back, in about 70 places. Now there is a function
+  with a name for each thing (`ui/ipc.h`), and sound, volume and buttons go straight to discfw.
+- **Playing or paused was guessed** from whether the position moved, because FiiO's player reported it wrongly. MPD says it, so a pause shows without the
+  1.6 seconds the guess needed.
+- **Nine places opened FiiO's settings database** on their own. Now `sysconfig.c` does.
+- Gone with that: retries, health checks and waiting times for FiiO's player, and the takeover of its idle power-off.
 - **Tests nobody could trust.** 13 "always failed", so nobody ran them all. Most of the noise was the way they were started: against FiiO's build, sharing files,
-  without the Sendspin library. `tools/disco test` runs all 79 separately in about 3 minutes; nine fail for reasons noted in `tools/dev/known-failures.txt`.
+  without the Sendspin library. `tools/disco test` runs all of them separately in about 3 minutes; the ones that fail for known reasons are in `tools/dev/known-failures.txt`.
 - That run found a real fault: **Reset Disco Settings left Ring's settings behind.** Fixed.
 - **Three ways to take a picture,** each with fixed themes and paths: replaced by `tools/disco shots`.
 - **Pages that sent people to the wrong branch:** `CLAUDE.md` is the one place to start.

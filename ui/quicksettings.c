@@ -174,7 +174,7 @@ static void bright_release_cb(lv_event_t *e) {
 }
 static void pp_cb(lv_event_t *e) {
     (void)e;
-    if (ui_transport_command("0201000C0000") == 0) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(ui_is_playing()));
+    if (ui_transport_command(PLAYER_TOGGLE) == 0) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(ui_is_playing()));
 }
 static void home_cb(lv_event_t *e) {
     (void)e;
@@ -1126,7 +1126,7 @@ static void zq_banner_tap(lv_event_t *e) {
         return;
     }
     int next = !ui_is_playing();
-    if (ui_transport_command("0201000C0000") == 0) zqs_track(st.title, st.artist, next);
+    if (ui_transport_command(PLAYER_TOGGLE) == 0) zqs_track(st.title, st.artist, next);
 }
 static void zqs_paint(void) {
     for (int i = 0; i < g_nitems; i++) {

@@ -83,7 +83,6 @@ void tagfix_song(const char *path, const char *title, const char *artist, const 
 void tagfix_folder(const char *dir);
 void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg);   /* toast with its own icon */
 void ui_scan_orbit(int on);            /* the rescan dot orbiting the rim */
-void ui_invalidate_play_scope(void);
 int  th_night_now(void);                       /* re-exec the UI (theme change) */
 void fileops_confirm(const char *title, const char *detail, const char *yes, void (*on_yes)(void));   /* themed Cancel / <yes> dialog on the top layer */
 void fileops_open(const char *dir, const char *name, int is_dir, void (*done)(void));  /* folder browser long-press */
@@ -227,7 +226,6 @@ const char *ui_route_mac(void);                  /* main.c: MAC the player is ro
 int  ui_bt_live_codec(char *out, int cap);      /* bt.c: the routed headphones' running codec ("LDAC", "aptX HD"), 1 = known; may start a background read */
 const char *bt_codec_display(const char *sel);  /* bt.c: BlueALSA codec word -> display name */
 void bt_boot_restore(void);   /* at startup: re-enable BT + arm auto-route if it was on */
-int  ui_player_settling(void);         /* 1 while the player is still in its post-restart late-init settle window */
 void library_open_favourites(void);
 void library_open_smart(void);
 int  instant_mix_shown(void);        /* instantmix.c: Smart Playlists are on, so the song menus offer it */
@@ -331,15 +329,13 @@ void ui_perf_note(const char *stage); /* opt-in DISKOS_PERF diagnostics, no idle
 void tune_refresh(void);      /* re-sync Tune panel Play Mode/EQ labels on show */
 
 /* Audio/DAC cluster: send live command (no-op if value <0 = unmanaged). main.c. */
-void ui_set_dre(int on);
-void ui_set_output(int spdif);
+int  ui_set_dre(int on);
 int  ui_route_bt(const char *mac);   /* route player audio to a connected BT speaker (by MAC) */
 int  ui_route_analog(void);          /* route player audio back to the local DAC */
-void ui_set_dac_filter(int idx);
-void ui_set_replay_gain(int v);   /* 0=Off 1=Track 2=Album */
-void ui_set_memory(int mode);
-void ui_set_maxvol(int v);
-void ui_set_balance(int v);
+int  ui_set_dac_filter(int idx);
+int  ui_set_replay_gain(int v);   /* 0=Off 1=Track 2=Album */
+int  ui_set_memory(int mode);
+int  ui_set_balance(int v);
 void ui_reapply_audio(void);  /* resend managed audio settings (DRE/filter/etc.) on player-ready / reconnect */
 void ui_request_sleep(void);  /* Quick Settings "Sleep": manual screen-off request (works with saver Off) */
 void ui_set_brightness(int v);   /* persist + apply */
@@ -386,10 +382,10 @@ void ui_book_user_seeked(long target_ms);              /* manual seek in a book:
 int  ui_set_volume(int vol);   /* set absolute volume 0..VOL_MAX; returns 0=queued, -1=failed */
 void ui_set_workmode(int mode);
 void ui_np_set_playmode(int wm);   /* fork (Zune): set the play mode and repaint (its play-mode list) */
-int ui_apply_eq(int preset);
+int ui_eq_apply(int preset, int live);
 int ui_eq_select(int preset);    /* central EQ apply+persist (eq_preset + eq_last); 0 ok, -1 send failed */
 int ui_is_playing(void);         /* authoritative normalized play state (for the drawer transport glyph) */
-int  ui_transport_command(const char *cmd); /* shared play/pause and music/book skip behavior */
+int  ui_transport_command(player_key_t key); /* shared play/pause and music/book skip behavior */
 void ui_pp_tap_hint(void);       /* call on a play/pause tap: show the predicted state instantly (no ~1s lag) */
 void ui_pp_glyph(lv_obj_t *label, int playing);   /* set a play/pause glyph (play optically centred) */
 int  ui_pp_icon_playing(int real_playing);   /* returns the play/pause glyph state: prediction if held, else real */
@@ -404,7 +400,7 @@ const char *ui_idle_count_text(void);                 /* "28,619 songs on the ca
 lv_obj_t *ui_idle_actions(lv_obj_t *parent);           /* nothing playing: the Shuffle all / Browse pills, hidden until shown */
 void ui_idle_actions_show(lv_obj_t *row, int show);
 int  ui_play_list(int list_type, const char *name, int pos1);   /* 1 = the play was sent (else refused/failed, toasted) */
-int  ui_play_favorite(int love_id, int pos1);   /* V2.57 favourites queue from this MY_LOVE.ID (row pos1) */
+int  ui_play_favorite(int love_id, int pos1);   /* the favourites, from this MY_LOVE.ID (row pos1) */
 int  ui_press_travel(void);   /* px the current/last touch moved; tap handlers under swipes ignore a moved press */
 int  ui_play_song_by_path(const char *path);   /* play a track by absolute path, in all songs (1=ok) */
 int  ui_play_folder_song(const char *path);    /* folder browser: the same, but the queue is the file's folder (1=ok) */

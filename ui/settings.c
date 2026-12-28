@@ -19,6 +19,7 @@
 #include "theme_kit.h"
 #include "config.h"
 #include "discfw.h"
+#include "sysconfig.h"
 #include "anim.h"
 #include "musicdb.h"
 #include "version.h"
@@ -180,16 +181,11 @@ static void apply_replay_gain(int v) {
 static void apply_dac_filter(int v) {
     ui_set_dac_filter(v);
 }
-#ifdef DISKOS_TEST_OUTPUTS
-static void apply_spdif(int v) {
-    ui_set_output(v);
-}   /* SPDIF: stock toggle form: pause -> silent -> 0666 -> 0657 8 -> resume (modes.c); the toggle then mirrors the real route */
-#endif
 static void apply_memory(int v) {
     ui_set_memory(v);
 }
 static void apply_maxvol(int v) {
-    ui_set_maxvol(v);
+    ipc_volume_max(v);
 }
 static void apply_balance(int v) {
     ui_set_balance(v);
@@ -303,18 +299,16 @@ static void apply_upnext(int v) {
 
 /* ---- Date & Time (parity with stock: automatic time switch, set by hand, time zone) ---------------------------- */
 static void apply_auto_time(int v) {
-    if (mdb_sysconfig_set_auto_time(v) != 0) {           /* the player may hold its database: put the switch back */
+    if (sysconfig_set("AUTO_TIME", v) != 0) {            /* couldn't store it: put the switch back */
         simple_cfg_set_int("auto_time", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
         return;
     }
-    /* discfw does the syncing, straight away */
-    discfw_set("time.ntp", v);
-    return;
+    discfw_set("time.ntp", v);                           /* discfw does the syncing, straight away */
 }
-/* Artists grouping (stock "Artist / Album Artist", ARTIST_CLASS_TYPE via 0648): the player owns the value (mirrored
- * at startup); a send that fails puts the choice back so the menu never shows a grouping the player isn't using. */
+/* Artists grouping ("Artist / Album Artist", ARTIST_CLASS_TYPE in sysconfig.db); if it can't be stored the choice goes back,
+ * so the menu never shows a grouping the queues aren't built with. */
 static void apply_artist_class(int v) {
     if (ui_set_artist_class(v) != 0) {
         simple_cfg_set_int("artist_class", g_set_prev);
@@ -322,11 +316,7 @@ static void apply_artist_class(int v) {
         lv_async_call(detail_refresh_async, NULL);
     }
 }
-/* Charging optimization (stock 0808, SYSCONFIG.CHARGE_PROTECT): the player owns it (mirrored at startup, power.c); a
- * failed send puts the choice back. Idle Power-off has NO apply hook on purpose: diskOS runs that timer itself (power.c)
- * and keeps the player's own idle power-off (0664) off, because the player's path powers off without syncing the card. */
-/* Screen Rotation and the volume keys' actions (stock 0646 / 0820-0822, controls.c): the player stores them; a refused
- * send puts the choice back so the menu never shows what the player isn't using. */
+/* Screen Rotation and the volume keys' actions (controls.c), stored in sysconfig.db; the same rule. */
 static void apply_screen_rot(int v) {
     if (ui_set_screen_rot(v) != 0) {
         simple_cfg_set_int(CTL_CFG_ROT, g_set_prev);
@@ -364,7 +354,7 @@ static void charge_sent(const char *key, int rc) {
 }
 static void apply_charge_limit(int v) {
     int rc = discfw_set("battery.limit", v);
-    if (rc == 0) power_apply_charge(v < 100);          /* FiiO's switch, for a Disc that goes back to its firmware */
+    if (rc == 0) sysconfig_set("CHARGE_PROTECT", v < 100);   /* FiiO's switch, for a Disc that goes back to its firmware */
     charge_sent("charge_limit", rc);
 }
 static void apply_charge_gentle(int v) {
@@ -388,7 +378,7 @@ void settings_charge_tick(void) {
     discfw_charge_t c;
     if (!discfw_take_charge(&c)) return;
     /* The first start with these settings. A limit switched on under FiiO's firmware never reached discfw. */
-    if (simple_cfg_get_int("charge_limit", -1) < 0 && c.limit >= 100 && simple_cfg_get_int("charge_protect", 0)) {
+    if (simple_cfg_get_int("charge_limit", -1) < 0 && c.limit >= 100 && sysconfig_get("CHARGE_PROTECT") > 0) {
         if (discfw_set("battery.limit", 80) != 0) return;   /* asked again when the link is back */
         c.limit = 80;
     }
@@ -963,17 +953,16 @@ static void apply_brightness(int v) {
 void settings_apply_startup(void) {
     apply_brightness(ui_effective_brightness());
     {
-        int at = mdb_sysconfig_auto_time();              /* mirror the player's switch (it owns the value) */
-        if (at >= 0 && at != simple_cfg_get_int("auto_time", 1)) simple_cfg_set_int("auto_time", at);
+        int at = sysconfig_get("AUTO_TIME");
+        if ((at == 0 || at == 1) && at != simple_cfg_get_int("auto_time", 1)) simple_cfg_set_int("auto_time", at);
     }
     {
-        int ac = mdb_artist_class_type();                 /* the player's Artist / Album Artist grouping (it owns it) */
+        int ac = mdb_artist_class_type();                 /* Artist / Album Artist grouping */
         if (ac >= 0 && ac != simple_cfg_get_int("artist_class", 0)) simple_cfg_set_int("artist_class", ac);
         mdb_set_artist_mode(ac == 1);
         mdb_set_hide_dups(simple_cfg_get_int("hide_dups", 1));
-    }                   /* unknown -> by artist, as the player's queue can't be matched */
-    power_startup_mirror();        /* the player's own Idle poweroff / Charging optimization values */
-    controls_startup_mirror();     /* the player's Screen rotation and volume-key actions */
+    }                   /* unknown -> by artist */
+    controls_startup_mirror();     /* Screen Rotation and volume-key actions */
     simple_cfg_set_int("sleep_idx", 0);   /* never auto-arm a sleep timer across reboots */
     /* Supply fork defaults only for absent preferences; upstream and user choices survive. */
     cfg_begin();
@@ -1016,7 +1005,7 @@ static void apply_brightness_row(int v) {
 
 static const char *const OPT_MODE[] = { "Sequential", "Shuffle", "Repeat One", "Repeat All", "Single" };
 /* 0..10 = built-in presets; 11..20 = the ten user PEQ slots (USER1..USER10), edited in Custom EQ.
- * Index here maps 1:1 to STYLE_PRESET, so the cycler value is exactly what ui_apply_eq() selects. */
+ * Index here maps 1:1 to STYLE_PRESET, so the cycler value is exactly what ui_eq_apply() takes. */
 static const char *const OPT_EQ[]   = { "Off", "Jazz", "Rock", "R&B", "Hip-Hop", "Pop", "Dance", "Classical", "Retro", "Sibilance 1", "Sibilance 2",
                                         "USER1", "USER2", "USER3", "USER4", "USER5", "USER6", "USER7", "USER8", "USER9", "USER10" };
 static const char *const OPT_SLEEP[] = { "Off", "15 min", "30 min", "45 min", "60 min", "90 min" };
@@ -1131,10 +1120,6 @@ static const setting_t TABLE[] = {
       "Cap the maximum volume level (protects your ears / headphones).", NULL },
     { "Balance",     ST_SLIDER, "balance",      -10, 10, 1, NULL, 0, NULL, apply_balance, 0,
       "Left/right channel balance. 0 = centred; negative = left, positive = right.", NULL },
-#ifdef DISKOS_TEST_OUTPUTS   /* device-unverified: test builds only */
-    { "SPDIF Output", ST_TOGGLE, "spdif",   0, 1, 1, NULL, 0, NULL, apply_spdif, 0,
-      "Use digital SPDIF instead of the internal DAC. Switching briefly pauses playback.", NULL },
-#endif
     {"Information", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_musicinfo, 0, "Clock, album and track details", NULL},
     {"Immersive", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_immersive, 0, "Disc style and lyrics", NULL},
     { "Brightness",  ST_SLIDER, "brightness", 4, 40, 2, NULL, 0, NULL, apply_brightness_row, 16,

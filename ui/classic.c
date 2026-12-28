@@ -385,13 +385,7 @@ static uint32_t rnd(void) {
     g_seed ^= g_seed << 5;
     return g_seed;
 }
-/* ~8 fps while Now Playing is in front and playing; frozen otherwise (decoration: the player's audio is not tapped) */
-static void bars_tick(lv_timer_t *t) {
-    (void)t;
-    if (screen_current() != SCR_NOWPLAYING) return;
-    int playing = ui_is_playing();
-    if (g_np_state) lv_label_set_text(g_np_state, playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
-    if (!playing || !bars_on()) return;
+static void bars_step(void) {
     for (int i = 0; i < CL_BARS; i++) {
         int peak = 38 - i * 26 / CL_BARS;                    /* low bands run taller, as on a real analyser */
         int target = 4 + (int)(rnd() % (unsigned)peak);
@@ -399,6 +393,15 @@ static void bars_tick(lv_timer_t *t) {
         lv_obj_set_height(g_bar[i], g_level[i]);
         lv_obj_set_y(g_bar[i], 222 - g_level[i]);
     }
+}
+/* ~8 fps while Now Playing is in front and playing; frozen otherwise (decoration: the player's audio is not tapped) */
+static void bars_tick(lv_timer_t *t) {
+    (void)t;
+    if (screen_current() != SCR_NOWPLAYING) return;
+    int playing = ui_is_playing();
+    if (g_np_state) lv_label_set_text(g_np_state, playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
+    if (!playing || !bars_on()) return;
+    bars_step();
 }
 static void lyrics_cb(lv_event_t *e) {
     (void)e;
@@ -457,6 +460,7 @@ void classic_np_chrome(lv_obj_t *scr) {
     lv_label_set_long_mode(g_np_fmt, LV_LABEL_LONG_CLIP);
     lv_obj_set_pos(g_np_fmt, 180 - CL_FMT_W / 2, 194);
     classic_np_bars_apply();
+    for (int i = 0; i < 12; i++) bars_step();               /* a song that is paused from the start shows bars too, not a ramp */
     if (!g_bars_t) g_bars_t = lv_timer_create(bars_tick, 120, NULL);
 }
 /* Spectrum bars toggle: the bars, or the track's format in their place */

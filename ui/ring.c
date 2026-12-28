@@ -876,16 +876,16 @@ static void sign(const char *g) {
     lv_timer_resume(off);
 }
 static void skip(int dir) {
-    ui_transport_command(dir > 0 ? "0201000C0001" : "0201000C0002");
+    ui_transport_command(dir > 0 ? PLAYER_NEXT : PLAYER_PREV);
     sign(dir > 0 ? LV_SYMBOL_NEXT : LV_SYMBOL_PREV);
     text_out(dir);
 }
 static void play_pause(void) {
     sign(ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    ui_transport_command("0201000C0000");
+    ui_transport_command(PLAYER_TOGGLE);
 }
 static void press_cb(lv_event_t *e) {
-    ui_transport_command(lv_event_get_user_data(e));
+    ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e));
 }
 static void tap_cancel(void) {
     if (h_tap) lv_timer_delete(h_tap);
@@ -1029,7 +1029,7 @@ static void home_ink(void) {                        /* the second line has a lit
     lv_obj_set_style_text_color(h_time, theme_color_from_rgb(c), 0);
 }
 static void ring_home_create(lv_obj_t *root) {
-    static const char *const CMD[3] = { "0201000C0002", "0201000C0000", "0201000C0001" };
+    static const player_key_t CMD[3] = {PLAYER_PREV, PLAYER_TOGGLE, PLAYER_NEXT };
     static const char *const GL[3] = { LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT };
     static lv_font_t clock_face, weather_face;
     h_tex = calloc(W * W, 4);
@@ -1076,7 +1076,7 @@ static void ring_home_create(lv_obj_t *root) {
         lv_obj_set_style_opa(b, 150, LV_STATE_PRESSED);
         h_lbl[k] = ot_text(b, GL[k], k == 1 ? &font_dunkel_icons_40 : &font_dunkel_icons_26);
         lv_obj_center(h_lbl[k]);
-        ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
+        ui_on(b, press_cb, LV_EVENT_CLICKED, (void *)(intptr_t)CMD[k], k == 0 ? "np.prev" : k == 1 ? "np.pp" : "np.next", UI_CORE);
     }
     h_sun = touch(h_root, 0, 0, 60, 60);
     ui_on(h_sun, seek_cb, LV_EVENT_ALL, NULL, "np.seek", UI_CORE);

@@ -42,7 +42,7 @@ static void real_quiesce_end(void *c){(void)c;reopened++;}
 static int real_sync_start(void *c){(void)c;assert(order==3);return sync_fail?-1:0;}
 static int real_sync_poll(void *c){(void)c;return 1;}
 static void real_sync_kill(void *c){(void)c;}
-static int real_send(void *c,const char *f){(void)c;(void)f;sends++;return 0;}
+static int real_poweroff(void *c){(void)c;sends++;return 0;}
 static uint32_t real_now(void *c){(void)c;return now;}
 '''
 harness += '\n' + function(power, 'static void real_toast(')

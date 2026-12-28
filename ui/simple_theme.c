@@ -519,7 +519,7 @@ static void qs_tile(lv_event_t *e) {
 static void qs_transport(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
     const char *g = ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY;
-    if (ui_transport_command(lv_event_get_user_data(e)) == 0) simple_playback_feedback(g);
+    if (ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e)) == 0) simple_playback_feedback(g);
 }
 static void qs_music(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) screen_home();
@@ -771,7 +771,7 @@ void simple_qs_create(lv_obj_t *r) {
     qs_pp_icon = label(badge, LV_SYMBOL_PLAY, 0, 0, 40, TF(QS_ICON_28), TC(ACCENT_PRIMARY));
     lv_obj_center(qs_pp_icon);
     ui_on(qs_cover, qs_music, LV_EVENT_SHORT_CLICKED, NULL, "qs.music", UI_CORE);
-    ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, "0201000C0000", "qs.pp", UI_CORE);
+    ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)PLAYER_TOGGLE, "qs.pp", UI_CORE);
     simple_qs_art(ui_current_cover_dsc() ? ui_current_cover_dsc() : ui_current_sharp_img());
     {
         int pct = qs_percent, charging = qs_charging;

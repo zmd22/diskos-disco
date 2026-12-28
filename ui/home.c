@@ -75,7 +75,7 @@ __attribute__((unused)) static void settings_event_cb(lv_event_t *e)
 static void pp_event_cb(lv_event_t *e)
 {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-        if (ui_transport_command("0201000C0000") == 0) ui_pp_glyph(g_np_state, ui_pp_icon_playing(ui_is_playing()));
+        if (ui_transport_command(PLAYER_TOGGLE) == 0) ui_pp_glyph(g_np_state, ui_pp_icon_playing(ui_is_playing()));
     }
 }
 

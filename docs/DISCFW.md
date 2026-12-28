@@ -83,7 +83,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 
 | Part | File |
 |---|---|
-| Player: Disco's player commands, translated to MPD | `ui/ipc_mpd.c` |
+| Player: Disco's queue and order of songs, played through MPD | `ui/ipc_mpd.c` |
 | Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
 | Queue: kept in `ui/queue.c`, lined up behind the current song in MPD | `ui/ipc_mpd.c`, `ipc_queue_set` |
 | Equalizer: presets in `/usr/data/diskos_eq.txt`, sent to discfw as one preset named Disco; its screens | `ui/eqstore.c`; `ui/eqcurve.c` |
