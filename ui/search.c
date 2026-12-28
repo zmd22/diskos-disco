@@ -19,7 +19,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include "zune_dial.h"
 #include "textutil.h"
 #include "disco.h"
 #include "search.h"
@@ -70,13 +69,13 @@ int search_typing(void) {
     return !g_land_on && !search_scroller();
 }
 
-LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
-static lv_obj_t *g_zq;                                         /* Zune: the query as the pivot title */
+
+static lv_obj_t *g_zq;                                         /* Pivot: the query as the pivot title */
 static void zcap(const char *t) {
     lv_obj_t *l = lv_label_create(g_res_list);
     kit_keep(l);
     lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, &font_zune_semibold_11, 0);
+    lv_obj_set_style_text_font(l, pivot_face(PIVOT_SEMIBOLD_11), 0);
     lv_obj_set_style_text_letter_space(l, 2, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
     lv_obj_set_width(l, RES_W);
@@ -92,7 +91,7 @@ static void zrow(lv_obj_t *r, lv_obj_t *t, lv_obj_t *sub) {
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     kit_keep(t);
     if (sub) {
-        lv_obj_set_style_text_font(sub, zune_font(&font_zune_regular_12), 0);
+        lv_obj_set_style_text_font(sub, ui_font_intl(pivot_face(PIVOT_REGULAR_12)), 0);
         lv_obj_set_style_text_color(sub, TC(TEXT_MUTED), 0);
         kit_keep(sub);
     }
@@ -104,14 +103,14 @@ static void fill_stop(void) {
     g_fill_tm = NULL;
 }
 static void results_close(void) {
-    if (!g_res_page || th_zune()) return;
+    if (!g_res_page || pivot()) return;
     fill_stop();
     lv_obj_add_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clean(g_res_list);
     nav_sync();
 }
 int search_back_consumed(void) {                    /* screen_back(): the results page closes first */
-    if (th_zune()) return 0;
+    if (pivot()) return 0;
     if (!g_res_page || lv_obj_has_flag(g_res_page, LV_OBJ_FLAG_HIDDEN)) return 0;
     results_close();
     return 1;
@@ -217,7 +216,7 @@ static void res_row(const mdb_row_t *s) {
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     ui_on(r, result_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)s->id, "search.result", UI_CORE);
     ui_on(r, result_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)s->id, "search.result.long", UI_CORE);
-    const lv_font_t *ft = th_zune() ? TF(UI_24) : name_font(), *fs = th_zune() ? zune_font(&font_zune_regular_12) : th_dunkel() ? TF(UI_16) : plate() ? plate()->font(14, 0) : ui_font_user(16);
+    const lv_font_t *ft = pivot() ? TF(UI_24) : name_font(), *fs = pivot() ? ui_font_intl(pivot_face(PIVOT_REGULAR_12)) : th_dunkel() ? TF(UI_16) : plate() ? plate()->font(14, 0) : ui_font_user(16);
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), h = h1 + h2 + 8;
     if (h < RES_ROW_H) h = RES_ROW_H;
     lv_obj_set_size(r, RES_W, h);
@@ -225,8 +224,8 @@ static void res_row(const mdb_row_t *s) {
     snprintf(sub, sizeof sub, "%s%s%s", s->artist, s->artist[0] && s->album[0] ? " \xC2\xB7 " : "", s->album);
     int y = (h - h1 - h2) / 2;
     lv_obj_t *t = res_label(r, s->title[0] ? s->title : "Untitled", 12, y, 244, ft, TC(TEXT_PRIMARY));
-    lv_obj_t *a = res_label(r, sub, th_zune() ? 14 : 12, y + h1, 244, fs, TC(TEXT_LYRICS));
-    if (th_zune()) zrow(r, t, a);
+    lv_obj_t *a = res_label(r, sub, pivot() ? 14 : 12, y + h1, 244, fs, TC(TEXT_LYRICS));
+    if (pivot()) zrow(r, t, a);
 }
 /* an artist hit: one line with the microphone; a tap opens the artist's albums */
 static char g_res_art[5][MDB_STR];
@@ -248,7 +247,7 @@ static void res_artist(int i) {
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, artist_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    lv_obj_t *t = res_label(r, g_res_art[i], 42, 0, RES_W - 54, th_zune() ? TF(UI_24) : name_font(), TC(TEXT_PRIMARY));
+    lv_obj_t *t = res_label(r, g_res_art[i], 42, 0, RES_W - 54, pivot() ? TF(UI_24) : name_font(), TC(TEXT_PRIMARY));
     if (th_null()) kit_keep(t);                     /* names in yellow; blue is for its glyphs and song titles */
     lv_obj_set_y(t, (44 - lv_obj_get_style_height(t, 0)) / 2);
     lv_obj_t *slot = lv_obj_create(r);              /* the glyph in a box of its own: list styling leaves its face alone */
@@ -264,7 +263,7 @@ static void res_artist(int i) {
     lv_obj_set_style_text_color(ic, th_dunkel() ? TC(TEXT_PRIMARY) : ui_current_accent(), 0);
     lv_obj_center(ic);
     kit_keep(ic);
-    if (th_zune()) {
+    if (pivot()) {
         zrow(r, t, NULL);
         lv_obj_set_style_text_color(ic, TC(TEXT_MUTED), 0);
     }
@@ -319,14 +318,14 @@ static void results_open(void) {
     else text_format(cnt, sizeof cnt, "%d for \xE2\x80\x9C%s\xE2\x80\x9D", n, g_query);
     lv_label_set_text(g_res_count, cnt);
     int na = mdb_search_artists(g_query, g_res_art, 5);            /* artists first, then the songs */
-    if (th_zune() && na) zcap("ARTISTS");
+    if (pivot() && na) zcap("ARTISTS");
     for (int i = 0; i < na; i++) res_artist(i);
-    if (th_zune() && n) zcap("SONGS");
+    if (pivot() && n) zcap("SONGS");
     else if (na && n) res_rule();
-    if (th_zune() && g_zq) {
+    if (pivot() && g_zq) {
         lv_label_set_text(g_zq, g_query[0] ? g_query : "search");
     }
-    if (!n && !na && th_zune()) zune_empty(g_res_list, "nothing found", "tap the word at the top to search again.");
+    if (!n && !na && pivot()) pivot()->empty(g_res_list, "nothing found", "tap the word at the top to search again.");
     else if (!n && !na) res_none();
     fill_rows(FILL_FIRST);
     if (g_filled < g_hits) g_fill_tm = lv_timer_create(fill_cb, 30, NULL);
@@ -639,7 +638,7 @@ static void zsearch_build(lv_obj_t *root) {
     lv_obj_add_event_cb(g_res_list, res_list_gone, LV_EVENT_DELETE, NULL);
     g_res_count = lv_label_create(g_res_page);
     lv_obj_add_flag(g_res_count, LV_OBJ_FLAG_HIDDEN);
-    g_zq = zune_pivot(g_res_page, "search", zq_back);
+    g_zq = pivot()->title(g_res_page, "search", zq_back);
     lv_obj_add_flag(g_zq, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_zq, 10);
     lv_obj_add_event_cb(g_zq, zq_edit, LV_EVENT_CLICKED, NULL);
@@ -651,12 +650,12 @@ static void zsearch_build(lv_obj_t *root) {
     lv_obj_set_style_bg_color(ul, TC(ACCENT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(ul, LV_OPA_COVER, 0);
     lv_obj_remove_flag(ul, LV_OBJ_FLAG_CLICKABLE);
-    zune_status(g_res_page, SCR_SEARCH);
+    pivot()->status(g_res_page, SCR_SEARCH);
     lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(g_res_page);
 }
-int search_zune_enter(void) {                                     /* screenmgr: on entry to Search */
-    if (!th_zune() || !g_res_page) return 0;
+int search_entered(void) {                                     /* screenmgr: on entry to Search */
+    if (!pivot() || !g_res_page) return 0;
     lv_obj_remove_flag(g_res_page, LV_OBJ_FLAG_HIDDEN);
     const char *tq = getenv("ZSEARCH_Q");                          /* host renders */
     if (tq) {
@@ -811,7 +810,7 @@ void search_create(lv_obj_t *root) {
     paint_keys();
     g_query[0] = 0;
     query_changed();
-    if (th_zune()) zsearch_build(root);
+    if (pivot()) zsearch_build(root);
     if ((th_disco_family() || th_null())) {
         g_land = lv_obj_create(root);
         lv_obj_remove_style_all(g_land);
@@ -825,5 +824,5 @@ void search_create(lv_obj_t *root) {
     }
 }
 void search_test_query(const char *q) {
-    if (th_zune()) zq_done(q);
+    if (pivot()) zq_done(q);
 }   /* host renders */

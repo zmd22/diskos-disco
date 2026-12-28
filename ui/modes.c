@@ -23,7 +23,6 @@
 #include <unistd.h>
 #include <math.h>
 #include <ctype.h>
-#include "zune_dial.h"
 
 /* The working mode screen. discfw's modes are local (0), usbdac (1), btsink (2) and storage (3); it restarts the Disc to change between
  * them. The two Sendspin rows are Playback with Sendspin on, switched right here (ma.c). A USB DAC plugged into the Disc isn't a
@@ -171,7 +170,7 @@ static void paint(int slot, const char *glyph) {
         b2modes_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }
-    if (th_zune()) {
+    if (pivot()) {
         zmodes_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }   /* slot = orbit index, or -1 for none */
@@ -334,7 +333,7 @@ static void squash_modes_create(lv_obj_t *root) {
     } else lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     mark_selected();
 }
-LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_14)
+
 static const char *const ZM_NAME[N_MODES] = {"playback", "sendspin in", "sendspin out", "storage", "bt dac", "usb dac"};
 static const char *const ZM_SUB[N_MODES] = {"local files", "from your server", "to other speakers", "SD card access", "phone audio", "computer audio"};
 static lv_obj_t *g_zm_mark[N_MODES], *g_zm_label[N_MODES], *g_zm_sub[N_MODES];
@@ -356,11 +355,11 @@ static void zm_tap(lv_event_t *e) {
 }
 static void zmodes_create(lv_obj_t *root) {
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    zune_status(root, SCR_WORKMODE);
+    pivot()->status(root, SCR_WORKMODE);
     lv_obj_t *title = lv_label_create(root);
     kit_keep(title);
     lv_label_set_text(title, "working modes");
-    lv_obj_set_style_text_font(title, zune_font(&font_zune_light_32), 0);
+    lv_obj_set_style_text_font(title, ui_font_intl(pivot_face(PIVOT_LIGHT_32)), 0);
     lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
     lv_obj_set_pos(title, 44, 49);
     lv_obj_set_size(title, 272, 57);
@@ -398,11 +397,11 @@ static void zmodes_create(lv_obj_t *root) {
             lv_obj_t *l = lv_label_create(b);
             kit_keep(l);
             lv_label_set_text(l, j ? ZM_SUB[k] : ZM_NAME[k]);
-            lv_obj_set_style_text_font(l, zune_font(j ? &font_zune_regular_14 : &font_zune_light_21), 0);
+            lv_obj_set_style_text_font(l, ui_font_intl(j ? pivot_face(PIVOT_REGULAR_14) : pivot_face(PIVOT_LIGHT_21)), 0);
             lv_obj_set_style_text_color(l, j ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
             lv_obj_set_pos(l, 11, j ? 31 : 0);
             if (!j) lv_obj_set_style_text_letter_space(l, -1, 0);          /* "sendspin out" fits */
-            lv_obj_set_size(l, 143, lv_font_get_line_height(zune_font(j ? &font_zune_regular_14 : &font_zune_light_21)));
+            lv_obj_set_size(l, 143, lv_font_get_line_height(ui_font_intl(j ? pivot_face(PIVOT_REGULAR_14) : pivot_face(PIVOT_LIGHT_21))));
             lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
             if (j) g_zm_sub[k] = l;
             else g_zm_label[k] = l;
@@ -412,7 +411,7 @@ static void zmodes_create(lv_obj_t *root) {
 }
 
 void modes_create(lv_obj_t *root) {
-    if (th_zune()) {
+    if (pivot()) {
         zmodes_create(root);
         return;
     }

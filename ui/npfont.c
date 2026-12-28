@@ -125,7 +125,7 @@ static void list_focus_update(lv_timer_t *t) {
     lv_obj_t *list = lv_timer_get_user_data(t);
     /* Pushed pages leave their previous root visible underneath. A covered
      * folder list must still stop its title animation. */
-    int covered_folder = th_zune() && lv_obj_get_parent(list) == screen_get_root(SCR_FOLDER) && screen_current() != SCR_FOLDER;
+    int covered_folder = pivot() && lv_obj_get_parent(list) == screen_get_root(SCR_FOLDER) && screen_current() != SCR_FOLDER;
     if (!lv_obj_is_visible(list) || covered_folder) {                     /* hidden: no row scrolls (it kept animating, and any running */
         for (uint32_t i = 0; i < lv_obj_get_child_count(list); i++) {   /* animation keeps the main loop in its busy pace) */
             lv_obj_t *r = lv_obj_get_child(list, i);
@@ -165,4 +165,24 @@ void ui_library_list_watch(lv_obj_t *list) {
 void ui_library_row(lv_obj_t *row) {
     lv_obj_add_event_cb(row, library_row_focus, LV_EVENT_FOCUSED, NULL);
     list_text_mode(row, 0);
+}
+/* A face with the international fonts behind it: names from tags in a face of a theme's own. */
+static struct {
+    const lv_font_t *base;
+    lv_font_t copy;
+} intl[40];
+const lv_font_t *ui_font_intl(const lv_font_t *base) {
+    for (int i = 0; i < 40; i++) {
+        if (intl[i].base == base) return &intl[i].copy;
+        if (!intl[i].base) {
+            intl[i].base = base;
+            intl[i].copy = *base;
+            intl[i].copy.fallback = base->line_height >= 33 ? ui_font_cjk_behind(base, 28) : TF(USER_20);   /* the theme's user font: its fallback is the CJK chain */
+            return &intl[i].copy;
+        }
+    }
+    return base;
+}
+int ui_font_is_intl(const lv_font_t *f) {
+    return f >= &intl[0].copy && f <= &intl[39].copy;
 }

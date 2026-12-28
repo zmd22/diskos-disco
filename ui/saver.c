@@ -16,7 +16,6 @@
 #include "theme_kit.h"
 #include "disco_saver.h"
 #include "state.h"
-#include "zune_saver.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -29,7 +28,6 @@ static void theme_create(lv_obj_t *root) {
     if (th_null()) null_saver_create(root);
     else if (own_theme()) own_theme()->saver_create(root);
     else if (th_disco_family()) dsaver_create(root);     /* Disco: the Music screen at rest */
-    else if (th_zune()) zsaver_create(root);
     else if (themed()->saver.create) themed()->saver.create(root);
 }
 static void accent_show(lv_obj_t *root) {
@@ -64,7 +62,7 @@ void saver_left(void) {
 int saver_wants_bright(void) {
     if (gif_saver_on()) return 1;
     if (saver_style_on()) return saver_style_bright();
-    return th_zune();                                    /* Zune's lock screen stays readable until Screen Off */
+    return pivot() != NULL;                            /* Zune's lock screen stays readable until Screen Off */
 }
 void saver_vinyl_spin(int want) {
     saver_style_spin(want);
@@ -131,8 +129,7 @@ void saver_tick(void) {
     if (gif_saver_broken()) saver_entered(g_root);
     if (screen_current() == SCR_SAVER) saver_mode_sync();
     if (!g_theme_built) return;
-    if (th_zune()) zsaver_tick();
-    else if (themed()->saver.tick) themed()->saver.tick();
+    if (themed()->saver.tick) themed()->saver.tick();
 }
 
 /* Outside Playback, a song update redraws the mode lines instead of showing the local song. */
@@ -147,6 +144,5 @@ static void saver_put(const char *title, const char *artist) {
     if (th_null()) null_saver_track(title, artist);
     else if (own_theme()) own_theme()->saver_track(title, artist);
     else if (th_disco_family()) dsaver_set_track(title, artist);
-    else if (th_zune()) zsaver_set_track(title, artist);
     else if (themed()->saver.track) themed()->saver.track(title, artist);
 }

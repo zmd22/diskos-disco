@@ -76,7 +76,6 @@ typedef struct theme_kit {
     /* the styler: called once per widget by the styling pass (NULL = leave Default's look) */
     void (*style)(lv_obj_t *obj, kit_role_t role);
     void (*home_build)(lv_obj_t *root); /* complete fork Home builder, before shared shortcuts */
-    void (*fork_np_layout)(void); /* A's retained Now Playing layout over its renderer */
 } theme_kit_t;
 
 const theme_kit_t *theme_kit(void);          /* the active theme's kit, entries already resolved (never NULL) */

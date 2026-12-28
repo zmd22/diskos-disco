@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-#include "zune_dial.h"
 
 /* Shortcuts and All apps. An app's row opens its landing screen (applanding.c); docs/APPS.md describes apps. */
 
@@ -98,7 +97,7 @@ static const scdef_t SC[] = {
 /* A theme on the shared Home (Braun, Stone) has no main menu of its own: Shortcuts offers it as two pages, with the entries,
  * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
 int apps_menu_entry(void) {
-    return !(th_disco_family() || th_null() || th_zune() || themed()->column);
+    return !(th_disco_family() || th_null() || pivot() || themed()->column);
 }
 static void mm_library(void) { screen_show(SCR_LIBRARY); }
 static void mm_search(void) { screen_show(SCR_SEARCH); }
@@ -138,7 +137,7 @@ static const char *sc_key(int slot) {                                         /*
     snprintf(k, sizeof k, "sc%d", slot + 1);
     const char *v = simple_cfg_get_str(k, NULL);
     if (v) return v;
-    if (th_zune() && slot < 2) {   /* Zune: Weather and Equalizer are on the main menu already; offer two built-in apps */
+    if (pivot() && slot < 2) {   /* Pivot: Weather and Equalizer are on the main menu already; offer two built-in apps */
         static char zk[2][40];
         static const char *const ZAPP[2] = { "album-roulette", "boomshine" };
         char id[33];
@@ -315,7 +314,7 @@ static void disco_build(void) {
         lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
     }
 }
-/* Zune: a pivot ("apps" / "all apps") over the dial list, lower case, every item in one scroll (no pages) */
+/* Pivot: a pivot ("apps" / "all apps") over the dial list, lower case, every item in one scroll (no pages) */
 static void zapps_pick_async(void *u) {
     apps_pick((int)(intptr_t)u);
 }
@@ -334,24 +333,24 @@ static void zapps_back(lv_event_t *e) {
     (void)e;
     lv_async_call(zapps_back_async, NULL);
 }
-static void zune_build(void) {
+static void pivot_build(void) {
     g_page = 0;
-    static char lab[ZDIAL_MAX][64];
-    const char *lb[ZDIAL_MAX];
-    int n = g_nitems > ZDIAL_MAX ? ZDIAL_MAX : g_nitems;
+    static char lab[PIVOT_DIAL_MAX][64];
+    const char *lb[PIVOT_DIAL_MAX];
+    int n = g_nitems > PIVOT_DIAL_MAX ? PIVOT_DIAL_MAX : g_nitems;
     for (int i = 0; i < n; i++) {
         snprintf(lab[i], sizeof lab[i], "%s", g_items[i].name);
         for (char *c = lab[i]; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         lb[i] = lab[i];
     }
-    zune_pivot(g_box, g_all ? "all apps" : "shortcuts", zapps_back);
-    zune_status(g_box, SCR_APPS);
+    pivot()->title(g_box, g_all ? "all apps" : "shortcuts", zapps_back);
+    pivot()->status(g_box, SCR_APPS);
     if (n < 1) {
-        zune_empty(g_box, "no shortcuts", "choose them in settings > display > menus & gestures");
+        pivot()->empty(g_box, "no shortcuts", "choose them in settings > display > menus & gestures");
         lv_obj_align(lv_obj_get_child(g_box, -1), LV_ALIGN_TOP_MID, 0, 110);
         return;
     }
-    zdial_build(g_box, lb, n, 0, zapps_pick, 100, "apps.zune");
+    pivot()->dial.build(g_box, lb, n, 0, zapps_pick, 100, "apps.zune");
 }
 /* Plate: round keys, three a row either side of the centre line, each with its name under it. All apps pages six at a time
  * (the key under the grid, or a tap on the title). */
@@ -470,8 +469,8 @@ static void build_page(void) {
     if (!g_box) return;
     lv_obj_clean(g_box);
     memset(&g_orb, 0, sizeof g_orb);
-    if (th_zune()) {
-        zune_build();
+    if (pivot()) {
+        pivot_build();
         return;
     }
     if (themed()->column) {

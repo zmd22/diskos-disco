@@ -76,7 +76,7 @@ int curvelist_disco_geom(int mode, int y1, int y2, int full_w, int *w, int *shif
  * the soft edges. Rows step between three sizes (no per-frame scaling); spacing tightens away from the middle. */
 #define WHEEL_MODE 3
 int curvelist_wheel(void) {
-    return curvelist_disco_scroll() == WHEEL_MODE && (th_disco_family() || th_null()) && !th_zune();
+    return curvelist_disco_scroll() == WHEEL_MODE && (th_disco_family() || th_null()) && !pivot();
 }
 static lv_color_t g_wheel_icon;   /* Squash: the colour icons take in this row (its orange, faded like the text) */
 static int is_icon(lv_obj_t *l) {
@@ -398,7 +398,7 @@ static void dots(curvelist_t *c) {
         dunkel_scroll_thumb(c->dot, 11, y, y + lv_obj_get_scroll_bottom(c->list));
         return;
     }
-    if (th_zune()) {
+    if (pivot()) {
         if (c->cur != -3) {
             c->cur = -3;
             for (int k = 0; k < 11; k++) if (c->dot[k]) lv_obj_add_flag(c->dot[k], LV_OBJ_FLAG_HIDDEN);

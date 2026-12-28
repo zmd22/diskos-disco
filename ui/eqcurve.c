@@ -17,7 +17,6 @@
 #include "textutil.h"
 #include "theme.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -42,7 +41,7 @@ static void look(void) {
     K.on = th_null() || themed()->one_ink ? K.bg : theme_on_color(K.acc);
     K.surf = TC(SURFACE);
     if (abs(K.surf.green - K.bg.green) < 12 || th_disco()) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
-    K.line = theme_color_mix(K.fg, K.bg, th_zune() ? 45 : themed()->eq == THEME_EQ_DITHER ? 90 : 55);
+    K.line = theme_color_mix(K.fg, K.bg, pivot() ? 45 : themed()->eq == THEME_EQ_DITHER ? 90 : 55);
     K.fill = 56;
     K.lw = 4;
     if (themed()->eq == THEME_EQ_WATER) {
@@ -56,7 +55,7 @@ static void look(void) {
         K.lw = 6;
     } else if (th_squash()) K.lw = 5;
     else if (th_disco()) K.rain = !simple_cfg_get_int("disco_eq", 0);   /* Display > Equalizer: Disco / Accent */
-    else if (th_zune()) {
+    else if (pivot()) {
         K.hair = 1;
         K.fill = 0;
         K.lw = 2;
@@ -262,7 +261,7 @@ static const lv_font_t *face(int px) {
 }
 static void say(lv_obj_t *l, const char *text) {           /* in the theme's own case */
     char b[96];
-    if (th_zune()) text_lower(b, sizeof b, text);
+    if (pivot()) text_lower(b, sizeof b, text);
     else if (th_null()) theme_upper(b, sizeof b, text);
     else snprintf(b, sizeof b, "%s", text);
     if (strcmp(lv_label_get_text(l), b)) lv_label_set_text(l, b);
@@ -518,10 +517,10 @@ static int load(void) {                                    /* E from the store; 
     return 0;
 }
 static void retitle(int v, const char *t) {
-    if (g_title[v] && th_zune()) say(g_title[v], t);
+    if (g_title[v] && pivot()) say(g_title[v], t);
     else if (g_title[v]) theme_title_text(g_title[v], t);
 }
-static void zune_back(lv_event_t *e) {
+static void pivot_back(lv_event_t *e) {
     (void)e;
     screen_back();
 }
@@ -540,7 +539,7 @@ static lv_obj_t *fresh(int v, const char *title, lv_event_cb_t back) {
     kit_bare(box);
     lv_obj_set_size(box, 360, 360);
     lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    if (th_zune()) {                                       /* its big header would cover the graph */
+    if (pivot()) {                                       /* its big header would cover the graph */
         g_title[v] = text(root, title, 188, 42, face(24), K.fg);
         kit_keep(g_title[v]);
         lv_point_t sz;
@@ -549,7 +548,7 @@ static lv_obj_t *fresh(int v, const char *title, lv_event_cb_t back) {
         lv_label_set_long_mode(g_title[v], LV_LABEL_LONG_DOT);
         lv_obj_set_size(g_title[v], sz.x > 176 ? 176 : sz.x + 2, lv_font_get_line_height(face(sz.x > 176 ? 18 : 24)));
         lv_obj_update_layout(g_title[v]);
-        lv_obj_t *b = touch(root, 180 - lv_obj_get_width(g_title[v]) / 2 - 12, 42, 44, 44, zune_back, LV_EVENT_CLICKED, 0, "nav.back");
+        lv_obj_t *b = touch(root, 180 - lv_obj_get_width(g_title[v]) / 2 - 12, 42, 44, 44, pivot_back, LV_EVENT_CLICKED, 0, "nav.back");
         lv_obj_set_style_text_color(b, K.fg, 0);
         lv_obj_add_event_cb(b, sign_draw, LV_EVENT_DRAW_MAIN, (void *)(intptr_t)'<');
         kit_keep(b);

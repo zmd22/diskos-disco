@@ -26,7 +26,7 @@
 LV_FONT_DECLARE(font_saver_100)
 
 LV_FONT_DECLARE(font_disco_76)
-LV_FONT_DECLARE(font_zune_light_96)
+
 
 LV_FONT_DECLARE(diskos_stone_clk_64)
 LV_FONT_DECLARE(null_pixel_70)
@@ -55,7 +55,7 @@ int saver_style_get(void) {
     int v = cfg_get_int(SAVER_STYLE_KEY, SAVER_THEME);
     if (v <= SAVER_THEME || v >= SAVER_STYLES) v = SAVER_THEME;
     /* a theme without one of its own: Ring is its screensaver */
-    if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !th_zune() && !themed()->saver.create) return SAVER_RING;
+    if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !themed()->saver.create) return SAVER_RING;
     return v;
 }
 void saver_style_migrate(void) {
@@ -81,7 +81,7 @@ static lv_color_t accent(void) {
 static const lv_font_t *clock_face(void) {
     if (themed()->saver_clock) return themed()->saver_clock;
     return th_disco() ? &font_disco_76 :
-           th_zune() ? &font_zune_light_96 : th_null() ? &null_pixel_70 :
+           pivot() ? pivot_face(PIVOT_LIGHT_96) : th_null() ? &null_pixel_70 :
            th_squash() ? &diskos_stone_clk_64 : &font_saver_100;
 }
 /* for names and translated words: a theme without type of its own has no accents and no Japanese behind TF() */

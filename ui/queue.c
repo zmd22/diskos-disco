@@ -24,10 +24,9 @@
 #include "ipc.h"
 #include "config.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
-LV_FONT_DECLARE(font_zune_light_21)
-LV_FONT_DECLARE(font_zune_regular_19)
-LV_FONT_DECLARE(font_zune_regular_16)
+
+
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -594,17 +593,17 @@ static lv_obj_t *section(const char *t) {
     lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
     return l;
 }
-LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
+
 static void row_size_cb(lv_event_t *e) {
     lv_obj_t *r = lv_event_get_target(e);
-    int now = (int)(intptr_t)lv_event_get_user_data(e), ic = now && !plate(), x = (now && !th_zune()) ? (ic ? 48 : 22) : 22;
-    int w = lv_obj_get_width(r) - x - (now ? (th_zune() ? 44 : 22) : 64);
+    int now = (int)(intptr_t)lv_event_get_user_data(e), ic = now && !plate(), x = (now && !pivot()) ? (ic ? 48 : 22) : 22;
+    int w = lv_obj_get_width(r) - x - (now ? (pivot() ? 44 : 22) : 64);
     if (w < 32) w = 32;
     lv_obj_set_width(lv_obj_get_child(r, ic ? 1 : 0), w);
     lv_obj_set_width(lv_obj_get_child(r, ic ? 2 : 1), w);
 }
 static void separator(void) {
-    if (th_zune() || plate()) return;                         /* Zune: the colour sets the playing song apart; Plate: every row has its line */
+    if (pivot() || plate()) return;                         /* Pivot: the colour sets the playing song apart; Plate: every row has its line */
     lv_obj_t *r = lv_obj_create(g_list);
     lv_obj_remove_style_all(r);
     lv_obj_set_size(r, QW - 32, 1);
@@ -682,7 +681,7 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
     }
     if (plate()) lv_obj_set_height(r, 62);
     lv_obj_add_event_cb(r, row_size_cb, LV_EVENT_SIZE_CHANGED, (void *)(intptr_t)now);
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_set_height(r, 62);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(r, 0, 0);
@@ -705,14 +704,14 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
             lv_obj_set_pos(tl, 22, 1);
             lv_obj_set_height(tl, 34);
             lv_label_set_long_mode(tl, LV_LABEL_LONG_DOT);
-            lv_obj_set_style_text_font(tl, zune_font(&font_zune_light_24), 0);
+            lv_obj_set_style_text_font(tl, ui_font_intl(pivot_face(PIVOT_LIGHT_24)), 0);
             lv_obj_set_style_text_color(tl, now ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
         }
         if (al) {
             lv_obj_set_pos(al, 22, 33);
             lv_obj_set_height(al, 24);
             lv_label_set_long_mode(al, LV_LABEL_LONG_DOT);
-            lv_obj_set_style_text_font(al, zune_font(&font_zune_regular_17), 0);
+            lv_obj_set_style_text_font(al, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
             lv_obj_set_style_text_color(al, TC(TEXT_MUTED), 0);
         }
         if (now) zrow_bars(r);
@@ -822,7 +821,7 @@ void queue_refresh(void) {
     g_clear_armed = 0;
     if (g_clear_btn) {
         lv_obj_t *l = lv_obj_get_child(g_clear_btn, 1);
-        if (l) lv_label_set_text(l, th_zune() ? "clear" : "Clear");
+        if (l) lv_label_set_text(l, pivot() ? "clear" : "Clear");
     }
     view_reload();
 }
@@ -954,7 +953,7 @@ void queue_create(lv_obj_t *root) {
         lv_obj_set_style_pad_row(g_list, 0, 0);
         lv_obj_set_style_pad_bottom(g_list, col->row_h, 0);
     }
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_add_flag(hb, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_sub, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_play_btn, LV_OBJ_FLAG_HIDDEN);
@@ -981,8 +980,8 @@ void queue_create(lv_obj_t *root) {
             lv_obj_set_style_bg_grad_stop(f, k ? 150 : 255, 0);
             lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE);
         }
-        zune_pivot(root, "up next", NULL);
-        zune_status(root, SCR_QUEUE);
+        pivot()->title(root, "up next", NULL);
+        pivot()->status(root, SCR_QUEUE);
         /* shuffle + clear as two quiet links at the bottom (clear asks "sure?" first, as before) */
         const char *lt[2] = { "shuffle", "clear" };
         lv_event_cb_t lc[2] = { shuffle_cb, clear_cb };
@@ -1011,7 +1010,7 @@ void queue_create(lv_obj_t *root) {
         g_play_btn = NULL;
         curvelist_wheel_exclude(g_list);
         curvelist_attach(&g_cl, g_list, root, 340);
-        for (int k = 0; k < 11; k++) if (g_cl.dot[k]) lv_obj_add_flag(g_cl.dot[k], LV_OBJ_FLAG_HIDDEN);   /* Zune: no position dots */
+        for (int k = 0; k < 11; k++) if (g_cl.dot[k]) lv_obj_add_flag(g_cl.dot[k], LV_OBJ_FLAG_HIDDEN);   /* Pivot: no position dots */
     } else
         curvelist_wheel_exclude(g_list);   /* the Queue keeps its own rows in Wheel mode */
     curvelist_attach(&g_cl, g_list, root, QW);

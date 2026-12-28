@@ -198,7 +198,7 @@ void ds_setup_open(void(*saved)(void)) {
     shelf_stage_visible(0);                                   /* on the theme's own background */
     lv_obj_remove_flag(form->root, LV_OBJ_FLAG_SCROLLABLE);
     kit_keep(form->root);
-    int dz = th_zune() ? 26 : 0;                              /* Zune's back ring sits at y 38..94 */
+    int dz = pivot() ? 26 : 0;                              /* Zune's back ring sits at y 38..94 */
     form->title = ui_header_cb(form->root, form->cfg.source == DS_SMB ? "SMB" : "Navidrome", dismiss);
     form->list = lv_obj_create(form->root);
     lv_obj_remove_style_all(form->list);

@@ -12,7 +12,6 @@
 #include <time.h>
 #include <math.h>
 #include "textutil.h"
-#include "zune_dial.h"
 #include "state.h"
 #include <string.h>
 #include <stdint.h>
@@ -830,7 +829,7 @@ static lv_obj_t *wlabel(lv_obj_t *root, const lv_font_t *f, lv_color_t col, int 
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     if (w) lv_obj_set_width(l, w);
     lv_obj_align(l, LV_ALIGN_TOP_MID, cx - 180, y);
-    if (th_zune()) zune_retype(l);
+    if (pivot()) pivot()->retype(l);
     kit_keep(l);
     return l;
 }
@@ -858,8 +857,8 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    ui_header(root, th_zune() ? "weather" : "Weather");
-    int low = th_zune() ? 22 : themed()->column ? 5 : 0, top = low > 10 ? 10 : low;   /* a heading that reaches further down */
+    ui_header(root, pivot() ? "weather" : "Weather");
+    int low = pivot() ? 22 : themed()->column ? 5 : 0, top = low > 10 ? 10 : low;   /* a heading that reaches further down */
     g_wx_loc = wlabel(root, TF(USER_16), TC(TEXT_SECONDARY), 180, 69 + low, 230);   /* tap = change, hold = automatic */
     lv_label_set_long_mode(g_wx_loc, LV_LABEL_LONG_DOT);
     lv_obj_set_height(g_wx_loc, lv_font_get_line_height(TF(USER_16)));

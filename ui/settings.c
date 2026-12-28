@@ -9,7 +9,6 @@
 #include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
-#include "home_shortcuts.h"
 #include "screens.h"
 #include "ma.h"
 #include "theme.h"
@@ -55,7 +54,6 @@
 #include "main.h"
 #include "settings.h"
 #include "ui.h"
-#include "zune_dial.h"
 #include "modes.h"
 
 /* Killed children are always collected, so none is left a zombie: kill_and_reap() waits up to 300 ms (a SIGKILLed
@@ -265,10 +263,6 @@ static void apply_bt_codec_dfw(int v) {
 }
 static void apply_mpd_net(int v) {
     discfw_mpd_net(v);
-}
-static void apply_zune_main(int v) {
-    (void)v;
-    home_shortcuts_refresh();
 }
 static void apply_upnext(int v) {
     (void)v;
@@ -658,7 +652,7 @@ static void side_apply_cb(lv_event_t *e) {
     (void)e;
     apply_disco_side_ok(0);
 }
-static const char *OPT_NAV_ACTION[] = { "Music screen", "Search", "Queue", "Up Next", "Shortcuts", "Quick Settings", "Volume", "Screen off", "Play/Pause", "Next track", "Nothing", "Shuffle!" };
+const char *OPT_NAV_ACTION[DISCO_NAV_COUNT] = { "Music screen", "Search", "Queue", "Up Next", "Shortcuts", "Quick Settings", "Volume", "Screen off", "Play/Pause", "Next track", "Nothing", "Shuffle!" };
 _Static_assert(sizeof OPT_NAV_ACTION/sizeof *OPT_NAV_ACTION == DISCO_NAV_COUNT, "one label per menu action");
 static const char *OPT_DHOLD[] = { "Immersive", "Favourite", "Nothing" };
 static const char *OPT_DCTRL[] = { "Buttons", "Auto-hide", "Gestures" };
@@ -830,13 +824,13 @@ static void boot_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_
 static const char *g_restart_note;   /* one-shot subtitle for the next restart modal (settings_restart_prompt) */
 static void apply_restart(int v) {
     (void)v;
-    if (th_zune()) {
+    if (pivot()) {
         const char *n = g_restart_note;
         g_restart_note = NULL;
         char b[160];
         snprintf(b, sizeof b, "%s", n ? n : "the music stops while the disc restarts.");
         if (n) for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
-        zune_confirm("restart now?", b, "cancel", "restart", boot_confirm_go);
+        pivot()->confirm("restart now?", b, "cancel", "restart", boot_confirm_go);
         return;
     }
     boot_modal_close();
@@ -969,9 +963,6 @@ static const char *const OPT_NPFONT[] = {"Original", "Inter Semibold", "Nunito B
 static const char *const OPT_FONTSIZE[] = { "Small", "Medium", "Large" };
 static const char *const OPT_ALBUMVIEW[] = { "List", "Wall", "Coverflow" };
 #define GIF_SAVER_HELP "Add your own: Screensavers folder on the SD card."
-static const char *const OPT_ZLOCK[] = { "Album Art", "Clock Only" };                 /* Zune lock screen (Figma 78) */
-static const char *const OPT_ZLOCK_D[] = { "The cover, time and song while music plays.", "Always the big clock." };
-static const char *const OPT_ZTINT[] = { "White", "All Accent", "Minutes", "Colon", "Hours" };
 static const char *const OPT_ARTCACHE[] = { "Covers only", "When Idle", "Idle & Charging" };
 
 /* Public EQ preset name lookup (Quick Settings drawer toast, etc.); mirrors OPT_EQ indexing 0..20. */
@@ -1036,10 +1027,6 @@ static const setting_t TABLE[] = {
     {"Sleep timer", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_sleep_settings, 0, "", NULL},
     {"Theme settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_settings, 0, "", NULL},
     {"Battery details", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_battery, 0, "Charge level and recorded listening/screen usage.", NULL},
-    {"Main icon", ST_CHOICE, "zune_main", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, apply_zune_main, ZMAIN_UPNEXT, "Tap the edge icon on the main menu.", NULL},
-    {"Main icon double-tap", ST_CHOICE, "zune_double", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_SEARCH, "Double-tap the main icon for this shortcut.", NULL},
-    {"Main icon hold", ST_CHOICE, "zune_hold", 0, 0, 0, zune_main_names, ZMAIN_COUNT, NULL, NULL, ZMAIN_MUSIC, "Hold the main icon for this shortcut.", NULL},
-    {"Menu hold", ST_CYCLER, "zune_nav_hold", 0, 0, 0, OPT_NAV_ACTION, DISCO_NAV_COUNT, NULL, NULL, DISCO_NAV_MUSIC, "Hold a row on the Zune main menu. Shuffle! starts the whole library.", NULL},
     { "Library seek", ST_CYCLER, "library_seeking", 0, 0, 0, OPT_LIBRARY_SEEK, 2, NULL, NULL, 0,
       "A-Z keys use the letter grid. A-Z wheel: hold the scrollbar letter, turn around the screen, then tap the centre to jump. After release, 1 second without touching also jumps. Disc Shelf always uses the keys.", NULL },
     { "Play Mode",   ST_CYCLER, "work_mode", 0, 0, 0, OPT_MODE, 5, NULL, apply_mode, 0,
@@ -1144,10 +1131,6 @@ static const setting_t TABLE[] = {
       "How long after the screensaver the screen turns fully off. With the screensaver Off, how long after the last touch.", NULL },
     { "Lock on Timeout", ST_TOGGLE, "lock_on_timeout", 0, 1, 1, NULL, 0, NULL, NULL, 0,
       "On: when the screen turns off by itself, it locks like the power button. Touches can't wake it; one press does.", NULL },
-    { "Lock Screen", ST_CYCLER, "zlock_src", 0, 0, 0, OPT_ZLOCK, 2, NULL, NULL, 0,
-      "What the lock screen shows while music plays.", OPT_ZLOCK_D },
-    { "Clock Accent", ST_CYCLER, "zlock_tint", 0, 0, 0, OPT_ZTINT, 5, NULL, NULL, 4,
-      "Which part of the lock-screen clock takes the accent colour.", NULL },
     { "Online Album Art", ST_TOGGLE, "online_art", 0, 1, 1, NULL, 0, NULL, apply_online_art, 0,
       "Fetch missing covers over Wi-Fi, once per album. Playback is unaffected.", NULL },
     { "Online Lyrics", ST_TOGGLE, "online_lyrics", 0, 1, 1, NULL, 0, NULL, NULL, 1,
@@ -1493,7 +1476,7 @@ static void sound_row_tick(rescan_row_t *rr) {
     if (all) snprintf(b, sizeof b, "%s", tr("All songs scanned"));
     else if (s.total > 0) snprintf(b, sizeof b, "Scanned %d%%", pct);
     else snprintf(b, sizeof b, "%s", tr("Sound Scan"));
-    if (th_zune()) {
+    if (pivot()) {
         sonic_status_text(state, sizeof state, detail, sizeof detail);
         for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         for (char *c = state; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
@@ -1513,14 +1496,14 @@ static void rescan_row_tick(lv_timer_t *t) {
         scanner_progress(&done, NULL);
         if (done >= 1000) snprintf(b, sizeof b, "Scanning... %d,%03d", done / 1000, done % 1000);
         else             snprintf(b, sizeof b, "Scanning... %d", done);
-        if (th_zune()) {
+        if (pivot()) {
             for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         }
         setting_text_if_changed(rr->lbl, b);
-        setting_text_if_changed(rr->vl, th_zune() ? "tap to stop" : tr("Stop"));
+        setting_text_if_changed(rr->vl, pivot() ? "tap to stop" : tr("Stop"));
     } else {
-        setting_text_if_changed(rr->lbl, th_zune() ? "rescan library" : tr("Rescan Library"));
-        setting_text_if_changed(rr->vl, th_zune() ? "looks for new and changed music" : LV_SYMBOL_REFRESH);
+        setting_text_if_changed(rr->lbl, pivot() ? "rescan library" : tr("Rescan Library"));
+        setting_text_if_changed(rr->vl, pivot() ? "looks for new and changed music" : LV_SYMBOL_REFRESH);
     }
 }
 static void rescan_row_del_cb(lv_event_t *e) {
@@ -1903,8 +1886,8 @@ static void nav_apply_cb(lv_event_t *e) {
 }
 /* ==== Zune settings (Figma 49-59, 76): the root as a dial of sections, each section a pivot page of rows (name over
  * its value in the accent, on/off rows as a switch), choices as a dial, sliders as an arc on the rim ==== */
-LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_semibold_11)
-LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_14)
+
+
 static void row_cb(lv_event_t *e);
 static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
@@ -1991,14 +1974,14 @@ static void zsettings_root(lv_obj_t *root) {
         zlower(names[i], sizeof names[i], GROUPS[i]);
         lb[i] = names[i];
     }
-    zdial_wrap_next();                                             /* the settings dial loops, like home */
-    zdial_build(root, lb, N_GROUPS, g_zset_focus, zset_pick, 74, "settings.zune");
-    for (int i = 0; i < N_GROUPS; i++) zdial_set_sub(i, GROUP_DESCRIPTIONS[i]);
-    zune_status(root, SCR_SETTINGS);
+    pivot()->dial.wraps();                                             /* the settings dial loops, like home */
+    pivot()->dial.build(root, lb, N_GROUPS, g_zset_focus, zset_pick, 74, "settings.zune");
+    for (int i = 0; i < N_GROUPS; i++) pivot()->dial.sub(i, GROUP_DESCRIPTIONS[i]);
+    pivot()->status(root, SCR_SETTINGS);
     lv_obj_t *t = lv_label_create(root);
     kit_keep(t);
     lv_label_set_text(t, "SETTINGS");
-    lv_obj_set_style_text_font(t, &font_zune_semibold_11, 0);
+    lv_obj_set_style_text_font(t, pivot_face(PIVOT_SEMIBOLD_11), 0);
     lv_obj_set_style_text_letter_space(t, 2, 0);
     lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 38);
@@ -2041,7 +2024,7 @@ static void zcurve_cb(lv_event_t *e) {
     zcurve(lv_event_get_target(e));
 }
 static void zsetlist(lv_obj_t *root) {
-    LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
+    
     char t[64];
     zlower(t, sizeof t, settings_page_title(g_active_group));
     lv_obj_t *list = make_list(root);
@@ -2072,7 +2055,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *l = lv_label_create(row);
         kit_keep(l);
         lv_label_set_text(l, nm);
-        lv_obj_set_style_text_font(l, zune_font(theme_font_size() == 0 ? &font_zune_light_21 : &font_zune_light_24), 0);
+        lv_obj_set_style_text_font(l, ui_font_intl(theme_font_size() == 0 ? pivot_face(PIVOT_LIGHT_21) : pivot_face(PIVOT_LIGHT_24)), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(l, onoff ? lv_pct(70) : lv_pct(96));
@@ -2086,7 +2069,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *vl = lv_label_create(row);
         kit_keep(vl);
         lv_label_set_text(vl, v);
-        lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_17), 0);
+        lv_obj_set_style_text_font(vl, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
         lv_obj_set_style_text_color(vl, (s->type == ST_READONLY || s->type == ST_ACTION) ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
         lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(vl, lv_pct(92));
@@ -2144,7 +2127,7 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_t *e = lv_label_create(list);
         kit_keep(e);
         lv_label_set_text(e, "nothing to set here");
-        lv_obj_set_style_text_font(e, zune_font(&font_zune_regular_14), 0);
+        lv_obj_set_style_text_font(e, ui_font_intl(pivot_face(PIVOT_REGULAR_14)), 0);
         lv_obj_set_style_text_color(e, TC(TEXT_MUTED), 0);
     }
     for (int k = 0; k < 2; k++) {                                           /* fades: top and bottom */
@@ -2163,8 +2146,8 @@ static void zsetlist(lv_obj_t *root) {
         lv_obj_set_style_bg_grad_stop(f, k ? 170 : 255, 0);
         lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE);
     }
-    zune_pivot(root, t, list_back_cb);
-    zune_status(root, SCR_SETLIST);
+    pivot()->title(root, t, list_back_cb);
+    pivot()->status(root, SCR_SETLIST);
     lv_obj_update_layout(list);
     zcurve(list);
 }
@@ -2264,37 +2247,37 @@ static int zdetail(lv_obj_t *root) {
             }
         }
         lv_label_set_text(cap, cu);
-        lv_obj_set_style_text_font(cap, &font_zune_semibold_11, 0);
+        lv_obj_set_style_text_font(cap, pivot_face(PIVOT_SEMIBOLD_11), 0);
         lv_obj_set_style_text_letter_space(cap, 2, 0);
         lv_obj_set_style_text_color(cap, TC(TEXT_MUTED), 0);
         lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 104);
         g_zsl_num = lv_label_create(root);
         kit_keep(g_zsl_num);
-        lv_obj_set_style_text_font(g_zsl_num, zune_font(&font_zune_light_96), 0);
+        lv_obj_set_style_text_font(g_zsl_num, ui_font_intl(pivot_face(PIVOT_LIGHT_96)), 0);
         lv_obj_set_style_text_color(g_zsl_num, TC(TEXT_PRIMARY), 0);
         lv_obj_align(g_zsl_num, LV_ALIGN_TOP_MID, 0, 118);
         g_zsl_unit = lv_label_create(root);
         kit_keep(g_zsl_unit);
-        lv_obj_set_style_text_font(g_zsl_unit, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(g_zsl_unit, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
         lv_obj_set_style_text_color(g_zsl_unit, TC(TEXT_MUTED), 0);
         lv_obj_align(g_zsl_unit, LV_ALIGN_TOP_MID, 0, 250);
         zslider_show(s, v);
         lv_obj_t *h = lv_label_create(root);
         kit_keep(h);
         lv_label_set_text(h, "drag around the rim");
-        lv_obj_set_style_text_font(h, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(h, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
         lv_obj_set_style_text_color(h, TC(TEXT_MUTED), 0);
         lv_obj_align(h, LV_ALIGN_TOP_MID, 0, 272);
         return 1;
     }
-    if ((s->type == ST_CYCLER || s->type == ST_CHOICE) && !nav_setting(s) && shown_opts(s) > 0 && shown_opts(s) <= ZDIAL_MAX
+    if ((s->type == ST_CYCLER || s->type == ST_CHOICE) && !nav_setting(s) && shown_opts(s) > 0 && shown_opts(s) <= PIVOT_DIAL_MAX
        && !(s->cfg_key && !strcmp(s->cfg_key, "disco_side_pick"))) {
         lv_obj_clean(root);
         lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
         lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-        static char names[ZDIAL_MAX][40];
-        const char *lb[ZDIAL_MAX];
+        static char names[PIVOT_DIAL_MAX][40];
+        const char *lb[PIVOT_DIAL_MAX];
         int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
         int n = is_theme ? theme_shown_count() : shown_opts(s);       /* themes: only the offered presets, no nameless rows */
         g_zdetail_theme = is_theme;
@@ -2305,20 +2288,20 @@ static int zdetail(lv_obj_t *root) {
             lb[r] = names[r];
             if (i == v) f = r;
         }
-        zdial_build(root, lb, n, f, zdetail_pick, 100, "settings.zdetail");
-        if ((is_theme ? theme_shown(f) : f) == v) zdial_set_color(f, TC(ACCENT_PRIMARY));
+        pivot()->dial.build(root, lb, n, f, zdetail_pick, 100, "settings.zdetail");
+        if ((is_theme ? theme_shown(f) : f) == v) pivot()->dial.colour(f, TC(ACCENT_PRIMARY));
         if (s->opt_descs) for (int r = 0; r < n; r++) {
             int i = is_theme ? theme_shown(r) : r;
             if (s->opt_descs[i]) {
                 char d[120];
                 zlower(d, sizeof d, tr(s->opt_descs[i]));
-                zdial_set_sub(r, d);
+                pivot()->dial.sub(r, d);
             }
         }
         char t[64];
         zlower(t, sizeof t, tr(display_label(s)));
-        zune_pivot(root, t, detail_back_cb);
-        zune_status(root, SCR_SETTING_DETAIL);
+        pivot()->title(root, t, detail_back_cb);
+        pivot()->status(root, SCR_SETTING_DETAIL);
         return 1;
     }
     return 0;
@@ -2326,7 +2309,7 @@ static int zdetail(lv_obj_t *root) {
 void setting_detail_refresh(void) {
     if (!g_detail_root || !g_active) return;
     if (is_gif(g_active)) gif_saver_scan();
-    if (th_zune() && zdetail(g_detail_root)) return;
+    if (pivot() && zdetail(g_detail_root)) return;
     lv_obj_clean(g_detail_root);
     lv_obj_set_style_bg_color(g_detail_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_detail_root, LV_OPA_COVER, 0);
@@ -2760,7 +2743,7 @@ void settings_create(lv_obj_t *root) {
         settings_disco_list(root);
         return;
     }
-    if (th_zune()) return;                                   /* Zune: the dial is built on every entry */
+    if (pivot()) return;                                   /* Pivot: the dial is built on every entry */
     /* The same seven categories, presented with this theme's circular controls. */
     orbit_title(root, "Settings");
     orbit_item_t it[N_GROUPS];
@@ -2785,7 +2768,7 @@ void settings_create(lv_obj_t *root) {
 void settings_refresh_list(void) {
     lv_obj_t *r = screen_get_root(SCR_SETTINGS);
     if (!r) return;
-    if (th_zune()) {
+    if (pivot()) {
         zsettings_root(r);
         return;
     }
@@ -2868,7 +2851,7 @@ void settings_open_howto(void) {
 }
 static void howto_next(lv_event_t *e) {
     lv_obj_t *list = lv_event_get_user_data(e);
-    int pitch = th_zune() ? 208 : 240;
+    int pitch = pivot() ? 208 : 240;
     int page = (lv_obj_get_scroll_y(list)+pitch/2)/pitch;
     int count = (int)lv_obj_get_child_count(list);
     lv_obj_scroll_to_y(list, ((page+1)%count)*pitch, LV_ANIM_ON);
@@ -2896,9 +2879,6 @@ static void howto_body(lv_obj_t *root) {
     if (themed()->howto_menu) bodies[1] = themed()->howto_menu;
     if (apps_menu_entry()) bodies[1] = "Swipe left on Home for Shortcuts, then tap Menu: Library, Queue, Search, Settings and the rest, on two pages.";
     titles[9] = "Battery";
-    if (th_zune()) {
-        bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Menus & gestures > Gestures.";
-    }
     if (th_simple()) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
@@ -2909,8 +2889,8 @@ static void howto_body(lv_obj_t *root) {
     }
     lv_obj_t *list = lv_obj_create(root);
     lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list, 42, th_zune() ? 104 : 72);
-    lv_obj_set_size(list, 276, th_zune() ? 208 : 240);
+    lv_obj_set_pos(list, 42, pivot() ? 104 : 72);
+    lv_obj_set_size(list, 276, pivot() ? 208 : 240);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_START);
@@ -2919,7 +2899,7 @@ static void howto_body(lv_obj_t *root) {
     for (unsigned i = 0; i < sizeof titles/sizeof *titles; i++) {
         lv_obj_t *card = lv_obj_create(list);
         lv_obj_remove_style_all(card);
-        lv_obj_set_size(card, 276, th_zune() ? 208 : 240);
+        lv_obj_set_size(card, 276, pivot() ? 208 : 240);
         lv_obj_add_flag(card, LV_OBJ_FLAG_SNAPPABLE);
         lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_t *head = lv_label_create(card);
@@ -2934,7 +2914,7 @@ static void howto_body(lv_obj_t *root) {
         lv_obj_t *area = lv_obj_create(card);
         lv_obj_remove_style_all(area);
         lv_obj_set_pos(area, 0, 46);
-        lv_obj_set_size(area, 276, th_zune() ? 156 : 182);
+        lv_obj_set_size(area, 276, pivot() ? 156 : 182);
         lv_obj_set_scroll_dir(area, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(area, LV_SCROLLBAR_MODE_AUTO);
         lv_obj_t *body = lv_label_create(area);
@@ -2966,7 +2946,7 @@ void setlist_refresh(void) {
     if (themed()->column && !strcmp(g_active_group, "Theme settings")) ttl = theme_module()->def.name;   /* fits the title bar */
     ui_header_cb(g_setlist_root, ttl, list_back_cb);   /* title = category; back pops to categories */
 
-    if (th_zune() && strcmp(g_active_group, "How to")) {
+    if (pivot() && strcmp(g_active_group, "How to")) {
         lv_obj_clean(g_setlist_root);
         zsetlist(g_setlist_root);
         return;

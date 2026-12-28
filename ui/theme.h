@@ -50,8 +50,6 @@ int         theme_outdoor(void);                    /* 1 = Outdoor mode (light v
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
 int th_dunkel(void);               /* Dunkel, or a theme built on it: Tide, Blink, Peek, Ring */
 int theme_two_tone_changed(void);                /* its mix was set (two_tone.h): 1 if the two colours are others now */
-#define THEME_PRESET_ZUNE 13   /* Zune HD / Metro-inspired round theme */
-int th_zune(void);
 int theme_preset_available(int preset);
 #define THEME_PRESET_SQUASH 12
 #define THEME_PRESET_SIMPLE THEME_PRESET_SQUASH /* saved ID / internal compatibility */
@@ -131,6 +129,7 @@ lv_color_t  theme_on_color(lv_color_t bg);          /* readable text on a fill o
 lv_color_t  theme_accent_from_rgb(uint32_t rgb);    /* an album/user ACCENT made readable on this variant's surfaces */
 const uint32_t *theme_default_dark(void);           /* the dark palette a theme starts its own from */
 const uint32_t *theme_default_light(void);
+const uint32_t *theme_ring_palette(int light);      /* the one Disco's and the other themes with buttons and rings start from */
 int         theme_rgb_hue(uint32_t rgb);            /* degrees, or -1 for a colour that is nearly grey */
 uint32_t    theme_rgb(theme_color_role_t role);     /* the role's 0xRRGGBB (for code that stores RGB ints) */
 #define TC(role) theme_color(THEME_CLR_##role)

@@ -37,8 +37,6 @@ static const display_entry_t LAYOUT[] = {
 
     {"saver_idx", NULL, NULL, "Screensaver & lock", "Screensaver delay"},
     {SAVER_STYLE_KEY, NULL, NULL, "Screensaver & lock", "Screensaver style"},
-    {"zlock_src", NULL, NULL, "Screensaver & lock", NULL},
-    {"zlock_tint", NULL, NULL, "Screensaver & lock", NULL},
     {"saver_gif", NULL, NULL, "Screensaver & lock", NULL},
     {"saver_gif_clock", NULL, NULL, "Screensaver & lock", NULL},
     {"lock_on_timeout", NULL, NULL, "Screensaver & lock", "Lock on timeout"},
@@ -55,14 +53,10 @@ static const display_entry_t LAYOUT[] = {
     {"null_autohide", NULL, NULL, "Menus & gestures", "Menu timeout"},
     {NULL, apply_grp_discolayout, NULL, "Menus & gestures", "Gestures"},
 
-    {"zune_main", NULL, NULL, "Gestures", NULL},
-    {"zune_double", NULL, NULL, "Gestures", NULL},
-    {"zune_hold", NULL, NULL, "Gestures", NULL},
     {"disco_nav_double", NULL, NULL, "Gestures", "Menu double tap"},
     {"null_nav_double", NULL, NULL, "Gestures", "Menu double tap"},
     {"disco_nav_hold", NULL, NULL, "Gestures", "Menu hold"},
     {"null_nav_hold", NULL, NULL, "Gestures", "Menu hold"},
-    {"zune_nav_hold", NULL, NULL, "Gestures", NULL},
     {"disco_title_hold", NULL, NULL, "Gestures", "Title hold"},
     {"null_title_hold", NULL, NULL, "Gestures", "Title hold"},
     {"swipe_thresh", NULL, NULL, "Gestures", "Back-swipe distance"},
@@ -198,13 +192,18 @@ static const display_entry_t LAYOUT[] = {
 #define N_LAYOUT ((int)(sizeof LAYOUT / sizeof *LAYOUT))
 
 /* The setting's place in LAYOUT, or -1: a row in TABLE without one is not shown (settings_test_manifest reports it). */
+static int own_row(const setting_t *s) {        /* one of the running theme's */
+    const theme_module_t *m = theme_module();
+    return m && s >= m->settings && s < m->settings + m->nsettings;
+}
 static int layout_index(const setting_t *s) {
     const theme_module_t *m = theme_module();
-    int own = m && s >= m->settings && s < m->settings + m->nsettings;
+    int own = own_row(s);
+    const char *beside = own && m->rows_beside && m->rows_beside[s - m->settings] ? m->rows_beside[s - m->settings] : THEME_ROWS;
     for (int i = 0; i < N_LAYOUT; i++) {
         const display_entry_t *d = &LAYOUT[i];
         if (own) {
-            if (d->key && !strcmp(d->key, THEME_ROWS)) return i;
+            if (d->key && !strcmp(d->key, beside)) return i;
             continue;
         }
         if (d->key ? s->cfg_key && !strcmp(d->key, s->cfg_key) :
@@ -219,7 +218,7 @@ static int has_hints(void) {
 }
 /* A Gestures page of its own: the others have only the back-swipe, which then stands in Menus & gestures */
 static int has_gestures(void) {
-    return th_disco_family() || th_null() || th_zune();
+    return th_disco_family() || th_null() || pivot();
 }
 /* The others have one or two settings of their own, too few for pages */
 static int has_music_page(void) {
@@ -241,9 +240,6 @@ static int display_variant_hidden(const setting_t *s) {
     if (own_theme() && own_hidden(s)) return 1;
     if (themed()->hides)
         for (const char *const *k = themed()->hides; *k; k++) if (!strcmp(s->cfg_key ? s->cfg_key : s->label, *k)) return 1;
-    if (s->cfg_key && th_zune() && !strcmp(s->cfg_key, "np_style")) return 1;
-    if (s->cfg_key && !th_zune() && !strncmp(s->cfg_key, "zune_", 5)) return 1;
-    if (s->cfg_key && !th_zune() && (!strcmp(s->cfg_key, "zune_nav_hold") || !strncmp(s->cfg_key, "zlock_", 6))) return 1;
     static const struct{
         const char *common, *null_key;
     } pairs[] = {
@@ -261,13 +257,10 @@ static int display_variant_hidden(const setting_t *s) {
 static const char *display_disabled_reason(const setting_t *s) {
     const char *k = s->cfg_key ? s->cfg_key : "";
     if (s->apply == apply_sound_scan && !sonic_enabled()) return "Turn on Smart Playlists first.";
-    if (!strcmp(k, "zune_nav_hold") && !th_zune()) return "This action belongs to the Zune main menu.";
     if (!strcmp(k, "imm_scrub_action") && !simple_cfg_get_int("imm_scrub", 0)) return "Enable Circular control first.";
     if (s->apply == apply_open_colorpick && (th_null() || themed()->no_accent)) return accent_disabled_reason();
-    if (!strcmp(k, "disco_qs_style") && th_zune()) return "Zune uses six circular quick actions. Choose and reorder them in Items.";
     if (!strcmp(k, "theme_variant") && th_null()) return "Null uses a fixed dark appearance. Choose a colour scheme instead.";
     if (!strcmp(k, "null_side")) return "Null keeps its navigation on the right.";
-    if ((!strcmp(k, "zlock_src") || !strcmp(k, "zlock_tint")) && !th_zune()) return "This option belongs to the Zune lock screen.";
     if (!strcmp(k, "null_palette") && !th_null()) return "Colour schemes are specific to Null. Use light/dark and accent settings for this theme.";
     if (!strncmp(k, "null_", 5) && !th_null()) return "This option is available in Null.";
     if (!strcmp(k, "simple_background") && !th_simple()) return "This theme uses its own artwork background.";
@@ -322,7 +315,6 @@ static const char *settings_page_title(const char *page) {
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";
-    if (th_zune()) return "Zune settings";
     return "Custom settings";
 }
 /* The page's name in the header line, where the round glass leaves room for about 14 letters. */
@@ -338,7 +330,7 @@ static const char *settings_page(const setting_t *s) {
     int at = layout_index(s);
     if (at < 0) return NULL;
     const char *page = LAYOUT[at].page;
-    if (!strcmp(page, "Colours") && !has_music_page()) return th_zune() ? "Display" : "Theme settings";
+    if (!strcmp(page, "Colours") && !has_music_page()) return pivot() ? "Display" : "Theme settings";
     if (s->apply == apply_grp_musicinfo && own_theme()) return "Theme settings";
     if (s->apply == apply_howto && !has_hints()) return "System";
     if (!strcmp(page, "Gestures") && !has_gestures()) return "Menus & gestures";
@@ -347,5 +339,5 @@ static const char *settings_page(const setting_t *s) {
 static const char *display_label(const setting_t *s) {
     if (s->apply == apply_theme_settings) return settings_page_title("Theme settings");
     int at = layout_index(s);
-    return at >= 0 && LAYOUT[at].label ? LAYOUT[at].label : s->label;
+    return at >= 0 && LAYOUT[at].label && !own_row(s) ? LAYOUT[at].label : s->label;
 }

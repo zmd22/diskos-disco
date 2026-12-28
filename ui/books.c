@@ -8,7 +8,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "musicdb.h"
 #include "artcache.h"
 #include "curvelist.h"
@@ -184,9 +184,9 @@ static void books_rebuild(void) {
     if (rc < 0) {                                  /* DB read error (not "empty") -> a retryable failure, not "add files" */
         g_nbooks = 0;
         lv_obj_t *l = lv_label_create(g_list);
-        if (th_zune()) {
+        if (pivot()) {
             lv_obj_delete(l);
-            zune_empty(g_list, "couldn't read books", "reopen to try again.");
+            pivot()->empty(g_list, "couldn't read books", "reopen to try again.");
             return;
         }
         lv_label_set_text(l, "Couldn't read audiobooks\nReopen to try again");
@@ -200,9 +200,9 @@ static void books_rebuild(void) {
     g_nbooks = rc;
     if (g_nbooks <= 0) {
         lv_obj_t *l = lv_label_create(g_list);
-        if (th_zune()) {
+        if (pivot()) {
             lv_obj_delete(l);
-            zune_empty(g_list, "no books yet", "add .m4b audiobooks to the card and rescan the library.");
+            pivot()->empty(g_list, "no books yet", "add .m4b audiobooks to the card and rescan the library.");
             return;
         }
         lv_label_set_text(l, "No audiobooks\nAdd .m4b files to the card");
@@ -251,14 +251,14 @@ static void books_rebuild(void) {
         lv_obj_set_pos(lf, 70, 46);
         lv_obj_set_style_text_font(lf, TF(UI_12), 0);
         lv_obj_set_style_text_color(lf, b->completed ? TC(STATUS_SUCCESS) : (b->position_ms > 0 ? ui_current_accent() : TC(TEXT_DISABLED)), 0);
-        if (th_zune()) {                                          /* Figma 29: the title in Regular 19 (accent while under way), one quiet line */
-            LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_16)
+        if (pivot()) {                                          /* Figma 29: the title in Regular 19 (accent while under way), one quiet line */
+            
             lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
             lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, LV_STATE_PRESSED);
             lv_obj_set_style_opa(r, LV_OPA_60, LV_STATE_PRESSED);
             kit_keep(r);
             int going = !b->completed && b->position_ms > 0;
-            lv_obj_set_style_text_font(t, zune_font(&font_zune_regular_19), 0);
+            lv_obj_set_style_text_font(t, ui_font_intl(pivot_face(PIVOT_REGULAR_19)), 0);
             lv_obj_set_style_text_color(t, going ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
             lv_obj_set_pos(t, 70, 12);
             kit_keep(t);
@@ -268,7 +268,7 @@ static void books_rebuild(void) {
             for (char *c = au_l; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
             text_format(line, sizeof line, "%s%s%s", au_l, au_l[0] && left[0] ? " \xC2\xB7 " : "", left);
             lv_label_set_text(au, line);
-            lv_obj_set_style_text_font(au, zune_font(&font_zune_regular_16), 0);
+            lv_obj_set_style_text_font(au, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
             lv_obj_set_style_text_color(au, TC(TEXT_MUTED), 0);
             lv_obj_set_pos(au, 72, 38);
             kit_keep(au);
@@ -280,7 +280,7 @@ static void books_rebuild(void) {
     lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
 }
 
-/* Zune: "continue listening" resumes the book listened to last (the first one under way) */
+/* Pivot: "continue listening" resumes the book listened to last (the first one under way) */
 static void zcontinue_cb(lv_event_t *e) {
     (void)e;
     for (int i = 0; i < g_nbooks; i++) if (!g_books[i].completed && g_books[i].position_ms > 0) {
@@ -292,14 +292,14 @@ static void zcontinue_cb(lv_event_t *e) {
 void books_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    if (th_zune()) {
-        LV_FONT_DECLARE(font_zune_regular_13)
-        zune_pivot(root, "books", NULL);
-        zune_status(root, SCR_BOOKS);
+    if (pivot()) {
+        
+        pivot()->title(root, "books", NULL);
+        pivot()->status(root, SCR_BOOKS);
         lv_obj_t *cl = lv_label_create(root);
         kit_keep(cl);
         lv_label_set_text(cl, "continue listening");
-        lv_obj_set_style_text_font(cl, zune_font(&font_zune_regular_13), 0);
+        lv_obj_set_style_text_font(cl, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
         lv_obj_set_style_text_color(cl, TC(ACCENT_PRIMARY), 0);
         lv_obj_set_pos(cl, 60, 98);
         lv_obj_add_flag(cl, LV_OBJ_FLAG_CLICKABLE);
@@ -310,8 +310,8 @@ void books_create(lv_obj_t *root) {
 
     g_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_list);
-    lv_obj_set_pos(g_list, 46, th_zune() ? 122 : 72);
-    lv_obj_set_size(g_list, 268, th_zune() ? 238 : 276);
+    lv_obj_set_pos(g_list, 46, pivot() ? 122 : 72);
+    lv_obj_set_size(g_list, 268, pivot() ? 238 : 276);
     lv_obj_set_style_pad_bottom(g_list, 30, 0);   /* last row clears the round bottom bezel */
     lv_obj_set_style_bg_opa(g_list, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_list, LV_FLEX_FLOW_COLUMN);
