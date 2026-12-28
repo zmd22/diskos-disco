@@ -443,9 +443,7 @@ static int preset_shown(void) {                            /* the one in use, or
 }
 static void live_now(void) {
     g_live_more = 0;
-    char f[16];
-    snprintf(f, sizeof f, "0689000C%04X", 0x100 | E.p);
-    ipc_send_cmd(f);
+    ui_eq_apply(E.p, 1);
 }
 static void live_tick(lv_timer_t *t) {
     if (g_live_more) live_now();

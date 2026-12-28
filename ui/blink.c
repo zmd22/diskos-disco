@@ -43,9 +43,6 @@ extern const lv_font_t font_weather16;
 #define SUN  0xFFD43B                               /* a tooth that is on */
 #define NIGHT 0x1D3A5F
 #define MOON 0xA9CBEA
-#define NEXT "0201000C0001"
-#define PREV "0201000C0002"
-#define PLAY "0201000C0000"
 
 /* ---- drawing ------------------------------------------------------------------------------------------------------ */
 typedef struct {
@@ -497,7 +494,7 @@ static void blink_home_art(void) {
 }
 static void skip(int next) {                        /* the eye winks; a real blink follows with the new song */
     blink(next ? 2 : 1);
-    ui_transport_command(next ? NEXT : PREV);
+    ui_transport_command(next ? PLAYER_NEXT : PLAYER_PREV);
 }
 static int seek_at(int x) {
     x -= TONGUE.x0;
@@ -560,7 +557,7 @@ static void drag_cb(lv_event_t *e) {
     }
     if (c == LV_EVENT_PRESS_LOST) return;
     if (way == 0) {
-        if (on == ON_TONGUE) ui_transport_command(PLAY);
+        if (on == ON_TONGUE) ui_transport_command(PLAYER_TOGGLE);
         else if (h_have) skip(on == ON_RIGHT);
     } else if (way == 1 && on != ON_TONGUE && h_have && abs(dx) >= 40 && lv_tick_elaps(t0) < 700) skip(dx > 0);
 }
@@ -576,7 +573,7 @@ static void mouth_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     if (c == LV_EVENT_SHORT_CLICKED && ui_press_travel() < 20) {
         if (h_isidle) screen_show(SCR_LIBRARY);
-        else ui_transport_command(PLAY);
+        else ui_transport_command(PLAYER_TOGGLE);
     } else if (c == LV_EVENT_LONG_PRESSED && ui_press_travel() < 20) dunkel_track_menu();
 }
 static void clock_cb(lv_event_t *e) {

@@ -22,6 +22,7 @@
 #include "netart.h"
 #include "md5.h"
 #include "musicdb.h"
+#include "sysconfig.h"
 #include "artcache.h"
 #include "sdio.h"
 #include <stdio.h>
@@ -453,7 +454,7 @@ static int lookup(const na_job_t *j, const char *country) {
 static void *worker(void *arg) {
     (void)arg;
     set_lowest_priority();
-    const char *country = netart_country(mdb_sysconfig_language());   /* read here, never on the UI thread */
+    const char *country = netart_country(sysconfig_get("LANGUAGE"));   /* read here, never on the UI thread */
     for (;;) {
         na_job_t j;
         pthread_mutex_lock(&g_mu);

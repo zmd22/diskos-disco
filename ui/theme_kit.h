@@ -12,6 +12,7 @@
 #ifndef THEME_KIT_H
 #define THEME_KIT_H
 #include "lvgl/lvgl.h"
+#include "ipc.h"
 
 typedef enum {
     UI_CORE,        /* must be on the same screen in every theme (play/pause, seek, back, list rows, settings controls) */
@@ -21,8 +22,8 @@ typedef enum {
 
 /* lv_obj_add_event_cb for a user action, with its stable name ("screen.thing[.gesture]") and tier */
 void ui_on(lv_obj_t *obj, lv_event_cb_t cb, lv_event_code_t code, void *user_data, const char *action, ui_tier_t tier);
-/* the action name of a player transport command ("np.prev", "np.pp", "np.next", else "np.cmd") */
-const char *ui_transport_action(const char *cmd, const char *prefix, char *buf, int cap);
+/* the action name of a transport button ("np.prev", "np.pp", "np.next", else "np.cmd") */
+const char *ui_transport_action(player_key_t key, const char *prefix, char *buf, int cap);
 
 #ifdef DISKOS_HOST
 const char *ui_action_of(const lv_obj_t *obj);   /* host tests: the action name(s) on obj, "a|b" (NULL = none) */

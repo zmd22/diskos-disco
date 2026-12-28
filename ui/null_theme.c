@@ -152,7 +152,7 @@ static void transport_event(lv_event_t *e)
         if (i)
             null_transport_icon_set_colour(i, which == 1 && playing ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY));
     } else if (c == LV_EVENT_CLICKED) {
-        static const char *cmd[] = {"0201000C0002", "0201000C0000", "0201000C0001"};
+        static const player_key_t cmd[3] = {PLAYER_PREV, PLAYER_TOGGLE, PLAYER_NEXT};
         if (ui_transport_command(cmd[which]) == 0 && which == 1) {
             playing = ui_pp_icon_playing(ui_is_playing());
             controls_paint();
@@ -349,12 +349,12 @@ static void gesture_event(lv_event_t *e)
     if (abs(dx) >= 40 && abs(dx) > 2 * abs(dy) && now - gz_t0 < 700) {
         gz_last = 0;
         cancel_track_tap();
-        if (ui_transport_command(dx > 0 ? "0201000C0001" : "0201000C0002") == 0) gesture_show_icon(dx > 0 ? NULL_ICON_NEXT : NULL_ICON_PREVIOUS);
+        if (ui_transport_command(dx > 0 ? PLAYER_NEXT : PLAYER_PREV) == 0) gesture_show_icon(dx > 0 ? NULL_ICON_NEXT : NULL_ICON_PREVIOUS);
     } else if (abs(dx) < 18 && abs(dy) < 18 && now - gz_t0 < 400) {
         if (gz_last && now - gz_last < 400) {
             gz_last = 0;
             cancel_track_tap();
-            if (ui_transport_command("0201000C0000") == 0) {
+            if (ui_transport_command(PLAYER_TOGGLE) == 0) {
                 playing = ui_pp_icon_playing(ui_is_playing());
                 controls_paint();
                 gesture_show_icon(playing ? NULL_ICON_PAUSE : NULL_ICON_PLAY);

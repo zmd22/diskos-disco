@@ -144,7 +144,7 @@ with tempfile.TemporaryDirectory() as t:
     pathlib.Path(t, "h.c").write_text(HARNESS)
     pathlib.Path(t, "o.c").write_text("#include \"screens.h\"\n")
     subprocess.run(["cc", "-std=gnu11", "-Wall", "-Wextra", "-Wno-unused-function", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + str(UI), "-I" + str(UI / "lvgl"), t + "/h.c",
-                    str(UI / "discfw.c"), str(UI / "sqlite3.c"), "-o", exe, "-lpthread", "-ldl", "-lm"], check=True)
+                    str(UI / "discfw.c"), str(UI / "sysconfig.c"), str(UI / "sqlite3.c"), "-o", exe, "-lpthread", "-ldl", "-lm"], check=True)
     d = fake.start(t + "/discsys.sock", t + "/ctl")
     ui = Ui(exe, t)
     st = ui.until(lambda s: s["state"] == OFF)

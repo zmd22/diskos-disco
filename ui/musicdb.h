@@ -132,7 +132,6 @@ typedef struct {
 int queue_rows(mdb_qrow_t *out, int cap);                  /* queue.c: the user's queue as such rows, base_id < 0 */
 int mdb_upnext(int shuffle, int cur_pos_id, const char *cur_path, mdb_qrow_t *out, int cap, int *more);
 int mdb_queue_ord(int base_id, const char *path);   /* 1-based position of a still-matching queue row, 0 gone, -1 unknown */
-int mdb_sysconfig_play_mode(void);                                 /* the player's saved PLAY_MODE 0..4, -1 unreadable */
 int  ui_play_plan(mdb_plan_t *plan, int song_id);   /* main.c: play song_id through the plan (1 = sent) */
 int  ui_follow_plan(mdb_plan_t *plan, int song_id); /* main.c: the plan (type 5) becomes the list, and song_id, playing now, goes on (1 = sent) */
 int  mdb_artist_class_type(void);                          /* player Artist grouping: 0 ARTIST, 1 album artist, -1 unknown */
@@ -247,9 +246,6 @@ int  mdb_prewarm_next(int after_id, int *id, char *path, int cap);
 /* read a PEQ slot's stored curve: *master_out (dB) + up to 10 band gains (int dB, band order).
  * Returns 1 if the slot row exists, 0 if not. gains_out must hold >=10 ints. */
 
-int  mdb_sysconfig_language(void);          /* SYSCONFIG.LANGUAGE (0..), -1 unreadable */        /* SYSCONFIG.FOLDER_JUMP (0687): 0/1, -1 unreadable */
-int  mdb_sysconfig_auto_time(void);          /* SYSCONFIG.AUTO_TIME: 0/1, -1 unreadable (player reads it at start) */
-int  mdb_sysconfig_set_auto_time(int on);    /* 0 = written + read back, -1 = not */
 int  mdb_playlist_add_folder(long pid, const char *dir);
 int  mdb_folder_ids(const char *dir, int **out);   /* songs under dir as exact IDs, file/track order; -1 on failure; caller frees */
 int  mdb_folder_rows(const char *dir, void (*cb)(void *ud, const char *path, const char *title, const char *artist, const char *album, long dur), void *ud);

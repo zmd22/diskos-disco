@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "sdio.h"
 #include "musicdb.h"
+#include "sysconfig.h"
 #include "sqlite3.h"
 #define JSMN_HEADER      /* declarations only; the implementation lives in ipc.c */
 #include "jsmn.h"
@@ -90,8 +91,8 @@ static void trim(char *s) {
     while (n > 0 && (s[n-1] == ' ' || s[n-1] == '\t' || s[n-1] == '\r' || s[n-1] == '\n')) s[--n] = 0;
 }
 
-/* One cached read/write connection, opened lazily. Holds no lock while idle, so
- * it coexists with mq_player (rollback-journal DB) via the busy timeout. All
+/* One cached read/write connection, opened lazily. Holds no lock while idle;
+ * the player thread (ipc_mpd.c) uses the same file; the busy timeout keeps them apart. All
  * mdb_* calls run on the UI thread. Prepared statements + bound params replace
  * the old popen("sqlite3 ...") + hand-built SQL (no escaping/injection/parse
  * bugs, no fork/exec per query). */
@@ -955,37 +956,15 @@ int mdb_current_play(mdb_song_t *out, int *pos_ms, int *is_playing) {
     return got;
 }
 
-/* The player rebuilds LIST_SONG_0 with these exact ORDER BY clauses before it
- * starts (reverse-engineered from mq_player's INSERT...SELECT SQL).  To make a
- * song tap land on the EXACT track, we compute the song's 1-based rank within
- * the same filtered+ordered set.  list_type: 1=all,2=artist,3=album,4=folder,10=genre
- * (anything else = unfiltered all-songs order).
- * Returns the 1-based position (>=1), or 1 if it can't be resolved. */
-/* The player's "Artist" grouping setting (SYSCONFIG.ARTIST_CLASS_TYPE, set by 0648): 0 = ARTIST, 1 = album artist.
- * Its artist queue (list type 2) is built with ARTIST=? under 0 and COALESCE(ALBUM_ARTIST,ARTIST)=? under 1
- * (V2.40 0x44b818 / V2.57 0x450f88), so a position must be computed the same way. Returns 0/1, or -1 when it can't
- * be read cleanly (missing/locked DB, NULL or unexpected value). Read-only, 200 ms busy bound. */
-#ifndef MDB_SYSCONFIG_PATH
-#define MDB_SYSCONFIG_PATH "/usr/data/fiio/db/sysconfig.db"
-#endif
+/* How the artist queues are built (ARTIST_CLASS_TYPE in sysconfig.db): 0 = by ARTIST, 1 = by album artist, -1 = unreadable.
+ * ipc_mpd.c builds list type 2 with the same value, so a position must be computed with it too. */
 int mdb_artist_class_type(void) {
-    sqlite3 *c = NULL;
-    int v = -1;
-    if (sqlite3_open_v2(MDB_SYSCONFIG_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 200);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, "SELECT ARTIST_CLASS_TYPE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK) {
-            if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_type(st, 0) == SQLITE_INTEGER) {
-                int x = sqlite3_column_int(st, 0);
-                if (x == 0 || x == 1) v = x;
-            }
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return v;
+    int v = sysconfig_get("ARTIST_CLASS_TYPE");
+    return v == 0 || v == 1 ? v : -1;
 }
 
+/* The song's place in the list that ipc_mpd.c builds (its queries use the same filters and orders): list_type 1=all, 2=artist,
+ * 3=album, 4=folder, 10=genre (anything else = all songs, unfiltered). From 1; 1 also if it can't be resolved. */
 int mdb_play_pos(int id, int list_type, const char *name) {
     /* The title-code ordering the player uses for non-album lists (kept in step with MDB_FAV_ORDER). */
     static const char *ORDER_TAIL =
@@ -2444,15 +2423,10 @@ int mdb_book_save(const char *key, const char *member_path, long position_ms, in
     return ok;
 }
 
-/* Audiobook isolation: the stock player builds the music queue as an unfiltered SELECT FROM SONG, so a
- * book must not be in SONG (or it leaks into Play-All/shuffle). Instead a book plays from a RESERVED
- * custom-playlist slot: the player resolves a list_type-5 play by seq via
- *   SELECT LIST_ID FROM CUSTOM_PLAYLIST_INDEX ORDER BY LIST_ID LIMIT 1 OFFSET <seq>
- * and diskOS's play frame always sends seq 0, so the reserved slot must sit at the LOWEST LIST_ID.
- * Device-verified: the player re-reads both the registry and the membership FRESH on each play (no
- * mq_player restart needed), and a member with no SONG row still builds + decodes. This idempotently
- * ensures the reserved registry row exists and sets its single member to `path`, copying the book's
- * metadata from SONG when present, else a bare-path row. Returns 1 on success. */
+/* Audiobook isolation: a book must not be in SONG, or it would be in All Songs and Shuffle. It plays from a RESERVED
+ * custom-playlist slot, which ipc_mpd.c finds as the one with the lowest LIST_ID and reads afresh on each play (list type
+ * 5); a member with no SONG row plays too. This ensures the reserved row exists and sets its single member to `path`,
+ * copying the book's metadata from SONG when present, else a bare-path row. Returns 1 on success. */
 int mdb_reserved_slot_set(const char *path) {
     sqlite3 *d = db();
     if (!d || !path || !*path) return 0;
@@ -2584,11 +2558,11 @@ int mdb_reserved_slot_player_pos(long pid, int row) {
 /* Returns 1 when books are (now) out of every music-facing store - either nothing needed moving, or the
  * relocation committed. Returns 0 only when the state could not be established or the move failed (DB null,
  * detection query errored, BEGIN/COMMIT lost a lock race) - so the caller can RETRY rather than leave a
- * .m4b sitting in the stock player's unfiltered music queue. A failed detection is not treated as
+ * .m4b sitting among the songs. A failed detection is not treated as
  * "already clean" (that was the old bug: it silently returned success and left books in SONG). */
 int mdb_migrate_books(void) {
     /* Runs regardless of DISKOS_AUDIOBOOKS: a .m4b left in any music-facing store (SONG, favourites
-     * MY_LOVE, or a non-reserved playlist) leaks into the stock player's music/favourites/playlist
+     * MY_LOVE, or a non-reserved playlist) leaks into the music/favourites/playlist
      * queues. Sanitising is safe with the feature off too (books just sit hidden in BOOKS). */
     sqlite3 *d = db();
     if (!d) return 0;
@@ -2727,15 +2701,13 @@ static int diskos_assign_export_uid(sqlite3 *d, sqlite3_int64 pid) {
     return diskos_assign_export_uid_val(d, pid, diskos_next_export_uid(d));
 }
 
-/* ---- stock playlist registry (CUSTOM_PLAYLIST_INDEX) ------------------------------------------------------
- * Stock V2.57 names its playlists in CUSTOM_PLAYLIST_INDEX(LIST_ID, LIST_NAME), keyed by the same PLAYLIST_ID as
- * the shared CUSTOM_PLAYLIST membership; diskOS names them in PLAYLIST_INFO(ID, NAME). Device-checked 2026-09-27:
- * the player's migration filled the index with placeholders "custom list <id>" for the playlists that existed then,
- * and diskOS playlists made later were missing from it - so stock showed placeholder names and lost two lists.
- * diskOS now keeps the two in step (same id in both): its create/rename/delete write both, and
- * mdb_playlist_sync_registry adopts stock-only playlists and fills the index's gaps and placeholders. Hidden diskOS
- * playlists (a leading 0x01 in the name, e.g. the book scope) and the reserved slot (LIST_ID < 0) never cross over.
- * Firmware without the index (no table) is left alone. */
+/* ---- playlist registry (CUSTOM_PLAYLIST_INDEX) -------------------------------------------------------------
+ * FiiO names playlists in CUSTOM_PLAYLIST_INDEX(LIST_ID, LIST_NAME), Disco in PLAYLIST_INFO(ID, NAME); both use the
+ * membership table CUSTOM_PLAYLIST with the same ids. The two are kept in step (create, rename and delete write both), so
+ * playlists made under FiiO's firmware or an older Disco are found, and are still there after going back. FiiO filled its
+ * index with placeholders "custom list <id>" and missed later ones (seen 2026-09-27): mdb_playlist_sync_registry adopts
+ * playlists only FiiO knows and fills gaps and placeholders. Hidden playlists (a leading 0x01 in the name, e.g. the book
+ * scope) and the reserved slot (LIST_ID < 0) never cross over. */
 static int stock_index_present(sqlite3 *d) {
     int ok;
     sqlite3_int64 n = mdb_scalar_i64(d,
@@ -4598,84 +4570,6 @@ int mdb_upnext(int shuffle, int cur_pos_id, const char *cur_path, mdb_qrow_t *ou
     }
     if (more) *more = left > n ? left - n : 0;
     return n;
-}
-
-/* The player's own saved play mode (SYSCONFIG.PLAY_MODE, 0..4), -1 if unreadable. Only meaningful while diskOS has
- * never set a mode: the player loads it at start, and diskOS's 0102 sends override it from then on. */
-int mdb_sysconfig_play_mode(void) {
-    sqlite3 *c = NULL;
-    int v = -1;
-    if (sqlite3_open_v2(MDB_SYSCONFIG_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 200);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, "SELECT PLAY_MODE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK) {
-            if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_type(st, 0) == SQLITE_INTEGER) {
-                int x = sqlite3_column_int(st, 0);
-                if (x >= 0 && x <= 4) v = x;
-            }
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return v;
-}
-
-/* ---- Date & Time: the stock player's automatic time switch (SYSCONFIG.AUTO_TIME) -------------------------------
- * RE (V2.57 mq_player): the player loads AUTO_TIME from SYSCONFIG only when it starts (row loader 0x4eb47c ->
- * settings byte 68), and when Wi-Fi gets an address it runs its timezone lookup (ipinfo.io) + ntpdate + ntpd only if
- * that byte is set (0x4bde78). There is no command to change it live, so a change here applies from the player's
- * next start. Returns 0/1, or -1 when unreadable. */
-/* the player's UI language index (stock uses it to pick the iTunes storefront for online covers) */
-int mdb_sysconfig_language(void) {
-    sqlite3 *c = NULL;
-    int v = -1;
-    if (sqlite3_open_v2(MDB_SYSCONFIG_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 200);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, "SELECT LANGUAGE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK) {
-            if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_type(st, 0) == SQLITE_INTEGER) {
-                int x = sqlite3_column_int(st, 0);
-                if (x >= 0 && x < 64) v = x;
-            }
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return v;
-}
-int mdb_sysconfig_auto_time(void) {
-    sqlite3 *c = NULL;
-    int v = -1;
-    if (sqlite3_open_v2(MDB_SYSCONFIG_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 200);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, "SELECT AUTO_TIME FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK) {
-            if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_type(st, 0) == SQLITE_INTEGER) {
-                int x = sqlite3_column_int(st, 0);
-                if (x == 0 || x == 1) v = x;
-            }
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return v;
-}
-/* 0 = written and read back, -1 = not (the player may hold the database: bounded wait, never forced) */
-int mdb_sysconfig_set_auto_time(int on) {
-    sqlite3 *c = NULL;
-    int ok = -1;
-    on = on ? 1 : 0;
-    if (sqlite3_open_v2(MDB_SYSCONFIG_PATH, &c, SQLITE_OPEN_READWRITE, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 1500);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, "UPDATE SYSCONFIG SET AUTO_TIME=? WHERE ID=1;", -1, &st, NULL) == SQLITE_OK) {
-            sqlite3_bind_int(st, 1, on);
-            if (sqlite3_step(st) == SQLITE_DONE && sqlite3_changes(c) == 1) ok = 0;
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return (ok == 0 && mdb_sysconfig_auto_time() == on) ? 0 : -1;
 }
 
 /* Fork-specific queue, file tools and radial EQ, retained with card leases. */

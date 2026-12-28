@@ -162,10 +162,10 @@ static uint32_t g_pp_at;                                            /* when play
 static int g_text_from = 1;                                          /* a new title comes in from the right (1: next) or the left (-1) */
 static void transport_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
-    const char *cmd = lv_event_get_user_data(e);
-    if (!strcmp(cmd, "0201000C0002")) g_text_from = -1;
-    if (!strcmp(cmd, "0201000C0000")) g_pp_at = lv_tick_get();
-    ui_transport_command((const char *)lv_event_get_user_data(e));
+    player_key_t key = (player_key_t)(intptr_t)lv_event_get_user_data(e);
+    if (key == PLAYER_PREV) g_text_from = -1;
+    if (key == PLAYER_TOGGLE) g_pp_at = lv_tick_get();
+    ui_transport_command(key);
 }
 static void disco_progress_arc_create(lv_obj_t *root);
 static void pa_set(int f);
@@ -335,12 +335,12 @@ static void gz_cb(lv_event_t *e) {
             simple_tap_timer = NULL;
         }
         if (dx > 0) {
-            ui_transport_command("0201000C0001");
+            ui_transport_command(PLAYER_NEXT);
             gz_flash(LV_SYMBOL_NEXT);
         }
         else      {
             g_text_from = -1;
-            ui_transport_command("0201000C0002");
+            ui_transport_command(PLAYER_PREV);
             gz_flash(LV_SYMBOL_PREV);
         }
         return;
@@ -355,7 +355,7 @@ static void gz_cb(lv_event_t *e) {
         track_state_t st;
         ipc_get_state(&st);
         gz_flash((sq() ? ui_is_playing() : st.state == 2) ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-        ui_transport_command("0201000C0000");
+        ui_transport_command(PLAYER_TOGGLE);
     } else {
         g_gz_last = now;
         if (gz_text()) {
@@ -1483,7 +1483,7 @@ void dhome_create(lv_obj_t *root) {
     dhome_times_apply();                                            /* the seekable rainbow progress under them */
     /* previous / play-pause / next below, on an arc centred on the screen's middle */
     static const int ANG[3] = { 139, 90, 41 }, RAD[3] = { 134, 136, 134 }, DIA[3] = { 56, 60, 56 };   /* prev/next out to the sides, play/pause low (the bottom edge is safe here) */
-    static const char *const CMD[3] = { "0201000C0002", "0201000C0000", "0201000C0001" };
+    static const player_key_t CMD[3] = {PLAYER_PREV, PLAYER_TOGGLE, PLAYER_NEXT };
     static const char *const GL[3] = { LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT };
     for (int k = 0; k < 3; k++) {
         float a = ANG[k] * 0.0174533f;
@@ -1493,7 +1493,7 @@ void dhome_create(lv_obj_t *root) {
         lv_obj_set_style_text_font(lv_obj_get_child(g_btn[k], 0), k == 1 ? TF(UI_24) : TF(UI_20), 0);
         g_btn_lbl[k] = lv_obj_get_child(g_btn[k], 0);
         if (th_disco()) button_press_style(g_btn[k], g_btn_lbl[k]);
-        lv_obj_add_event_cb(g_btn[k], transport_cb, LV_EVENT_CLICKED, (void *)CMD[k]);
+        lv_obj_add_event_cb(g_btn[k], transport_cb, LV_EVENT_CLICKED, (void *)(intptr_t)CMD[k]);
     }
     /* the play mode: a small icon, no background, above play/pause; a tap cycles the modes (with a toast) */
     g_mode = lv_obj_create(root);
@@ -2104,7 +2104,7 @@ static void dk_cover_cb(lv_event_t *e) {
     uint32_t now = lv_tick_get();
     if (adx >= 40 && adx > 2 * ady && now - g_dk_ct0 < 700) {           /* a swipe */
         g_dk_clast = 0;
-        ui_transport_command(dx > 0 ? "0201000C0001" : "0201000C0002");
+        ui_transport_command(dx > 0 ? PLAYER_NEXT : PLAYER_PREV);
         dk_fx(dx > 0 ? "\xEF\x81\x91" : "\xEF\x81\x88", TF(QS_ICON_28));
         return;
     }
@@ -2112,7 +2112,7 @@ static void dk_cover_cb(lv_event_t *e) {
     if (g_dk_clast && now - g_dk_clast < 400) {                         /* the second tap */
         g_dk_clast = 0;
         int playing = ui_is_playing();
-        ui_transport_command("0201000C0000");
+        ui_transport_command(PLAYER_TOGGLE);
         dk_fx(playing ? "\xEF\x81\x8C" : "\xEF\x81\x8B", &font_dunkel_icons_52);   /* what it is now */
     } else g_dk_clast = now;
 }

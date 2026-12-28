@@ -7,6 +7,7 @@
 static const char *test_db;
 #define DB_PATH test_db
 #include "../musicdb.c"
+#include "../sysconfig.c"
 /* the tables as ui/discfw.c makes them */
 #define COLS "PATH TEXT, NAME TEXT, TITLE TEXT, ALBUM TEXT, ARTIST TEXT, GENRE TEXT, DISC INT, TRACK INT, IS_CUE INT, " \
              "IS_ISO INT,IS_DSD INT, OFFSET BIGINT, DURATION BIGINT, NAME_CODE INT, TITLE_CODE INT, ALBUM_CODE INT, " \

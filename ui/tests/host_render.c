@@ -228,27 +228,27 @@ static void watch_styles(lv_obj_t *o) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) watch_styles(lv_obj_get_child(o, i));
 }
 static int fixture, send_result, send_count;
-static char last_sent[32];
+static player_key_t last_sent;
 int __real_ui_local_playback_allowed(void);
 int __wrap_ui_local_playback_allowed(void) {
     return (getenv("REVIEW_BRAUN") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_LYRICS_MOTION")) ? 1 : __real_ui_local_playback_allowed();
 }
 static int null_transport_calls;
-static char null_last_command[24];
-int __real_ui_transport_command(const char *);
-int __wrap_ui_transport_command(const char *cmd) {
+static player_key_t null_last_command;
+int __real_ui_transport_command(player_key_t cmd);
+int __wrap_ui_transport_command(player_key_t cmd) {
     if (getenv("REVIEW_BRAUN") || getenv("REVIEW_ZQS_BANNER") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_SHELF_BACKGROUND") || getenv("REVIEW_NULL") || getenv("REVIEW_NULL_GESTURES") || getenv("REVIEW_SQUASH_HOLD") || getenv("REVIEW_SIMPLE_PERF") || getenv("REVIEW_SIMPLE")) {
         null_transport_calls++;
-        snprintf(null_last_command, sizeof null_last_command, "%s", cmd);
+        null_last_command = cmd;
         return 0;
     }
     return __real_ui_transport_command(cmd);
 }
-int __real_ipc_send_cmd(const char *frame);
-int __wrap_ipc_send_cmd(const char *frame) {
+int __real_ipc_transport(player_key_t key);
+int __wrap_ipc_transport(player_key_t key) {
     send_count++;
-    snprintf(last_sent, sizeof last_sent, "%s", frame);
-    return fixture ? send_result : __real_ipc_send_cmd(frame);
+    last_sent = key;
+    return fixture ? send_result : __real_ipc_transport(key);
 }
 int __real_mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q);
 int __wrap_mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q) {
@@ -498,7 +498,7 @@ static void review_null(void) {
     assert(qs_wifi_taps == wifi+1);
     commands = null_transport_calls;
     nav_touch_object(ui_action_find("np.prev"), 80);
-    assert(null_transport_calls == commands+1 && !strcmp(null_last_command, "0201000C0002"));
+    assert(null_transport_calls == commands+1 && null_last_command == PLAYER_PREV);
     commands = null_transport_calls;
     nav_touch_object(ui_action_find("np.next"), 80);
     assert(null_transport_calls == commands+1);
@@ -4017,13 +4017,13 @@ int main(int argc, char **argv) {
             assert(shuffle_test_calls == 1 && screen_current() == SCR_NOWPLAYING);
             assert(find_visible_text(lv_layer_top(), "happy listening!"));
             const char *act[] = {"np.prev", "np.next"};
-            const char *cmd[] = {"0201000C0002", "0201000C0001"};
+            const player_key_t cmd[] = {PLAYER_PREV, PLAYER_NEXT};
             queue_clear();
             for (int k = 0; k < 2; k++) {
                 int n = send_count;
                 nav_touch_object(ui_action_find(act[k]), 80);
                 nav_wait(400);
-                assert(send_count == n+1 && !strcmp(last_sent, cmd[k]));
+                assert(send_count == n+1 && last_sent == cmd[k]);
             }
 
             screen_show(SCR_QUICK);
@@ -4664,7 +4664,7 @@ int main(int argc, char **argv) {
             nav_touch((lv_point_t){180, 154}, 60);
             nav_wait(80);
             nav_touch((lv_point_t){180, 154}, 60);
-            assert(null_transport_calls == n+1 && !strcmp(null_last_command, "0201000C0000"));
+            assert(null_transport_calls == n+1 && null_last_command == PLAYER_TOGGLE);
             nav_wait(450);
             assert(!disco_track_overlay_visible());
             nav_touch((lv_point_t){180, 120}, 60);
@@ -4678,7 +4678,7 @@ int main(int argc, char **argv) {
             nav_wait(50);
             nav_pointer.state = LV_INDEV_STATE_RELEASED;
             nav_wait(40);
-            assert(null_transport_calls == n+2 && !strcmp(null_last_command, "0201000C0001"));
+            assert(null_transport_calls == n+2 && null_last_command == PLAYER_NEXT);
             nav_wait(450);
             assert(!disco_track_overlay_visible());
             nav_pointer = (lv_indev_data_t){.point = {240, 130}, .state = LV_INDEV_STATE_PRESSED};
@@ -4687,7 +4687,7 @@ int main(int argc, char **argv) {
             nav_wait(50);
             nav_pointer.state = LV_INDEV_STATE_RELEASED;
             nav_wait(40);
-            assert(null_transport_calls == n+3 && !strcmp(null_last_command, "0201000C0002"));
+            assert(null_transport_calls == n+3 && null_last_command == PLAYER_PREV);
             puts("PASS: Null metadata double-tap, delayed popup tap, album next swipe, title previous swipe");
             goto render;
         }
@@ -4791,7 +4791,7 @@ int main(int argc, char **argv) {
             before = send_count;
             nav_touch_object(ui_action_find("np.prev"), 70);
             assert(send_count == before+1);
-            assert(!strcmp(last_sent, "0201000C0002"));
+            assert(last_sent == PLAYER_PREV);
             before = scrub_seek_calls;
             assert(ui_np_seek_press(120, 201));
             assert(ui_np_seek_move(238, 201));
@@ -5476,14 +5476,14 @@ int main(int argc, char **argv) {
                 nav_touch((lv_point_t){180, 100}, 50);
                 assert(ui_np_fsart_active());
                 lv_obj_t *buttons[] = {ui_action_find("imm.zune.prev"), ui_action_find("imm.zune.pp"), ui_action_find("imm.zune.next")};
-                const char *commands[] = {"0201000C0002", "0201000C0000", "0201000C0001"};
+                const player_key_t commands[] = {PLAYER_PREV, PLAYER_TOGGLE, PLAYER_NEXT};
                 for (int k = 0; k < 3; k++) {
                     assert(buttons[k]);
                     assert(!lv_obj_has_flag(lv_obj_get_parent(buttons[k]), LV_OBJ_FLAG_HIDDEN));
                     int n = send_count;
                     nav_touch_object(buttons[k], 50);
                     nav_wait(400);
-                    assert(send_count == n+1 && !strcmp(last_sent, commands[k]));
+                    assert(send_count == n+1 && last_sent == commands[k]);
                     assert(ui_np_fsart_active());
                 }
 
@@ -7455,7 +7455,7 @@ int main(int argc, char **argv) {
             int before = null_transport_calls;
             nav_touch(targets[target], 850);
             nav_wait(400);
-            assert(null_transport_calls == before+1 && !strcmp(null_last_command, "0201000C0000"));
+            assert(null_transport_calls == before+1 && null_last_command == PLAYER_TOGGLE);
             assert(!simple_nav_is_open());
             simple_cfg_set_int_deferred("disco_nav_hold", DISCO_NAV_NONE);
             simple_nav_open(1);
@@ -7768,7 +7768,7 @@ int main(int argc, char **argv) {
         nav_wait(100);
         nav_touch((lv_point_t){180, 205}, 40);
         nav_wait(100);
-        assert(null_transport_calls == commands+1 && !strcmp(null_last_command, "0201000C0000"));
+        assert(null_transport_calls == commands+1 && null_last_command == PLAYER_TOGGLE);
         nav_pointer = (lv_indev_data_t){.point = {95, 205}, .state = LV_INDEV_STATE_PRESSED};
         nav_wait(30);
         for (int x = 95; x <= 255; x += 8) {
@@ -7777,7 +7777,7 @@ int main(int argc, char **argv) {
         }
         nav_pointer.state = LV_INDEV_STATE_RELEASED;
         nav_wait(100);
-        assert(null_transport_calls == commands+2 && !strcmp(null_last_command, "0201000C0001"));
+        assert(null_transport_calls == commands+2 && null_last_command == PLAYER_NEXT);
         nav_pointer = (lv_indev_data_t){.point = {255, 205}, .state = LV_INDEV_STATE_PRESSED};
         nav_wait(30);
         for (int x = 255; x >= 95; x -= 8) {
@@ -7786,7 +7786,7 @@ int main(int argc, char **argv) {
         }
         nav_pointer.state = LV_INDEV_STATE_RELEASED;
         nav_wait(100);
-        assert(null_transport_calls == commands+3 && !strcmp(null_last_command, "0201000C0002"));
+        assert(null_transport_calls == commands+3 && null_last_command == PLAYER_PREV);
         simple_cfg_set_int_deferred("disco_title_hold", 0);
         nav_pointer = (lv_indev_data_t){.point = {95, 205}, .state = LV_INDEV_STATE_PRESSED};
         nav_wait(30);
@@ -7794,7 +7794,7 @@ int main(int argc, char **argv) {
         nav_wait(500);
         nav_pointer.state = LV_INDEV_STATE_RELEASED;
         nav_wait(80);
-        assert(screen_current() == SCR_HOME && null_transport_calls == commands+4 && !strcmp(null_last_command, "0201000C0001"));
+        assert(screen_current() == SCR_HOME && null_transport_calls == commands+4 && null_last_command == PLAYER_NEXT);
         simple_cfg_set_int_deferred("disco_title_hold", 2);
         int calls = send_count;
         nav_touch((lv_point_t){180, 210}, 800);

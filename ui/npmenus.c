@@ -1121,7 +1121,6 @@ static void pick_add_cb(lv_event_t *e) {
     long pid = (long)(intptr_t)lv_event_get_user_data(e);
     if (g_pick_folder[0]) {
         int n = mdb_playlist_add_folder(pid, g_pick_folder);
-        ui_invalidate_play_scope();
         char b[64];
         snprintf(b, sizeof b, "Added %d songs", n);
         ui_toast(b);
@@ -1253,7 +1252,6 @@ static void zpick_row_cb(lv_event_t *e) {
     int y = lv_obj_get_scroll_y(g_pick_list);
     if (g_pick_folder[0]) {
         int n = mdb_playlist_add_folder(pid, g_pick_folder);
-        ui_invalidate_play_scope();
         char b[64];
         snprintf(b, sizeof b, "Added %d songs", n);
         ui_toast(b);

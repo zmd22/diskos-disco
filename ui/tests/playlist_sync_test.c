@@ -7,6 +7,7 @@
 static char test_database[256];
 #define DB_PATH test_database
 #include "../musicdb.c"
+#include "../sysconfig.c"
 static sqlite3 *other;                                     /* a second connection: sees every write to the file */
 static int number(const char *sql) {
     sqlite3_stmt *s;

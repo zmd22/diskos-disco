@@ -18,8 +18,9 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
 
 - **One way per thing.** Extend the shared table or function instead of adding a parallel one: settings rows in `LAYOUT[]` (`ui/settings_display.h`), themes like
   Tide and Ring in `ui/own_theme.h`, popups in `ui/dunkel_sheets.c`, apps in `ui/applist.c`.
-- **Only discfw.** There is no build for FiiO's firmware any more. Don't add to FiiO's command numbers (`"0812000C..."`) either; call discfw
-  through a function with a name (`discfw_set`).
+- **Only discfw.** There is no build for FiiO's firmware any more. What discfw does itself is asked for directly (`discfw_set`, `discfw_send`); what needs
+  the player's order of things goes through a named function in `ui/ipc.h`. No new text commands of our own.
+- **A workaround is documented or it goes.** One line in the code (what goes wrong otherwise, where that was seen) and, if it looks odd, one in WHY.md.
 - **Wait for events, don't poll.** The Disc has 120 MB of memory, a slow processor and a battery. No timer runs while its screen is hidden or dark.
 - **Delete what you replace,** with its settings, fonts, tests and docs. A smaller Disco is a goal: `build-image.sh` refuses an image that is too large.
 - **The reason goes next to the code** when the code can't show it: what goes wrong otherwise, and how that was seen. One or two lines.

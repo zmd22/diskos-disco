@@ -41,10 +41,8 @@
  *     A sheet names its audio file(s) in FILE lines; the tracks live under that audio PATH.
  *
  * FOLDER QUEUE
- *   On discfw the queue is built by ipc_mpd.c (list type 4) with MDB_FOLDER_WHERE / MDB_FOLDER_ORDER, which must keep
- *   matching fb_cmp() below. FiiO's player has a list type 4 too (docs/COMMAND_MAP.md), but it orders the rows with its
- *   own ICU collation and counts non-audio entries, so a start index computed here could play the wrong track. There a
- *   tapped file still plays in the all-songs scope.
+ *   ipc_mpd.c builds the queue (list type 4) with MDB_FOLDER_WHERE / MDB_FOLDER_ORDER, which must keep matching fb_cmp()
+ *   below.
  */
 
 #define FB_ROOT        "/tmp/sdcard"

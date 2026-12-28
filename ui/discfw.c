@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "discfw.h"
+#include "sysconfig.h"
 #include "screens.h"
 #include "sqlite3.h"
 #include <errno.h>
@@ -16,11 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#ifndef DISCFW_DATA                /* the tests use their own folder */
-#define DISCFW_DATA  "/usr/data"
-#endif
 #define SONG_DB      DISCFW_DATA "/fiio/db/song.db"
-#define SYSCONFIG_DB DISCFW_DATA "/fiio/db/sysconfig.db"
 
 /* Disco times the screen, locks it and powers off by itself, and orders the queue, so the matching discfw functions
  * are turned off. The rest of discfw's settings stay as the user has them. */
@@ -298,30 +295,18 @@ static void on_line(const char *line) {
 }
 
 static void ntp_send(void) {                               /* Automatic Time: Disco's own setting wins */
-    sqlite3 *c = NULL;
-    sqlite3_stmt *st = NULL;
-    int on = -1;
-    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && sqlite3_busy_timeout(c, 1000) == SQLITE_OK &&
-        sqlite3_prepare_v2(c, "SELECT AUTO_TIME FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW)
-        on = sqlite3_column_int(st, 0) != 0;
-    sqlite3_finalize(st);
-    sqlite3_close(c);
-    if (on >= 0) discfw_set("time.ntp", on);
+    int on = sysconfig_get("AUTO_TIME");
+    if (on >= 0) discfw_set("time.ntp", on != 0);
 }
 void discfw_keys_send(void) {
     static const char *const PRESS[3] = { "short", "double", "long" };
-    int act[3] = { 1, 1, 1 };                              /* 1 volume, 0 track, as FiiO stores it */
-    sqlite3 *c = NULL;
-    sqlite3_stmt *st = NULL;
-    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && sqlite3_busy_timeout(c, 1000) == SQLITE_OK &&
-        sqlite3_prepare_v2(c, "SELECT KEY_SINGLE_CLICK_SLE,KEY_DOUBLE_CLICK_SLE,KEY_LONG_PRESS_SLE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK &&
-        sqlite3_step(st) == SQLITE_ROW)
-        for (int i = 0; i < 3; i++) act[i] = sqlite3_column_int(st, i);
-    sqlite3_finalize(st);
-    sqlite3_close(c);
-    for (int i = 0; i < 3; i++) for (int off = 0; off < 2; off++) {
-        discfw_send("set keys.volup.%s.%s %s", PRESS[i], off ? "off" : "on", act[i] == 1 ? "vol_up" : "none");
-        discfw_send("set keys.voldown.%s.%s %s", PRESS[i], off ? "off" : "on", act[i] == 1 ? "vol_down" : "none");
+    static const char *const COLUMN[3] = { "KEY_SINGLE_CLICK_SLE", "KEY_DOUBLE_CLICK_SLE", "KEY_LONG_PRESS_SLE" };
+    for (int i = 0; i < 3; i++) {
+        int act = sysconfig_get(COLUMN[i]), vol = act == 1 || act < 0;   /* 1 volume, 0 track, as FiiO stores it; unreadable: volume */
+        for (int off = 0; off < 2; off++) {
+            discfw_send("set keys.volup.%s.%s %s", PRESS[i], off ? "off" : "on", vol ? "vol_up" : "none");
+            discfw_send("set keys.voldown.%s.%s %s", PRESS[i], off ? "off" : "on", vol ? "vol_down" : "none");
+        }
     }
 }
 

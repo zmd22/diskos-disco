@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="disco-import-") as td:
     card, db = T / "card", T / "song.db"
     (T / "m.c").write_text(r'''
 #include "musicdb.c"
+#include "sysconfig.c"
 #include <time.h>
 int sd_io_begin(void){return 1;} void sd_io_end(void){} void ui_loop_wake(void){}
 static double ms(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec*1e3+t.tv_nsec/1e6;}

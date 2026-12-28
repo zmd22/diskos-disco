@@ -33,26 +33,28 @@ typedef struct {
 
 #define VOL_MAX 120   /* device MAX_VOL (sysconfig); a714 VV is on this same 0..120 scale */
 
-int  ipc_start(void);                  /* open queues + start thread; 0=ok */
+int  ipc_start(void);                  /* start the player thread, which finds MPD by itself; 0=ok */
 void ipc_get_state(track_state_t *out);
 void ipc_seed_state(const track_state_t *s);  /* startup resume-state seed */
 void ipc_set_external(const char *title, const char *artist, const char *album, const char *path,
                       long dur_ms, long pos_ms, long long pos_at_ms, int speed);   /* MA Sendspin's track (pos at CLOCK_MONOTONIC ms) */
 void ipc_clear_external(void);
 int  ipc_external_active(void);
-int  ipc_send_cmd(const char *frame);  /* e.g. "0201000C0000" play/pause; 0=queued, -1=failed */
-int  ipc_send_probe(const char *frame);/* background send (state-sync/health): silent, no toast */
-int  ipc_send_quiet(const char *frame);/* background command that retries itself: waits in line, never toasts */
-void ipc_set_rx_notify(void (*cb)(void));   /* called on the receive thread after each player frame (set before ipc_start) */
-void ipc_tx_pump(void);                /* main loop: deliver frames waiting for a busy player (in order) */
-int  ipc_tx_waiting(void);             /* frames still waiting for the player */
-int  ipc_drop_queued(const char *prefix);   /* withdraw waiting frames with this prefix (cancelled operations) */
-int  ipc_is_ready(void);               /* 1 once the /ui receive queue is open */
-void ipc_quiet_begin(void);           /* sends until ipc_quiet_end() are silent (no toast) */
-int  ipc_quiet_end(void);             /* ends it; returns how many sends failed inside */
-int  ipc_take_send_error(void);        /* 1 (and clears) if a recent send failed */
-void ipc_health_check(void);           /* ~30s: detect player-restart queue recreation (fstat identity) */
-int  ipc_take_reconnected(void);       /* 1 (and clears) after a recovery reattach -> caller resyncs */
+/* What the player is asked to do. The requests stand in line for the player's thread, which does them in order, because
+ * each may need what the one before it left behind (a toggle, a skip in a new list). 0 = in line, -1 = the line is full. */
+typedef enum { PLAYER_TOGGLE = 1, PLAYER_NEXT, PLAYER_PREV } player_key_t;   /* from 1: also passed as event user data, where 0 is "none" */
+int  ipc_transport(player_key_t key);
+int  ipc_seek(long ms);
+int  ipc_play_list(int type, int start, const char *name);   /* build a list and start with its song `start` (from 0). type: 1 all songs, 2 artist, 3 album, 4 folder, 5 the reserved slot, 6 favourites, 7 album of an artist, 10 genre */
+int  ipc_play_at(int index);           /* a song of the list as it is, by its place (from 0) */
+int  ipc_play_mode(int mode);          /* 0 in order, 1 shuffle, 2 repeat one, 3 repeat all, 4 single */
+int  ipc_favourite(int on);            /* the song playing now */
+/* The volume belongs to discfw and goes there at once. 0 = sent, -1 = no link to discfw. */
+int  ipc_volume(int v);                /* 0..VOL_MAX */
+void ipc_volume_max(int v);            /* a ceiling on the same scale; discfw's own maximum would stretch the whole scale instead */
+void ipc_set_rx_notify(void (*cb)(void));   /* called when the state changed, on the thread that saw it (set before ipc_start) */
+int  ipc_take_send_error(void);        /* 1 (and clears) if a request found the line full */
+int  ipc_take_reconnected(void);       /* 1 (and clears) after MPD was (re)connected -> caller sends its settings */
 /* The queue (queue.c) on discfw: the player link holds the waiting songs and lines them up behind the current one. */
 typedef struct {
     int uid;          /* names this entry; never 0 */
@@ -64,5 +66,5 @@ int  ipc_queue_play(int uid);                              /* this one now; thos
 int  ipc_queue_took(void);                                 /* the last waiting song that was started or passed over */
 int  ipc_list_follow(int start);                           /* the reserved slot becomes the list and the playing song goes on as its song `start` (from 0) */
 unsigned ipc_list_rev(void);                               /* bumps when that is done */
-unsigned ipc_generation(void);         /* bumps on each /ui reattach (player restart) - v2.40 one-shot re-arm */
+unsigned ipc_generation(void);         /* goes up with every connection to MPD */
 #endif

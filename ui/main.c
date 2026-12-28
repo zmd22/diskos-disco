@@ -46,10 +46,10 @@
 #include "lvgl/src/drivers/evdev/lv_evdev.h"
 #include "config.h"
 #include "discfw.h"
+#include "sysconfig.h"
 #include "lastfm.h"
 #include "scanner.h"
 #include "sonic.h"
-#include "playstate.h"
 #include "stats.h"
 #include "eqstore.h"
 #include "eqcurve.h"
@@ -196,7 +196,7 @@ static int read_int_file(const char *path) {
 }
 
 /* Lock on Timeout: what the power button does. It toggles, so it is only sent while the Disc is unlocked. */
-static int player_power_press(void) {
+static int screen_button(void) {
     return discfw_send("screen toggle");    /* discsys has the button, and its toggle does the same */
 }
 
@@ -291,31 +291,31 @@ void ui_status_refresh(void) {
     status_poll_cb(NULL);
 }
 
-/* Player commands are FiiO's frames, which ipc_mpd.c translates for MPD:
- * TAG(4) + LEN(4 hex, whole string) + DATA, e.g. 0103 = seek, 0100 = play a list, 0102 = play mode. */
 int ui_seek_to(long ms) {
     if (ma_controls()) return ma_seek(ms);               /* MA Sendspin: Music Assistant owns the track */
     /* A seek is card access like any other. */
     if (!ui_local_playback_allowed()) return -1;
     if (ms < 0) ms = 0;
-    char f[32];
-    snprintf(f, sizeof f, "01030010%08lX", (unsigned long)ms);
-    int rc = ipc_send_cmd(f);   /* 0 = queued OK, -1 = send failed */
-    fprintf(stderr, "seek %ldms -> %s (rc=%d)\n", ms, f, rc);
+    int rc = ipc_seek(ms);
+    fprintf(stderr, "seek %ldms (rc=%d)\n", ms, rc);
     fflush(stderr);
     return rc;
 }
-int ui_apply_eq(int preset) {
-    /* 0..10 = built-in presets (off..retro, sibilance 1/2); 11..20 = user/custom PEQ slots
-     * (User 1 = 11). Cap at 20 so the custom EQ can select its slot. Returns the send rc
-     * (<0 = the 0689 select never reached the player) so the editor can report honestly. */
-    if (preset < 0) preset = 0;
-    if (preset > 20) preset = 20;
-    char f[16];
-    snprintf(f, sizeof f, "0689000C%04X", preset);
-    int rc = ipc_send_cmd(f);
-    fprintf(stderr, "eq %d -> %s\n", preset, f);
-    fflush(stderr);
+/* The equalizer: discfw does the filtering. The chosen preset (0 off, 1..10 built in, 11..20 the user's) becomes one
+ * discfw preset, "Disco", used on every output. live: only its values changed (a finger on the equalizer), the outputs
+ * have it already. */
+int ui_eq_apply(int preset, int live) {
+    static const char *const OUT[] = { "jack35", "jack44", "spdif", "bt", "usb" };
+    char text[1700];
+    int rc = 0;
+    if (preset > 0) {
+        /* while the presets can't be read, discfw keeps what it had */
+        if (eqstore_load() != 0 || eqstore_text(preset, text, sizeof text) < 0) return -1;
+        if (discfw_send("eq put name=Disco text=%s", text) != 0) return -1;
+        if (live) return 0;
+    }
+    for (unsigned i = 0; i < sizeof OUT / sizeof *OUT; i++) rc |= discfw_send("set eq.%s %s", OUT[i], preset > 0 ? "my:Disco" : "");
+    fprintf(stderr, "eq %d (rc=%d)\n", preset, rc);
     return rc;
 }
 /* Central EQ selection used by the drawer, Settings, Tune and the editor so all four stay in sync.
@@ -325,7 +325,7 @@ int ui_apply_eq(int preset) {
 int ui_eq_select(int preset) {
     if (preset < 0) preset = 0;
     if (preset > 20) preset = 20;
-    if (ui_apply_eq(preset) < 0) return -1;
+    if (ui_eq_apply(preset, 0) < 0) return -1;
     /* One atomic flash write keeps the selected and last-used presets together. */
     cfg_begin();
     if (preset > 0) simple_cfg_set_int_deferred("eq_last", preset);
@@ -334,62 +334,33 @@ int ui_eq_select(int preset) {
     return 0;
 }
 
-/* --- Audio/DAC cluster (commands reverse-engineered 2026-06-30, RE_CATALOGUE §5c) ---------
- * These apply LIVE only; the player persists to SYSCONFIG on shutdown, not on the command.
- * So diskOS owns persistence: settings.c stores the chosen value in diskos.conf and we
- * re-send the commands once the player is ready (ui_reapply_audio). A value of -1 in cfg =
- * "unmanaged / System default" -> we send nothing (don't change the user's sound). */
-void ui_set_dre(int on) {
-    if (on < 0) return;
-    ipc_send_cmd(on   ? "0812000C0000" : "0812000C0001");
-}  /* on=0000, off=0001 */
-void ui_set_output(int spdif) {
-    if (spdif < 0) return;
-    discfw_set("audio.spdif", spdif);
+/* The sound settings go straight to discfw, which applies and keeps them. Disco has its own copy (config.c) and sends it
+ * again at every start (ui_reapply_audio). All return 0 = sent, -1 = no link to discfw; a value out of range is left alone. */
+int ui_set_dre(int on) {
+    return on < 0 ? 0 : discfw_set("audio.dre", on != 0);
 }
-void ui_set_dac_filter(int idx) {
-    if (idx < 0 || idx > 5) return;
-    char f[16];
-    snprintf(f, sizeof f, "0653000C%04X", idx);
-    ipc_send_cmd(f);
+int ui_set_dac_filter(int idx) {
+    static const char *const FILTER[] = { "fast_ll", "slow_ll", "slow_pc", "fast_pc", "nos", "wideband" };
+    return idx < 0 || idx > 5 ? 0 : discfw_send("set audio.filter %s", FILTER[idx]);
 }
-/* ReplayGain / volume-levelling: 0718 (RE-confirmed, on-device-safe 2026-08-24). 0=Off 1=Track 2=Album. */
-void ui_set_replay_gain(int v) {
-    if (v < 0 || v > 2) return;
-    char f[16];
-    snprintf(f, sizeof f, "0718000C%04X", (unsigned)v);
-    ipc_send_cmd(f);
+int ui_set_replay_gain(int v) {
+    static const char *const GAIN[] = { "off", "track", "album" };
+    return v < 0 || v > 2 ? 0 : discfw_send("set play.replaygain %s", GAIN[v]);
 }
-/* more settings decoded 2026-06-30 (RE_CATALOGUE §5d) - config/mixer commands, applied on
- * live user change only (never blind-sent at boot). */
-/* Artist / Album Artist grouping (0648, the player's ARTIST_CLASS_TYPE): the player builds its artist queues with it,
- * so the Artists view switches with it. Returns 0 sent, -1 not sent (unknown firmware or the send failed). */
+int ui_set_memory(int mode) {                              /* Resume Playback */
+    static const char *const RESUME[] = { "off", "position", "song" };
+    return mode < 0 || mode > 2 ? 0 : discfw_send("set play.resume %s", RESUME[mode]);
+}
+int ui_set_balance(int v) {
+    return v < -10 || v > 10 ? 0 : discfw_set("audio.balance", v);
+}
+/* Artist / Album Artist grouping: ipc_mpd.c builds the artist queues with the stored value, so the Artists view switches
+ * with it. 0 = done, -1 = it couldn't be stored. */
 int ui_set_artist_class(int album_artist) {
-    if (ipc_send_cmd(album_artist ? "0648000C0001" : "0648000C0000") < 0) return -1;
+    if (sysconfig_set("ARTIST_CLASS_TYPE", album_artist != 0) != 0) return -1;
     mdb_set_artist_mode(album_artist);
     library_artist_mode_changed();
     return 0;
-}
-void ui_set_memory(int mode) {
-    if (mode < 0 || mode > 2) return;
-    char f[16];
-    snprintf(f, sizeof f, "0684000C%04X", mode);
-    ipc_send_cmd(f);
-}
-void ui_set_maxvol(int v) {
-    if (v < 0) v = 0;
-    if (v > 120) v = 120;
-    char f[16];
-    snprintf(f, sizeof f, "0711000C%04X", v);
-    ipc_send_cmd(f);
-}
-/* balance: v in -N..+N; 0=center, v>0 -> 0x00NN (one side), v<0 -> 0x01NN (other side). */
-void ui_set_balance(int v) {
-    if (v < -10 || v > 10) return;   /* enforce UI range; avoids -INT_MIN UB */
-    int fv = (v > 0) ? (v & 0xFF) : (v < 0) ? (0x0100 | ((-v) & 0xFF)) : 0;
-    char f[16];
-    snprintf(f, sizeof f, "0713000C%04X", fv);
-    ipc_send_cmd(f);
 }
 
 /* The headphones the sound goes to ("" = the Disc's own output). discfw moves the sound; this only notes it. */
@@ -403,20 +374,7 @@ static unsigned g_pos_path;
 uint32_t ui_position_still_ms(void) {
     return g_pos_moved_at ? lv_tick_elaps(g_pos_moved_at) : lv_tick_get();
 }
-static int g_playing = 0;   /* published each tick by the main loop's play/pause inference; the routing
-                             * fns read this, not the raw st.state (which reports 0 while playing). */
-/* 9 s after a player restart. The reason was FiiO's player, which overwrote an output route sent too early; MPD has no
- * such window. The flag beside the deadline: a lv_tick_get() in the upper half of 32 bits must not read as "settling". */
-static int      g_settle_armed = 0;
-static uint32_t g_settle_until = 0;
-int ui_player_settling(void) {
-    if (!g_settle_armed) return 0;
-    if ((int32_t)(lv_tick_get() - g_settle_until) >= 0) {
-        g_settle_armed = 0;
-        return 0;
-    }   /* window passed -> disarm */
-    return 1;
-}
+static int g_playing = 0;   /* the local player plays, as MPD says; set once per round of the main loop */
 static void route_uppercase(const char *in, char *out, int cap) {
     int j = 0;
     for (int i = 0; in[i] && j < cap-1; i++) {
@@ -564,12 +522,10 @@ static int book_session_active(void);   /* fwd: an audiobook is the active playb
  * ready and again on reconnect; unmanaged (-1) settings are left as the player has them. */
 /* The play mode the player was last SENT successfully (0..4), -1 = unknown (player reconnect until the re-send, a
  * failed send), -2 = nothing sent yet by THIS UI process. cfg work_mode is the user's PREFERRED mode; this is the
- * applied one, which Up Next needs to pick the right order. Every 0102 send goes through send_play_mode. */
+ * applied one, which Up Next needs to pick the right order. Every mode goes out through send_play_mode. */
 static int g_mode_applied = -2;
 static int send_play_mode(int mode) {
-    char m[16];
-    snprintf(m, sizeof m, "0102000C%04X", mode & 0xFFFF);
-    int rc = ipc_send_cmd(m);
+    int rc = ipc_play_mode(mode);
     g_mode_applied = (rc == 0 && mode >= 0 && mode <= 4) ? mode : -1;
     return rc;
 }
@@ -581,12 +537,12 @@ int ui_play_mode_now(void) {
     if (g_mode_applied >= 0) return g_mode_applied;
     if (book_session_active()) return -1;
     int wm = simple_cfg_get_int("work_mode", -1);
-    if (wm < 0) return mdb_sysconfig_play_mode();
+    if (wm < 0) return sysconfig_get("PLAY_MODE");
     if (g_mode_applied == -2 && wm <= 4) return wm;
     return -1;
 }
 static void reapply_audio_body(void);
-static void reapply_sends(void);
+static int reapply_sends(void);
 static int g_reapply_tries;
 static lv_timer_t *g_reapply_tmr;
 static void reapply_retry_cb(lv_timer_t *t);
@@ -595,9 +551,7 @@ static void reapply_later(void) {
     if (g_reapply_tmr) lv_timer_set_repeat_count(g_reapply_tmr, 1);
 }
 static void reapply_send_all(void) {                      /* the sends, quietly; a failure schedules another try */
-    ipc_quiet_begin();
-    reapply_sends();
-    int fails = ipc_quiet_end();
+    int fails = reapply_sends();
     if (fails && g_reapply_tries < 3) {
         g_reapply_tries++;
         reapply_later();
@@ -626,25 +580,20 @@ static void reapply_retry_cb(lv_timer_t *t) {
 static void reapply_audio_body(void) {
     g_mode_applied = -1;   /* a fresh or reconnected player: unknown until the mode below is re-sent */
 }
-static void reapply_sends(void) {
-    ui_set_dre(simple_cfg_get_int("audio_dre",    1));
-    ui_set_dac_filter(simple_cfg_get_int("audio_filter", 1));
-    ui_set_replay_gain(simple_cfg_get_int("replay_gain", 0));
-    /* The rest of the managed settings, reapplied so a player restart/reconnect can't leave the
-     * player out of sync with what Settings shows. Each is sent only when
-     * a real value is stored - the setters have inconsistent unmanaged handling, so guard here
-     * rather than trust their internal clamps (e.g. ui_set_maxvol(-1) would send volume 0). */
-    {
-        int wm = simple_cfg_get_int("work_mode", -1);
-        if (book_session_active()) send_play_mode(4);                      /* an active book must stay in Single mode across a reconnect, not be reset to the music mode */
-        else if (wm >= 0 && wm <= 4) ui_set_workmode(wm);                  /* stored play mode; don't let a garbage cfg get rewritten to 0 */
-        int mp = simple_cfg_get_int("memory_play", -1);
-        if (mp >= 0)             ui_set_memory(mp);    /* Resume Playback */
-        int mv = simple_cfg_get_int("max_vol", -1);
-        if (mv >= 10)            ui_set_maxvol(mv);    /* <10 or unset = skip */
-        int bl = simple_cfg_get_int("balance", -100);
-        if (bl >= -10 && bl <= 10) ui_set_balance(bl);   /* -1 is a VALID balance */
-    }
+static int reapply_sends(void) {                           /* returns how many didn't go through */
+    int bad = 0;
+    bad += ui_set_dre(simple_cfg_get_int("audio_dre", 1)) != 0;
+    bad += ui_set_dac_filter(simple_cfg_get_int("audio_filter", 1)) != 0;
+    bad += ui_set_replay_gain(simple_cfg_get_int("replay_gain", 0)) != 0;
+    /* the rest only when a value is stored */
+    int wm = simple_cfg_get_int("work_mode", -1);
+    if (book_session_active()) bad += send_play_mode(4) != 0;             /* a book stays in Single mode across a reconnect */
+    else if (wm >= 0 && wm <= 4) ui_set_workmode(wm);
+    bad += ui_set_memory(simple_cfg_get_int("memory_play", -1)) != 0;
+    int mv = simple_cfg_get_int("max_vol", -1);
+    if (mv >= 10) ipc_volume_max(mv);
+    bad += ui_set_balance(simple_cfg_get_int("balance", -100)) != 0;      /* -1 is a balance */
+    return bad;
 }
 /* When a play triggers a full list rebuild (seconds), we show "Starting..." and
  * confirm via the next a2 track update (the verified oracle); g_play_pending holds
@@ -678,8 +627,8 @@ void ui_rescan_library(void) {
     ui_toast("Scanning library...");
 }
 /* Poll for scan completion: reload the library from the rebuilt DB, refresh the view, toast. */
-/* 1 once every .m4b has been moved out of SONG into BOOKS. Until then a music play (which the stock player
- * builds server-side from the unfiltered SONG table) could queue a book, so the play path gates on this. */
+/* 1 once every .m4b has been moved out of SONG into BOOKS. Until then the places in a list that Disco counts are off by
+ * the books in it (ipc_mpd.c leaves them out of its queues), so a play waits for this. */
 static int g_books_migrated = 0;
 static int books_ensure_migrated(void) {
     if (g_books_migrated) return 1;
@@ -690,17 +639,16 @@ static int books_ensure_migrated(void) {
     return 0;
 }
 /* Retry book migration off the main loop until it succeeds, then stop. mdb_migrate_books can fail on a
- * transient reader lock at startup; without a retry a .m4b left in SONG would keep leaking into the stock
- * player's music queue for the whole session. Idempotent, so re-running once the lock clears is safe. */
+ * transient reader lock at startup; without a retry a .m4b would stay in SONG
+ * for the whole session. Idempotent, so re-running once the lock clears is safe. */
 static void migrate_books_retry_cb(lv_timer_t *t) {
     if (mdb_load_busy()) return;                    /* its reader looks for books on the way (mdb_books_none) */
     lv_timer_set_period(t, 3000);
     if (books_ensure_migrated()) lv_timer_del(t);   /* 1 = clean or committed -> done */
 }
-/* Port playlists on upgrade (e.g. a pre-1.2.0 diskOS library on V2.57): stock's player creates its own playlist index
- * (placeholder names "custom list <id>", missing later diskOS playlists) when it first starts, possibly after the UI. So
- * reconcile from boot, retrying until the index exists and agrees - never waiting for the user to open Playlists.
- * Bounded: 5 s apart for 5 minutes; every playlist listing syncs again anyway. */
+/* Playlists have two tables of names, FiiO's and Disco's own (musicdb.c, "playlist registry"). A library that comes from
+ * FiiO's firmware or an old Disco may have only one of them filled, so they are brought together from the start on, 5 s
+ * apart for at most 5 minutes; every listing of the playlists does it again anyway. */
 static void playlist_port_cb(lv_timer_t *t) {
     static int tries;
     if (mdb_playlist_sync_registry() == 2 || ++tries >= 60) lv_timer_del(t);
@@ -800,74 +748,54 @@ static void scanner_poll(lv_timer_t *t) {
         ui_toast(b);
     }
 }
-/* Authoritative play state (the main loop normalizes the unreliable raw st.state into g_playing:
- * 1=playing while position advances, else 0). Exposed so lastfm/route logic share one source of
- * truth instead of re-deriving play/pause from position deltas. */
 int ui_is_playing(void) {
     return g_playing;
 }
 
-/* Optimistic play/pause icon hint. Play state is INFERRED from position advance with a grace period,
- * so the transport glyph lags ~1s when PAUSING (the position stops but the inference waits before it
- * flips to paused); resuming is instant because the position advances immediately. On a play/pause tap
- * we predict the new state and show it at once; the real inference reconciles a beat later. Main-thread
- * only (taps + the glyph refresh both run on the LVGL loop), so no locking. */
+/* A tap on play/pause changes the icon at once; what MPD says takes over after it (the answer takes a moment on the Disc).
+ * Main thread only. */
 static int      g_pp_hint = -1;          /* -1 none; 0 predict paused; 1 predict playing */
 static uint32_t g_pp_hint_until = 0;
 void ui_pp_tap_hint(void) {               /* a toggle tap -> predict the opposite of the current state */
     g_pp_hint = ui_pp_icon_playing(g_playing) ? 0 : 1;
-    g_pp_hint_until = lv_tick_get() + 2200; /* exceeds the 1600ms position-inference grace */
+    g_pp_hint_until = lv_tick_get() + 2200;
 }
 int ui_pp_icon_playing(int real_playing) {
     if (g_pp_hint >= 0) {
         if ((int32_t)(lv_tick_get() - g_pp_hint_until) >= 0) {
             g_pp_hint = -1;
-        }        /* window lapsed -> trust real */
-        else return g_pp_hint;                                        /* still lagging -> show prediction */
+        }        
+        else return g_pp_hint;                                        
     }
     return real_playing;
 }
-/* set absolute volume 0..120 via the decoded 0715 command (class-2:
- * 0715 + LEN(000C) + <level 4hex>).  The player maps this through the same
- * cs43131 gain path as the hardware vol keys. */
+/* set absolute volume 0..120 */
 int ui_set_volume(int vol) {
     if (vol < 0) vol = 0;
     if (vol > VOL_MAX) vol = VOL_MAX;
-    char f[16];
-    snprintf(f, sizeof f, "0715000C%04X", vol);
-    int rc = ipc_send_cmd(f);
+    int rc = ipc_volume(vol);
     /* Successful drags can send many frames; retain failures and opt-in detail. */
     if (rc || g_dbg) {
-        fprintf(stderr, "set volume %d -> %s (rc=%d)\n", vol, f, rc);
+        fprintf(stderr, "set volume %d (rc=%d)\n", vol, rc);
         fflush(stderr);
     }
     return rc;   /* 0 = queued OK, -1 = send failed (caller can retry) */
 }
-/* Play a library list. The player builds the list itself (drop LIST_SONG_0 then
- * INSERT...SELECT FROM SONG WHERE <type filter>) then starts at the given
- * 1-based track. Every play sends the build frame (measured 0.1-1.0 s on the Disc): the old type-0 "play position
- * in current list" shortcut is gone because the player can replace its queue on its own (Play Through Folders)
- * and diskOS cannot prove which list is loaded. */
+/* Every play builds the list anew in ipc_mpd.c, from the library as it is now. */
 void ui_disarm_book_eoc(void);   /* fwd: defined with the sleep statics below (also in screens.h) */
 static int g_book_single_mode = 0;  /* 1 while a book has forced Single play-mode; the next music play restores the user's configured mode */
 static uint32_t g_book_noadopt_until = 0;  /* after an explicit play, don't let book_tick adopt the (possibly still-reported) old book during the transition */
-/* build_idx: the 0100 start index sent when the list is (re)built; -1 = the 0-based position (pos1-1). A jump
- * inside the already-loaded list always uses pos1. */
-/* Returns 1 if the play frame was sent, 0 if it was refused or the send failed. */
+/* build_idx: where the list starts, from 0; -1 = at pos1 - 1. Returns 1 if the play was handed over. */
 static int g_ctx_type = -1, g_q_internal;
 static char g_ctx_name[380];
 static long g_ctx_pid, g_active_pid;
 static lv_obj_t *g_sd_ov;
-void ui_invalidate_play_scope(void) { /* v1.2 always rebuilds; no scope cache to invalidate */
-}
 static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_idx) {
     if (!ui_local_playback_allowed()) {
         ui_toast("Return to local playback first");
         return 0;
     }
-    /* A music list play (not a custom playlist, type 5) makes the stock player build its queue from the
-     * UNFILTERED SONG table. If a .m4b hasn't migrated out yet, it would leak into that queue - so ensure
-     * migration first, and refuse the play (rather than queue a book) if it still can't complete. */
+    /* All lists but the reserved slot (type 5) come from SONG: see books_ensure_migrated. */
     if (list_type != 5 && !books_ensure_migrated()) {
         ui_toast("Library is finishing setup - try again");
         return 0;
@@ -885,17 +813,13 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
         ui_toast("Couldn't play that list");
         return 0;
     }   /* the frame must hold the whole name (a type-7 artist+album name is up to ~2x160 chars) */
-    char f[420];
     int sent = 0;
     {   /* always rebuild: the player's queue can change under us (Play Through Folders), so no type-0 shortcut */
-        int datalen = 8 + (int)strlen(name);          /* f1(4)+f2(4)+name */
-        snprintf(f, sizeof f, "0100%04X%04X%04X%s",
-                 8 + datalen, (build_idx >= 0 ? build_idx : pos1-1) & 0xFFFF, list_type & 0xFFFF, name);
         track_state_t cur;
         ipc_get_state(&cur);   /* snapshot before the send: the player's reply may already update the state */
-        if (ipc_send_cmd(f) == 0) {
+        if (ipc_play_list(list_type, build_idx >= 0 ? build_idx : pos1 - 1, name) == 0) {
             sent = 1;
-            fprintf(stderr, "play(build) type=%d pos=%d name='%s' -> %s\n", list_type, pos1, name, f);
+            fprintf(stderr, "play(build) type=%d pos=%d name='%s'\n", list_type, pos1, name);
             /* rebuild can take seconds - acknowledge + arm completion/timeout.
              * Capture the current track path so we clear only on a real track change
              * (a1 position frames from the old track must not falsely clear it). */
@@ -1046,9 +970,7 @@ void ui_power_off(void) {
     power_shutdown_request();
 }
 
-/* V2.57 favourites: play stock's type-6 queue from the favourite at 1-based row pos1 of the stock-ordered list
- * (mdb_favorites stock_order), whose MY_LOVE.ID is love_id. The build starts at that ID (the player's contract);
- * a jump inside the loaded favourites queue uses the row. */
+/* Favourites (list type 6): start with the one at row pos1 of mdb_favorites(stock_order), whose MY_LOVE.ID is love_id. */
 int ui_play_favorite(int love_id, int pos1) {
     if (love_id <= 0 || pos1 < 1) {
         ui_toast("Couldn't find that song");
@@ -1098,13 +1020,11 @@ int ui_queue_jump(int ord1) {
         ui_toast("Queue is updating - try again");
         return -1;
     }
-    if (ord1 < 1 || ord1 > 0xFFFF) return -1;
+    if (ord1 < 1) return -1;
     ui_cancel_book_resume();
     ui_disarm_book_eoc();
-    char f[24];
-    snprintf(f, sizeof f, "0100%04X%04X0000", 16, (ord1 - 1) & 0xFFFF);
-    int rc = ipc_send_cmd(f);
-    fprintf(stderr, "queue jump pos=%d -> %s (rc=%d)\n", ord1, f, rc);
+    int rc = ipc_play_at(ord1 - 1);
+    fprintf(stderr, "queue jump pos=%d (rc=%d)\n", ord1, rc);
     fflush(stderr);
     return rc;
 }
@@ -1168,12 +1088,12 @@ int ui_follow_plan(mdb_plan_t *plan, int song_id) {
     g_active_pid = g_ctx_pid = 0;
     g_ctx_type = 5;
     g_ctx_name[0] = 0;
-    if (!playing) ui_transport_command("0201000C0000");
+    if (!playing) ui_transport_command(PLAYER_TOGGLE);
     return 1;
 }
-/* Favourite/unfavourite the CURRENT song (0104: 1=love -> MY_LOVE, 0=unlove). */
+/* Favourite/unfavourite the CURRENT song (the table MY_LOVE). */
 void ui_set_favorite(int on) {
-    ipc_send_cmd(on ? "0104000C0001" : "0104000C0000");
+    ipc_favourite(on != 0);
 }
 /* Song tap -> play the exact track.  Inside an album/artist/genre drill we use
  * that list as the context; from a flat list we fall back to the song's album
@@ -1312,7 +1232,7 @@ void ui_cancel_book_resume(void) {
  * race the sleep check: the toggle we'd send could land on an already-flipped state and restart audio. */
 void ui_defer_sleep(void) {
     g_sleep_seek_guard = lv_tick_get() + 2500;
-}   /* > the ~1600ms play-state inference grace + margin */
+}
 
 void ui_book_user_seeked(long target_ms) {
     g_sleep_seek_guard = lv_tick_get() + 2500;   /* a seek can transiently look like "playing" for longer than the old 2000ms -> a sleep/EOC toggle in that window would START a paused book; match ui_defer_sleep's 2500ms (device-measure the real echo window to tune) */
@@ -1347,16 +1267,15 @@ int ui_play_book(const char *path, long resume_ms) {
         return 0;
     }
     if (!path || !*path) return 0;
-    /* The path must round-trip the player's 256-byte track path AND survive the a2 frame's JSON
-     * re-escape (the decoder reserves 4 bytes), or st.path won't match and resume/checkpoint would
+    /* The path must fit g_book_sess and the player state, or st.path won't match and resume/checkpoint would
      * silently no-op. Reject early with feedback rather than start a book we can't track. */
     if (strlen(path) >= sizeof g_book_sess - 4) {
         ui_toast("Path too long");
         return 0;
     }
     /* ISOLATED playback: a book plays from a RESERVED custom-playlist slot (list_type 5, seq 0), never
-     * the all-songs scope, so it can never share the music queue. Device-verified 2026-09-18: the player
-     * reads the reserved slot's membership AND registry fresh on each play (no mq_player restart), a
+     * the all-songs scope, so it can never share the music queue. ipc_mpd.c
+     * reads the slot fresh on each play, a
      * member with no SONG row still decodes, and Single play-mode stops cleanly at the book's end without
      * rolling into the stale alternate buffer. Set the slot to this book, force Single mode (transient -
      * the next music play restores the user's mode via play_list_mode), then play seq 0. */
@@ -1556,7 +1475,7 @@ void ui_set_workmode(int mode) {
      * harmless. */
     simple_cfg_set_int("work_mode", mode);
     int rc = send_play_mode(mode);
-    fprintf(stderr, "workmode %d -> 0102000C%04X (rc=%d)\n", mode, mode, rc);
+    fprintf(stderr, "workmode %d (rc=%d)\n", mode, rc);
     fflush(stderr);
 }
 
@@ -1622,7 +1541,7 @@ int ui_sleep_state(int *secs_left) {
 /* apps: tapping an app row sets a pending exec; the main loop runs it between
  * frames so LVGL isn't mid-render. While the app runs we block in waitpid (so
  * diskOS draws nothing and the app owns fb0 + touch); on exit we force a full
- * redraw. mq_player keeps playing throughout. */
+ * redraw. MPD keeps playing throughout. */
 static char g_app_exec[256];
 static int  g_app_pending = 0;
 void app_launch_direct(const char *exec) {
@@ -1789,10 +1708,9 @@ static void app_run(const char *exec) {
                 break;
             }
             {   /* the music plays on while the main loop waits here: its songs count too */
-                static playstate_t ps = { -1, 0 };
                 track_state_t st;
                 ipc_get_state(&st);
-                stats_tick(&st, playstate_playing(&ps, st.have_track, st.position_ms, lv_tick_get(), 1600, 0));
+                stats_tick(&st, st.have_track && st.state == 2);
             }
             if (volup_held()) {
                 struct timespec now;
@@ -1828,35 +1746,9 @@ static void app_run(const char *exec) {
     else app_request_take();                         /* play / keep what the app picked */
 }
 
-/* one-shot: re-request the player's current-track metadata shortly after launch,
- * in case the player wasn't ready when we sent the first 0202 at startup. */
-static void state_sync_retry_cb(lv_timer_t *t) {
-    (void)t;
-    ipc_send_probe("02020008");   /* silent: a miss during the connect race must not toast */
-}
-
-/* Background ipc connect: at cold boot the player creates its /ui queue well
- * after we start (slower than launched-standalone), so a one-shot retry isn't
- * enough. Keep trying until /ui exists, then sync state and stop. */
-static void ipc_connect_retry_cb(lv_timer_t *t) {
-    if (ipc_start() == 0) {
-        fprintf(stderr, "ipc connected (deferred)\n");
-        fflush(stderr);
-        ipc_send_probe("02020008");   /* request live track once connected (silent) */
-        /* audio re-apply is handled by the main-loop seq gate (covers this deferred connect
-         * AND a later player restart via seq-reset detection) - no premature send here. */
-        lv_timer_del(t);
-    }
-}
-
-/* Periodic IPC health check: re-establish the /ui receive queue if it was ever
- * lost. Does not poll the player (a periodic 02020008 would bump seq every tick
- * and needlessly re-push the Now-Playing/backdrop surfaces). A player restart is
- * self-healed on the next real send instead (ipc_send_internal reopens /player). */
-static void ipc_health_cb(lv_timer_t *t) {
-    (void)t;
-    if (!ipc_is_ready()) ipc_start();   /* cold-start retry if the rx thread never came up (idempotent) */
-    else ipc_health_check();           /* detect + request recovery from a player queue restart */
+/* Only if the player thread couldn't be started (no memory): once a second until it runs. It finds MPD by itself. */
+static void ipc_start_retry_cb(lv_timer_t *t) {
+    if (ipc_start() == 0) lv_timer_del(t);
 }
 
 /* async-signal-safe: log the fatal signal number to the boot log so a hard crash
@@ -1945,13 +1837,9 @@ static void boot_alarm_handler(int sig) {
 static lv_timer_t *g_t_art, *g_t_lyr, *g_t_wx, *g_t_status;
 static void polls_set_paused(int paused) {
     if (!g_t_art) return;
-    /* IMPORTANT: g_t_status (battery/wifi/BT, 3s) is DELIBERATELY left running at screen-off. Its
-     * periodic fuel-gauge I2C read + timer wake is a keep-alive that prevents a device-level idle
-     * FREEZE: with nothing polling at full screen-off, the stock player's idle DAC power-down leaves
-     * the CS43131 (I2C bus 3) half-powered and a later transaction NOACKs, wedging the Ingenic I2C
-     * controller and the whole SoC (device-verified 2026-08-26: stock never sleeps the screen and
-     * never freezes; pausing this poll at screen-off is what introduced the freeze). Only the visual
-     * polls (art/lyrics/weather) pause - they wake nothing useful behind a dark screen. */
+    /* g_t_status (battery, Wi-Fi, Bluetooth; every 3 s) goes on in the dark. Without any polling FiiO's player left the DAC
+     * half powered and the Disc froze (seen 2026-08-26). discfw's discd owns the DAC now, so it is probably not needed any
+     * more, but only a long run on a Disc could prove that, and it costs next to nothing. */
     if (paused) {
         lv_timer_pause(g_t_art);
         lv_timer_pause(g_t_lyr);
@@ -2476,7 +2364,7 @@ static void wake_pipe_drain(void) {
 }
 static void dark_rest(void) {
     int brisk = lv_tick_elaps(g_dark_brisk_at) < DARK_BRISK_MS || g_play_pending ||
-                !sd_io_allowed() || ipc_tx_waiting() ||
+                !sd_io_allowed() ||
                 discshelf_busy() || ma_controls();
     struct pollfd pf[2] = { { .fd = g_touch_raw, .events = POLLIN }, { .fd = g_wake_pipe[0], .events = POLLIN } };
     (void)poll(pf, 2, brisk ? LOOP_REST_MAX_MS : DARK_REST_MS);   /* a descriptor of -1 is skipped */
@@ -2702,33 +2590,12 @@ static void services_start(void) {
     g_t_art = lv_timer_create(ui_art_poll, 120, NULL);    /* apply finished album-art decode (worker thread) */
 }
 
-/* Connect to the player and ask for its current state; both retry in the background at a cold boot. */
 static void player_link_start(void) {
-    /* Try to connect now; if the player's /ui queue isn't up yet (cold boot),
-     * keep retrying in the background so the UI still comes up immediately. */
     if (pipe2(g_wake_pipe, O_NONBLOCK | O_CLOEXEC) != 0) {
         g_wake_pipe[0] = g_wake_pipe[1] = -1;
     }
-    ipc_set_rx_notify(ui_loop_wake);   /* a player frame wakes a resting loop at once */
-    if (ipc_start() != 0) {
-        fprintf(stderr, "ipc not ready, retrying in background\n");
-        fflush(stderr);
-        lv_timer_create(ipc_connect_retry_cb, 1000, NULL);
-    }
-    /* Startup state-sync: ask the player to re-emit its a2 metadata for the LIVE
-     * track so Now Playing is populated on launch (instead of "No Track").
-     * 0202 (frame "02020008") is the decoded "request current state" command -
-     * verified: player responds with an a202 full-metadata frame.
-     * (MEMORY_PLAY was tried before and reverted: that row is the resume
-     * BOOKMARK, not the live track, so it showed the wrong song/art/time.)
-     * Sent once now (player already running in our launch) plus a one-shot retry
-     * to cover the boot case where the player comes up slightly after the UI. */
-    ipc_send_probe("02020008");   /* silent: pre-connect miss must not toast "Player didn't respond" */
-    /* Retry a few times: at cold boot the player's /player queue appears a few
-     * seconds after we start, so a single retry can miss it. */
-    lv_timer_t *sync_t = lv_timer_create(state_sync_retry_cb, 2000, NULL);
-    lv_timer_set_repeat_count(sync_t, 5);   /* 2,4,6,8,10s then auto-deletes */
-    lv_timer_create(ipc_health_cb, 30000, NULL);   /* keep IPC warm + self-heal a player restart */
+    ipc_set_rx_notify(ui_loop_wake);   /* news from the player wakes a resting loop at once */
+    if (ipc_start() != 0) lv_timer_create(ipc_start_retry_cb, 1000, NULL);
 }
 /* discfw writes the zone as a POSIX rule to /etc/TZ, which this static binary doesn't read by itself */
 static void discfw_tz_load(void) {
@@ -2787,7 +2654,7 @@ static void discfw_tick(void) {
     lowbat_show(d.shutting_down ? 0 : d.lowbat_s);
     ma_send_tick();
     for (int k; (k = discfw_take_key());)
-        ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
+        ui_transport_command(k == DISCFW_KEY_PLAY ? PLAYER_TOGGLE : k == DISCFW_KEY_NEXT ? PLAYER_NEXT : PLAYER_PREV);
     static int installing;
     if (!installing && !strcmp(d.ota.st, "installing")) {    /* this start is the trial of a new version: say what is going on */
         installing = 1;
@@ -2922,8 +2789,7 @@ int main(int argc, char **argv) {
     int dk_fired = 0;    /* Dunkel, Zune: this swipe already acted before the finger lifted; the release does nothing more */
     int seek_touch = 0;  /* press began on Disco Music's progress line / ring -> no swipe-left to Apps */
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
-    playstate_t g_ps = { -1, 0 };
-    int last_playing = -1;   /* play/pause inference (playstate.c, host-tested) */
+    int last_playing = -1, last_card = -1;
     char np_last_path[TRACK_PATH] = "";   /* last track whose art/backdrop was pushed - so a mere position tick doesn't re-invalidate the 360px backdrop */
     /* screensaver + screen-off timeouts come from the Settings cyclers (index ->
      * seconds via TMAP), re-read each loop so changes apply live. */
@@ -2934,8 +2800,8 @@ int main(int argc, char **argv) {
     int touch_gate_on = 0;          /* LVGL touch switched off while the screen is dark */
     uint32_t touch_gate_wake = 0;   /* a waking touch still down: keep it off until the lift (tick | 1, 0 = none) */
     uint32_t last_blpoll = 0;   /* PW-10 backlight-rail poll cadence */
-    int player_blanked = 0;     /* PW-10: we forced bl_power=4 because the player blanked via brightness=0 */
-    uint32_t lock_sent = 0;     /* Lock on Timeout: press sent, waiting for the player to lock (tick | 1, 0 = none) */
+    int button_blanked = 0;     /* PW-10: we forced bl_power=4 because the player blanked via brightness=0 */
+    uint32_t lock_sent = 0;     /* Lock on Timeout: press sent, waiting for discfw to lock (tick | 1, 0 = none) */
     unsigned last_vol_seq = 0;
     int last_volume = -1; /* first player report establishes a baseline, not user input */
     /* Start the boot splash here - after all the blocking startup init (hwclock, bt_boot_restore,
@@ -2956,8 +2822,6 @@ int main(int argc, char **argv) {
     log_maintenance_start();
     for (;;) {
         if (ipc_take_reconnected()) {       /* player restarted + /ui reattached: resync UI-owned state */
-            g_settle_armed = 1;
-            g_settle_until = lv_tick_get() + 9000;
             /* A player restart stopped the book (the fresh player is idle) while our session is still set -
              * END the session WITHOUT flushing: the reconnected state can carry the restarted player's
              * shallow replay position (a valid path + fresh seq, but from the new instance), and saving that
@@ -2974,14 +2838,10 @@ int main(int argc, char **argv) {
             ui_reapply_audio();           /* re-send managed audio config (DRE/filter/etc.) */
         }
         discfw_tick();
-        if (g_settle_armed) (void)ui_player_settling();   /* service the settle expiry every loop so a dormant armed flag can never wrap (~24.9d) into a false "settling" */
         ipc_get_state(&st);
         wifi_supervise();   /* keep wpa_supplicant alive when Wi-Fi should be on (auto-reconnect) */
-        /* Player a714 frames also include route/query echoes. Only a changed level
-         * after the initial baseline counts as activity; identical reports must not
-         * keep the idle timer (or display timer) alive. This cannot distinguish a
-         * physical key at the volume limit from an unchanged player echo.
-         * Never wake a dimmed/off panel from player IPC. */
+        /* Only a level that changed counts as someone using the Disc, not the first report nor the same one again.
+         * It doesn't wake a dark screen. */
         if (st.volume_seq != last_vol_seq) {
             last_vol_seq = st.volume_seq;
             int changed = last_volume >= 0 && st.volume != last_volume;
@@ -2995,11 +2855,7 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        /* the metadata 'state' field is unreliable (reports 0 while playing); infer play/pause from
-         * whether position is advancing. One source of truth in playstate.c (host-tested); matches the
-         * original heuristic except a backward/rewind jump no longer counts as advancing. max_adv_ms=0
-         * keeps "any forward change counts"; the paused-forward-seek bound is device-tunable. */
-        int playing = playstate_playing(&g_ps, st.have_track, st.position_ms, lv_tick_get(), 1600, 0);
+        int playing = st.have_track && st.state == 2;
         if (st.position_ms != g_pos_last || st.path_seq != g_pos_path) {
             g_pos_last = st.position_ms;
             g_pos_path = st.path_seq;
@@ -3033,8 +2889,7 @@ int main(int argc, char **argv) {
             heard = t.playing;
         }
         usage_tick(!g_screen_off, heard);
-        g_playing = playing;   /* publish for ui_route_bt/ui_route_analog (raw st.state is unreliable) */
-        st.state = playing ? 2 : 1;
+        g_playing = playing;
         ui_history_tick(&st);
         /* when the backlight is off (deep idle) nothing is visible - skip the whole
          * UI refresh; it catches up on wake (last/ last_playing stay stale). */
@@ -3051,8 +2906,10 @@ int main(int argc, char **argv) {
             st.position_ms + 1500 < g_play_initpos)) {
             g_play_pending = 0;
         }
-        if (bl_state != 2 && (st.seq != last || playing != last_playing || ui_take_art_force())) {
+        int card = sd_io_allowed();                         /* once it opens, a paused song's details can be read from the file */
+        if (bl_state != 2 && (st.seq != last || playing != last_playing || card != last_card || ui_take_art_force())) {
             last = st.seq;
+            last_card = card;
             last_playing = playing;
             if (strcmp(st.have_track ? st.path : "", np_last_path)) ui_perf_note("track-reported");
             ui_update(&st);
@@ -3110,13 +2967,7 @@ int main(int argc, char **argv) {
                 info_active = 1;
             } else info_active = 0;
         }
-        /* playback-start timeout: no track update within 12 s of a rebuild-play. The time counts from when the play
-         * actually reached the player: while it is still waiting in our outbound line (a busy player) the clock waits. */
-        if (g_play_pending && ipc_tx_waiting()) {
-            g_play_pending = lv_tick_get();
-            if (!g_play_pending) g_play_pending = 1;
-        }
-        /* A big list can take the player longer than 6 s to rebuild (the toast then came a moment before the music did),
+                /* A big list can take the player longer than 6 s to rebuild (the toast then came a moment before the music did),
          * and a list that starts on the song already loaded never shows a "change". So: wait 12 s, and stay quiet if
          * music is playing by then - only a play that produced no sound at all is reported. */
         if (g_play_pending && lv_tick_elaps(g_play_pending) > 12000) {
@@ -3141,7 +2992,6 @@ int main(int argc, char **argv) {
             if (cfg_take_save_error())       ui_toast("Couldn't save settings");
             else if (ipc_take_send_error())  ui_toast("Player didn't respond");
         }
-        ipc_tx_pump();   /* frames that waited for a busy player go out as soon as it reads again (in order) */
         struct timespec pa, pb;
         clock_gettime(CLOCK_MONOTONIC, &pa);
         simple_refresh_budget(bl_state != 2 && (lv_anim_count_running() > 0 || prev_ts == LV_INDEV_STATE_PRESSED));
@@ -3493,7 +3343,7 @@ int main(int argc, char **argv) {
                 simple_cfg_set_int("sleep_idx", 0);
                 break;                 /* already stopped -> just disarm */
             case PW_SLEEP_PAUSE:
-                if (ipc_send_cmd("0201000C0000") == 0) {
+                if (ipc_transport(PLAYER_TOGGLE) == 0) {
                     g_sleep_ms = 0;
                     simple_cfg_set_int("sleep_idx", 0);
                 }  /* paused OK -> disarm */
@@ -3515,7 +3365,7 @@ int main(int argc, char **argv) {
                  * change is an unambiguous completion signal, so it overrides the post-seek guard. If the
                  * last position was not near the target, the user navigated away -> just disarm. */
                 int completed = (g_sleep_eoc_atend && g_sleep_eoc_lastpos >= 0 && g_sleep_eoc_lastpos >= g_sleep_eoc - 8000);
-                if (completed && playing && ipc_send_cmd("0201000C0000") != 0) {
+                if (completed && playing && ipc_transport(PLAYER_TOGGLE) != 0) {
                     /* pause send failed -> keep armed, retry next loop (path still differs) */
                 } else {
                     ui_disarm_book_eoc();
@@ -3526,7 +3376,7 @@ int main(int argc, char **argv) {
                     if (!playing) {
                         ui_disarm_book_eoc();
                     }                          /* already stopped -> disarm */
-                    else if (ipc_send_cmd("0201000C0000") == 0) {
+                    else if (ipc_transport(PLAYER_TOGGLE) == 0) {
                         ui_disarm_book_eoc();
                     }  /* paused OK -> disarm */
                     /* else: send failed -> keep armed, retry */
@@ -3534,53 +3384,49 @@ int main(int argc, char **argv) {
             }
         }
 
-        /* PW-10: the player owns the power button (event0) and blanks the screen by writing
-         * brightness=0 while leaving bl_power=0 (FB_BLANK_UNBLANK) - the panel is black but the LED
-         * rail is still powered (device-measured 2026-09-02: power-off -> br 6->0, bl_power stays 0).
-         * diskOS never writes brightness=0 itself (ui_backlight(0) writes only bl_power=4), so
-         * brightness==0 is unambiguously a player-side blank, whatever bl_power reads. Catch it on a slow poll,
-         * fully power the rail down (bl_power=4) and sync bl_state=2 so only a touch wakes. When the
-         * player raises brightness again (a second power press), bring the panel back to match. */
+        /* The power button is discfw's: it writes brightness 0, puts panel and touch to sleep and says "!screen off".
+         * Disco's own Screen Off only cuts bl_power and keeps touch awake, so brightness 0 always means the button (or a
+         * lock). The file is read instead of the message because it also holds after a restart of either side; found again
+         * here, bl_state follows, and when discfw raises the brightness the panel gets Disco's own level back. */
         if (lv_tick_elaps(last_blpoll) >= 250) {
             last_blpoll = lv_tick_get();
             int cbr = read_int_file("/sys/class/backlight/backlight/brightness");
             int cbp = read_int_file("/sys/class/backlight/backlight/bl_power");
             if (lock_sent) {
-                /* Lock on Timeout: the player has locked once brightness reads 0. From then on it is a player blank,
+                /* Lock on Timeout: discfw has locked once brightness reads 0. From then on it is a blank like any other,
                  * so the branch below brings the screen back on the next power press. Woken first, or no lock
                  * within 3 s: drop it (a late lock on a lit screen is caught by the branch below as a player blank). */
                 if (bl_state != 2) lock_sent = 0;
                 else if (cbr == 0) {
-                    player_blanked = 1;
+                    button_blanked = 1;
                     lock_sent = 0;
                 }
                 else if (lv_tick_elaps(lock_sent) > 3000) {
-                    fprintf(stderr, "lock: the player did not lock\n");
+                    fprintf(stderr, "lock: discfw did not lock\n");
                     lock_sent = 0;
                 }
             }
-            if (cbr == 0 && !player_blanked) {
-                /* player blanked (brightness 0) -> cut the rail. Also when diskOS had already cut it itself: the
-                 * Screen Off timer leaves the player believing the screen is lit, so a power press on that dark screen
-                 * makes the player sleep panel and touch (touch can no longer wake it) while bl_power is already 4.
-                 * Checking bl_power == 0 here missed that press, the next one woke the player but not the backlight,
-                 * and the screen stayed black until a reboot. The press was meant to wake: press once more so the
-                 * player wakes panel and touch, and the branch below lights the screen. Not with Lock on Timeout, whose
-                 * own off already goes through the player and whose lock may land late. Won't re-fire (player_blanked). */
+            if (cbr == 0 && !button_blanked) {
+                /* blanked (brightness 0) -> cut the rail. Also when diskOS had already cut it itself: the
+                 * Screen Off timer leaves discfw believing the screen is lit, so a power press on that dark screen
+                 * makes it sleep panel and touch (touch can no longer wake it) while bl_power is already 4.
+                 * Checking bl_power == 0 here missed that press, the next one woke discfw but not the backlight,
+                 * and the screen stayed black until a reboot. The press was meant to wake: press once more so
+                 * discfw wakes panel and touch, and the branch below lights the screen. Not with Lock on Timeout, whose
+                 * own off already goes through discfw and whose lock may land late. Won't re-fire (button_blanked). */
                 int ui_was_off = cbp == 4 && bl_state == 2 && !simple_cfg_get_int("lock_on_timeout", 0);
                 ui_backlight(0);
                 bl_state = 2;
-                player_blanked = 1;
-                if (ui_was_off && player_power_press() != 0)
-                    fprintf(stderr, "screen: could not wake the player after its blank\n");
-            } else if (player_blanked && cbr > 0) {
-                /* player un-blanked (2nd power press restored brightness) -> restore the panel. */
-                /* The player restores ITS OWN remembered level, not the one set in Quick Settings / Display, so the
-                 * brightness looked reset after every off > on cycle (fork fix): put the diskOS brightness back. */
+                button_blanked = 1;
+                if (ui_was_off && screen_button() != 0)
+                    fprintf(stderr, "screen: could not wake discfw after its blank\n");
+            } else if (button_blanked && cbr > 0) {
+                /* a second power press raised the brightness -> restore the panel. */
+                /* discfw puts back its own ui.brightness; Outdoor wants full. */
                 ui_backlight(ui_effective_brightness());
                 bl_state = 0;
                 last_activity = lv_tick_get();
-                player_blanked = 0;
+                button_blanked = 0;
             }
         }
 
@@ -3614,7 +3460,7 @@ int main(int argc, char **argv) {
                 ui_backlight(ui_effective_brightness());
                 bl_state = 0;
                 if (g_touch) lv_evdev_forget(g_touch);   /* a whole tap may be waiting for LVGL: it only wakes */
-                player_blanked = 0;   /* touch woke it; don't let the PW-10 poll re-restore */
+                button_blanked = 0;   /* touch woke it; don't let the poll above re-restore */
                 int saver = screen_current() == SCR_SAVER;   /* LVGL may still get this press: it would land on the screen below */
                 if (saver) screen_back();
                 if (touch_gate_on || saver) touch_gate_wake = lifted ? 0 : (lv_tick_get() - 1) | 1;   /* the waking touch never acts: wait for the lift (never 0, never ahead of now) */
@@ -3625,14 +3471,14 @@ int main(int argc, char **argv) {
         if (g_wake_req) {                                   /* something needs to be seen now (MA Sendspin pairing code) */
             g_wake_req = 0;
             last_activity = lv_tick_get();
-            /* Lock on Timeout: a player lock leaves touch asleep, so a lit screen would ignore taps: unlock it too.
-             * player_blanked stays set, so the PW-10 poll puts diskOS's brightness back over the player's own level. */
-            int unlocking = player_blanked && simple_cfg_get_int("lock_on_timeout", 0)
-                && read_int_file("/sys/class/backlight/backlight/brightness") == 0 && player_power_press() == 0;
+            /* Lock on Timeout: a lock leaves touch asleep, so a lit screen would ignore taps: unlock it too.
+             * button_blanked stays set, so the poll above puts diskOS's brightness back over discfw's own level. */
+            int unlocking = button_blanked && simple_cfg_get_int("lock_on_timeout", 0)
+                && read_int_file("/sys/class/backlight/backlight/brightness") == 0 && screen_button() == 0;
             if (bl_state) {
                 ui_backlight(ui_effective_brightness());
                 bl_state = 0;
-                player_blanked = unlocking;
+                button_blanked = unlocking;
             }
             if (screen_current() == SCR_SAVER) screen_back();
         }
@@ -3679,10 +3525,10 @@ int main(int argc, char **argv) {
             if ((bl_state == 1 || straight_off) && (manual || screenoff_extra > 0) && idle > off_at) {
                 ui_backlight(0);
                 bl_state = 2;
-                /* Lock on Timeout: the player locks itself (player_power_press). Only while it is unlocked: diskOS's
+                /* Lock on Timeout: discfw locks (screen_button). Only while it is unlocked: diskOS's
                  * own off leaves brightness alone, so brightness > 0 means unlocked; a press now would otherwise wake it. */
-                if (simple_cfg_get_int("lock_on_timeout", 0) && !player_blanked
-                   && read_int_file("/sys/class/backlight/backlight/brightness") > 0 && player_power_press() == 0)
+                if (simple_cfg_get_int("lock_on_timeout", 0) && !button_blanked
+                   && read_int_file("/sys/class/backlight/backlight/brightness") > 0 && screen_button() == 0)
                     lock_sent = lv_tick_get() | 1;
                 /* screen fully off -> STOP the screensaver. Leaving SCR_SAVER: (a) satisfies "the
                  * saver stops when the screen turns off"; (b) pops back to the screen shown before
@@ -3738,7 +3584,7 @@ int main(int argc, char **argv) {
         /* Rest (see ui_loop_wake): no finger down and a raw touch fd to wake on. Disc Shelf keeps the old cadence
          * (its tick applies network results), and so do frames waiting for a busy player. */
         int rest = bl_state != 2 && g_touch && g_touch_raw >= 0 && prev_ts != LV_INDEV_STATE_PRESSED && !touched && !lv_evdev_has_more(g_touch) &&
-                   !lv_indev_get_scroll_obj(g_touch) && screen_current() != SCR_SHELF && !ipc_tx_waiting();
+                   !lv_indev_get_scroll_obj(g_touch) && screen_current() != SCR_SHELF;
         if (bl_state != 2) {
             uint32_t cap = busy ? 5 : 30;
             if (wait > cap) wait = cap;

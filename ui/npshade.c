@@ -191,7 +191,7 @@ static void scrim_ev(lv_event_t *e) {
 }
 static void transport_ev(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED || was_swipe()) return;
-    ui_transport_command((const char *)lv_event_get_user_data(e));
+    ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e));
     refresh();
 }
 
@@ -217,7 +217,7 @@ static lv_obj_t *text(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char 
     return l;
 }
 /* one of the three buttons; gx: where the glyph sits from the button's middle (the outer two lean inwards, off the rim) */
-static lv_obj_t *key(int x, int w, int gx, const char *glyph, const char *cmd, lv_color_t bg, lv_color_t ink) {
+static lv_obj_t *key(int x, int w, int gx, const char *glyph, player_key_t cmd, lv_color_t bg, lv_color_t ink) {
     lv_obj_t *b = box(g_ov, x, KEYS_Y + 6, w, SHADE_H - KEYS_Y - 6, bg);
     lv_obj_set_style_bg_color(b, theme_color_mix(ink, bg, 50), LV_STATE_PRESSED);
     lv_obj_add_event_cb(b, transport_ev, LV_EVENT_SHORT_CLICKED, (void *)cmd);
@@ -323,9 +323,9 @@ void npshade_open(void) {
     lv_obj_set_style_bg_opa(g_bar, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(g_bar, acc, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(g_bar, LV_OPA_COVER, LV_PART_INDICATOR);
-    key(0, 116, 10, LV_SYMBOL_PREV, "0201000C0002", TC(SURFACE_RAISED), tx);
-    g_play = key(119, 122, 0, LV_SYMBOL_PLAY, "0201000C0000", acc, theme_on_color(acc));
-    key(244, 116, -10, LV_SYMBOL_NEXT, "0201000C0001", TC(SURFACE_RAISED), tx);
+    key(0, 116, 10, LV_SYMBOL_PREV, PLAYER_PREV, TC(SURFACE_RAISED), tx);
+    g_play = key(119, 122, 0, LV_SYMBOL_PLAY, PLAYER_TOGGLE, acc, theme_on_color(acc));
+    key(244, 116, -10, LV_SYMBOL_NEXT, PLAYER_NEXT, TC(SURFACE_RAISED), tx);
 
     char q[32];
     text_for_theme(q, sizeof q, "Quick Settings");

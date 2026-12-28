@@ -15,7 +15,6 @@ static int local=1,leases;
 static track_state_t state;
 int sd_io_begin(void){ if(!local) return 0; leases++;return 1; }
 void sd_io_end(void){ assert(leases>0); leases--; }
-int modes_output_busy(void){return 0;}
 int ui_local_playback_allowed(void){return local;}
 void ipc_get_state(track_state_t *out){*out=state;}
 int cfg_get_int(const char *key,int fallback){(void)key;return fallback;}
@@ -71,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix='diskos-queue-test-') as tmp:
     (root/'db.c').write_text((app/'musicdb.c').read_text().replace('"/usr/data/fiio/db/song.db"','"'+str(db)+'"'))
     (root/'test.c').write_text(queue+stubs+'\n#include "sqlite3.h"\n'+test)
     exe=root/'test'
-    subprocess.run([os.environ.get('CC','cc'),'-O1','-g','-std=gnu11','-D_GNU_SOURCE','-DLV_CONF_INCLUDE_SIMPLE','-DQUEUE_FILE="'+str(qfile)+'"','-ffunction-sections','-fdata-sections','-fsanitize=address,undefined','-I'+str(app),str(root/'test.c'),str(root/'db.c'),str(app/'sqlite3.c'),'-pthread','-lm','-ldl','-Wl,--gc-sections','-o',str(exe)],check=True)
+    subprocess.run([os.environ.get('CC','cc'),'-O1','-g','-std=gnu11','-D_GNU_SOURCE','-DLV_CONF_INCLUDE_SIMPLE','-DQUEUE_FILE="'+str(qfile)+'"','-ffunction-sections','-fdata-sections','-fsanitize=address,undefined','-I'+str(app),str(root/'test.c'),str(root/'db.c'),str(app/'sysconfig.c'),str(app/'sqlite3.c'),'-pthread','-lm','-ldl','-Wl,--gc-sections','-o',str(exe)],check=True)
     r=subprocess.run([str(exe),str(db)],text=True,capture_output=True,timeout=20)
     print(r.stdout,end='');print(r.stderr,end='')
     assert r.returncode==0 and r.stdout.splitlines()[-1]=='HARNESS COMPLETE'

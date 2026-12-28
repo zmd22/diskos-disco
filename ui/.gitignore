@@ -20,7 +20,6 @@ mq_ui.debug
 mq_ui.manifest
 # host test binaries (built under tests/)
 tests/config_test
-tests/playstate_test
 
 # On-device helper builds
 diskos-artdec

@@ -56,7 +56,7 @@ static void nav_cb(lv_event_t *e) {
 }
 static void pp_cb(lv_event_t *e) {
     (void)e;
-    if (ui_transport_command("0201000C0000") == 0 && g_pp) ui_pp_glyph(lv_obj_get_child(g_pp, 0), ui_pp_icon_playing(ui_is_playing()));
+    if (ui_transport_command(PLAYER_TOGGLE) == 0 && g_pp) ui_pp_glyph(lv_obj_get_child(g_pp, 0), ui_pp_icon_playing(ui_is_playing()));
 }   /* play/pause, as Home does */
 static void wx_cb(lv_event_t *e) {
     (void)e;
