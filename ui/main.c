@@ -4402,9 +4402,29 @@ int ui_zune_home_swipe(int from, int sx, int sy, int x, int y, uint32_t dt) {
 }
 /* One rest of the main loop (screen on, no finger down). LVGL's touch-read timer is paused for the rest, so the
  * next due timer decides how long to sleep; a second lv_timer_handler() pass draws anything the loop body changed
- * and returns that time. The raw touch fd and the wake pipe cut the sleep short. Capped at 200 ms, the cadence the
- * screen-off loop has always used, so every per-loop check still runs at least five times a second. */
+ * and returns that time. The raw touch fd and the wake pipe cut the sleep short. Capped at 200 ms, so
+ * every per-loop check still runs at least five times a second. */
 #define LOOP_REST_MAX_MS 200
+/* Screen off: nothing is drawn, so one look a second is enough (it must stay under crashlog.c's FREEZE_MS). A touch or
+ * the wake pipe (buttons, the player, workers) ends the rest at once. The 200 ms rhythm stays for a while after a button
+ * or the screen going dark, where the backlight and the player follow a moment later, and while something is under way. */
+#define DARK_REST_MS 1000
+#define DARK_BRISK_MS 5000
+static uint32_t g_dark_brisk_at;     /* lv_tick of the last reason to keep the 200 ms rhythm */
+static void wake_pipe_drain(void) {
+    char buf[64];
+    if (g_wake_pipe[0] < 0) return;
+    while (read(g_wake_pipe[0], buf, sizeof buf) > 0) {
+    }
+}
+static void dark_rest(void) {
+    int brisk = lv_tick_elaps(g_dark_brisk_at) < DARK_BRISK_MS || !ON_DISCFW || g_play_pending || g_hold_since || g_rg_until ||
+                g_dp.active || g_sd_phase != SD_LOCAL || !sd_io_allowed() || ipc_tx_waiting() || modes_output_busy() ||
+                discshelf_busy() || ma_controls();
+    struct pollfd pf[2] = { { .fd = g_touch_raw, .events = POLLIN }, { .fd = g_wake_pipe[0], .events = POLLIN } };
+    (void)poll(pf, 2, brisk ? LOOP_REST_MAX_MS : DARK_REST_MS);   /* a descriptor of -1 is skipped */
+    wake_pipe_drain();
+}
 static void loop_rest(void) {
     lv_timer_t *rt = lv_indev_get_read_timer(g_touch);
     if (rt) lv_timer_pause(rt);
@@ -4425,11 +4445,7 @@ static void loop_rest(void) {
         }
         (void)poll(pf, n, (int)wait);
     }
-    if (g_wake_pipe[0] >= 0) {
-        char buf[64];
-        while (read(g_wake_pipe[0], buf, sizeof buf) > 0) {
-        }
-    }
+    wake_pipe_drain();
     if (rt) lv_timer_resume(rt);   /* overdue now, so the next pass reads the panel straight away */
 }
 
@@ -4790,6 +4806,11 @@ static void discfw_tick(void) {
     char toast[160];
     discfw_state_t d;
     discfw_get_state(&d);
+    static unsigned button_seq;
+    if (d.button_seq != button_seq) {                        /* a button, or discsys lit the screen: the backlight follows */
+        button_seq = d.button_seq;
+        g_dark_brisk_at = lv_tick_get();
+    }
     discfw_alive();
     if (discfw_take_toast(toast, sizeof toast)) ui_toast(toast);
     settings_charge_tick();
@@ -5853,7 +5874,7 @@ int main(int argc, char **argv) {
          * responsiveness, otherwise let the CPU idle longer (30ms) to save power.
          * lv_timer_handler already returns a large 'wait' when nothing is pending. */
         /* screen fully off (pocket playback): pause the frequent polls + idle longer
-         * so the loop wakes ~5x/s (touch poll) instead of ~33x/s. Derived from
+         * so the loop wakes about once a second instead of ~33x/s. Derived from
          * bl_state each iteration so every wake path is covered. */
         /* A dark screen never acts on a touch: while it's off, or dimmed on anything but the screensaver (which
          * swallows its own waking tap), LVGL gets no touch at all; a touch only wakes it (the raw path above), and
@@ -5873,6 +5894,7 @@ int main(int argc, char **argv) {
         polls_set_paused(bl_state == 2);
         int was_screen_off = g_screen_off;
         g_screen_off = (bl_state == 2);
+        if (was_screen_off != g_screen_off) g_dark_brisk_at = lv_tick_get();
         if (was_screen_off && !g_screen_off) ui_clock_refresh();
         if (th_zune() && was_screen_off != g_screen_off) {
             zsaver_set_visible(!g_screen_off && screen_current() == SCR_SAVER);
@@ -5893,23 +5915,18 @@ int main(int argc, char **argv) {
          * (its tick applies network results), and so do frames waiting for a busy player. */
         int rest = bl_state != 2 && g_touch && g_touch_raw >= 0 && prev_ts != LV_INDEV_STATE_PRESSED && !touched && !lv_evdev_has_more(g_touch) &&
                    !lv_indev_get_scroll_obj(g_touch) && screen_current() != SCR_SHELF && !ipc_tx_waiting();
-        if (bl_state == 2) {
-            /* deep idle (panel off): sleep ~5x/s REGARDLESS of any running animation. Nothing is
-             * visible, so a stray infinite anim (e.g. a Wi-Fi/BT scan glyph left spinning, or the
-             * saver's own motion) must not drop us to the 5ms 'busy' cap and spin the CPU at 200Hz -
-             * that was the real reason "screen off" wasn't saving power. Wake stays reliable because
-             * the raw evdev fd (drained every loop, above) holds a real finger-press in its kernel
-             * queue across the 200ms sleep; we no longer rely on catching an LVGL press-edge. */
-            wait = 200;
-        } else {
+        if (bl_state != 2) {
             uint32_t cap = busy ? 5 : 30;
             if (wait > cap) wait = cap;
         }
+        /* deep idle (panel off): dark_rest() sleeps REGARDLESS of any running animation. Nothing is
+         * visible, so a stray infinite anim (e.g. a Wi-Fi/BT scan glyph left spinning, or the
+         * saver's own motion) must not drop us to the 5ms 'busy' cap and spin the CPU at 200Hz -
+         * that was the real reason "screen off" wasn't saving power. Wake stays reliable because
+         * the raw evdev fd (drained every loop, above) holds a real finger-press in its kernel
+         * queue across the sleep; we no longer rely on catching an LVGL press-edge. */
         if (rest) loop_rest();
-        else if (g_touch_raw >= 0 && bl_state == 2) {   /* screen off: same 200 ms rhythm, but a touch wakes at once */
-            struct pollfd pf = { .fd = g_touch_raw, .events = POLLIN };
-            (void)poll(&pf, 1, (int)wait);
-        }
+        else if (bl_state == 2) dark_rest();
         else usleep(wait*1000);
     }
     return 0;
