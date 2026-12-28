@@ -1,0 +1,5 @@
+# what the tests need from PyPI (tools/disco setup tests)
+aiosendspin[server]==14.0.2
+unicorn==2.1.4
+pillow
+numpy

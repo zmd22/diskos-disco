@@ -3,7 +3,7 @@
 # Copyright (C) 2026 diskOS contributors
 """The steps of working on Disco that come back every time, as one command. For a Linux work machine, as root.
 
-    tools/disco setup                              tools, compiler and simulator, if they aren't there yet
+    tools/disco setup [tests]                      tools, compiler and simulator, if they aren't there yet; or only what the tests need
     tools/disco build sim|disc                     the interface for the simulator, or for the Disc (prints its SHA-256)
     tools/disco sim start [SCREEN] [--theme T] [--size 0-2] [--set KEY=VALUE]
     tools/disco sim do tap X Y / hold X Y / swipe X Y X Y / wait S / shot [FILE] ...
@@ -70,7 +70,32 @@ def logged(log, *cmd, **kw):
 
 # ---------------------------------------------------------------- setup
 
-def setup(_=None):
+TEST_PACKAGES = "build-essential pkg-config mpd mpc iproute2 sqlite3 squashfs-tools procps python3-venv fonts-dejavu-core".split()
+
+
+def setup_tests():
+    """What the tests need: no compiler for the Disc, no simulator. The job on GitHub starts here too (.github/workflows/test.yml)."""
+    missing = [p for p in TEST_PACKAGES if subprocess.run(["dpkg", "-s", p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode]
+    if missing:
+        env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+        run("apt-get", "update", "-q", stdout=subprocess.DEVNULL)
+        run("apt-get", "install", "-y", "-q", "--no-install-recommends", *missing, env=env, stdout=subprocess.DEVNULL)
+    if subprocess.run([sys.executable, "-c", "import av, unicorn, aiosendspin, PIL, numpy"], stderr=subprocess.DEVNULL).returncode:
+        run(sys.executable, "-m", "pip", "install", "-q", "--root-user-action=ignore", "-r", HERE / "tests-requirements.txt")
+    if not (WORK / "base/usr/sbin/discd").exists():          # a program of the discfw release Disco is built on, for its test
+        want = re.search(r"^BASE_SHA256=(\w+)", (TOP / "discfw/build-image.sh").read_text(), re.M).group(1)
+        image = WORK / f"discfw-{base_version()}.squashfs"
+        WORK.mkdir(parents=True, exist_ok=True)
+        run("curl", "-fsSL", "--retry", "3", "-o", image, f"{UPSTREAM}/releases/download/{base_version()}/{image.name}")
+        if hashlib.sha256(image.read_bytes()).hexdigest() != want:
+            die(f"{image} isn't the image discfw/build-image.sh expects")
+        run("unsquashfs", "-no-progress", "-f", "-d", WORK / "base", image, "usr/sbin/discd", stdout=subprocess.DEVNULL)
+
+
+def setup(a=None):
+    if a and a.what == "tests":
+        setup_tests()
+        return print("ready for the tests")
     if not shutil.which("ccache") or not shutil.which("unsquashfs") or not Path("/opt/mipsel-n2008-musl-cross").is_dir():
         print("installing the tools (about 100 seconds)")
         run("bash", HERE / "setup-machine.sh", cwd=TOP.parent)
@@ -82,17 +107,7 @@ def setup(_=None):
         run("tar", "xzf", tar, "-C", SIM)
     if not (SIM / "state" / "touch1").exists() or not CONF.exists() or not Path("/etc/asound.conf").exists():
         run("bash", SIM / "setup.sh", stdout=subprocess.DEVNULL)
-    if subprocess.run([sys.executable, "-c", "import av, unicorn, aiosendspin"], stderr=subprocess.DEVNULL).returncode or not shutil.which("ip"):
-        run(sys.executable, "-m", "pip", "install", "-q", "--root-user-action=ignore", "aiosendspin[server]", "unicorn")      # for the tests
-        run("apt-get", "install", "-y", "-q", "iproute2", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if not (WORK / "base/usr/sbin/discd").exists():          # a program of the discfw release Disco is built on, for its test
-        want = re.search(r"^BASE_SHA256=(\w+)", (TOP / "discfw/build-image.sh").read_text(), re.M).group(1)
-        image = WORK / f"discfw-{base_version()}.squashfs"
-        WORK.mkdir(parents=True, exist_ok=True)
-        run("curl", "-fsSL", "-o", image, f"{UPSTREAM}/releases/download/{base_version()}/{image.name}")
-        if hashlib.sha256(image.read_bytes()).hexdigest() != want:
-            die(f"{image} isn't the image discfw/build-image.sh expects")
-        run("unsquashfs", "-no-progress", "-f", "-d", WORK / "base", image, "usr/sbin/discd", stdout=subprocess.DEVNULL)
+    setup_tests()
     first_song()
     print("ready")
 
@@ -487,6 +502,7 @@ def test(a):
     tree = test_tree()
     logs = WORK / "test-logs"
     logs.mkdir(exist_ok=True)
+    shutil.rmtree(WORK / "failed", ignore_errors=True)
     times = WORK / "test-times.json"
     took = json.loads(times.read_text()) if times.exists() else {}
     env = {**os.environ, "CROSS": ""}         # for the tests that call make themselves
@@ -514,13 +530,15 @@ def test(a):
     print(f"{len(names)} tests in {time.time() - start:.0f} s: {len(names) - len(new) - len(old) - len(unrun)} pass, {len(new)} fail, "
           f"{len(old)} fail as known, {len(unrun)} not run (something is missing here)")
     for n in new:
+        (WORK / "failed").mkdir(exist_ok=True)
+        shutil.copy(logs / f"{n}.log", WORK / "failed")
         tail = [x for x in (logs / f"{n}.log").read_text(errors="replace").splitlines() if x.strip()][-1:] or ["no output"]
         print(f"FAIL {n}: {tail[0][:200]}\n     {logs / n}.log")
     for n in fixed:
         print(f"passes again, take it out of tools/dev/known-failures.txt: {n}")
     if unrun:
         print("not run:", ", ".join(unrun))
-    sys.exit(bool(new))
+    sys.exit(bool(new) or bool(unrun and os.environ.get("CI")))       # on GitHub everything has to run
 
 
 # ---------------------------------------------------------------- discfw
@@ -621,7 +639,7 @@ def versions(a):
 def main():
     p = argparse.ArgumentParser(prog="tools/disco", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
-    s.add_parser("setup").set_defaults(go=setup)
+    c = s.add_parser("setup"); c.add_argument("what", nargs="?", choices=["tests"]); c.set_defaults(go=setup)
     c = s.add_parser("build"); c.add_argument("target", choices=["sim", "disc"]); c.set_defaults(go=build)
     c = s.add_parser("sim"); c.add_argument("what", choices=["start", "do", "stop"]); c.add_argument("words", nargs="*")
     c.add_argument("--theme"); c.add_argument("--size", choices=list(SIZES)); c.add_argument("--set", action="append", default=[]); c.set_defaults(go=sim)

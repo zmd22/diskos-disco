@@ -38,7 +38,8 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
 1. Branch from the newest `origin/dev-discfw`. One subject per branch.
 2. Build and look: `tools/disco shots SCREEN --before origin/dev-discfw` for anything visible. **Show the maintainer the pictures and wait for their
    answer before committing** (skill `disco-look`).
-3. `tools/disco test`. A fixed fault gets a test that failed before.
+3. `tools/disco test`. A fixed fault gets a test that failed before. GitHub runs the same tests for every pull request and for `dev-discfw`
+   (`.github/workflows/test.yml`): merge once they pass there. Every test passes on unmodified code, so a red one is yours or a real find.
 4. Update the page that describes it, and the changelog if users notice it. Correct an entry in WHY.md that no longer holds.
 5. Merge finished, tested work into `dev-discfw` without asking, then wait. Test versions and releases are only built on the maintainer's word, one for
    everything collected (skill `disco-ship`).
