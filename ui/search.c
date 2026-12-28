@@ -474,10 +474,10 @@ static void land_build(void) {
     lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, (th_simple() ? 142 : 146) - library_lift());
     if (library_lift()) {
         lv_label_set_long_mode(cap, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(cap, th_ring() ? 280 : 220);
+        lv_obj_set_width(cap, themed()->search_text_w ? themed()->search_text_w : 220);
         lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
     }
-    if (!n && library_lift()) quiet_glass(g_land, 180, th_null() || th_ring() ? 212 : 196);   /* nothing yet: it fills the empty page */
+    if (!n && library_lift()) quiet_glass(g_land, 180, th_null() ? 212 : themed()->search_glass_y ? themed()->search_glass_y : 196);   /* nothing yet: it fills the empty page */
     for (int i = 0; i < n; i++) {
         lv_obj_t *row = disco_row(g_land, 172 - library_lift() + i * 50, 44, "\xEF\x80\x97", TF(ICON_20), r[i], land_recent_cb, (void *)(intptr_t)i);   /* a clock */
         land_column(row);

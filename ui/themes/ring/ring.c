@@ -8,6 +8,7 @@
  * two seconds; the sun moves once a second and repaints the few pixels around it. Nothing runs while the music rests.
  *
  * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
+#include "themes/ring/ring.h"
 #include "sendsign.h"
 #include "own_theme.h"
 #include "lvgl/src/misc/lv_area_private.h"
@@ -19,7 +20,6 @@
 #include "fb_pan.h"
 #include "ipc.h"
 #include "quicksettings.h"
-#include "ring.h"
 #include "screens.h"
 #include "state.h"
 #include "simple_theme.h"
@@ -1557,7 +1557,7 @@ static void ring_colours(void) {                    /* another accent: what is d
     lv_obj_invalidate(lv_layer_top());
 }
 
-const own_theme_t theme_own_ring = {
+const own_theme_t ring_own = {
     ring_home_create, ring_home_track, ring_home_art, ring_home_apply, ring_home_owns, ring_screen,
     ring_colours, NULL, ring_sheet, sheet_edge,
     ring_qs_create, ring_qs_build, ring_qs_refresh, ring_qs_owns,

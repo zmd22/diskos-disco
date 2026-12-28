@@ -9,6 +9,7 @@
 #include "art.h"
 #include "own_theme.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "curvelist.h"
 #include "library.h"
 #include "ui.h"
@@ -188,7 +189,7 @@ static void unbind_cb(lv_event_t *e) {
     for (int k = 0; k < ZT_BIND; k++) if (g_bind[k].img == lv_event_get_target(e)) g_bind[k].img = NULL;
 }
 static void apply(lv_obj_t *img, const zt_entry_t *c) {
-    size_t n = (size_t)c->px * c->px * 2, k = th_ring() && lv_obj_get_style_radius(img, 0) == LV_RADIUS_CIRCLE ? n / 2 : 0;   /* round: with an edge of its own */
+    size_t n = (size_t)c->px * c->px * 2, k = themed()->round_covers && lv_obj_get_style_radius(img, 0) == LV_RADIUS_CIRCLE ? n / 2 : 0;   /* round: with an edge of its own */
     zt_pix_t *p = malloc(sizeof *p + n + k);
     if (!p) return;
     memcpy(p->px, c->buf, n);

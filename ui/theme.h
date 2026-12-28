@@ -44,38 +44,12 @@ void        theme_init(void);
 int         theme_variant(void);                    /* 0 dark, 1 light (the active one) */
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable. Taken by themes with a folder of their own
- * (ui/themes, theme_module.h), so not free either: 18 Blink.
+ * (ui/themes, theme_module.h), so not free either: 8 Ring, 17 Tide, 18 Blink, 19 Peek.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
 #define THEME_PRESET_COUNT 20 /* saved-ID capacity, including retired holes */
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
 int th_dunkel(void);               /* Dunkel, or a theme built on it: Tide, Blink, Peek, Ring */
-#define THEME_PRESET_TIDE 17     /* two colours per cover, every amount is water: Dunkel's structure, its own look (tide.c) */
-int th_tide(void);
-uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
-void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THEME_TIDE_PAIRS-1) */
-#define THEME_TIDE_PAIRS 14
-/* Tide's fixed mixes, one line each: name, colour above the water, water. Change a colour here and nowhere else; keep the two
- * at 4.5:1 contrast or better. The order is what tide_colours and peek_colours save, so add new ones at the end. Black and white are one step
- * off, so that theme_tide_map can tell them from the fixed black and white, which stay as they are. */
-#define TIDE_MIXES(X) \
-    X("Peach & Blue",      0xFFC2B0, 0x0B3F9E) \
-    X("Sky & Red",         0xBFE4FF, 0xA3230F) \
-    X("Orange & Plum",     0xFF9F45, 0x43164F) \
-    X("Yellow & Black",    0xFFD52E, 0x1C1B18) \
-    X("Lime & Violet",     0xD4F25A, 0x4C2390) \
-    X("Mint & Magenta",    0xB8F5DC, 0x931650) \
-    X("Pink & Forest",     0xFFB3CF, 0x0C4F3B) \
-    X("Turquoise & Brown", 0x78E3D5, 0x5A2414) \
-    X("Lilac & Petrol",    0xDCC8FF, 0x0A5264) \
-    X("Coral & Midnight",  0xFF8370, 0x161A3D) \
-    X("White & Black",     0xFEFEFE, 0x010101) \
-    X("Black & White",     0x010101, 0xFEFEFE)
-#define TIDE_MIX_ONE(name, air, water) + 1
-#define THEME_TIDE_MIXES (0 TIDE_MIXES(TIDE_MIX_ONE))   /* they are pairs THEME_TIDE_PAIRS and up */
-int theme_tide_mix_changed(void);                /* tide_colours or peek_colours was set: 1 if the two colours are others now */
-#define THEME_PRESET_PEEK 19     /* the cover through strips that move to the music: Dunkel's structure, Tide's pairs of colours (peek.c) */
-int th_peek(void);
-int th_pairs(void);               /* Tide or Peek: every colour is one of a pair, or between the two */
+int theme_two_tone_changed(void);                /* its mix was set (two_tone.h): 1 if the two colours are others now */
 #define THEME_PRESET_CLASSIC 15   /* monochrome-LCD list theme in ChicagoFLF */
 int th_classic(void);
 int theme_classic_backlight(void);   /* cfg classic_backlight: 0 white, 1 grey, 2 amber (light variant) */
@@ -98,8 +72,6 @@ int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel)
 int th_disco_family(void);
 #define THEME_PRESET_NULL 11
 int th_null(void);
-#define THEME_PRESET_RING 8       /* the cover is a planet and the song its day: Dunkel's structure, its own look (ring.c) */
-int th_ring(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_BRAUN 9
@@ -113,6 +85,7 @@ int         theme_shown(int row);                   /* ... and the preset in eac
 int         theme_preset(void);                     /* the active preset index (THEME_PRESET_CUSTOM = the saved one) */
 #define THEME_PRESET_CUSTOM 100                     /* cfg theme_preset value: use /usr/data/diskos-custom-theme.json */
 int         theme_custom_active(void);              /* 1 = this run uses the saved custom theme */
+const uint32_t *theme_preset_palette(int preset, int variant);         /* a preset's own colours; a theme built on another starts from them */
 lv_color_t  theme_preset_color(int preset, theme_color_role_t role);   /* preview: a preset's colour, active variant */
 
 /* Component traits: how a theme draws some things, beyond colour (screens ask; the default theme has none). */

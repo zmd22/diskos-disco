@@ -14,6 +14,7 @@
 #include "ma.h"
 #include "braun.h"
 #include "theme.h"
+#include "two_tone.h"
 #include "classic.h"
 #include "curvelist.h"
 #include "orbit.h"
@@ -544,20 +545,13 @@ static void apply_theme_settings(int v);
 static void apply_sleep_settings(int v);
 static void apply_bluetooth_connection(int v);
 static void apply_grp_musicinfo(int v);
-#define MIX_NAME(name, air, water) , name
-static const char *OPT_TIDE_MIX[1 + THEME_TIDE_MIXES] = { "From the cover" TIDE_MIXES(MIX_NAME) };
-static const char *OPT_PEEK_SCREEN[] = { "Middle", "Spotlight", "Curtain" };
-static void apply_tide_mix(int v) {
-    (void)v;
-    if (theme_tide_mix_changed()) simple_accent_changed(0, 0);
-}
 /* a small tile with a mix's two colours, or stripes of several for the cover's. A picture in a round frame: the
  * water leaves those as they are, and a new pair does not repaint them. */
 #define MIX_W 42
 #define MIX_H 24
-static lv_obj_t *tide_mix_tile(lv_obj_t *row, int mix) {
-    static uint8_t px[1 + THEME_TIDE_MIXES][MIX_W * MIX_H * 4];
-    static lv_image_dsc_t dsc[1 + THEME_TIDE_MIXES];
+static lv_obj_t *mix_tile(lv_obj_t *row, int mix) {
+    static uint8_t px[1 + TWO_TONE_MIXES][MIX_W * MIX_H * 4];
+    static lv_image_dsc_t dsc[1 + TWO_TONE_MIXES];
     static const uint8_t covers[] = {1, 3, 5, 8, 10, 12};
     lv_image_dsc_t *d = &dsc[mix];
     if (!d->data) {
@@ -570,7 +564,7 @@ static lv_obj_t *tide_mix_tile(lv_obj_t *row, int mix) {
         for (int y = 0; y < MIX_H; y++) for (int x = 0; x < MIX_W; x++) {
             uint32_t air, water;
             int n = (int)sizeof covers;
-            theme_tide_pair(mix ? THEME_TIDE_PAIRS + mix - 1 : covers[x * n / MIX_W], &air, &water);
+            two_tone_pair(themed()->two_tone, mix ? TWO_TONE_PAIRS + mix - 1 : covers[x * n / MIX_W], &air, &water);
             uint32_t c = mix ? (x < MIX_W / 2 ? air : water) : x * n / MIX_W % 2 ? water : air;
             uint8_t *p = px[mix] + (y * MIX_W + x) * 4;
             p[0] = (uint8_t)c;
@@ -1218,24 +1212,6 @@ static const setting_t TABLE[] = {
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
     { "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
-    { "Colours", ST_CHOICE, "tide_colours", 0, 0, 0, OPT_TIDE_MIX, 1 + THEME_TIDE_MIXES, NULL, apply_tide_mix, 0,
-      "The two colours of Tide: from the cover of each song, or one mix that stays.", NULL },
-    { "Controls", ST_CYCLER, "tide_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, own_theme_changed, 0,
-      "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
-    { "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, own_theme_changed, 1,
-      "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
-    { "Main screen", ST_CHOICE, "peek_screen", 0, 0, 0, OPT_PEEK_SCREEN, 3, NULL, own_theme_changed, 0,
-      "Middle: the strips open from the centre. Spotlight: the music lights up the cover from below. Curtain: the strips hang from the edge.", NULL },
-    { "Colours", ST_CHOICE, "peek_colours", 0, 0, 0, OPT_TIDE_MIX, 1 + THEME_TIDE_MIXES, NULL, apply_tide_mix, 0,
-      "Text and background: from the cover of each song, or one mix that stays.", NULL },
-    { "Controls", ST_CYCLER, "peek_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, own_theme_changed, 0,
-      "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
-    { "Moving strips", ST_TOGGLE, "peek_moves", 0, 1, 1, NULL, 0, NULL, own_theme_changed, 1,
-      "The strips move to the music. Off: they stay open and use a little less battery.", NULL },
-    { "Controls", ST_CYCLER, "ring_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, own_theme_changed, 0,
-      "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
-    { "Daylight", ST_TOGGLE, "ring_day", 0, 1, 1, NULL, 0, NULL, own_theme_changed, 1,
-      "The light on the cover follows the sun from the start of the song to its end. Off: it is always noon.", NULL },
     { "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_braun_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Layout", ST_CYCLER, "braun_layout", 0, 0, 0, OPT_BRLAYOUT, 2, NULL, apply_braun_np, 0,
@@ -1867,7 +1843,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(theme_module() ? theme_module()->no_light : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_ring() ? "Ring takes its colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(theme_module() ? theme_module()->no_light : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -2429,7 +2405,7 @@ void setting_detail_refresh(void) {
         /* every option as a row; the current one ticked. Themes also show three colour dots (background, surface,
          * accent) in the current Dark/Light variant, so each can be judged before picking. */
         lv_obj_t *list = make_list(g_detail_root);
-        lv_obj_set_height(list, s->opts == OPT_TIDE_MIX || (menu_tight() && !strcmp(s->cfg_key, "theme_preset")) ? 250 : 210);
+        lv_obj_set_height(list, s->opts == two_tone_names || (menu_tight() && !strcmp(s->cfg_key, "theme_preset")) ? 250 : 210);
         g_choice_list = list;
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
         int nrows = is_theme ? theme_shown_count() : shown_opts(s);
@@ -2455,8 +2431,8 @@ void setting_detail_refresh(void) {
                     lv_obj_set_style_border_color(dot, TC(BORDER_STRONG), 0);
                 }
                 x += 3 * 12 + 14;
-            } else if (s->opts == OPT_TIDE_MIX) {
-                tide_mix_tile(row, i);
+            } else if (s->opts == two_tone_names) {
+                mix_tile(row, i);
                 x = 74;
             }
             lv_obj_t *lbl = lv_label_create(row);
@@ -2556,7 +2532,7 @@ void setting_detail_refresh(void) {
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = theme_module() ? theme_module()->no_light_long : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : th_ring() ? "Ring takes its colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = theme_module() ? theme_module()->no_light_long : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -2956,7 +2932,7 @@ static void howto_body(lv_obj_t *root) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = theme_module() ? theme_module()->howto_menu : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_ring() ? "Swipe up on Music for the menu; tap a row to open it. Drag the sun to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
+        bodies[1] = theme_module() ? theme_module()->howto_menu : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }

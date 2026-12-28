@@ -6,7 +6,6 @@
  * dunkel_sheets.c and disco_home.c. */
 #include "theme_module.h"
 #include "own_theme.h"
-#include "ring.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
@@ -67,7 +66,7 @@ static void dunkel_style(lv_obj_t *o, kit_role_t role) {
         case KIT_SCREEN:
             lv_obj_set_style_bg_color(o, TC(CANVAS), 0);
             lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-            if (th_ring()) ring_ground(o);
+            if (themed()->ground) themed()->ground(o);
             else lv_obj_set_style_bg_image_src(o, NULL, 0);
             break;
         case KIT_TITLE:
@@ -78,7 +77,7 @@ static void dunkel_style(lv_obj_t *o, kit_role_t role) {
             if (full_page(o)) {                                     /* a full-screen tap catcher */
                 lv_obj_set_style_bg_color(o, TC(CANVAS), 0);
                 lv_obj_set_style_border_width(o, 0, 0);
-                if (th_ring() && lv_obj_get_style_bg_opa(o, 0) == LV_OPA_COVER) ring_ground(o);
+                if (themed()->ground && lv_obj_get_style_bg_opa(o, 0) == LV_OPA_COVER) themed()->ground(o);
                 break;
             }
             text_control(o, 0);
@@ -122,7 +121,7 @@ static void dunkel_style(lv_obj_t *o, kit_role_t role) {
             lv_obj_set_style_text_color(o, TC(TEXT_MUTED), 0);
             break;
         case KIT_CARD:                                              /* black, so nothing behind shows through */
-            if (th_ring() && full_page(o)) ring_ground(o);
+            if (themed()->ground && full_page(o)) themed()->ground(o);
             lv_obj_set_style_bg_color(o, TC(CANVAS), 0);
             lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
             lv_obj_set_style_border_width(o, 0, 0);
@@ -131,7 +130,7 @@ static void dunkel_style(lv_obj_t *o, kit_role_t role) {
             break;
         case KIT_SCRIM:
             lv_obj_set_style_bg_color(o, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(o, th_ring() ? 244 : 235, 0);
+            lv_obj_set_style_bg_opa(o, themed()->scrim ? themed()->scrim : 235, 0);
             break;
         case KIT_POPUP:
             lv_obj_set_style_bg_color(o, TC(SURFACE_RAISED), 0);

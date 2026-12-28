@@ -1197,7 +1197,7 @@ static void sub_open(int k) {
         kit_default_header(g_sub, t, sub_back_cb);
     } else ui_header_cb(g_sub, t, sub_back_cb);
     lv_obj_update_layout(g_sub);                                                 /* the rows start below this theme's title */
-    int top = theme_module() && theme_module()->title_low ? theme_module()->title_low : th_tide() ? 88 : th_peek() || th_ring() ? 84 : 64;
+    int top = themed()->title_low ? themed()->title_low : 64;
     for (uint32_t i = 0; i < lv_obj_get_child_count(g_sub); i++) {
         lv_obj_t *c = lv_obj_get_child(g_sub, (int32_t)i);
         int low = lv_obj_get_y(c) + lv_obj_get_height(c);
@@ -1299,7 +1299,7 @@ static void wrap_open(int k) {
     for (int i = np - 1; i >= 0; i--) {                                            /* the biggest on top */
         int s = np == 1 ? 150 : B[i].s, x = np == 1 ? 105 : B[i].x, y = np == 1 ? 58 : B[i].y;
         if (np == 2 && i == 0) x = 96;
-        if (theme_module() && theme_module()->page_top) {                         /* below what the theme draws up there */
+        if (themed()->page_top) {                         /* below what the theme draws up there */
             x = 180 + (x - 180) * 85 / 100;
             y = 94 + (y - 58) * 85 / 100;
             s = s * 85 / 100;
@@ -1331,7 +1331,7 @@ static void wrap_open(int k) {
     char t2[48];
     snprintf(t2, sizeof t2, "TOP %d %s", n < 5 ? n : 5, k == K_ART ? "ARTISTS" : k == K_ALB ? "ALBUMS" : "SONGS");
     centre(p2, t2, 30, 200, TF(UI_12), TC(ACCENT_PRIMARY));
-    int m5 = n < 5 ? n : 5, top = theme_module() && theme_module()->page_top ? theme_module()->page_top : 50, step = (330 - top) / m5, y0;
+    int m5 = n < 5 ? n : 5, top = themed()->page_top ? themed()->page_top : 50, step = (330 - top) / m5, y0;
     if (step > 56) step = 56;
     y0 = top + (330 - top - m5 * step) / 2;
     for (int i = 0; i < m5; i++) {

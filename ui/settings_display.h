@@ -69,15 +69,6 @@ static const display_entry_t LAYOUT[] = {
 
     {NULL, apply_grp_discocolours, NULL, "Theme settings", "Colours"},
     {NULL, apply_grp_musicscreen, NULL, "Theme settings", "Music screen"},
-    {"tide_colours", NULL, NULL, "Theme settings", NULL},
-    {"tide_controls", NULL, NULL, "Theme settings", NULL},
-    {"tide_waves", NULL, NULL, "Theme settings", NULL},
-    {"peek_colours", NULL, NULL, "Theme settings", NULL},
-    {"peek_screen", NULL, NULL, "Theme settings", NULL},
-    {"peek_controls", NULL, NULL, "Theme settings", NULL},
-    {"peek_moves", NULL, NULL, "Theme settings", NULL},
-    {"ring_controls", NULL, NULL, "Theme settings", NULL},
-    {"ring_day", NULL, NULL, "Theme settings", NULL},
     {THEME_ROWS, NULL, NULL, "Theme settings", NULL},                       /* all rows the running theme brings along, in its order */
     {"braun2_controls", NULL, NULL, "Theme settings", NULL},
     {"braun_layout", NULL, NULL, "Theme settings", NULL},
@@ -252,11 +243,8 @@ static int own_hidden(const setting_t *s) {
 static int display_variant_hidden(const setting_t *s) {
     if (s->cfg_key && !strcmp(s->cfg_key, "saver_gif_clock") && !gif_saver_chosen()) return 1;   /* no GIF, nothing to put it on */
     if (own_theme() && own_hidden(s)) return 1;
-    if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
-    if (s->cfg_key && !strncmp(s->cfg_key, "peek_", 5) && !th_peek()) return 1;
-    if (s->cfg_key && !strncmp(s->cfg_key, "ring_", 5) && !th_ring()) return 1;
-    if (s->cfg_key && theme_module() && theme_module()->hides)
-        for (const char *const *k = theme_module()->hides; *k; k++) if (!strcmp(s->cfg_key, *k)) return 1;
+    if (s->cfg_key && themed()->hides)
+        for (const char *const *k = themed()->hides; *k; k++) if (!strcmp(s->cfg_key, *k)) return 1;
     if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
     if (s->cfg_key && (!strcmp(s->cfg_key, "braun2_controls") || !strcmp(s->cfg_key, "braun_layout")) && !th_braun()) return 1;   /* Braun Music options, only there */
@@ -341,9 +329,6 @@ static const char *settings_page_title(const char *page) {
         snprintf(title, sizeof title, "%s settings", theme_module()->def.name);
         return title;
     }
-    if (th_tide()) return "Tide settings";
-    if (th_peek()) return "Peek settings";
-    if (th_ring()) return "Ring settings";
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
     if (th_null()) return "Null settings";

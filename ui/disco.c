@@ -20,6 +20,7 @@
 #include "discshelf.h"
 #include "orbit.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "config.h"
 #include "menu_apps.h"
@@ -1210,7 +1211,7 @@ static void ed_act_cb(lv_event_t *e) {
     }
     else if (act == 4 && i < 0) {
         if (g_edit_n >= (g_edit_qs ? quicksettings_item_limit() : MAXM)) {
-            ui_toast(g_edit_qs ? (th_peek() ? "Remove the other item first" : quicksettings_item_limit() == 8 ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
+            ui_toast(g_edit_qs ? (themed()->qs_one_free ? "Remove the other item first" : quicksettings_item_limit() == 8 ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
             return;
         }
         g_edit[g_edit_n++] = id;
@@ -1321,7 +1322,7 @@ static void editor_open(int qs) {
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
     ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : th_null() ? "Null Menu" : "Disco Menu", ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
-    lv_label_set_text(hint, qs ? (th_peek() ? "One place is free: remove, then add" : quicksettings_item_limit() == 8 ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
+    lv_label_set_text(hint, qs ? (themed()->qs_one_free ? "One place is free: remove, then add" : quicksettings_item_limit() == 8 ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
     lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 64);
