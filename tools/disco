@@ -124,6 +124,7 @@ def setup_sim():
             mark.write_text(recipe)
             kept.parent.mkdir(parents=True, exist_ok=True)
             run("tar", "czf", kept, "-C", SIM.parent, SIM.name)
+        (CONF.parent / "fiio/db/song.db").unlink(missing_ok=True)   # new songs and an empty player: Disco reads the card again
     subprocess.run(["service", "mpd", "stop"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for d in (CONF.parent, Path("/media/sd"), Path("/tmp/sdcard")):
         d.mkdir(parents=True, exist_ok=True)
