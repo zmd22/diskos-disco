@@ -165,6 +165,7 @@ def first_song():
     sim_stop()
     set_conf({**NO_TIPS, "theme_preset": presets()["Dunkel"], "font_size": 2})
     env = sim_services()
+    run("mpc", "-q", "--wait", "update", env={**env, "MPD_HOST": "/run/mpd.sock"})   # a new simulator: MPD knows no song yet
     db = CONF.parent / "fiio/db/song.db"
     first = not db.exists()                                  # then Disco reads the card by itself
     sim_ui(exe, "home", env)
