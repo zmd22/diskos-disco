@@ -42,7 +42,7 @@ static item_t *rows;
 static lv_obj_t *host_root, *choice;
 static curvelist_t list_curve;
 static uint32_t away;                /* since when another screen shows; 0 = this one does */
-static int closing, preview_mode, hint_requested;
+static int closing, preview_mode, preview_bt, hint_requested;
 static uint32_t last_tick;
 /* Four one-second samples, computed only while the download screen is visible. */
 static struct {
@@ -639,6 +639,10 @@ static void lines(const char *text, char out[3][160]) {
 static int offline(const char *text) {
     return !strncmp(text, "Cannot", 6);
 }
+/* Wi-Fi and Bluetooth share one 2.4 GHz radio, and a download keeps it busy. Only said when it matters. */
+static int bluetooth_sound(void) {
+    return preview_mode ? preview_bt : ui_route_mac()[0] != 0;
+}
 static void stage_update(void) {
     char text[256], part[3][160], amount[96], percent[16];
     int64_t bytes, total;
@@ -657,6 +661,7 @@ static void stage_update(void) {
         f.line[0] = !strncmp(part[0], "Downloading ", 12) ? part[0]+12 : part[0];
         f.line[1] = "";
         f.line[2] = part[1];
+        if (bluetooth_sound()) f.top = "Bluetooth may skip";
         f.lit = f.moving = 1;
         f.done = 0;
         f.button = atomic_load(&ds_abort_job) ? "Stopping..." : "Stop";
@@ -701,6 +706,7 @@ static void stage_update(void) {
                 snprintf(amount, sizeof amount, "%.40s on %.40s", about.share, about.server);
                 f.line[1] = amount;
             }
+            if (bluetooth_sound()) f.line[1] = "May disturb Bluetooth";
             f.lit = 1;
             f.button = "Browse";
         }
@@ -1088,6 +1094,7 @@ void discshelf_preview(const char *scene) {
     if (ds_context || rows) return;
     screen_need(SCR_SHELF);
     preview_mode = 1;
+    preview_bt = strstr(scene, "-bt") != NULL;
     ds_context = calloc(1, sizeof *ds_context);
     rows = calloc(PAGE, sizeof *rows);
     if (!ds_context || !rows) return;
@@ -1168,7 +1175,7 @@ void discshelf_preview(const char *scene) {
             lv_timer_handler();
         }
     }
-    if (!strcmp(scene, "download") || !strcmp(scene, "smb-download")) {
+    if (!strcmp(scene, "download") || !strncmp(scene, "smb-download", 12)) {
         view = TRACKS;
         busy = copying = 1;
         download_speed.active = 0;
