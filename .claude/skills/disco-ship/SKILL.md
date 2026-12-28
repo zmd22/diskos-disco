@@ -27,5 +27,6 @@ A **release** gets a new number and goes to everyone. The details are in `docs/D
 4. Copy the image, `ota.txt` and sums to the project files.
 
 ## Always
+Commits, pull requests and release notes carry no links to chats (`CLAUDE.md`, "What the public sees").
 Add a row to `docs/DISCFW_PROGRESS.md` and to project memory: commit, id, contents, what is untested. If publishing fails, keep the built files in the project
 files under `unpushed/` with a note, and say so.
