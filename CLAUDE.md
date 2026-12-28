@@ -38,8 +38,8 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
 1. Branch from the newest `origin/dev-discfw`. One subject per branch.
 2. Build and look: `tools/disco shots SCREEN --before origin/dev-discfw` for anything visible. **Show the maintainer the pictures and wait for their
    answer before committing** (skill `disco-look`).
-3. `tools/disco test`. A fixed fault gets a test that failed before. GitHub runs the same tests for every pull request and for `dev-discfw`
-   (`.github/workflows/test.yml`): merge once they pass there. After a change to the interface also `tools/disco robot crawl --seconds 60`. Every test passes on unmodified code, so a red one is yours or a real find.
+3. `tools/disco test`. A fixed fault gets a test that failed before. GitHub runs the same tests and both robots for every pull request and for `dev-discfw`
+   (`.github/workflows/test.yml`): merge once they pass there. A robot can find a fault that is older than your change: fix it, or say so. After a change to the interface also `tools/disco robot crawl --seconds 60`. Every test passes on unmodified code, so a red one is yours or a real find.
 4. Update the page that describes it, and the changelog if users notice it. Correct an entry in WHY.md that no longer holds.
 5. Merge finished, tested work into `dev-discfw` without asking, then wait. Test versions and releases are only built on the maintainer's word, one for
    everything collected (skill `disco-ship`).
@@ -64,6 +64,7 @@ and release notes describe the change and stand on their own:
 | `build sim`, `build disc` | Keeps the two compilers' files apart. `disc` prints the SHA-256 the Publish job wants and the id About shows. |
 | `sim start SCREEN --theme Ring --size 2`, `sim do tap 180 300 shot`, `sim stop` | The real interface with a real MPD and discfw's own service. |
 | `shots SCREEN... --before REF` | Every theme side by side, before above after, four at a time. `--sizes 0,1,2`, `--do "swipe 180 300 180 60"`. |
+| `setup sim` | Builds the simulator from source (`tools/dev/sim/`, 2 minutes) and keeps the result until its recipe changes. |
 | `test [NAME...]` | All tests, each with its own files and network. About 3 minutes; one name takes seconds. |
 | `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. `--seconds 60` for a change to the interface, longer for a hunt. `--seed` repeats a run. |
 | `upstream` | What discfw did since we last looked. |

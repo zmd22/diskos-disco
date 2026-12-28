@@ -3,7 +3,7 @@
 # Copyright (C) 2026 diskOS contributors
 """The steps of working on Disco that come back every time, as one command. For a Linux work machine, as root.
 
-    tools/disco setup [tests]                      tools, compiler and simulator, if they aren't there yet; or only what the tests need
+    tools/disco setup [tests|sim]                  tools, compiler and simulator, if they aren't there yet; or only what the tests need
     tools/disco build sim|disc                     the interface for the simulator, or for the Disc (prints its SHA-256)
     tools/disco sim start [SCREEN] [--theme T] [--size 0-2] [--set KEY=VALUE]
     tools/disco sim do tap X Y / hold X Y / swipe X Y X Y / wait S / shot [FILE] ...
@@ -76,11 +76,7 @@ TEST_PACKAGES = "build-essential pkg-config mpd mpc iproute2 sqlite3 squashfs-to
 
 def setup_tests():
     """What the tests need: no compiler for the Disc, no simulator. The job on GitHub starts here too (.github/workflows/test.yml)."""
-    missing = [p for p in TEST_PACKAGES if subprocess.run(["dpkg", "-s", p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode]
-    if missing:
-        env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
-        run("apt-get", "update", "-q", stdout=subprocess.DEVNULL)
-        run("apt-get", "install", "-y", "-q", "--no-install-recommends", *missing, env=env, stdout=subprocess.DEVNULL)
+    install(TEST_PACKAGES)
     if subprocess.run([sys.executable, "-c", "import av, unicorn, aiosendspin, PIL, numpy"], stderr=subprocess.DEVNULL).returncode:
         run(sys.executable, "-m", "pip", "install", "-q", "--root-user-action=ignore", "-r", HERE / "tests-requirements.txt")
     if not (WORK / "base/usr/sbin/discd").exists():          # a program of the discfw release Disco is built on, for its test
@@ -93,23 +89,65 @@ def setup_tests():
         run("unsquashfs", "-no-progress", "-f", "-d", WORK / "base", image, "usr/sbin/discd", stdout=subprocess.DEVNULL)
 
 
+SIM_PACKAGES = "mpd mpc alsa-utils libmpdclient2t64 libasan8 libubsan1 libglib2.0-0t64 libfmt9 python3-pil".split()   # mpd: for its libraries
+
+
+def install(packages):
+    missing = [p for p in packages if subprocess.run(["dpkg", "-s", p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode]
+    if missing:
+        run("apt-get", "update", "-q", stdout=subprocess.DEVNULL)
+        run("apt-get", "install", "-y", "-q", "--no-install-recommends", *missing, env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
+            stdout=subprocess.DEVNULL)
+
+
+def setup_sim():
+    """The simulator, built from source by tools/dev/sim/build.py. That takes two minutes, so the result is kept until something in it changes."""
+    h = hashlib.sha256(base_version().encode())
+    for f in sorted((HERE / "sim").glob("*.*")) + sorted(p for p in (TOP / "discfw/overlay/usr").rglob("*") if p.is_file()):
+        h.update(f.read_bytes())
+    recipe = h.hexdigest()[:12]
+    mark = SIM / ".recipe"
+    install(SIM_PACKAGES)
+    if not mark.exists() or mark.read_text() != recipe:
+        if SIM.exists():
+            sim_stop()
+        kept = (SHARED if SHARED.is_dir() else WORK) / f"simulator/sim-{recipe}.tar.gz"
+        if kept.exists():
+            shutil.rmtree(SIM, ignore_errors=True)
+            run("tar", "xzf", kept, "-C", SIM.parent)
+        else:
+            print("building the simulator (about 2 minutes)", flush=True)
+            WORK.mkdir(parents=True, exist_ok=True)
+            logged(WORK / "build-simulator.log", sys.executable, HERE / "sim/build.py", base_version(), env={**os.environ, "DISCO_WORK": str(WORK)})
+            mark.write_text(recipe)
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            run("tar", "czf", kept, "-C", SIM.parent, SIM.name)
+    subprocess.run(["service", "mpd", "stop"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for d in (CONF.parent, Path("/media/sd"), Path("/tmp/sdcard")):
+        d.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(SIM / "asound.conf", "/etc/asound.conf")
+    if not CONF.exists():
+        shutil.copy2(SIM / "diskos.conf", CONF)
+    if not (SIM / "state/fb").exists():
+        (SIM / "state/fb").write_bytes(bytes(360 * 360 * 4))
+    for t in ("touch0", "touch1"):
+        if not (SIM / "state" / t).exists():
+            os.mkfifo(SIM / "state" / t)
+    first_song()
+
+
 def setup(a=None):
     if a and a.what == "tests":
         setup_tests()
         return print("ready for the tests")
+    if a and a.what == "sim":
+        setup_sim()
+        return print("the simulator is ready")
     if not shutil.which("ccache") or not shutil.which("unsquashfs") or not Path("/opt/mipsel-n2008-musl-cross").is_dir():
         print("installing the tools (about 100 seconds)")
         run("bash", HERE / "setup-machine.sh", cwd=TOP.parent)
-    if not (SIM / "bin" / "discsys").exists():
-        tar = SHARED / "disco-on-discfw/simulator/sim.tar.gz"
-        if not tar.exists():
-            die(f"the simulator isn't at {tar}")
-        SIM.mkdir(parents=True, exist_ok=True)
-        run("tar", "xzf", tar, "-C", SIM)
-    if not (SIM / "state" / "touch1").exists() or not CONF.exists() or not Path("/etc/asound.conf").exists():
-        run("bash", SIM / "setup.sh", stdout=subprocess.DEVNULL)
+    setup_sim()
     setup_tests()
-    first_song()
     print("ready")
 
 
@@ -125,7 +163,16 @@ def first_song():
     sim_stop()
     set_conf({**NO_TIPS, "theme_preset": presets()["Dunkel"], "font_size": 2})
     env = sim_services()
+    db = CONF.parent / "fiio/db/song.db"
+    first = not db.exists()                                  # then Disco reads the card by itself
     sim_ui(exe, "home", env)
+    end = time.time() + 60
+    while first and time.time() < end and subprocess.run(["sqlite3", db, "select count(*) from SONG"], capture_output=True).stdout.strip() in (b"", b"0"):
+        time.sleep(0.5)
+    if first:
+        time.sleep(3)
+        sim_stop()
+        return first_song()
     act("tap 130 257 wait 2".split())                        # Shuffle all
     run("mpc", "-q", "pause", env={**env, "MPD_HOST": "/run/mpd.sock"})
     time.sleep(2)
@@ -281,9 +328,18 @@ def sim_stop():
     die("a program of the simulator doesn't stop")
 
 
+def insert_card():
+    """A filesystem of its own, or Disco takes the card for missing and doesn't read it. Gone after a restart of the machine."""
+    card = Path("/media/sd")
+    if not card.is_mount():
+        run("mount", "-t", "tmpfs", "sd", card)
+        run("cp", "-r", f"{SIM}/music/.", card)
+    if not Path("/tmp/sdcard").is_mount():
+        run("mount", "--bind", card, "/tmp/sdcard")
+
+
 def sim_services():
-    if not os.listdir("/tmp/sdcard"):                        # gone after a restart of the machine: then no song can play
-        run("mount", "--bind", "/media/sd", "/tmp/sdcard")
+    insert_card()
     env = {**os.environ, "SIM": str(SIM / "state"), "DISC_RUN_DIR": "/run", "DISC_DATA_DIR": str(SIM / "data"), "DISC_SHARE_DIR": str(SIM / "share"),
            "DISC_LIBEXEC_DIR": str(SIM / "lib"), "DISC_RELEASE": str(SIM / "release"), "DISC_MUSIC_ROOT": "/media/sd",
            "PATH": os.environ["PATH"] + f":{SIM}/bin"}
@@ -552,7 +608,7 @@ ROBOT_FLAGS = "-g1 -fno-omit-frame-pointer -fsanitize=address"
 ALONE_SIM = """set -e
 mount --make-rprivate /
 s=$(mktemp -d); mount -t tmpfs s "$s"
-mkdir -p "$s/tmp/sdcard" "$s/run"; cp -a /tmp/sim "$s/tmp/sim"; cp -a /usr/data "$s/data"; cp -a /media/sd "$s/sd"
+mkdir -p "$s/tmp/sdcard" "$s/run"; cp -a /tmp/sim "$s/tmp/sim"; cp -a /usr/data "$s/data"; mkdir "$s/sd"; mount -t tmpfs sd "$s/sd"; cp -a /media/sd/. "$s/sd"
 mount --bind "$s/data" /usr/data; mount --bind "$s/run" /run; mount --bind "$s/sd" /media/sd; mount --bind "$s/sd" "$s/tmp/sdcard"
 mount --rbind "$s/tmp" /tmp; ip link set lo up
 exec setpriv --bounding-set=-sys_time,-sys_boot,-sys_module python3 "$1" "$2"    # Date & Time would set this machine's clock
@@ -703,7 +759,7 @@ def versions(a):
 def main():
     p = argparse.ArgumentParser(prog="tools/disco", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
-    c = s.add_parser("setup"); c.add_argument("what", nargs="?", choices=["tests"]); c.set_defaults(go=setup)
+    c = s.add_parser("setup"); c.add_argument("what", nargs="?", choices=["tests", "sim"]); c.set_defaults(go=setup)
     c = s.add_parser("build"); c.add_argument("target", choices=["sim", "disc"]); c.set_defaults(go=build)
     c = s.add_parser("sim"); c.add_argument("what", choices=["start", "do", "stop"]); c.add_argument("words", nargs="*")
     c.add_argument("--theme"); c.add_argument("--size", choices=list(SIZES)); c.add_argument("--set", action="append", default=[]); c.set_defaults(go=sim)
