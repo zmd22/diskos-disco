@@ -115,7 +115,8 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 
 `tools/disco test` runs all of them, `tools/disco test NAME` one. The larger ones:
 
-- `tools/disco robot` ([`tools/dev/robot.py`](../tools/dev/robot.py), [`ui/tests/robot.c`](../ui/tests/robot.c)): a crawler and random touches in the real interface, in every theme.
+- `tools/disco robot` ([`tools/dev/robot.py`](../tools/dev/robot.py), [`ui/tests/robot.c`](../ui/tests/robot.c)): a crawler and random touches in the real interface, in every theme. `tools/disco setup sim` builds the simulator for it
+  from source ([`tools/dev/sim/`](../tools/dev/sim/), 2 minutes) and keeps it until its recipe changes. On GitHub it is the workflow Robots, started by hand.
 - `ui/tests/ipc_mpd_test.py`: the player link and the queue against a real MPD 0.24.
 - `ui/tests/eqstore_test.py`: the equalizer's presets; with `DISCFW_SRC=<discfw>/src` also that discfw sounds as the graph shows.
 - `ui/tests/touch_queue_test.c`: quick taps while the screen is busy; how to build it stands at its top.
