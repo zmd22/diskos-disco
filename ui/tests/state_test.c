@@ -3,6 +3,7 @@
 #include "state.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 static int calls[2], seen_batt, seen_wifi;
 static lv_obj_t *seen_widget;
@@ -48,6 +49,24 @@ int main(void) {
     state_set_status((disc_status_t){ 20, 0, 0, 1 });
     state_set_status((disc_status_t){ 21, 0, 0, 1 });
     assert(calls[1] == 4 && seen_batt == 21 && !lv_obj_is_valid(c));
+    /* the clock and the weather line, each with its own watchers */
+    assert(!strcmp(state_clock()->time, "--:--") && !state_clock()->date[0] && !state_weather()->line[0]);
+    calls[1] = 0;
+    b = lv_obj_create(root);
+    state_watch_clock(b, show_b);
+    assert(calls[1] == 1);
+    state_set_clock("14:05", "Mon 28 Dec");
+    state_set_clock("14:05", "Mon 28 Dec");
+    assert(calls[1] == 2 && !strcmp(state_clock()->time, "14:05"));
+    state_set_clock("14:05", "Tue 29 Dec");         /* the date alone is a change too */
+    state_set_weather("*  14\xC2\xB0" "C  Partly cloudy");
+    assert(calls[1] == 3);
+    assert(!strcmp(state_weather()->temp, "*  14\xC2\xB0" "C") && !strcmp(state_weather()->brief, "* 14\xC2\xB0"));
+    state_set_weather("*  -3\xC2\xB0" "F  Fog");
+    assert(!strcmp(state_weather()->temp, "*  -3\xC2\xB0" "F") && !strcmp(state_weather()->brief, "* -3\xC2\xB0"));
+    state_set_weather("");                          /* switched off */
+    assert(!state_weather()->temp[0] && !state_weather()->brief[0]);
+
     puts("ok");
     return 0;
 }

@@ -43,7 +43,7 @@ LV_FONT_DECLARE(font_weather20)
 const char *const saver_style_names[SAVER_STYLES] = { "Theme", "Cover", "Analog", "Minimal", "Digital", "Vinyl", "Ring" };
 
 /* what the screensaver was told last */
-static char g_time[16] = "--:--", g_date[32], g_wx[160], g_title[256], g_artist[256];
+static char g_title[256], g_artist[256];
 static int g_have;                                   /* a song (or a mode's lines) */
 
 static lv_obj_t *g_box, *g_clock, *g_mer, *g_datel, *g_wxl, *g_battl, *g_titlel, *g_artistl, *g_draw, *g_pic;
@@ -108,7 +108,7 @@ static int width(const char *t, const lv_font_t *f) {
 static void clock_put(void) {
     if (!g_clock) return;
     char hm[16];
-    snprintf(hm, sizeof hm, "%s", g_time);
+    snprintf(hm, sizeof hm, "%s", state_clock()->time);
     char *mer = strchr(hm, ' ');
     if (mer) *mer++ = 0;
     const lv_font_t *f = lv_obj_get_style_text_font(g_clock, 0), *mf = lv_obj_get_style_text_font(g_mer, 0);
@@ -139,8 +139,8 @@ static void clock_new(int y, int room) {
 /* "<icon>  14°C  Partly cloudy": the whole reading, or without the words */
 static void weather_put(void) {
     if (!g_wxl) return;
-    char s[sizeof g_wx];
-    snprintf(s, sizeof s, "%s", g_wx);
+    char s[sizeof state_weather()->line];
+    snprintf(s, sizeof s, "%s", state_weather()->line);
     char *a = strstr(s, "  "), *b = a ? strstr(a + 2, "  ") : NULL;
     if (b && (g_style != SAVER_DIGITAL || width(s, &g_wxfont) > lv_obj_get_style_width(g_wxl, 0))) *b = 0;
     ot_put(g_wxl, s);
@@ -204,7 +204,7 @@ static void cover_new(void) {
     shade(0, 90, 40, 40);
     shade(90, 140, 40, 226);
     shade(230, 130, 226, 226);
-    g_datel = text(g_date, TF(UI_18), 0xD6D6DA, 260, 133);
+    g_datel = text(state_clock()->date, TF(UI_18), 0xD6D6DA, 260, 133);
     clock_new(208, 280);
     g_titlel = text("", names(TF(UI_20), 20), WHITE, 256, 262);
     g_artistl = text("", names(TF(UI_16), 16), GREY, 214, 290);
@@ -271,8 +271,8 @@ static void date_put(void) {
         if (!hit) break;
     }
     lv_obj_align(g_datel, LV_ALIGN_CENTER, SPOT[i].x, SPOT[i].y);
-    char s[sizeof g_date];
-    snprintf(s, sizeof s, "%s", g_date);
+    char s[sizeof state_clock()->date];
+    snprintf(s, sizeof s, "%s", state_clock()->date);
     char *month = strrchr(s, ' ');
     if (month && i >= 2) *month = 0;                                             /* "Sun 27": the numeral stands close by */
     ot_put(g_datel, s);
@@ -300,7 +300,7 @@ static void analog_new(void) {
         lv_obj_set_style_text_color(n, rgb(WHITE), 0);
         lv_obj_align(n, LV_ALIGN_CENTER, N[i].x, N[i].y);
     }
-    g_datel = text(g_date, TF(UI_16), GREY, 112, 234);
+    g_datel = text(state_clock()->date, TF(UI_16), GREY, 112, 234);
     g_draw = canvas(hands_draw);
     g_s = -1;
     hands_tick();
@@ -511,10 +511,10 @@ static void battery_put(void) {                      /* under the weather, or in
     int charging = state_status()->charging, pct = state_status()->batt;
     if (pct >= 0) snprintf(b, sizeof b, "%s  %d%%", ot_batt_glyph(pct, charging), pct);
     ot_put(g_battl, b);
-    lv_obj_set_y(g_battl, g_wx[0] ? 276 : 246);
+    lv_obj_set_y(g_battl, state_weather()->line[0] ? 276 : 246);
 }
 static void digital_new(void) {
-    g_datel = text(g_date, TF(UI_22), WHITE, 250, 92);
+    g_datel = text(state_clock()->date, TF(UI_22), WHITE, 250, 92);
     clock_new(MID, 300);
     weather_new(290, 244);
     g_battl = text("", TF(UI_16), 0x7E7E84, 200, 276);
@@ -545,6 +545,21 @@ void saver_style_hide(void) {
     g_disc = g_label = NULL;
     g_spinning = 0;
 }
+static void clock_show(lv_obj_t *box) {
+    (void)box;
+    clock_put();
+    if (g_style == SAVER_ANALOG) date_put();
+    else if (g_datel) ot_put(g_datel, state_clock()->date);
+}
+static void weather_show(lv_obj_t *box) {
+    (void)box;
+    weather_put();
+    battery_put();                                   /* it moves up into an empty weather line */
+}
+static void battery_show(lv_obj_t *box) {
+    (void)box;
+    battery_put();
+}
 void saver_style_show(lv_obj_t *root) {
     saver_style_hide();
     int s = saver_style_get();
@@ -569,22 +584,10 @@ void saver_style_show(lv_obj_t *root) {
     else if (s == SAVER_DIGITAL) digital_new();
     else if (s == SAVER_RING) ring_new();
     song_put();
+    state_watch_clock(g_box, clock_show);
+    state_watch_weather(g_box, weather_show);
+    state_watch_status(g_box, battery_show);
     if (s == SAVER_ANALOG || s == SAVER_RING) g_tick = lv_timer_create(tick, 1000, NULL);
-}
-void saver_style_clock(const char *t, const char *date) {
-    snprintf(g_time, sizeof g_time, "%s", t && t[0] ? t : "--:--");
-    snprintf(g_date, sizeof g_date, "%s", date ? date : "");
-    if (!g_box) return;
-    clock_put();
-    if (g_style == SAVER_ANALOG) date_put();
-    else if (g_datel) ot_put(g_datel, g_date);
-    battery_put();
-}
-void saver_style_weather(const char *s) {
-    snprintf(g_wx, sizeof g_wx, "%s", s ? s : "");
-    if (!g_box) return;
-    weather_put();
-    battery_put();
 }
 void saver_style_track(const char *title, const char *artist) {
     g_have = title != NULL;

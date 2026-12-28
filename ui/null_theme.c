@@ -41,7 +41,6 @@ static lv_font_t music_fonts[4][5];
 static lv_obj_t *qdate, *qbicon, *qsun, *track_hit, *album_hit, *gesture_feedback, *feedback_icon;
 static lv_timer_t *track_tap_timer;
 static lv_obj_t *music_weather, *saver_bg, *saver_wash;
-static char music_clock_text[32] = "--:--";
 static const lv_font_t *music_font(int role)
 {
     int set = simple_cfg_get_int("null_music_fonts", 0);
@@ -546,10 +545,20 @@ static void clock_event(lv_event_t *e)
                !lv_obj_has_flag(clock_box, LV_OBJ_FLAG_HIDDEN) && simple_cfg_get_int("clock_weather", 1))
         weather_app_open();                                   /* weather hidden: the clock isn't a button */
 }
-void null_home_clock(const char *t) {
-    snprintf(music_clock_text, sizeof music_clock_text, "%s", t ? t : "--:--");
-    text_set(music_clock, music_clock_text);
-    text_set(qdate, music_clock_text);
+static void music_clock_show(lv_obj_t *l)
+{
+    text_set(l, state_clock()->time);
+}
+static void music_weather_show(lv_obj_t *l)
+{
+    char clean[96];                                           /* without the degree sign */
+    size_t n = 0;
+    for (const char *p = state_weather()->temp; *p; p++) {
+        if (!strncmp(p, "\xC2\xB0", 2)) p++;
+        else clean[n++] = *p;
+    }
+    clean[n] = 0;
+    text_set(l, clean);
 }
 static void status_show(lv_obj_t *l)
 {
@@ -659,6 +668,8 @@ void null_home_create(lv_obj_t *r)
     null_options_changed();
     null_clockinfo_apply();
     state_watch_status(music_status, status_show);
+    state_watch_clock(music_clock, music_clock_show);
+    state_watch_weather(music_weather, music_weather_show);
 }
 /* Nothing playing: the size of the library under the title, and Shuffle all / Browse where the progress line was */
 static lv_obj_t *idle_row;
@@ -905,6 +916,7 @@ static void qs_construct(void)
     lv_obj_set_style_border_opa(qpanel, 45, 0);
     qdate = text(qpanel, "", 8, 8, 200, TF(HEADER), TC(TEXT_PRIMARY));
     lv_obj_set_style_text_align(qdate, LV_TEXT_ALIGN_CENTER, 0);
+    state_watch_clock(qdate, music_clock_show);
     qcover = box(qpanel, 72, 246, 72, 72);
     lv_obj_set_style_shadow_color(qcover, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_shadow_width(qcover, 18, 0);
@@ -1006,7 +1018,6 @@ void null_qs_build(void)
     if (!qroot)
         return;
     qs_construct();
-    text_set(qdate, music_clock_text);
     int items[QS_MAX_ITEMS];
     int count = quicksettings_items_load(items);
     qcount = count;
@@ -1048,20 +1059,6 @@ static void radio_state(void)
 }
 void null_qs_refresh(void) {
     radio_state();
-}
-void null_home_weather(const char *weather) {
-    char clean[128];
-    size_t n = 0;
-    const unsigned char *p = (const unsigned char *)(weather ? weather : "");
-    while (*p && n+1 < sizeof clean) {
-        if (p[0] == 0xc2 && p[1] == 0xb0) {
-            p += 2;
-            continue;
-        }
-        clean[n++] = *p++;
-    }
-    clean[n] = 0;
-    if (music_weather) text_set(music_weather, clean);
 }
 static void time_fmt(char *b, size_t n, long ms)
 {
@@ -1346,42 +1343,21 @@ void null_options_changed(void)
 static lv_obj_t *sclock, *sdate, *sweather, *sweather_icon, *strack, *sartist;
 extern const lv_font_t null_pixel_70, null_fine_24, null_weather_32;
 static lv_font_t saver_weather_font;
-void null_saver_create(lv_obj_t *r)
-{
-    saver_bg = lv_image_create(r);
-    lv_obj_remove_flag(saver_bg, LV_OBJ_FLAG_CLICKABLE);
-    saver_wash = box(r, 0, 0, 360, 360);
-    lv_obj_set_style_bg_color(saver_wash, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(saver_wash, 179, 0);
-    saver_weather_font = null_fine_24;
-    saver_weather_font.fallback = ui_font_cjk(20);
-    sweather_icon = text(r, "", 56, 62, 40, &null_weather_32, TC(TEXT_SECONDARY));
-    sweather = text(r, "", 104, 64, 204, &saver_weather_font, TC(TEXT_SECONDARY));
-    lv_obj_set_style_text_align(sweather, LV_TEXT_ALIGN_LEFT, 0);
-    lv_label_set_long_mode(sweather, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    sclock = text(r, "--:--", 20, 108, 320, &null_pixel_70, TC(TEXT_PRIMARY));
-    sdate = text(r, "", 44, 196, 272, TF(UI_20), TC(TEXT_SECONDARY));
-    lv_label_set_long_mode(sdate, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    strack = text(r, "", 40, 237, 280, &music_fonts[0][0], TC(TEXT_PRIMARY));
-    sartist = text(r, "", 60, 279, 240, TF(UI_20), TC(TEXT_SECONDARY));
-    lv_label_set_long_mode(strack, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_label_set_long_mode(sartist, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    keep_tree(r);
-    null_art_changed();
-}
-void null_saver_clock(const char *t, const char *d)
+static void saver_clock_show(lv_obj_t *l)
 {
     char clock[32], date[80];
-    snprintf(clock, sizeof clock, "%s", t ? t : "--:--");
+    (void)l;
+    snprintf(clock, sizeof clock, "%s", state_clock()->time);
     char *suffix = strchr(clock, ' ');
     if (suffix) *suffix++ = 0;
     text_set(sclock, clock);
-    snprintf(date, sizeof date, "%s%s%s", d ? d : "", suffix ? "  " : "", suffix ? suffix : "");
+    snprintf(date, sizeof date, "%s%s%s", state_clock()->date, suffix ? "  " : "", suffix ? suffix : "");
     text_set(sdate, date);
 }
-void null_saver_weather(const char *w)
+static void saver_weather_show(lv_obj_t *l)
 {
-    const unsigned char *p = (const unsigned char *)(w ? w : "");
+    (void)l;
+    const unsigned char *p = (const unsigned char *)state_weather()->line;
     while (*p == ' ') p++;
     char icon[4] = "";
     if (p[0] >= 0xe0 && p[0] <= 0xef && p[1] && p[2]) {
@@ -1405,6 +1381,31 @@ void null_saver_weather(const char *w)
         lv_obj_set_width(sweather, 272);
         lv_obj_set_style_text_align(sweather, LV_TEXT_ALIGN_CENTER, 0);
     }
+}
+void null_saver_create(lv_obj_t *r)
+{
+    saver_bg = lv_image_create(r);
+    lv_obj_remove_flag(saver_bg, LV_OBJ_FLAG_CLICKABLE);
+    saver_wash = box(r, 0, 0, 360, 360);
+    lv_obj_set_style_bg_color(saver_wash, TC(CANVAS), 0);
+    lv_obj_set_style_bg_opa(saver_wash, 179, 0);
+    saver_weather_font = null_fine_24;
+    saver_weather_font.fallback = ui_font_cjk(20);
+    sweather_icon = text(r, "", 56, 62, 40, &null_weather_32, TC(TEXT_SECONDARY));
+    sweather = text(r, "", 104, 64, 204, &saver_weather_font, TC(TEXT_SECONDARY));
+    lv_obj_set_style_text_align(sweather, LV_TEXT_ALIGN_LEFT, 0);
+    lv_label_set_long_mode(sweather, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    sclock = text(r, "--:--", 20, 108, 320, &null_pixel_70, TC(TEXT_PRIMARY));
+    sdate = text(r, "", 44, 196, 272, TF(UI_20), TC(TEXT_SECONDARY));
+    lv_label_set_long_mode(sdate, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    strack = text(r, "", 40, 237, 280, &music_fonts[0][0], TC(TEXT_PRIMARY));
+    sartist = text(r, "", 60, 279, 240, TF(UI_20), TC(TEXT_SECONDARY));
+    lv_label_set_long_mode(strack, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_label_set_long_mode(sartist, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    keep_tree(r);
+    state_watch_clock(sclock, saver_clock_show);
+    state_watch_weather(sweather, saver_weather_show);
+    null_art_changed();
 }
 void null_saver_track(const char *t, const char *a)
 {

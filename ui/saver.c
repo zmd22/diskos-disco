@@ -119,27 +119,15 @@ void saver_show_sync(void) {
     if (screen_built(SCR_SAVER)) saver_mode_sync();
 }
 
-void saver_set_clock(const char *t, const char *date) {
-    int gif = gif_saver_on();
-    gif_saver_clock(t);
-    saver_style_clock(t, date);
+/* What has no event of its own: a GIF that turned out damaged, another mode's rate, codec and song,
+ * the song's progress in Graphite, the settings of Zune's lock screen. */
+void saver_tick(void) {
     if (!screen_built(SCR_SAVER)) return;
-    if (gif && !gif_saver_on()) saver_entered(g_root);   /* it turned out to be damaged further in */
-    if (screen_current() == SCR_SAVER) saver_mode_sync();   /* keep rate, codec and song up to date */
+    if (gif_saver_broken()) saver_entered(g_root);
+    if (screen_current() == SCR_SAVER) saver_mode_sync();
     if (!g_theme_built) return;
-    if (th_null()) null_saver_clock(t, date);
-    else if (own_theme()) own_theme()->saver_clock(t, date);
-    else if (th_disco_family()) dsaver_set_clock(t);
-    else if (th_braun()) bsaver_set_clock(t);
-    else if (th_zune()) zsaver_set_clock(t);
-    else if (th_classic()) csaver_set_clock(t, date);
-}
-void saver_set_weather(const char *text) {
-    saver_style_weather(text);
-    if (!g_theme_built) return;
-    if (th_null()) null_saver_weather(text);
-    else if (th_disco_family() && !own_theme()) dsaver_set_weather(text);
-    else if (th_braun()) bsaver_set_weather(text);
+    if (th_zune()) zsaver_tick();
+    else if (th_classic()) csaver_tick();
 }
 
 /* Outside Playback, a song update redraws the mode lines instead of showing the local song. */

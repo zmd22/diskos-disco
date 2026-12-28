@@ -8,6 +8,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "config.h"
+#include "own_theme.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -276,7 +277,6 @@ static const citem_t ITEMS[] = {
 };
 #define CN ((int)(sizeof ITEMS / sizeof ITEMS[0]))
 static lv_obj_t *g_home_state;   /* play / pause glyph at the left of Home's title bar */
-static lv_obj_t *g_home_clock;   /* Home's title: the time */
 
 static void item_cb(lv_event_t *e) {
     if (screen_press_was_long()) return;
@@ -333,7 +333,7 @@ void chome_create(lv_obj_t *root) {
     lv_obj_set_style_text_color(g_home_state, TC(TEXT_PRIMARY), 0);
     lv_obj_set_pos(g_home_state, 72, CL_TITLE_Y - 8);
     state_paint(ui_is_playing());
-    g_home_clock = title_label(root, "Graphite");
+    ot_watch_time(title_label(root, "Graphite"));            /* Home's title: the time */
     classic_battery(root, 258, CL_TITLE_Y - 7);
     rule(root, CL_RULE_Y);
     lv_obj_t *list = classic_list(root, CL_LIST_Y, CLASSIC_LIST_H);   /* whole rows only */
@@ -341,9 +341,6 @@ void chome_create(lv_obj_t *root) {
         lv_obj_t *r = classic_row(list, ITEMS[i].label, ITEMS[i].arrow);
         ui_on(r, item_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, ITEMS[i].action, UI_CORE);
     }
-}
-void chome_set_clock(const char *t) {
-    if (g_home_clock && t) lv_label_set_text(g_home_clock, t);
 }
 void chome_set_now_playing(const char *title, const char *artist, int playing) {
     (void)title;
@@ -497,7 +494,7 @@ void classic_np_num(const char *num) {
 }
 
 /* ---- lock screen: battery, big clock, date, a rule, the track and its progress, "tap to wake" ---- */
-static lv_obj_t *g_sv_clock, *g_sv_date, *g_sv_title, *g_sv_artist, *g_sv_state, *g_sv_bar;
+static lv_obj_t *g_sv_title, *g_sv_artist, *g_sv_state, *g_sv_bar;
 static lv_obj_t *sv_label(lv_obj_t *root, const lv_font_t *f, lv_color_t c, int y, int w) {
     lv_obj_t *l = lv_label_create(root);
     kit_keep(l);
@@ -512,15 +509,15 @@ static lv_obj_t *sv_label(lv_obj_t *root, const lv_font_t *f, lv_color_t c, int 
 }
 static void sv_deleted(lv_event_t *e) {
     (void)e;
-    g_sv_clock = g_sv_date = g_sv_title = g_sv_artist = g_sv_state = g_sv_bar = NULL;
+    g_sv_title = g_sv_artist = g_sv_state = g_sv_bar = NULL;
 }
 void csaver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_add_event_cb(root, sv_deleted, LV_EVENT_DELETE, NULL);
     classic_battery(root, 165, 44);
-    g_sv_clock = sv_label(root, TF(SAVER_CLOCK), TC(TEXT_PRIMARY), 98, 300);
-    g_sv_date = sv_label(root, TF(DATE), TC(TEXT_MUTED), 178, 260);
+    ot_watch_time(sv_label(root, TF(SAVER_CLOCK), TC(TEXT_PRIMARY), 98, 300));
+    ot_watch_date(sv_label(root, TF(DATE), TC(TEXT_MUTED), 178, 260));
     lv_obj_t *r = plain(root);
     lv_obj_set_pos(r, 70, 204);
     lv_obj_set_size(r, 220, 1);
@@ -563,9 +560,7 @@ static void sv_progress(void) {
     else lv_obj_add_flag(g_sv_bar, LV_OBJ_FLAG_HIDDEN);
     if (g_sv_state) lv_label_set_text(g_sv_state, on ? (playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE) : "");
 }
-void csaver_set_clock(const char *t, const char *date) {
-    if (g_sv_clock) lv_label_set_text(g_sv_clock, t ? t : "--:--");
-    if (g_sv_date) lv_label_set_text(g_sv_date, date ? date : "");
+void csaver_tick(void) {
     sv_progress();
 }
 void csaver_set_track(const char *title, const char *artist) {

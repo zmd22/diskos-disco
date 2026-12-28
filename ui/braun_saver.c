@@ -6,6 +6,7 @@
 #include "screens.h"
 #include "braun.h"
 #include "braun_saver.h"
+#include "state.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +17,6 @@
 #define RD 172
 static lv_obj_t *g_hh, *g_mm, *g_wx, *g_date, *g_title, *g_artist;
 static lv_point_precise_t g_hp[2], g_mp[2];
-static char g_last[16];
 
 static lv_obj_t *mkline(lv_obj_t *root, int w) {
     lv_obj_t *l = lv_line_create(root);
@@ -44,6 +44,13 @@ static void hands_now(void) {
     snprintf(d, sizeof d, "%s %d", WD[tm.tm_wday], tm.tm_mday);
     lv_label_set_text(g_date, d);
 }
+static void minute_show(lv_obj_t *hour_hand) {
+    (void)hour_hand;
+    hands_now();
+}
+static void weather_show(lv_obj_t *l) {
+    br_weather_text(l, state_weather()->line);
+}
 static lv_obj_t *line_label(lv_obj_t *root, const lv_font_t *f, uint32_t col, int w, int y) {
     lv_obj_t *l = br_label(root, "", f, col);
     lv_obj_set_size(l, w, lv_font_get_line_height(f));
@@ -69,15 +76,8 @@ void bsaver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(dim, br_dark() ? 80 : 110, 0);
     lv_obj_clear_flag(dim, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     br_keep_tree(root);
-    hands_now();
-}
-void bsaver_set_clock(const char *t) {                          /* the hands move when the minute changes */
-    if (!g_hh || !t || !strcmp(t, g_last)) return;
-    strncpy(g_last, t, sizeof g_last - 1);
-    hands_now();
-}
-void bsaver_set_weather(const char *s) {
-    br_weather_text(g_wx, s);
+    state_watch_clock(g_hh, minute_show);
+    state_watch_weather(g_wx, weather_show);
 }
 void bsaver_set_track(const char *title, const char *artist) {
     int have = title != NULL;

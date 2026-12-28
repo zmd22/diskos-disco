@@ -12,6 +12,7 @@
 #include <math.h>
 #include "textutil.h"
 #include "zune_dial.h"
+#include "state.h"
 #include <string.h>
 #include <stdint.h>
 #include <pthread.h>
@@ -360,19 +361,9 @@ void weather_set_enabled(int on)
         g_fails = 0;
     }
     else    {
-        home_set_weather("");
-        saver_set_weather("");
+        state_set_weather("");
     }
 }
-/* the screensaver has just been built: the last reading, if there is one */
-void weather_republish(void) {
-    char w[sizeof g_wbuf];
-    pthread_mutex_lock(&g_wx_mu);
-    snprintf(w, sizeof w, "%s", g_wbuf);
-    pthread_mutex_unlock(&g_wx_mu);
-    if (g_have && simple_cfg_get_int("weather_on", 1)) saver_set_weather(w);
-}
-
 void weather_poll(lv_timer_t *t)
 {
     (void)t;
@@ -420,8 +411,7 @@ void weather_poll(lv_timer_t *t)
                                     * lock and the next fetch only starts below, after this use. */
             g_have = 1;
             g_fails = 0;
-            home_set_weather(g_wbuf);
-            saver_set_weather(g_wbuf);
+            state_set_weather(g_wbuf);
             if (screen_current() == SCR_WEATHER) forecast_fetch_async();   /* Wi-Fi came back while it is open */
         }
         weather_app_refresh();     /* shows data, or "Weather unavailable" if none yet */

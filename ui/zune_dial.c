@@ -470,7 +470,7 @@ static void zst_paint(int k) {
     if (!g_zst[k].row) return;
     char t[32];
     int pct = state_status()->batt, chg = state_status()->charging;
-    snprintf(t, sizeof t, "%s", zhome_time());
+    snprintf(t, sizeof t, "%s", state_clock()->time);
     if (g_zst[k].scr == SCR_QUICK && pct >= 0) {
         char clock[32];
         snprintf(clock, sizeof clock, "%s", t);

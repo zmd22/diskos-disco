@@ -7,8 +7,6 @@
 #include <stdbool.h>
 
 void bhome_create(lv_obj_t *root);
-void bhome_set_clock(const char *t, const char *s);
-void bhome_set_weather(const char *s);
 void bhome_set_now_playing(const char *title, const char *artist, bool playing);
 
 #endif

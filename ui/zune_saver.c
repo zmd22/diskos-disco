@@ -89,6 +89,15 @@ static void zprog_tick(lv_timer_t *t) {
     if (width > 132) width = 132;
     if (lv_obj_get_style_width(Z.pfill, 0) != width) lv_obj_set_width(Z.pfill, width);
 }
+static void batt_show(lv_obj_t *l) {
+    char b[16] = "";
+    if (state_status()->batt >= 0) snprintf(b, sizeof b, "%d%%", state_status()->batt);
+    lv_label_set_text(l, b);
+}
+static void clock_show(lv_obj_t *root) {
+    (void)root;
+    zsaver_tick();
+}
 void zsaver_create(lv_obj_t *root) {
     memset(&Z, 0, sizeof Z);
     Z.root = root;
@@ -155,6 +164,8 @@ void zsaver_create(lv_obj_t *root) {
     lv_obj_align(Z.idate, LV_ALIGN_TOP_MID, 0, 250);
     Z.have = -1;
     zprog_tick(NULL);
+    state_watch_status(Z.batt, batt_show);
+    state_watch_clock(root, clock_show);
 }
 static void layout(void) {
     int m = Z.have > 0 && simple_cfg_get_int("zlock_src", 0) == 0;   /* Clock Only: the big clock even with music */
@@ -176,18 +187,14 @@ static void layout(void) {
     show(Z.imer, !m && lv_label_get_text(Z.imer)[0]);
     zsaver_set_visible(screen_current() == SCR_SAVER && !ui_display_is_off());
 }
-void zsaver_set_clock(const char *t) {
+void zsaver_tick(void) {
     if (!Z.root) return;
-    const char *input = t ? t : "--:--";
+    const char *input = state_clock()->time;
     time_t now = time(NULL);
     struct tm tm;
     localtime_r(&now, &tm);
     int day = tm.tm_year*366+tm.tm_yday, tint_now = zlock_tint(), source = simple_cfg_get_int("zlock_src", 0);
     uint32_t ac_now = lv_color_to_u32(TC(ACCENT_PRIMARY));
-    char battery[16] = "";
-    int bp = state_status()->batt;
-    if (bp >= 0) snprintf(battery, sizeof battery, "%d%%", bp);
-    if (strcmp(lv_label_get_text(Z.batt), battery)) lv_label_set_text(Z.batt, battery);
     if (Z.clock_ready && !strcmp(Z.t, input) && Z.day_key == day && Z.tint_key == tint_now && Z.source_key == source && Z.accent_key == ac_now) return;
     snprintf(Z.t, sizeof Z.t, "%s", input);
     Z.clock_ready = 1;
@@ -268,11 +275,6 @@ void zsaver_set_clock(const char *t) {
     lv_label_set_text(Z.iday, WD[tm.tm_wday]);
     snprintf(b, sizeof b, "%s %d", MO[tm.tm_mon], tm.tm_mday);
     lv_label_set_text(Z.idate, b);
-    int p = state_status()->batt;
-    if (p >= 0) {
-        snprintf(b, sizeof b, "%d%%", p);
-        lv_label_set_text(Z.batt, b);
-    } else lv_label_set_text(Z.batt, "");
     layout();
     zprog_tick(NULL);
 }

@@ -117,14 +117,12 @@ void ui_status_refresh(void);     /* re-poll the home status row (battery/wifi/b
 lv_obj_t *screen_get_root(int which);
 /* screensaver (saver.c) */
 void saver_create(lv_obj_t *root);
-void saver_set_clock(const char *t, const char *date);
-void saver_set_weather(const char *text);
+void saver_tick(void);                    /* every 10 s while the screen is on: what has no event of its own */
 void saver_set_track(const char *title, const char *artist);
 void saver_entered(lv_obj_t *root);       /* the screensaver is on the screen now: GIF or style over the theme's own */
 void saver_left(void);
 /* quick settings (quicksettings.c) */
 void ui_screen_built(int which);     /* main.c: hand a screen built after startup the current state */
-void weather_republish(void);
 void ui_publish_art_surfaces(const track_state_t *st, int playing); /* shared decoder-completion publication */
 void quicksettings_create(lv_obj_t *root);
 void quicksettings_build(void);            /* rebuild the drawer from config (called on every open) */
@@ -465,10 +463,7 @@ void ui_show_volume(int vol);      /* show the on-screen volume bar (auto-hides)
 void home_create(lv_obj_t *root);
 void home_shortcuts_create(lv_obj_t *root);
 void home_shortcuts_refresh(void);
-void home_set_clock(const char *t, const char *s);
 void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
-void home_set_weather(const char *text);
-void home_status_now(char *t, size_t tn, char *wx, size_t wn);   /* the last clock / weather given */
 /* weather.c */
 void weather_fetch_async(void);
 void weather_poll(lv_timer_t *t);
@@ -508,8 +503,6 @@ int  disco_np_wanted(void);                       /* 1 while Disco itself opens 
 void disco_art_changed(void);                     /* new cover decoded (ui_publish_art_surfaces) */
 void disco_menu_open(void);                       /* Settings > Display > Menus & gestures > Menu items */
 void dhome_create(lv_obj_t *root);                /* the Disco Music/Home screen (disco_home.c) */
-void dhome_set_clock(const char *t, const char *sub);
-void dhome_set_weather(const char *s);
 void dhome_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing);
 void dhome_art_changed(void);
 void dhome_set_accent(lv_color_t accent);

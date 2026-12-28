@@ -41,6 +41,8 @@ open menu. The song's position isn't announced either, or every screen would wak
    and Dunkel show a question mark. Such a copy stays, with a comment.
 3. Look for passengers: something that only works because the old way called it all the time. Quick Settings in Disco and Stone refreshed their
    play button, mode and brightness with every battery reading. That is now in their own timer, which only works while they are open.
+   The screensaver's clock came every 10 seconds, changed or not, and drew the song's progress in Graphite, looked for a damaged GIF and reread the
+   settings of Zune's lock screen. That is `saver_tick()` now.
 4. Add the struct and its two functions, move **every** reader, and delete the old setters, copies and entries in `own_theme_t`. Two ways side by side are
    worse than the old one.
 5. Compare all 12 themes with `tools/disco shots home quick saver --before origin/dev-discfw`, also with a value that changes while the screen is
@@ -51,7 +53,7 @@ open menu. The song's position isn't announced either, or every screen would wak
 | | State | Why here |
 |---|---|---|
 | 1 | **Battery, charging, Wi-Fi, Bluetooth** (moved) | Small, in every theme, easy to compare. |
-| 2 | Time, date and weather line | Same way through `home.c` and `saver.c`; `home_status_now()` goes with it. |
+| 2 | **Time, date and weather line** (moved) | Went the same way through `home.c` and `saver.c`. |
 | 3 | Song and playing or paused | The big one, split by screen: first Home, Quick Settings and standby, which are given it today, then those that call `ipc_get_state()`. What asks the player right before an action keeps doing so. |
 | 4 | Volume | Its sheets listen to a counter in the main loop. |
 | 5 | Cover and accent colour | Tied to when a cover has finished decoding; needs 3. |

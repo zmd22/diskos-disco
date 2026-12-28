@@ -15,7 +15,6 @@ lv_obj_t *classic_row(lv_obj_t *list, const char *label, int arrow);
 void classic_style(lv_obj_t *o, kit_role_t role);
 void classic_row_style(lv_obj_t *r);
 void chome_create(lv_obj_t *root);
-void chome_set_clock(const char *t);
 void chome_set_now_playing(const char *title, const char *artist, int playing);
 void classic_np_chrome(lv_obj_t *scr);
 void classic_np_num(const char *num);
@@ -23,7 +22,7 @@ void classic_np_format(const char *fmt);
 void classic_np_bars_apply(void);
 void kit_fork_np_classic(void);
 void csaver_create(lv_obj_t *root);
-void csaver_set_clock(const char *t, const char *date);
+void csaver_tick(void);                  /* the song's progress */
 void csaver_set_track(const char *title, const char *artist);   /* ui.c */
 extern const theme_kit_t theme_kit_classic;
 #endif

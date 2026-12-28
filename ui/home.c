@@ -26,7 +26,6 @@ LV_FONT_DECLARE(font_weather16)
 static lv_font_t s_wfont;   /* montserrat_14 with the weather-icon font as fallback */
 
 static lv_obj_t *g_clock;
-static lv_obj_t *g_clock_sub;
 static lv_obj_t *g_home_bg;      /* full-screen blurred album backdrop (matches Now Playing) */
 static battery_arc_t g_battery;  /* fine battery arc across the top rim, red when low */
 static int       g_np_frac = -1; /* now-playing progress 0..1000 drawn round the capsule, -1 = none */
@@ -158,79 +157,6 @@ __attribute__((unused)) static lv_obj_t *make_pill(lv_obj_t *parent, int x, int 
 void home_set_settings_click_cb(home_settings_click_cb_t cb)
 {
     g_settings_cb = cb;
-}
-
-/* the last time and weather the Home screens were given, for anything else that shows them (Dunkel's menu) */
-static char g_st_time[24], g_st_wx[96];
-void home_status_now(char *t, size_t tn, char *wx, size_t wn) {
-    if (t) snprintf(t, tn, "%s", g_st_time);
-    if (wx) snprintf(wx, wn, "%s", g_st_wx);
-}
-void home_set_clock(const char *time_text, const char *sub_text)
-{
-    snprintf(g_st_time, sizeof g_st_time, "%s", time_text ? time_text : "");
-    if (th_braun()) {
-        bhome_set_clock(time_text, sub_text);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_clock(time_text, sub_text);
-        return;
-    }
-    if (th_classic()) {
-        chome_set_clock(time_text);
-        return;
-    }
-    if (th_null()) {
-        null_home_clock(time_text);
-        return;
-    }
-    if (th_disco_family()) {
-        dhome_set_clock(time_text, sub_text);
-        return;
-    }
-    if (g_clock) lv_label_set_text(g_clock, time_text ? time_text : "--:--");
-    if (g_clock_sub) lv_label_set_text(g_clock_sub, sub_text ? sub_text : "");
-}
-
-/* "<icon>  14°C  Partly cloudy" -> "<icon>  14°C": the icon and temperature only (the condition dropped) */
-static void wx_short(const char *in, char *out, size_t cap) {
-    if (!in) {
-        out[0] = 0;
-        return;
-    }
-    const char *a = strstr(in, "  ");
-    const char *b = a ? strstr(a + 2, "  ") : NULL;
-    size_t n = b ? (size_t)(b - in) : strlen(in);
-    if (n >= cap) n = cap - 1;
-    memcpy(out, in, n);
-    out[n] = 0;
-}
-void home_set_weather(const char *text)
-{
-    char s[96];
-    wx_short(text, s, sizeof s);
-    snprintf(g_st_wx, sizeof g_st_wx, "%s", s);
-    if (th_braun()) {
-        const char *p = s;
-        while (*p == ' ') p++;
-        bhome_set_weather(p);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_weather(s);
-        return;
-    }
-    if (th_classic()) return;
-    if (th_null()) {
-        null_home_weather(s);
-        return;
-    }
-    if (th_disco_family()) {
-        dhome_set_weather(s);
-        return;
-    }
-    if (g_weather) lv_label_set_text(g_weather, s);          /* icon + temperature, above the clock */
 }
 
 /* ---- battery arc: glow when low -------------------------------------------------------------------- */
@@ -458,6 +384,12 @@ static lv_obj_t *round_btn(lv_obj_t *root, const char *sym, int dx) {
     ring_button_style(b);
     return b;
 }
+static void clock_show(lv_obj_t *l) {
+    lv_label_set_text(l, state_clock()->time);
+}
+static void weather_show(lv_obj_t *l) {
+    lv_label_set_text(l, state_weather()->temp);
+}
 
 void home_create(lv_obj_t *root)
 {
@@ -530,30 +462,16 @@ void home_create(lv_obj_t *root)
     lv_obj_set_width(g_clock, 360);
     lv_obj_align(g_clock, LV_ALIGN_TOP_MID, 0, 116);
 
-    /* date and weather on one centred row: "Mon 28 Sep  [icon] 14°" */
-    lv_obj_t *row = lv_obj_create(root);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, 260, 26);
-    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 176);
-    lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);              /* no date line any more: weather sits above the clock */
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 10, 0);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    g_clock_sub = lv_label_create(row);
-    lv_label_set_text(g_clock_sub, "");
-    lv_obj_set_style_text_font(g_clock_sub, TH_F_LIST, 0);
-    lv_obj_set_style_text_color(g_clock_sub, TC(TEXT_SECONDARY), 0);
+    /* the weather, above the clock */
     s_wfont = *theme_font_original(18);                        /* weather icon glyphs via the fallback */
     s_wfont.fallback = &font_weather16;
-    g_weather = lv_label_create(row);
+    g_weather = lv_label_create(root);
     lv_label_set_text(g_weather, "");
     lv_obj_set_style_text_font(g_weather, &s_wfont, 0);
     lv_obj_set_style_text_color(g_weather, TC(TEXT_SECONDARY), 0);
     lv_obj_add_flag(g_weather, LV_OBJ_FLAG_CLICKABLE);     /* glance -> tap opens the weather app */
     lv_obj_set_ext_click_area(g_weather, 12);
     lv_obj_add_event_cb(g_weather, weather_event_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_set_parent(g_weather, root);                    /* out of the (hidden) date row: above the clock */
     lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, 90);
 
     /* the playing track: title in the album colour, artist under it; tap -> Now Playing */
@@ -620,6 +538,8 @@ void home_create(lv_obj_t *root)
     lv_obj_center(g_np_state);
 
     state_watch_status(g_status, status_show);
+    state_watch_clock(g_clock, clock_show);
+    state_watch_weather(g_weather, weather_show);
     home_shortcuts_create(root);
     g_np_capsule = g_ring;                                   /* the progress tick below keys off this */
     lv_timer_create(np_progress_tick, 1000, NULL);

@@ -96,7 +96,7 @@ static const zitem_t ITEMS[] = {
 #define ZP (ZN * ZC)
 static lv_obj_t *g_dial, *g_row[ZP], *g_lbl[ZP], *g_sub[ZP], *g_status, *g_tick;
 static int g_size[ZP];                  /* the font step each label is on now (zune_step), -1 unset */
-static char g_time[24], g_np_caption[192], g_weather_caption[192];
+static char g_np_caption[192];
 static const lv_font_t *small_font(void) {
     return zune_font(&font_zune_bold_14);
 }
@@ -202,12 +202,32 @@ static void item_cb(lv_event_t *e) {
     if (i >= 0 && i < ZN && ITEMS[i].open) ITEMS[i].open();
 }
 
-static void status_paint(void) {
-    zune_status_refresh();
+LV_FONT_DECLARE(font_weather16)
+/* The weather line leads with a FontAwesome weather glyph: its font gets the weather icons as a fallback
+ * (text font -> weather icons -> the text font's own CJK chain). */
+static void weather_caption(lv_obj_t *sub) {
+    static lv_font_t txt, wx;
+    static const lv_font_t *made_for;
+    const lv_font_t *base = small_font();
+    if (made_for != base) {
+        made_for = base;
+        wx = font_weather16;
+        wx.fallback = base->fallback;
+        txt = *base;
+        txt.fallback = &wx;
+    }
+    lv_obj_set_style_text_font(sub, &txt, 0);
+    lv_obj_add_flag(sub, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_label_set_text(sub, state_weather()->temp);
+}
+static void weather_show(lv_obj_t *dial) {
+    (void)dial;
+    for (int c = 0; c < ZC; c++) weather_caption(g_sub[c * ZN + WX_IDX]);
+    dial_layout();
 }
 static void status_show(lv_obj_t *status) {
     (void)status;                                            /* every Zune screen has its own; those that can be seen follow */
-    status_paint();
+    zune_status_refresh();
 }
 
 void zhome_create(lv_obj_t *root) {
@@ -288,44 +308,10 @@ void zhome_create(lv_obj_t *root) {
     lv_obj_scroll_to_y(g_dial, ZH_PITCH * (ZN + 2), LV_ANIM_OFF);   /* "library" in focus, in the middle copy */
     dial_layout();
     state_watch_status(g_status, status_show);
+    state_watch_clock(g_status, status_show);
+    state_watch_weather(g_dial, weather_show);
 }
 
-void zhome_set_clock(const char *t, const char *sub) {
-    (void)sub;
-    if (!strcmp(g_time, t ? t : "")) return;
-    snprintf(g_time, sizeof g_time, "%s", t ? t : "");
-    status_paint();
-}
-LV_FONT_DECLARE(font_weather16)
-static void zhome_set_weather_one(lv_obj_t *sub, const char *s);
-void zhome_set_weather(const char *s) {
-    char text[sizeof g_weather_caption];
-    snprintf(text, sizeof text, "%s", s ? s : "");
-    if (!strcmp(g_weather_caption, text)) return;
-    snprintf(g_weather_caption, sizeof g_weather_caption, "%s", text);
-    for (int c = 0; c < ZC; c++) zhome_set_weather_one(g_sub[c*ZN+WX_IDX], text);
-    dial_layout();
-}
-static void zhome_set_weather_one(lv_obj_t *sub, const char *s) {
-    if (!sub) return;
-    {   /* the weather line leads with a FontAwesome weather glyph: give its font the weather icons as a fallback
-         * (text font -> weather icons -> the text font's own CJK chain) */
-        static lv_font_t txt, wx;
-        static const lv_font_t *made_for;
-        const lv_font_t *base = small_font();
-        if (made_for != base) {
-            made_for = base;
-            wx = font_weather16;
-            wx.fallback = base->fallback;
-            txt = *base;
-            txt.fallback = &wx;
-        }
-        lv_obj_set_style_text_font(sub, &txt, 0);
-        lv_obj_add_flag(sub, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-    }
-    while (s && *s == ' ') s++;
-    lv_label_set_text(sub, s ? s : "");
-}
 void zhome_set_now_playing(const char *title, const char *artist, bool playing) {
     (void)playing;
     if (!g_sub[NP_IDX]) return;
@@ -339,10 +325,6 @@ void zhome_set_now_playing(const char *title, const char *artist, bool playing) 
     }
 }
 
-/* Now Playing shows the same status line (ui.c) */
-const char *zhome_time(void) {
-    return g_time;
-}
 lv_obj_t *zhome_test_subtext(void) {
     return g_sub[ZN+NP_IDX];
 }
