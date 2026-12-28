@@ -41,6 +41,8 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
    answer before committing** (skill `disco-look`).
 3. Test only what the change touches: `tools/disco test NAME`, once, when the change is finished. A fixed fault gets a test that failed before.
    The whole suite and both robots are for the collected batch, right before a test version (skill `disco-ship`), not for every change.
+   **They run in one place:** one machine is kept ready for all testing and test versions, and merged work is handed to it. Don't set up another
+   machine for them. **Nothing runs twice:** if GitHub or anyone else has passed the suite on the same commit, that result counts.
    GitHub runs the quick tests for every pull request by itself: merge once they pass. Every test passes on unmodified code, so a red one is
    yours or a real find.
 4. Update the page that describes it, and the changelog if users notice it. Correct an entry in WHY.md that no longer holds.
@@ -68,7 +70,7 @@ and release notes describe the change and stand on their own:
 | `sim start SCREEN --theme Ring --size 2`, `sim do tap 180 300 shot`, `sim stop` | The real interface with a real MPD and discfw's own service. `--disc` runs the Disc's own build. |
 | `shots SCREEN... --before REF` | Every theme side by side, before above after, four at a time. `--sizes 0,1,2`, `--do "swipe 180 300 180 60"`. |
 | `test [NAME...]` | All tests, each with its own files and network. About 3 minutes, before a test version; one name takes seconds. |
-| `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. Before a test version, `--seconds 180`. `--seed` repeats a run. |
+| `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. Before a test version, `--seconds 180`; for both at once give one an `--out` of its own. `--seed` repeats a run. |
 | `offered SHA256` | Downloads the test version that is online and checks that it is whole and holds the program you tested. |
 | `upstream` | What discfw did since we last looked. |
 | `versions X.Y.Z` | Finds pages that still name another version. |
