@@ -5,19 +5,21 @@
 
     tools/disco setup [tests|sim]                  tools, compiler and simulator, if they aren't there yet; or only what the tests need
     tools/disco build sim|disc                     the interface for the simulator, or for the Disc (prints its SHA-256)
-    tools/disco sim start [SCREEN] [--theme T] [--size 0-2] [--set KEY=VALUE]
+    tools/disco sim start [SCREEN] [--theme T] [--size 0-2] [--set KEY=VALUE] [--disc]     --disc: the Disc's own build, in qemu
     tools/disco sim do tap X Y / hold X Y / swipe X Y X Y / wait S / shot [FILE] ...
     tools/disco sim stop
     tools/disco shots SCREEN... [--themes all|Dunkel,Ring] [--sizes 0,1,2] [--before REF] [--do "tap 180 180 wait 1"] [--out DIR]
     tools/disco test [NAME...] [--list]            the tests, each on its own, against the list of known failures
     tools/disco robot crawl|monkey [--themes T] [--seconds 120] [--seed 1] [--runs 1]   opens everything there is, or touches at random, in every theme
     tools/disco upstream [--fetch-only]            what discfw did since we last looked, and if our changes still fit
+    tools/disco offered SHA256                     is the test version online the ui/mq_ui with this sum (as build disc printed it)
     tools/disco versions [X.Y.Z]                   does every page and file name the same version
 
 How and when: CLAUDE.md. SCREEN is a name main() in ui/main.c knows: home library nowplaying settings quick eq lyrics upnext search saver ...
 """
 import argparse
 import concurrent.futures as futures
+import functools
 import hashlib
 import json
 import os
@@ -45,6 +47,9 @@ SIM_MAKE = [                                                     # DISCFW=1: tre
 
 
 NO_TIPS = {k + "_hints": 2 for k in "disco null simple dunkel tide blink peek ring".split()}
+
+
+DISC_RUNS = "^qemu-mipsel-static .*/mq_ui"
 
 
 def die(text):
@@ -274,8 +279,13 @@ def settled(least, most=7.0, still=0.6):
         time.sleep(0.05)
 
 
+@functools.cache                                                 # asked at every touch; a run of this tool has one kind
+def disc_runs():
+    return not subprocess.run(["pgrep", "-f", DISC_RUNS], stdout=subprocess.DEVNULL).returncode
+
+
 def touch(events):
-    data = b"".join(struct.pack("llHHi", 0, 0, *e) for e in events)
+    data = b"".join(struct.pack("iiHHi" if disc_runs() else "llHHi", 0, 0, *e) for e in events)   # the Disc's times are 32 bits wide
     for name in ("touch0", "touch1"):
         fd = os.open(SIM / "state" / name, os.O_RDWR | os.O_NONBLOCK)
         os.write(fd, data)
@@ -324,6 +334,7 @@ def act(words):
 def sim_stop():
     for name in ("mq_ui", "discsys", "mpd"):
         subprocess.run(["pkill", "-x", name])
+    subprocess.run(["pkill", "-f", DISC_RUNS])
     subprocess.run(["pkill", "-f", "dev/fake_discd.py /run/"])
     for _ in range(40):
         if subprocess.run(["pgrep", "-x", "mq_ui|discsys|mpd"], stdout=subprocess.DEVNULL).returncode:
@@ -356,11 +367,21 @@ def sim_services():
     return env
 
 
-def sim_ui(exe, screen, env):
-    args = [str(exe)] + ([screen] if screen else [])         # the program has to be called mq_ui, or stopping misses it
+def disc_ui():
+    """The Disc's compiler and code, with the simulator's screen, touch and card linked in. Faults only that compiler makes show here (a missing
+    picture in 5.0.2); it says nothing about speed."""
+    tree = copy_tree(WORK / "disc-sim")
+    logged(WORK / "build-disc-sim.log", f"{CROSS}gcc", "-O2", "-c", HERE / "disc_in_sim.c", "-o", WORK / "disc_in_sim.o")
+    logged(WORK / "build-disc-sim.log", "make", "-C", tree / "ui", f"CROSS={CROSS}", f"-j{os.cpu_count()}", "mq_ui",
+           f"LDFLAGS=-static -pthread -Wl,--gc-sections -Wl,--wrap=open,--wrap=fopen,--wrap=ioctl {WORK / 'disc_in_sim.o'}")
+    return tree / "ui/mq_ui"
+
+
+def sim_ui(exe, screen, env, disc=False):
+    args = ["qemu-mipsel-static"] * disc + [str(exe)] + ([screen] if screen else [])         # the program has to be called mq_ui, or stopping misses it
     p = subprocess.Popen(args, env={**env, "LD_PRELOAD": str(SIM / "shim.so")}, cwd=SIM, stdout=open(SIM / "ui.log", "w"),
                          stderr=subprocess.STDOUT, start_new_session=True)
-    settled(2.6)
+    settled(*((10, 40, 3) if disc else (2.6,)))
     if p.poll() is not None:
         die(f"the interface ended with {p.returncode}: see {SIM}/ui.log")
     return p
@@ -378,8 +399,10 @@ def sim(a):
         return sim_stop()
     if a.what == "do":
         return act(a.words)
-    exe = UI / "mq_ui"
-    if not exe.exists() or not (UI / ".built-for").exists() or (UI / ".built-for").read_text() != "sim":
+    exe = disc_ui() if a.disc else UI / "mq_ui"
+    if a.disc:
+        pass
+    elif not exe.exists() or not (UI / ".built-for").exists() or (UI / ".built-for").read_text() != "sim":
         die("build it first: tools/disco build sim")
     if len(a.words) > 1:
         die("start takes one screen name")
@@ -393,7 +416,7 @@ def sim(a):
     if a.size:
         values["font_size"] = a.size
     set_conf({**NO_TIPS, **values})
-    sim_ui(exe, a.words[0] if a.words else None, sim_services())
+    sim_ui(exe, a.words[0] if a.words else None, sim_services(), a.disc)
     print(f"running; messages in {SIM}/ui.log")
 
 
@@ -737,6 +760,27 @@ def fits(src, new):
 
 # ---------------------------------------------------------------- versions
 
+def offered(a):
+    """What a Disc on test versions would download now: whole, and the program that was checked here."""
+    url = "https://github.com/zmd22/diskos-disco/releases/download/discfw-dev/"
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as d:
+        ota = out("curl", "-sSfL", url + "ota.txt")
+        print(ota)
+        new = dict(x.split("=", 1) for x in ota.split())
+        if not re.fullmatch(r"[\w.-]+\.squashfs", new["name"]):
+            die("ota.txt names no image")
+        image = Path(d) / "image"
+        run("curl", "-sSfL", "-o", image, url + new["name"])
+        data = image.read_bytes()
+        if hashlib.sha256(data).hexdigest() != new["sha256"] or len(data) != int(new["size"]):
+            die("the image isn't the one ota.txt describes")
+        run("unsquashfs", "-no-xattrs", "-d", Path(d) / "x", image, "usr/bin/discui", stdout=subprocess.DEVNULL)
+        exe = (Path(d) / "x/usr/bin/discui").read_bytes()
+    if hashlib.sha256(exe).hexdigest() != a.sha256:
+        die("the program in the image is another one")
+    print("the image is whole and holds this program; About shows", hashlib.md5(exe).hexdigest()[:8])
+
+
 def versions(a):
     head = (UI / "version.h").read_text()
     code = re.search(r'#define DISCO_VERSION +"([\d.]+)"', head).group(1)
@@ -767,7 +811,7 @@ def main():
     c = s.add_parser("setup"); c.add_argument("what", nargs="?", choices=["tests", "sim"]); c.set_defaults(go=setup)
     c = s.add_parser("build"); c.add_argument("target", choices=["sim", "disc"]); c.set_defaults(go=build)
     c = s.add_parser("sim"); c.add_argument("what", choices=["start", "do", "stop"]); c.add_argument("words", nargs="*")
-    c.add_argument("--theme"); c.add_argument("--size", choices=list(SIZES)); c.add_argument("--set", action="append", default=[]); c.set_defaults(go=sim)
+    c.add_argument("--theme"); c.add_argument("--size", choices=list(SIZES)); c.add_argument("--set", action="append", default=[]); c.add_argument("--disc", action="store_true"); c.set_defaults(go=sim)
     c = s.add_parser("shots"); c.add_argument("screens", nargs="+"); c.add_argument("--themes", default="all"); c.add_argument("--sizes", default="2")
     c.add_argument("--before", metavar="REF"); c.add_argument("--do", default=""); c.add_argument("--out"); c.add_argument("--set", action="append", default=[])
     c.add_argument("--workers", type=int, default=os.cpu_count()); c.set_defaults(go=shots)
@@ -777,6 +821,7 @@ def main():
     c.add_argument("--seconds", type=int, default=120, help="for each theme"); c.add_argument("--seed", type=int, default=1); c.add_argument("--runs", type=int, default=1, help="with seeds of their own, for each theme"); c.add_argument("--size", default="0", choices=list(SIZES))
     c.add_argument("--jobs", type=int, default=12, help="they mostly wait: 12 keep one processor busy"); c.add_argument("--out"); c.set_defaults(go=robot)
     c = s.add_parser("upstream"); c.add_argument("--fetch-only", action="store_true"); c.set_defaults(go=upstream)
+    c = s.add_parser("offered"); c.add_argument("sha256"); c.set_defaults(go=offered)
     c = s.add_parser("versions"); c.add_argument("version", nargs="?"); c.set_defaults(go=versions)
     c = s.add_parser("_shots"); c.add_argument("jobs"); c.set_defaults(go=shots_worker)
     a = p.parse_args()

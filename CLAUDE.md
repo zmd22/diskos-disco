@@ -38,8 +38,10 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
 1. Branch from the newest `origin/dev-discfw`. One subject per branch.
 2. Build and look: `tools/disco shots SCREEN --before origin/dev-discfw` for anything visible. **Show the maintainer the pictures and wait for their
    answer before committing** (skill `disco-look`).
-3. `tools/disco test`. A fixed fault gets a test that failed before. GitHub runs the same tests for every pull request and for `dev-discfw`
-   (`.github/workflows/test.yml`): merge once they pass there. After a change to the interface also `tools/disco robot crawl --seconds 60`. Every test passes on unmodified code, so a red one is yours or a real find.
+3. Test only what the change touches: `tools/disco test NAME`, once, when the change is finished. A fixed fault gets a test that failed before.
+   The whole suite and both robots are for the collected batch, right before a test version (skill `disco-ship`), not for every change.
+   GitHub runs the quick tests for every pull request by itself: merge once they pass. Every test passes on unmodified code, so a red one is
+   yours or a real find.
 4. Update the page that describes it, and the changelog if users notice it. Correct an entry in WHY.md that no longer holds.
 5. Merge finished, tested work into `dev-discfw` without asking, then wait. Test versions and releases are only built on the maintainer's word, one for
    everything collected (skill `disco-ship`).
@@ -62,10 +64,11 @@ and release notes describe the change and stand on their own:
 | | |
 |---|---|
 | `build sim`, `build disc` | Keeps the two compilers' files apart. `disc` prints the SHA-256 the Publish job wants and the id About shows. |
-| `sim start SCREEN --theme Ring --size 2`, `sim do tap 180 300 shot`, `sim stop` | The real interface with a real MPD and discfw's own service. |
+| `sim start SCREEN --theme Ring --size 2`, `sim do tap 180 300 shot`, `sim stop` | The real interface with a real MPD and discfw's own service. `--disc` runs the Disc's own build. |
 | `shots SCREEN... --before REF` | Every theme side by side, before above after, four at a time. `--sizes 0,1,2`, `--do "swipe 180 300 180 60"`. |
-| `test [NAME...]` | All tests, each with its own files and network. About 3 minutes; one name takes seconds. |
-| `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. `--seconds 60` for a change to the interface, longer for a hunt. `--seed` repeats a run. |
+| `test [NAME...]` | All tests, each with its own files and network. About 3 minutes, before a test version; one name takes seconds. |
+| `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. Before a test version, `--seconds 180`. `--seed` repeats a run. |
+| `offered SHA256` | Downloads the test version that is online and checks that it is whole and holds the program you tested. |
 | `upstream` | What discfw did since we last looked. |
 | `versions X.Y.Z` | Finds pages that still name another version. |
 

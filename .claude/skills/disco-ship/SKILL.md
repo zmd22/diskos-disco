@@ -10,13 +10,18 @@ A **release** gets a new number and goes to everyone. The details are in `docs/D
 ## Test version
 1. Ask in the project whether another thread is about to merge. Then take the newest `dev-discfw`; everything in it goes along.
 2. `tools/disco upstream`: is there a new discfw release, or a fix that touches us? Mention it, don't slip it in.
-3. `tools/disco test`, then `tools/disco versions` (it must say that builds call themselves "test").
-4. `tools/disco build disc` on a committed, pushed tree. Run that build once in the simulator (project files, `simulator/disc-build/README.md`):
-   faults of the Disc's own compiler show only there.
+3. The whole batch is tested here, once, on the commit that will be built:
+   - `tools/disco test` (about 4 minutes), `tools/disco versions` (it must say that builds call themselves "test").
+   - `tools/disco robot crawl --seconds 180` and `tools/disco robot monkey --seconds 180 --seed MMDD`. Start the second when the first one has built
+     its program; then both run side by side in under 4 minutes.
+   - A red one is looked into, never just repeated: `--out DIR` holds its picture and last touches. If the fault is Disco's, fix it, then rerun only
+     what failed; if it is the robot's, prove that and correct the robot. New merges into `ui/` start this step again.
+4. `tools/disco build disc` on a committed, pushed tree. Run that build once in the simulator, `tools/disco sim start --disc`, and look at play, pause
+   and what the batch changed (`sim do ... shot`): faults of the Disc's own compiler show only there.
 5. Start the Publish job, `ref=dev-discfw`:
    `gh api -X POST repos/zmd22/diskos-disco/actions/workflows/publish.yml/dispatches -f ref=dev-discfw -f 'inputs[kind]=test' -f 'inputs[version]=X.Y.Z' -f 'inputs[commit]=FULL_COMMIT' -f 'inputs[sha256]=SHA_OF_MQ_UI'`
-   It takes about 3 minutes, builds again and stops if the result differs.
-6. Download `ota.txt` and the image from `discfw-dev` and compare the SHA-256.
+   It takes about 3 minutes, builds again and stops if the result differs. `kind=test` reaches only Discs that take test versions.
+6. `tools/disco offered SHA_OF_MQ_UI` downloads it as a Disc would and compares. The latest release must still be the old one.
 7. Tell the maintainer: what is new, what to try, the id About shows, which version to go back to, what no real Disc has run yet.
 
 ## Release
