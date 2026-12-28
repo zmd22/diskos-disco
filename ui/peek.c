@@ -887,7 +887,7 @@ static void tile_cb(lv_event_t *e) {
         int h = lv_obj_get_height(t->tile), n = v0 + (y0 - p.y) * (bright ? 40 : 60) / h;
         if (bright) {
             n = n < 1 ? 1 : n > 40 ? 40 : n;
-            if (n != v) ui_backlight(n);
+            if (n != v) ui_brightness_try(n);
             v = n;
             bright_paint(v);
         } else {

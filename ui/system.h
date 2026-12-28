@@ -11,7 +11,6 @@ typedef struct {
     const char *version_in;   /* /etc/product_version/version.in */
     const char *wlan_mac;     /* /sys/class/net/wlan0/address */
     const char *bt_mac;       /* /sys/class/bluetooth/hci0/address (absent while Bluetooth is off) */
-    const char *batt_dir;     /* /sys/class/power_supply/cw221X-bat */
     const char *sd_root;      /* /tmp/sdcard */
     const char *data_root;    /* /usr/data */
     const char *mounts;       /* /proc/mounts */
@@ -32,7 +31,6 @@ void sys_fw_label(int ver, char *buf, size_t n);                        /* 257 -
 void sys_fiio_kernel(const char *build, const char *release, char *buf, size_t n);   /* uname's "#236 SMP ..." -> "V2.57"; an unknown one -> "Linux 4.4.94 #99" */
 void sys_fmt_bytes(unsigned long long b, char *buf, size_t n);          /* "1.5 GB" */
 
-int  sys_read_battery(const sys_paths_t *p);      /* percent or -1 */
 
 /* ---- reset diskOS settings ---- */
 int  sys_reset_match(const char *key);   /* 1 = a diskOS UI setting that "Reset diskOS settings" clears */

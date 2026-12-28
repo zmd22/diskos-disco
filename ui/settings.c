@@ -426,15 +426,8 @@ static const char *const TZ_ZONE[] = { NULL, "UTC", "Europe/London", "Europe/Ber
     "America/Sao_Paulo", "America/Argentina/Buenos_Aires" };
 #define TZ_COUNT ((int)(sizeof TZ_LABEL / sizeof TZ_LABEL[0]))
 _Static_assert(sizeof TZ_LABEL / sizeof TZ_LABEL[0] == sizeof TZ_ZONE / sizeof TZ_ZONE[0], "time zone tables");
-/* Install a zone. This firmware keeps the RTC in LOCAL time and every UI start reloads the clock from it (hwclock -s),
- * so the RTC is rewritten in the new zone's local time straight away (hwclock -w, bounded); if that fails the old
- * zone goes back - a relaunch would otherwise read the old local time as the new zone's and shift the clock by the
- * zones' difference (device-verified 2026-09-26: +10 h going Sydney -> UTC without it). */
-static int tz_install(const char *zone) {
-    return discfw_send("set time.zone %s", zone);   /* discfw keeps the clock in UTC and saves it itself */
-}
 static void apply_timezone(int v) {
-    if (v > 0 && v < TZ_COUNT && tz_install(TZ_ZONE[v]) != 0) {
+    if (v > 0 && v < TZ_COUNT && discfw_send("set time.zone %s", TZ_ZONE[v]) != 0) {
         simple_cfg_set_int("tz_idx", g_set_prev);
         ui_toast("Couldn't set the time zone");
         lv_async_call(detail_refresh_async, NULL);
@@ -757,7 +750,7 @@ static void boot_cancel_cb(lv_event_t *e) {
 #define RESTART_SYNC_MS    15000   /* and the flush must complete within this */
 static int         g_rst_phase;    /* 0 = waiting for writers, 1 = waiting for sync */
 static uint32_t    g_rst_t0;
-static pid_t       g_rst_sync, g_rst_clock;
+static pid_t       g_rst_sync;
 static pid_t spawn_detached(const char *cmd) {      /* own process group; posix_spawn (see bounded_detached) */
     pid_t p = 0;
     char *argv[] = { "/bin/sh", "-c", (char *)cmd, NULL };
@@ -778,7 +771,6 @@ static void restart_fail(const char *why, const char *det) {
         }
     }
     stop_child(&g_rst_sync);
-    stop_child(&g_rst_clock);
     if (g_rst_timer) {
         lv_timer_delete(g_rst_timer);
         g_rst_timer = NULL;
@@ -816,7 +808,6 @@ static void restart_tick(lv_timer_t *t) {
             restart_fail("Couldn't restart - card flush failed", d);
             return;
         }
-        stop_child(&g_rst_clock);   /* the RTC save had the whole wait; a still-running one is stuck */
         if (discfw_send("reboot") == 0) {      /* discfw saves the player state and unmounts first */
             lv_timer_delete(g_rst_timer);
             g_rst_timer = NULL;
@@ -837,20 +828,16 @@ static void boot_confirm_cb(lv_event_t *e) {
 }
 static void boot_confirm_go(void) {
     if (g_rst_timer) return;                         /* already restarting */
-    if (rst_reap_free() < 3) {
+    if (rst_reap_free() < 2) {
         ui_toast("Couldn't restart - try again");
         return;
-    }   /* sync + clock + reboot fallback */
+    }   /* sync + reboot fallback */
     /* Stop our own SD work: closing admission alone is not enough - a scan holds one lease for its whole walk and
      * the prewarm decoder is non-cancellable, so both are stopped explicitly. Then wait for the rest to drain. */
     ui_sd_quiesce_begin();          /* closes sd_io leases AND sd_write_begin writers; storage_tick won't reopen them */
     scanner_abort();
     sonic_stop();
     art_kill_all();
-    /* Save the (NTP-corrected) clock to the RTC alongside - the periodic save runs only every 5 min and the stock
-     * player saves the RTC only on ITS power-off path. Best effort, its own process group, never waited on. */
-    g_rst_clock = 0;
-    if (g_rst_clock < 0) g_rst_clock = 0;
     g_rst_phase = 0;
     g_rst_t0 = lv_tick_get();
     g_rst_timer = lv_timer_create(restart_tick, 100, NULL);
@@ -923,32 +910,32 @@ static void apply_restart(int v) {
     boot_modal_pill(card, -58, "Cancel",  0xC7C7CC, boot_cancel_cb);
     boot_modal_pill(card,  58, "Restart", UI_RED, boot_confirm_cb);
 }
-/* write the backlight sysfs only (no config change) - used for transient dimming.
- * v==0 fully powers the panel backlight DOWN: writing brightness 0 alone leaves the
- * LED driver enabled at its minimum (screen looks black but the backlight glows), so
- * we also toggle bl_power (0 = FB_BLANK_UNBLANK on, 4 = FB_BLANK_POWERDOWN off). */
+/* The light by itself. discfw has no command for it, and two things need one: the screensaver's low light, and the dark after
+ * Screen Off, where a touch still wakes the Disc (discfw's own "off" puts the touch panel to sleep as well). Also for the
+ * moments without a link to discfw. Everything else goes through discfw_brightness and discfw_screen.
+ * 0 cuts bl_power and leaves the level: brightness 0 alone leaves the LED driver on at its minimum, and the screen glows. */
 void ui_backlight(int v) {
-    if (v < 0) v = 0;
-    if (v > 40) v = 40;
-    if (v > 0) {                     /* set target level first, then power on (no flash) */
-        FILE *f = fopen("/sys/class/backlight/backlight/brightness", "w");
+    static const char *const DIR = "/sys/class/backlight/backlight/";
+    for (int power = 0; power < 2; power++) {              /* the level first, then the power: no flash */
+        if (!power && v <= 0) continue;
+        char p[64];
+        snprintf(p, sizeof p, "%s%s", DIR, power ? "bl_power" : "brightness");
+        FILE *f = fopen(p, "w");
         if (f) {
-            fprintf(f, "%d", v);
+            fprintf(f, "%d", !power ? v > 40 ? 40 : v : v > 0 ? 0 : 4);
             fclose(f);
-        }
-        else  fprintf(stderr, "backlight brightness open failed: %s\n", strerror(errno));
+        } else fprintf(stderr, "%s: %s\n", p, strerror(errno));
     }
-    FILE *p = fopen("/sys/class/backlight/backlight/bl_power", "w");
-    if (p) {
-        fprintf(p, "%d", v ? 0 : 4);
-        fclose(p);
-    }
-    else  fprintf(stderr, "backlight bl_power open failed: %s\n", strerror(errno));
 }
 static void apply_brightness(int v) {
-    if (v < 1) v = 1;
-    ui_backlight(v);
-    discfw_set("ui.brightness", v);                        /* the level discfw lights the screen with after the power button */
+    v = v < 1 ? 1 : v > 40 ? 40 : v;                       /* discfw refuses anything else */
+    if (discfw_brightness(v) != 0) ui_backlight(v);
+}
+void ui_brightness_try(int v) {
+    discfw_set("ui.brightness", v);
+}
+void ui_screen_wake(void) {
+    if (discfw_screen(1) != 0) ui_backlight(ui_effective_brightness());
 }
 void settings_apply_startup(void) {
     apply_brightness(ui_effective_brightness());
@@ -1484,16 +1471,9 @@ void settings_restart_prompt(const char *note) {
     apply_restart(0);
 }
 static void read_batt_temp(char *buf, int n) {
-    FILE *f = fopen("/sys/class/power_supply/cw221X-bat/temp", "r");
-    int t;
-    if (f && fscanf(f, "%d", &t) == 1) {
-        fclose(f);
-        unsigned at = t < 0 ? 0u-(unsigned)t : (unsigned)t;   /* unsigned negate: INT_MIN-safe; sign explicit */
-        snprintf(buf, n, "%s%u.%u\xC2\xB0""C", t < 0 ? "-" : "", at/10, at%10);   /* 305->"30.5°C", -5->"-0.5°C" */
-    } else {
-        if (f) fclose(f);
-        snprintf(buf, n, "--");
-    }
+    discfw_battery_t b;
+    if (discfw_battery(&b)) snprintf(buf, n, "%s%d.%d\xC2\xB0""C", b.temp < 0 ? "-" : "", abs(b.temp) / 10, abs(b.temp) % 10);   /* 305->"30.5°C" */
+    else snprintf(buf, n, "--");
 }
 /* Format a slider value WITH its unit - shared by val_text (committed value) and the live drag
  * callback (uncommitted value) so brightness shows "%" and swipe-thresh "px" while dragging too. */

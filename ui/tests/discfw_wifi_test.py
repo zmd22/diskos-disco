@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
         CHECK(!wifi_radio_on());
         CHECK(!wpa_ready());
         CHECK(!wifi_status(ss, sizeof ss, ip, sizeof ip));
-        CHECK(wcli_all("scan_results", 1 << 20) == NULL);
+        CHECK(wcli_all("scan_results") == NULL);
         return bad;
     }
     if (argc > 1) {
@@ -45,7 +45,7 @@ int main(int argc, char **argv) {
     CHECK(wpa_ready());
     CHECK(wifi_status(ss, sizeof ss, ip, sizeof ip) && !strcmp(ss, "Home") && !strcmp(ip, "192.168.0.77"));
     CHECK(wifi_sanitize_savenets());
-    char *all = wcli_all("scan_results", 1 << 20);
+    char *all = wcli_all("scan_results");
     CHECK(all && strstr(all, "[ESS]\tCaf\\xc3\\xa9\n"));
     free(all);
     char id[32];

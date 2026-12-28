@@ -22,7 +22,6 @@
 #include "disco.h"
 #include "anim.h"
 #include <unistd.h>
-#include <glob.h>
 #include <math.h>
 #include <ctype.h>
 #include "zune_dial.h"
@@ -551,24 +550,10 @@ static long card_gb(void) {                                   /* SD capacity fro
     fclose(f);
     return (long)((sec * 512LL + 500000000LL) / 1000000000LL);
 }
-#ifndef UAC_HWP_GLOB
-#define UAC_HWP_GLOB "/proc/asound/card*/pcm*c/sub*/hw_params"
-#endif
-/* The host's rate: the song JSON keeps the last local track's rate, but the player reopens the gadget's
- * capture stream at each rate the host picks (the Disc has no other capture device). 0 = not open. */
 static int uac_rate(void) {
-    glob_t g = {0};
-    int hz = 0;
-    if (glob(UAC_HWP_GLOB, 0, NULL, &g) == 0)
-        for (size_t i = 0; i < g.gl_pathc && hz <= 0; i++) {
-            FILE *f = fopen(g.gl_pathv[i], "r");
-            char l[64];
-            if (!f) continue;
-            while (fgets(l, sizeof l, f)) if (sscanf(l, "rate: %d", &hz) == 1) break;
-            fclose(f);
-        }
-    globfree(&g);
-    return hz > 0 ? hz : 0;
+    discfw_state_t st;
+    discfw_get_state(&st);
+    return st.uac_rate;
 }
 void modes_saver_lines(int m, char *l1, int c1, char *l2, int c2) {
     l2[0] = 0;
