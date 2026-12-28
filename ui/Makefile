@@ -37,6 +37,7 @@ APP_SRCS += $(APP)/tide.c $(APP)/font_tide_14.c $(APP)/font_tide_16.c $(APP)/fon
 APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_bold_28.c $(APP)/font_dunkel_bold_32.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_12.c $(APP)/font_dunkel_text_14.c $(APP)/font_dunkel_text_16.c $(APP)/font_dunkel_text_18.c $(APP)/font_dunkel_text_20.c $(APP)/font_dunkel_text_24.c $(APP)/font_dunkel_semibold_22.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
 APP_SRCS += $(APP)/peek.c $(APP)/soundtap.c $(APP)/font_peek_14.c $(APP)/font_peek_16.c $(APP)/font_peek_18.c $(APP)/font_peek_20.c $(APP)/font_peek_22.c $(APP)/font_peek_25.c $(APP)/font_peek_29.c $(APP)/font_peek_38.c $(APP)/font_peek_96.c
 APP_SRCS += $(APP)/ring.c $(APP)/font_ring_15.c $(APP)/font_ring_17.c $(APP)/font_ring_19.c $(APP)/font_ring_21.c $(APP)/font_ring_23.c $(APP)/font_ring_27.c $(APP)/font_ring_31.c $(APP)/font_ring_36.c $(APP)/font_ring_104.c $(APP)/font_ring_152.c
+APP_SRCS += $(APP)/state.c
 APP_SRCS += $(APP)/runner.c
 APP_SRCS += $(APP)/sonic.c $(APP)/instantmix.c
 APP_SRCS += $(APP)/gif_saver.c $(APP)/saver_style.c $(APP)/font_saver_100.c

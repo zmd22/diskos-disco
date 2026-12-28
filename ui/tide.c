@@ -19,6 +19,7 @@
 #include "ipc.h"
 #include "quicksettings.h"
 #include "screens.h"
+#include "state.h"
 #include "simple_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -247,7 +248,7 @@ static void water_move(lv_obj_t *o, water_t *w, int level, int amp, int phase) {
 static lv_obj_t *h_root, *h_title, *h_artist, *h_clock, *h_water, *h_art, *h_img, *h_note, *h_time, *h_btn[3], *h_lbl[3], *h_idle, *h_fx, *h_sign, *h_bub[5], *h_hit, *h_field;
 static water_t h_w = { SEA_LOW * 256, 0, 0, NULL };
 static lv_timer_t *h_wave, *h_tick;
-static int h_target = SEA_LOW * 256, h_have, h_isidle, h_playing, h_drag, h_batt = 100, h_chg;
+static int h_target = SEA_LOW * 256, h_have, h_isidle, h_playing, h_drag;
 static char h_t[16] = "--:--", h_wx[24], h_ttl[256], h_who[256];
 static int h_low;                                   /* title and artist stand lower: no buttons under them */
 static uint8_t *h_px;                               /* the cover at its drawn size, corners cut: ART^2 ARGB8888 */
@@ -422,7 +423,7 @@ static void title_fit(void) {
     artist_fit();
 }
 static void clock_paint(void) {
-    ot_music_clock(h_clock, h_t, h_wx, h_batt, h_chg);
+    ot_music_clock(h_clock, h_t, h_wx);
 }
 static void tide_home_clock(const char *t) {
     if (!t) return;
@@ -433,10 +434,9 @@ static void tide_home_weather(const char *s) {             /* "<icon> 14°", alr
     snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
     if (h_clock) clock_paint();
 }
-static void tide_home_status(int batt, int charging) {
-    h_batt = batt < 0 ? 100 : batt;
-    h_chg = charging;
-    if (h_clock) clock_paint();
+static void status_show(lv_obj_t *clock) {
+    (void)clock;
+    clock_paint();
 }
 static void home_parts(void) {
     int field = gestures() && !h_isidle;
@@ -768,7 +768,7 @@ static void tide_home_create(lv_obj_t *root) {
     }
     snprintf(h_ttl, sizeof h_ttl, "%s", "Not Playing");
     title_fit();
-    clock_paint();
+    state_watch_status(h_clock, status_show);
     art_float();
     h_wave = lv_timer_create(wave_tick, WAVE_MS, NULL);
     lv_timer_pause(h_wave);
@@ -860,7 +860,7 @@ typedef struct {
 } bubble_t;
 static lv_obj_t *q_root, *q_batt;
 static bubble_t q_b[BUBBLES];
-static int q_n, q_pct = -1, q_chg, q_drag;
+static int q_n, q_drag;
 /* a bubble's own water: the disc turned round below its surface, its edge kept smooth */
 static void bubble_draw(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
@@ -1056,13 +1056,11 @@ static void tide_qs_build(void) {
     bubble_names_fit();
     tide_qs_refresh();
 }
-static void tide_qs_battery(int pct, int charging) {
-    q_pct = pct;
-    q_chg = charging;
-    if (!q_batt) return;
+static void qs_batt_show(lv_obj_t *l) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, charging), pct > 100 ? 100 : pct);
-    ot_put(q_batt, b);
+    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, state_status()->charging), pct);
+    ot_put(l, b);
 }
 static void tide_qs_create(lv_obj_t *root) {
     q_root = root;
@@ -1071,7 +1069,7 @@ static void tide_qs_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     q_batt = ot_text(root, "", TF(UI_16));
     lv_obj_align(q_batt, LV_ALIGN_TOP_MID, 0, 14);
-    tide_qs_battery(q_pct, q_chg);
+    state_watch_status(q_batt, qs_batt_show);
     tide_qs_build();
 }
 static int tide_qs_owns(int x, int y) {
@@ -1141,16 +1139,12 @@ static lv_obj_t *tide_volume_build(lv_obj_t *sheet, void (*close)(void)) {
 /* ---- standby ------------------------------------------------------------------------------------------------------ */
 static lv_obj_t *s_clock, *s_date, *s_batt, *s_track, *s_water;
 static water_t s_w = { 180 * 256, 6 * 256, 0, NULL };
-static int s_pct = -1, s_chg;
-static void tide_saver_battery(int pct, int charging) {
-    s_pct = pct;
-    s_chg = charging;
-    if (!s_water) return;
+static void saver_batt_show(lv_obj_t *water) {
+    int pct = state_status()->batt, p = pct < 0 ? 50 : pct;
     char b[32];
-    int p = pct < 0 ? 50 : pct > 100 ? 100 : pct;
-    snprintf(b, sizeof b, pct < 0 ? " " : charging ? "Charging %d%%" : "Battery %d%%", p);
+    snprintf(b, sizeof b, pct < 0 ? " " : state_status()->charging ? "Charging %d%%" : "Battery %d%%", p);
     ot_put(s_batt, b);
-    water_move(s_water, &s_w, (340 - 320 * p / 100) * 256, s_w.amp, p * 7 % 720);
+    water_move(water, &s_w, (340 - 320 * p / 100) * 256, s_w.amp, p * 7 % 720);
 }
 static void tide_saver_clock(const char *t, const char *date) {
     if (!s_clock) return;
@@ -1179,18 +1173,16 @@ static void tide_saver_create(lv_obj_t *root) {
     lv_obj_set_style_text_align(s_track, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(s_track, LV_ALIGN_TOP_MID, 0, 234);
     s_water = water_new(root, &s_w);
-    int pct = s_pct;
-    s_pct = -2;
-    tide_saver_battery(pct, s_chg);
+    state_watch_status(s_water, saver_batt_show);
 }
 
 static int sheet_edge(int top) {
     return top - TIDE_CREST;
 }
 const own_theme_t theme_own_tide = {
-    tide_home_create, tide_home_clock, tide_home_weather, tide_home_status, tide_home_track, tide_home_art, tide_home_apply, tide_home_owns, tide_screen,
+    tide_home_create, tide_home_clock, tide_home_weather, tide_home_track, tide_home_art, tide_home_apply, tide_home_owns, tide_screen,
     tide_pair_changed, tide_list, tide_crest, sheet_edge,
-    tide_qs_create, tide_qs_build, tide_qs_refresh, tide_qs_battery, tide_qs_owns,
+    tide_qs_create, tide_qs_build, tide_qs_refresh, tide_qs_owns,
     tide_volume_build, tide_volume_get, tide_volume_set,
-    tide_saver_create, tide_saver_clock, tide_saver_battery, tide_saver_track
+    tide_saver_create, tide_saver_clock, tide_saver_track
 };

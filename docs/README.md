@@ -33,6 +33,7 @@ its own page.
 
 - [Working on Disco](../CLAUDE.md): rules, the way of a change, tools. [Why is it like this?](WHY.md)
 - [How Disco 5 is built](DISCFW.md): image, updates and how the parts fit together
+- [The shared state](STATE.md): how screens learn what the Disc is doing, and how one is moved over
 - [What was done and tested](DISCFW_PROGRESS.md): every test version, results, open points
 - [Targets](../todo.md): what could come next
 - [Source map](SOURCE_MAP.md) · [UI source and build](UI.md) · [Theme contract](../themes.md)

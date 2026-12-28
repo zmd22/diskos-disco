@@ -16,6 +16,7 @@
 #include "quicksettings.h"
 #include "scanner.h"
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "anim.h"
 #include "theme_kit.h"
@@ -61,7 +62,8 @@ static int qids[8], qcount;
 static lv_obj_t *qbattery, *qbfill, *qbhead, *qbflow;
 static lv_timer_t *qb_timer;
 static void battery_motion_sync(void);
-static int qbpercent = -1, qbcharging;
+static void qs_batt_show(lv_obj_t *l);
+static int qbpercent = -1, qbcharging;               /* the last level that was known */
 static lv_obj_t *volume_panel, *volume_slider, *volume_value;
 static lv_timer_t *volume_timer;
 static int volume_pending, volume_suppress;
@@ -549,20 +551,16 @@ void null_home_clock(const char *t) {
     text_set(music_clock, music_clock_text);
     text_set(qdate, music_clock_text);
 }
-static int nst_batt = -1, nst_chg, nst_wifi, nst_bt;      /* the last status, for redrawing on a setting change */
-void null_home_status(int batt, int charging, int wifi, int bt)
+static void status_show(lv_obj_t *l)
 {
-    nst_batt = batt;
-    nst_chg = charging;
-    nst_wifi = wifi;
-    nst_bt = bt;
+    int batt = state_status()->batt;
     char b[64] = "";
     size_t n = 0;
-    if (wifi)
+    if (state_status()->wifi)
         n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_WIFI "  ");
-    if (bt)
+    if (state_status()->bt)
         n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_BLUETOOTH "  ");
-    const char *bs = charging     ? LV_SYMBOL_CHARGE
+    const char *bs = state_status()->charging   ? LV_SYMBOL_CHARGE
                      : batt >= 90 ? LV_SYMBOL_BATTERY_FULL
                      : batt >= 65 ? LV_SYMBOL_BATTERY_3
                      : batt >= 40 ? LV_SYMBOL_BATTERY_2
@@ -571,16 +569,15 @@ void null_home_status(int batt, int charging, int wifi, int bt)
     if (batt >= 0)
         n += (size_t)snprintf(b + n, sizeof b - n, "%s", bs);
     if (batt >= 0 && n < sizeof b && simple_cfg_get_int("clock_batt_pct", 0))   /* Clock and info > Battery percentage */
-        snprintf(b + n, sizeof b - n, " %d%%", batt > 100 ? 100 : batt);
-    text_set(music_status, b);
+        snprintf(b + n, sizeof b - n, " %d%%", batt);
+    text_set(l, b);
 }
 /* Clock and info changed: the percentage and the weather line (and with it the clock's tap) */
 void null_clockinfo_apply(void)
 {
     if (!th_null() || !music_status)
         return;
-    if (nst_batt >= 0 || nst_wifi || nst_bt)
-        null_home_status(nst_batt, nst_chg, nst_wifi, nst_bt);
+    status_show(music_status);
     if (music_weather) {
         if (simple_cfg_get_int("clock_weather", 1))
             lv_obj_remove_flag(music_weather, LV_OBJ_FLAG_HIDDEN);
@@ -661,6 +658,7 @@ void null_home_create(lv_obj_t *r)
     keep_tree(r);
     null_options_changed();
     null_clockinfo_apply();
+    state_watch_status(music_status, status_show);
 }
 /* Nothing playing: the size of the library under the title, and Shuffle all / Browse where the progress line was */
 static lv_obj_t *idle_row;
@@ -987,8 +985,8 @@ static void qs_construct(void)
         qsun = text(qroot, "\xEF\x86\x85", 300, 270, 26, &font_weather16, TC(TEXT_PRIMARY));
         lv_obj_set_style_text_align(qbicon, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_align(qsun, LV_TEXT_ALIGN_CENTER, 0);
+        state_watch_status(qbicon, qs_batt_show);
     }
-    null_qs_battery(qbpercent, qbcharging);
     ui_on(qbright, qs_bright_event, LV_EVENT_VALUE_CHANGED, NULL, "qs.brightness", UI_CORE);
     lv_obj_add_event_cb(qbright, qs_bright_event, LV_EVENT_RELEASED, NULL);
     keep_tree(qroot);
@@ -1570,14 +1568,13 @@ void null_scroll_line(lv_obj_t **parts, int count, int position, int total)
     lv_obj_set_size(parts[2], 7, 7);
     if (!lv_color_eq(lv_obj_get_style_bg_color(parts[2], 0), TC(TEXT_PRIMARY))) lv_obj_set_style_bg_color(parts[2], TC(TEXT_PRIMARY), 0);
 }
-void null_qs_battery(int percent, int charging)
+static void qs_batt_show(lv_obj_t *l)
 {
-    if (percent >= 0) {
-        qbpercent = percent > 100 ? 100 : percent;
-        qbcharging = !!charging;
-    }
-    if (!qbattery || qbpercent < 0)
+    (void)l;
+    if (state_status()->batt < 0)                            /* not known just now: the last level stays */
         return;
+    qbpercent = state_status()->batt;
+    qbcharging = state_status()->charging;
     int h = qbpercent * 160 / 100, y = 160 - h;
     lv_color_t c = qbcharging ? TC(STATUS_SUCCESS) : qbpercent < 15 ? TC(STATUS_DANGER) : TC(TEXT_PRIMARY);
     lv_obj_set_pos(qbfill, 0, y);

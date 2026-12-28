@@ -11,6 +11,7 @@ LV_FONT_DECLARE(font_weather20)                            /* has the moon (Slee
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
+#include "state.h"
 #include "modes.h"
 #include "braun.h"
 
@@ -157,7 +158,7 @@ static int g_items[QS_MAX_ITEMS], g_nitems, g_style = -1, g_style_raw = -1;
 static char g_codes[48];
 static lv_obj_t *g_controls, *g_root;
 static orbit_t g_orb;
-static lv_obj_t *g_bright, *g_batt, *g_bg, *g_dim;
+static lv_obj_t *g_bright, *g_bg, *g_dim;
 static lv_obj_t *g_cover_clip, *g_cover_img, *g_cover_note, *g_prog, *g_pp, *g_pp_glyph;
 static lv_timer_t *g_prog_timer;
 static battery_arc_t g_battery;
@@ -193,7 +194,6 @@ static void brqs_paint(void);
 static void brqs_build(void);
 static void brqs_create(lv_obj_t *);
 static lv_obj_t *g_brqs_btn[QS_MAX_ITEMS], *g_brqs_status;
-static int g_brqs_pct = -1, g_brqs_chg;
 static void zqs_paint(void);
 static void zqs_track(const char *, const char *, int);
 static void cqs_paint(void);
@@ -371,7 +371,7 @@ static void prog_tick(lv_timer_t *t) {
     (void)t;
     if (!g_prog || screen_current() != SCR_QUICK) return;
     rescan_show(scanner_active() ? 1 : 0);                     /* also picks up a scan started elsewhere */
-    paint_radios();                                             /* BT comes up in the background: follow it */
+    quicksettings_refresh(ui_is_playing());                     /* Bluetooth comes up in the background, brightness and mode change elsewhere */
     dq_paint();
     track_state_t st;
     ipc_get_state(&st);
@@ -671,6 +671,14 @@ static void disco_layout(lv_obj_t *root) {
 static void zqs_create(lv_obj_t *root);
 static void zqs_items_build(void);
 static lv_obj_t *zqs_test_button(int slot);
+static void batt_show(lv_obj_t *icon) {
+    int pct = state_status()->batt, charging = state_status()->charging;
+    if (pct < 0) return;                                        /* not known just now: the last level stays */
+    battery_arc_set(&g_battery, pct, charging);
+    lv_label_set_text(icon, charging ? LV_SYMBOL_CHARGE : pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
+                      : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY);
+    lv_obj_set_style_text_color(icon, charging ? TC(STATUS_SUCCESS) : pct <= 15 ? TC(STATUS_DANGER) : TC(TEXT_SECONDARY), 0);
+}
 void quicksettings_create(lv_obj_t *root)
 {
     g_root = root;
@@ -740,7 +748,6 @@ void quicksettings_create(lv_obj_t *root)
 
     /* battery: an indicator arc on the bottom rim, filling left to right; display only */
     battery_arc_create(&g_battery, root, QS_ARC_D, QS_ARC_W, 48, 132, 1);
-    g_batt = g_battery.arc;
     g_batt_icon = lv_label_create(root);                        /* battery glyph above the arc, the sun's mirror */
     lv_obj_clear_flag(g_batt_icon, LV_OBJ_FLAG_CLICKABLE);
     lv_label_set_text(g_batt_icon, LV_SYMBOL_BATTERY_FULL);
@@ -815,6 +822,7 @@ void quicksettings_create(lv_obj_t *root)
     lv_obj_set_style_text_color(g_pp_glyph, TC(TEXT_PRIMARY), 0);
     lv_obj_center(g_pp_glyph);
 
+    state_watch_status(g_batt_icon, batt_show);
     if (!g_prog_timer) g_prog_timer = lv_timer_create(prog_tick, 1000, NULL);
     if (th_disco_family()) disco_layout(root);
 }
@@ -848,35 +856,6 @@ void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
     else lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_bg_color(g_cover_clip, ui_media_accent(), 0);
     lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
-}
-void quicksettings_set_battery(int pct, int charging)
-{
-    if (!screen_built(SCR_QUICK)) return;
-    if (th_braun()) {
-        if (pct >= 0) g_brqs_pct = pct > 100 ? 100 : pct;
-        g_brqs_chg = charging;
-        brqs_paint();
-        return;
-    }
-    if (th_simple()) {
-        simple_qs_battery(pct, charging);
-        return;
-    }
-    if (th_null()) {
-        null_qs_battery(pct, charging);
-        return;
-    }
-    if (!g_batt) return;
-    if (pct < 0) return;
-    if (pct > 100) pct = 100;
-    battery_arc_set(&g_battery, pct, charging);
-    if (g_batt_icon) {
-        const char *g = charging ? LV_SYMBOL_CHARGE : pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
-                      : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-        if (strcmp(lv_label_get_text(g_batt_icon), g)) lv_label_set_text(g_batt_icon, g);
-        lv_obj_set_style_text_color(g_batt_icon, charging ? TC(STATUS_SUCCESS) : pct <= 15 ? TC(STATUS_DANGER) : TC(TEXT_SECONDARY), 0);
-    }
-    quicksettings_refresh(ui_is_playing());
 }
 void quicksettings_set_now_playing(const char *title, const char *artist, int playing)
 {
@@ -919,7 +898,7 @@ void quicksettings_refresh(int playing)
         return;
     }
     if (!g_prog) return;
-    if (g_pp_glyph) lv_label_set_text(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    if (g_pp_glyph) set_text_if(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED))   /* don't fight an active drag */
         lv_arc_set_value(g_bright, ui_get_brightness());
     if (th_disco_family()) orbit_set_glyph(&g_orb, T_MODE, mode_glyph());
@@ -1294,10 +1273,13 @@ static void brqs_paint(void) {
     char b[24];
     snprintf(b, sizeof b, "%02d:%02d", tm.tm_hour, tm.tm_min);
     brqs_text(g_brqs_clock, b);
-    if (g_brqs_pct >= 0) snprintf(b, sizeof b, "%s%d%%", g_brqs_chg ? LV_SYMBOL_CHARGE " " : "", g_brqs_pct);
+    static int pct = -1;                                        /* the last level that was known */
+    int chg = state_status()->charging;
+    if (state_status()->batt >= 0) pct = state_status()->batt;
+    if (pct >= 0) snprintf(b, sizeof b, "%s%d%%", chg ? LV_SYMBOL_CHARGE " " : "", pct);
     else snprintf(b, sizeof b, "--%%");
     brqs_text(g_brqs_status, b);
-    br_scale_set(g_brqs_bscale, g_brqs_pct < 0 ? -1 : g_brqs_pct * 10, g_brqs_chg || (g_brqs_pct >= 0 && g_brqs_pct <= 15));
+    br_scale_set(g_brqs_bscale, pct < 0 ? -1 : pct * 10, chg || (pct >= 0 && pct <= 15));
     for (int i = 0; i < g_nitems; i++) {
         int on = quicksettings_item_active(g_items[i]) != 0;
         brqs_text(g_brqs_ic[i], quicksettings_item_glyph(g_items[i]));

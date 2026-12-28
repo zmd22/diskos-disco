@@ -17,6 +17,7 @@
 #include "library.h"
 #include "musicdb.h"
 #include "screens.h"
+#include "state.h"
 #include "simple_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -452,15 +453,15 @@ static void menu_np_cb(lv_event_t *e) {
 /* Zune's status line: the time, the battery, the temperature (its weather glyph left off: text only here) */
 static void menu_status_text(char *b, size_t bn) {
     char t[24], wx[96];
-    int batt, chg;
-    home_status_now(t, sizeof t, &batt, &chg, wx, sizeof wx);
+    int batt = state_status()->batt;
+    home_status_now(t, sizeof t, wx, sizeof wx);
     const char *w = wx;
     while (*w && ((unsigned char)*w >= 0x80 || *w == ' ')) {       /* skip a leading icon glyph */
         if ((unsigned char)*w >= 0xF0) w += 4; else if ((unsigned char)*w >= 0xE0) w += 3;
         else if ((unsigned char)*w >= 0xC0) w += 2; else w++;
     }
     int n = snprintf(b, bn, "%s", t);
-    if (batt >= 0 && n < (int)bn) n += snprintf(b + n, bn - n, "%s%d%%%s", n ? "  \xC2\xB7  " : "", batt, chg ? "+" : "");
+    if (batt >= 0 && n < (int)bn) n += snprintf(b + n, bn - n, "%s%d%%%s", n ? "  \xC2\xB7  " : "", batt, state_status()->charging ? "+" : "");
     if (*w && n < (int)bn) snprintf(b + n, bn - n, "%s%s", n ? "  \xC2\xB7  " : "", w);
 }
 static lv_obj_t *menu_status(lv_obj_t *p, int y) {
@@ -547,8 +548,7 @@ static void menu_list(void) {
     char song[300];
     menu_song(song, sizeof song, 1);
     char wx[96], t[24];
-    int batt, chg;
-    home_status_now(t, sizeof t, &batt, &chg, wx, sizeof wx);
+    home_status_now(t, sizeof t, wx, sizeof wx);
     const char *w = wx;
     while (*w && ((unsigned char)*w >= 0x80 || *w == ' ')) {
         if ((unsigned char)*w >= 0xF0) w += 4; else if ((unsigned char)*w >= 0xE0) w += 3;

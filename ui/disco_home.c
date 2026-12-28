@@ -10,6 +10,7 @@
  * Nothing moves while idle: the progress arc is updated once a second, only while Music is on screen. home.c forwards
  * its setters here when th_disco_family(). */
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "config.h"
@@ -1401,6 +1402,7 @@ static void mode_cb(lv_event_t *e) {
     }
 }   /* toasts the new mode */
 /* ---- build ---------------------------------------------------------------------------------------- */
+static void status_show(lv_obj_t *pill);
 void dhome_create(lv_obj_t *root) {
     if (own_theme()) {                                                   /* its own Music screen (tide.c) */
         lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -1519,6 +1521,7 @@ void dhome_create(lv_obj_t *root) {
     dhome_art_changed();
     if (th_dunkel()) dunkel_music_layout();
     else if (sq()) simple_music_layout();
+    state_watch_status(g_pill, status_show);
 }
 
 /* ---- setters (home.c forwards) ------------------------------------------------------------------- */
@@ -1543,29 +1546,25 @@ void dhome_set_weather(const char *s) {
     if (own_theme()) own_theme()->home_weather(o);
     dl_text(&L_WX, o);
 }
-static int g_st_batt = -1, g_st_chg, g_st_wifi, g_st_bt;            /* the last status, for redrawing on a setting change */
-void dhome_set_status(int batt, int charging, int wifi, int bt) {
-    g_st_batt = batt;
-    g_st_chg = charging;
-    g_st_wifi = wifi;
-    g_st_bt = bt;
-    if (own_theme()) own_theme()->home_status(batt, charging);
+static void status_show(lv_obj_t *pill) {
+    (void)pill;
+    int batt = state_status()->batt;
     char b[64] = "";
     size_t n = 0;                                       /* the Disc's usual status row: Wi-Fi, BT, battery */
-    if (wifi) n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_WIFI "  ");
-    if (bt)   n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_BLUETOOTH "  ");
-    const char *bs = charging ? LV_SYMBOL_CHARGE : batt >= 90 ? LV_SYMBOL_BATTERY_FULL : batt >= 65 ? LV_SYMBOL_BATTERY_3 :
+    if (state_status()->wifi) n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_WIFI "  ");
+    if (state_status()->bt) n += (size_t)snprintf(b + n, sizeof b - n, LV_SYMBOL_BLUETOOTH "  ");
+    const char *bs = state_status()->charging ? LV_SYMBOL_CHARGE : batt >= 90 ? LV_SYMBOL_BATTERY_FULL : batt >= 65 ? LV_SYMBOL_BATTERY_3 :
                      batt >= 40 ? LV_SYMBOL_BATTERY_2 : batt >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
     if (batt >= 0) n += (size_t)snprintf(b + n, sizeof b - n, "%s", bs);
     if (batt >= 0 && n < sizeof b && simple_cfg_get_int("clock_batt_pct", 0))   /* Clock and info > Battery percentage */
-        snprintf(b + n, sizeof b - n, " %d%%", batt > 100 ? 100 : batt);
+        snprintf(b + n, sizeof b - n, " %d%%", batt);
     dl_text(&L_STAT, b);
 }
 /* Clock and info changed: the percentage and the weather line; with the weather off, a tap on the clock does nothing */
 void dhome_clockinfo_apply(void) {
     if (own_theme()) own_theme()->home_apply();
     if (!g_pill) return;
-    if (g_st_batt >= 0 || g_st_wifi || g_st_bt) dhome_set_status(g_st_batt, g_st_chg, g_st_wifi, g_st_bt);
+    status_show(g_pill);
     int wx = simple_cfg_get_int("clock_weather", 1);
     lv_obj_t *w[2] = { L_WX.fg, L_WX.sh };
     for (int i = 0; i < 2; i++) if (w[i]) {

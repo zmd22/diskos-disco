@@ -4,6 +4,7 @@
  * a second while Home shows), the date in its window at 3, the weather under the centre, the battery as a printed scale
  * on the top rim. The white panel below has the track and Library / play / Search. home.c forwards its setters here. */
 #include "screens.h"
+#include "state.h"
 #include "braun.h"
 #include "theme.h"
 #include <math.h>
@@ -71,6 +72,16 @@ static lv_obj_t *line_label(lv_obj_t *parent, const char *t, const lv_font_t *f,
     return l;
 }
 
+static void batt_show(lv_obj_t *scale) {
+    int batt = state_status()->batt;
+    br_scale_set(scale, batt < 0 ? -1 : batt * 10, state_status()->charging || (batt >= 0 && batt <= 15));
+}
+static void radio_show(lv_obj_t *l) {
+    int wifi = state_status()->wifi, bt = state_status()->bt;
+    char r[16];
+    snprintf(r, sizeof r, "%s%s%s", wifi ? LV_SYMBOL_WIFI : "", wifi && bt ? " " : "", bt ? LV_SYMBOL_BLUETOOTH : "");
+    if (strcmp(lv_label_get_text(l), r)) lv_label_set_text(l, r);
+}
 void bhome_create(lv_obj_t *root) {
     br_grille(root);
     br_clock_face(root, CX, CY, RD, 1);
@@ -110,6 +121,8 @@ void bhome_create(lv_obj_t *root) {
     lv_obj_t *srch = br_button(root, 242, 319, 23, TH_IC_SEARCH, &font_theme_20, 0);
     lv_obj_add_event_cb(srch, nav_cb, LV_EVENT_CLICKED, (void *)(intptr_t)SCR_SEARCH);
     br_keep_tree(root);
+    state_watch_status(g_batt, batt_show);
+    state_watch_status(g_radio, radio_show);
     lv_timer_create(tick_cb, 1000, NULL);
     hands();                                                             /* first paint even before Home shows */
 }
@@ -128,14 +141,6 @@ void bhome_set_clock(const char *t, const char *sub) {
 }
 void bhome_set_weather(const char *s) {
     br_weather_text(g_wx, s);
-}
-void bhome_set_status(int batt, int charging, int wifi, int bt) {
-    br_scale_set(g_batt, batt < 0 ? -1 : batt * 10, charging || (batt >= 0 && batt <= 15));
-    if (g_radio) {
-        char r[16];
-        snprintf(r, sizeof r, "%s%s%s", wifi ? LV_SYMBOL_WIFI : "", wifi && bt ? " " : "", bt ? LV_SYMBOL_BLUETOOTH : "");
-        if (strcmp(lv_label_get_text(g_radio), r)) lv_label_set_text(g_radio, r);
-    }
 }
 void bhome_set_now_playing(const char *title, const char *artist, bool playing) {
     static char last[2][160];                    /* labels in "..." mode rewrite their text, so compare with what was set */
