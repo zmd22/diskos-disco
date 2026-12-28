@@ -1,41 +1,29 @@
 # Security policy
 
-diskOS is an unsupported beta that flashes firmware through the SoC's mask-ROM USB mode. Defects can brick devices
-or write to the wrong hardware, so security and safety reports are prioritised.
+Disco runs with full rights on the player and talks to your network, so security and safety reports are prioritised. Problems in the system underneath, the
+updater or the flasher also concern [discfw](https://github.com/olegantonyan/discfw).
 
 ## Reporting
 
 **Don't open a public issue.** Use GitHub private vulnerability reporting (**Security › Report a vulnerability**).
 
-Include the issue and reproduction steps, impact (e.g. out-of-partition writes, wrong-device targeting, host
-privilege escalation, data exposure), host OS, installer version and device firmware. Redact serials, MAC addresses
-and network credentials.
+Include the issue and reproduction steps, impact (code run on the Disc, data or
+passwords exposed, a Disc that no longer starts) and the version from Settings › System › About. Redact serials, MAC addresses and network credentials.
 
 ## Especially in scope
 
-- **Wrong-device / wrong-partition writes:** anything letting the flasher write a device it should refuse, or
-  outside the rootfs region.
-- **Host privilege:** the installer runs as a normal user (udev rule, no `sudo`). Path traversal, symlink following,
-  arbitrary delete, predictable temp files.
-- **Untrusted input:** crafted firmware or squashfs that escapes the work directory or executes code.
-- **Bricking:** any sequence that leaves a device unrecoverable.
+- **Untrusted input:** crafted songs, covers, playlists, lyrics or answers from a server that run code or write where they shouldn't.
+- **The network:** Sendspin, Last.fm setup, Disc Shelf and Update Disco. What Disco sends: [Privacy](docs/PRIVACY.md).
+- **Bricking:** any sequence that leaves a Disc unrecoverable.
 
 ## Debug Mode
 
-**Settings › System › Debug Mode** (off by default) starts SSH over Wi-Fi with **root access**, using a random
-password generated per enable in a private shadow file bind-mounted over `/etc/shadow`. The stock password is never
-used or exposed.
+**Settings › System › Debug Mode** (off by default) lets you in over Wi-Fi by SSH with **root access**. Each time it is turned on it makes a new random
+password and hands it to discfw, which runs the SSH server. Turning it off removes the password. Without one, SSH accepts only a key you put on the Disc.
 
-- The current password is also stored **in plain text** at `/usr/data/sshd/current_pw` (0600, root) so the UI can
-  show it after restart; disabling deletes it. A reboot while enabled can leave a stale copy, but the overlay is
-  dropped on reboot so it no longer authenticates.
-- SSH is Dropbear **2022.83**, which lacks the CVE-2023-48795 (Terrapin) strict-KEX fix (update planned). Exposure is
-  limited by Debug Mode being opt-in and short-lived.
-- **dev** builds have a passwordless root shell on USB serial (physical access only); **public** builds have none.
-  Report only if it's reachable without physical access.
+The password is also stored **in plain text** in `/usr/data/sshd/current_pw` (0600, root), so that the screen can still show it after a restart.
 
-In scope: leaking the debug password, SSH or the overlay surviving disable, the overlay corrupting or leaking on-disk
-credentials, or network access to the stock `/etc/shadow`.
+In scope: leaking that password, or a password that still works after Debug Mode was turned off.
 
 ## Response
 

@@ -1,13 +1,13 @@
 # diskOS UI build environment - builds the pinned mipsel musl cross compiler from source, then builds `mq_ui`.
 #
 # The compiler is musl-cross-make at a fixed commit with toolchain/mcm-config.mak (GCC 11.2.0, musl 1.2.6,
-# binutils 2.44), targeting the stock firmware's float ABI (MIPS32r2, FP64, NaN2008). musl-cross-make checks every
+# binutils 2.44), targeting the Disc's float ABI (MIPS32r2, FP64, NaN2008). musl-cross-make checks every
 # downloaded source tarball against its own pinned hashes, so the toolchain cannot drift silently.
 #
 # Build the image:   docker build -t diskos-ui-builder .        (from this ui/ directory; builds GCC: takes a while)
 # Build the UI:       docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" diskos-ui-builder
 #   The `-u` keeps the built mq_ui/*.o owned by you, not root. LVGL is vendored at ui/lvgl.
-#   The static mipsel `mq_ui` lands in the current directory, plus the helpers: make diskos-artdec diskos-bootprobe
+#   The static mipsel `mq_ui` lands in the current directory, plus the helper: make diskos-artdec
 
 FROM debian:12-slim
 

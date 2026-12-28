@@ -45,7 +45,7 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
 ## Build
 
     make -C ui clean
-    make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- DISCFW=1 mq_ui
+    make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- mq_ui
     make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- diskos-artdec
     sonic/build-disc.sh /opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR
@@ -53,7 +53,7 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
 `discfw/slim-image.py` takes out what only discfw's own interface and AirPlay used (fonts, picture libraries, shairport-sync). To update over Wi-Fi a Disc
 needs room for the whole image plus 2 MB on its own storage, so `build-image.sh` refuses an image larger than 5.2.0's.
 
-`make clean` is needed when switching between this and the normal build. `build-image.sh` starts from discfw's released image (its
+`make clean` is needed after a build for the simulator. `build-image.sh` starts from discfw's released image (its
 checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the three programs, and writes the image and a
 `.txt` file beside it. `sonic/build-disc.sh` needs [rustup](https://rustup.rs) and fetches the Rust version it wants.
 

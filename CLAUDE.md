@@ -1,7 +1,7 @@
 # Working on Disco
 
 Read this first, every session. Disco 5 runs on [discfw](https://github.com/olegantonyan/discfw); work happens on `dev-discfw`, `main` holds
-releases. Disco 4 and FiiO's firmware are history (`dev`, tag `v4.0.0`).
+releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.0.0` (keep it, it holds the GPL sources of those downloads).
 
 ## Three questions before any change
 
@@ -18,7 +18,7 @@ releases. Disco 4 and FiiO's firmware are history (`dev`, tag `v4.0.0`).
 
 - **One way per thing.** Extend the shared table or function instead of adding a parallel one: settings rows in `LAYOUT[]` (`ui/settings_display.h`), themes like
   Tide and Ring in `ui/own_theme.h`, popups in `ui/dunkel_sheets.c`, apps in `ui/applist.c`.
-- **Only discfw.** New code gets no FiiO branch: that build no longer compiles. Don't add to FiiO's command numbers (`"0812000C..."`) either; call discfw
+- **Only discfw.** There is no build for FiiO's firmware any more. Don't add to FiiO's command numbers (`"0812000C..."`) either; call discfw
   through a function with a name (`discfw_set`).
 - **Wait for events, don't poll.** The Disc has 120 MB of memory, a slow processor and a battery. No timer runs while its screen is hidden or dark.
 - **Delete what you replace,** with its settings, fonts, tests and docs. A smaller Disco is a goal: `build-image.sh` refuses an image that is too large.

@@ -341,20 +341,8 @@ The current fixture path expects artwork beside the output (`OUTPUT.png`);
 metadata fixtures may additionally need a matching FLAC. See the renderer's
 preview branch rather than assuming it runs without fixtures.
 
-Keep native and MIPS objects separate. Use the existing device-build helper:
-
-```bash
-python3 ui/tools/build_device.py \
-  --toolchain /absolute/path/to/mipsel-n2008-musl-cross \
-  --cache /absolute/path/to/device-build-cache \
-  --out /absolute/path/to/new-release-directory \
-  --jobs 2
-```
-
-The helper checks the static MIPS32r2 / FP64 / NaN2008 binary format; that is not
-physical-device verification. If an interrupted build left empty objects or a
-zero-byte executable, remove the incomplete outputs and rebuild before claiming
-success. An empty executable can otherwise appear to exit successfully.
+Build for the Disc with `tools/disco build disc`, which keeps the two compilers' files apart. A build that works in the simulator says nothing about speed or
+memory on a Disc.
 
 ## 7. Release handoff
 

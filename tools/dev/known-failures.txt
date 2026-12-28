@@ -1,7 +1,5 @@
 # Tests that fail on unmodified code, with the reason. `tools/disco test` counts them apart. One line each: name, space, why.
 # A name leaves this list when the test passes again or is deleted. Nothing is added to hide a new failure.
-bt_peer_test tests Disco 4's Bluetooth code, which discfw never runs; doesn't compile
-storage_test tests Disco 4's card handling; doesn't compile
 transport_test older than today's ui.c; doesn't compile
 discshelf_backend_test expects a new session where the reworked Disc Shelf keeps the old one
 display_pass_test expects a settings page that has moved

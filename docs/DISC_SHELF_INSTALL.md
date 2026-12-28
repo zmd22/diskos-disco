@@ -85,5 +85,5 @@ Unicode is kept. Files you downloaded earlier keep their names. From SMB3, files
   [3.3.1](https://github.com/zmd22/diskos-disco/releases/tag/v3.3.1). Use the built-in app instead; it reads the old
   app's settings.
 
-For developers: [implementation and limits](../archive/docs/plans/disc-shelf-smb3.md) ·
-[validation notes](../archive/docs/performance/disc-shelf-native.md)
+For developers: [implementation and limits](https://github.com/zmd22/diskos-disco/blob/v4.0.0/archive/docs/plans/disc-shelf-smb3.md) ·
+[validation notes](https://github.com/zmd22/diskos-disco/blob/v4.0.0/archive/docs/performance/disc-shelf-native.md)

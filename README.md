@@ -129,7 +129,7 @@ Disco 4, no longer supported, is still there: [release 4.0.0](https://github.com
 
 ## Build it yourself
 
-[Build the image](docs/DISCFW.md#build) · [UI source](docs/UI.md) · [Build and test workflow](docs/DEV_WORKFLOW.md) · [Contributing](CONTRIBUTING.md)
+[Build the image](docs/DISCFW.md#build) · [UI source](docs/UI.md) · [Working on Disco](CLAUDE.md) · [Contributing](CONTRIBUTING.md)
 
 ## Thanks
 
@@ -149,8 +149,8 @@ Early commits by "disco" are the maintainer ([zmd22](https://github.com/zmd22)) 
 
 ## License
 
-Installer, scripts and docs: **MIT** ([LICENSE](LICENSE)). [ui/](ui/): **GPL-3.0-or-later** ([COPYING](ui/COPYING)).
-Third-party: [NOTICE.md](NOTICE.md), [SPL_SOURCE.md](SPL_SOURCE.md), [licenses/](licenses/).
+Scripts and docs: **MIT** ([LICENSE](LICENSE)). [ui/](ui/): **GPL-3.0-or-later** ([COPYING](ui/COPYING)).
+Third-party: [NOTICE.md](NOTICE.md), [licenses/](licenses/).
 
 > [!WARNING]
 > Don't share the `diskos_*.bin` images the Disco 4 installer builds; they contain FiiO's root filesystem.

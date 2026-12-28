@@ -1,86 +1,16 @@
-# diskOS UI (`mq_ui`) - native player interface for the FiiO Snowsky Disc
+# Disco's interface (`mq_ui`)
 
-The on-device UI for [diskOS](https://github.com/b0hemia/diskos): a custom, round-screen music-player
-interface for the **FiiO Snowsky Disc** ($80 round-display DAP; Ingenic X2000 / MIPS32, Linux 4.4).
-It replaces the stock `mq_ui` while keeping the stock `mq_player` audio engine untouched, talking to
-it over the device's POSIX message-queue IPC.
+Source of the program that draws Disco. What it does and how to build it: [docs/UI.md](../docs/UI.md). Where things are:
+[docs/SOURCE_MAP.md](../docs/SOURCE_MAP.md). It began as the UI of [diskOS](https://github.com/b0hemia/diskos).
 
-Built with **LVGL 9.2.2** (software renderer) on a static-musl mipsel toolchain. This produces the
-`mq_ui` binary that the diskOS installer bakes into the flashed image.
+## Build in Docker
 
-> **License:** this UI is **GPL-3.0-or-later** (see [`COPYING`](COPYING)). That is a deliberate,
-> different choice from the diskOS *installer/tooling*, which is MIT - the UI is the part meant to be
-> forked and kept open. Bundled third-party components keep their own licenses (see [License](#license)).
-
-## 2.5.0: Squash and shared guidance
-
-[Squash](../docs/themes/squash.md) is preset 12: fixed 36/32/28 px Music typography, touch playback, a bottom launcher, eight icon QS slots and Volume B. It retains `simple_*` keys for compatibility, with an independent `simple_track_font` choice. Null and all older themes keep their presentation paths and preferences.
-
-Help is directly below Battery in Squash/Disco/Null: one-topic How to pages, contextual first-use hints and a reset option. Follow [the theme framework](../themes.md) before extending a theme; preserve existing behavior, saved IDs and component-owned sizing/colors.
-
-## Hardware target
-- **Display:** `/dev/fb0`, 360x360, 32bpp XRGB8888, triple-buffered pan-flip; panel mounted 180 degrees
-  (reverse-copied in the flush callback, `fb_pan.c`).
-- **Touch:** `cst816t` capacitive controller on `/dev/input/event1` (multitouch evdev), calibrated
-  for the 180-degree panel. Physical keys on `/dev/input/event0`.
-- **IPC:** POSIX message queues `/ui` (state/metadata player->UI) and `/player` (commands UI->player);
-  ASCII framing `TAG(4hex)+LEN(4hex)+VALUE`, values often JSON.
-- **Library:** on-device SQLite `song.db` (bundled SQLite amalgamation, compiled in-process).
-
-## Source layout
-| Area | Files |
-|---|---|
-| Core / loop / nav | `main.c`, `screenmgr.c` / `screens.h`, `fb_pan.c`, `ipc.c` / `ipc.h`, `config.c` |
-| Now Playing + art | `ui.c` / `ui.h`, `art.c` / `art.h`, `artcache.c`, `saver.c`, `songinfo.c`, `npmenus.c` |
-| Library / browse | `home.c`, `library.c`, `musicdb.c`, `search.c`, `playlistview.c`, `scanner.c` |
-| Settings / features | `settings.c`, `eqcustom.c`, `quicksettings.c`, `modes.c`, `kbinput.c`, `colorpick.c`, `toast.c`, `apps.c`, `debug_ui.c`, `fwcaps.c` |
-| Connectivity | `wifi.c`, `bt.c`, `weather.c`, `lyrics.c`, `lastfm.c` / `lastfm_ui.c` |
-| Bundled third-party | `sqlite3.c` (public domain), `jsmn.h` (MIT), `md5.c` (public domain), `font_*.c` (generated glyph data) |
-
-## Build
-Requires:
-- Ready-built toolchain: [toolchain-gcc11.2 release](https://github.com/zmd22/diskos-disco/releases/tag/toolchain-gcc11.2). Download the Linux x86_64 archive and its checksum; no compiler rebuild is needed.
-- A static **mipsel-linux-musl** cross toolchain built for the stock firmware's float ABI: **MIPS32r2, FP64,
-  NaN2008** (GCC 11.2.0, musl 1.2.6). Build it with [musl-cross-make](https://github.com/richfelker/musl-cross-make)
-  and the pinned config in [`toolchain/mcm-config.mak`](toolchain/mcm-config.mak), or just use the Docker builder
-  below. Generic prebuilt mipsel toolchains (e.g. musl.cc) target the older MIPS-I / FP32 ABI: the result runs, but
-  the Disc's kernel then emulates every floating-point instruction in software, which is much slower.
-- **LVGL 9.2.2** - **vendored in `./lvgl`** (MIT). It is *lightly customized* (a merged Source Han
-  Sans + Font Awesome CJK font, plus font/TJPG tweaks), so an upstream v9.2.2 clone will **not**
-  build this tree - use the vendored copy that ships here.
+`tools/disco setup` fetches the ready-built compiler. This builds the same compiler from its source instead, which takes a while the first time:
 
 ```sh
-# toolchain on PATH as mipsel-linux-musl-gcc, LVGL at ./lvgl:
-make
-
-# or point at your toolchain / LVGL explicitly:
-make CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-  LVGL=/path/to/lvgl
-```
-
-`make` produces the static `mq_ui` binary. For a persistent local setup, put your overrides in a
-`config.mk` (gitignored) instead of passing them each time:
-
-```make
-CROSS := /opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
-LVGL  := /path/to/lvgl
-```
-
-## Build in Docker (recommended)
-
-The container builds the cross compiler recipe used for the released binary (musl-cross-make at a pinned
-commit, which checks every source download against its own hashes), so you don't have to set one up. The source
-and the recipe are provided; a byte-identical rebuild of the released `mq_ui` from a clean checkout has not yet
-been verified:
-
-```sh
-docker build -t diskos-ui-builder .                                  # from this ui/ directory
+docker build -t diskos-ui-builder .                                  # from this folder
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" diskos-ui-builder
 ```
-
-The static `mq_ui` lands in the current directory. LVGL is vendored at `lvgl/`, so nothing else is
-needed. The `-u` flag keeps the build outputs owned by you, not root.
-
-The first `docker build` compiles GCC, so it takes a while; later UI builds reuse the image.
 
 ## Troubleshooting
 
@@ -93,11 +23,6 @@ The first `docker build` compiles GCC, so it takes a while; later UI builds reus
 - **`Makefile:NN: *** missing separator`:** a recipe line (the command under a rule) must start with a
   real **Tab**, not spaces - an editor or a copy-paste turned the leading Tab into spaces. Re-indent
   that line with a single Tab.
-
-## Deploy / flash
-`mq_ui` is normally delivered by the diskOS **installer**, which bakes it into a rootfs image and
-flashes it over the chip's mask-ROM USB mode - see the [main diskOS repo](https://github.com/b0hemia/diskos).
-The installer keeps the stock `mq_player` audio engine; only the UI is replaced.
 
 ## License
 - **This UI:** GPL-3.0-or-later - [`COPYING`](COPYING). (c) diskOS contributors.
@@ -128,9 +53,3 @@ The installer keeps the stock `mq_player` audio engine; only the UI is replaced.
 The "something" theme is an independent design; it is not affiliated with or endorsed by Nothing Technology Limited.
 
 All bundled components are permissive or public-domain and GPL-compatible.
-
-## Contributing
-Issues and patches welcome via the [diskOS repo](https://github.com/b0hemia/diskos). By contributing
-to this directory you agree your changes are licensed GPL-3.0-or-later.
-
-Current candidate: diskOS Disco! **1.4.0 replacement**. See docs/releases/v1.4.0.md for the full scope, pending device acceptance and optional app installation. Disco Options > Layout contains Progress Shape; the theme picker starts with Disco.
