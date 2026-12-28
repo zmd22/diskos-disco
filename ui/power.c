@@ -278,7 +278,7 @@ int power_shutdown_request(void) {
                       real_poweroff, real_now, real_toast, NULL, g_idle_launch ? idle_allow_shutdown : NULL };
     /* Manual, idle and sleep-timer shutdown all enter here. Flush the themed screen
      * to the panel before saving usage or stopping card work. */
-    ui_shutdown_screen();
+    ui_shutdown_screen(0);
     stats_flush();   /* the song playing now still counts */
     eqstore_flush();
     usage_save();

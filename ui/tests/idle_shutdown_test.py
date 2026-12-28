@@ -27,7 +27,7 @@ static uint32_t ui_position_still_ms(void){return audio?0:now;}   /* audio playi
 static unsigned ipc_generation(void){return gen;}
 static int cfg_get_int(const char*k,int d){return !strcmp(k,"idle_off_idx")?idle_idx:d;}
 static int discfw_send(const char*f,...){assert(!strcmp(f,"poweroff"));if(handoff_fail)return -1;sent++;return 0;}
-static void ui_shutdown_screen(void){shown++;}
+static void ui_shutdown_screen(int restart){(void)restart;shown++;}
 static void ui_shutdown_hide(void){}
 static void ui_toast(const char*m){(void)m;}
 static void ui_sd_quiesce_begin(void){hold=1;}

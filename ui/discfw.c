@@ -280,7 +280,7 @@ static void on_line(const char *line) {
         g_wifi = field_int(line, "val", -1);
     if (!strcmp(tag, "!set") || !strcmp(tag, "ok")) charge_line(line);
     if (!strcmp(tag, "!power")) g_st.lowbat_s = field_int(line, "lowbat", 0);
-    if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
+    if (!strcmp(tag, "!shutdown")) g_st.shutting_down = field_int(line, "reboot", 0) ? 2 : 1;
     if (!strcmp(tag, "!toast") && discfw_field(line, "text", v, sizeof v) && !bt_toast(v)) snprintf(g_toast, sizeof g_toast, "%s", v);
     if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) {
         fprintf(stderr, "discsys: %s\n", v);

@@ -2348,7 +2348,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "shutdown")) {
         screen_set_anim(0);
         screens_init();
-        ui_shutdown_screen();
+        ui_shutdown_screen(0);
         goto render;
     }
     if (!strcmp(argv[3], "shade")) {   /* the QS "Shade" over Home, a track playing; the cover is OUT.png */
