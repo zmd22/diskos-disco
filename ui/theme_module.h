@@ -22,6 +22,25 @@ typedef struct {
     void (*row_style)(lv_obj_t *row);           /* a shared list's own row in this look; rows are reused, so it may run twice */
 } theme_column_t;
 
+/* Its screens are a body with a panel for what you read, and keys that stand out from it and light a lamp when they are on. Shared
+ * screens that find this build themselves from these parts: lists on the panel, menus, modes and Shortcuts as keys. */
+typedef struct {
+    const lv_font_t *(*font)(int size, int bold);                           /* its type; up to 22 px it follows Font Size */
+    void (*face)(lv_obj_t *root);                                           /* the body */
+    lv_obj_t *(*segment)(lv_obj_t *root, int y);                            /* the panel from y down */
+    lv_obj_t *(*disc)(lv_obj_t *parent, int cx, int cy, int r, uint32_t rgb);
+    lv_obj_t *(*label)(lv_obj_t *parent, const char *text, const lv_font_t *f, uint32_t rgb);
+    lv_obj_t *(*button)(lv_obj_t *parent, int cx, int cy, int r, const char *icon, const lv_font_t *f, int primary);    /* round, on the panel */
+    void (*key)(lv_obj_t *b);                                               /* makes b a key, on the body */
+    lv_obj_t *(*lamp)(lv_obj_t *key, int y);                                /* its lamp, dark until key_on() */
+    void (*key_on)(lv_obj_t *b, lv_obj_t *icon, lv_obj_t *lamp, int on);
+    void (*depth)(lv_obj_t *o);                                             /* a key's relief, from its colour */
+    void (*emboss)(lv_obj_t *o, int raised);
+    void (*row)(lv_obj_t *row);                                             /* a list's row: straight, a line under it, a dot on the current one */
+    void (*watch)(lv_obj_t *list, int on);                                  /* keeps a list's visible rows like that as it fills */
+    void (*keep_tree)(lv_obj_t *o);                                         /* the styling pass leaves o and everything in it alone */
+} theme_plate_t;
+
 typedef struct theme_module {
     /* who it is */
     int id;                                     /* what theme_preset saves: never changed, never given to another theme (theme.h) */
@@ -44,13 +63,29 @@ typedef struct theme_module {
     /* screens */
     const own_theme_t *own;                     /* Music, Quick Settings, volume, standby */
     const theme_column_t *column;               /* its menus, see above */
+    const theme_plate_t *plate;                 /* its panel and keys, see above */
     struct {
         lv_obj_t *(*layout)(const np_parts_t *p);       /* places Music's parts (theme_kit.h); returns the bar to seek on */
         void (*track)(const track_state_t *st, const char *format);     /* another song: its place in the list, "FLAC / 1411 kbps ..." */
         int menu;                               /* a tap on the title opens the song's menu (favourite, play mode, sleep are there), a hold Immersive */
         int up_home;                            /* Music isn't Home: a swipe up from the bottom goes there */
+        void (*text)(const char *title, const char *artist, const char *album);     /* the words changed; NULL = as the labels have them */
+        void (*seek)(int v);                    /* shows the place in the song, 0..1000, -1 = no song; a drag also shows the time large */
+        void (*glyphs)(int book);               /* previous and next changed between skips and, in a book, -15 and +30 */
+        int (*owns)(int x, int y);              /* a swipe that begins there is the theme's */
+        int on_ring;                            /* its layout starts from the one with the ring around the cover */
+        int song_menu;                          /* a tap on the title opens the song's popup, a hold does what Title hold says */
+        int grab, wander;                       /* how far from the bar a seek may begin and stray, 0 = 18 and 30 px */
     } np;
+    struct {                                    /* Quick Settings; button() is for tests */
+        void (*create)(lv_obj_t *root);
+        void (*build)(void);                    /* the user chose other ones */
+        void (*paint)(void);
+        lv_obj_t *(*button)(int slot);
+    } qs;
     lv_obj_t *(*volume_bar)(lv_obj_t *panel);   /* fills the volume popup; returns its slider */
+    void (*volume_dress)(lv_obj_t *panel, lv_obj_t *arc, lv_obj_t *number);    /* the shared volume dial, in its own look */
+    void (*volume_level)(int v, int max);
     struct {
         void (*create)(lv_obj_t *root);
         void (*tick)(void);                     /* what has no event of its own, NULL = nothing */
@@ -75,6 +110,7 @@ typedef struct theme_module {
     int overlay_last;                           /* its overlay on a sheet has to stay the last child, above what is added later */
     int framed;                                 /* buttons and keys are frames with small corners; what is on is filled with ink */
     int pixels;                                 /* its type is made of pixels: so are the drawn pictures */
+    int bare_type;                              /* its type lacks the magnifier and the apps' symbols: the shared icon faces stand behind it */
     int own_names;                              /* names from tags are set in the theme's own faces at every list size */
     const char *space_key;                      /* what the keyboard's space bar says, NULL = "space" */
     theme_font_role_t lyrics_font;              /* 0 = the shared 20 px face */
@@ -84,7 +120,7 @@ typedef struct theme_module {
     int round_covers;                           /* covers in lists are discs */
     int pill_keys;                              /* the two buttons above a list are round and raised */
     int song_row_opa;                           /* Next up: the playing song's row, 0 = full */
-    int qs_places;                              /* how many Quick Settings there are, 0 = 8; the first set then leaves out Search and Shuffle */
+    int qs_places;                              /* how many Quick Settings there are, 0 = 8; with fewer than 8 the first set leaves out Search and Shuffle */
     int qs_one_free;                            /* of those four, Wi-Fi, Bluetooth and Settings are fixed and one is chosen */
     const char *qs_cfg;                         /* its own choice of them, NULL = shared with Disco */
     int search_text_w, search_glass_y;          /* Search before the first letter: 0 = 220 wide, glass at 196 */
@@ -101,12 +137,16 @@ typedef struct theme_module {
     const char *const *hides;                   /* shared rows that do nothing here, by key, or by label if they have none; NULL at the end */
     const char *(*hint)(int id);                /* a first-use tip in the theme's own words, NULL = the shared one */
     int play_hint_first;                        /* how to pause can't be seen: that tip comes before every other */
+    const char *no_accent;                      /* why no accent can be chosen */
     const char *no_light, *no_light_long;       /* why Light / dark does nothing here: in a toast, on its page */
     const char *howto_menu;                     /* Help > How to, the page about getting around */
 } theme_module_t;
 
 const theme_module_t *theme_module(void);       /* the running theme's, NULL when it has no folder yet */
 const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a theme without a folder is empty */
+static inline const theme_plate_t *plate(void) {        /* the panel and keys of the running theme, NULL = it has none */
+    return themed()->plate;
+}
 const theme_module_t *theme_module_id(int id);  /* any theme's */
 extern const theme_module_t *const theme_modules[];             /* all of them, NULL at the end */
 #endif

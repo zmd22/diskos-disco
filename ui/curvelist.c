@@ -6,7 +6,6 @@
 #include "dunkel.h"
 #include "theme.h"
 #include "theme_module.h"
-#include "braun.h"
 #include "config.h"
 #include "screens.h"
 #include <string.h>
@@ -14,127 +13,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #define NB 5
-/* Braun: straight rows, no pill, a thin rule; dark / grey text; the playing or focused row (shown in the
- * accent colour, or highlighted, by the list itself) becomes the single orange dot + dark type. Rows of long
- * lists are reused as they scroll, so this runs on every scroll step - only for the visible rows. */
-static int saturated(lv_color_t c) {
-    int mx = c.red, mn = c.red;
-    if (c.green > mx) mx = c.green;
-    if (c.blue > mx) mx = c.blue;
-    if (c.green < mn) mn = c.green;
-    if (c.blue < mn) mn = c.blue;
-    return mx - mn > 48;
-}
-void curvelist_braun_row(lv_obj_t *r) {
-    /* Dashboard sections use the shared scroller but are not list pills. */
-    if ((lv_obj_get_height(r) > 100 || lv_obj_has_flag(r, CURVELIST_BARE))) return;   /* key rows (Play / Shuffle) stay bare */
-    int focus = 0, fresh = 0;          /* fresh: the list (re)coloured this row since our last pass */
-    lv_color_t bg = lv_obj_get_style_bg_color(r, 0);
-    uint32_t bgv = lv_color_to_u32(bg) & 0xFFFFFF;
-    if (lv_obj_get_style_bg_opa(r, 0) > LV_OPA_50 && (bgv == TH_SURF2 || saturated(bg))) focus = 1;   /* lifted (the list's own "current") */
-    if (lv_obj_get_style_bg_opa(r, 0) != LV_OPA_TRANSP || lv_obj_get_style_border_width(r, 0) != 1) {   /* first time for this row */
-        lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
-        lv_obj_set_style_radius(r, 0, 0);
-        lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_width(r, 1, 0);
-        lv_obj_set_style_border_color(r, TC(BORDER), 0);
-    }
-    lv_obj_t *dot = NULL;
-    lv_obj_t *labels[16];
-    int nl = 0;                               /* the row's labels, one container deep */
-    for (uint32_t k = 0; k < lv_obj_get_child_count(r) && nl < 16; k++) {
-        lv_obj_t *ch = lv_obj_get_child(r, k);
-        if (lv_obj_has_flag(ch, LV_OBJ_FLAG_USER_3)) {
-            dot = ch;
-            continue;
-        }
-        if (lv_obj_check_type(ch, &lv_label_class)) {
-            labels[nl++] = ch;
-            continue;
-        }
-        if (lv_obj_has_flag(ch, LV_OBJ_FLAG_USER_4)) continue;       /* a key styled by its list (e.g. Play All): leave it */
-        for (uint32_t j = 0; j < lv_obj_get_child_count(ch) && nl < 16; j++) {
-            lv_obj_t *g = lv_obj_get_child(ch, j);
-            if (lv_obj_check_type(g, &lv_label_class)) labels[nl++] = g;
-        }
-    }
-    int seen_title = 0;
-    for (int k = 0; k < nl; k++) {
-        lv_obj_t *ch = labels[k];
-        const char *t = lv_label_get_text(ch);
-        int icon = theme_text_icon(t);                 /* a symbol glyph (folder, chevron...) */
-        lv_color_t col = lv_obj_get_style_text_color(ch, 0);
-        uint32_t cv = lv_color_to_u32(col) & 0xFFFFFF;
-        if (!icon && cv != BR_TXT && cv != BR_TXT2 && !(saturated(col) && seen_title)) fresh = 1;   /* the list recoloured this row's text (icons and status colours don't count) */
-        if (!icon && saturated(col) && !seen_title) {
-            focus = 1;         /* only the title's colour marks the current row: */
-            lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
-        } /* the dot says it; the title goes dark */
-        if (!icon) seen_title = 1;
-        int white = (col.red + col.green + col.blue) / 3 > 235;       /* primary text -> black; light greys -> Braun grey */
-        uint32_t want = icon ? BR_TXT2 : (white || saturated(col)) ? BR_TXT : BR_TXT2;
-        if (cv != BR_TXT && cv != BR_TXT2 && !saturated(col)) lv_obj_set_style_text_color(ch, theme_color_from_rgb(want), 0);   /* leftover greys only: coloured status text keeps its meaning */
-    }
-    if (!dot) {
-        dot = lv_obj_create(r);
-        lv_obj_remove_style_all(dot);
-        lv_obj_set_size(dot, 8, 8);
-        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(dot, TC(ACCENT_PRIMARY), 0);
-        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-        lv_obj_add_flag(dot, LV_OBJ_FLAG_USER_3 | LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);   /* hidden until a row is current */
-        lv_obj_align(dot, LV_ALIGN_LEFT_MID, 0, 0);
-    }
-    if ((int32_t)lv_obj_get_index(dot) != (int32_t)lv_obj_get_child_count(r) - 1) lv_obj_move_to_index(dot, -1);   /* the dot stays last: the row's own children keep their order */
-    if (!fresh && !focus && lv_obj_get_style_bg_opa(r, 0) == LV_OPA_TRANSP) return;   /* already ours, unchanged: keep the dot as it was */
-    if (focus != !lv_obj_has_flag(dot, LV_OBJ_FLAG_HIDDEN)) {
-        if (focus) lv_obj_remove_flag(dot, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-#define WATCH_MAX 24
-static lv_obj_t *g_watch[WATCH_MAX];
-static int g_nwatch;
-static lv_timer_t *g_watch_tmr;
-static void braun_pass(lv_obj_t *list) {
-    uint32_t n = lv_obj_get_child_count(list);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t *r = lv_obj_get_child(list, i);
-        if (lv_obj_check_type(r, &lv_label_class) || lv_obj_has_flag(r, LV_OBJ_FLAG_IGNORE_LAYOUT) || lv_obj_has_flag(r, LV_OBJ_FLAG_HIDDEN)) continue;
-        lv_area_t a;
-        lv_obj_get_coords(r, &a);
-        if (a.y2 < -40 || a.y1 > 400) continue;
-        curvelist_braun_row(r);
-    }
-}
-static void watch_cb(lv_timer_t *t) {
-    (void)t;
-    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] && lv_obj_is_visible(g_watch[i])) braun_pass(g_watch[i]);
-}
-static void watch_del_cb(lv_event_t *e) {
-    lv_obj_t *o = lv_event_get_target(e);
-    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] == o) g_watch[i] = NULL;
-}
-/* Braun: keep this list's visible rows styled, whenever and however the list fills them */
-void curvelist_braun_watch(lv_obj_t *list) {
-    if (!th_braun() || !list) return;
-    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] == list) return;
-    int slot = -1;
-    for (int i = 0; i < g_nwatch; i++) if (!g_watch[i]) {
-        slot = i;
-        break;
-    }
-    if (slot < 0) {
-        if (g_nwatch >= WATCH_MAX) return;
-        slot = g_nwatch++;
-    }
-    g_watch[slot] = list;
-    lv_obj_add_event_cb(list, watch_del_cb, LV_EVENT_DELETE, NULL);
-    if (!g_watch_tmr) g_watch_tmr = lv_timer_create(watch_cb, 250, NULL);
-}
 /* Integer row positions revisit the same circle spans throughout a scroll.
  * Retain the original sqrtf/truncation exactly; 540 bytes and no per-frame heap. */
 int curvelist_circle_half(int radius, int distance) {
@@ -408,7 +286,7 @@ static void curve(curvelist_t *c) {
         }
         return;
     }
-    if (th_braun()) {                                               /* Braun: straight rows, restyled */
+    if (plate()) {                                               /* Plate: straight rows, restyled */
         uint32_t n = lv_obj_get_child_count(c->list);
         for (uint32_t i = 0; i < n; i++) {
             lv_obj_t *r = lv_obj_get_child(c->list, i);
@@ -417,7 +295,7 @@ static void curve(curvelist_t *c) {
             lv_obj_get_coords(r, &a);
             if (a.y2 < -40 || a.y1 > 400) continue;
             if (lv_obj_get_width(r) != c->full_w) lv_obj_set_width(r, c->full_w);
-            curvelist_braun_row(r);
+            plate()->row(r);
         }
         return;
     }
@@ -507,7 +385,7 @@ static void curve(curvelist_t *c) {
     }
 }
 static void dots(curvelist_t *c) {
-    if (th_braun()) return;                                       /* Braun: no position dots */
+    if (plate()) return;                                       /* Plate: no position dots */
     if (themed()->column) {
         if (c->cur != -3) {
             c->cur = -3;
@@ -711,14 +589,14 @@ void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w
     c->full_w = full_w;
     c->cur = -2;
     c->disco_style = c->own_rows = 0;
-    if (th_braun()) {                                                /* Braun: the list on the white panel */
-        br_face(root);
+    if (plate()) {                                                /* Plate: the list on the white panel */
+        plate()->face(root);
         lv_obj_update_layout(list);
         int y = lv_obj_get_y(list) - 6;
-        lv_obj_t *panel = br_segment(root, y < 1 ? 0 : y < 40 ? 40 : y);
+        lv_obj_t *panel = plate()->segment(root, y < 1 ? 0 : y < 40 ? 40 : y);
         if (y < 1) lv_obj_set_style_border_width(panel, 0, 0);       /* a list as tall as the screen: all panel */
         lv_obj_move_to_index(panel, 0);
-        curvelist_braun_watch(list);
+        plate()->watch(list, 1);
     }
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   /* narrowed rows stay centred */
     lv_obj_add_event_cb(list, scroll_cb, LV_EVENT_SCROLL, c);
@@ -734,7 +612,7 @@ void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w
 void curvelist_own_rows(curvelist_t *c) {
     c->own_rows = 1;
     curvelist_wheel_exclude(c->list);
-    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] == c->list) g_watch[i] = NULL;   /* Braun's row pass too */
+    if (plate()) plate()->watch(c->list, 0);
 }
 static void wheel_settle_cb(lv_timer_t *t) {   /* Wheel: once the screen is built and themed, place the rows for real */
     curvelist_t *c = lv_timer_get_user_data(t);

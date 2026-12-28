@@ -6,7 +6,6 @@
 #include "screens.h"
 #include <string.h>
 #include "theme_fonts.h"
-#include "braun_home.h"
 #include "ui.h"
 #include "zune_dial.h"
 #include "zune_home.h"

@@ -4,7 +4,6 @@
 #include "simple_theme.h"
 #include "null_theme.h"
 #include "screens.h"
-#include "braun.h"
 
 #include "onboarding.h"
 #include "anim.h"
@@ -37,19 +36,6 @@ static void vol_hide_cb(lv_timer_t *t) {
 /* Throttle volume commits to <=1 per 120ms while dragging (the arc fires
  * VALUE_CHANGED every step - sending each one hammers the player). The on-screen
  * number tracks live; the final value is always committed on RELEASED. */
-static lv_obj_t *g_vol_needle;
-static lv_point_precise_t g_vol_np[2];
-static void vol_needle(int v) {                               /* Braun: an orange line across the band at the level */
-    if (!g_vol_needle) return;
-    if (v < 0) v = 0;
-    if (v > VOL_MAX) v = VOL_MAX;
-    float an = (48.0f - 96.0f * v / VOL_MAX) * 0.0174533f;    /* 0 at the bottom end, 120 at the top (the scale's 48..-48 degrees) */
-    g_vol_np[0].x = 180 + 131 * cosf(an);
-    g_vol_np[0].y = 180 + 131 * sinf(an);
-    g_vol_np[1].x = 180 + 169 * cosf(an);
-    g_vol_np[1].y = 180 + 169 * sinf(an);
-    lv_line_set_points(g_vol_needle, g_vol_np, 2);
-}
 static void dvol_paint(int v);
 static lv_obj_t *g_vol_bar;   /* a theme's own bar; drives the (invisible) rim arc */
 static void vol_arc_cb(lv_event_t *e);
@@ -68,7 +54,7 @@ static void vol_arc_cb(lv_event_t *e)
     char b[12];
     snprintf(b, sizeof b, "%d", v);
     lv_label_set_text(g_vol_num, b);
-    vol_needle(v);
+    if (themed()->volume_level) themed()->volume_level(v, VOL_MAX);
     if (code == LV_EVENT_VALUE_CHANGED) {
         if (lv_tick_elaps(g_vol_last_send) >= 120) {
             ui_set_volume(v);
@@ -298,74 +284,7 @@ void ui_show_volume(int vol)
         lv_obj_add_flag(mid, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST);
         lv_obj_add_event_cb(mid, vol_tap_close_cb, LV_EVENT_CLICKED, NULL);
         lv_obj_move_to_index(mid, 0);                             /* under the arc and the badge */
-        if (th_braun()) {
-            /* Braun: a dark scale band along the right rim with light markings, an orange needle, and a
-             * bigger dark number box. Same arc underneath, so dragging / auto-hide / tap-to-close are unchanged. */
-            lv_obj_set_style_bg_color(g_vol_panel, TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(g_vol_panel, 214, 0);   /* Braun: the gain switch needs a quieter background */
-            lv_obj_set_size(g_vol_arc, 340, 340);
-            lv_obj_center(g_vol_arc);
-            lv_arc_set_bg_angles(g_vol_arc, 312, 48);                 /* exactly the scale: the needle lands on the marks */
-            lv_obj_set_style_arc_width(g_vol_arc, 40, LV_PART_MAIN);
-            lv_obj_set_style_arc_rounded(g_vol_arc, false, LV_PART_MAIN);
-            int bdark = theme_variant() == 0;                        /* Braun Dark - a charcoal band like the body, not aluminium */
-            lv_obj_set_style_arc_color(g_vol_arc, bdark ? TC(SURFACE) : TC(CONTROL_FILL), LV_PART_MAIN);
-            lv_obj_set_style_arc_opa(g_vol_arc, LV_OPA_TRANSP, LV_PART_INDICATOR);   /* no fill: a needle reads the level */
-            lv_obj_set_style_bg_color(g_vol_arc, TC(ACCENT_PRIMARY), LV_PART_KNOB);
-            lv_obj_set_style_border_color(g_vol_arc, TC(ACCENT_PRIMARY), LV_PART_KNOB);
-            lv_obj_set_style_border_width(g_vol_arc, 0, LV_PART_KNOB);
-            lv_obj_set_style_pad_all(g_vol_arc, -14, LV_PART_KNOB);                 /* a small orange dot on the band */
-            /* the scale: 25 marks, every 4th long, 0 / 60 / 120 in light type */
-            static lv_point_precise_t mk[25][2];
-            for (int k = 0; k < 25; k++) {
-                float an = (48 - k * 4) * 0.0174533f;
-                int major = (k % 4 == 0);
-                float r1 = major ? 155 : 159, r2 = 166;
-                mk[k][0].x = 180 + r1 * cosf(an);
-                mk[k][0].y = 180 + r1 * sinf(an);
-                mk[k][1].x = 180 + r2 * cosf(an);
-                mk[k][1].y = 180 + r2 * sinf(an);
-                lv_obj_t *l = lv_line_create(g_vol_panel);
-                lv_line_set_points(l, mk[k], 2);
-                lv_obj_set_style_line_width(l, major ? 2 : 1, 0);
-                lv_obj_set_style_line_color(l, bdark ? (major ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED)) : major ? TC(VOLUME_TICK_MAJOR) : TC(VOLUME_TICK_MINOR), 0);
-                lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
-            }
-            static const char *const LB[3] = { "0", "60", "120" };
-            static const int LK[3] = { 0, 12, 24 };
-            for (int i = 0; i < 3; i++) {
-                float an = (48 - LK[i] * 4 + (i == 0 ? -5 : i == 2 ? 5 : 0)) * 0.0174533f;   /* the end labels a little inward, onto the band */
-                lv_obj_t *l = br_label(g_vol_panel, LB[i], br_font(12, 0), theme_rgb(bdark ? THEME_CLR_TEXT_PRIMARY : THEME_CLR_VOLUME_TICK_MAJOR));
-                lv_obj_align(l, LV_ALIGN_CENTER, (int32_t)(145 * cosf(an)), (int32_t)(145 * sinf(an)));   /* fully on the band */
-            }
-            /* the number box */
-            lv_obj_t *badge = lv_obj_get_parent(g_vol_num);
-            lv_obj_set_flex_flow(badge, LV_FLEX_FLOW_COLUMN);
-            lv_obj_set_size(badge, 118, 88);
-            lv_obj_set_style_radius(badge, 14, 0);
-            lv_obj_set_style_bg_color(badge, bdark ? TC(SURFACE) : TC(CONTROL_FILL), 0);
-            lv_obj_set_style_border_color(badge, bdark ? TC(BORDER) : TC(CONTROL_FILL), 0);
-            lv_obj_set_style_border_width(badge, 1, 0);
-            lv_obj_set_style_pad_all(badge, 0, 0);
-            lv_obj_set_style_pad_row(badge, 0, 0);
-            lv_obj_align(badge, LV_ALIGN_CENTER, 13, 0);
-            lv_obj_t *spk = lv_obj_get_child(badge, 0);
-            lv_obj_add_flag(spk, LV_OBJ_FLAG_IGNORE_LAYOUT);
-            lv_obj_set_style_text_font(spk, TF(UI_14), 0);
-            lv_obj_set_style_text_color(spk, TC(ACCENT_PRIMARY), 0);
-            lv_obj_align(spk, LV_ALIGN_TOP_LEFT, 12, 8);
-            lv_obj_set_style_text_font(g_vol_num, br_font(44, 1), 0);
-            lv_obj_set_style_text_color(g_vol_num, bdark ? TC(TEXT_PRIMARY) : TC(VOLUME_DIGITS), 0);
-            lv_obj_t *cap = br_label(badge, "VOLUME", br_font(12, 0), theme_rgb(bdark ? THEME_CLR_TEXT_SECONDARY : THEME_CLR_VOLUME_CAPTION));
-            (void)cap;
-            g_vol_needle = lv_line_create(g_vol_panel);                /* the orange needle across the band */
-            lv_obj_set_style_line_width(g_vol_needle, 3, 0);
-            lv_obj_set_style_line_rounded(g_vol_needle, true, 0);
-            lv_obj_set_style_line_color(g_vol_needle, TC(ACCENT_PRIMARY), 0);
-            lv_obj_clear_flag(g_vol_needle, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_move_foreground(g_vol_needle);                      /* over the band and its marks (the number box is clear of it) */
-            br_keep_tree(g_vol_panel);
-        }
+        if (themed()->volume_dress) themed()->volume_dress(g_vol_panel, g_vol_arc, g_vol_num);
         if (th_disco_family()) {
             lv_obj_add_flag(g_vol_panel, LV_OBJ_FLAG_CLICKABLE);               /* over everything; a tap off the arc closes it */
             lv_obj_add_event_cb(g_vol_panel, vol_tap_close_cb, LV_EVENT_CLICKED, NULL);
@@ -451,8 +370,8 @@ void ui_show_volume(int vol)
         zvol_paint();
         lv_obj_set_style_bg_color(g_zvol_mark, ui_current_accent(), 0);
     }
-    if (!th_braun() && !themed()->one_ink) {
-        lv_color_t acc = ui_current_accent();       /* follow an accent change (Braun: always orange) */
+    if (!themed()->plate && !themed()->one_ink) {
+        lv_color_t acc = ui_current_accent();       /* follow an accent change (not where it is fixed) */
         lv_obj_set_style_arc_color(g_vol_arc, acc, LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(g_vol_arc, acc, LV_PART_KNOB);
         lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_parent(g_vol_num), 0), acc, 0);
@@ -466,7 +385,7 @@ void ui_show_volume(int vol)
         g_vol_suppress = 1;
         lv_arc_set_value(g_vol_arc, vol);
         if (g_vol_bar) lv_slider_set_value(g_vol_bar, vol, LV_ANIM_OFF);
-        vol_needle(vol);
+        if (themed()->volume_level) themed()->volume_level(vol, VOL_MAX);
         dvol_paint(vol);
         g_vol_suppress = 0;
         char b[12];

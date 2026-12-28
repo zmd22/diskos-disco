@@ -62,7 +62,6 @@
 #include "ui_instance.h"
 #include "power.h"
 #include "discshelf.h"
-#include "braun.h"
 #include "discshelf/shelf.h"
 #include "folderbrowser.h"
 #include "main.h"
@@ -822,15 +821,15 @@ void ui_shutdown_screen(int restart) {
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);                  /* taps do nothing now */
     lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun()) {
-        br_face(o);
-        lv_obj_t *k = br_button(o, 180, 140, 52, LV_SYMBOL_POWER, TF(UI_38), 0);
-        br_key(k);
-        br_key_on(k, lv_obj_get_child(k, 0), br_lamp(k, 14), 1);
-        br_keep_tree(k);
-        lv_obj_t *t = br_label(o, title, br_font(22, 1), BR_TXT);
+    if (plate()) {
+        plate()->face(o);
+        lv_obj_t *k = plate()->button(o, 180, 140, 52, LV_SYMBOL_POWER, TF(UI_38), 0);
+        plate()->key(k);
+        plate()->key_on(k, lv_obj_get_child(k, 0), plate()->lamp(k, 14), 1);
+        plate()->keep_tree(k);
+        lv_obj_t *t = plate()->label(o, title, plate()->font(22, 1), theme_rgb(THEME_CLR_TEXT_PRIMARY));
         lv_obj_align(t, LV_ALIGN_CENTER, 0, 58);
-        lv_obj_t *s = br_label(o, "Saving...", br_font(14, 0), BR_TXT2);
+        lv_obj_t *s = plate()->label(o, "Saving...", plate()->font(14, 0), theme_rgb(THEME_CLR_TEXT_SECONDARY));
         lv_obj_align(s, LV_ALIGN_CENTER, 0, 88);
     } else {
         lv_obj_t *ring = lv_arc_create(o);
@@ -879,7 +878,7 @@ static void lowbat_show(int left) {
         return;
     }
     if (!ov) {
-        int br = th_braun();
+        int br = plate() != NULL;
         ov = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(ov);
         kit_keep(ov);                                      /* solid, not the see-through of a sheet */
@@ -888,7 +887,7 @@ static void lowbat_show(int left) {
         lv_obj_set_style_bg_opa(ov, LV_OPA_COVER, 0);
         lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
-        if (br) br_face(ov);
+        if (br) plate()->face(ov);
         arc = lv_arc_create(ov);
         lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
         lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
@@ -907,16 +906,16 @@ static void lowbat_show(int left) {
         lv_obj_align(num, LV_ALIGN_CENTER, 0, -46);
         lv_obj_t *t = lv_label_create(ov);
         lv_label_set_text(t, "Battery empty");
-        lv_obj_set_style_text_font(t, br ? br_font(22, 1) : TH_F_TITLE, 0);
+        lv_obj_set_style_text_font(t, br ? plate()->font(22, 1) : TH_F_TITLE, 0);
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
         lv_obj_align(t, LV_ALIGN_CENTER, 0, 46);
         txt = lv_label_create(ov);
         lv_label_set_text(txt, "Switching off soon.\nPlug in to go on.");
         lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(txt, br ? br_font(14, 0) : TH_F_DETAIL, 0);
+        lv_obj_set_style_text_font(txt, br ? plate()->font(14, 0) : TH_F_DETAIL, 0);
         lv_obj_set_style_text_color(txt, TC(TEXT_SECONDARY), 0);
         lv_obj_align(txt, LV_ALIGN_CENTER, 0, 86);
-        if (br) br_keep_tree(ov);
+        if (br) plate()->keep_tree(ov);
     }
     lv_arc_set_value(arc, left);
     lv_label_set_text_fmt(num, "%d", left);

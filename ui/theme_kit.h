@@ -65,7 +65,7 @@ void kit_keep(lv_obj_t *obj);           /* a layout hook styled obj itself: the 
 typedef struct {
     lv_obj_t *root, *backdrop, *ring, *cover, *cover_img, *cover_note, *fav, *fav_icon, *sleep, *sleep_icon, *mode,
              *mode_icon, *mode_one, *title, *artist, *album, *prev, *pp, *next, *elapsed, *sep, *remain, *dots[2],
-             *queue, *middle;     /* the button for the queue; the tap area over the title */
+             *queue, *badge, *middle;     /* the button for the queue and its number; the tap area over the title */
 } np_parts_t;
 
 /* ---- the kit: component builders. NULL entries fall back to Default's. ---- */

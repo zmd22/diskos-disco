@@ -12,7 +12,6 @@
 #include "home_shortcuts.h"
 #include "screens.h"
 #include "ma.h"
-#include "braun.h"
 #include "theme.h"
 #include "two_tone.h"
 #include "curvelist.h"
@@ -124,12 +123,12 @@ static void bounded_detached(const char *cmd, int ms) {
 /* apply hooks (decode seams live in main.c) */
 
 static const char *accent_disabled_reason(void) {
-    if (th_braun()) return "Braun keeps its orange: it marks what is on.";
+    if (themed()->no_accent) return themed()->no_accent;
     return "Null uses fixed colour schemes. Choose a colour scheme in Colours instead of a custom accent.";
 }
 static void apply_open_colorpick(int v) {
     (void)v;
-    if (th_null() || th_braun()) {
+    if (th_null() || themed()->no_accent) {
         ui_toast(accent_disabled_reason());
         return;
     }
@@ -668,12 +667,6 @@ static void apply_disco_controls(int v) {
     dhome_controls_apply();
     if (th_dunkel()) dhome_title_apply();                               /* Dunkel: Gestures has its own layout */
 }
-static const char *OPT_BRCTRL[] = { "Buttons", "Gestures" };
-static const char *OPT_BRLAYOUT[] = { "Record", "Radio" };
-static void apply_braun_np(int v) {
-    (void)v;
-    ui_braun_np_apply();
-}   /* Braun Music: rebuilt live */
 static void apply_disco_title(int v) {
     (void)v;
     dhome_title_apply();
@@ -1198,10 +1191,6 @@ static const setting_t TABLE[] = {
       "Where the title and artist sit on Music: centred, or from the left.", NULL },
     { "Title Hold", ST_CYCLER, "disco_title_hold", 0, 0, 0, OPT_DHOLD, 3, NULL, apply_disco_hold, 0,
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
-    { "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_braun_np, 0,
-      "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
-    { "Layout", ST_CYCLER, "braun_layout", 0, 0, 0, OPT_BRLAYOUT, 2, NULL, apply_braun_np, 0,
-      "Record: the cover is round, with the title below. Radio: the whole cover, with title, artist and album beside it. Drag the scale to seek in both.", NULL },
     { "Controls", ST_CYCLER, "disco_controls", 0, 0, 0, OPT_DCTRL, 3, NULL, apply_disco_controls, 0,
       "Buttons, Auto-fade after 5 s (tap to reveal), or Gestures: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Rim Sheen", ST_TOGGLE, "disco_sheen", 0, 1, 1, NULL, 0, NULL, apply_disco_sheen, 1,
@@ -2739,7 +2728,7 @@ static void settings_disco_list(lv_obj_t *root) {          /* styled like the su
 void settings_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    if (th_braun()) {
+    if (plate()) {
         ui_header(root, "Settings");
         lv_obj_t *list = make_list(root);
         static curvelist_t cl;
@@ -3038,7 +3027,7 @@ void setlist_refresh(void) {
         theme_list_row(row);
         {
             int disabled = display_disabled_reason(s) != NULL;
-            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : th_dunkel() || th_braun() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
+            lv_obj_set_width(lbl, disabled ? (th_null() ? 166 : 180) : th_dunkel() || plate() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
             lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
             if (menu_tight()) {                                        /* one line: a long name steps down first, and gives way to the arrow in a narrow row */
                 const char *nm = display_label(s);                     /* the label may already hold a shortened copy */
@@ -3055,17 +3044,17 @@ void setlist_refresh(void) {
                 if (s->apply != apply_rescan) lv_label_set_text(lbl, nm);   /* Rescan keeps its live progress */
                 lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
             }
-            if (th_braun()) {                                          /* Braun: one line between two rules; a long name steps down first */
+            if (plate()) {                                          /* Plate: one line between two rules; a long name steps down first */
                 lv_point_t sz;
-                lv_text_get_size(&sz, lv_label_get_text(lbl), br_font(20, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);   /* the kit's row face */
+                lv_text_get_size(&sz, lv_label_get_text(lbl), plate()->font(20, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);   /* the kit's row face */
                 if (sz.x > (disabled ? 180 : 222)) {
-                    lv_obj_set_style_text_font(lbl, br_font(16, 1), 0);
+                    lv_obj_set_style_text_font(lbl, plate()->font(16, 1), 0);
                     kit_keep(lbl);
                 }
             }
             lv_obj_set_height(lbl, menu_tight() ? lv_font_get_line_height(lv_obj_get_style_text_font(lbl, 0)) : LV_SIZE_CONTENT);
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 18, 0);
-            if (th_braun()) lv_obj_align(vl, LV_ALIGN_LEFT_MID, 228, 0);
+            if (plate()) lv_obj_align(vl, LV_ALIGN_LEFT_MID, 228, 0);
             if (disabled) {
                 lv_obj_set_x(vl, th_null() ? 194 : 204);
                 lv_obj_set_width(vl, th_null() ? 86 : 76);

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* The Braun theme's building blocks (see braun.h). */
-#include "braun.h"
+/* Braun's building blocks: its type, panels, keys, scales and dials, the header and the styler (theme.c lists them). */
+#include "themes/braun/braun.h"
 #include <time.h>
 #include "theme.h"
 #include "config.h"
@@ -11,14 +11,14 @@
 #include "screens.h"
 #include "theme_kit.h"
 #include "curvelist.h"
-#include "braun_home.h"
+#include "fork_theme.h"
 
 /* ---- Inter (converted from the open-source Inter typeface): Medium 12/14/16, Bold 16/18/22, Bold 44 digits;
  * anything outside Latin-1 falls back to the international fonts (ui_font_cjk) ---- */
 extern const lv_font_t font_inter_medium_12, font_inter_medium_14, font_inter_medium_16, font_inter_medium_20,
                        font_inter_bold_16, font_inter_bold_18, font_inter_bold_22, font_inter_bold_44,
                        font_inter_bold_44_colon;
-extern const lv_font_t diskos_hifi_ui_24; /* bundled Inter SemiBold, reused for Braun's larger track title */
+extern const lv_font_t diskos_braun_ui_24; /* bundled Inter SemiBold, reused for Braun's larger track title */
 const lv_font_t *br_font(int size, int bold) {
     static lv_font_t f[7];
     static int init;
@@ -57,7 +57,7 @@ const lv_font_t *br_font(int size, int bold) {
         static lv_font_t title24;
         static int ready;
         if (!ready) {
-            title24 = diskos_hifi_ui_24;
+            title24 = diskos_braun_ui_24;
             title24.fallback = ui_font_cjk(24);
             ready = 1;
         }
@@ -83,27 +83,8 @@ const lv_font_t *br_font(int size, int bold) {
     return &f[0];
 }
 
-int th_braun(void) {
-    return theme_preset() == THEME_PRESET_BRAUN;
-}
-int th_night_now(void) {
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    return tm.tm_hour >= 19 || tm.tm_hour < 7;
-}
 int br_dark(void) {
     return !theme_variant();
-}
-
-/* ---- the palettes behind theme.h's tokens ---- */
-uint32_t th_hex(int token) {
-    static const theme_color_role_t roles[TH_C_COUNT] = {
-        THEME_CLR_CANVAS, THEME_CLR_SURFACE, THEME_CLR_SURFACE_RAISED, THEME_CLR_CONTROL_TRACK,
-        THEME_CLR_TEXT_PRIMARY, THEME_CLR_TEXT_SECONDARY, THEME_CLR_TEXT_DISABLED, THEME_CLR_ACCENT_PRIMARY,
-        THEME_CLR_TEXT_MUTED, THEME_CLR_TEXT_LYRICS, THEME_CLR_ON_ACCENT
-    };
-    return (token >= 0 && token < TH_C_COUNT) ? theme_rgb(roles[token]) : theme_rgb(THEME_CLR_STATUS_DANGER);
 }
 
 /* ---- the grille: one 360x360 image, drawn once into RAM and shared by the screens that show it. Punched holes: a dark
@@ -431,6 +412,132 @@ const lv_font_t *br_weather_font(void) {
     return &f;
 }
 
+/* Braun: straight rows, no pill, a thin rule; dark / grey text; the playing or focused row (shown in the
+ * accent colour, or highlighted, by the list itself) becomes the single orange dot + dark type. Rows of long
+ * lists are reused as they scroll, so this runs on every scroll step - only for the visible rows. */
+static int saturated(lv_color_t c) {
+    int mx = c.red, mn = c.red;
+    if (c.green > mx) mx = c.green;
+    if (c.blue > mx) mx = c.blue;
+    if (c.green < mn) mn = c.green;
+    if (c.blue < mn) mn = c.blue;
+    return mx - mn > 48;
+}
+void br_row(lv_obj_t *r) {
+    /* Dashboard sections use the shared scroller but are not list pills. */
+    if ((lv_obj_get_height(r) > 100 || lv_obj_has_flag(r, CURVELIST_BARE))) return;   /* key rows (Play / Shuffle) stay bare */
+    int focus = 0, fresh = 0;          /* fresh: the list (re)coloured this row since our last pass */
+    lv_color_t bg = lv_obj_get_style_bg_color(r, 0);
+    uint32_t bgv = lv_color_to_u32(bg) & 0xFFFFFF;
+    if (lv_obj_get_style_bg_opa(r, 0) > LV_OPA_50 && (bgv == TH_SURF2 || saturated(bg))) focus = 1;   /* lifted (the list's own "current") */
+    if (lv_obj_get_style_bg_opa(r, 0) != LV_OPA_TRANSP || lv_obj_get_style_border_width(r, 0) != 1) {   /* first time for this row */
+        lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
+        lv_obj_set_style_radius(r, 0, 0);
+        lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(r, 1, 0);
+        lv_obj_set_style_border_color(r, TC(BORDER), 0);
+    }
+    lv_obj_t *dot = NULL;
+    lv_obj_t *labels[16];
+    int nl = 0;                               /* the row's labels, one container deep */
+    for (uint32_t k = 0; k < lv_obj_get_child_count(r) && nl < 16; k++) {
+        lv_obj_t *ch = lv_obj_get_child(r, k);
+        if (lv_obj_has_flag(ch, LV_OBJ_FLAG_USER_3)) {
+            dot = ch;
+            continue;
+        }
+        if (lv_obj_check_type(ch, &lv_label_class)) {
+            labels[nl++] = ch;
+            continue;
+        }
+        if (lv_obj_has_flag(ch, LV_OBJ_FLAG_USER_4)) continue;       /* a key styled by its list (e.g. Play All): leave it */
+        for (uint32_t j = 0; j < lv_obj_get_child_count(ch) && nl < 16; j++) {
+            lv_obj_t *g = lv_obj_get_child(ch, j);
+            if (lv_obj_check_type(g, &lv_label_class)) labels[nl++] = g;
+        }
+    }
+    int seen_title = 0;
+    for (int k = 0; k < nl; k++) {
+        lv_obj_t *ch = labels[k];
+        const char *t = lv_label_get_text(ch);
+        int icon = theme_text_icon(t);                 /* a symbol glyph (folder, chevron...) */
+        lv_color_t col = lv_obj_get_style_text_color(ch, 0);
+        uint32_t cv = lv_color_to_u32(col) & 0xFFFFFF;
+        if (!icon && cv != BR_TXT && cv != BR_TXT2 && !(saturated(col) && seen_title)) fresh = 1;   /* the list recoloured this row's text (icons and status colours don't count) */
+        if (!icon && saturated(col) && !seen_title) {
+            focus = 1;         /* only the title's colour marks the current row: */
+            lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
+        } /* the dot says it; the title goes dark */
+        if (!icon) seen_title = 1;
+        int white = (col.red + col.green + col.blue) / 3 > 235;       /* primary text -> black; light greys -> Braun grey */
+        uint32_t want = icon ? BR_TXT2 : (white || saturated(col)) ? BR_TXT : BR_TXT2;
+        if (cv != BR_TXT && cv != BR_TXT2 && !saturated(col)) lv_obj_set_style_text_color(ch, theme_color_from_rgb(want), 0);   /* leftover greys only: coloured status text keeps its meaning */
+    }
+    if (!dot) {
+        dot = lv_obj_create(r);
+        lv_obj_remove_style_all(dot);
+        lv_obj_set_size(dot, 8, 8);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(dot, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_add_flag(dot, LV_OBJ_FLAG_USER_3 | LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);   /* hidden until a row is current */
+        lv_obj_align(dot, LV_ALIGN_LEFT_MID, 0, 0);
+    }
+    if ((int32_t)lv_obj_get_index(dot) != (int32_t)lv_obj_get_child_count(r) - 1) lv_obj_move_to_index(dot, -1);   /* the dot stays last: the row's own children keep their order */
+    if (!fresh && !focus && lv_obj_get_style_bg_opa(r, 0) == LV_OPA_TRANSP) return;   /* already ours, unchanged: keep the dot as it was */
+    if (focus != !lv_obj_has_flag(dot, LV_OBJ_FLAG_HIDDEN)) {
+        if (focus) lv_obj_remove_flag(dot, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+#define WATCH_MAX 24
+static lv_obj_t *g_watch[WATCH_MAX];
+static int g_nwatch;
+static lv_timer_t *g_watch_tmr;
+static void watch_pass(lv_obj_t *list) {
+    uint32_t n = lv_obj_get_child_count(list);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *r = lv_obj_get_child(list, i);
+        if (lv_obj_check_type(r, &lv_label_class) || lv_obj_has_flag(r, LV_OBJ_FLAG_IGNORE_LAYOUT) || lv_obj_has_flag(r, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(r, &a);
+        if (a.y2 < -40 || a.y1 > 400) continue;
+        br_row(r);
+    }
+}
+static void watch_cb(lv_timer_t *t) {
+    (void)t;
+    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] && lv_obj_is_visible(g_watch[i])) watch_pass(g_watch[i]);
+}
+static void watch_del_cb(lv_event_t *e) {
+    lv_obj_t *o = lv_event_get_target(e);
+    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] == o) g_watch[i] = NULL;
+}
+/* Braun: keep this list's visible rows styled, whenever and however the list fills them */
+void br_watch(lv_obj_t *list, int on) {
+    if (!list) return;
+    for (int i = 0; i < g_nwatch; i++) if (g_watch[i] == list) {
+        if (!on) g_watch[i] = NULL;
+        return;
+    }
+    if (!on) return;
+    int slot = -1;
+    for (int i = 0; i < g_nwatch; i++) if (!g_watch[i]) {
+        slot = i;
+        break;
+    }
+    if (slot < 0) {
+        if (g_nwatch >= WATCH_MAX) return;
+        slot = g_nwatch++;
+    }
+    g_watch[slot] = list;
+    lv_obj_add_event_cb(list, watch_del_cb, LV_EVENT_DELETE, NULL);
+    if (!g_watch_tmr) g_watch_tmr = lv_timer_create(watch_cb, 250, NULL);
+}
+
 /* ---- the kit: header, component styles, depth ---- */
 void br_keep_tree(lv_obj_t *o) {
     kit_keep(o);
@@ -546,7 +653,7 @@ void br_style(lv_obj_t *o, kit_role_t role) {
             }   /* circles (artwork, discs) stay round */
             break;
         case KIT_ROW:
-            curvelist_braun_row(o);
+            br_row(o);
             break;
         case KIT_ROW_TEXT:
             lv_obj_set_style_text_font(o, br_font(20, 0), 0);
@@ -612,4 +719,3 @@ void br_style(lv_obj_t *o, kit_role_t role) {
             break;
     }
 }
-const theme_kit_t theme_kit_braun = {.id = "braun", .header = br_header, .style = br_style, .home_build = bhome_create, .fork_np_layout = kit_fork_np_braun};

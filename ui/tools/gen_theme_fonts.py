@@ -20,9 +20,7 @@ GLITCH = '0x20-0x7E'
 
 # theme -> [(face, source file, {axis: value} or None, sizes, range)]
 FONTS = {
-    # Shared by Braun: retain this Inter Semibold face after hi-fi retirement.
-    'hifi': [('ui', 'concepts/Inter-VF.ttf', {'wght': 600}, (24,), TEXT)],
-    # The clock of Squash's and Stone's screensaver. Stone's text faces: themes/stone/gen_fonts.py
+    # The clock of Squash's and Stone's screensaver. A theme's own faces: gen_fonts.py in its folder
     'stone': [('clk', 'concepts/Nunito-VF.ttf', {'wght': 800}, (64,), CLOCK)],
 }
 

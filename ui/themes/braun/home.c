@@ -2,10 +2,10 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* Home in the Braun theme: the wall clock on the grille (the dial drawn once; only the hands move, the second hand once
  * a second while Home shows), the date in its window at 3, the weather under the centre, the battery as a printed scale
- * on the top rim. The white panel below has the track and Library / play / Search. home.c forwards its setters here. */
+ * on the top rim. The white panel below has the track and Library / play / Search. */
 #include "screens.h"
 #include "state.h"
-#include "braun.h"
+#include "themes/braun/braun.h"
 #include "theme.h"
 #include <math.h>
 #include <string.h>
@@ -14,7 +14,6 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "ipc.h"
-#include "braun_home.h"
 extern const lv_font_t font_theme_20;
 
 #define CX 180
@@ -104,7 +103,7 @@ static void date_show(lv_obj_t *l) {
 static void weather_show(lv_obj_t *l) {
     br_weather_text(l, state_weather()->temp);
 }
-void bhome_create(lv_obj_t *root) {
+void braun_home(lv_obj_t *root) {
     br_grille(root);
     br_clock_face(root, CX, CY, RD, 1);
     g_batt = br_scale_rim(root, 240, 300, 21, 5, 0);

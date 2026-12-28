@@ -50,7 +50,6 @@ int         theme_outdoor(void);                    /* 1 = Outdoor mode (light v
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
 int th_dunkel(void);               /* Dunkel, or a theme built on it: Tide, Blink, Peek, Ring */
 int theme_two_tone_changed(void);                /* its mix was set (two_tone.h): 1 if the two colours are others now */
-#define THEME_PRESET_BRAUN2 14   /* retired: became Braun (theme_init) */
 #define THEME_PRESET_ZUNE 13   /* Zune HD / Metro-inspired round theme */
 int th_zune(void);
 int theme_preset_available(int preset);
@@ -70,8 +69,6 @@ int th_disco_family(void);
 int th_null(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
-#define THEME_PRESET_BRAUN 9
-int th_braun(void);
 #define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */
 int th_disco(void);        /* the Disco theme is active */
 int th_ringlike(void);     /* Ring or Disco: the Ring interface (buttons, Now Playing ring, accent rules) */

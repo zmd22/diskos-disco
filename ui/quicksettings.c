@@ -14,7 +14,6 @@ LV_FONT_DECLARE(font_weather20)                            /* has the moon (Slee
 #include "screens.h"
 #include "state.h"
 #include "modes.h"
-#include "braun.h"
 
 #include "orbit.h"
 #include "own_theme.h"
@@ -71,13 +70,13 @@ static const qs_item_t CATALOG[Q_COUNT] = {
     [Q_SLEEP] = {"t", "Sleep", "\xEF\x86\x86", "SLEEP"},
 };
 static const char *qs_config_key(void) {
-    return themed()->qs_cfg ? themed()->qs_cfg : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return themed()->qs_cfg ? themed()->qs_cfg : th_zune() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
 }
 int quicksettings_item_limit(void) {
-    return themed()->qs_places ? themed()->qs_places : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
+    return themed()->qs_places ? themed()->qs_places : (th_null() || th_simple()) ? 8 : th_disco() ? 7 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -122,7 +121,7 @@ int quicksettings_items_load(int *out) {
         /* One set in one order for every theme. Those with fewer places leave out Search, then Sleep. */
         static const int defaults[] = {T_WIFI, T_BT, Q_EQ, T_MODE, Q_SHUFFLE, Q_SLEEP, Q_SEARCH, T_SET};
         for (int i = 0; i < (int)(sizeof defaults/sizeof *defaults); i++) {
-            if (themed()->qs_places ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
+            if (themed()->qs_places && limit < 8 ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
             out[n++] = defaults[i];
         }
         return n;
@@ -196,18 +195,14 @@ const char *quicksettings_item_glyph(int id) {
     const qs_item_t *item = quicksettings_item(id);
     return id == Q_PLAYBACK ? playback_glyph() : id == T_MODE ? mode_glyph() : item ? item->icon : LV_SYMBOL_SETTINGS;
 }
-static void brqs_paint(void);
-static void brqs_build(void);
-static void brqs_create(lv_obj_t *);
-static lv_obj_t *g_brqs_btn[QS_MAX_ITEMS], *g_brqs_status;
 static void zqs_paint(void);
 static void zq_visible(int on);
 static void cqs_paint(void);
 static void cqs_items_build(void);
 static void cqs_create(lv_obj_t *root);
 static void paint_radios(void) {
-    if (th_braun()) {
-        brqs_paint();
+    if (themed()->qs.paint) {
+        themed()->qs.paint();
         return;
     }
     if (th_zune()) {
@@ -402,7 +397,7 @@ int quicksettings_test_looking(void) {
 }
 /* rescan: while the library scan runs, the Rescan icon turns red and spins (1 turn/s) */
 static void rescan_show(int on) {
-    if (th_disco_family() || th_null() || th_zune() || th_braun()) {
+    if (th_disco_family() || th_null() || th_zune() || themed()->qs.create) {
         g_scanning = on;
         return;
     }
@@ -706,8 +701,8 @@ static void art_show(lv_obj_t *img);
 static void theme_create(lv_obj_t *root)
 {
     g_root = root;
-    if (th_braun()) {
-        brqs_create(root);
+    if (themed()->qs.create) {
+        themed()->qs.create(root);
         return;
     }
     if (th_zune()) {
@@ -887,8 +882,8 @@ static void art_show(lv_obj_t *img)
 void quicksettings_refresh(void)
 {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun()) {
-        brqs_paint();
+    if (themed()->qs.paint) {
+        themed()->qs.paint();
         return;
     }
     if (th_simple()) {
@@ -920,8 +915,8 @@ void quicksettings_refresh(void)
  * and the manager rebuilds the panel when that changes. Disco rebuilds only its configurable controls; other themes retain the fixed panel. */
 void quicksettings_build(void) {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun()) {
-        brqs_build();
+    if (themed()->qs.build) {
+        themed()->qs.build();
         return;
     }
     if (th_simple()) {
@@ -992,13 +987,13 @@ void qsconfig_refresh(void) {
 lv_obj_t *cqs_test_button(int slot);
 /* Host regression seams; no hardware commands are issued by these helpers. */
 lv_obj_t *quicksettings_test_button(int slot) {
+    if (themed()->qs.button) return themed()->qs.button(slot);
     if (th_simple()) return simple_test_qs_button(slot);
     if (th_null()) return null_test_qs_field(slot);
     if (th_zune()) return zqs_test_button(slot);
     if (themed()->column) {
         return cqs_test_button(slot);
     }
-    if (th_braun()) return slot >= 0 && slot < g_nitems ? g_brqs_btn[slot] : NULL;
     return slot >= 0 && slot < g_nitems ? (th_disco() ? g_dq_row[slot] : g_orb.btn[slot]) : NULL;
 }
 lv_obj_t *quicksettings_test_disc(void) {
@@ -1226,147 +1221,6 @@ static void zqs_create(lv_obj_t *root) {
 }
 static lv_obj_t *zqs_test_button(int slot) {
     return slot >= 0 && slot < g_nitems ? g_zq_hit[slot] : NULL;
-}
-
-/* Braun: eight round keys with their names, two rows of four either side of the centre line; a key that is on turns dark
- * (light in the dark variant) and lights its lamp. The battery is a printed scale on the top rim, brightness the same
- * scale on the bottom rim with a needle to drag. Selection and actions are the shared QS catalogue's. */
-static lv_obj_t *g_brqs_items, *g_brqs_lamp[QS_MAX_ITEMS], *g_brqs_ic[QS_MAX_ITEMS], *g_brqs_cap[QS_MAX_ITEMS];
-static lv_obj_t *g_brqs_clock, *g_brqs_bscale, *g_brqs_lscale, *g_brqs_num;
-static int g_brqs_on[QS_MAX_ITEMS];
-static void brqs_text(lv_obj_t *l, const char *t) {
-    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
-}
-static void brqs_brightness_label(void) {
-    if (!g_brqs_num || !g_bright) return;
-    int v = lv_arc_get_value(g_bright);
-    char b[24];
-    snprintf(b, sizeof b, "%d%%", (v - 4) * 100 / 36);
-    brqs_text(g_brqs_num, b);
-    br_scale_set(g_brqs_lscale, (v - 4) * 1000 / 36, 0);
-}
-static void brqs_brightness(lv_event_t *e) {
-    bright_change_cb(e);
-    brqs_brightness_label();
-}
-static void brqs_tap(lv_event_t *e) {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i >= 0 && i < g_nitems) {
-        quicksettings_null_action(g_items[i], 0);
-        brqs_paint();
-    }
-}
-static void brqs_hold(lv_event_t *e) {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i >= 0 && i < g_nitems) quicksettings_null_action(g_items[i], 1);
-}
-static void brqs_paint(void) {
-    if (!g_brqs_items) return;
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    char b[24];
-    snprintf(b, sizeof b, "%02d:%02d", tm.tm_hour, tm.tm_min);
-    brqs_text(g_brqs_clock, b);
-    static int pct = -1;                                        /* the last level that was known */
-    int chg = state_status()->charging;
-    if (state_status()->batt >= 0) pct = state_status()->batt;
-    if (pct >= 0) snprintf(b, sizeof b, "%s%d%%", chg ? LV_SYMBOL_CHARGE " " : "", pct);
-    else snprintf(b, sizeof b, "--%%");
-    brqs_text(g_brqs_status, b);
-    br_scale_set(g_brqs_bscale, pct < 0 ? -1 : pct * 10, chg || (pct >= 0 && pct <= 15));
-    for (int i = 0; i < g_nitems; i++) {
-        int on = quicksettings_item_active(g_items[i]) != 0;
-        brqs_text(g_brqs_ic[i], quicksettings_item_glyph(g_items[i]));
-        if (on == g_brqs_on[i]) continue;
-        g_brqs_on[i] = on;
-        br_key_on(g_brqs_btn[i], g_brqs_ic[i], g_brqs_lamp[i], on);
-        lv_obj_set_style_text_color(g_brqs_cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-    }
-    if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED)) lv_arc_set_value(g_bright, ui_get_brightness());
-    brqs_brightness_label();
-}
-static const lv_font_t *brqs_font(int id) {   /* the face that has this item's glyph */
-    return id == Q_SEARCH ? &font_theme_20 : id == Q_SLEEP ? &font_weather20 : id == Q_WEATHER || id == Q_FAVS ? TF(ICON_20) : id == Q_EQ ? br_font(16, 1) : TF(UI_20);
-}
-static void brqs_build(void) {
-    if (!g_brqs_items) return;
-    lv_obj_clean(g_brqs_items);
-    memset(g_brqs_btn, 0, sizeof g_brqs_btn);
-    g_nitems = quicksettings_items_load(g_items);
-    int rows = g_nitems > 4 ? 2 : 1;
-    const lv_font_t *cf = br_font(12, 0);
-    for (int i = 0; i < g_nitems; i++) {
-        int row = i / 4, n = row ? g_nitems - 4 : g_nitems < 4 ? g_nitems : 4;      /* a short row is centred */
-        int cx = 180 + (2 * (i % 4) - (n - 1)) * 37, cy = rows == 1 ? 170 : row ? 212 : 130;
-        lv_obj_t *b = g_brqs_btn[i] = lv_button_create(g_brqs_items);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_pos(b, cx - 27, cy - 27);
-        lv_obj_set_size(b, 54, 54);
-        lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_ext_click_area(b, 8);
-        br_key(b);
-        g_brqs_ic[i] = br_label(b, quicksettings_item_glyph(g_items[i]), brqs_font(g_items[i]), BR_TXT);
-        lv_obj_center(g_brqs_ic[i]);
-        g_brqs_lamp[i] = br_lamp(b, 8);
-        g_brqs_cap[i] = br_label(g_brqs_items, CATALOG[g_items[i]].name, cf, BR_TXT2);
-        lv_obj_set_size(g_brqs_cap[i], 72, lv_font_get_line_height(cf));
-        lv_label_set_long_mode(g_brqs_cap[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_align(g_brqs_cap[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(g_brqs_cap[i], cx - 36, cy + 30);
-        g_brqs_on[i] = -1;
-        ui_on(b, brqs_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.item", UI_CORE);
-        ui_on(b, brqs_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i, "qs.detail", UI_REACHABLE);
-        br_keep_tree(b);
-        kit_keep(g_brqs_cap[i]);
-    }
-    brqs_paint();
-}
-static void brqs_create(lv_obj_t *root) {
-    br_face(root);
-    g_brqs_bscale = br_scale_rim(root, 225, 315, 31, 5, 0);
-    g_brqs_status = br_label(root, "", br_font(14, 0), BR_TXT2);
-    lv_obj_align(g_brqs_status, LV_ALIGN_TOP_MID, 0, 27);
-    kit_keep(g_brqs_status);
-    g_brqs_clock = br_label(root, "", TF(UI_32), BR_TXT);
-    lv_obj_align(g_brqs_clock, LV_ALIGN_TOP_MID, 0, 46);
-    kit_keep(g_brqs_clock);
-    g_brqs_items = lv_obj_create(root);
-    lv_obj_remove_style_all(g_brqs_items);
-    lv_obj_set_size(g_brqs_items, 360, 274);
-    lv_obj_remove_flag(g_brqs_items, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    kit_keep(g_brqs_items);
-    g_bright = lv_arc_create(root);                /* invisible: takes the drag, the scale shows the level */
-    lv_obj_set_size(g_bright, 344, 344);
-    lv_obj_center(g_bright);
-    lv_arc_set_rotation(g_bright, 0);
-    lv_arc_set_bg_angles(g_bright, 45, 135);
-    lv_arc_set_mode(g_bright, LV_ARC_MODE_REVERSE);
-    lv_arc_set_range(g_bright, 4, 40);
-    lv_obj_set_style_arc_opa(g_bright, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(g_bright, LV_OPA_TRANSP, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_width(g_bright, 44, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(g_bright, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(g_bright, -5, LV_PART_KNOB);
-    lv_obj_add_flag(g_bright, LV_OBJ_FLAG_ADV_HITTEST);
-    ui_on(g_bright, brqs_brightness, LV_EVENT_VALUE_CHANGED, NULL, "qs.brightness", UI_CORE);
-    lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_PRESS_LOST, NULL);
-    kit_keep(g_bright);
-    g_brqs_lscale = br_scale_rim(root, 135, 45, 31, 5, 1);
-    lv_obj_t *row = lv_obj_create(root);           /* sun + level, centred over the scale */
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, 28);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 6, 0);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 291);
-    kit_keep(row);
-    kit_keep(br_label(row, WI_SUN, TF(ICON_20), BR_TXT2));
-    g_brqs_num = br_label(row, "", br_font(16, 1), BR_TXT);
-    kit_keep(g_brqs_num);
-    brqs_build();
 }
 
 /* ==== A theme with a column: the drawer as a settings list - name left, state right - and brightness as

@@ -12,9 +12,7 @@ typedef struct {
 void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w);
 void curvelist_update(curvelist_t *c);
 void curvelist_own_rows(curvelist_t *c);     /* after attach: the screen places and styles its rows itself, in every theme and motion */
-#define CURVELIST_BARE LV_OBJ_FLAG_LAYOUT_2   /* Braun: a row of keys its list styled itself (Play / Shuffle) */
-void curvelist_braun_row(lv_obj_t *row);
-void curvelist_braun_watch(lv_obj_t *list);  /* Braun: keep a list's visible rows styled as it fills */  /* Braun: restyle one list row (straight, rule, dark type, focus dot) */    /* after (re)filling the rows */
+#define CURVELIST_BARE LV_OBJ_FLAG_LAYOUT_2   /* Plate: a row of keys its list styled itself (Play / Shuffle) */
 /* Original floored circle spans, cached for the list radii 150, 172 and 180. */
 int curvelist_circle_half(int radius, int distance);
 void curvelist_edge_fade(lv_obj_t *list);   /* Disco, Squash, Null: soft top/bottom edges in the list's empty space */

@@ -54,7 +54,7 @@ apply to the shipped binary (and whose source ships in `ui/` / `ui/lvgl/`):
 | **Hanken Grotesk** (converted as `font_peek`) | SIL OFL 1.1 | `licenses/OFL-1.1-HankenGrotesk.txt` |
 | **Jost** (converted as `font_ring`) | SIL OFL 1.1 | `licenses/OFL-1.1-Jost.txt` |
 | **Baloo 2** (converted as `font_blink`) | SIL OFL 1.1 | `licenses/OFL-1.1-Baloo2.txt` |
-| **Inter** (converted as `diskos_hifi_ui`) | SIL OFL 1.1 | `licenses/OFL-1.1-Inter.txt` |
+| **Inter** (converted as `diskos_braun_ui`) | SIL OFL 1.1 | `licenses/OFL-1.1-Inter.txt` |
 | **Nunito** (converted as `diskos_stone`) | SIL OFL 1.1 | `licenses/OFL-1.1-Nunito.txt` |
 | **Font Awesome Free** glyphs (via LVGL `LV_SYMBOL_*`) | OFL 1.1 (fonts) + CC-BY 4.0 (icons) | `licenses/OFL-1.1-FontAwesome.txt`, `licenses/CC-BY-4.0.txt` |
 | **Boomshine** game (built in since 1.5.0, `ui/boomshine/`) | MIT | `licenses/MIT-Boomshine.txt`, `ui/boomshine/NOTICE.md` |

@@ -6,7 +6,7 @@
 #include "state.h"
 #include "fork_theme.h"
 #include "theme_kit.h"
-#include "braun.h"
+#include "theme_module.h"
 /* the Zune theme's Home (zune_home.c) */
 #include "own_theme.h"
 #include "theme.h"
@@ -17,7 +17,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "ipc.h"
-#include "braun_home.h"
 #include "disco_saver.h"
 #include "zune_home.h"
 
