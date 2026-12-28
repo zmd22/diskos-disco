@@ -2,6 +2,21 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.4.1
+
+**Disc Shelf with new screens, downloads that run in the background, and network share downloads that continue where they stopped.**
+[Release notes](docs/releases/v5.4.1.md)
+
+- **New Disc Shelf screens:** one start page in every theme, with a pill that switches between Navidrome and SMB, the progress of a download, and a
+  result page that says what was saved.
+- **Downloads run in the background:** leave the app, play music or do something else. A message says when they end and offers to rescan the library.
+  The theme can't be changed while a download runs.
+- **SMB downloads continue:** when you stop one, the unfinished file stays and **Continue** goes on from there. Before, it was deleted although
+  the screen said files were kept.
+- **Less work for SMB downloads:** files are no longer written to the card twice, larger pieces are asked for two at a time, and decryption takes about
+  a seventh of the instructions.
+- **Less work with the screen off:** Disco wakes up 2.3 instead of 5.5 times a second while paused, counted in the simulator. Touch, buttons and the player still wake it at once.
+
 ## 5.4.0
 
 **Ring, a new theme with a sun that travels around the cover; six screensavers for every theme; one weather screen; an easier to read Zune; the Disc's music on
