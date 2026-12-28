@@ -13,7 +13,6 @@ typedef struct {
 } playstate_t;
 
 /* reset to "no track / no observation" (e.g. on player reconnect). */
-void playstate_reset(playstate_t *ps);
 
 /* Return 1 if the track is playing. Call once per sample.
  *   have_track  : 0 -> not playing (and resets the observation).

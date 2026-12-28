@@ -39,7 +39,8 @@ UPSTREAM = "https://github.com/olegantonyan/discfw"
 CONF = Path("/usr/data/diskos.conf")
 CROSS = "mipsel-linux-musl-"
 SIZES = {"0": "Normal", "1": "Medium", "2": "Large"}
-SIM_MAKE = ["CROSS=", "DISCFW=1", "LDFLAGS=-pthread -no-pie -Wl,--gc-sections", "LDLIBS=-lm -lrt -lcrypt"]
+SIM_MAKE = [                                                     # DISCFW=1: trees before 2026-12-28 (--before) need it
+    "CROSS=", "DISCFW=1", "LDFLAGS=-pthread -no-pie -Wl,--gc-sections", "LDLIBS=-lm -lrt -lcrypt"]
 
 
 NO_TIPS = {k + "_hints": 2 for k in "disco null simple dunkel tide blink peek ring".split()}
@@ -137,7 +138,7 @@ def build_ui(tree, kind):
     if kind == "sim":
         logged(log, "make", "-C", ui, *SIM_MAKE, jobs, "mq_ui")
     else:
-        logged(log, "make", "-C", ui, f"CROSS={CROSS}", "DISCFW=1", jobs, "mq_ui")
+        logged(log, "make", "-C", ui, f"CROSS={CROSS}", jobs, "mq_ui")
         logged(log, "make", "-C", ui, f"CROSS={CROSS}", "diskos-artdec")
     return ui / "mq_ui"
 
@@ -454,7 +455,7 @@ def test_tree():
     """A copy of the working tree with its own objects, so that a build for the Disc can't get between."""
     tree = WORK / "tests"
     tree.mkdir(parents=True, exist_ok=True)
-    skip = ("corresponding-source/", "spl-src/", "docs/site/", "docs/releases/", "windows/")
+    skip = ("docs/site/", "docs/releases/")
     names = [n for n in out("git", "-C", TOP, "ls-files", "-co", "--exclude-standard").splitlines()
              if not n.startswith(skip) and (TOP / n).is_file()]
     lst = tree / ".files"
@@ -464,7 +465,7 @@ def test_tree():
     run("tar", "cf", WORK / "tests.tar", "--verbatim-files-from", "-T", lst, cwd=TOP)
     run("tar", "xf", WORK / "tests.tar", "-C", tree, "--keep-newer-files", stderr=subprocess.DEVNULL)
     (WORK / "tests.tar").unlink()
-    logged(WORK / "build-tests.log", "make", "-C", tree / "ui", "CROSS=", "DISCFW=1", f"-j{os.cpu_count()}", "host-render", "sendspin-host", "mq_ui")
+    logged(WORK / "build-tests.log", "make", "-C", tree / "ui", "CROSS=", f"-j{os.cpu_count()}", "host-render", "sendspin-host", "mq_ui")
     return tree
 
 
@@ -484,7 +485,7 @@ def test(a):
     logs.mkdir(exist_ok=True)
     times = WORK / "test-times.json"
     took = json.loads(times.read_text()) if times.exists() else {}
-    env = {**os.environ, "DISCFW": "1", "CROSS": ""}         # tests that call make themselves must get discfw's build too
+    env = {**os.environ, "CROSS": ""}         # for the tests that call make themselves
 
     def one(name):
         t = time.time()

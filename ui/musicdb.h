@@ -5,10 +5,7 @@
 #include <stdint.h>
 
 int mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q);
-int mdb_song_accent_readonly(const char *path);
 
-#define MDB_MAX_SONGS   1500
-#define MDB_MAX_GROUPS  600
 #define MDB_STR         160
 
 /* Audiobook feature gate. The audiobook mode (Books view, chapters, resume, sleep timer,
@@ -70,9 +67,7 @@ int               mdb_song_path(int id, char *out, int cap);
 int               mdb_song_id_by_path(const char *path);   /* SONG.ID for an absolute path; 0 if not indexed */
 int               mdb_song_id_playing(const char *path, int pos_id);   /* the same for the player's song: of a CUE/ISO file the track that plays */
 /* On-demand ALBUM for a song ID. 1 if a non-empty album was found. */
-int               mdb_song_album(int id, char *out, int cap);
 int               mdb_song_meta_by_path(const char *path, char *album, int acap, char *artist, int arcap);
-int               mdb_tag_title_by_path(const char *path, char *out, int cap);   /* tag TITLE of a plain-file row; 1 = found. Safe off the UI thread */
 int               mdb_track_no_by_path(const char *path);   /* SONG.TRACK of a plain file, 0 = none */
 /* 1-based position of a song within the player's rebuilt list for a given
  * list_type (0=all,2=artist,3=album,10=genre) + name, matching mq_player's
@@ -92,19 +87,11 @@ int  mdb_albums(char names[][MDB_STR], char artists[][MDB_STR], int *counts, int
  * An album is (raw COALESCE(ALBUM_ARTIST,ARTIST), raw ALBUM): exact values, no trim/case-folding, so two artists'
  * same-named albums never merge and the key matches the player's own SQL. */
 typedef struct {
-    char owner[MDB_STR];   /* raw COALESCE(ALBUM_ARTIST,ARTIST) */
-    int  owner_null;       /* 1 when both ALBUM_ARTIST and ARTIST are NULL */
-    char album[MDB_STR];   /* raw ALBUM (never NULL/empty for a keyed album) */
-} mdb_album_key_t;
-typedef struct {
     int  list_type;        /* 3 = stock album queue, 7 = stock artist+album queue, 5 = exact reserved-slot queue */
     char name[2*MDB_STR + 40];   /* the 0100 payload for types 3/7 */
     int *ids;
     int count;   /* the queue, in the exact order the player will play it (malloc'd: mdb_plan_free) */
 } mdb_plan_t;
-int  mdb_album_keys(mdb_album_key_t *keys, int *counts, int *rep_ids, int cap);   /* all keyed albums, by name */
-int  mdb_album_key_song_ids(const mdb_album_key_t *k, int *ids, int cap);         /* the album's songs, player album order */
-int  mdb_album_plan(const mdb_album_key_t *k, mdb_plan_t *plan);                  /* 1 = plan built (caller frees) */
 int  mdb_artist_plan(const char *key, mdb_plan_t *plan);                           /* Album-Artist view key; 1 = built */
 /* Scoped albums (Artist -> Albums -> Songs, Genre -> Albums -> Songs): kind = MDB_SCOPE_*, key = an Artists-view key
  * (grouped per mdb_artist_mode) or a genre name. */
@@ -144,7 +131,6 @@ typedef struct {
  * Returns the number of rows (>0) or one of the MDB_UPNEXT_* codes above. */
 int queue_rows(mdb_qrow_t *out, int cap);                  /* queue.c: the user's queue as such rows, base_id < 0 */
 int mdb_upnext(int shuffle, int cur_pos_id, const char *cur_path, mdb_qrow_t *out, int cap, int *more);
-int mdb_queue_row_valid(int base_id, int ord, const char *path);   /* re-check a jump target right before sending: 1/0/-1 */
 int mdb_queue_ord(int base_id, const char *path);   /* 1-based position of a still-matching queue row, 0 gone, -1 unknown */
 int mdb_sysconfig_play_mode(void);                                 /* the player's saved PLAY_MODE 0..4, -1 unreadable */
 int  ui_play_plan(mdb_plan_t *plan, int song_id);   /* main.c: play song_id through the plan (1 = sent) */
@@ -235,7 +221,6 @@ int  mdb_playlist_add_group(long pid, const char *col, const char *val);   /* bu
 int  mdb_playlist_has_song(long pid, const char *path);
 int  mdb_playlist_rename(long pid, const char *name);
 int  mdb_playlist_delete(long pid);
-long mdb_book_scope_set(const char *path);   /* point the reserved single-book playlist at path; returns its id (0 fail) */
 int  mdb_playlist_export(long pid, const char *name, char *outname, int cap);   /* write /tmp/sdcard/<name>.m3u; 1=ok */
 int  mdb_playlist_songs(long pid, mdb_song_t *out, int cap);
 int  mdb_playlist_count(long pid);
@@ -250,7 +235,6 @@ int  mdb_import_step(int *total);
 int  mdb_split_artists(const char *raw, char toks[][MDB_STR], int cap);
 
 /* persistent per-song accent cache (0xRRGGBB; 0 = not computed). Survives reboot. */
-int  mdb_song_accent(const char *path);
 void mdb_set_song_accent(const char *path, int rgb, const char *cover_key);   /* worker threads only */
 int  mdb_song_accent_fresh(const char *path, const char *cover_key);          /* worker threads only */
 /* prewarm iterator: next SONG row with ID > after_id. Returns 1 + fills id/path. */
@@ -260,17 +244,12 @@ int  mdb_prewarm_next(int after_id, int *id, char *path, int cap);
  * with 0689 to apply. params_json = stock format (10 bands, gain/Q as strings);
  * band_hz must be the same 10 frequencies. Validates the live rate, leases the card
  * and commits the original USER recovery copy atomically with the edit. */
-int  mdb_set_peq(int style_preset, double master_gain, const char *params_json, const int *band_hz);
 /* read a PEQ slot's stored curve: *master_out (dB) + up to 10 band gains (int dB, band order).
  * Returns 1 if the slot row exists, 0 if not. gains_out must hold >=10 ints. */
-int  mdb_get_peq(int style_preset, int *master_out, int *gains_out);   /* 1=found, 0=no slot (flat is real), -1=read FAILED */
-int  mdb_peq_is_graphic(int style_preset);   /* 1=graphic-editable (or empty), 0=parametric (don't overwrite), -1=read failed */
 
-int  mdb_sysconfig_folder_jump(void);
 int  mdb_sysconfig_language(void);          /* SYSCONFIG.LANGUAGE (0..), -1 unreadable */        /* SYSCONFIG.FOLDER_JUMP (0687): 0/1, -1 unreadable */
 int  mdb_sysconfig_auto_time(void);          /* SYSCONFIG.AUTO_TIME: 0/1, -1 unreadable (player reads it at start) */
 int  mdb_sysconfig_set_auto_time(int on);    /* 0 = written + read back, -1 = not */
-int  mdb_get_peq_ex(int style_preset, double *master_out, int *tenths_out, int *freq_out, int *editable_out, double *q_out);
 int  mdb_playlist_add_folder(long pid, const char *dir);
 int  mdb_folder_ids(const char *dir, int **out);   /* songs under dir as exact IDs, file/track order; -1 on failure; caller frees */
 int  mdb_folder_rows(const char *dir, void (*cb)(void *ud, const char *path, const char *title, const char *artist, const char *album, long dur), void *ud);
@@ -279,17 +258,10 @@ int  mdb_song_rates(const char *path, int *bitrate, int *srate);
 int  mdb_is_favorite_path(const char *path);
 int  mdb_set_favorite_path(const char *path, int on);
 int  mdb_playlist_index_of(long pid, const char *path);
-int  mdb_listsong0_paths(char (*out)[256], int cap);
-int  mdb_reserved_slot_set_paths(char (*paths)[256], int n, int *have_first);
 int  mdb_playlist_paths_moved(const char *oldp, const char *newp);
 int  mdb_playlist_paths_removed(const char *p);
 int mdb_queue_path_ids(const char *path, int *ids, int cap);
 int mdb_queue_song(int id, char *path, int cap, mdb_song_t *out);
-int mdb_queue_live_ids(int *out, int cap);
-int mdb_queue_current_id(const char *path, int pos, const char *title);
-int mdb_queue_current_id_quick(const char *path, int pos, const char *title);   /* -1 = busy, try later */
-int mdb_queue_resolve(const char *path, int track, int cue, int iso);
-int mdb_queue_slot_set(int *ids, int n, int first);
 void mdb_history_hold(int hold);
 int mdb_history_drained(void);
 #endif

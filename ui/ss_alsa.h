@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 /* Sendspin's sound on discfw: straight to the output discfw uses now (headphones, S/PDIF, Bluetooth, USB DAC), through
- * aplay and discfw's own ALSA devices, so the equalizer and the volume keep working. No AirPlay in between.
+ * aplay and discfw's own ALSA devices, so the equalizer and the volume keep working.
  * Only one program can have the DAC, so MPD is paused first; its connection also tells which output is on, and the
  * volume where that is done in software. Everything runs from the Sendspin loop; nothing here waits long. */
 #include <errno.h>
@@ -52,7 +52,7 @@ typedef struct {
     double err_us;
     uint8_t part[AP_FRAMES * 4 + 8];
     int part_n;                  /* a packet the pipe took only part of */
-} airplay_t;
+} ss_out_t;
 
 static void ap_rnd(uint8_t *b, int n) {
     FILE *f = fopen("/dev/urandom", "rb");
@@ -72,13 +72,13 @@ static long long ao_ms(void) {
 }
 
 /* ---------------------------------------------------------------- MPD: paused while Sendspin plays; output and volume */
-static void ao_mpd_close(airplay_t *a) {
+static void ao_mpd_close(ss_out_t *a) {
     if (a->mpd >= 0) close(a->mpd);
     a->mpd = -1;
     a->mpd_idle = 0;
 }
 /* send a command (NULL: only read) and collect the answer up to OK; -1 = no connection */
-static int ao_mpd(airplay_t *a, const char *cmd, char *out, size_t cap) {
+static int ao_mpd(ss_out_t *a, const char *cmd, char *out, size_t cap) {
     size_t n = 0;
     out[0] = 0;
     if (a->mpd < 0) return -1;
@@ -107,8 +107,8 @@ static int ao_spdif(void) {                                /* discfw writes the 
     if (f) fclose(f);
     return on;
 }
-static void ao_stop(airplay_t *a);
-static void ao_look(airplay_t *a) {                        /* which output is on, and how loud */
+static void ao_stop(ss_out_t *a);
+static void ao_look(ss_out_t *a) {                        /* which output is on, and how loud */
     char r[4096], name[32] = "", dev[24];
     int vol = 100;
     if (ao_mpd(a, "outputs\n", r, sizeof r) != 0) return;
@@ -133,7 +133,7 @@ static void ao_look(airplay_t *a) {                        /* which output is on
         fprintf(stderr, "output: %s\n", dev);
     }
 }
-static int ao_mpd_connect(airplay_t *a) {
+static int ao_mpd_connect(ss_out_t *a) {
     const char *path = getenv("DISCO_MPD_SOCK");
     struct sockaddr_un s = { .sun_family = AF_UNIX };
     struct timeval tv = { 1, 0 };
@@ -146,13 +146,13 @@ static int ao_mpd_connect(airplay_t *a) {
     if (connect(a->mpd, (struct sockaddr *)&s, sizeof s) != 0) ao_mpd_close(a);
     return ao_mpd(a, NULL, r, sizeof r);
 }
-static int ao_mpd_open(airplay_t *a) {
+static int ao_mpd_open(ss_out_t *a) {
     char r[512];
     if (ao_mpd_connect(a) != 0 || ao_mpd(a, "pause 1\n", r, sizeof r) != 0) return -1;
     ao_look(a);
     return a->mpd >= 0 ? 0 : -1;
 }
-static void ao_mpd_watch(airplay_t *a) {                   /* follow the output and the volume while playing */
+static void ao_mpd_watch(ss_out_t *a) {                   /* follow the output and the volume while playing */
     static const char IDLE[] = "idle output mixer\n";
     char r[4096];
     if (a->mpd < 0) {                                      /* MPD restarts when S/PDIF is switched */
@@ -172,7 +172,7 @@ static void ao_mpd_watch(airplay_t *a) {                   /* follow the output 
 }
 
 /* ---------------------------------------------------------------- aplay */
-static void ao_stop(airplay_t *a) {
+static void ao_stop(ss_out_t *a) {
     if (a->fd >= 0) close(a->fd);
     a->fd = -1;
     a->part_n = 0;
@@ -184,7 +184,7 @@ static void ao_stop(airplay_t *a) {
     }
     a->pid = 0;
 }
-static int ao_start(airplay_t *a) {
+static int ao_start(ss_out_t *a) {
     const char *prog = getenv("SS_APLAY");                 /* the tests use their own */
     char buf[16], per[16];
     int p[2];
@@ -233,11 +233,11 @@ static int ao_start(airplay_t *a) {
 }
 
 /* ---------------------------------------------------------------- what sendspin.c calls */
-static void ap_init(airplay_t *a) {
+static void ap_init(ss_out_t *a) {
     a->fd = a->mpd = -1;
     a->gain = 32768;
 }
-static void ap_close(airplay_t *a) {
+static void ap_close(ss_out_t *a) {
     ao_stop(a);
     ao_mpd_close(a);
     a->open = 0;
@@ -245,7 +245,7 @@ static void ap_close(airplay_t *a) {
     a->fails = 0;
     if (a->flag[0]) unlink(a->flag);
 }
-static int ap_open(airplay_t *a) {
+static int ap_open(ss_out_t *a) {
     if (a->flag[0]) {
         int fd = open(a->flag, O_WRONLY | O_CREAT, 0600);
         if (fd >= 0) close(fd);
@@ -259,7 +259,7 @@ static int ap_open(airplay_t *a) {
     return 0;
 }
 /* keep aplay running; it ends when its output goes away, or when the DAC was still in use */
-static void ap_service(airplay_t *a) {
+static void ap_service(ss_out_t *a) {
     ao_mpd_watch(a);
     if (a->pid > 0 && waitpid(a->pid, NULL, WNOHANG) == a->pid) {
         a->pid = 0;
@@ -272,7 +272,7 @@ static void ap_service(airplay_t *a) {
     if (a->pid > 0 && a->fails && ao_ms() > a->settled_at + 5000) a->fails = 0;
 }
 /* 1 when the next packet fits */
-static int ap_ready(airplay_t *a) {
+static int ap_ready(ss_out_t *a) {
     if (a->fd < 0) return 0;
     if (a->part_n > 0) {
         ssize_t w = write(a->fd, a->part, (size_t)a->part_n);
@@ -285,12 +285,12 @@ static int ap_ready(airplay_t *a) {
     return poll(&p, 1, 0) > 0 && (p.revents & POLLOUT) && !(p.revents & POLLERR);
 }
 /* how long until a frame written now is heard, us; -1 while that isn't known yet */
-static long long ap_delay_us(airplay_t *a) {
+static long long ap_delay_us(ss_out_t *a) {
     int queued = 0;
     if (a->fd < 0 || ao_ms() < a->settled_at || ioctl(a->fd, FIONREAD, &queued) != 0) return -1;
     return (long long)(queued + a->part_n) / 4 * 1000000 / AP_RATE + (AO_BUFFER_MS + AO_PERIOD_MS / 2) * 1000;
 }
-static void ap_send(airplay_t *a, const int16_t *pcm, int frames) {   /* pcm NULL: silence; at most AP_FRAMES + 1 */
+static void ap_send(ss_out_t *a, const int16_t *pcm, int frames) {   /* pcm NULL: silence; at most AP_FRAMES + 1 */
     int16_t s[(AP_FRAMES + 1) * 2];
     int n = frames * 4;
     if (a->fd < 0 || a->part_n) return;

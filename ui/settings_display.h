@@ -115,7 +115,6 @@ static const display_entry_t LAYOUT[] = {
 
     {"work_mode", NULL, NULL, "Playback", NULL},
     {"memory_play", NULL, NULL, "Playback", NULL},
-    {"folder_jump", NULL, NULL, "Playback", NULL},
     {"up_next", NULL, NULL, "Playback", NULL},
     {"songsphere", NULL, NULL, "Playback", NULL},
     {NULL, apply_sleep_settings, NULL, "Playback", NULL},
@@ -124,13 +123,10 @@ static const display_entry_t LAYOUT[] = {
 
     {NULL, apply_eq_custom, NULL, "Audio", NULL},
     {"max_vol", NULL, NULL, "Audio", NULL},
-    {"audio_gain", NULL, NULL, "Audio", NULL},
     {"balance", NULL, NULL, "Audio", NULL},
     {"replay_gain", NULL, NULL, "Audio", NULL},
-    {"gapless", NULL, NULL, "Audio", NULL},
     {"audio_filter", NULL, NULL, "Audio", NULL},
     {"audio_dre", NULL, NULL, "Audio", NULL},
-    {NULL, NULL, "DSD Output", "Audio", NULL},
     {"spdif", NULL, NULL, "Audio", NULL},
     {NULL, apply_workmode, NULL, "Audio", NULL},
 
@@ -157,9 +153,6 @@ static const display_entry_t LAYOUT[] = {
     {NULL, apply_ma_group, NULL, "Connectivity", NULL},
     {DISCFW_CFG_MPD_NET, NULL, NULL, "Connectivity", NULL},
     {NULL, apply_grp_onlineextras, NULL, "Connectivity", "Online services"},
-    {"bt_wifi_quiet", NULL, NULL, "Connectivity", NULL},
-    {"bt_aptx", NULL, NULL, "Connectivity", NULL},
-    {"bt_codec", NULL, NULL, "Connectivity", NULL},
     {"bt_codec_dfw", NULL, NULL, "Connectivity", NULL},
     {NULL, apply_bluetooth_connection, NULL, "Connectivity", NULL},
 
@@ -179,7 +172,6 @@ static const display_entry_t LAYOUT[] = {
 
     {NULL, apply_battery, NULL, "Battery & power", NULL},
     {"clock_batt_pct", NULL, NULL, "Battery & power", NULL},
-    {"charge_protect", NULL, NULL, "Battery & power", NULL},
     {NULL, apply_grp_charging, NULL, "Battery & power", NULL},
     {"idle_off_idx", NULL, NULL, "Battery & power", NULL},
     {NULL, apply_restart, NULL, "Battery & power", NULL},
@@ -190,15 +182,10 @@ static const display_entry_t LAYOUT[] = {
     {"charge_gentle", NULL, NULL, "Charging", NULL},
     {"charge_heat", NULL, NULL, "Charging", NULL},
 
-#ifdef DISKOS_DISCFW
     {NULL, system_discfw_update_open, NULL, "System", NULL},
-#else
-    {NULL, system_update_sd_open, NULL, "System", NULL},
-#endif
     {"language", NULL, NULL, "System", NULL},
     {NULL, apply_grp_datetime, NULL, "System", NULL},
     {NULL, apply_volkeys_group, NULL, "System", NULL},
-    {"boot_default", NULL, NULL, "System", NULL},
     {NULL, apply_grp_help, NULL, "System", NULL},
     {NULL, apply_howto, NULL, "Help", NULL},                                /* in System itself where it would be Help's only row */
     {"disco_hints", NULL, NULL, "Help", "Interaction hints"},

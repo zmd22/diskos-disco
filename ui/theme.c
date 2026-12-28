@@ -467,9 +467,6 @@ static void theme_fonts_install(void) {
 const theme_def_t *theme_def(void) {
     return g_def;
 }
-int theme_screen_plain(unsigned which) {
-    return g_def && (g_def->plain & which) != 0;
-}
 const lv_font_t *theme_font_smaller(const lv_font_t *f) {   /* the theme's next smaller text face (NULL = none) */
     static const theme_font_role_t R[] = { THEME_FONT_UI_24, THEME_FONT_UI_20, THEME_FONT_UI_18, THEME_FONT_UI_16,
                                            THEME_FONT_UI_14, THEME_FONT_UI_12 };
@@ -731,7 +728,6 @@ static void null_palettes_init(void) {
         }
     }
 }
-
 
 /* Zune: pure black, white type, one hot accent (magenta by default; cfg zune_accent overrides). Hierarchy comes from
  * size and opacity, so surfaces stay near-black and the accent marks only what is live or selected. */
@@ -1390,10 +1386,6 @@ const lv_font_t *theme_font_original(int px) {
     }
 }
 
-const lv_font_t *theme_font_base(int px) {
-    return px >= 20 ? &lv_font_montserrat_20 : px >= 18 ? &lv_font_montserrat_18 : px >= 16 ? &lv_font_montserrat_16
-                    : &lv_font_montserrat_14;
-}
 int theme_trait(theme_trait_t t) {
     return (unsigned)t < THEME_TRAIT_COUNT && (g_traits >> t & 1u);
 }
@@ -1442,15 +1434,6 @@ char *theme_lower(char *dst, int cap, const char *src) {
     theme_upper(dst, cap, src);                       /* same UTF-8-safe copy and truncation */
     for (char *p = dst; p && *p; p++) if (*p >= 'A' && *p <= 'Z' && (unsigned char)*p < 0x80) *p = (char)(*p + 32);
     return dst;
-}
-void theme_case_text(lv_obj_t *label, const char *text) {   /* the theme's case only (dates, captions) */
-    if (!label) return;
-    theme_case_t c = g_def ? g_def->title_case : THEME_CASE_KEEP;
-    char buf[160];
-    if (c == THEME_CASE_UPPER) theme_upper(buf, sizeof buf, text);
-    else if (c == THEME_CASE_LOWER) theme_lower(buf, sizeof buf, text);
-    else lv_snprintf(buf, sizeof buf, "%s", text ? text : "");
-    lv_label_set_text(label, buf);
 }
 /* A header title set after its header was laid out (a playlist's name) that is too wide for its box steps down the
  * theme's smaller faces rather than ending in "...", its last line staying where it was. Chosen before the text is
@@ -1513,79 +1496,6 @@ void theme_title_text(lv_obj_t *label, const char *text) {
 
 /* dot grid: one 2x2 dot every 12 px, DOT_GRID on CANVAS, pre-rendered once as a full 360x360 image (a single blit
  * per redraw; tiling a small image would cost ~900 blits on this GPU-less CPU). Built on first use, never freed. */
-#define GRID_W 360
-#define GRID_H 360
-static uint8_t *g_grid_px;
-static lv_image_dsc_t g_grid_img;
-static uint32_t mix(uint32_t a, uint32_t b, int k) {   /* a -> b by k/256 */
-    uint32_t o = 0;
-    for (int sh = 0; sh <= 16; sh += 8) {
-        int ca = a >> sh & 255, cb = b >> sh & 255;
-        o |= (uint32_t)(ca + (cb - ca) * k / 256) << sh;
-    }
-    return o;
-}
-/* one texel of the active theme's background texture (the texture colour is DOT_GRID) */
-static uint32_t texel(int x, int y, uint32_t bg, uint32_t tx, uint32_t ink) {
-    switch (g_def ? g_def->texture : THEME_TEX_NONE) {
-        case THEME_TEX_DOTS:
-            return (x % 12 >= 5 && x % 12 < 7 && y % 12 >= 5 && y % 12 < 7) ? tx : bg;
-        case THEME_TEX_GRID:      /* drafting paper: a fine line every 12 px, a rule in the drawing ink every 60 */
-            if (x % 60 == 0 || y % 60 == 0) return mix(bg, ink, 72);
-            return (x % 12 == 0 || y % 12 == 0) ? tx : bg;
-        case THEME_TEX_SCANLINES:
-            return (y % 3 == 0) ? tx : bg;
-        case THEME_TEX_PAPER: {   /* photocopy grain: sparse deterministic speckle */
-            uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            h ^= h >> 16;
-            return (h & 1023) < 22 ? tx : bg;
-        }
-        case THEME_TEX_BEZEL: {   /* hi-fi: minute ticks round the whole rim (no gap: a gap read as a flaw), a longer one every 5 */
-            int dx = x - 180, dy = y - 180, r2 = dx * dx + dy * dy;
-            if (r2 < 166 * 166 || r2 > 176 * 176) return bg;
-            double a = __builtin_atan2(dy, dx) * 60.0 / 6.283185307179586;   /* in minute steps */
-            double f = a - __builtin_floor(a + 0.5);
-            int m = (int)__builtin_floor(a + 0.5);
-            int major = (m % 5) == 0;
-            if (!major && r2 < 170 * 170) return bg;
-            double half = (major ? 0.9 : 0.5) / 2.0 * 60.0 / (6.283185307179586 * 171);   /* ~1.8 / 1 px wide */
-            return (f > -half && f < half) ? tx : bg;
-        }
-        default:
-            return bg;
-    }
-}
-void theme_screen_bg(lv_obj_t *root) {
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    if (!theme_trait(THEME_TRAIT_DOT_GRID)) return;
-    if (!g_grid_px) {
-        g_grid_px = malloc(GRID_W * GRID_H * 4);
-        if (!g_grid_px) return;                       /* out of memory: plain canvas */
-        uint32_t bg = theme_rgb(THEME_CLR_CANVAS), dot = theme_rgb(THEME_CLR_DOT_GRID), ink = theme_rgb(THEME_CLR_DECOR_2);
-        for (int y = 0; y < GRID_H; y++) for (int x = 0; x < GRID_W; x++) {
-            uint32_t c = texel(x, y, bg, dot, ink);
-            uint8_t *p = g_grid_px + (y * GRID_W + x) * 4;
-            p[0] = c & 255;
-            p[1] = c >> 8 & 255;
-            p[2] = c >> 16 & 255;
-            p[3] = 255;   /* BGRA */
-        }
-        g_grid_img.header.magic = LV_IMAGE_HEADER_MAGIC;
-        g_grid_img.header.cf = LV_COLOR_FORMAT_XRGB8888;
-        g_grid_img.header.w = GRID_W;
-        g_grid_img.header.h = GRID_H;
-        g_grid_img.header.stride = GRID_W * 4;
-        g_grid_img.data_size = GRID_W * GRID_H * 4;
-        g_grid_img.data = g_grid_px;
-    }
-    lv_obj_set_style_bg_image_src(root, &g_grid_img, 0);
-}
-
-void theme_screen_solid(lv_obj_t *root) {
-    if (root) lv_obj_set_style_bg_image_src(root, NULL, 0);
-}
 
 /* Font size (Settings > Display, stock's Small / Medium / Large): body text roles move one rung where the
  * fixed-height layouts fit. Large keeps UI_12/UI_14 and USER_14/USER_16 at Medium: enlarging those clips Home
@@ -1738,25 +1648,8 @@ static const lv_font_t *font_for_role(theme_font_role_t role, int themed) {
     }
 }
 
-/* Every themed font gets the AirPlay glyph (U+E800, the matching size) right behind its own face, ahead of the rest of
- * its fallback chain. Stable per-role copies, refreshed when the role's font changes (theme switch). */
-const lv_font_t *airplay_glyph_font(int px);
-static const lv_font_t *with_airplay(theme_font_role_t role, const lv_font_t *f) {
-    static lv_font_t face[THEME_FONT_COUNT], ap[THEME_FONT_COUNT], seen[THEME_FONT_COUNT];
-    static const lv_font_t *src[THEME_FONT_COUNT];
-    if (!f || role < 0 || role >= THEME_FONT_COUNT) return f;
-    if (src[role] != f || memcmp(&seen[role], f, sizeof *f)) {
-        src[role] = f;
-        seen[role] = *f;
-        ap[role] = *airplay_glyph_font(role_px(role) ? role_px(role) : f->line_height);
-        ap[role].fallback = f->fallback;
-        face[role] = *f;
-        face[role].fallback = &ap[role];
-    }
-    return &face[role];
-}
 const lv_font_t *theme_font(theme_font_role_t role) {
-    return with_airplay(role, font_for_role(role, 1));
+    return font_for_role(role, 1);
 }
 const lv_font_t *theme_font_default(theme_font_role_t role) {
     return font_for_role(role, 0);
@@ -1813,12 +1706,6 @@ lv_color_t theme_accent_from_rgb(uint32_t rgb) {
         }
     }
     return lv_color_hex(c);
-}
-
-/* a generated accent (the no-art fallback hue), fitted like an album accent */
-lv_color_t theme_accent_from_hsv(uint16_t h, uint8_t s, uint8_t v) {
-    lv_color_t c = lv_color_hsv_to_rgb(h, s, v);
-    return theme_accent_from_rgb(((uint32_t)c.red << 16) | ((uint32_t)c.green << 8) | c.blue);
 }
 
 /* ---- LVGL's built-in theme ---------------------------------------------------------------------------------------

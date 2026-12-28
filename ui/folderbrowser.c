@@ -302,9 +302,6 @@ int folderbrowser_pick_back(void) {
     mp_exit(&g_fmp);
     return 1;
 }
-void folderbrowser_pick_demo(const char *csv) {
-    mp_demo(&g_fmp, csv);
-}
 
 /* A single text line must be tall enough for the face: a shorter box makes
  * LVGL's circular mode choose vertical scrolling. Width follows the bezel. */

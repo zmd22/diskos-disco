@@ -3,11 +3,10 @@
 #define QUICKSETTINGS_H
 #define QS_MAX_ITEMS 8
 typedef struct {
-    const char *code, *name, *icon;
+    const char *code, *name, *icon, *short_name;   /* short_name: at most six letters, for Null */
 } qs_item_t;
 const char *quicksettings_item_glyph(int id);
 int quicksettings_item_count(void);
-int quicksettings_item_available(int id);   /* 0 = does nothing on this firmware */
 int quicksettings_item_limit(void);
 int quicksettings_playback_item(void);
 int quicksettings_equalizer_item(void);

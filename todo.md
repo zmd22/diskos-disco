@@ -1,6 +1,6 @@
-# Development targets after Disco 4.0.0
+# Development targets
 
-Targets below are proposals or verification work, not shipped features. Work belongs on dev; changes, builds and releases follow maintainer direction.
+Targets below are proposals or verification work, not shipped features. Changes, builds and releases follow maintainer direction.
 
 What is still open in Disco 5: [list](docs/DISCFW_PROGRESS.md#still-open).
 
@@ -20,7 +20,6 @@ What is still open in Disco 5: [list](docs/DISCFW_PROGRESS.md#still-open).
 
 - Measure screen-off current, large-library memory, scrolling frame pacing and Bluetooth reconnect behaviour on hardware before claiming gains.
 - Continue bounded/background database and artwork work where profiling identifies foreground stalls.
-- Reconcile legacy minute-based signing epochs with timestamp-floor installations before changing the bundled signing tool; preserve monotonicity and signature/trial protections.
 - Keep focused test harnesses aligned with production interfaces; distinguish test failures from device bugs.
 - Revisit decoder cancellation only with a reproducible crash trace and device verification.
 

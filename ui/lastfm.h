@@ -33,6 +33,5 @@ const char *lastfm_auth_url(void);                 /* last.fm approve URL for th
 int         lastfm_setup_start(void);              /* start server; 0 ok, -1 (no Wi-Fi/bind) */
 void        lastfm_setup_stop(void);
 const char *lastfm_setup_url(void);                /* http://<ip>:8080/<token> for the QR (or "") */
-int         lastfm_setup_received(void);           /* 1 once creds were posted + applied */
 
 #endif

@@ -7,17 +7,12 @@
 #include <stdint.h>
 #include "sqlite3.h"
 #include "config.h"
-#include "fwcaps.h"
 #include "ipc.h"
 #include "fb_pan.h"
 #include "i18n.h"
 #include "theme_kit.h"
 #include "screens.h"
 #include "theme.h"
-
-int ctl_supported_ver(int os_ver) {
-    return os_ver == 257 || os_ver == FW_DISCFW;
-}
 
 /* ---- rotation ---------------------------------------------------------------------------------------------------- */
 /* Stock value -> clockwise degrees (mq_ui 0x420e24: value 0,1,2,3 -> lv rotation 2,3,0,1). */
@@ -32,30 +27,6 @@ int ctl_rot_get(void) {
 }
 void ctl_rot_set(int v) {
     if (v >= 0 && v < CTL_ROT_N) g_rot = v;
-}
-
-/* A frame turned d degrees clockwise: logical (x,y) lands on raw (rx,ry). */
-void ctl_rot_map(int v, int w, int h, int x, int y, int *rx, int *ry) {
-    int d = ctl_rot_deg(v);
-    if (w != h && (d == 90 || d == 270)) d = 180;
-    switch (d) {
-        case 0:
-            *rx = x;
-            *ry = y;
-            break;
-        case 90:
-            *rx = h - 1 - y;
-            *ry = x;
-            break;
-        case 270:
-            *rx = y;
-            *ry = w - 1 - x;
-            break;
-        default:
-            *rx = w - 1 - x;
-            *ry = h - 1 - y;
-            break;
-    }
 }
 
 /* The inverse of ctl_rot_map, expressed as evdev swap + calibration (raw range 0..size-1 -> logical 0..size-1). */
@@ -161,15 +132,8 @@ int ctl_rb_revert(ctl_rb_t *r, int *value) {
 
 /* ---- keys -------------------------------------------------------------------------------------------------------- */
 static const char *const KEY_TAG[CTL_KEY_N] = { "0820", "0821", "0822" };
-static const char *const KEY_COL[CTL_KEY_N] = { "KEY_SINGLE_CLICK_SLE", "KEY_DOUBLE_CLICK_SLE", "KEY_LONG_PRESS_SLE" };
 const char *ctl_key_tag(int key) {
     return (key >= 0 && key < CTL_KEY_N) ? KEY_TAG[key] : NULL;
-}
-const char *ctl_key_column(int key) {
-    return (key >= 0 && key < CTL_KEY_N) ? KEY_COL[key] : NULL;
-}
-ctl_effect_t ctl_key_effect(int action) {
-    return action == CTL_ACT_VOLUME ? CTL_DO_VOLUME : CTL_DO_TRACK;
 }
 
 /* ---- frames and writes ------------------------------------------------------------------------------------------- */
@@ -233,19 +197,14 @@ void ctl_mirror_via(const ctl_state_t *st, void (*set_int)(const char *key, int 
 }
 
 #ifndef CTL_CORE_ONLY
-int ctl_supported(void) {
-    return ctl_supported_ver(fw_os_ver());
-}
-
 void controls_boot_rotation(void) {
     ctl_state_t st;
-    if (ctl_supported() && ctl_read_state(CTL_SYSCONFIG, &st) == 0 && st.rot >= 0) ctl_rot_set(st.rot);
+    if (ctl_read_state(CTL_SYSCONFIG, &st) == 0 && st.rot >= 0) ctl_rot_set(st.rot);
 }
 static void cfg_put(const char *key, int v) {
     if (cfg_get_int(key, -1) != v) cfg_set_int(key, v);
 }
 void controls_startup_mirror(void) {
-    if (!ctl_supported()) return;
     ctl_state_t st;
     ctl_read_state(CTL_SYSCONFIG, &st);   /* unreadable values stay -1: the rotation shown is the one applied */
     ctl_mirror_via(&st, cfg_put);
@@ -293,10 +252,6 @@ int ctl_rotation_pending(void) {
 }
 
 int ui_set_screen_rot(int v) {
-    if (!ctl_supported()) {
-        fprintf(stderr, "screen rotation: unverified firmware (MAIN_OS_VER=%d)\n", fw_os_ver());
-        return -1;
-    }
     if (v < 0 || v >= CTL_ROT_N) return -1;
     if (v == ctl_rot_get()) return 0;
     ctl_rb_begin(&g_rb, ctl_rot_get(), v, ctl_now());
@@ -305,10 +260,6 @@ int ui_set_screen_rot(int v) {
     return 0;
 }
 int ui_set_volume_key(int key, int act) {
-    if (!ctl_supported()) {
-        fprintf(stderr, "volume keys: unverified firmware (MAIN_OS_VER=%d)\n", fw_os_ver());
-        return -1;
-    }
     return ctl_apply_key_via(ipc_send_cmd, key, act);
 }
 #endif

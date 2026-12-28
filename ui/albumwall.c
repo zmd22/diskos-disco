@@ -36,7 +36,6 @@ LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_13) LV_FON
 #define AW_LRU    13       /* baked sprites resident (9 visible span + prefetch) */
 #define AW_PREFETCH 5      /* decode this far each side while browsing */
 
-
 static lv_obj_t *g_root;
 static lv_obj_t *g_front[AW_CARDS];   /* facing sprite widget per card */
 static lv_obj_t *g_side[AW_CARDS];    /* turned sprite widget per card */
@@ -486,10 +485,6 @@ static void aw_anim_to(float to, uint32_t dur) {          /* glide g_posf -> to 
     lv_anim_set_completed_cb(&a, aw_anim_done);
     lv_anim_start(&a);
 }
-void albumwall_step(int dir) {                            /* discrete: one album (keys / demo) */
-    if (g_nalb <= 0) return;
-    aw_anim_to(roundf(g_posf) + (dir >= 0 ? 1.0f : -1.0f), 210);
-}
 /* continuous nudge (rim scroll) + snap-to-nearest (rim release) */
 void albumwall_scroll_rel(float d_alb) {
     if (g_nalb <= 0) return;
@@ -735,7 +730,6 @@ static void aw_prefetch_cb(lv_timer_t *t) {
         }
     }
 }
-
 
 /* ---- lifecycle ---------------------------------------------------------------------------------- */
 static void aw_back_cb(lv_event_t *e) {

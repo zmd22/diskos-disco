@@ -39,9 +39,9 @@ if command -v ccache; then
 	fi
 	# fill the cache with one build for this computer and one for the Disc, then leave the checkout as it was
 	for cross in "" mipsel-linux-musl-; do
-		timeout 80 make -s -C "$top/ui" CROSS=$cross DISCFW=1 -j"$(nproc)" mq_ui > /dev/null
+		timeout 80 make -s -C "$top/ui" CROSS=$cross -j"$(nproc)" mq_ui > /dev/null
 		echo "build with '$cross': $?"
-		make -s -C "$top/ui" CROSS=$cross DISCFW=1 clean > /dev/null
+		make -s -C "$top/ui" CROSS=$cross clean > /dev/null
 		rm -rf "$top/ui/vendor/smb-build"
 	done
 fi

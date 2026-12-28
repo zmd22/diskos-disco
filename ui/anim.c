@@ -17,23 +17,13 @@ static void on_done(lv_anim_t *a) {
 int32_t anim_path_spring(const lv_anim_t *a) {
     return lv_anim_path_ease_out(a);
 }
-int32_t anim_path_spring_bouncy(const lv_anim_t *a) {
-    return lv_anim_path_overshoot(a);
-}
 
 /* ---- helpers ------------------------------------------------------------ */
 static void exec_x(void *o, int32_t v) {
     lv_obj_set_x((lv_obj_t *)o, (int)v);
 }
-static void exec_y(void *o, int32_t v) {
-    lv_obj_set_y((lv_obj_t *)o, (int)v);
-}
 static void exec_opa(void *o, int32_t v) {
     lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0);
-}
-static void exec_zoom(void *o, int32_t v) {
-    lv_obj_set_style_transform_scale_x((lv_obj_t *)o, (int)v, 0);
-    lv_obj_set_style_transform_scale_y((lv_obj_t *)o, (int)v, 0);
 }
 
 static void start(lv_obj_t *o, lv_anim_exec_xcb_t xcb, int from, int to,
@@ -62,26 +52,10 @@ static void start(lv_obj_t *o, lv_anim_exec_xcb_t xcb, int from, int to,
     lv_anim_start(&a);
 }
 
-void anim_slide_x(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done) {
-    start(o, exec_x, from, to, ms, anim_path_spring, done);
-}
-void anim_slide_y(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done) {
-    start(o, exec_y, from, to, ms, anim_path_spring, done);
-}
 void anim_fade(lv_obj_t *o, lv_opa_t from, lv_opa_t to, uint32_t ms, lv_anim_completed_cb_t done) {
     start(o, exec_opa, from, to, ms, anim_path_spring, done);
 }
-void anim_scale(lv_obj_t *o, int from_pct, int to_pct, uint32_t ms) {
-    start(o, exec_zoom, from_pct, to_pct, ms, anim_path_spring_bouncy, NULL);
-}
 
-static void press_up(lv_anim_t *a) { /* second leg: back to full size */
-    lv_obj_t *o = (lv_obj_t *)a->var;
-    start(o, exec_zoom, 240, 256, ANIM_FAST, anim_path_spring_bouncy, NULL);
-}
-void anim_press(lv_obj_t *o) {
-    start(o, exec_zoom, 256, 240, 90, anim_path_spring, press_up);
-}
 /* Disco, Squash and Null use the motion tweaks below; Ring, Braun and Zune keep their own motion */
 static int polish_on(void) {
     return (th_disco_family() || th_null()) && !th_zune();
@@ -157,22 +131,6 @@ void anim_scrim_fade(lv_obj_t *scrim, int in, uint32_t ms) {
     start_expo(scrim, exec_opa, in ? 0 : 36, in ? 36 : 0, ms, NULL);  /* 36/255 ~= 14% */
 }
 
-/* Sweep an lv_arc's value (expo-out) - a vector redraw, not a transform, so it's cheap/smooth on
- * the SW renderer. Used by the boot splash's signature ring drawing itself in. */
-static void exec_arc(void *o, int32_t v) {
-    lv_arc_set_value((lv_obj_t *)o, (int)v);
-}
-void anim_arc_value(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done) {
-    start_expo(o, exec_arc, from, to, ms, done);
-}
-
-/* Zoom transition: scale + fade together (expo-out), pivot at the object's centre. No moving edge,
- * so no seam. in=1 = APPEAR (96%->100%, fade in) = a screen coming forward; in=0 = RECEDE
- * (100%->96%, fade out) = a screen going back. Two anims (scale + opacity) on the same object. */
-void anim_zoom(lv_obj_t *o, int in, uint32_t ms, lv_anim_completed_cb_t done) {
-    start_expo(o, exec_zoom, in ? 246 : 256, in ? 256 : 246, ms, done);   /* 246/256 = 96% */
-    start_expo(o, exec_opa,  in ? 0   : 255, in ? 255 : 0,   ms, NULL);
-}
 void anim_arc_rotation_exec(void *arc, int32_t v) {
     lv_arc_set_rotation((lv_obj_t *)arc, v % 360);
 }

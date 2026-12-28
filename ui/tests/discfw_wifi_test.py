@@ -24,7 +24,6 @@ HARNESS = r'''
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-#define ON_DISCFW 1
 %s
 #define CHECK(c) do { if (!(c)) { printf("FAILED: %%s\n", #c); bad = 1; } else printf("ok: %%s\n", #c); } while (0)
 int main(int argc, char **argv) {
@@ -66,7 +65,7 @@ with tempfile.TemporaryDirectory() as d:
     d = pathlib.Path(d)
     sock, log = d / "wpa/wlan0", d / "log"
     (d / "t.c").write_text(HARNESS)
-    subprocess.run(["cc", "-std=gnu11", "-Wall", "-DDISKOS_DISCFW", '-DWPA_SOCK="%s"' % sock, '-DWPA_ME="%s"' % (d / "me"),
+    subprocess.run(["cc", "-std=gnu11", "-Wall", '-DWPA_SOCK="%s"' % sock, '-DWPA_ME="%s"' % (d / "me"),
                     "-o", d / "t", d / "t.c"], check=True)
     rc |= subprocess.run([d / "t", "none"]).returncode
     for mode in ("", "slow"):

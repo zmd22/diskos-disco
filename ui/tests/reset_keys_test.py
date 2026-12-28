@@ -26,7 +26,7 @@ MADE_KEEP = ["eq_name3", "eq0_t4", "eq1_f2", "search_r2", "bt_codecs_00112233445
 with tempfile.TemporaryDirectory() as t:
     open(t + "/m.c", "w").write('#include <stdio.h>\nint sys_reset_match(const char *k);\n'
                                 'int main(int c, char **v) { for (int i = 1; i < c; i++) printf("%d\\n", sys_reset_match(v[i])); }')
-    subprocess.run(["cc", "-w", "-std=gnu11", "-D_GNU_SOURCE", "-DSYSTEM_CORE_ONLY", "-DDISKOS_DISCFW", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + UI,
+    subprocess.run(["cc", "-w", "-std=gnu11", "-D_GNU_SOURCE", "-DSYSTEM_CORE_ONLY", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + UI,
                     "-I" + UI + "/lvgl", "-ffunction-sections", "-Wl,--gc-sections", UI + "/system.c", t + "/m.c", "-o", t + "/m"], check=True)
     ask = lambda ks: dict(zip(ks, (l == "1" for l in subprocess.check_output([t + "/m", *ks], text=True).split())))
     got = ask(sorted(keys))

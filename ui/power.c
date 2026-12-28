@@ -12,7 +12,6 @@
 #include "main.h"
 #include "screens.h"
 #include "config.h"
-#include "fwcaps.h"
 #include "discfw.h"
 #include "ipc.h"
 #include "art.h"
@@ -26,28 +25,11 @@
 /* ---- option tables and frames ------------------------------------------------------------------------------------ */
 /* Stock's Idle poweroff menu (V2.57 mq_ui 0x46e298 jump table): Off, 5, 10, 30, 60, 90, 120 minutes, sent as seconds. */
 static const int IDLE_SECS[POWER_IDLE_N] = { 0, 300, 600, 1800, 3600, 5400, 7200 };
-static const char *const IDLE_LABEL[POWER_IDLE_N] = { "Off", "5 min", "10 min", "30 min", "60 min", "90 min", "120 min" };
 
 int power_idle_secs(int idx) {
     return (idx >= 0 && idx < POWER_IDLE_N) ? IDLE_SECS[idx] : -1;
 }
-int power_idle_idx_from_secs(int secs) {
-    for (int i = 0; i < POWER_IDLE_N; i++) if (IDLE_SECS[i] == secs) return i;
-    return -1;
-}
-const char *power_idle_label(int idx) {
-    return (idx >= 0 && idx < POWER_IDLE_N) ? IDLE_LABEL[idx] : "?";
-}
 
-int power_frame_sleep(char *buf, size_t n, int secs) {
-    if (secs < 0 || secs > 0xFFFF) return -1;
-    return snprintf(buf, n, "0806000C%04X", (unsigned)secs) > 0 ? 0 : -1;
-}
-int power_frame_idle(char *buf, size_t n, int idx) {
-    int s = power_idle_secs(idx);
-    if (s < 0) return -1;
-    return snprintf(buf, n, "0664000C%04X", (unsigned)s) > 0 ? 0 : -1;
-}
 int power_frame_charge(char *buf, size_t n, int on) {
     return snprintf(buf, n, "0808000C%04X", on ? 1u : 0u) > 0 ? 0 : -1;
 }
@@ -258,14 +240,10 @@ pw_phase_t power_shutdown_tick(void) {
 
 #ifndef POWER_CORE_ONLY
 
-
 #define POWER_SYSCONFIG "/usr/data/fiio/db/sysconfig.db"
 
-int power_supported(void) {
-    return ON_DISCFW || fw_os_ver() == 257;
-}
 int power_apply_charge(int on) {
-    return power_supported() ? power_apply_charge_via(ipc_send_cmd, on) : -1;
+    return power_apply_charge_via(ipc_send_cmd, on);
 }
 
 static uint32_t g_key_ms;
@@ -342,7 +320,6 @@ void power_note_input(void) {
     g_have_key = 1;
 }
 void power_startup_mirror(void) {
-    if (!power_supported()) return;
     idle_takeover();
     int c = power_read_sysconfig(POWER_SYSCONFIG, "CHARGE_PROTECT");
     if (c >= 0) {
@@ -413,10 +390,6 @@ static void real_toast(void *c, const char *m) {
 }
 
 int power_shutdown_request(void) {
-    if (!power_supported()) {
-        ui_toast("Not available on this firmware");
-        return -1;
-    }
     if (power_shutdown_phase() == PW_PROTECTED) {
         ui_toast("Shutdown didn't complete - restart the Disc to use the card");
         return -1;
@@ -467,17 +440,14 @@ void power_tick(uint32_t last_input_ms, int playing) {
         g_idle_active = 0;
         power_idle_reset();   /* asynchronous failure/cancellation gets a fresh full idle period */
     }
-    if (power_supported()) {
-        if (power_shutdown_phase() == PW_OFF && g_take_ok)   /* never before the player's own idle power-off is confirmed off */
-        {
-            int secs = power_idle_secs(cfg_get_int("idle_off_idx", 0));
-            power_idle_tick(now, secs > 0 ? (uint32_t)secs : 0, playing, last_input_ms, idle_request);
-        }
+    if (power_shutdown_phase() == PW_OFF && g_take_ok) {   /* never before the player's own idle power-off is confirmed off */
+        int secs = power_idle_secs(cfg_get_int("idle_off_idx", 0));
+        power_idle_tick(now, secs > 0 ? (uint32_t)secs : 0, playing, last_input_ms, idle_request);
     }
     if (have_last && now - last < 5000u) return;
     last = now;
     have_last = 1;
-    if (power_supported()) idle_takeover();
+    idle_takeover();
     int t;
     if (read_temp_tenths(&t) != 0) return;
     int s = power_temp_state(t);

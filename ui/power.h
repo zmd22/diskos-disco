@@ -20,11 +20,7 @@
 /* ---- option tables and frames (pure) ---- */
 #define POWER_IDLE_N 7
 int  power_idle_secs(int idx);                      /* option index -> seconds (0 = off), -1 if out of range */
-int  power_idle_idx_from_secs(int secs);            /* SYSCONFIG.POWER_SAVE seconds -> option index, -1 if not an option */
-const char *power_idle_label(int idx);
-int  power_frame_idle(char *buf, size_t n, int idx);       /* "0664000C%04X"; 0 ok, -1 bad idx */
 int  power_frame_charge(char *buf, size_t n, int on);      /* "0808000C000<0|1>" */
-int  power_frame_sleep(char *buf, size_t n, int secs);     /* "0806000C%04X", secs 0..0xFFFF */
 /* Send through `send` (ipc_send_cmd in the product); 0 = sent, -1 = not sent. */
 int  power_apply_charge_via(int (*send)(const char *), int on);
 /* Stock temperature state from the fuel gauge's tenths of a degree: 0 normal, 1 too high (>= 55.1 C), 2 too low (< 0 C). */
@@ -95,7 +91,6 @@ int  power_apply_charge(int on);
 int  power_shutdown_request(void);
 void power_tick(uint32_t last_input_ms, int playing);   /* main loop: shutdown state machine, idle timer, temperature notice */
 void power_note_input(void);    /* a physical key was pressed (volume) */
-int  power_supported(void);     /* the stock backends above are mapped for this firmware (V2.57) */
 void power_startup_mirror(void);/* copy the player's own values into cfg (idle_off_idx, charge_protect) */
 #endif
 #endif

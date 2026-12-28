@@ -96,7 +96,7 @@ jobs:
           curl -fsSLO https://github.com/olegantonyan/discfw/releases/download/1.0.2/discfw-1.0.2.squashfs   # build-image.sh checks it
           cd "$GITHUB_WORKSPACE"
           CROSS=$RUNNER_TEMP/in/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
-          make -s -j4 -C ui CROSS="$CROSS" DISCFW=1 mq_ui > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 4000 "$RUNNER_TEMP/build.log"; exit 1; }
+          make -s -j4 -C ui CROSS="$CROSS" mq_ui > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 4000 "$RUNNER_TEMP/build.log"; exit 1; }
           make -s -C ui CROSS="$CROSS" diskos-artdec
           sonic/build-disc.sh "$CROSS" > "$RUNNER_TEMP/sonic.log" 2>&1 || { tail -c 4000 "$RUNNER_TEMP/sonic.log"; exit 1; }
           sha256sum sonic/diskos-sonic

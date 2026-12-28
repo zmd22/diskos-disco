@@ -915,6 +915,7 @@ int simple_test_selection(void) {
 int simple_test_qs_count(void) {
     return qs_n;
 }
+
 lv_obj_t *simple_test_qs_button(int slot) {
     return slot >= 0 && slot < qs_n ? qs_tiles[slot] : NULL;
 }

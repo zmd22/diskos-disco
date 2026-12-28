@@ -15,6 +15,7 @@ void simple_nav_refresh(void);
 void simple_accent_changed(uint32_t old_acc, uint32_t old_sel);   /* Squash following the Accent Colour */
 void simple_refresh_budget(int);
 int simple_nav_is_open(void);
+lv_obj_t *simple_test_qs_button(int);
 int simple_owns_point(int, int);
 int simple_music_protected(lv_obj_t *);
 void simple_keep_label(lv_obj_t *);
@@ -25,7 +26,6 @@ int simple_test_nav_y(void);
 int simple_test_qs_paused(void);
 int simple_test_selection(void);
 int simple_test_qs_count(void);
-lv_obj_t *simple_test_qs_button(int);
 void simple_qs_create(lv_obj_t *);
 void simple_qs_build(void);
 void simple_qs_art(const void *);

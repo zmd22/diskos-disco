@@ -2,7 +2,6 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "sdio.h"
 #include "musicdb.h"
-#include "fwcaps.h"
 #include "sqlite3.h"
 #define JSMN_HEADER      /* declarations only; the implementation lives in ipc.c */
 #include "jsmn.h"
@@ -288,19 +287,6 @@ static sqlite3 *db_read(void) {
 /* Queue lookups happen exactly when a song changes, which is when the player writes the database. Giving up at once
  * (2.5.1-2.5.5) made the queue skip its turn, so these wait briefly, as they did up to 2.5.0 (then up to 4 s). */
 #define QUEUE_READ_WAIT_MS 1500
-/* per-song accent (0xRRGGBB packed, 0 = not computed yet). Persisted in SONG.ACCENT. */
-int mdb_song_accent(const char *path) {
-    sqlite3 *d = db_read();
-    if (!d || !path) return 0;
-    sqlite3_stmt *st;
-    int rgb = 0;
-    if (sqlite3_prepare_v2(d, "SELECT ACCENT FROM SONG WHERE PATH=? LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_text(st, 1, path, -1, SQLITE_STATIC);
-        if (sqlite3_step(st) == SQLITE_ROW) rgb = sqlite3_column_int(st, 0);
-        sqlite3_finalize(st);
-    }
-    return rgb;
-}
 void mdb_set_song_accent(const char *path, int rgb, const char *cover_key) {
     sqlite3 *d = db_w();
     if (!d || !path) return;   /* worker-only write on its private connection */
@@ -884,20 +870,6 @@ int mdb_song_id_playing(const char *path, int pos_id) {
     return id > 0 ? id : mdb_song_id_by_path(path);
 }
 
-/* On-demand ALBUM for a song ID. Returns 1 if a non-empty album was found. */
-int mdb_song_album(int id, char *out, int cap) {
-    if (!out || cap <= 0) return 0;
-    out[0] = 0;
-    sqlite3 *d = db_read();
-    if (!d) return 0;
-    sqlite3_stmt *st;
-    if (sqlite3_prepare_v2(d, "SELECT IFNULL(ALBUM,'') FROM SONG WHERE ID=? LIMIT 1;", -1, &st, NULL) != SQLITE_OK) return 0;
-    sqlite3_bind_int(st, 1, id);
-    if (sqlite3_step(st) == SQLITE_ROW) snprintf(out, cap, "%s", colt(st, 0));
-    sqlite3_finalize(st);
-    return out[0] ? 1 : 0;
-}
-
 /* Canonical ALBUM + ARTIST for a song by its PATH. The player's a2 metadata
  * strings can differ from the DB's stored values (whitespace/encoding/suffix),
  * so a Go-to-Album/Artist drill must match by the DB record, not the metadata
@@ -919,39 +891,6 @@ int mdb_song_meta_by_path(const char *path, char *album, int acap, char *artist,
         found = 1;
     }
     sqlite3_finalize(st);
-    return found;
-}
-
-/* The tag TITLE of the plain-file row for `path`: non-empty and not the scanner's filename fallback (NAME minus
- * its extension). Stock V2.57 reports the bare filename as song_name when its decoder wrapper reads no title
- * (it does for Ogg Opus, even with an OpusTags TITLE the scanner stored). CUE/ISO rows are skipped: their
- * per-track titles come from the player. Own read-only connection with a 50 ms busy bound, so it is safe on
- * the IPC thread. 1 = found. */
-int mdb_tag_title_by_path(const char *path, char *out, int cap) {
-    if (!out || cap <= 0) return 0;
-    out[0] = 0;
-    if (!path || !path[0]) return 0;
-    sqlite3 *c = NULL;
-    int found = 0;
-    if (sqlite3_open_v2(DB_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 50);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, "SELECT IFNULL(TITLE,''),IFNULL(NAME,'') FROM SONG WHERE PATH=? "
-                                 "AND IFNULL(IS_CUE,0)=0 AND IFNULL(IS_ISO,0)=0 LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
-            sqlite3_bind_text(st, 1, path, -1, SQLITE_STATIC);
-            if (sqlite3_step(st) == SQLITE_ROW) {
-                const char *t = colt(st, 0), *n = colt(st, 1);
-                const char *dot = strrchr(n, '.');
-                size_t stem = dot ? (size_t)(dot - n) : strlen(n);
-                if (t[0] && !(strlen(t) == stem && !strncmp(t, n, stem))) {
-                    snprintf(out, cap, "%s", t);
-                    found = 1;
-                }
-            }
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
     return found;
 }
 
@@ -1108,48 +1047,6 @@ int mdb_play_pos(int id, int list_type, const char *name) {
                         "CASE WHEN TITLE IS NOT NULL THEN TITLE_CODE ELSE NAME_CODE END"   /* player album order (3/7/8) */
 #define MDB_TYPE7_MAX 1000 /* bytes per type-7 key: the player sscanf()s each into a 1024-byte stack buffer (V2.40
                            * 0x42399c/0x423bbc, V2.57 0x429008/0x429228 - static RE); keys are < MDB_STR anyway */
-#define MDB_KEY_WHERE "((COALESCE(ALBUM_ARTIST,ARTIST)=?1) OR (?1 IS NULL AND COALESCE(ALBUM_ARTIST,ARTIST) IS NULL)) AND ALBUM=?2"
-/* Every keyed album (non-empty ALBUM), ordered by name then owner; counts + representative (its first song in the
- * player's album order) optional. Returns how many were written (cap-limited), -1 on a DB error. */
-int mdb_album_keys(mdb_album_key_t *keys, int *counts, int *rep_ids, int cap) {
-    sqlite3 *d = db_read();
-    if (!d) return -1;
-    sqlite3_stmt *st;
-    /* ordered by the stored ALBUM_CODE first (the player's Albums order), then name/owner; a database without the
-     * code column falls back to name order */
-    static const char *SQL_CODE =
-        "SELECT O, ALBUM, N, ID FROM (SELECT COALESCE(ALBUM_ARTIST,ARTIST) O, ALBUM, ID, COUNT(*) OVER w N, ALBUM_CODE C,"
-        " ROW_NUMBER() OVER (w ORDER BY " MDB_ALBUM_ORDER ") RN FROM SONG"
-        " WHERE ALBUM IS NOT NULL AND ALBUM<>'' AND lower(PATH) NOT LIKE '%.m4b'"
-        " WINDOW w AS (PARTITION BY COALESCE(ALBUM_ARTIST,ARTIST), ALBUM)) WHERE RN=1"
-        " ORDER BY IFNULL(C,0), ALBUM COLLATE NOCASE, ALBUM, O COLLATE NOCASE, O;";
-    static const char *SQL_NAME =
-        "SELECT O, ALBUM, N, ID FROM (SELECT COALESCE(ALBUM_ARTIST,ARTIST) O, ALBUM, ID, COUNT(*) OVER w N,"
-        /* no code columns here: disc, track, then ID */
-        " ROW_NUMBER() OVER (w ORDER BY CASE WHEN DISC=0 THEN 1 ELSE 0 END,DISC,CASE WHEN TRACK=0 THEN 1 ELSE 0 END,TRACK,ID) RN FROM SONG"
-        " WHERE ALBUM IS NOT NULL AND ALBUM<>'' AND lower(PATH) NOT LIKE '%.m4b'"
-        " WINDOW w AS (PARTITION BY COALESCE(ALBUM_ARTIST,ARTIST), ALBUM)) WHERE RN=1"
-        " ORDER BY ALBUM COLLATE NOCASE, ALBUM, O COLLATE NOCASE, O;";
-    if (sqlite3_prepare_v2(d, SQL_CODE, -1, &st, NULL) != SQLITE_OK && sqlite3_prepare_v2(d, SQL_NAME, -1, &st, NULL) != SQLITE_OK) return -1;
-    int n = 0, rc;
-    while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
-        if (n < cap) {
-            const unsigned char *o = sqlite3_column_text(st, 0), *al = sqlite3_column_text(st, 1);
-            if ((o && strlen((const char *)o) >= MDB_STR) || strlen((const char *)al) >= MDB_STR) {
-                continue;
-            }  /* can't key it exactly */
-            keys[n].owner_null = (sqlite3_column_type(st, 0) == SQLITE_NULL);
-            snprintf(keys[n].owner, MDB_STR, "%s", o ? (const char *)o : "");
-            snprintf(keys[n].album, MDB_STR, "%s", (const char *)al);
-            if (counts)  counts[n]  = sqlite3_column_int(st, 2);
-            if (rep_ids) rep_ids[n] = sqlite3_column_int(st, 3);
-        }
-        n++;
-    }
-    sqlite3_finalize(st);
-    if (rc != SQLITE_DONE) return -1;
-    return n < cap ? n : cap;
-}
 /* ids of the rows matched by `where`, in the player's album order. ?1 = p1 (SQL NULL when p1null), ?2 = p2 (unbound
  * when NULL). no_books drops .m4b rows - only for the album's own (visible) list: a stock queue is compared exactly as
  * the player builds it, books included, so a book still in SONG makes it differ and forces the exact custom queue.
@@ -1173,77 +1070,8 @@ static int ids_ordered(const char *where, const char *p1, int p1null, const char
     sqlite3_finalize(st);
     return rc == SQLITE_DONE ? n : -1;
 }
-int mdb_album_key_song_ids(const mdb_album_key_t *k, int *ids, int cap) {
-    if (!k || !k->album[0]) return -1;
-    mdb_load_wait();
-    int n = ids_ordered(MDB_KEY_WHERE, k->owner, k->owner_null, k->album, 1, ids, cap);
-    if (n <= 1 || !g_hide_dups || !g_ndup) return n;
-    int *all = malloc((size_t)n * sizeof *all), w = 0;
-    if (!all) return -1;
-    int m = ids_ordered(MDB_KEY_WHERE, k->owner, k->owner_null, k->album, 1, all, n);
-    if (m != n) {                                                /* the library changed in between */
-        free(all);
-        return -1;
-    }
-    for (int i = 0; i < n; i++) {
-        int keep = mdb_album_shown_id(all[i]), here = keep == all[i];
-        for (int j = 0; !here && j < n; j++) here = all[j] == keep ? 2 : 0;   /* hidden only when its other copy is in this album too */
-        if (here == 2) continue;
-        if (w < cap && ids) ids[w] = all[i];
-        w++;
-    }
-    free(all);
-    return w;
-}
 static int same_seq(const int *a, int na, const int *b, int nb) {
     return na == nb && (na == 0 || !memcmp(a, b, (size_t)na * sizeof *a));
-}
-/* The play plan for one album: the stock album queue (type 3, ALBUM=?) when it holds exactly this album's rows in the
- * same order (the usual case: a unique album name); else the stock artist+album queue (type 7) when, under the
- * player's current Artist setting, it holds exactly them; else an exact reserved-slot queue (type 5, built at play
- * time). A stock queue is chosen only when its ordered song list equals the album's, so a position computed here is
- * always a position in the queue the player really builds. */
-int mdb_album_plan(const mdb_album_key_t *k, mdb_plan_t *plan) {
-    if (!k || !plan || !k->album[0]) return 0;
-    memset(plan, 0, sizeof *plan);
-    int n = mdb_album_key_song_ids(k, NULL, 0);
-    if (n <= 0) return 0;
-    int *a = malloc((size_t)n * sizeof *a), *b = malloc((size_t)(n + 1) * sizeof *b);
-    if (!a || !b) {
-        free(a);
-        free(b);
-        return 0;
-    }
-    if (mdb_album_key_song_ids(k, a, n) != n) {
-        free(a);
-        free(b);
-        return 0;
-    }
-    int m = ids_ordered("ALBUM=?1", k->album, 0, NULL, 0, b, n + 1);             /* the player's type-3 queue, as built */
-    if (same_seq(a, n, b, m)) {
-        plan->list_type = 3;
-        snprintf(plan->name, sizeof plan->name, "%s", k->album);
-    } else {
-        int cls = mdb_artist_class_type();
-        /* type 7's payload is parsed by the player with sscanf %[^"] into 1024-byte buffers: no quote can be carried
-         * and a key must stay inside the buffer (longer -> exact custom queue) */
-        int quotable = !k->owner_null && !strchr(k->owner, '"') && !strchr(k->album, '"')
-                    && strlen(k->owner) < MDB_TYPE7_MAX && strlen(k->album) < MDB_TYPE7_MAX;
-        m = -1;
-        if (cls >= 0 && quotable)
-            m = ids_ordered(cls == 1 ? "COALESCE(ALBUM_ARTIST,ARTIST)=?1 AND ALBUM=?2" : "ARTIST=?1 AND ALBUM=?2",
-                            k->owner, 0, k->album, 0, b, n + 1);
-        if (m >= 0 && same_seq(a, n, b, m)) {
-            plan->list_type = 7;
-            int w = snprintf(plan->name, sizeof plan->name, "{\"artist\":\"%s\", \"album\":\"%s\"}", k->owner, k->album);
-            if (w < 0 || w >= (int)sizeof plan->name) plan->list_type = 5;       /* never send a truncated key */
-        } else plan->list_type = 5;
-        if (plan->list_type == 5) plan->name[0] = 0;
-    }
-    free(b);
-    plan->ids = a;
-    plan->count = n;
-    return 1;
 }
 /* Build a type-5 plan's queue in the reserved slot and adopt the order the player will really play it in: the player
  * reads CUSTOM_PLAYLIST WHERE PLAYLIST_ID=? with no ORDER BY, so the order is whatever that query returns (with the
@@ -1400,7 +1228,6 @@ int mdb_subtrack_plan(const char *const *paths, int npaths, mdb_plan_t *plan) {
     return 1;
 }
 
-
 int mdb_split_artists(const char *raw, char toks[][MDB_STR], int cap) {
     int n = 0;
     char buf[MDB_STR];
@@ -1422,7 +1249,6 @@ int mdb_split_artists(const char *raw, char toks[][MDB_STR], int cap) {
     }
     return n;
 }
-
 
 /* Stock sort code of a name with no stored code (a split artist credit): first four UTF-8 bytes, ASCII lower-cased, top
  * bit cleared - the shape of every code the player stores (checked against a stock-built song.db). */
@@ -3302,35 +3128,6 @@ int mdb_playlist_has_subtrack(long pid, const char *path, int track) {
  * into music. The name carries a leading 0x01 so it can't collide with a user playlist and is filtered
  * out of the Playlists view. */
 #define BOOK_SCOPE_NAME "\x01""diskos-book"
-static long book_scope_pid(void) {
-    sqlite3 *d = db_read();
-    if (!d) return 0;
-    sqlite3_stmt *st;
-    long pid = 0;
-    if (sqlite3_prepare_v2(d, "SELECT ID FROM PLAYLIST_INFO WHERE NAME=? LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_text(st, 1, BOOK_SCOPE_NAME, -1, SQLITE_STATIC);
-        if (sqlite3_step(st) == SQLITE_ROW) pid = (long)sqlite3_column_int64(st, 0);
-        sqlite3_finalize(st);
-    }
-    if (pid <= 0) pid = mdb_playlist_create(BOOK_SCOPE_NAME);
-    return pid;
-}
-/* Point the reserved book-scope playlist at exactly `path`, returning its id (0 on failure). */
-long mdb_book_scope_set(const char *path) {
-    if (!path || !path[0]) return 0;
-    sqlite3 *d = db();
-    if (!d) return 0;
-    long pid = book_scope_pid();
-    if (pid <= 0) return 0;
-    sqlite3_stmt *st;   /* clear the previous member, then add this book (copied from its SONG row) */
-    if (sqlite3_prepare_v2(d, "DELETE FROM CUSTOM_PLAYLIST WHERE PLAYLIST_ID=?;", -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_int64(st, 1, pid);
-        sqlite3_step(st);
-        sqlite3_finalize(st);
-    }
-    if (!mdb_playlist_add_song(pid, path)) return 0;
-    return pid;
-}
 
 /* Bulk-add every SONG in a group (all songs of an ALBUM/ARTIST/GENRE) to a custom playlist.
  * `col` must be one of the whitelisted column names (it is interpolated into SQL, so it can never be
@@ -3681,116 +3478,11 @@ static int mdb_playlist_export_leased(long pid, const char *name, char *outname,
     return ok;
 }
 /* Rename a playlist. */
-/* Write a custom EQ curve into the player's PEQ table (STYLE_PRESET slot). The player
- * reloads bands -> biquad coeffs when 0689 selects this preset. Format captured from the
- * stock UI (RE_CATALOGUE §3): PARAMS_JSON = 10 band objects, gain/qValue as STRINGS. */
-static int mdb_set_peq_transaction(sqlite3 *d, int style_preset, double master_gain, const char *params_json, const int *band_hz) {
-    if (style_preset < 11 || style_preset > 20 || !params_json || !*params_json ||
-       !(master_gain >= -30 && master_gain <= 30) || !fw_custom_peq_curve_writecheck(band_hz, 10)) return 0;
-    if (sqlite3_exec(d, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK) return 0;
-    sqlite3_stmt *st = NULL;
-    /* Keep the original USER row, once per slot, in a diskOS-owned recovery table.
-     * Backup and edit commit together; failure to preserve the original cancels the edit. */
-    if (sqlite3_exec(d, "CREATE TABLE IF NOT EXISTS DISKOS_PEQ_BACKUP (STYLE_PRESET INTEGER PRIMARY KEY, "
-        "STYLE_NAME TEXT, MASTER_GAIN REAL, PARAMS_JSON TEXT, SAVED_AT INTEGER);", NULL, NULL, NULL) != SQLITE_OK) goto fail;
-    if (sqlite3_prepare_v2(d, "INSERT OR IGNORE INTO DISKOS_PEQ_BACKUP "
-        "SELECT STYLE_PRESET,STYLE_NAME,MASTER_GAIN,PARAMS_JSON,strftime('%s','now') FROM PEQ WHERE STYLE_PRESET=?;", -1, &st, NULL) != SQLITE_OK) goto fail;
-    sqlite3_bind_int(st, 1, style_preset);
-    int rc = sqlite3_step(st);
-    sqlite3_finalize(st);
-    st = NULL;
-    if (rc != SQLITE_DONE) goto fail;
-    /* SQLite may have waited for its lock: check the live player again before changing PEQ. */
-    if (!fw_custom_peq_curve_writecheck(band_hz, 10)) goto fail;
-    if (sqlite3_prepare_v2(d, "UPDATE PEQ SET MASTER_GAIN=?,PARAMS_JSON=? WHERE STYLE_PRESET=?;", -1, &st, NULL) != SQLITE_OK) goto fail;
-    sqlite3_bind_double(st, 1, master_gain);
-    sqlite3_bind_text(st, 2, params_json, -1, SQLITE_STATIC);
-    sqlite3_bind_int(st, 3, style_preset);
-    rc = sqlite3_step(st);
-    sqlite3_finalize(st);
-    st = NULL;
-    if (rc != SQLITE_DONE) goto fail;
-    if (sqlite3_changes(d) == 0) {
-        char nm[16];
-        snprintf(nm, sizeof nm, "USER%d", style_preset-10);
-        if (sqlite3_prepare_v2(d, "INSERT INTO PEQ (STYLE_NAME,MASTER_GAIN,PARAMS_JSON,STYLE_PRESET) VALUES (?,?,?,?);", -1, &st, NULL) != SQLITE_OK) goto fail;
-        sqlite3_bind_text(st, 1, nm, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_double(st, 2, master_gain);
-        sqlite3_bind_text(st, 3, params_json, -1, SQLITE_STATIC);
-        sqlite3_bind_int(st, 4, style_preset);
-        rc = sqlite3_step(st);
-        sqlite3_finalize(st);
-        st = NULL;
-        if (rc != SQLITE_DONE) goto fail;
-    }
-    if (!fw_custom_peq_curve_writecheck(band_hz, 10)) goto fail;
-    if (sqlite3_exec(d, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK) goto fail;
-    return 1;
-    fail:
-    if (st) sqlite3_finalize(st);
-    sqlite3_exec(d, "ROLLBACK;", NULL, NULL, NULL);
-    return 0;
-}
-int mdb_set_peq(int style_preset, double master_gain, const char *params_json, const int *band_hz) {
-    if (!sd_io_begin()) return 0;
-    /* Only the EQ save worker calls this. Its private connection cannot join a
-     * main-thread transaction or publish shared sqlite3_changes state. */
-    sqlite3 *d = NULL;
-    int result = 0;
-    if (sqlite3_open_v2(DB_PATH, &d, SQLITE_OPEN_READWRITE|SQLITE_OPEN_FULLMUTEX, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(d, 500);
-        result = mdb_set_peq_transaction(d, style_preset, master_gain, params_json, band_hz);
-    }
-    if (d) sqlite3_close(d);
-    sd_io_end();
-    return result;
-}
 /* Read a PEQ slot's stored curve (by STYLE_PRESET). Fills *master_out (dB) and up to 10 band
  * gains (integer dB, in band order) parsed from PARAMS_JSON. Returns 1 if the slot row exists,
  * 0 if not (caller treats a missing row as a flat/empty slot). gains_out must hold >=10 ints.
  * Lets the EQ editor show + preserve an un-edited USER slot's existing curve instead of
  * overwriting a stock preset with flat. Integer-only parse (the stored gains are "N.0"). */
-/* Read a slot's stored PEQ curve. Returns 1 = found (out filled), 0 = no such slot (out is a real flat
- * curve), -1 = READ FAILED (DB unavailable / prepare error - the true curve is UNKNOWN, out is flat only
- * as a placeholder). The -1 vs 0 split matters: a caller must never persist the placeholder-flat of a
- * failed read over a real stock curve. */
-int mdb_get_peq(int style_preset, int *master_out, int *gains_out) {
-    if (gains_out) for (int i = 0; i < 10; i++) gains_out[i] = 0;
-    if (master_out) *master_out = 0;
-    sqlite3 *d = db_read();
-    if (!d) return -1;
-    sqlite3_stmt *st;
-    if (sqlite3_prepare_v2(d, "SELECT MASTER_GAIN, PARAMS_JSON FROM PEQ WHERE STYLE_PRESET=?;", -1, &st, NULL) != SQLITE_OK) return -1;
-    sqlite3_bind_int(st, 1, style_preset);
-    int found = 0, rc = sqlite3_step(st);
-    if (rc == SQLITE_ROW) {
-        found = 1;
-        if (master_out) *master_out = sqlite3_column_int(st, 0);   /* stored real "N.0" -> int */
-        const char *js = (const char *)sqlite3_column_text(st, 1);
-        if (gains_out && js) {
-            int n = 0;
-            const char *p = js;
-            while (n < 10 && (p = strstr(p, "\"gain\"")) != NULL) {
-                p += 6;                                  /* past the "gain" key */
-                while (*p == ':' || *p == ' ' || *p == '"') p++;     /* skip ':' and the opening quote/space */
-                int neg = 0;
-                if (*p == '-') {
-                    neg = 1;
-                    p++;
-                }
-                int g = 0;
-                while (*p >= '0' && *p <= '9' && g < 100000) {
-                    g = g*10+(*p-'0');
-                    p++;
-                }   /* bound: no signed-overflow UB on a garbage-long number */
-                gains_out[n++] = neg ? -g : g;           /* integer dB part (caller clamps to -12..12) */
-            }
-        }
-    }
-    sqlite3_finalize(st);
-    if (!found && rc != SQLITE_DONE) return -1;   /* a step error (BUSY/corrupt) is a read failure, not an empty slot */
-    return found;
-}
 
 /* Is a PEQ slot's stored curve representable by diskOS's 10-band graphic editor (fixed freqs, peaking
  * filter, Q=0.7, integer dB)? 1 = yes (or empty/absent - nothing to lose); 0 = it uses parametric params
@@ -3833,111 +3525,6 @@ static int peq_tok_int(const char *js, const jsmntok_t *t, long *out) {
 static int peq_key_is(const char *js, const jsmntok_t *t, const char *s) {   /* object key == s (raw, no escapes) */
     int n = t->end - t->start;
     return n == (int)strlen(s) && strncmp(js + t->start, s, (size_t)n) == 0;
-}
-
-/* Is a PEQ slot representable by diskOS's 10-band graphic editor? Uses a REAL JSON parse (jsmn) so escaped
- * keys, nested objects, trailing junk, whitespace and quoting are all handled correctly. Graphic REQUIRES:
- * PARAMS_JSON is an array of exactly 10 flat objects; band i has filterType==0 (number), frequency==the fixed
- * GFREQ[i] (number, position-preserving), qValue=="0.7" (string), gain=an integer string in [-12,12]; and
- * MASTER_GAIN is an integer in [-12,12]. Anything else (parametric params, out-of-range gains the editor
- * would clamp, or a structure it can't round-trip) is not graphic -> the caller preserves it. */
-int mdb_peq_is_graphic(int style_preset) {
-    static const int GFREQ[10] = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
-    sqlite3 *d = db_read();
-    if (!d) return -1;
-    sqlite3_stmt *st;
-    if (sqlite3_prepare_v2(d, "SELECT MASTER_GAIN, PARAMS_JSON FROM PEQ WHERE STYLE_PRESET=?;", -1, &st, NULL) != SQLITE_OK) return -1;
-    sqlite3_bind_int(st, 1, style_preset);
-    int rc = sqlite3_step(st), graphic = 1;
-    if (rc == SQLITE_ROW) {
-        /* master gain: an integer in [-12,12], fully consumed (a fraction/exponent/out-of-range would be
-         * dropped or clamped by the editor on save). An empty/NULL master is 0 -> fine. */
-        const char *ms = (const char *)sqlite3_column_text(st, 0);
-        if (ms && ms[0]) {
-            const char *p = ms;
-            int neg = 0, ok = 1;
-            long mv = 0;
-            if (*p == '-') {
-                neg = 1;
-                p++;
-            }
-            if (!(*p >= '0' && *p <= '9')) ok = 0;
-            while (*p >= '0' && *p <= '9') {
-                mv = (mv < 100000) ? mv*10 + (*p-'0') : 100000;
-                p++;
-            }  /* saturate: no signed overflow on an oversized value; out-of-range is rejected below */
-            if (*p == '.') {
-                p++;
-                while (*p >= '0' && *p <= '9') {
-                    if (*p != '0') ok = 0;
-                    p++;
-                }
-            }
-            if (*p) ok = 0;                 /* trailing junk */
-            if (neg) mv = -mv;
-            if (!ok || mv < -12 || mv > 12) graphic = 0;
-        }
-        const char *js = (const char *)sqlite3_column_text(st, 1);
-        int jlen = js ? sqlite3_column_bytes(st, 1) : 0;
-        if (graphic && js) {
-            jsmn_parser jp;
-            jsmntok_t tok[256];
-            jsmn_init(&jp);
-            int nt = jsmn_parse(&jp, js, jlen, tok, (unsigned)(sizeof tok / sizeof tok[0]));
-            if (nt < 1 || tok[0].type != JSMN_ARRAY || tok[0].size != 10) graphic = 0;
-            else {
-                /* jsmn is a lenient tokenizer: reject anything but whitespace after the array root, so a
-                 * "valid curve + trailing junk / second value" can't slip through. */
-                int re = tok[0].end;
-                while (re < jlen && (js[re] == ' ' || js[re] == '\t' || js[re] == '\n' || js[re] == '\r')) re++;
-                if (re != jlen) graphic = 0;
-                int ti = 1;   /* walk the array's tokens in preorder */
-                for (int band = 0; graphic && band < 10; band++) {
-                    if (ti >= nt || tok[ti].type != JSMN_OBJECT) {
-                        graphic = 0;
-                        break;
-                    }
-                    int nfields = tok[ti].size;
-                    ti++;
-                    int have_ft = 0, have_fr = 0, have_q = 0, have_g = 0;
-                    for (int f = 0; graphic && f < nfields; f++) {
-                        if (ti + 1 >= nt || tok[ti].type != JSMN_STRING) {
-                            graphic = 0;
-                            break;
-                        }
-                        const jsmntok_t *k = &tok[ti], *val = &tok[ti + 1];
-                        if (val->type == JSMN_OBJECT || val->type == JSMN_ARRAY) {
-                            graphic = 0;
-                            break;
-                        }  /* no nested values */
-                        long v;
-                        if (peq_key_is(js, k, "filterType")) {
-                            if (have_ft || val->type != JSMN_PRIMITIVE || !peq_tok_int(js, val, &v) || v != 0) graphic = 0;
-                            else have_ft = 1;
-                        }
-                        else if (peq_key_is(js, k, "frequency")) {
-                            if (have_fr || val->type != JSMN_PRIMITIVE || !peq_tok_int(js, val, &v) || v != GFREQ[band]) graphic = 0;
-                            else have_fr = 1;
-                        }
-                        else if (peq_key_is(js, k, "qValue")) {
-                            if (have_q || val->type != JSMN_STRING || !(val->end - val->start == 3 && strncmp(js + val->start, "0.7", 3) == 0)) graphic = 0;
-                            else have_q = 1;
-                        }
-                        else if (peq_key_is(js, k, "gain")) {
-                            if (have_g || val->type != JSMN_STRING || !peq_tok_int(js, val, &v) || v < -12 || v > 12) graphic = 0;
-                            else have_g = 1;
-                        }
-                        /* "position" and any other flat field are ignored */
-                        ti += 2;   /* key + flat value */
-                    }
-                    if (graphic && !(have_ft && have_fr && have_q && have_g)) graphic = 0;
-                }
-            }
-        }
-    }
-    sqlite3_finalize(st);
-    if (rc != SQLITE_ROW && rc != SQLITE_DONE) return -1;   /* step error -> read failed */
-    return graphic;
 }
 
 int mdb_playlist_rename(long pid, const char *name) {
@@ -4864,7 +4451,6 @@ int mdb_search(const char *text, const mdb_row_t **out, int cap) {
     return total;
 }
 
-
 int mdb_playlist_export(long pid, const char *name, char *outname, int cap) {
     if (!sd_io_begin()) return 0;
     int result = mdb_playlist_export_leased(pid, name, outname, cap);
@@ -5013,11 +4599,6 @@ int mdb_upnext(int shuffle, int cur_pos_id, const char *cur_path, mdb_qrow_t *ou
     if (more) *more = left > n ? left - n : 0;
     return n;
 }
-/* Is (base_id, ord, path) still exactly that row of the live queue? 1 = yes, 0 = no, -1 = couldn't tell. */
-int mdb_queue_row_valid(int base_id, int ord, const char *path) {
-    int o = mdb_queue_ord(base_id, path);
-    return o < 0 ? -1 : o == ord;
-}
 
 /* The player's own saved play mode (SYSCONFIG.PLAY_MODE, 0..4), -1 if unreadable. Only meaningful while diskOS has
  * never set a mode: the player loads it at start, and diskOS's 0102 sends override it from then on. */
@@ -5044,29 +4625,6 @@ int mdb_sysconfig_play_mode(void) {
  * settings byte 68), and when Wi-Fi gets an address it runs its timezone lookup (ipinfo.io) + ntpdate + ntpd only if
  * that byte is set (0x4bde78). There is no command to change it live, so a change here applies from the player's
  * next start. Returns 0/1, or -1 when unreadable. */
-/* 0/1 of a SYSCONFIG on/off column the player owns, -1 when unreadable (missing, locked, NULL, other value).
- * `sql` is a fixed literal chosen by the caller, never built from input. */
-static int sysconfig_flag(const char *sql) {
-    sqlite3 *c = NULL;
-    int v = -1;
-    if (sqlite3_open_v2(MDB_SYSCONFIG_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 200);
-        sqlite3_stmt *st;
-        if (sqlite3_prepare_v2(c, sql, -1, &st, NULL) == SQLITE_OK) {
-            if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_type(st, 0) == SQLITE_INTEGER) {
-                int x = sqlite3_column_int(st, 0);
-                if (x == 0 || x == 1) v = x;
-            }
-            sqlite3_finalize(st);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return v;
-}
-/* Play Through Folders (0687 -> SYSCONFIG.FOLDER_JUMP, default 0; docs/COMMAND_MAP.md V2.57 preference setters) */
-int mdb_sysconfig_folder_jump(void) {
-    return sysconfig_flag("SELECT FOLDER_JUMP FROM SYSCONFIG WHERE ID=1;");
-}
 /* the player's UI language index (stock uses it to pick the iTunes storefront for online covers) */
 int mdb_sysconfig_language(void) {
     sqlite3 *c = NULL;
@@ -5244,9 +4802,6 @@ static int mdb_get_peq_on(sqlite3 *d, int style_preset, double *master_out, int 
     if (!found && rc != SQLITE_DONE) return -1;
     return found;
 }
-static int mdb_get_peq_ex_leased(int p, double *m, int *g, int *hz, int *ed, double *q) {
-    return mdb_get_peq_on(db_read(), p, m, g, hz, ed, q);
-}
 /* Worker-only snapshot: no shared connection, schema writes or four-second wait. */
 int mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q) {
     if (!sd_io_begin()) return -1;
@@ -5259,29 +4814,6 @@ int mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q) 
     if (d) sqlite3_close(d);
     sd_io_end();
     return rc;
-}
-int mdb_song_accent_readonly(const char *path) {
-    if (!path || !*path || !sd_io_begin()) return 0;
-    sqlite3 *d = NULL;
-    sqlite3_stmt *st = NULL;
-    int rgb = 0;
-    if (sqlite3_open_v2(DB_PATH, &d, SQLITE_OPEN_READONLY|SQLITE_OPEN_FULLMUTEX, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(d, 50);
-        if (sqlite3_prepare_v2(d, "SELECT ACCENT FROM SONG WHERE PATH=? LIMIT 1;", -1, &st, NULL) == SQLITE_OK) {
-            sqlite3_bind_text(st, 1, path, -1, SQLITE_STATIC);
-            if (sqlite3_step(st) == SQLITE_ROW) rgb = sqlite3_column_int(st, 0);
-        }
-    }
-    if (st) sqlite3_finalize(st);
-    if (d) sqlite3_close(d);
-    sd_io_end();
-    return rgb;
-}
-int mdb_get_peq_ex(int style_preset, double *master_out, int *tenths_out, int *freq_out, int *editable_out, double *q_out) {
-    if (!sd_io_begin()) return -1;
-    int result = mdb_get_peq_ex_leased(style_preset, master_out, tenths_out, freq_out, editable_out, q_out);
-    sd_io_end();
-    return result;
 }
 static int mdb_playlist_add_folder_leased(long pid, const char *dir) {
     if (pid <= 0 || !dir || !dir[0]) return 0;
@@ -5531,63 +5063,6 @@ int mdb_playlist_index_of(long pid, const char *path) {
     sd_io_end();
     return result;
 }
-static int mdb_listsong0_paths_leased(char (*out)[256], int cap) {
-    sqlite3 *d = db_read();
-    if (!d || cap <= 0) return 0;
-    sqlite3_stmt *st;
-    int n = 0;
-    if (sqlite3_prepare_v2(d, "SELECT PATH FROM LIST_SONG_0 ORDER BY ID;", -1, &st, NULL) != SQLITE_OK) return 0;
-    while (n < cap && sqlite3_step(st) == SQLITE_ROW) {
-        const char *p = (const char *)sqlite3_column_text(st, 0);
-        if (p && p[0]) snprintf(out[n++], 256, "%s", p);
-    }
-    sqlite3_finalize(st);
-    return n;
-}
-int mdb_listsong0_paths(char (*out)[256], int cap) {
-    if (!sd_io_begin()) return 0;
-    int result = mdb_listsong0_paths_leased(out, cap);
-    sd_io_end();
-    return result;
-}
-static int mdb_reserved_slot_set_paths_leased(char (*paths)[256], int n, int *have_first) {
-    if (have_first) *have_first = 0;
-    sqlite3 *d = db();
-    if (!d || n <= 0) return 0;
-    if (sqlite3_exec(d, "BEGIN IMMEDIATE;", 0, 0, 0) != SQLITE_OK) return 0;
-    int ok = 1, w = 0;
-    if (sqlite3_exec(d, "INSERT OR IGNORE INTO CUSTOM_PLAYLIST_INDEX (LIST_ID,LIST_NAME,M3U_PATH) VALUES ("
-                       XSTR(DISKOS_RSV_LISTID) ",'diskos-book','');", 0, 0, 0) != SQLITE_OK) ok = 0;
-    if (ok && sqlite3_exec(d, "DELETE FROM CUSTOM_PLAYLIST WHERE PLAYLIST_ID=" XSTR(DISKOS_RSV_LISTID) ";", 0, 0, 0) != SQLITE_OK) ok = 0;
-    sqlite3_stmt *st = NULL;
-    if (ok && sqlite3_prepare_v2(d,
-        "INSERT OR IGNORE INTO CUSTOM_PLAYLIST (PLAYLIST_ID,PATH,NAME,TITLE,ALBUM,ARTIST,GENRE,DISC,TRACK,IS_CUE,IS_ISO,IS_DSD,OFFSET,DURATION,ALBUM_ARTIST) "
-        "SELECT " XSTR(DISKOS_RSV_LISTID) ",PATH,NAME,TITLE,ALBUM,ARTIST,GENRE,DISC,TRACK,IS_CUE,IS_ISO,IS_DSD,OFFSET,"
-        "(CASE WHEN DURATION>0 THEN DURATION ELSE 86400000 END),ALBUM_ARTIST FROM SONG WHERE PATH=? LIMIT 1;", -1, &st, NULL) != SQLITE_OK) ok = 0;
-    for (int i = 0; ok && i < n; i++) {
-        sqlite3_reset(st);
-        sqlite3_bind_text(st, 1, paths[i], -1, SQLITE_TRANSIENT);
-        if (sqlite3_step(st) != SQLITE_DONE) {
-            ok = 0;
-            break;
-        }
-        if (sqlite3_changes(d) > 0) {
-            w++;
-            if (i == 0 && have_first) *have_first = 1;
-        }
-    }
-    if (st) sqlite3_finalize(st);
-    if (ok && w > 0 && sqlite3_exec(d, "COMMIT;", 0, 0, 0) == SQLITE_OK) return w;
-    sqlite3_exec(d, "ROLLBACK;", 0, 0, 0);
-    if (have_first) *have_first = 0;
-    return 0;
-}
-int mdb_reserved_slot_set_paths(char (*paths)[256], int n, int *have_first) {
-    if (!sd_io_begin()) return 0;
-    int result = mdb_reserved_slot_set_paths_leased(paths, n, have_first);
-    sd_io_end();
-    return result;
-}
 /* A file or folder was renamed/moved on the card: carry everything that remembers it by PATH along, so the songs keep
  * their IDs (favourites, resume, accent) and their play counts, book bookmarks and playlist places after the rescan.
  * One transaction; returns the playlist rows changed (as before), or 0 if nothing could be updated. */
@@ -5691,126 +5166,6 @@ int mdb_queue_song(int id, char *path, int cap, mdb_song_t *out) {
     if (st) sqlite3_finalize(st);
     sd_io_end();
     return ok;
-}
-int mdb_queue_live_ids(int *out, int cap) {
-    if (!out || cap <= 0 || !sd_io_begin()) return -1;
-    /* One statement for the whole list (not one lookup per row), in the player's list order. Every row must match
-     * exactly one song on the same identity as before (PATH, TRACK IS, IS_CUE IS, IS_ISO IS): none or several, or more
-     * rows than fit, is an error, never a silently shorter or guessed list. */
-    sqlite3 *d = db_read_wait(QUEUE_READ_WAIT_MS);
-    sqlite3_stmt *st = NULL;
-    int n = 0, rc = SQLITE_ERROR, ok = 0;
-    if (d && sqlite3_prepare_v2(d,
-        "SELECT COUNT(S.ID),MIN(S.ID) FROM LIST_SONG_0 L LEFT JOIN SONG S ON S.PATH=L.PATH AND S.TRACK IS L.TRACK "
-        "AND S.IS_CUE IS L.IS_CUE AND S.IS_ISO IS L.IS_ISO GROUP BY L.ID ORDER BY L.ID;", -1, &st, NULL) == SQLITE_OK) {
-        ok = 1;
-        while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
-            if (sqlite3_column_int(st, 0) != 1 || n >= cap) {
-                ok = 0;
-                break;
-            }
-            out[n++] = sqlite3_column_int(st, 1);
-        }
-        if (ok && rc != SQLITE_DONE) ok = 0;
-    }
-    if (st) sqlite3_finalize(st);
-    sd_io_end();
-    return ok ? n : -1;
-}
-/* The playing song's SONG.ID on connection d; *busy = the database was locked (the answer is unknown, not "none"). */
-static int queue_current_id_on(sqlite3 *d, const char *path, int pos, const char *title, int *busy) {
-    sqlite3_stmt *st = NULL;
-    int id = 0, hits = 0, rc;
-    if (d && pos > 0 && sqlite3_prepare_v2(d,
-        "SELECT S.ID FROM SONG S JOIN LIST_SONG_0 L ON S.PATH=L.PATH AND S.TRACK IS L.TRACK AND S.IS_CUE IS L.IS_CUE AND S.IS_ISO IS L.IS_ISO WHERE L.ID=?1 AND L.PATH=?2 AND IFNULL(L.TITLE,'')=?3;", -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_int(st, 1, pos);
-        sqlite3_bind_text(st, 2, path, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(st, 3, title ? title : "", -1, SQLITE_TRANSIENT);
-        while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
-            id = sqlite3_column_int(st, 0);
-            hits++;
-        }
-        if (rc != SQLITE_DONE) {
-            hits = 0;
-            if (busy && (rc == SQLITE_BUSY || rc == SQLITE_LOCKED)) *busy = 1;
-        }
-        sqlite3_finalize(st);
-        st = NULL;
-    }
-    /* A plain file can be resolved without pos_id; an ambiguous subtrack cannot. */
-    if (hits != 1 && d && sqlite3_prepare_v2(d, "SELECT ID FROM SONG WHERE PATH=?;", -1, &st, NULL) == SQLITE_OK) {
-        hits = 0;
-        sqlite3_bind_text(st, 1, path, -1, SQLITE_TRANSIENT);
-        while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
-            id = sqlite3_column_int(st, 0);
-            hits++;
-        }
-        if (rc != SQLITE_DONE) {
-            hits = 0;
-            if (busy && (rc == SQLITE_BUSY || rc == SQLITE_LOCKED)) *busy = 1;
-        }
-    }
-    if (st) sqlite3_finalize(st);
-    return hits == 1 ? id : 0;
-}
-int mdb_queue_current_id(const char *path, int pos, const char *title) {
-    if (!path || !sd_io_begin()) return 0;
-    int id = queue_current_id_on(db_read_wait(QUEUE_READ_WAIT_MS), path, pos, title, NULL);
-    sd_io_end();
-    return id;
-}
-/* For the UI loop: its own short-lived read-only connection with a 50 ms lock wait (never the shared one, whose
- * 4 s wait and mutex a scan or a worker can hold). Returns -1 when the database was busy: keep the last answer. */
-int mdb_queue_current_id_quick(const char *path, int pos, const char *title) {
-    if (!path || !sd_io_begin()) return -1;
-    sqlite3 *c = NULL;
-    int id = -1, busy = 0;
-    if (sqlite3_open_v2(DB_PATH, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 50);
-        id = queue_current_id_on(c, path, pos, title, &busy);
-        if (busy) id = -1;
-    }
-    if (c) sqlite3_close(c);
-    sd_io_end();
-    return id;
-}
-int mdb_queue_slot_set(int *ids, int n, int first) {
-    if (!ids || n <= 0 || !sd_io_begin()) return 0;
-    mdb_plan_t plan = {.list_type = 5, .count = n};
-    plan.ids = malloc((size_t)n*sizeof *ids);
-    int pos = 0;
-    if (plan.ids) {
-        memcpy(plan.ids, ids, (size_t)n*sizeof *ids);
-        if (mdb_plan_materialize(&plan)) {
-            pos = mdb_plan_pos(&plan, first);
-            if (pos) memcpy(ids, plan.ids, (size_t)n*sizeof *ids);
-        }
-        mdb_plan_free(&plan);
-    }
-    sd_io_end();
-    return pos;
-}
-
-int mdb_queue_resolve(const char *path, int track, int cue, int iso) {
-    if (!path || !sd_io_begin()) return 0;
-    sqlite3 *d = db_read_wait(QUEUE_READ_WAIT_MS);
-    sqlite3_stmt *st = NULL;
-    int id = 0, hits = 0;
-    if (d && sqlite3_prepare_v2(d, "SELECT ID FROM SONG WHERE PATH=?1 AND IFNULL(TRACK,0)=?2 AND IFNULL(IS_CUE,0)=?3 AND IFNULL(IS_ISO,0)=?4;", -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_text(st, 1, path, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_int(st, 2, track);
-        sqlite3_bind_int(st, 3, cue);
-        sqlite3_bind_int(st, 4, iso);
-        int rc;
-        while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
-            id = sqlite3_column_int(st, 0);
-            hits++;
-        }
-        if (rc != SQLITE_DONE) hits = 0;
-    }
-    if (st) sqlite3_finalize(st);
-    sd_io_end();
-    return hits == 1 ? id : 0;
 }
 
 /* Shutdown closes admission after stats_flush(), then polls without blocking LVGL. */

@@ -7,7 +7,6 @@
  *   SCR_EQ_BAND    one PEQ band exactly: a scale to slide, - and +, or typed on a number pad
  * Changes are heard while the finger moves. Built-in presets are never changed: the first change makes an own copy.
  * The presets themselves are eqstore.c's. The normal Disco build keeps eqpreset.c and eqcustom.c. */
-#ifdef DISKOS_DISCFW
 #include "screens.h"
 #include "braun.h"
 #include "config.h"
@@ -1524,4 +1523,3 @@ void eqcustom_test_select(int b) {                         /* host renders only 
     E.sel = b;
     if (screen_current() == SCR_EQ_EDITOR) editor_show();
 }
-#endif

@@ -68,7 +68,7 @@ class Disc:
     def start(self):
         env = dict(os.environ, SS_DIR=self.d, SS_KEYS=os.path.join(self.d, "keys"), SS_DEBUG="1")
         self.log = open(os.path.join(self.d, "log"), "a")
-        self.p = subprocess.Popen([BIN, f"127.0.0.1:{PORT}", "Test Disc \"quoted\"", "x", "0", "2000", "5999", str(self.unpaired)],
+        self.p = subprocess.Popen([BIN, f"127.0.0.1:{PORT}", "Test Disc \"quoted\"", "0", "2000", str(self.unpaired)],
                                   env=env, stdout=subprocess.DEVNULL, stderr=self.log)
 
     def stop(self):

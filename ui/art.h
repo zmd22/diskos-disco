@@ -5,11 +5,7 @@
 /* Decode the track's embedded cover and write three BMPs in one ffmpeg pass:
  * cover_bmp (148px), thumb_bmp (42px Home thumb), backdrop_bmp (360px blurred).
  * Returns 0 on success, non-zero if there's no usable cover. */
-int art_make_all(const char *track, const char *cover_bmp,
-                 const char *thumb_bmp, const char *backdrop_bmp);
 /* Same, but cancellable=1 registers the child so art_cancel() can kill it. */
-int art_make_all_ex(const char *track, const char *cover_bmp,
-                    const char *thumb_bmp, const char *backdrop_bmp, int cancellable);
 /* As above, but the caller supplies the cancel token (captured atomically with its request identity), so a
  * skip landing between request-validation and here still supersedes this decode. */
 int art_make_all_ex_gen(const char *track, const char *cover_bmp,
@@ -28,8 +24,6 @@ int art_bmp_valid(const char *path, int n);
 /* Mix the track's sidecar cover files (name/size/mtime) into a hash, for cache invalidation. */
 #include <stdint.h>
 void art_sidecar_signature(const char *track, uint64_t *h);
-/* Vinyl saver cover: 360x360 top-down BGRA for the track (embedded, else sidecar). Blocking - worker threads only. */
-int art_make_saver(const char *track, const char *out_raw, int64_t deadline_ms);   /* CLOCK_MONOTONIC ms */
 /* Fork sharp cover: 364x364 BGRA, skip-cancellable. Worker threads only. */
 int art_make_poster(const char *track, const char *out_raw, unsigned gen0);
 /* The default artwork (grey note on dark grey, 360px BMP in /tmp) for songs with no cover; writes its path. */

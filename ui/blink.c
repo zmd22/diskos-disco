@@ -673,7 +673,7 @@ static int strip_foot(int scr) {
         case SCR_PLVIEW: case SCR_WEATHER: case SCR_LASTFM: case SCR_FOLDER: case SCR_BOOKS: case SCR_CHAPTERS:
         case SCR_SETLIST: case SCR_QSCONFIG: case SCR_USAGE: case SCR_SCCONFIG: case SCR_MODEINFO: case SCR_UPNEXT: case SCR_DATETIME:
         case SCR_EQ: case SCR_EQ_BAND: case SCR_EQ_LIST: case SCR_APPSHELF: case SCR_DEBUG: return 64;
-        case SCR_EQ_EDITOR: return ON_DISCFW ? 64 : 72;
+        case SCR_EQ_EDITOR: return 64;
         case SCR_SEARCH: return 74;
         case SCR_MA: return ma_send_supported() ? 26 : 48;                  /* the In / Out switch stands right below it */
         case SCR_WORKMODE: return 58;

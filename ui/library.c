@@ -16,7 +16,6 @@
 #include "folderbrowser.h"
 #include "books.h"
 #include "musicdb.h"
-#include "fwcaps.h"
 #include "artcache.h"
 #include "azjump.h"
 #include "null_theme.h"
@@ -1090,15 +1089,13 @@ static void fav_confirm(int i) {   /* i = the row's index into g_favs */
 
 /* Favourites rows: short tap plays, long-press asks to remove. (SHORT_CLICKED
  * so a long-press doesn't also fire a play on release.) */
-/* Rows carry their index into g_favs: the MY_LOVE.ID removes it and (with the row) starts the V2.57 favourites
- * queue; the SONG.ID plays it on firmware without the stock favourites queue. */
+/* Rows carry their index into g_favs: the MY_LOVE.ID removes it and (with the row) starts the favourites queue. */
 static void fav_row_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     int i = (int)(uintptr_t)lv_event_get_user_data(e);
     if (g_view != VIEW_FAVS || i < 0 || i >= g_count) return;
     if (c == LV_EVENT_SHORT_CLICKED) {
-        int ok = fw_fav_play_by_love_id() ? ui_play_favorite(g_favs[i].love_id, i + 1)
-                                          : (g_song_cb && g_song_cb(g_favs[i].id));
+        int ok = ui_play_favorite(g_favs[i].love_id, i + 1);
         if (ok) screen_show(SCR_NOWPLAYING);   /* refused / not sent: already toasted, stay on the list */
     } else if (c == LV_EVENT_LONG_PRESSED) {
         fav_confirm(i);
@@ -1661,9 +1658,6 @@ static void sel_exit(void) {
 int library_picking(void) {
     return mp_active(&g_mp);
 }
-void library_pick_demo(const char *csv) {
-    mp_demo(&g_mp, csv);
-}
 static lv_obj_t *base_row(void);
 static void zadd_row(lv_obj_t *r, int i);
 static void zalbum_row(lv_obj_t *r, int i);
@@ -2141,8 +2135,8 @@ static void play_list_mode(int mode) {
     /* shuffle: start on a random track (not always the first). Skip artist lists (lt==2):
      * the UI's split-artist count can exceed the player's exact ARTIST=? list -> out-of-range pos. */
     if (mode == 1 && g_count > 1 && lt != 2) pos = 1 + (rand() % g_count);
-    /* V2.57 favourites start from a MY_LOVE.ID, not a position (index 0 is refused) */
-    if (lt == 6 && fw_fav_play_by_love_id()) {
+    /* favourites start from a MY_LOVE.ID, not a position (index 0 is refused) */
+    if (lt == 6) {
         if (pos > g_count || !ui_play_favorite(g_favs[pos-1].love_id, pos)) return;
     }
     else if (lt == 2) {                              /* an artist: through the artist plan (exactly what the view shows), or nothing */
@@ -3695,7 +3689,7 @@ static void library_reload_inner(void) {
         /* favourites can outnumber SONG (a favourite whose song left the library stays in MY_LOVE - and in the V2.57
          * queue), so the song-sized buffers must grow to show every one. The rows were cleaned above. */
         lib_ensure_fav_cap(mdb_favorite_count());
-        int n = mdb_favorites(g_favs, g_fav_cap < g_grp_cap ? g_fav_cap : g_grp_cap, fw_fav_play_by_love_id());
+        int n = mdb_favorites(g_favs, g_fav_cap < g_grp_cap ? g_fav_cap : g_grp_cap, 1);
         if (n <= 0) {
             empty_label(tr("No Favourites yet"));
             return;

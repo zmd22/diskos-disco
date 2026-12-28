@@ -11,5 +11,4 @@ void null_menu_set_shortcut(null_menu_t *m, void (*callback)(int kind));
 void null_menu_set_active(null_menu_t *m, int active);
 void null_menu_destroy(null_menu_t *m);
 float null_menu_position(const null_menu_t *m);
-int null_menu_dragging(const null_menu_t *m);
 #endif

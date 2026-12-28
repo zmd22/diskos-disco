@@ -27,7 +27,6 @@ int  ssc_aead_open(const uint8_t k[32], uint64_t n, const uint8_t *ad, size_t ad
 int  ssc_b64url_enc(const uint8_t *in, size_t n, char *out);              /* no padding; returns the length (out NUL-terminated) */
 int  ssc_b64url_dec(const char *s, size_t sn, uint8_t *out, size_t max);  /* -1 bad input or too long */
 void ssc_wipe(void *p, size_t n);
-int  ssc_equal(const void *a, const void *b, size_t n);                    /* constant time, 1 equal */
 
 /* ---------------------------------------------------------------- Noise_KKpsk2_25519_ChaChaPoly_SHA256, responder (the client) */
 typedef struct {

@@ -70,7 +70,6 @@ static int un_still_current(void) {
     if (!st.have_track || st.path_seq != g_un_seq || strcmp(st.path, g_un_path) != 0) return 0;
     return st.pos_id == g_un_pos && ui_play_mode_now() == g_un_mode && queue_rev() == g_un_rev;
 }
-#ifdef DISKOS_DISCFW
 /* The song that plays, the user's queue, then the list from where it goes on. Same results as mdb_upnext. */
 static int un_read(int mode, const track_state_t *st) {
     static mdb_qrow_t q[UN_SHOW];
@@ -95,11 +94,6 @@ static int un_read(int mode, const track_state_t *st) {
     g_un_more += n - 1 - keep + all - nq;
     return 1 + nq + keep;
 }
-#else
-static int un_read(int mode, const track_state_t *st) {
-    return mdb_upnext(mode == 1, st->pos_id, st->path, g_un_rows, UN_SHOW + 1, &g_un_more);
-}
-#endif
 
 static void un_row_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;

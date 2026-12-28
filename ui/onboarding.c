@@ -24,11 +24,7 @@ static const char *keys[] = {"hint_menu", "hint_nav", "hint_library", "hint_musi
 static const int limits[] = {2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 static const char *text[] = {NULL, "Arrows: sections\nTap icon: open", "Hold an item\nfor actions", "Tap title for more", NULL,
                                        "Tip: the power button locks\nthe screen in a pocket", "Swipe inward from the back edge\nto return one screen.", "On other screens, swipe up\nfrom the bottom to reach Music.", "Pull down from the top\nfor Quick Settings.", "Tap Wi-Fi, BT or EQ to switch.\nHold to open its settings.", "Tap or drag progress\nto seek through the track.", "Hold the progress line or arc:\nlet go where you want to be.", "Double-tap: play / pause.\nSwipe right: next; left: previous.", "Hold the clock/status area\nto hide it. Hold again to show.", "Drag the volume control.\nTap outside it to dismiss.", "Tap A-Z, then a letter\nto jump through the list.", "Drag covers to browse. Tap to\nopen tracks; hold to play album.", "Tap the full-screen artwork\nto return to Music.", "Tap the middle of the menu\nto go back.", "Drag menu text to browse. Hold\nhandle ends for continuous scroll.", 
-#ifdef DISKOS_DISCFW
                                        "Drag a point to shape the sound.\nTap a value to set it exactly."
-#else
-                                       "Tap a band, then drag or use +/-.\nTap frequency / gain to edit either."
-#endif
                                        , "Drag the rim to scroll fast.\nHold it still to pick a letter.", "Drag the brightness bar or arc\nto adjust the screen.", "Swipe across an item\nto pick several.", "Swipe from the middle\nto select"};
 _Static_assert(sizeof keys/sizeof *keys == HINT_COUNT, "hint keys");
 _Static_assert(sizeof limits/sizeof *limits == HINT_COUNT, "hint limits");

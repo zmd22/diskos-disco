@@ -28,7 +28,6 @@ lv_obj_t *quicksettings_test_button(int slot);
 #include "theme_kit.h"
 #include "fork_theme.h"
 #include "config.h"
-#include "ota.h"
 #include "system.h"
 #include "sdio.h"
 #include "musicdb.h"
@@ -251,30 +250,18 @@ int __wrap_ipc_send_cmd(const char *frame) {
     snprintf(last_sent, sizeof last_sent, "%s", frame);
     return fixture ? send_result : __real_ipc_send_cmd(frame);
 }
-int __real_fw_custom_peq_writable(void);
-int __wrap_fw_custom_peq_writable(void) {
-    return fixture ? 1 : __real_fw_custom_peq_writable();
-}
-int __real_fw_custom_peq_curve_writable(const int *hz, int count);
-int __wrap_fw_custom_peq_curve_writable(const int *hz, int count) {
-    return fixture ? 1 : __real_fw_custom_peq_curve_writable(hz, count);
-}
-int __real_mdb_get_peq_ex(int p, double *m, int *g, int *hz, int *editable, double *q);
-int __wrap_mdb_get_peq_ex(int p, double *m, int *g, int *hz, int *editable, double *q) {
-    if (!fixture) return __real_mdb_get_peq_ex(p, m, g, hz, editable, q);
+int __real_mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q);
+int __wrap_mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q) {
+    if (!fixture) return __real_mdb_get_peq_readonly(p, m, g, hz, ed, q);
     static const int freq[] = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     *m = 0;
-    *editable = 1;
+    *ed = 1;
     for (int i = 0; i < 10; i++) {
         g[i] = (i%3-1)*20;
         hz[i] = freq[i];
         if (q) q[i] = 0.7;
     }
     return 1;
-}
-int __real_mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q);
-int __wrap_mdb_get_peq_readonly(int p, double *m, int *g, int *hz, int *ed, double *q) {
-    return fixture ? __wrap_mdb_get_peq_ex(p, m, g, hz, ed, q) : __real_mdb_get_peq_readonly(p, m, g, hz, ed, q);
 }
 int __real_mdb_song_accent(const char *p);
 int __wrap_mdb_song_accent(const char *p) {
@@ -3687,11 +3674,6 @@ int main(int argc, char **argv) {
             scr = SCR_SETTINGS;
             screen_show(scr);
             system_about_open(0);
-        } else if (!strcmp(page, "zsdupd")) {
-            void system_update_sd_open(int);
-            scr = SCR_SETTINGS;
-            screen_show(scr);
-            system_update_sd_open(0);
         } else if (!strcmp(page, "wifiinfo")) {
             void wifi_info_open(void);
             void wifi_info_preview(void);
@@ -3812,34 +3794,6 @@ int main(int argc, char **argv) {
                 dunkel_test_menu_scroll(atoi(getenv("DK_MENU_SCROLL")));
                 nav_wait(100);
             }
-        }
-        if (getenv("ZUNE_CONFIRM")) {
-            void system_preview_confirmation(int);
-            system_preview_confirmation(atoi(getenv("ZUNE_CONFIRM")));
-            nav_wait(150);
-        }
-        if (getenv("REVIEW_ZUNE_USB")) {
-            void modes_test_output_route(int);
-            screen_show(SCR_WORKMODE);
-            nav_wait(100);
-            lv_obj_t *root = screen_get_root(SCR_WORKMODE);
-            lv_obj_t *usb = find_visible_text(root, "usb-c out"), *input = find_visible_text(root, "usb dac");
-            assert(usb && input);
-            lv_area_t a;
-            lv_obj_get_coords(lv_obj_get_parent(usb), &a);
-            assert(a.x1 == 190 && a.y1 == 233 && a.x2 == 333 && a.y2 == 288);
-            const lv_font_t *f = lv_obj_get_style_text_font(usb, 0);
-            lv_point_t sz;
-            lv_text_get_size(&sz, "usb-c out", f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            assert(sz.x <= lv_obj_get_width(usb));
-            modes_test_output_route(2);
-            nav_wait(50);
-            assert(find_visible_text(lv_obj_get_parent(usb), "active"));
-            assert(find_visible_text(lv_obj_get_parent(find_visible_text(root, "playback")), "local files"));
-            modes_test_output_route(0);
-            nav_wait(50);
-            assert(find_visible_text(lv_obj_get_parent(usb), "external DAC"));
-            puts("PASS Zune USB-C: sixth tile fits, distinct input/output labels, confirmed USB selection replaces Playback and clears on return");
         }
         if (getenv("REVIEW_ZUNE_HOME")) {
             void zhome_test_focus(int);
@@ -4024,24 +3978,6 @@ int main(int argc, char **argv) {
             puts("PASS Zune main icon: edge geometry, tap/double/hold isolation, pending cancel, fixed four-square outline with accent upper-right for all 27 choices saved for all gestures, submenu and style removal");
         }
         if (getenv("REVIEW_ZUNE_CONFIRM")) {
-            void system_preview_confirmation(int);
-            for (int kind = 0; kind < 3; kind++) {
-                system_preview_confirmation(kind);
-                nav_wait(80);
-                lv_obj_t *ok = ui_action_find(kind == 0 ? "system.sd_later" : "system.ok");
-                assert(ok);
-                lv_obj_t *card = lv_obj_get_parent(ok), *title = lv_obj_get_child(card, 0), *body = lv_obj_get_child(card, 1);
-                lv_area_t t, b, a;
-                lv_obj_get_coords(title, &t);
-                lv_obj_get_coords(body, &b);
-                lv_obj_get_coords(ok, &a);
-                assert(t.y2 < b.y1 && b.y2 < a.y1 && a.y1 == 256);
-                assert(lv_obj_get_scroll_dir(body) == LV_DIR_VER);
-                lv_obj_t *text = lv_obj_get_child(body, 0);
-                if (kind == 2) assert(lv_obj_get_height(text) > lv_obj_get_height(body));
-                lv_obj_send_event(ok, LV_EVENT_CLICKED, NULL);
-                nav_wait(50);
-            }
             void zune_confirm(const char *, const char *, const char *, const char *, void(*)(void));
             zune_confirm("reset settings?", "look and behaviour return to defaults, then diskos restarts. music, wi-fi, bluetooth, eq and audio settings are kept. this longer message must remain readable without covering the controls.", "cancel", "reset", NULL);
             nav_wait(50);
@@ -4054,9 +3990,7 @@ int main(int argc, char **argv) {
             assert(b.y2 < a.y1);
             lv_obj_send_event(no, LV_EVENT_CLICKED, NULL);
             nav_wait(50);
-            system_preview_confirmation(0);
-            nav_wait(50);
-            puts("PASS Zune confirmations: SD update, no key, verification help and reset have separate title/body/button bands; long messages scroll");
+            puts("PASS Zune confirmation: title, body and buttons stay apart");
         }
         if (getenv("REVIEW_ZUNE")) {
             assert(th_zune() && THEME_PRESET_ZUNE == 13 && THEME_PRESET_DISCO == 10);
@@ -4138,23 +4072,6 @@ int main(int argc, char **argv) {
             void home_set_weather(const char *);
             home_set_weather("\xEF\x86\x85  18\xC2\xB0" "C Clear");
             zhome_test_focus(atoi(getenv("ZHFOCUS")));
-            nav_wait(100);
-        }
-        if (getenv("ZTAKE")) {
-            nav_wait(50);
-            int k = atoi(getenv("ZTAKE"));
-            if (k == 1) {
-                ztake_t z = {.icon = LV_SYMBOL_WIFI, .spin = 1, .ring_pct = -1, .title = "connecting", .sub = "to studio", .l1 = "cancel"};
-                zune_takeover(&z);
-            }
-            else if (k == 2) {
-                ztake_t z = {.icon = LV_SYMBOL_CLOSE, .icon_ring = 64, .ring_pct = -1, .title = "wrong password", .sub = "studio didn't accept it. check caps and try again.", .l1 = "try again", .l2 = "cancel"};
-                zune_takeover(&z);
-            }
-            else if (k == 3) {
-                ztake_t z = {.icon = LV_SYMBOL_AUDIO, .icon_ring = 80, .spin = 1, .ring_pct = -1, .title = "connecting", .sub = "with sony wh-1000xm5", .note = "if a code appears on your device, it should match", .l1 = "cancel"};
-                zune_takeover(&z);
-            }
             nav_wait(100);
         }
         if (getenv("ZSAVER_IDLE")) {
@@ -5123,17 +5040,8 @@ int main(int argc, char **argv) {
             setlist_open("Audio");
             nav_wait(60);
             root = screen_get_root(SCR_SETLIST);
-            if (ON_DISCFW) {                                       /* FiiO-only rows are gone there */
-                static const char *const GONE[] = {"DSD Output", "dsd output", "Gain", "gain", "Gapless", "gapless"};
-                for (size_t i = 0; i < sizeof GONE/sizeof *GONE; i++) assert(!find_text(root, GONE[i]));
-            } else {
-                lv_obj_t *dsd = find_text(root, th_zune() ? "dsd output" : "DSD Output");
-                assert(dsd);
-                assert(find_text(root, th_zune() ? "player-managed" : "Player-managed"));
-                int before = send_count;
-                lv_obj_send_event(lv_obj_get_parent(dsd), LV_EVENT_CLICKED, NULL);
-                assert(screen_current() == SCR_SETLIST && send_count == before);
-            }
+            static const char *const GONE[] = {"DSD Output", "dsd output", "Gain", "gain", "Gapless", "gapless"};
+            for (size_t i = 0; i < sizeof GONE/sizeof *GONE; i++) assert(!find_text(root, GONE[i]));
             setlist_open("Network");
             nav_wait(40);
             assert(find_heading(screen_get_root(SCR_SETLIST), th_zune() ? "connectivity" : "Connectivity"));
@@ -5518,33 +5426,6 @@ int main(int argc, char **argv) {
             zsaver_set_clock("10:09");
             assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_SCROLL_CIRCULAR);
             puts("PASS Zune standby: unchanged clock/track avoid style writes, hidden text animation stops and resumes");
-        }
-        if (getenv("REVIEW_ZUNE_SPINNER_WORK")) {
-            screen_show(SCR_NOWPLAYING);
-            nav_wait(500);
-            lv_obj_t *r = screen_get_root(SCR_NOWPLAYING);
-            zune_rim_spin(r, 1);
-            lv_obj_t *arc = lv_obj_get_child(r, -1);
-            nav_wait(100);
-            int rot = lv_arc_get_rotation(arc);
-            nav_wait(100);
-            assert(rot != lv_arc_get_rotation(arc));
-            screen_home();
-            nav_wait(500);
-            rot = lv_arc_get_rotation(arc);
-            nav_wait(250);
-            assert(rot == lv_arc_get_rotation(arc));
-            test_panel_off = 1;
-            screen_show(SCR_NOWPLAYING);
-            nav_wait(250);
-            rot = lv_arc_get_rotation(arc);
-            nav_wait(250);
-            assert(rot == lv_arc_get_rotation(arc));
-            test_panel_off = 0;
-            nav_wait(200);
-            assert(rot != lv_arc_get_rotation(arc));
-            zune_rim_spin(r, 0);
-            puts("PASS Zune spinner: visible animation advances, hidden/off animation stops and resumes");
         }
         if (getenv("REVIEW_IMM_AUTOTHIDE")) {
             void ui_zune_imm_preview(int, int);
@@ -6658,10 +6539,6 @@ int main(int argc, char **argv) {
         goto render;
     }
     if (!strcmp(argv[3], "actions")) {
-        cfg_set_int_deferred("ota_allow", 1);
-        assert(!ota_allowed());
-        ota_prog_t pg = {0};
-        assert(ota_stage(NULL, "1.2.0", "v9.9.9", &pg) == OTA_E_OFF);
         screen_set_anim(0);
         screens_init();
         assert(screen_current() == SCR_HOME);

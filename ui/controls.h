@@ -1,35 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* Screen rotation and volume-key actions, on top of the stock V2.57 player's own backends.
- *
- * Stock facts (V2.57; evidence in tests/release/test_parity_controls.py and the report):
- *   Screen rotation: SYSCONFIG.SCREEN_ROT (CFG[31]) is set by player tag 0646 (handler 0x4f1978: stores the first
- *     parameter byte, then CFG set 31). Stock mq_ui (0x420e24) maps the stored value 0,1,2,3 to lv_display_set_rotation
- *     2,3,0,1, i.e. the frame is turned 180, 270, 0, 90 degrees clockwise. The panel is mounted upside down, so stock's
- *     default 0 is exactly diskOS's old fixed 180 turn.
- *   Volume keys: SYSCONFIG.KEY_SINGLE_CLICK_SLE / KEY_DOUBLE_CLICK_SLE / KEY_LONG_PRESS_SLE (CFG[53..55]) are set by
- *     tags 0820 / 0821 / 0822 (handlers 0x4f1a9c / 0x4f1b30 / 0x4f1bc4, named player_handle_set_key_*_function_status).
- *     The player's own key dispatcher (0x4e72f0) reads them: value 1 = the volume key adjusts the volume, anything
- *     else = it switches track. Stock's menu labels: 0 "Switch track", 1 "Adjust volume".
- *     The player owns the keys (it holds /dev/input/event0), so diskOS only writes the setting. */
+/* Screen rotation and volume-key actions. The values are FiiO's, kept in SYSCONFIG, so existing choices still count:
+ *   SCREEN_ROT 0,1,2,3 = the frame turned 180, 270, 0, 90 degrees clockwise (the panel is mounted upside down).
+ *   KEY_SINGLE_CLICK_SLE, KEY_DOUBLE_CLICK_SLE, KEY_LONG_PRESS_SLE: 1 = volume, anything else = switch track. */
 #ifndef DISKOS_CONTROLS_H
 #define DISKOS_CONTROLS_H
 #include <stddef.h>
 #include <stdint.h>
 
 #define CTL_ROT_N 4                    /* stock values 0..3 */
-typedef enum { CTL_KEY_SINGLE, CTL_KEY_DOUBLE, CTL_KEY_LONG, CTL_KEY_N } ctl_key_t;
+enum { CTL_KEY_SINGLE, CTL_KEY_DOUBLE, CTL_KEY_LONG, CTL_KEY_N };
 enum { CTL_ACT_TRACK = 0, CTL_ACT_VOLUME = 1 };
-typedef enum { CTL_DO_TRACK, CTL_DO_VOLUME } ctl_effect_t;
-
-/* Firmware gate: the tags/handlers above are RE-verified on V2.57 only (other firmware: never send). */
-int  ctl_supported_ver(int os_ver);
-int  ctl_supported(void);
 
 /* ---- rotation (pure) ---- */
 int  ctl_rot_deg(int v);                /* stock value -> clockwise degrees applied to the frame (180,270,0,90); bad -> 180 */
-/* Logical (upright UI) pixel -> raw framebuffer pixel on a w x h frame; the quarter turns need w == h (else 180). */
-void ctl_rot_map(int v, int w, int h, int x, int y, int *rx, int *ry);
 /* Raw touch -> logical, as lv_evdev_set_swap_axes / lv_evdev_set_calibration arguments (size = panel edge in px). */
 void ctl_rot_touch_cal(int v, int size, int *swap, int *min_x, int *min_y, int *max_x, int *max_y);
 /* Copy the logical area [x1..x2] x [y1..y2] (row-major XRGB8888 in src, stride = area width) into the raw frame. */
@@ -50,10 +34,6 @@ void ctl_rot_set(int v);                /* out-of-range values are ignored */
 
 /* ---- keys (pure) ---- */
 const char *ctl_key_tag(int key);       /* "0820" / "0821" / "0822", NULL if out of range */
-const char *ctl_key_column(int key);    /* SYSCONFIG column */
-/* What a volume key does for a stored action (the player's dispatcher, 0x4e72f0: value 1 -> the volume routines, any
- * other value -> next/previous track). Which key is next and which is previous is not decoded here (UNVERIFIED). */
-ctl_effect_t ctl_key_effect(int action);
 
 /* ---- frames and writes ---- */
 int  ctl_frame_rot(char *buf, size_t n, int v);            /* "0646000C000<v>"; 0 ok, -1 bad value */

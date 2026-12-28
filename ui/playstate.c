@@ -2,11 +2,6 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "playstate.h"
 
-void playstate_reset(playstate_t *ps) {
-    ps->last_pos_ms = -1;
-    ps->change_tick = 0;
-}
-
 int playstate_playing(playstate_t *ps, int have_track, long position_ms,
                       unsigned now_tick, unsigned grace_ms, unsigned max_adv_ms) {
     if (!have_track) {

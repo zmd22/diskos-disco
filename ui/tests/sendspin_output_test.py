@@ -6,7 +6,7 @@ sound is heard when the server wants it, that output and volume changes are foll
 
 Needs aiosendspin 10 or newer (pip install "aiosendspin[server]"). Usage:
   python3 ui/tests/sendspin_output_test.py path/to/sendspin_host_binary [ppm the sound card is off]
-(the binary: make -C ui CROSS= DISCFW=1 sendspin-host)"""
+(the binary: make -C ui CROSS= sendspin-host)"""
 import array, asyncio, os, subprocess, sys, tempfile, time
 
 CARD_BUFFER, PERIOD = 8820, 882                            # 200 ms and 20 ms, as ss_alsa.h asks for
@@ -136,7 +136,7 @@ async def run(ppm):
     log = open(os.path.join(d, "log"), "w")
     env = dict(os.environ, SS_DIR=d, SS_KEYS=os.path.join(d, "keys"), SS_DEBUG="1", DISCO_MPD_SOCK=sock,
                SS_APLAY=os.path.abspath(__file__), FAKE_LOG=alog, FAKE_PPM=str(ppm))
-    p = subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT}", "Disc", "x", "0", "500", "0", "1"], env=env, stderr=log)
+    p = subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT}", "Disc", "0", "500", "1"], env=env, stderr=log)
     text = lambda: open(os.path.join(d, "log")).read()
     dac = os.path.join(d, "dac")
     try:

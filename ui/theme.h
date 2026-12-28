@@ -39,8 +39,6 @@ int theme_font_size(void);   /* 0 Small, 1 Medium (default), 2 Large: cfg "font_
 static inline int theme_text_icon(const char *t) {
     return t && (unsigned char)t[0] == 0xEF && (unsigned char)t[1] < 0xA4;
 }
-/* the AirPlay mark (U+E800, font_airplay_glyph.c): every theme font carries it behind its own face */
-#define DISKOS_SYMBOL_AIRPLAY "\xEE\xA0\x80"
 
 void        theme_init(void);
 int         theme_variant(void);                    /* 0 dark, 1 light (the active one) */
@@ -146,12 +144,10 @@ typedef struct theme_def {
     const struct theme_kit *kit;              /* NULL = Default's components */
 } theme_def_t;
 const theme_def_t *theme_def(void);
-int         theme_screen_plain(unsigned which);   /* 1 = this screen is plain canvas in the active theme */
 const lv_font_t *theme_font_substitute(const lv_font_t *f);   /* Default face -> the theme's (NULL = keep) */           /* the active theme's definition, NULL for Default / custom */
 const theme_def_t *theme_def_find(const char *name);   /* theme_defs.c */
 void        theme_list_row(lv_obj_t *row);         /* call after a list row is filled: flat style + accent chevrons */
 char       *theme_lower(char *dst, int cap, const char *src);   /* as theme_upper, A-Z lower-cased */
-void        theme_case_text(lv_obj_t *label, const char *text);   /* text in the theme's case (not a title form) */
 const lv_font_t *theme_font_smaller(const lv_font_t *f);   /* the theme's next smaller text face, NULL = none */
 const lv_font_t *theme_title_smaller(const lv_font_t *f);   /* a title's next smaller face (HEADER_SM first), NULL = none */
 extern const char theme_title_tag;   /* user_data of a header title sized by title_fit (ui.c): a title to the kit */
@@ -161,17 +157,12 @@ void        theme_title_text(lv_obj_t *label, const char *text);   /* set a scre
 /* copy src into dst (cap bytes incl. NUL) with ASCII a-z upper-cased; every other byte (UTF-8 accents, CJK) is kept,
  * and truncation never splits a multi-byte character. Returns dst. */
 char       *theme_upper(char *dst, int cap, const char *src);
-void        theme_screen_bg(lv_obj_t *root);       /* a screen root's background: canvas, plus the dot grid if any */
-void        theme_screen_solid(lv_obj_t *root);    /* this screen is plain canvas even in a dot-grid theme */
 const lv_font_t *theme_font_original(int px); /* stable symbol-bearing faces for the existing user-text chains */
-const lv_font_t *theme_font_base(int px);          /* Montserrat 14/16/18/20: the symbol-carrying base of the
-                                                    * international/CJK fallback chains (never themed) */
 lv_color_t  theme_color(theme_color_role_t role);
 lv_color_t theme_color_mix(lv_color_t foreground, lv_color_t background, uint8_t opacity);
 lv_color_t  theme_color_from_rgb(uint32_t rgb);     /* runtime colours: album accent, user-picked RGB */
 lv_color_t  theme_on_color(lv_color_t bg);          /* readable text on a fill of bg (ON_ACCENT, else black/white) */
 lv_color_t  theme_accent_from_rgb(uint32_t rgb);    /* an album/user ACCENT made readable on this variant's surfaces */
-lv_color_t  theme_accent_from_hsv(uint16_t h, uint8_t s, uint8_t v);   /* a generated accent (no-art fallback), same fit */
 uint32_t    theme_rgb(theme_color_role_t role);     /* the role's 0xRRGGBB (for code that stores RGB ints) */
 #define TC(role) theme_color(THEME_CLR_##role)
 

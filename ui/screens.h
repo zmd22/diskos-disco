@@ -33,7 +33,6 @@ void ui_shutdown_screen(void);   /* the themed "Shutting down" screen (top layer
 void ui_shutdown_hide(void);
 void ui_power_off(void);         /* shutdown screen, save, sync, poweroff */
 void usage_save(void);                              /* before a power-off */
-long queue_pid(int create);          /* the "Queue" playlist */
 int  queue_count(void);
 int  queue_add_ids(const int *ids, int n);   /* exact songs, saved once; -1 if they don't fit, -2 database busy (nothing added), else added */
 int  queue_add_path(const char *path);   /* 1 added, 0 already there, -1 failed */
@@ -43,13 +42,11 @@ void queue_to_front(int n);          /* "Play next": the last n songs just added
 unsigned queue_rev(void);            /* changes with the queue's content */
 int  queue_play_row(int base_id);    /* Up Next: play a waiting song (a row of queue_rows, musicdb.h) */
 void queue_clear(void);
-void queue_touched(void);
 void queue_open(void);
 void queue_tick(const track_state_t *st, int playing);
 void queue_note_external_play(void);
 int  queue_next(void);
 void queue_note_prev(void);                  /* the Previous button was pressed */                       /* Next with songs queued: play the first of them (1 = handled) */        /* the user started something: the queue re-anchors after it */
-int  queue_remove_at(int i);
 int queue_move(int from, int to);
 void queue_shuffle(void);
 void queue_jump(int i);
@@ -70,10 +67,6 @@ void shortcuts_config_create(lv_obj_t *root);
 void shortcuts_config_refresh(void);
 void shortcut_run(const char *key);
 void queue_refresh(void);
-int ui_play_slot(int pos);
-int ui_play_restore(int type, const char *name, long pid, int pos);
-int  ui_play_context(int *type, char *name, int cap, long *pid);
-long ui_playing_playlist(void);           /* the custom playlist being played, 0 = none */
 void ui_queue_changed(void);              /* the Queue's size changed: refresh the NP badge */
 void songmenu_open_song(const char *path);   /* Library long-press on a song */
 void songmenu_open_file(const char *dir, const char *name, void (*done)(void));   /* folder browser: a song file */
@@ -91,8 +84,6 @@ void tagfix_folder(const char *dir);
 void ui_toast_icon(const char *icon, lv_color_t icol, const char *msg);   /* toast with its own icon */
 void ui_scan_orbit(int on);            /* the rescan dot orbiting the rim */
 void ui_invalidate_play_scope(void);
-void ui_restart(void);
-int  th_want_dark(void);   /* Braun: the variant the settings and the clock ask for */
 int  th_night_now(void);                       /* re-exec the UI (theme change) */
 void fileops_confirm(const char *title, const char *detail, const char *yes, void (*on_yes)(void));   /* themed Cancel / <yes> dialog on the top layer */
 void fileops_open(const char *dir, const char *name, int is_dir, void (*done)(void));  /* folder browser long-press */
@@ -123,14 +114,8 @@ void boot_step(const char *name);   /* main.c: logs what startup spent its time 
 void splash_early(void);         /* the name, standing, as soon as the theme is known: on screen while the rest loads (main.c) */
 void splash_cover(void);         /* a plain cover in the splash colour until splash_start (main.c, before the first frame) */
 void splash_test_frame(int ms);   /* host renders: the splash at ms */
-/* the "something" block-matrix clock (home.c): handle 0 = Home, 1 = screensaver */
-int  mclock_new(int h, lv_obj_t *parent, int y);
-void mclock_set(int h, const char *time_text);
-void mclock_place(int h, int y, int shown);   /* the boot splash (splash.c): the Disc loads a disc, then hands off to Home */
 int  ui_edge_nav(void);
 int  ui_round_width(int y, int margin);   /* the round screen's width at height y, less margin each side */
-void ui_back_glyph(lv_obj_t *label);   /* style an edge Back's label the theme's way */   /* 1 = the theme puts Back on the left edge (screens with their own header follow it) */
-int  ui_toast_hint(const char *msg); /* show nonessential help only when no toast is active */   /* transient completion-feedback message */
 void ui_status_refresh(void);     /* re-poll the home status row (battery/wifi/bt) now, e.g. after a radio toggle */
 lv_obj_t *screen_get_root(int which);
 /* screensaver (saver.c) */
@@ -150,7 +135,6 @@ void qsconfig_create(lv_obj_t *root);      /* SCR_QSCONFIG: pick which drawer ti
 void qsconfig_refresh(void);
 void quicksettings_refresh(int playing);
 void quicksettings_set_now_playing(const char *title, const char *artist, int playing);
-void quicksettings_set_volume(int vol);
 void quicksettings_set_art(const void *cover_dsc, const void *backdrop);   /* orbit hub cover + wash (path or RAM image) */
 void quicksettings_set_battery(int pct, int charging);                          /* bottom-rim battery arc */
 /* song info (songinfo.c) */
@@ -166,8 +150,6 @@ void upnext_open(void);                /* show SCR_UPNEXT */
 void upnext_refresh(void);             /* read the queue fresh (on each SCR_UPNEXT show) */
 void datetime_create(lv_obj_t *root);  /* SCR_DATETIME: set the date + time by hand (datetime.c) */
 void datetime_refresh(void);           /* rebuilt from the current time on each show */
-void ui_rtc_save_now(void);            /* save the system clock to the RTC now (hwclock -w, off the UI thread) */
-void ui_note_transport_sent(void);      /* a play/pause/next/prev went to the player: this ipc generation needs no local-init one-shot */
 void ui_art_redo(void);                /* re-request the cover without same-album reuse (Online Album Art switched) */
 void ui_art_retry(void);               /* re-request the current song's cover (after the SD gate opens) */
 int  ui_take_art_force(void);          /* 1 once when a cover redo is pending (main loop runs ui_update) */
@@ -192,12 +174,9 @@ void modes_saver_lines(int m, char *l1, int c1, char *l2, int c2);   /* screensa
 int  saver_mode_active(void);             /* 1 when the screensaver shows a mode instead of the local song */
 void modes_open(void);                     /* refresh selection + show SCR_WORKMODE */
 /* source/working mode: 0=Local 1=USB-DAC 2=BT-Receiving 3=USB-Storage */
-int  ui_set_source_mode(int mode);         /* replay the stock V2.28 switch sequence; 0=ok -1=bad arg */
+int  ui_set_source_mode(int mode);         /* 0 this Disc, 1 USB DAC, 2 Bluetooth DAC, 3 USB storage: the Disc restarts into it. -1 = couldn't */
 int  ui_get_source_mode(void);
-int  ui_source_switch_pending(void);
-int  ui_source_switch_failed(void);
 int ui_local_playback_allowed(void);
-int  ui_detect_source_mode(void);          /* the actual mode from the USB gadget state (0/1/3; BT reads as 0) */
 void npmenu_set(const track_state_t *st, int playing, const void *thumb_src);
 void npmenu_close_transients(void);   /* dismiss lv_layer_top popups on navigation */
 void songmenu_close(void);            /* hold menu (songmenu.c) */
@@ -210,7 +189,6 @@ void ui_set_favorite(int on);   /* love/unlove the current song (0104) */
 void plpick_create(lv_obj_t *root);
 void plpick_set_song(const char *path, int pos_id, const char *title);   /* song to add when a playlist is tapped; pos_id (a2 pos_id, 0 = unknown) picks a CUE/ISO sub-track */
 int  library_picking(void);              /* several library items are being picked (multi-select) */
-void library_pick_demo(const char *csv);   /* renderer/tests: tick these item indices */
 void plpick_set_ids(const int *ids, int n);   /* instead: add exactly these SONG.IDs (a list as shown); then screen_show(SCR_PLPICK) */
 void plpick_set_group(const char *col, const char *val);   /* instead: add every song of an ALBUM/ARTIST/GENRE (col) equal to val; then screen_show(SCR_PLPICK) */
 /* playlist detail (playlistview.c) */
@@ -241,25 +219,14 @@ enum { BT_OFF, BT_ON, BT_TURNING_ON };
 int  bt_state(void);          /* off / on / turning on: cheap (/proc + /sys), safe to poll every second */
 void bt_info_create(lv_obj_t *root);
 void bt_info_open(void);
-#define BT_CODEC_N 7                   /* A2DP codec values (bt.c): SBC, AAC, Best (LDAC Mobile/Standard/High), aptX, aptX HD (applied, not chosen) */
-extern const char *const BT_CODEC_LABEL[BT_CODEC_N];
-void bt_aptx_setting_changed(int on);           /* bt.c: Settings > aptX (experimental) changed */
-void bt_aptx_sync(int tell);                     /* bt.c: aptX on -> put mq_ui's aptX files in place (background) */
-int  bt_codec_choices(void);                    /* bt.c: codec choices Settings shows (aptX ones only when installed) */
-const char *bt_codec_hint(int v);               /* bt.c: Settings hint for a codec choice (fallback order) */
 #define BT_DFW_CODEC_N 6               /* Bluetooth Codec on discfw (bt_discfw.h) */
 extern const char *const BT_DFW_CODEC_LABEL[BT_DFW_CODEC_N];
 const char *bt_dfw_codec_hint(int v);
 void bt_dfw_codec_changed(void);
-void bt_codec_setting_changed(void);            /* bt.c: Bluetooth Codec chosen (again): skipped codecs get another chance */
-int  ui_bt_codec_frame(const char *mac, char *out, int cap);   /* the 06b3 frame that selects SBC for a route to mac */
-void ui_bt_codec_upgrade_arm(const char *mac, int fresh);   /* after a route to mac (fresh = full route sequence): SBC cancels any pending switch; AAC/LDAC arms one for once BlueALSA has the PCM */
-void ui_bt_codec_upgrade_cancel(void);           /* any route change / link loss: drop the pending switch and stale probe results */
 const char *ui_route_mac(void);                  /* main.c: MAC the player is routed to, "" when local */
 int  ui_bt_live_codec(char *out, int cap);      /* bt.c: the routed headphones' running codec ("LDAC", "aptX HD"), 1 = known; may start a background read */
 const char *bt_codec_display(const char *sel);  /* bt.c: BlueALSA codec word -> display name */
 void bt_boot_restore(void);   /* at startup: re-enable BT + arm auto-route if it was on */
-void bt_notify_player_restart(void);   /* player restarted: forget stale auto-route so the poll re-routes */
 int  ui_player_settling(void);         /* 1 while the player is still in its post-restart late-init settle window */
 void library_open_favourites(void);
 void library_open_smart(void);
@@ -273,7 +240,6 @@ void library_open_artist(const char *name);
 void albumwall_create(lv_obj_t *root);     /* SCR_ALBUMWALL: cover-flow album browser */
 void albumwall_refresh(void);              /* rebuilt per entry from the album list */
 void albumwall_prewarm_seed(void);         /* MAIN thread: (re)start the incremental album-cover prewarm enqueue */
-void albumwall_step(int dir);              /* +1 next / -1 prev album (discrete: keys / demo) */
 void albumwall_drag_begin(int px);         /* finger down: start a continuous drag from press x */
 void albumwall_drag(int px);               /* finger move: flow follows the finger 1:1 */
 void albumwall_drag_end(void);             /* finger up: inertial fling + snap to nearest album */
@@ -349,7 +315,6 @@ void home_set_accent(lv_color_t accent);
 void saver_set_accent(lv_color_t accent);
 void saver_show_sync(void);   /* another mode's lines, as the screensaver opens */
 int  saver_wants_bright(void);/* 1 = keep the user's brightness (GIF, Vinyl), don't dim */
-int  ui_run_bounded(char *const argv[], int timeout_ms);  /* external cmd as a killable child w/ hard timeout */
 void ui_decode_lock(void);    /* serialize an ffmpeg artwork decode against the other decoders (OOM guard) */
 void ui_decode_unlock(void);
 void library_open_letter_picker(void);   /* library.c: open the A - Z picker (a hold on the rim scrollbar) */
@@ -367,13 +332,11 @@ void tune_refresh(void);      /* re-sync Tune panel Play Mode/EQ labels on show 
 
 /* Audio/DAC cluster: send live command (no-op if value <0 = unmanaged). main.c. */
 void ui_set_dre(int on);
-void ui_set_gain(int high);
 void ui_set_output(int spdif);
 int  ui_route_bt(const char *mac);   /* route player audio to a connected BT speaker (by MAC) */
 int  ui_route_analog(void);          /* route player audio back to the local DAC */
 void ui_set_dac_filter(int idx);
 void ui_set_replay_gain(int v);   /* 0=Off 1=Track 2=Album */
-void ui_set_gapless(int on);
 void ui_set_memory(int mode);
 void ui_set_maxvol(int v);
 void ui_set_balance(int v);
@@ -429,8 +392,6 @@ int ui_is_playing(void);         /* authoritative normalized play state (for the
 int  ui_transport_command(const char *cmd); /* shared play/pause and music/book skip behavior */
 void ui_pp_tap_hint(void);       /* call on a play/pause tap: show the predicted state instantly (no ~1s lag) */
 void ui_pp_glyph(lv_obj_t *label, int playing);   /* set a play/pause glyph (play optically centred) */
-int  ui_glyph_ink_dy(const lv_font_t *f, uint32_t cp);   /* offset that centres a glyph's ink in its line */
-void ui_glyph_center_ink(lv_obj_t *label);                /* a one-icon label centred by its ink */
 int  ui_pp_icon_playing(int real_playing);   /* returns the play/pause glyph state: prediction if held, else real */
 const char *ui_eq_name(int i);   /* EQ preset name for index 0..20 (drawer toast) */
 void ui_rescan_library(void);
@@ -449,7 +410,6 @@ int  ui_play_song_by_path(const char *path);   /* play a track by absolute path,
 int  ui_play_folder_song(const char *path);    /* folder browser: the same, but the queue is the file's folder (1=ok) */
 int  ui_play_playlist(long pid, int pos);
 /* swipe sensitivity (px of horizontal travel needed for a back-swipe); lower = more sensitive */
-void ui_set_swipe_thresh(int px);
 void ui_apply_swipe_thresh(int px);   /* live apply, no persist (for slider drag) */
 int  ui_get_swipe_thresh(void);
 /* now playing (ui.c) */
@@ -463,7 +423,6 @@ void ui_set_accent_config(int mode, int rgb);  /* 0=dynamic / 1=static(rgb); app
 int  ui_accent_is_static(void);
 lv_color_t ring_border_color(void);   /* Ring button rings: the theme accent, or the picked Accent colour */
 void ui_set_prewarm_mode(int m);          /* 0=covers only 1=+per-track sweep when idle 2=+sweep when idle & charging */
-int  ui_run_cap_bounded(const char *cmd, char *out, int cap, int timeout_ms);   /* bt.c: popen-like capture, killed at timeout */
 int  bt_radio_on(void);              /* current mode; 0 = Album Art Cache off */
 int  ui_display_is_off(void);            /* fully-off panel; visual callbacks may skip work */
 int  ui_main_is_idle(void);               /* main.c: 1 when the screen is dimmed/off (no active use) */
@@ -491,7 +450,6 @@ void ui_np_fsart_close(void);
 int  ui_np_fsart_active(void);   /* 1 while the full-screen art is up (suppress NP seek/nav) */
 void ui_np_fsart_drop(void);     /* end Immersive without its exit animation (Home reached over it) */
 void ui_imm_edge_open(int which); /* Immersive edge: 1 Quick Settings, 2 Queue / Up Next, 3 Search */
-const char *ui_current_cover_src(void);
 int ui_art_is_default(void);               /* no cover anywhere: the shared picture with the note is shown */
 const void *ui_current_backdrop_img(void);  /* the blurred backdrop decoded in RAM, else its file path */
 void ui_np_rescroll(void);                  /* Now Playing shown: let a long title scroll again */
@@ -511,7 +469,6 @@ void home_create(lv_obj_t *root);
 void home_shortcuts_create(lv_obj_t *root);
 void home_shortcuts_refresh(void);
 void home_set_clock(const char *t, const char *s);
-void home_set_art_enabled(int on);   /* 0 = the theme's Home pill shows no album art */
 void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
 void home_set_status(int batt, int charging, int wifi, int bt);
 void home_set_weather(const char *text);

@@ -24,10 +24,6 @@
 LV_FONT_DECLARE(font_weather16)
 static lv_font_t s_wfont;   /* montserrat_14 with the weather-icon font as fallback */
 
-
-
-
-
 static lv_obj_t *g_clock;
 static lv_obj_t *g_clock_sub;
 static lv_obj_t *g_home_bg;      /* full-screen blurred album backdrop (matches Now Playing) */
@@ -48,123 +44,6 @@ static lv_obj_t *g_np_state;
 static home_settings_click_cb_t g_settings_cb;
 static lv_color_t g_accent;
 
-/* "something" theme (THEME_TRAIT_MATRIX_CLOCK): a block-matrix clock drawn into one canvas. Two can exist: Home's
- * (handle 0) and the screensaver's (handle 1); each has its own canvas, buffer and AM/PM label. */
-typedef struct {
-    lv_obj_t *canvas, *ampm;
-    uint8_t *buf;
-    int y;
-} mclock_t;
-static mclock_t g_mc[2];
-#define g_mclock (g_mc[0].canvas)
-#define MC_CELL 9      /* 7 px block + 2 px gap */
-#define MC_W   360     /* the full screen width, so the time is centred on the screen itself */
-#define MC_H   63      /* 7 rows */
-static const uint8_t MC_DIGIT[10][7] = {   /* 5x7, bit 4 = leftmost column */
-    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}, {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},
-    {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}, {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
-    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}, {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},
-    {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C} };
-static void mc_block(uint8_t *buf, int px, int cy, uint32_t rgb) {   /* a block at pixel column px, cell row cy */
-    for (int y = 0; y < MC_CELL - 2; y++) for (int x = 0; x < MC_CELL - 2; x++) {
-        uint8_t *p = buf + ((cy * MC_CELL + y) * MC_W + px + x) * 4;
-        p[0] = rgb & 255;
-        p[1] = rgb >> 8 & 255;
-        p[2] = rgb >> 16 & 255;
-        p[3] = 255;
-    }
-}
-/* draw "H:MM" / "HH:MM" centred on the screen. With AM/PM (ampm_w > 0: the label's width) the digits and the label
- * are centred together, and the label's x is returned through *ampm_x. */
-static void mc_draw(mclock_t *m, const char *t, int ampm_w, int *ampm_x) {
-    if (!m->canvas || !m->buf) return;
-    uint8_t *buf = m->buf;
-    int d[4], n = 0;
-    for (const char *c = t; *c && n < 4; c++) if (*c >= '0' && *c <= '9') d[n++] = *c - '0';
-    memset(buf, 0, MC_W * MC_H * 4);
-    if (n >= 3) {
-        int hd = n - 2;
-        /* each digit is 5 blocks + 1 gap, the colon 3 blocks + 1 gap; the last digit has no trailing gap */
-        int width = (hd * 6 + 4 + 2 * 6 - 1) * MC_CELL - 2;
-        /* centre what is LIT, not the cell box: a "1" leaves its outer columns empty, which would push the time
-         * off centre. lead/trail = empty columns at the far left of the first digit / far right of the last. */
-        int lead = 5, trail = 5;
-        for (int r = 0; r < 7; r++) for (int col = 0; col < 5; col++) {
-            if (MC_DIGIT[d[0]][r] >> (4 - col) & 1) {
-                if (col < lead) lead = col;
-            }
-            if (MC_DIGIT[d[n - 1]][r] >> (4 - col) & 1) {
-                if (4 - col < trail) trail = 4 - col;
-            }
-        }
-        int ink = width - (lead + trail) * MC_CELL;
-        int group = ink + (ampm_w > 0 ? 6 + ampm_w : 0);
-        int x = (MC_W - group) / 2 - lead * MC_CELL;
-        if (ampm_x) *ampm_x = x + width - trail * MC_CELL + 6;
-        uint32_t fg = theme_rgb(THEME_CLR_TEXT_PRIMARY), acc = theme_rgb(THEME_CLR_ACCENT_PRIMARY);
-        for (int i = 0; i < n; i++) {
-            if (i == hd) {                               /* the colon: two accent plus signs, one row apart */
-                for (int k = 0; k < 2; k++) {
-                    int cy = k ? 4 : 0;
-                    mc_block(buf, x + MC_CELL, cy, acc);
-                    mc_block(buf, x, cy + 1, acc);
-                    mc_block(buf, x + MC_CELL, cy + 1, acc);
-                    mc_block(buf, x + 2 * MC_CELL, cy + 1, acc);
-                    mc_block(buf, x + MC_CELL, cy + 2, acc);
-                }
-                x += 4 * MC_CELL;
-            }
-            for (int r = 0; r < 7; r++) for (int col = 0; col < 5; col++)
-                if (MC_DIGIT[d[i]][r] >> (4 - col) & 1) mc_block(buf, x + col * MC_CELL, r, fg);
-            x += 6 * MC_CELL;
-        }
-    }
-    lv_obj_invalidate(m->canvas);
-}
-/* a matrix clock on parent at y (handle 0 = Home, 1 = screensaver); 0 on success */
-int mclock_new(int h, lv_obj_t *parent, int y) {
-    if (h < 0 || h > 1) return -1;
-    if (g_mc[h].canvas) return 0;
-    mclock_t *m = &g_mc[h];
-    m->buf = calloc(1, MC_W * MC_H * 4);
-    if (!m->buf) return -1;
-    m->canvas = lv_canvas_create(parent);
-    lv_canvas_set_buffer(m->canvas, m->buf, MC_W, MC_H, LV_COLOR_FORMAT_ARGB8888);
-    lv_obj_set_pos(m->canvas, 0, y);
-    m->y = y;
-    m->ampm = lv_label_create(parent);
-    lv_label_set_text(m->ampm, "");
-    lv_obj_set_style_text_font(m->ampm, TF(UI_12), 0);
-    lv_obj_set_style_text_color(m->ampm, TC(TEXT_SECONDARY), 0);
-    return 0;
-}
-/* draw the time ("H:MM", "HH:MM", with " AM"/" PM" shown beside the digits) */
-void mclock_set(int h, const char *time_text) {
-    if (h < 0 || h > 1 || !g_mc[h].canvas) return;
-    mclock_t *m = &g_mc[h];
-    const char *a = time_text ? strpbrk(time_text, "AaPp") : NULL;
-    const char *mer = (a && (a[1] == 'M' || a[1] == 'm')) ? (a[0] == 'A' || a[0] == 'a' ? "AM" : "PM") : "";
-    int ax = 0;
-    lv_label_set_text(m->ampm, mer);
-    lv_obj_update_layout(m->ampm);
-    mc_draw(m, time_text ? time_text : "", mer[0] ? lv_obj_get_width(m->ampm) : 0, &ax);
-    lv_obj_set_pos(m->ampm, ax, m->y + MC_H - lv_obj_get_height(m->ampm) - 2);   /* on the clock's baseline */
-}
-void mclock_place(int h, int y, int shown) {
-    if (h < 0 || h > 1 || !g_mc[h].canvas) return;
-    mclock_t *m = &g_mc[h];
-    m->y = y;
-    lv_obj_set_y(m->canvas, y);
-    lv_obj_set_y(m->ampm, y + MC_H - lv_obj_get_height(m->ampm) - 2);
-    if (shown) {
-        lv_obj_remove_flag(m->canvas, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(m->ampm, LV_OBJ_FLAG_HIDDEN);
-    }
-    else     {
-        lv_obj_add_flag(m->canvas, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(m->ampm, LV_OBJ_FLAG_HIDDEN);
-    }
-}
 
 static void nav_event_cb(lv_event_t *e)
 {
@@ -543,10 +422,6 @@ void home_set_accent(lv_color_t accent)
 
 /* full-screen blurred backdrop (the 360px gblur'd cover), or NULL to clear -> black */
 static int g_art_on = 1, g_home_bg_on = 1;
-void home_set_art_enabled(int on) {
-    g_art_on = on;
-    if (!on && g_np_art_img) lv_obj_add_flag(g_np_art_img, LV_OBJ_FLAG_HIDDEN);
-}
 void home_set_backdrop_enabled(int on) {
     g_home_bg_on = on;
     if (!on) home_set_backdrop(NULL);

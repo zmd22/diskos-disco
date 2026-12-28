@@ -128,7 +128,6 @@ void usage_save(void) {
  * already ended, or when it ends (a charge still on, or unplugged at the top, carries on as the live session). */
 /* The Charging Limit in percent, 0 = none. FiiO's player only knows 80 %. */
 static int limit_saved(void) {
-    if (!ON_DISCFW) return simple_cfg_get_int("charge_protect", 0) ? 80 : 0;
     int v = simple_cfg_get_int("charge_limit", 100);
     return v < 100 ? v : 0;
 }
@@ -403,7 +402,7 @@ void usage_tick(int screen_on, int playing) {
     was_play = play;
     uint32_t m = (uint32_t)(now / 60);
     if (!g_cur_min) g_cur_min = m;
-    if (ON_DISCFW && !resumed && !g_rep_ok && lv_tick_elaps(start_at) < 20000u) return;   /* discfw's first reading is on its way */
+    if (!resumed && !g_rep_ok && lv_tick_elaps(start_at) < 20000u) return;   /* discfw's first reading is on its way */
     if (m != g_cur_min) read_gauge();                       /* a fresh level for the minute being closed */
     if (!resumed || m != g_cur_min || news) {               /* once a minute, with the fresh reading; the first one */
         cycle_step((uint32_t)now, !resumed);
@@ -1037,7 +1036,7 @@ void usage_demo(int charging) {
         g_batt = 80;
         g_cy.pwr = 1;
         g_cy.full_seen = 1;
-        simple_cfg_set_int(ON_DISCFW ? "charge_limit" : "charge_protect", ON_DISCFW ? 80 : 1);
+        simple_cfg_set_int("charge_limit", 80);
     }
     if (!strcmp(st, "plugged")) {
         g_batt = 74;

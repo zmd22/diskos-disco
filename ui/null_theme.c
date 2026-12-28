@@ -47,9 +47,6 @@ static const lv_font_t *music_font(int role)
     if (set < 0 || set > 3) set = 0;
     return &music_fonts[set][role];
 }
-const lv_font_t *null_track_font(void) {
-    return music_font(0);
-}
 static lv_obj_t *home, *bg, *wash, *title, *artist, *album, *seek, *fill, *playhead, *times, *mode,
     *buttons[3], *icons[3], *gesture;
 static lv_obj_t *nav, *band, *edge, *edge_line[5];
@@ -1016,9 +1013,6 @@ void null_qs_build(void)
     int count = quicksettings_items_load(items);
     qcount = count;
     for (int i = 0; i < 8; i++) qids[i] = i < count ? items[i] : -1;
-    static const char *shorts[] = {"WIFI",  "BT",   "LIBRY", "SCAN",   "MODES", "STNGS",
-                                   "EQ",    "SRCH", "QUEUE", "UP NXT", "SHRTS", "WTHR",
-                                   "LYRCS", "INFO", "IMMRS", "FLDRS",  "FAVS", "PLY MD", "GAIN", "SHFFL", "SLEEP"};
     const lv_font_t *icons = TF(QS_ICON_28);
     int show_icons = simple_cfg_get_int("null_qs_layout", 0) == 1;
     for (int i = 0; i < 8; i++) {
@@ -1028,7 +1022,7 @@ void null_qs_build(void)
         }
         lv_obj_remove_flag(qfields[i], LV_OBJ_FLAG_HIDDEN);
         int id = qids[i];
-        text_set(qcaptions[i], show_icons ? quicksettings_item_glyph(id) : (id >= 0 && id < (int)(sizeof shorts/sizeof *shorts) ? shorts[id] : "ITEM"));
+        text_set(qcaptions[i], show_icons ? quicksettings_item_glyph(id) : quicksettings_item(id)->short_name);
         lv_obj_set_style_text_font(qcaptions[i], show_icons ? icons : &pixel14, 0);
         lv_obj_set_y(qcaptions[i], show_icons ? (50-lv_font_get_line_height(icons))/2 : 17);
         lv_obj_set_style_text_color(qcaptions[i], TC(TEXT_SECONDARY), 0);
@@ -1772,7 +1766,6 @@ void null_volume_show(int value)
     lv_timer_reset(volume_timer);
     lv_timer_resume(volume_timer);
 }
-
 
 int null_volume_visible(void) {
     return volume_panel && !lv_obj_has_flag(volume_panel, LV_OBJ_FLAG_HIDDEN);

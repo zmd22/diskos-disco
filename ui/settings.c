@@ -11,7 +11,6 @@
 #include "home_shortcuts.h"
 #include "screens.h"
 #include "ma.h"
-#include "fork_build.h"
 #include "braun.h"
 #include "theme.h"
 #include "classic.h"
@@ -22,7 +21,6 @@
 #include "discfw.h"
 #include "anim.h"
 #include "musicdb.h"
-#include "fwcaps.h"
 #include "version.h"
 #include "md5.h"
 #include <stdio.h>
@@ -47,7 +45,6 @@
 #include "sonic.h"
 #include "power.h"
 #include "system.h"
-#include "ota.h"
 #include "controls.h"
 #include "i18n.h"
 #include "netart.h"
@@ -180,14 +177,8 @@ static void apply_dre(int v) {
 static void apply_replay_gain(int v) {
     ui_set_replay_gain(v);
 }
-static void apply_gain(int v) {
-    ui_set_gain(v);
-}
 static void apply_dac_filter(int v) {
     ui_set_dac_filter(v);
-}
-static void apply_gapless(int v) {
-    ui_set_gapless(v);
 }
 #ifdef DISKOS_TEST_OUTPUTS
 static void apply_spdif(int v) {
@@ -294,19 +285,12 @@ static void rescan_go(void) {
 static void apply_autotag(int v) {
     (void)v;
 }
-static void apply_bt_aptx(int v) {
-    bt_aptx_setting_changed(v);
-}   /* bt.c: puts the files in place / says it's off */
-static void apply_bt_codec(int v) {
-    (void)v;
-    bt_codec_setting_changed();
-}   /* bt.c: skipped codecs get another chance */
 static void apply_bt_codec_dfw(int v) {
     (void)v;
     bt_dfw_codec_changed();
 }
 static void apply_mpd_net(int v) {
-    if (ON_DISCFW) discfw_mpd_net(v);
+    discfw_mpd_net(v);
 }
 static void apply_zune_main(int v) {
     (void)v;
@@ -325,26 +309,15 @@ static void apply_auto_time(int v) {
         lv_async_call(detail_refresh_async, NULL);
         return;
     }
-    if (ON_DISCFW) {                                       /* discfw does the syncing, straight away */
-        discfw_set("time.ntp", v);
-        return;
-    }
-    ui_toast("Applies after the next restart");        /* the player reads it only when it starts (see musicdb.c) */
+    /* discfw does the syncing, straight away */
+    discfw_set("time.ntp", v);
+    return;
 }
 /* Artists grouping (stock "Artist / Album Artist", ARTIST_CLASS_TYPE via 0648): the player owns the value (mirrored
  * at startup); a send that fails puts the choice back so the menu never shows a grouping the player isn't using. */
 static void apply_artist_class(int v) {
     if (ui_set_artist_class(v) != 0) {
         simple_cfg_set_int("artist_class", g_set_prev);
-        ui_toast("Couldn't change it - try again");
-        lv_async_call(detail_refresh_async, NULL);
-    }
-}
-/* Play Through Folders (stock FOLDER_JUMP via 0687): the player owns the value (mirrored at startup); a failed send
- * puts the switch back. */
-static void apply_folder_jump(int v) {
-    if (ui_set_folder_jump(v) != 0) {
-        simple_cfg_set_int("folder_jump", g_set_prev);
         ui_toast("Couldn't change it - try again");
         lv_async_call(detail_refresh_async, NULL);
     }
@@ -377,13 +350,6 @@ static void apply_key_double(int v) {
 }
 static void apply_key_long(int v) {
     key_act_apply(CTL_KEY_LONG, "key_long", v);
-}
-static void apply_charge_protect(int v) {
-    if (power_apply_charge(v) != 0) {
-        simple_cfg_set_int("charge_protect", g_set_prev);
-        ui_toast("Couldn't change it - try again");
-        lv_async_call(detail_refresh_async, NULL);
-    }
 }
 /* discfw's charging settings (Battery & power > Charging). discfw keeps them, so a change made elsewhere shows here too:
  * settings_charge_tick copies its values into the config, which is what the rows read. */
@@ -441,7 +407,6 @@ static void apply_hide_dups(int v) {
 }
 /* Track Numbers: album song lists show each song's track number (stock "TRACK_DISPLAY", drawn by diskOS) */
 static void apply_track_numbers(int v) {
-    ui_set_track_display(v);
     library_refresh();
 }
 /* Online Album Art (stock "Online cover", done by diskOS - netart.c): on tries the current song now; off drops any
@@ -471,51 +436,12 @@ static const char *const TZ_ZONE[] = { NULL, "UTC", "Europe/London", "Europe/Ber
     "America/Sao_Paulo", "America/Argentina/Buenos_Aires" };
 #define TZ_COUNT ((int)(sizeof TZ_LABEL / sizeof TZ_LABEL[0]))
 _Static_assert(sizeof TZ_LABEL / sizeof TZ_LABEL[0] == sizeof TZ_ZONE / sizeof TZ_ZONE[0], "time zone tables");
-/* write n bytes over /usr/data/localtime: temp + fsync + rename + directory fsync */
-static int tz_write(const unsigned char *buf, size_t n) {
-    const char *tmp = "/usr/data/localtime.diskos-tmp", *dst = "/usr/data/localtime";
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
-    if (fd < 0) return -1;
-    int ok = write(fd, buf, n) == (ssize_t)n && fsync(fd) == 0;
-    if (close(fd) != 0) ok = 0;
-    if (!ok || rename(tmp, dst) != 0) {
-        unlink(tmp);
-        return -1;
-    }
-    int dfd = open("/usr/data", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (dfd >= 0) {
-        fsync(dfd);
-        close(dfd);
-    }
-    return 0;
-}
-static size_t tz_read(const char *path, unsigned char *buf, size_t cap) {   /* 0 = unreadable, too big, or not TZif */
-    FILE *in = fopen(path, "rb");
-    if (!in) return 0;
-    size_t n = fread(buf, 1, cap, in);
-    int more = fgetc(in) != EOF;
-    fclose(in);
-    return (more || n < 44 || memcmp(buf, "TZif", 4)) ? 0 : n;
-}
 /* Install a zone. This firmware keeps the RTC in LOCAL time and every UI start reloads the clock from it (hwclock -s),
  * so the RTC is rewritten in the new zone's local time straight away (hwclock -w, bounded); if that fails the old
  * zone goes back - a relaunch would otherwise read the old local time as the new zone's and shift the clock by the
  * zones' difference (device-verified 2026-09-26: +10 h going Sydney -> UTC without it). */
 static int tz_install(const char *zone) {
-    if (ON_DISCFW) return discfw_send("set time.zone %s", zone);   /* discfw keeps the clock in UTC and saves it itself */
-    static unsigned char nbuf[65536], obuf[65536];
-    char src[160];
-    snprintf(src, sizeof src, "/usr/share/zoneinfo/%s", zone);
-    size_t n = tz_read(src, nbuf, sizeof nbuf);
-    if (!n) return -1;
-    size_t on = tz_read("/usr/data/localtime", obuf, sizeof obuf);
-    if (tz_write(nbuf, n) != 0) return -1;
-    char *a[] = { "hwclock", "-w", NULL };
-    if (ui_run_bounded(a, 4000) != 0) {
-        if (on) tz_write(obuf, on);                     /* back to the zone the RTC still matches */
-        return -1;
-    }
-    return 0;
+    return discfw_send("set time.zone %s", zone);   /* discfw keeps the clock in UTC and saves it itself */
 }
 static void apply_timezone(int v) {
     if (v > 0 && v < TZ_COUNT && tz_install(TZ_ZONE[v]) != 0) {
@@ -823,70 +749,6 @@ static void apply_shortcuts(int v) {
     screen_show(SCR_SCCONFIG);
 }  /* opens the Shortcuts picker */
 
-/* ---- Default-UI preference + Restart ------------------------------------- *
- * Boot model: the user picks a persistent default UI (diskOS or Stock) here;
- * holding Vol-Up at power-on boots the OTHER one for that boot. The boot hook
- * (fiio_init.sh) reads a flag file: /usr/data/boot_default_stock present => the
- * default is Stock; absent => the default is diskOS. We mirror the cycler value
- * to that flag so the choice persists across reboots. */
-/* This is the user's route to the STOCK firmware, so it must not be able to hang. It used to shell out
- * to `touch|rm && sync`: a full filesystem sync can block indefinitely on a stuck device, and it ran
- * after the boot watchdog was already disarmed. Done natively now - create/remove the flag and fsync only
- * the directory holding it, which is what actually makes the choice durable - with no shell and no
- * global sync. Failure is reported rather than silently diverging from the shown setting. */
-/* The write runs on its own small thread (no fork() of the big UI, no child that could look like "mq_ui" to the
- * watchdog): the UI waits at most ~3 s for it. A write stuck in storage I/O only parks that thread; until it ends, no
- * second one is started and the change is reported as failed. */
-static _Atomic int g_bd_busy;                                       /* a writer thread is running */
-static _Atomic int g_bd_res;                                        /* 0 running, 1 recorded, 2 failed */
-static void *boot_default_writer(void *arg) {
-    const char *flag = "/usr/data/boot_default_stock";
-    int v = (int)(intptr_t)arg, r = 0;
-    if (v == 1) {
-        int fd = open(flag, O_WRONLY|O_CREAT|O_CLOEXEC, 0644);
-        if (fd < 0) r = -1;
-        else {
-            if (fsync(fd) != 0) r = -1;
-            if (close(fd) != 0) r = -1;
-        }
-    } else {
-        if (unlink(flag) != 0 && errno != ENOENT) r = -1;
-    }
-    if (r == 0) {                                                     /* the directory entry durable too */
-        int dfd = open("/usr/data", O_RDONLY|O_DIRECTORY|O_CLOEXEC);
-        if (dfd < 0) r = -1;
-        else {
-            if (fsync(dfd) != 0) r = -1;
-            if (close(dfd) != 0) r = -1;
-        }
-    }
-    atomic_store(&g_bd_res, r == 0 ? 1 : 2);
-    atomic_store(&g_bd_busy, 0);
-    return NULL;
-}
-static void apply_boot_default(int v) {
-    int ok = 0;
-    if (!atomic_exchange(&g_bd_busy, 1)) {
-        atomic_store(&g_bd_res, 0);
-        pthread_t t;
-        pthread_attr_t a;
-        pthread_attr_init(&a);
-        pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-        pthread_attr_setstacksize(&a, 64 * 1024);
-        if (pthread_create(&t, &a, boot_default_writer, (void *)(intptr_t)v) != 0) atomic_store(&g_bd_busy, 0);
-        else for (int i = 0; i < 30; i++) {                           /* ~3 s */
-            int r = atomic_load(&g_bd_res);
-            if (r) {
-                ok = r == 1;
-                break;
-            }
-            usleep(100000);
-        }
-        pthread_attr_destroy(&a);
-    }
-    if (!ok) ui_toast("Couldn't change boot UI");
-}
-
 static lv_obj_t *g_boot_modal;
 static void boot_modal_close(void) {
     if (g_boot_modal) {
@@ -965,7 +827,7 @@ static void restart_tick(lv_timer_t *t) {
             return;
         }
         stop_child(&g_rst_clock);   /* the RTC save had the whole wait; a still-running one is stuck */
-        if (ON_DISCFW && discfw_send("reboot") == 0) {      /* discfw saves the player state and unmounts first */
+        if (discfw_send("reboot") == 0) {      /* discfw saves the player state and unmounts first */
             lv_timer_delete(g_rst_timer);
             g_rst_timer = NULL;
             return;
@@ -997,7 +859,7 @@ static void boot_confirm_go(void) {
     art_kill_all();
     /* Save the (NTP-corrected) clock to the RTC alongside - the periodic save runs only every 5 min and the stock
      * player saves the RTC only on ITS power-off path. Best effort, its own process group, never waited on. */
-    g_rst_clock = ON_DISCFW ? 0 : spawn_detached("hwclock -w 2>/dev/null");
+    g_rst_clock = 0;
     if (g_rst_clock < 0) g_rst_clock = 0;
     g_rst_phase = 0;
     g_rst_t0 = lv_tick_get();
@@ -1031,7 +893,7 @@ static void apply_restart(int v) {
         const char *n = g_restart_note;
         g_restart_note = NULL;
         char b[160];
-        snprintf(b, sizeof b, "%s", n ? n : ON_DISCFW ? "the music stops while the disc restarts." : "boots your default ui. hold vol-up at power-on for the other one.");
+        snprintf(b, sizeof b, "%s", n ? n : "the music stops while the disc restarts.");
         if (n) for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         zune_confirm("restart now?", b, "cancel", "restart", boot_confirm_go);
         return;
@@ -1060,7 +922,7 @@ static void apply_restart(int v) {
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 22);
     lv_obj_t *s = lv_label_create(card);
-    lv_label_set_text(s, g_restart_note ? g_restart_note : ON_DISCFW ? "The music stops while the Disc restarts." : "Boots your default UI. Hold Vol-Up at power-on for the other one.");
+    lv_label_set_text(s, g_restart_note ? g_restart_note : "The music stops while the Disc restarts.");
     g_restart_note = NULL;
     lv_label_set_long_mode(s, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(s, 236);
@@ -1110,14 +972,9 @@ void settings_apply_startup(void) {
         mdb_set_artist_mode(ac == 1);
         mdb_set_hide_dups(simple_cfg_get_int("hide_dups", 1));
     }                   /* unknown -> by artist, as the player's queue can't be matched */
-    {
-        int fj = mdb_sysconfig_folder_jump();             /* the player's Play Through Folders switch (it owns it) */
-        if (fj >= 0 && fj != simple_cfg_get_int("folder_jump", 0)) simple_cfg_set_int("folder_jump", fj);
-    }
     power_startup_mirror();        /* the player's own Idle poweroff / Charging optimization values */
     controls_startup_mirror();     /* the player's Screen rotation and volume-key actions */
     simple_cfg_set_int("sleep_idx", 0);   /* never auto-arm a sleep timer across reboots */
-    if (!ON_DISCFW) apply_boot_default(simple_cfg_get_int("boot_default", 0));  /* keep the boot-hook flag in sync */
     /* Supply fork defaults only for absent preferences; upstream and user choices survive. */
     cfg_begin();
     if (!simple_cfg_get_int("np_poster_v1", 0)) {          /* this fork's Now Playing is the Poster style, once */
@@ -1176,7 +1033,6 @@ static const char *const OPT_ALBUMVIEW[] = { "List", "Wall", "Coverflow" };
 static const char *const OPT_ZLOCK[] = { "Album Art", "Clock Only" };                 /* Zune lock screen (Figma 78) */
 static const char *const OPT_ZLOCK_D[] = { "The cover, time and song while music plays.", "Always the big clock." };
 static const char *const OPT_ZTINT[] = { "White", "All Accent", "Minutes", "Colon", "Hours" };
-static const char *const OPT_BOOTDEF[] = { "diskOS", "Stock" };
 static const char *const OPT_ARTCACHE[] = { "Covers only", "When Idle", "Idle & Charging" };
 
 /* Public EQ preset name lookup (Quick Settings drawer toast, etc.); mirrors OPT_EQ indexing 0..20. */
@@ -1192,10 +1048,7 @@ const char *ui_eq_name(int i) {
 /* audio cluster cyclers - all use min=-1 so the value can be "System default" (unmanaged) */
 static const char *const OPT_DRE[]    = { "Off", "On" };
 static const char *const OPT_AUTOTAG[] = { "Off", "On" };
-static const char *const OPT_BTAPTX[] = { "Off", "On" };
-static const char *const OPT_BTWQ[] = { "Off", "On" };
 static const char *const OPT_REPLAYGAIN[] = { "Off", "Track", "Album" };
-static const char *const OPT_GAIN[]   = { "Low", "High" };
 static const char *const OPT_DFILTER[] = { "Fast LL", "Slow LL", "Slow PC", "Fast PC", "NOS", "Wideband" };
 static const char *const OPT_MEMORY[] = { "Off", "Position", "Song" };
 static const char *const OPT_SMART_SPEED[] = { "Background", "Full speed" };
@@ -1240,8 +1093,7 @@ static void apply_grp_charging(int v);
 static void apply_grp_smart(int v);
 static const setting_t TABLE[] = {
     {"Navigation", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_shared_navigation, 0, "Shared navigation preferences", NULL},
-    {"Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, ON_DISCFW ? "Pair Bluetooth devices. Audio goes to connected headphones or speakers." :
-      "Pair Bluetooth devices. Audio routes to connected headphones or speakers (SBC, beta).", NULL},
+    {"Bluetooth", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_bluetooth_connection, 0, "Pair Bluetooth devices. Audio goes to connected headphones or speakers.", NULL},
     {"Sleep timer", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_sleep_settings, 0, "", NULL},
     {"Theme settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_theme_settings, 0, "", NULL},
     {"Battery details", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_battery, 0, "Charge level and recorded listening/screen usage.", NULL},
@@ -1259,30 +1111,22 @@ static const setting_t TABLE[] = {
       "After 10 s on Wi-Fi, add missing art and synced lyrics to tags. Retry failures on later plays, at most daily.", NULL },
     { "Equalizer",    ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_eq_custom, 0,
       "Choose an EQ preset, toggle EQ, or edit and rename user profiles. Editing requires verified firmware support.", NULL },
-    { "DSD Output",  ST_READONLY, NULL, 0, 0, 0, NULL, 0, "Player-managed", NULL, 0,
-      "Disco has no verified DSD output selector. DSD handling remains with the stock player; this information row sends no command.", NULL },
     { "Resume Playback", ST_CYCLER, "memory_play", 0, 0, 0, OPT_MEMORY, 3, NULL, apply_memory, 0,
       "On startup: Off starts fresh; Position resumes the spot; Song resumes the track.", NULL },
     { "Artists",     ST_CYCLER, "artist_class", 0, 0, 0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0,
       "Group Artists by song artist or album artist.", NULL },
     { "SongSphere", ST_TOGGLE, "songsphere", 0, 1, 1, NULL, 0, NULL, NULL, 1,
       "Assign moods to albums, artists or songs. Off hides SongSphere and Mood actions.", NULL },
-    { "Play Through Folders", ST_TOGGLE, "folder_jump", 0, 1, 1, NULL, 0, NULL, apply_folder_jump, 0,
-      "Continue to the next album, artist, genre or folder. Works in Sequential, Shuffle and Loop All.", NULL },
     /* Audio/DAC cluster - cyclers with min=-1 so they can read "System default" (unmanaged):
      * until you pick a value diskOS sends nothing + the player keeps its own setting. */
     { "Working Mode", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_workmode, 0,
       "Switch the audio source: local playback, USB DAC, Bluetooth receiving, or USB storage.", NULL },
-    { "Gain",        ST_CYCLER, "audio_gain",   0, 0, 0, OPT_GAIN, 2, NULL, apply_gain, 0,
-      "Headphone output gain. High drives demanding headphones louder.", NULL },
     { "DAC Filter",  ST_CYCLER, "audio_filter", 0, 0, 0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
       "CS43131 digital filter roll-off. A subtle tone/transient tradeoff.", NULL },
     { "ReplayGain",  ST_CYCLER, "replay_gain",  0, 0, 0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
       "Match loudness by track, or by album while preserving relative track levels.", NULL },
     { "DRE",         ST_CYCLER, "audio_dre",    0, 0, 0, OPT_DRE, 2, NULL, apply_dre, 1,
       "Dynamic Range Enhancement (CS43131) for quieter listening.", NULL },
-    { "Gapless",     ST_CYCLER, "gapless",      0, 0, 0, OPT_DRE, 2, NULL, apply_gapless, 0,
-      "Play tracks with no silent gap between them.", NULL },
     { "Max Volume",  ST_SLIDER, "max_vol",      10, 120, 5, NULL, 0, NULL, apply_maxvol, 120,
       "Cap the maximum volume level (protects your ears / headphones).", NULL },
     { "Balance",     ST_SLIDER, "balance",      -10, 10, 1, NULL, 0, NULL, apply_balance, 0,
@@ -1480,8 +1324,6 @@ static const setting_t TABLE[] = {
       "At timer end: pause or shut down. Shutdown safely closes the card first.", NULL },
     { "Idle Power-off", ST_CYCLER, "idle_off_idx", 0, 0, 0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0,
       "Shut down after no playback or input. Disabled on external power, in other working modes, or during Disc Shelf work. Closes the card safely.", NULL },
-    { "Charging Limit", ST_TOGGLE, "charge_protect", 0, 1, 1, NULL, 0, NULL, apply_charge_protect, 0,
-      "The player's Charging optimization: stops charging at about 80% to slow battery wear.", NULL },
     { "Charging", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_charging, 0,
       "Charging limit, speed and temperature.", NULL },
     { "Charging Limit", ST_SLIDER, "charge_limit", 50, 100, 5, NULL, 0, NULL, NULL, 100,      /* applied when the finger lifts */
@@ -1494,11 +1336,11 @@ static const setting_t TABLE[] = {
     { "Shut down", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_POWER, apply_shutdown, 0,
       "Switch the player off.", NULL },
     { "Automatic Time", ST_TOGGLE, "auto_time", 0, 1, 1, NULL, 0, NULL, apply_auto_time, 1,
-      ON_DISCFW ? "Set the clock from the internet when Wi-Fi is connected." : "Sync time/zone on Wi-Fi connection. Changes take effect after restart.", NULL },
+      "Set the clock from the internet when Wi-Fi is connected.", NULL },
     { "Set Date & Time", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_open_datetime, 0,
       "Set the clock by hand. With Automatic Time on, Wi-Fi may correct it later.", NULL },
     { "Time Zone",   ST_CHOICE, "tz_idx", 0, 0, 0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0,
-      ON_DISCFW ? "Choose the zone the Disc is in. Automatic leaves it as it is." : "Automatic follows your location on Wi-Fi, with Automatic Time on. Or choose a zone.", NULL },
+      "Choose the zone the Disc is in. Automatic leaves it as it is.", NULL },
     { "Smart Playlists", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_smart, 0,
       "Experimental: playlists of songs that sound alike, without the internet.", NULL },
     { "Smart Playlists", ST_TOGGLE, "smart_on", 0, 1, 1, NULL, 0, NULL, apply_smart_on, 0,
@@ -1523,20 +1365,13 @@ static const setting_t TABLE[] = {
       "Albums show a song once when it is also in another folder, such as a playlist folder. No files are changed.", NULL },
     { "Volume Keys", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_volkeys_group, 0,
       "Choose volume-key actions for press, double-press and hold: volume or track change.", NULL },
-    { "Default UI",  ST_CYCLER, "boot_default", 0, 0, 0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0,
-      "Choose the startup UI. Hold Vol-Up during power-on to start the other UI.", NULL },
     { "Language",    ST_CHOICE, "language", 0, 0, 0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN,
       "Interface language. Song, artist and album names are always shown as they are tagged.", NULL },
-#ifdef DISKOS_DISCFW
     { "Update Disco", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_discfw_update_open, 0,
       "Look for a new version over Wi-Fi and install it. If it doesn't start, the Disc goes back to this one.", NULL },
-#else
-    { "Update from SD Card", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_update_sd_open, 0,
-      "Install a signed update from SD /diskos-update, made by your signing script. Otherwise shows stock-update instructions.", NULL },
-#endif
     /* Disco: no online updates (Update diskOS / Automatic Updates are gone); updates come from the SD card or a flash */
     { "Restart",     ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_REFRESH, apply_restart, 0,
-      ON_DISCFW ? "Restart the device." : "Restart the device. Boots your default UI; hold Vol-Up for the other one.", NULL },
+      "Restart the device.", NULL },
     { "Reset Disco Settings", ST_ACTION, NULL, 0, 0, 0, NULL, 0, "Reset", system_reset_open, 0,
       "Reset UI appearance/behaviour. Keep music, Wi-Fi, Bluetooth, Last.fm, EQ and audio settings.", NULL },
     { "Debug Mode",  ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_debug_mode, 0,
@@ -1544,7 +1379,7 @@ static const setting_t TABLE[] = {
     { "Version",     ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@about", NULL, 0,
       "The Disco version and its build.", NULL },
     { "Device Info", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, system_about_open, 0,
-      ON_DISCFW ? "Model, firmware, Disco build, MAC addresses, storage and battery." : "Model, stock firmware, diskOS build, MAC addresses, storage and battery.", NULL },
+      "Model, firmware, Disco build, MAC addresses, storage and battery.", NULL },
     { "Temperature", ST_READONLY, NULL, 0, 0, 0, NULL, 0, "@temp", NULL, 0,
       "Battery/board temperature from the fuel gauge (this SoC exposes no core sensor).", NULL },
     { "Press", ST_CYCLER, "key_single", 0, 0, 0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME,
@@ -1556,9 +1391,9 @@ static const setting_t TABLE[] = {
     { "Wi-Fi",       ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_wifi, 0,
       "Scan for and connect to Wi-Fi networks.", NULL },
     { "Sendspin", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_ma_group, 0,
-      ON_DISCFW ? "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi." : "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi; uses AirPlay while active.", NULL },
+      "Appear as a Music Assistant speaker via Sendspin. Requires Wi-Fi.", NULL },
     { "Sendspin", ST_TOGGLE, "ma_on", 0, 1, 1, NULL, 0, NULL, apply_ma_on, 0,
-      ON_DISCFW ? "On: connect to Music Assistant and wait for audio. Playing a song on the Disc pauses it." : "On: connect to Music Assistant and wait for audio via AirPlay. Off: return to Playback.", NULL },
+      "On: connect to Music Assistant and wait for audio. Playing a song on the Disc pauses it.", NULL },
     { "Server", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_server_lbl, apply_ma_server, 0,
       "Auto finds Music Assistant on your network. Or type its address, such as 192.168.0.10. Clear to restore Auto.", NULL },
     { "Player Name", ST_ACTION, NULL, 0, 0, 0, NULL, 0, g_ma_name_lbl, apply_ma_name, 0,
@@ -1575,22 +1410,14 @@ static const setting_t TABLE[] = {
       "Remove every pairing. Each Music Assistant has to pair again.", NULL },
     { "MPD Remote Control", ST_TOGGLE, DISCFW_CFG_MPD_NET, 0, 1, 1, NULL, 0, NULL, apply_mpd_net, 0,
       "Let MPD apps control playback, port 6600. No password: anyone on your network can. Changing this pauses the music.", NULL },
-    { "Bluetooth Codec", ST_CHOICE, "bt_codec", 0, 0, 0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0,
-      "aptX/LDAC uses LDAC or aptX, whichever the headphones have, then AAC, then SBC (the quality is LDAC's). AAC caps at AAC. Applies from the next connection. Experimental.", NULL },
     { "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
       "Which codec Bluetooth headphones use. Changing it pauses the music for about 2 seconds.", NULL },
-    { "aptX (experimental)", ST_CYCLER, "bt_aptx", 0, 0, 0, OPT_BTAPTX, 2, NULL, apply_bt_aptx, 0,
-      "Lets Bluetooth Codec's aptX/LDAC choices use aptX HD and aptX on headphones without LDAC, using an open-source aptX BlueALSA built into Disco. Takes effect when Bluetooth next starts; the first connection after that can still use SBC, the next ones use aptX. Off uses FiiO's Bluetooth, as before.", NULL },
-    { "Quiet Wi-Fi for Bluetooth", ST_CYCLER, "bt_wifi_quiet", 0, 0, 0, OPT_BTWQ, 2, NULL, NULL, 1,
-      "Wi-Fi and Bluetooth share one radio. While you listen over Bluetooth, Wi-Fi saves power and stops searching for networks, so the headphones get more airtime (fewer dropouts). Wi-Fi still works.", NULL },
 };
 #define N_SETTINGS ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
 
 #include "settings_display.h"
 #include "settings_order.h"
 
-/* Options a list offers: the Bluetooth codec list shows aptX / aptX HD only with the aptX BlueALSA installed.
- * Value labels still use the full table (a saved aptX choice keeps its name; it falls back as described). */
 static int is_gif(const setting_t *s) {                /* saved as the file's name, not as a number */
     return s->cfg_key && !strcmp(s->cfg_key, "saver_gif");
 }
@@ -1598,7 +1425,6 @@ static int is_charge_once(const setting_t *s) {
     return s->cfg_key && !strcmp(s->cfg_key, CHARGE_ONCE);
 }
 static int shown_opts(const setting_t *s) {
-    if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) return bt_codec_choices();
     if (is_gif(s)) return gif_saver_count();
     return s->nopts;
 }
@@ -1696,24 +1522,8 @@ static void fmt_slider(const setting_t *s, int v, char *buf, int n) {
     else if (s->cfg_key && !strcmp(s->cfg_key, "ma_delay_ms")) snprintf(buf, n, v ? "%+d ms" : "0 ms", v);
     else                                                    snprintf(buf, n, "%d", v);
 }
-/* A setting the running firmware cannot apply (only Gain today: its player command is mapped per verified
- * firmware in fwcaps.c, and an unmapped firmware gets no command). The row stays visible so it is not a mystery,
- * but says so and is not editable - otherwise the menu would show a choice that silently does nothing. */
-static int setting_unavailable(const setting_t *s) {
-    return s->cfg_key && ((!strcmp(s->cfg_key, "audio_gain") && fw_gain_tag() == NULL)
-                       || (!strcmp(s->cfg_key, "artist_class") && !fw_artist_class_settable())
-                       || (!strcmp(s->cfg_key, "folder_jump") && !fw_folder_jump_settable())
-                       || (!strcmp(s->cfg_key, "bt_codec") && fw_os_ver() != 257)
-                       || (!strcmp(s->cfg_key, "bt_aptx") && fw_os_ver() != 257)
-                       || (!strcmp(s->cfg_key, "ota_allow") && !ota_supported(&OTA_DEV))
-                       || ((!strcmp(s->cfg_key, "idle_off_idx") || !strcmp(s->cfg_key, "charge_protect")
-                            || !strcmp(s->cfg_key, "sleep_action")) && !power_supported())
-                       || ((!strcmp(s->cfg_key, CTL_CFG_ROT) || !strcmp(s->cfg_key, "key_single")
-                            || !strcmp(s->cfg_key, "key_double") || !strcmp(s->cfg_key, "key_long")) && !ctl_supported()));
-}
 static const char *val_text_value(const setting_t *s, char *buf, int n) {
-    if (s->cfg_key && (!strcmp(s->cfg_key, "bt_codec") || !strcmp(s->cfg_key, "bt_codec_dfw"))) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
-    if (setting_unavailable(s)) return tr(s->cfg_key && !strcmp(s->cfg_key, "ota_allow") ? "Not supported on this install" : "Not on this firmware");
+    if (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) return LV_SYMBOL_RIGHT;   /* the codec's name doesn't fit beside the label: shown inside */
     /* Outdoor Mode overrides these two while it is on: show what is really in effect, not the saved choice (which
      * stays untouched and comes back when Outdoor Mode is turned off) */
     if ((th_null() || th_dunkel()) && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Dark";
@@ -1751,7 +1561,6 @@ static const char *val_text(const setting_t *s, char *buf, int n) {
 }
 
 /* ---- shared widgets ----------------------------------------------------- */
-#define ACCENT UI_RED
 
 static lv_obj_t *g_list_rows[N_SETTINGS];   /* value labels, to refresh in place */
 
@@ -1983,8 +1792,6 @@ static const char *const GROUPS[] = { "Display", "Playback", "Audio", "Library",
 static const char *const GROUP_ICONS[] = { LV_SYMBOL_IMAGE, LV_SYMBOL_PLAY, LV_SYMBOL_AUDIO, LV_SYMBOL_DIRECTORY,
     LV_SYMBOL_WIFI, LV_SYMBOL_BATTERY_3, LV_SYMBOL_SETTINGS };
 #define N_GROUPS ((int)(sizeof(GROUPS)/sizeof(GROUPS[0])))
-
-
 
 /* ---- detail screen ------------------------------------------------------ */
 static void detail_back_cb(lv_event_t *e) {
@@ -2304,10 +2111,6 @@ static void zrow_toggle_cb(lv_event_t *e) {
     int idx = (int)(uintptr_t)lv_event_get_user_data(e);
     const setting_t *s = &TABLE[idx];
     if (display_blocked(s)) return;
-    if (setting_unavailable(s)) {
-        ui_toast(tr("Not supported on this install"));
-        return;
-    }
     set_val(s, !get_val(s));
     lv_obj_t *sw = lv_obj_get_child(row, -1);
     if (sw) zswitch_paint(sw, get_val(s) != 0);
@@ -2379,7 +2182,7 @@ static void zsetlist(lv_obj_t *root) {
         kit_keep(vl);
         lv_label_set_text(vl, v);
         lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_17), 0);
-        lv_obj_set_style_text_color(vl, (s->type == ST_READONLY || s->type == ST_ACTION || setting_unavailable(s)) ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_text_color(vl, (s->type == ST_READONLY || s->type == ST_ACTION) ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
         lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_width(vl, lv_pct(92));
         if (v[0]) {
@@ -2430,7 +2233,6 @@ static void zsetlist(lv_obj_t *root) {
             lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
             lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
             zswitch_paint(sw, get_val(s) != 0);
-            if (setting_unavailable(s)) lv_obj_set_style_opa(sw, LV_OPA_40, 0);
         }
     }
     if (!count) {
@@ -2797,7 +2599,6 @@ void setting_detail_refresh(void) {
     const char *desc = s->desc;
     if (s->type == ST_CYCLER && s->opt_descs && v >= 0 && v < s->nopts) desc = s->opt_descs[v];
     if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
-                                  : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec")) ? bt_codec_hint(v)
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
@@ -2865,10 +2666,6 @@ void settings_open_key(const char *key) {
     if (th_null() && !strcmp(key, "null_hints")) key = "disco_hints";
     for (int i = 0; i < N_SETTINGS; i++)
         if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)) {
-            if (setting_unavailable(&TABLE[i])) {
-                ui_toast("Not supported on this firmware yet");
-                return;
-            }
             settings_open_detail(i);
             return;
         }
@@ -2888,10 +2685,6 @@ static void row_cb(lv_event_t *e) {
     const setting_t *s = &TABLE[idx];
     if (display_blocked(s)) return;
     if (s->type == ST_TOGGLE) {
-        if (setting_unavailable(s)) {
-            ui_toast(tr("Not supported on this install"));
-            return;
-        }   /* only Allow diskOS Updates is a toggle that can be unavailable */
         int nv = !get_val(s);
         set_val(s, nv);
         char b[16];
@@ -2910,10 +2703,6 @@ static void row_cb(lv_event_t *e) {
         return;
     }
     if (s->type == ST_READONLY) return;   /* info rows (Temperature/About) aren't tappable */
-    if (setting_unavailable(s)) {
-        ui_toast("Not supported on this firmware yet");
-        return;
-    }
     g_active = s;
     if (nav_setting(s)) {
         g_nav_pending = get_val(s);
@@ -3117,14 +2906,10 @@ static const char *row_value(const setting_t *s, char *buf, int n) {
     if (s->type == ST_CYCLER && s->nopts == 2 && !strcmp(s->opts[0], "Off") && !strcmp(s->opts[1], "On")) return val_text(s, buf, n);
     if (s->type == ST_SLIDER || s->type == ST_CYCLER || s->type == ST_CHOICE ||
        (s->type == ST_ACTION && (s->apply == apply_ma_server || s->apply == system_reset_open))) {
-        snprintf(buf, n, "%s", setting_unavailable(s) ? "Unavailable" : LV_SYMBOL_RIGHT);
+        snprintf(buf, n, LV_SYMBOL_RIGHT);
         return buf;
     }
     return val_text(s, buf, n);
-}
-void settings_row_values_refresh(void) {
-    char b[40];
-    for (int i = 0; i < N_SETTINGS; i++) if (g_list_rows[i] && lv_obj_is_valid(g_list_rows[i])) setting_text_if_changed(g_list_rows[i], row_value(&TABLE[i], b, sizeof b));
 }
 
 /* Graphite: one category as the theme's compact list, value right-aligned on each row */
@@ -3205,11 +2990,11 @@ static void howto_body(lv_obj_t *root) {
         const char *imm = circ ? (vol ? "Full-screen artwork: turn it for volume; swipe from the edge to return." : "Full-screen artwork: turn it to seek; swipe from the edge to return.") : "Tap full-screen artwork for playback controls; swipe from the left edge to return.";
         snprintf(seek, sizeof seek, "%s %s The track menu closes from its middle.", th_null() ? "Tap or drag progress to seek; hold for a big time preview, let go to jump." : "Tap / drag progress to seek; hold for a big time preview, let go to jump.", imm);
     }
-    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, ON_DISCFW ? "Battery: hold the line under the bar to reset totals." : "Hold Volume Up at power-on: the other interface, once. Always: System > Default UI. Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Menus & gestures > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
+    const char *bodies[] = {disco_mirror() ? "Swipe left from the right edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS." : "Swipe right from the left edge: back. Swipe up from the bottom on other screens: Music. Pull down from the top: QS.", nav, music, seek, quick, lib, "Swipe across songs, albums, artists or folders to pick several. Queue: add songs, then Play on the Queue screen, even with nothing playing.", "Clock: tap for Weather; hold the top strip to hide/show. Drag volume to adjust; tap outside to dismiss.", more, "Battery: hold the line under the bar to reset totals.", "Open Disc Shelf. In Server, choose Navidrome or SMB3. Swipe rows to select, then Download. Nothing syncs with it closed. SMB3 is experimental.", "Set Menus & gestures > Gestures > Menu hold to Shuffle! Hold the open menu control to shuffle all songs, return to Music and see Happy listening!"};
     _Static_assert(sizeof titles/sizeof *titles == sizeof bodies/sizeof *bodies, "one body per how-to page");
     if (th_classic()) bodies[1] = "Home is the main menu: scroll the list and tap a row. Shortcuts has your shortcuts and all apps.";
     if (apps_menu_entry()) bodies[1] = "Swipe left on Home for Shortcuts, then tap Menu: Library, Queue, Search, Settings and the rest, on two pages.";
-    if (ON_DISCFW) titles[9] = "Battery";
+    titles[9] = "Battery";
     if (th_zune()) {
         bodies[1] = "Main menu: drag the list and tap an item. Tap, double-tap or hold the edge icon for your shortcuts. Set them in Display > Menus & gestures > Gestures.";
     }
@@ -3306,7 +3091,7 @@ void setlist_refresh(void) {
         lv_obj_t *lbl = lv_label_create(row);
         lv_label_set_text(lbl, display_label(s));
         lv_obj_set_pos(lbl, 18, th_simple() ? 14 : 16);
-        lv_obj_set_width(lbl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 116 : 202);
+        lv_obj_set_width(lbl, s->type == ST_READONLY || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 116 : 202);
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_style_text_font(lbl, menu_face(), 0);
         lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
@@ -3315,8 +3100,8 @@ void setlist_refresh(void) {
         row_value(s, b, sizeof b);
         lv_obj_t *vl = lv_label_create(row);
         lv_label_set_text(vl, b);
-        lv_obj_set_pos(vl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 144 : 228, 18);
-        lv_obj_set_size(vl, s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 126 : 42, 24);
+        lv_obj_set_pos(vl, s->type == ST_READONLY || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 144 : 228, 18);
+        lv_obj_set_size(vl, s->type == ST_READONLY || display_disabled_reason(s) || (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) ? 126 : 42, 24);
         lv_label_set_long_mode(vl, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(vl, TH_F_DETAIL, 0);
@@ -3389,7 +3174,7 @@ void setlist_refresh(void) {
         }
         /* Read-only/unsupported status belongs beneath its title. Two narrow
          * columns clipped long names at the curved screen edge. */
-        if (s->type == ST_READONLY || setting_unavailable(s) || display_disabled_reason(s)) {
+        if (s->type == ST_READONLY || display_disabled_reason(s)) {
             lv_obj_set_align(lbl, LV_ALIGN_TOP_LEFT);          /* centred above */
             if (menu_tight()) lv_obj_set_height(row, TH_ROW_H);   /* two lines need the full height */
             lv_obj_set_pos(lbl, 18, 4);

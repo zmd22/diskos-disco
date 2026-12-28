@@ -67,7 +67,6 @@ static void set_cb(lv_event_t *e) {
         ui_toast("Couldn't set the time");
         return;
     }
-    ui_rtc_save_now();                                 /* keep it across power-off (hwclock -w, off the UI thread) */
     ui_clock_refresh();
     ui_toast(cfg_get_int("auto_time", 1) ? "Time set - Wi-Fi may correct it" : "Time set");
     screen_back();
@@ -262,7 +261,6 @@ static void zt_set(lv_event_t *e) {
         ui_toast("Couldn't set the time");
         return;
     }
-    ui_rtc_save_now();
     ui_clock_refresh();
     ui_toast(cfg_get_int("auto_time", 1) ? "time set - wi-fi may correct it" : "time set");
     screen_back();

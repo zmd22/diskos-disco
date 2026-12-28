@@ -29,14 +29,8 @@ LV_FONT_DECLARE(font_zune_semibold_22)
 
 #define PWFILE "/usr/data/sshd/current_pw"   /* persisted plaintext (0600) so the screen survives an mq_ui restart */
 
-/* Debug Mode: enable/disable diskOS remote debug access from the UI.
- *   - SSH (dropbear over WiFi) with a RANDOM per-enable password shown only here (never the stock
- *     password, never anything shipped in the repo). We hash it with crypt() and hand the hash to
- *     /usr/project/diskos-debug.sh, which overlays a private shadow over /etc/shadow.
- *   - a USB serial root shell on /dev/ttyGS0 (local-USB only).
- * State is intentionally not persisted across reboots: debug access comes back OFF after a restart. */
-
-#define DBG "/usr/project/diskos-debug.sh"
+/* Debug Mode: discfw's SSH server (over Wi-Fi) and its serial shell (over USB), switched on and off from here. The password is
+ * random, made each time it is switched on, and shown only here. */
 
 static lv_obj_t *g_ssh, *g_pw, *g_serial, *g_warn, *g_btnlbl, *g_btn;
 static lv_timer_t *g_debug_timer;
@@ -48,7 +42,6 @@ static struct {
 } g_job;
 static int  g_on = 0;
 static char g_pwtext[16] = "";
-
 
 /* Returns 0 on success, -1 if secure entropy is unavailable. A network-root password must never fall
  * back to a fixed/weak value, so the caller refuses to enable SSH on failure. */
@@ -79,48 +72,6 @@ static int wlan_ip(char *out, int n) {
     }
     close(s);
     return ok;
-}
-
-/* Is dropbear actually running? Scan /proc/<pid>/comm - so the screen reflects real state (e.g. after
- * an mq_ui restart while SSH kept running), not a stale in-memory flag. */
-static int ssh_running(void) {
-    DIR *d = opendir("/proc");
-    if (!d) return 0;
-    struct dirent *e;
-    int found = 0;
-    while ((e = readdir(d))) {
-        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
-        char p[280];
-        snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
-        FILE *f = fopen(p, "r");
-        if (!f) continue;
-        char c[32] = "";
-        if (fgets(c, sizeof c, f) && strncmp(c, "dropbearmulti", 13) == 0) found = 1;
-        fclose(f);
-        if (found) break;
-    }
-    closedir(d);
-    return found;
-}
-
-/* Is our private shadow overlay currently bind-mounted over /etc/shadow? SSH is only truly OFF when
- * both dropbear is gone AND this overlay is dropped - otherwise a blocked/killed ssh-off could leave
- * the overlay mounted, and reporting OFF would be a lie (and re-enable logic could misbehave). */
-static int overlay_mounted(void) {
-    /* Fail CLOSED: if we cannot read /proc/mounts we must not claim the overlay is gone (that could
-     * let the UI report OFF while stock shadow is still overlaid). Unknown -> treat as still mounted. */
-    FILE *f = fopen("/proc/mounts", "r");
-    if (!f) return 1;
-    char line[512];
-    int m = 0;
-    while (fgets(line, sizeof line, f)) {
-        if (strstr(line, " /etc/shadow ")) {
-            m = 1;
-            break;
-        }
-    }
-    fclose(f);
-    return m;
 }
 
 static void pw_load(void) {
@@ -189,53 +140,7 @@ static void discfw_debug(void) {                          /* discfw runs SSH its
 }
 static void *debug_worker(void *unused) {
     (void)unused;
-    if (ON_DISCFW) discfw_debug();
-    else if (g_job.enable) {
-        char salt[16], setting[24];
-        if (rnd_alnum(g_job.pw, 10) || rnd_alnum(salt, 8)) {
-            snprintf(g_job.error, sizeof g_job.error, "No secure random available - NOT enabled.");
-            goto done;
-        }
-        snprintf(setting, sizeof setting, "$6$%s$", salt);
-        struct crypt_data cd;
-        memset(&cd, 0, sizeof cd);
-        char *h = crypt_r(g_job.pw, setting, &cd);
-        if (!h || h[0] != '$') {
-            snprintf(g_job.error, sizeof g_job.error, "Could not hash password - NOT enabled.");
-            goto done;
-        }
-        /* Persist before starting the daemon: a UI restart must not lose the
-         * newly installed credential while setup continues in the helper. */
-        if (!pw_store(g_job.pw)) {
-            snprintf(g_job.error, sizeof g_job.error, "Could not save debug password - NOT enabled.");
-            goto done;
-        }
-        char *a1[] = {DBG, "ssh-on", h, NULL};
-        command_wait(a1, 12000);
-        char *a2[] = {DBG, "serial-on", NULL};
-        command_wait(a2, 5000);
-        if (ssh_running()) {
-            g_job.on = 1;
-        }
-        else {
-            g_job.pw[0] = 0;
-            g_job.on = overlay_mounted();
-            snprintf(g_job.error, sizeof g_job.error, g_job.on ?
-                "SSH setup incomplete - disable and retry." : "Could not start SSH. See the debug log.");
-        }
-    } else {
-        char *a1[] = {DBG, "ssh-off", NULL};
-        command_wait(a1, 12000);
-        char *a2[] = {DBG, "serial-off", NULL};
-        command_wait(a2, 5000);
-        g_job.on = ssh_running() || overlay_mounted();
-        if (!g_job.on) {
-            unlink(PWFILE);
-            g_job.pw[0] = 0;
-        }
-        else snprintf(g_job.error, sizeof g_job.error, "SSH did not fully stop. Try Disable again.");
-    }
-    done:
+    discfw_debug();
     atomic_store_explicit(&g_done, 1, memory_order_release);
     return NULL;
 }
@@ -278,7 +183,7 @@ void debug_open(void) {
     /* ON if dropbear is up OR the overlay is still mounted (a partial/stuck state must not read as OFF,
      * so the user can Disable again to fully tear it down). */
     if (!g_busy) {
-        g_on = ON_DISCFW ? debug_is_on() : ssh_running() || overlay_mounted();
+        g_on = debug_is_on();
         if (g_on) pw_load();
         else g_pwtext[0] = 0;
         refresh();

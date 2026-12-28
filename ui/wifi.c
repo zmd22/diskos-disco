@@ -17,7 +17,6 @@
 #include "theme_kit.h"
 #include "discfw.h"
 #include "config.h"
-#include "fwcaps.h"
 #include "ipc.h"
 #include "anim.h"
 #include <stdio.h>
@@ -37,7 +36,6 @@
  * NB: connecting to a DIFFERENT AP drops the laptop deploy link - recover over
  * serial if needed. */
 
-#define WCLI "/usr/sbin/wpa_cli -i wlan0 "
 
 static lv_obj_t *g_sw, *g_list;
 static caps_t g_caps, g_info;                              /* the bands of the screen / of the details (caps.h) */
@@ -46,7 +44,6 @@ static lv_timer_t *g_scan_timer;
 static lv_timer_t *g_conn_timer;      /* non-NULL while a user connect is being polled */
 static uint32_t    g_wifi_last_start = 0;   /* last wifi_up.sh launch (shared: toggle + keepalive) */
 static int         g_sanitize_pending = 1;  /* sanitize saved nets once the supplicant is up (set on 1st run + each (re)launch) */
-static unsigned    g_intent_epoch = 0;      /* bumped by every explicit user Wi-Fi choice (switch or QS tile) */
 static char g_pending_ssid[64];   /* SSID awaiting a password from the keyboard */
 static char g_cur_ssid[64];       /* currently-connected SSID (to mark the list) */
 static lv_obj_t *g_info_list;     /* details screen */
@@ -61,99 +58,10 @@ static void scan_stop(void) {
 /* ---- tiny local copies of settings.c's header helpers ------------------- */
 
 /* ---- shell helpers ------------------------------------------------------ */
-/* Run cmd and return all of its output (malloc'd, NUL-terminated; caller frees), read to EOF, capped at
- * `max` bytes (a bigger output is cut there, which the row parser treats as a partial last row). */
-#ifndef DISKOS_DISCFW
-static char *run_cap_all(const char *cmd, size_t max) {
-    FILE *p = popen(cmd, "r");
-    if (!p) return NULL;
-    size_t cap = 4096, n = 0;
-    char *b = malloc(cap);
-    if (!b) {
-        pclose(p);
-        return NULL;
-    }
-    for (;;) {
-        if (n + 1 >= cap) {
-            if (cap >= max) break;
-            size_t nc = cap * 2 > max ? max : cap * 2;
-            char *t = realloc(b, nc);
-            if (!t) break;
-            b = t;
-            cap = nc;
-        }
-        size_t r = fread(b + n, 1, cap - 1 - n, p);
-        if (r == 0) break;
-        n += r;
-    }
-    b[n] = 0;
-    pclose(p);
-    return b;
-}
-#endif
-static int run_cap_to(const char *cmd, char *out, int cap, int ms) {
-    out[0] = 0;
-    int fd[2];
-    if (pipe(fd) != 0) return 0;
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_adddup2(&fa, fd[1], 1);
-    posix_spawn_file_actions_addclose(&fa, fd[0]);
-    posix_spawnattr_t at;
-    posix_spawnattr_init(&at);
-    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
-    posix_spawnattr_setpgroup(&at, 0);
-    char *argv[] = { "sh", "-c", (char *)cmd, NULL };
-    extern char **environ;
-    pid_t pid;
-    int rc = posix_spawn(&pid, "/bin/sh", &fa, &at, argv, environ);
-    posix_spawn_file_actions_destroy(&fa);
-    posix_spawnattr_destroy(&at);
-    close(fd[1]);
-    if (rc != 0) {
-        close(fd[0]);
-        return 0;
-    }
-    int n = 0, timed_out = 0;
-    uint32_t t0 = lv_tick_get();
-    for (;;) {
-        int left = ms - (int)lv_tick_elaps(t0);
-        if (left <= 0) {
-            timed_out = 1;
-            break;
-        }
-        struct pollfd p = { .fd = fd[0], .events = POLLIN };
-        int pr = poll(&p, 1, left);
-        if (pr < 0) {
-            if (errno == EINTR) continue;
-            break;
-        }
-        if (pr == 0) {
-            timed_out = 1;
-            break;
-        }
-        ssize_t r = read(fd[0], out + n, (size_t)(cap - 1 - n));
-        if (r <= 0) break;
-        n += (int)r;
-        if (n >= cap - 1) break;
-    }
-    close(fd[0]);
-    if (timed_out) {
-        kill(-pid, SIGKILL);
-        fprintf(stderr, "wifi: timed out after %d ms: %s\n", ms, cmd);
-    }
-    waitpid(pid, NULL, 0);
-    out[n] = 0;
-    return timed_out ? 0 : n;
-}
-static int run_cap(const char *cmd, char *out, int cap) {
-    return run_cap_to(cmd, out, cap, 4000);
-}
 
 /* One wpa_cli command. Its answer goes to out (NULL: not wanted). Returns 0 if the supplicant didn't answer.
  * On discfw the command goes straight to the supplicant's socket: a shell and a wpa_cli for each one held the interface
  * up for tens of ms, and joining a network takes ten of them. */
-#ifdef DISKOS_DISCFW
 #ifndef WPA_SOCK                   /* the test uses its own */
 #define WPA_SOCK "/run/wpa_supplicant/wlan0"
 #define WPA_ME   "/run/disco-wpa"
@@ -192,18 +100,6 @@ static char *wcli_all(const char *args, size_t max) {
     }
     return b;
 }
-#else
-static int wcli(const char *args, char *out, int cap) {
-    char cmd[640];
-    snprintf(cmd, sizeof cmd, WCLI "%s %s", args, out ? "2>/dev/null" : ">/dev/null 2>&1");
-    return out ? run_cap(cmd, out, cap) : system(cmd) == 0;
-}
-static char *wcli_all(const char *args, size_t max) {
-    char cmd[128];
-    snprintf(cmd, sizeof cmd, WCLI "%s 2>/dev/null", args);
-    return run_cap_all(cmd, max);
-}
-#endif
 
 /* wpa_cli prints SSIDs (scan_results, list_networks, status) printf-encoded: \\ \" \n \r \t \e and \xNN
  * for every non-printable / non-ASCII byte. Decode to the real bytes into out[cap]. Returns the byte
@@ -277,39 +173,14 @@ static int wifi_status(char *ssid, int scap, char *ip, int icap) {
 }
 
 static int wifi_radio_on(void) {
-#ifdef DISKOS_DISCFW
     return access(WPA_SOCK, F_OK) == 0;                    /* the supplicant takes it away when it ends */
-#else
-    char buf[256];
-    run_cap("pidof wpa_supplicant 2>/dev/null", buf, sizeof buf);
-    return buf[0] ? 1 : 0;
-#endif
 }
 
 /* The radio as it really is (wpa_supplicant running), not the saved "wifi_on" intent: a /proc walk, no shell, cheap
  * enough for the Quick Settings tile's once-a-second paint. Both the tile and its tap use this. */
 static int g_live_cached = -1;
-static uint32_t g_live_at;   /* the tile repaints every second: walk /proc at most every 1.5 s */
 int wifi_radio_live(void) {
-    if (ON_DISCFW) return wifi_radio_on();
-    if (g_live_cached >= 0 && lv_tick_elaps(g_live_at) < 1500) return g_live_cached;
-    DIR *d = opendir("/proc");
-    if (!d) return cfg_get_int("wifi_on", 1);
-    struct dirent *e;
-    int found = 0;
-    while (!found && (e = readdir(d))) {
-        if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
-        char p[64], comm[32] = "";
-        snprintf(p, sizeof p, "/proc/%.20s/comm", e->d_name);
-        FILE *f = fopen(p, "r");
-        if (!f) continue;
-        if (fgets(comm, sizeof comm, f) && !strncmp(comm, "wpa_supplicant", 14)) found = 1;
-        fclose(f);
-    }
-    closedir(d);
-    g_live_cached = found;
-    g_live_at = lv_tick_get();
-    return found;
+    return wifi_radio_on();
 }
 
 /* ---- persistence / auto-reconnect hardening ----------------------------- */
@@ -349,12 +220,10 @@ static int wifi_sanitize_savenets(void) {
 }
 
 static void radio_up(void) {
-    if (ON_DISCFW) discfw_set("wifi.enabled", 1);          /* discfw starts wpa_supplicant and the DHCP client itself */
-    else system("/usr/bin/wifi_up.sh >/dev/null 2>&1 &");
+    discfw_set("wifi.enabled", 1);
 }
 static void radio_down(void) {
-    if (ON_DISCFW) discfw_set("wifi.enabled", 0);
-    else system("/usr/bin/wifi_down.sh >/dev/null 2>&1");
+    discfw_set("wifi.enabled", 0);
 }
 
 /* Seed diskOS's own Wi-Fi on/off intent from stock SYSCONFIG.WIFI_STATUS the first time
@@ -362,17 +231,9 @@ static void radio_down(void) {
  * keepalive can distinguish "supplicant died" from "user turned Wi-Fi off". */
 void wifi_init_intent(void) {
     if (cfg_get_int("wifi_on", -1) >= 0) return;           /* already owned */
-    if (ON_DISCFW) {                                       /* first start on discfw: as discfw has it */
-        cfg_set_int("wifi_on", access("/usr/data/discfw/wifi/enabled", F_OK) == 0);
-        return;
-    }
-    char buf[32];
-    run_cap("sqlite3 /usr/data/fiio/db/sysconfig.db \"SELECT WIFI_STATUS FROM SYSCONFIG WHERE ID=1\" 2>/dev/null",
-            buf, sizeof buf);
-    /* only persist a VALID read (0/1); a failed/empty query leaves it unseeded so it
-     * retries next boot AND the keepalive's default (on) applies meanwhile - never
-     * silently latch Wi-Fi off because sqlite hiccuped. */
-    if (buf[0] == '0' || buf[0] == '1') cfg_set_int("wifi_on", buf[0]-'0');
+    /* first start: as discfw has it */
+    cfg_set_int("wifi_on", access("/usr/data/discfw/wifi/enabled", F_OK) == 0);
+    return;
 }
 
 /* Keepalive: whenever Wi-Fi should be on but wpa_supplicant isn't running (died, never
@@ -381,145 +242,7 @@ void wifi_init_intent(void) {
  * flag (set on first run + every launch we initiate, cleared after one run), so it's
  * deterministic and idempotent regardless of pid reuse or a transient pidof miss. Enforce a
  * deliberate OFF against a late in-flight wifi_up. Self-rate-limited: safe to call each loop. */
-/* ---- V2.57 radio reconciliation ---------------------------------------------------------------------
- * V2.57's player turns Wi-Fi off at boot when both radios were saved on (keeps Bluetooth, saves WIFI_STATUS=0).
- * diskOS keeps its own "wifi_on" intent, and the keepalive below would restart Wi-Fi at once, undoing stock's
- * decision and leaving both radios fighting. So on firmware with that arbitration, each player generation (boot or
- * player restart) holds the keepalive until the player has answered and settled, then accepts stock's decision
- * only for its exact signature. An explicit user choice at any point ends the hold and always wins; a player that
- * never answers releases the hold unchanged after RECO_GIVEUP_MS, so Wi-Fi cannot get stuck off. */
-#define RECO_SETTLE_MS 9000      /* same settle as the local-init handshake (past the ~7 s mode-control window) */
-#define RECO_GIVEUP_MS 30000     /* silent player: release unchanged this long after arming */
-#define RECO_WINDOW_MS 30000     /* answered player: keep re-checking this long after its first frame, since stock's
-                                  * radio work can finish well after the settle (our own BT restore allows 28 s) */
-#define RECO_PROBE_MS  1000      /* every probe (sqlite read, pidof) is killed at this bound: never blocks the UI */
-static int      g_reco_hold = 0;           /* 1 = keepalive passive while this generation is being reconciled */
-static unsigned g_reco_gen  = 0xFFFFFFFFu; /* generation armed */
-static unsigned g_reco_rx0, g_reco_epoch0;
-static uint32_t g_reco_armed_at, g_reco_first_rx_at, g_reco_probe_at, g_reco_eval_at;
-static int      g_reco_seen_rx;
-
-/* The decision, pure: 1 = adopt stock's "Wi-Fi off" into diskOS's intent. Every input must be a clean 0/1 read
- * (callers pass -1 for anything unknown, which never adopts). */
-static int wifi_reco_decide(int db_wifi, int db_bt, int eff_wifi, int eff_bt, int want_wifi, int user_changed) {
-    return db_wifi == 0 && db_bt == 1 && eff_wifi == 0 && eff_bt == 1 && want_wifi == 1 && !user_changed;
-}
-
-/* Saved radio state from stock SYSCONFIG: 1 and fills both on a clean "d|d" read, else 0. Bounded. */
-static int read_saved_radios(int *wifi, int *bt) {
-    char buf[32] = {0};
-    ui_run_cap_bounded("sqlite3 /usr/data/fiio/db/sysconfig.db \"SELECT WIFI_STATUS||'|'||BT_STATUS FROM SYSCONFIG WHERE ID=1\" 2>/dev/null",
-                       buf, sizeof buf, RECO_PROBE_MS);
-    if ((buf[0] == '0' || buf[0] == '1') && buf[1] == '|' && (buf[2] == '0' || buf[2] == '1') && (buf[3] == '\n' || buf[3] == 0)) {
-        *wifi = buf[0] - '0';
-        *bt = buf[2] - '0';
-        return 1;
-    }
-    return 0;
-}
-/* Wi-Fi rfkill soft state: 1 blocked, 0 unblocked, -1 unknown (no wlan switch / unreadable). */
-static int wifi_rfkill_blocked(void) {
-    for (int i = 0; i < 12; i++) {
-        char p[64];
-        snprintf(p, sizeof p, "/sys/class/rfkill/rfkill%d/type", i);
-        FILE *f = fopen(p, "r");
-        if (!f) continue;
-        char t[16] = {0};
-        char *r = fgets(t, sizeof t, f);
-        fclose(f);
-        if (!r || strncmp(t, "wlan", 4) != 0) continue;
-        snprintf(p, sizeof p, "/sys/class/rfkill/rfkill%d/soft", i);
-        f = fopen(p, "r");
-        if (!f) return -1;
-        int soft = -1;
-        if (fscanf(f, "%d", &soft) != 1) soft = -1;
-        fclose(f);
-        return (soft == 0 || soft == 1) ? soft : -1;
-    }
-    return -1;
-}
-/* Effective Wi-Fi the way stock's wifi_down.sh leaves it: 0 = no supplicant AND radio rfkill-blocked, 1 = either one
- * says on, -1 = could not tell (probe failed / no rfkill switch). */
-static int wifi_effective(void) {
-    char buf[64] = {0};
-    int rc = ui_run_cap_bounded("pidof wpa_supplicant 2>/dev/null; echo done", buf, sizeof buf, RECO_PROBE_MS);
-    if (rc <= 0 || !strstr(buf, "done")) return -1;              /* probe did not finish */
-    int daemon = (buf[0] >= '0' && buf[0] <= '9');
-    int blocked = wifi_rfkill_blocked();
-    if (daemon || blocked == 0) return 1;
-    return blocked == 1 ? 0 : -1;
-}
-
-static void wifi_reconcile_poll(void) {
-    if (!fw_has_radio_boot_arbitration()) {
-        g_reco_hold = 0;
-        return;
-    }
-    unsigned gen = ipc_generation(), rx = ipc_rx_frames();
-    uint32_t now = lv_tick_get();
-    if (gen != g_reco_gen) {                          /* new player generation: arm */
-        g_reco_gen = gen;
-        g_reco_hold = 1;
-        g_reco_rx0 = rx;
-        g_reco_epoch0 = g_intent_epoch;
-        g_reco_armed_at = now;
-        g_reco_seen_rx = 0;
-        g_reco_probe_at = now - 1000;
-        g_reco_eval_at = now - RECO_PROBE_MS;
-    }
-    if (!g_reco_hold) return;
-    if (g_intent_epoch != g_reco_epoch0) {
-        g_reco_hold = 0;
-        return;
-    }        /* the user chose: their choice wins */
-    if (cfg_get_int("wifi_on", 1) == 0) {
-        g_reco_hold = 0;
-        return;
-    }         /* Wi-Fi intent already off: nothing to undo */
-    if (!g_reco_seen_rx) {
-        if (rx == g_reco_rx0) {
-            if (now - g_reco_armed_at >= RECO_GIVEUP_MS) {
-                g_reco_hold = 0;
-                return;
-            }   /* silent player: unchanged */
-            if (now - g_reco_probe_at >= 1000) {
-                g_reco_probe_at = now;
-                ipc_send_probe("02020008");
-            }   /* solicit, 1/s */
-            return;
-        }
-        g_reco_seen_rx = 1;
-        g_reco_first_rx_at = now;
-    }
-    if (now - g_reco_first_rx_at < RECO_SETTLE_MS) return;
-    if (now - g_reco_eval_at < 1000) return;         /* re-check about once a second */
-    g_reco_eval_at = now;
-    int dbw = -1, dbb = -1;
-    if (!read_saved_radios(&dbw, &dbb)) dbw = dbb = -1;                       /* unknown: never adopts */
-    int effw = wifi_effective(), effb = bt_radio_on();
-    /* the probes themselves take time (each is bounded, not instant): judge the window on the clock after them, so a
-     * check that started just inside it can never adopt once it has closed */
-    if (lv_tick_get() - g_reco_first_rx_at >= RECO_WINDOW_MS) {
-        g_reco_hold = 0;
-        return;
-    }
-    if (g_intent_epoch != g_reco_epoch0) {
-        g_reco_hold = 0;
-        return;
-    }        /* the user chose while we probed */
-    if (wifi_reco_decide(dbw, dbb, effw, effb, cfg_get_int("wifi_on", 1), 0)) {
-        cfg_set_int("wifi_on", 0);
-        ui_toast("Wi-Fi off: Bluetooth was on");
-        fprintf(stderr, "radio reconcile (gen %u): accepted stock's Bluetooth-priority boot, wifi_on=0\n", gen);
-        g_reco_hold = 0;
-        return;
-    }
-    if (now - g_reco_first_rx_at >= RECO_WINDOW_MS) g_reco_hold = 0;       /* no conflict appeared: release unchanged */
-}
-
 void wifi_supervise(void) {
-    wifi_reconcile_poll();
-    if (g_reco_hold) return;                         /* stock's radio decision is still being read: stay passive */
     static uint32_t last_check = 0;
     static int      first = 1;
     if (!first && lv_tick_elaps(last_check) < 5000) return;   /* check ~every 5s */
@@ -527,28 +250,10 @@ void wifi_supervise(void) {
     last_check = lv_tick_get();
 
     int up   = wifi_radio_on();
-#ifdef DISKOS_DISCFW
     /* discfw keeps the supplicant running by itself, and its setting is the one that counts: "wifi_on" follows it */
     int now = discfw_take_wifi();
     if (now >= 0) cfg_set_int("wifi_on", now);
     if (up && g_sanitize_pending && !g_conn_timer && wifi_sanitize_savenets()) g_sanitize_pending = 0;
-#else
-    int want = cfg_get_int("wifi_on", 1);
-
-    /* re-enable all nets + clear freq locks + persist once the supplicant is up, unless a
-     * user connect is mid-flight (conn_poll_cb sanitizes on its outcome). */
-    if (up && g_sanitize_pending && !g_conn_timer && wifi_sanitize_savenets()) g_sanitize_pending = 0;
-
-    if (!up && want) {                        /* should be on but isn't -> (re)start */
-        if (!g_wifi_last_start || lv_tick_elaps(g_wifi_last_start) > 30000) {  /* 30s backoff */
-            g_wifi_last_start = lv_tick_get();
-            g_sanitize_pending = 1;         /* sanitize once this new instance is up */
-            radio_up();
-        }
-    } else if (up && !want) {                 /* should be off but a late wifi_up won -> enforce off */
-        radio_down();
-    }
-#endif
 }
 
 /* centred grey placeholder shown in the list area for non-network states */
@@ -598,27 +303,18 @@ static int get_gateway(char *out, int cap) {
     return got;
 }
 
-/* Shell-safe token for a password: wpa_supplicant's quoted-string parser (wpa_config_parse_psk, 2.9)
+/* The quoted token for a password: wpa_supplicant's quoted-string parser (wpa_config_parse_psk, 2.9)
  * takes the bytes between the first and last double quote literally, with no unescaping, and the
  * SET_NETWORK control command hands the rest of the line over untouched. So the value goes in as
- * "<bytes>" with NO backslash escaping (escaping " or \ would put a real backslash in the key); the
- * whole token is wrapped (not on discfw, where no shell sees it) in shell single-quotes with any ' emitted as '\''. Output e.g. '"pa"ss\'  */
+ * "<bytes>" with NO backslash escaping (escaping " or \ would put a real backslash in the key). No shell sees it. */
 static void wpa_q(const char *v, char *out, int cap) {
     int o = 0;
     #define WQ_PUT(ch) do{ if(o < cap-1) out[o++] = (char)(ch); }while(0)
-    if (!ON_DISCFW) WQ_PUT('\'');  /* open shell single-quote   */
     WQ_PUT('"');                  /* open wpa quoted-string    */
     for (; *v && o < cap-8; v++) {
-        if (*v == '\'' && !ON_DISCFW) {
-            WQ_PUT('\'');
-            WQ_PUT('\\');
-            WQ_PUT('\'');
-            WQ_PUT('\'');
-        } /* '\'' */
-        else WQ_PUT(*v);
+        WQ_PUT(*v);
     }
     WQ_PUT('"');                  /* close wpa quoted-string   */
-    if (!ON_DISCFW) WQ_PUT('\'');  /* close shell single-quote  */
     out[o] = 0;
     #undef WQ_PUT
 }
@@ -802,7 +498,6 @@ static void wifi_connect(const char *ssid, const char *key) {
         g_conn_timer = NULL;
     }
     if (!wcli("save_config", NULL, 0)) fprintf(stderr, "wifi connect: save_config failed\n");   /* non-fatal: connection still works unsaved */
-    if (!ON_DISCFW) system("/sbin/udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");   /* backgrounded; outcome via conn_poll_cb */
     /* don't claim success yet - poll for the real outcome (assoc + DHCP). */
     snprintf(g_conn_ssid, sizeof g_conn_ssid, "%s", ssid);
     g_conn_id = id;
@@ -1149,7 +844,6 @@ static void radio_on_poll_cb(lv_timer_t *t) {
 static void sw_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) return;
     int on = lv_obj_has_state(g_sw, LV_STATE_CHECKED);
-    g_intent_epoch++;                            /* an explicit choice: ends any radio reconciliation hold */
     if (on) {
         cfg_set_int("wifi_on", 1);               /* persist intent -> keepalive keeps it up */
         radio_up();
@@ -1183,7 +877,6 @@ static void sw_cb(lv_event_t *e) {
 /* Quick Settings tile short-press: flip the radio + persist intent, no screen-specific UI.
  * Mirrors sw_cb's radio actions (keepalive enforces the intent). Returns the new state. */
 int wifi_toggle(void) {
-    g_intent_epoch++;                        /* an explicit choice: ends any radio reconciliation hold */
     int on = !wifi_radio_on();               /* flip what the radio IS (checked now), not what was last asked for */
     g_live_cached = -1;                      /* the tile reads the radio afresh after a flip */
     cfg_set_int("wifi_on", on);

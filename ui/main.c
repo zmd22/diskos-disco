@@ -25,7 +25,6 @@
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <poll.h>          /* main loop rest: sleep until a touch, player news or the next timer */
-#include <sys/mount.h>     /* mount(): direct SD mount fallback when the player's uevent listener won't (V2.40) */
 #include <sys/stat.h>
 #include <dirent.h>      /* mkdir() for the SD mount point */
 #include <linux/input.h>   /* EVIOCGKEY / KEY_MAX for the boot-time Vol-Up override */
@@ -43,7 +42,6 @@
 #include "anim.h"
 #include "ipc.h"
 #include "crashlog.h"
-#include "fwcaps.h"
 #include "musicdb.h"
 #include "lvgl/src/drivers/evdev/lv_evdev.h"
 #include "config.h"
@@ -64,7 +62,6 @@
 #include "power.h"
 #include "discshelf.h"
 #include "braun.h"
-#include "bt.h"
 #include "discshelf/shelf.h"
 #include "folderbrowser.h"
 #include "main.h"
@@ -167,10 +164,6 @@ void ui_apply_swipe_thresh(int px) {   /* live, no flash write */
     if (px > 200) px = 200;
     g_swipe_thresh = px;
 }
-void ui_set_swipe_thresh(int px) {     /* live + persist */
-    ui_apply_swipe_thresh(px);
-    simple_cfg_set_int("swipe_thresh", g_swipe_thresh);
-}
 static void swipe_thresh_load(void) {
     ui_apply_swipe_thresh(simple_cfg_get_int("swipe_thresh", SWIPE_THRESH_DEFAULT));   /* clamped: a bad value can't divide by 0 */
 }
@@ -202,36 +195,9 @@ static int read_int_file(const char *path) {
     return v;
 }
 
-/* Lock on Timeout: one power-button press written into the key device. The player is not its only reader and holds
- * no grab (checked on the Disc), so it takes the press as the real button and runs its own lock: brightness 0, touch
- * chip asleep, panel off, and its own lock state stays right, so the next real press unlocks. The key driver
- * alternates codes 265 and 259 between real presses and the player toggles on either: a press TOGGLES, so it is only
- * sent while the player is unlocked. Press and release go in one write, so the release can't be lost (a key left
- * down would start the player's shutdown hold). */
-#define PLAYER_POWER_KEY 265
+/* Lock on Timeout: what the power button does. It toggles, so it is only sent while the Disc is unlocked. */
 static int player_power_press(void) {
-    if (ON_DISCFW) return discfw_send("screen toggle");    /* discsys has the button, and its toggle does the same */
-    int fd = open("/dev/input/event0", O_WRONLY | O_CLOEXEC);
-    if (fd < 0) {
-        fprintf(stderr, "lock: open event0: %s\n", strerror(errno));
-        return -1;
-    }
-    struct input_event ev[4];
-    memset(ev, 0, sizeof ev);
-    ev[0].type = EV_KEY;
-    ev[0].code = PLAYER_POWER_KEY;
-    ev[0].value = 1;
-    ev[1].type = EV_SYN;
-    ev[1].code = SYN_REPORT;
-    ev[2].type = EV_KEY;
-    ev[2].code = PLAYER_POWER_KEY;
-    ev[2].value = 0;
-    ev[3].type = EV_SYN;
-    ev[3].code = SYN_REPORT;
-    ssize_t n = write(fd, ev, sizeof ev);
-    if (n != (ssize_t)sizeof ev) fprintf(stderr, "lock: write event0: %s\n", n < 0 ? strerror(errno) : "short write");
-    close(fd);
-    return n == (ssize_t)sizeof ev ? 0 : -1;
+    return discfw_send("screen toggle");    /* discsys has the button, and its toggle does the same */
 }
 
 static void clock_tick(lv_timer_t *t) {
@@ -262,7 +228,6 @@ void ui_clock_refresh(void) {
  * device exposes no sysfs connection indicator and the HCI ioctl layout is fragile. */
 static void status_poll_cb(lv_timer_t *t) {
     (void)t;
-    modes_usb_poll();
     /* Runs on the fast (3s) timer so charging/battery/wifi track plug/unplug promptly. */
     int batt = -1, charging = 0, wifi = 0, bt;
 
@@ -281,7 +246,7 @@ static void status_poll_cb(lv_timer_t *t) {
         fclose(cf);
     }
     charging = (cur > 0);
-    if (ON_DISCFW) {                       /* there current_now stays 0: the charger chip itself says it, through discfw */
+    {                       /* there current_now stays 0: the charger chip itself says it, through discfw */
         discfw_battery_t b;
         if (discfw_battery(&b)) {
             batt = b.pct;
@@ -312,9 +277,7 @@ static void status_poll_cb(lv_timer_t *t) {
         wifi = (strncmp(op, "up", 2) == 0);
     }
 
-    /* BT icon = the actual radio state via bt_radio_on() (a cheap rfkill /sys read, no process spawn).
-     * Using the cfg "bt_on" intent alone went stale when the stock firmware brought BT up at boot out
-     * from under us (icon/tile said off while BT was really on). rfkill reflects reality either way. */
+    /* what discsys reports, not Disco's own setting: something else can switch it too. */
     bt = bt_radio_on();
 
     atomic_store(&g_net_up, wifi);
@@ -328,31 +291,11 @@ void ui_status_refresh(void) {
     status_poll_cb(NULL);
 }
 
-/* Persistent clock: the device has a (backed) RTC but the boot init never loads
- * it, so the system clock starts at the 2020 kernel default. Like stock
- * mq_player, load the system clock FROM the RTC at startup (offline-safe) and
- * write it BACK periodically so the RTC stays current (ntpd corrects the system
- * clock when WiFi is up, and that corrected time then gets saved to the RTC). */
-static int run_bounded(char *const argv[], int timeout_ms);   /* defined below (killable child + hard timeout) */
-static void hwclock_save_tick(lv_timer_t *t);   /* defined below: starts the RTC save WITHOUT waiting for it */
-
-/* ---- IPC command frames (decoded from mq_player's command table @0x7b7c90
- * and live-verified against the player log oracle) --------------------------
- * Frame = TAG(4) + LEN(4hex total strlen) + DATA.  DATA field classes:
- *   class1: <idx 4hex>          + string
- *   class2: <f1 4hex><f2 4hex>  + string
- * SEEK     : 0103 (class2) <ms hi16><ms lo16>   e.g. 0103001000001388 = 5000ms  [VERIFIED]
- * PLAY     : 0100 (class2) <startpos-1 4hex><list_type 4hex><name>             [VERIFIED]
- *            list_type 0001=all-songs 0002=artist 0003=album 0004=folder 0006=favourites
- *            000A=genre (0000=resume current, no rebuild); player rebuilds
- *            LIST_SONG_0 from SONG via its own SQL, then starts at the track.
- * WORKMODE : 0102 000C <4-hex mode>   (Roon loop/shuffle; no-op in LOCAL - verify by ear)
- * EQ       : 0689 000C <4-hex preset> (selector - verify)
- * RESCAN   : 0622000C0001 (NAS-family; unverified) */
+/* Player commands are FiiO's frames, which ipc_mpd.c translates for MPD:
+ * TAG(4) + LEN(4 hex, whole string) + DATA, e.g. 0103 = seek, 0100 = play a list, 0102 = play mode. */
 int ui_seek_to(long ms) {
     if (ma_controls()) return ma_seek(ms);               /* MA Sendspin: Music Assistant owns the track */
-    /* A seek drives the player's current (card-backed) track, so it is card access like any other: never
-     * before this boot's launch verdict qualified the player, and never while SD access is held. */
+    /* A seek is card access like any other. */
     if (!ui_local_playback_allowed()) return -1;
     if (ms < 0) ms = 0;
     char f[32];
@@ -400,21 +343,10 @@ void ui_set_dre(int on) {
     if (on < 0) return;
     ipc_send_cmd(on   ? "0812000C0000" : "0812000C0001");
 }  /* on=0000, off=0001 */
-void ui_set_gain(int high) {
-    if (high < 0) return;
-    const char *tag = fw_gain_tag();
-    if (!tag) {
-        fprintf(stderr, "gain: unverified firmware (MAIN_OS_VER=%d) -> not sending\n", fw_os_ver());
-        return;
-    }
-    char f[16];
-    snprintf(f, sizeof f, "%s000C%04X", tag, high ? 1 : 0);
-    ipc_send_cmd(f);
-} /* Low=0, High=1; tag firmware-gated (V2.09=0645, V2.28=0649); fail closed on unknown fw */
 void ui_set_output(int spdif) {
     if (spdif < 0) return;
-    modes_output_switch(spdif ? OUT_SPDIF : OUT_INTERNAL);
-} /* stop -> 0666 route -> 0657 -> resume, see modes.c */
+    discfw_set("audio.spdif", spdif);
+}
 void ui_set_dac_filter(int idx) {
     if (idx < 0 || idx > 5) return;
     char f[16];
@@ -430,34 +362,13 @@ void ui_set_replay_gain(int v) {
 }
 /* more settings decoded 2026-06-30 (RE_CATALOGUE §5d) - config/mixer commands, applied on
  * live user change only (never blind-sent at boot). */
-void ui_set_gapless(int on) {
-    if (on < 0) return;
-    ipc_send_cmd(on ? "0647000C0001" : "0647000C0000");
-}
 /* Artist / Album Artist grouping (0648, the player's ARTIST_CLASS_TYPE): the player builds its artist queues with it,
  * so the Artists view switches with it. Returns 0 sent, -1 not sent (unknown firmware or the send failed). */
 int ui_set_artist_class(int album_artist) {
-    if (!fw_artist_class_settable()) {
-        fprintf(stderr, "artist class: unverified firmware (MAIN_OS_VER=%d)\n", fw_os_ver());
-        return -1;
-    }
     if (ipc_send_cmd(album_artist ? "0648000C0001" : "0648000C0000") < 0) return -1;
     mdb_set_artist_mode(album_artist);
     library_artist_mode_changed();
     return 0;
-}
-/* Play Through Folders (0687): at the end of an artist/album/folder/genre queue the player continues with the next
- * one (folder_jump_server; list once / shuffle / list loop only). Returns 0 sent, -1 not (firmware or send). */
-int ui_set_folder_jump(int on) {
-    if (!fw_folder_jump_settable()) {
-        fprintf(stderr, "folder jump: unverified firmware (MAIN_OS_VER=%d)\n", fw_os_ver());
-        return -1;
-    }
-    return ipc_send_cmd(on ? "0687000C0001" : "0687000C0000") < 0 ? -1 : 0;
-}
-/* Track Numbers: diskOS draws them itself; 064d only keeps the player's saved TRACK_DISPLAY in step with it. */
-void ui_set_track_display(int on) {
-    if (fw_track_display_settable()) ipc_send_cmd(on ? "064d000C0001" : "064d000C0000");
 }
 void ui_set_memory(int mode) {
     if (mode < 0 || mode > 2) return;
@@ -481,12 +392,7 @@ void ui_set_balance(int v) {
     ipc_send_cmd(f);
 }
 
-/* ---- Bluetooth audio output routing (live-captured from working stock mq_ui) --------------
- * Follow stock's pre-stop/mode/work/BT-init/route/work/codec/volume transition. The
- * out_dev=LOCAL(6) pre-stop normalizes player state before out_dev=BT(2), avoiding the
- * observed mq_player crash/reboot. Codec VALUE1=0 is SBC; keep the MAC payload so the
- * frame shape matches stock. Pause/seek/play resumes the current track after routing.
- * g_route_mac = the MAC we've routed to ("" = local/analog; kept for validation + dedup). */
+/* The headphones the sound goes to ("" = the Disc's own output). discfw moves the sound; this only notes it. */
 static char g_route_mac[20] = "";
 /* When the song position last moved (a new position, or a new song). The idle power-off asks for it: on this Disc the
  * sound chip reports "running" even while paused (it plays silence), so the chip cannot tell paused from playing,
@@ -499,14 +405,8 @@ uint32_t ui_position_still_ms(void) {
 }
 static int g_playing = 0;   /* published each tick by the main loop's play/pause inference; the routing
                              * fns read this, not the raw st.state (which reports 0 while playing). */
-/* After a player restart, the fresh player runs a ~7s late-init on its mode-control thread that can
- * overwrite an output route sent too early. The v2.40 local-init already waits this out (localplayer_workmode_cb
- * settles ~9s). BT routing must wait the same window: a speaker's bluealsa PCM is already present, so a
- * route sent within the window can be reverted to local by the player's late init - leaving g_route_mac +
- * g_bt_autorouted latched while the player is actually on analog (no recovery). An EXPLICIT armed flag (not
- * a bare deadline) avoids a false "settling" when lv_tick_get()'s absolute CLOCK_MONOTONIC ms sits in the
- * upper half of the 32-bit range; it disarms itself once the window passes. Set on each reconnect; the
- * guard lives in ui_route_bt so every routing path (poll, connect-completion, tap) defers uniformly. */
+/* 9 s after a player restart. The reason was FiiO's player, which overwrote an output route sent too early; MPD has no
+ * such window. The flag beside the deadline: a lv_tick_get() in the upper half of 32 bits must not read as "settling". */
 static int      g_settle_armed = 0;
 static uint32_t g_settle_until = 0;
 int ui_player_settling(void) {
@@ -529,117 +429,15 @@ static void route_uppercase(const char *in, char *out, int cap) {
 const char *ui_route_mac(void) {
     return g_route_mac;
 }   /* device the player is routed to ('' = local) */
-static void resume_guard_start(int reason, const char *mac, int force);
 static uint32_t g_play_pending;                          /* defined with the play-initiation state below */
-int ui_audio_running(void);                              /* sound really going out: 1 yes, 0 no, -1 can't tell */
-/* Music held back while the codec switches (set by ui_route_bt, released by route_hold_tick or the user). */
-static uint32_t g_hold_since, g_hold_settle;
-static char g_hold_mac[20];
-static char g_hold_path[TRACK_PATH];
-static int g_hold_pos_id;
-static unsigned g_hold_path_seq, g_hold_gen;
-static void route_hold_start(const char *mac) {
-    g_hold_since = lv_tick_get() | 1;
-    g_hold_settle = 0;
-    snprintf(g_hold_mac, sizeof g_hold_mac, "%s", mac);
-    /* the hold belongs to this song in this player session; anything else playing by the end is not ours */
-    track_state_t st;
-    ipc_get_state(&st);
-    snprintf(g_hold_path, sizeof g_hold_path, "%s", st.path);
-    g_hold_pos_id = st.pos_id;
-    g_hold_path_seq = st.path_seq;
-    g_hold_gen = ipc_generation();
-    fprintf(stderr, "route hold: waiting for the codec switch before playing\n");
-    fflush(stderr);
-}
-void ui_route_hold_cancel(void) {
-    g_hold_since = 0;
-    g_hold_settle = 0;
-}   /* the user pressed Play/Pause: their call */
-/* Next/Previous during the hold: the hold follows the user to the song they land on instead of ending (ending it
- * left the music paused on the new song). For a few seconds after the skip, the song identity is re-taken each tick. */
-static uint32_t g_hold_follow_until;
-void ui_route_hold_follow(void) {
-    if (g_hold_since) g_hold_follow_until = (lv_tick_get() + 3000) | 1;
-}
-/* When may bt.c send an AAC/LDAC switch? Switching rebuilds the Bluetooth link and FiiO's player stops playback while
- * it happens, so never under a playing song: 1 = now (nothing playing, or the music is already held for this
- * device), 0 = wait (a song is still starting). Music playing: pause it first and hold it, so it resumes on the new
- * codec once BlueALSA confirms it (route_hold_tick). */
-int ui_codec_switch_gate(const char *mac) {
-    if (g_hold_since && !strcmp(g_hold_mac, mac)) return 1;
-    if (g_play_pending && lv_tick_elaps(g_play_pending) < 12000) return 0;
-    if (g_playing || ui_audio_running() == 1) {                            /* playing (seen, or the audio system says so) */
-        if (ipc_send_cmd("0201000C0000") < 0) return 0;                  /* pause first */
-        route_hold_start(mac);
-        fprintf(stderr, "route hold: paused to switch codec\n");
-        fflush(stderr);
-        return 1;
-    }
-    return 1;
-}
-static void route_hold_tick(void) {
-    if (!g_hold_since) return;
-    if (strcmp(g_hold_mac, g_route_mac)) {
-        ui_route_hold_cancel();
-        return;
-    } /* routed elsewhere meanwhile */
-    {
-        track_state_t st;
-        ipc_get_state(&st);                             /* another song or session: not ours */
-        if (g_hold_follow_until && (int32_t)(lv_tick_get() - g_hold_follow_until) < 0 && g_hold_gen == ipc_generation()) {
-            snprintf(g_hold_path, sizeof g_hold_path, "%s", st.path);     /* the user skipped: follow them */
-            g_hold_pos_id = st.pos_id;
-            g_hold_path_seq = st.path_seq;
-        } else {
-            g_hold_follow_until = 0;
-            if (g_hold_gen != ipc_generation() || strcmp(g_hold_path, st.path) || g_hold_pos_id != st.pos_id
-               || g_hold_path_seq != st.path_seq) {
-                ui_route_hold_cancel();
-                return;
-            }
-        }
-    }
-    int pending = bt_codec_upgrade_pending();
-    if (pending) {
-        if (lv_tick_elaps(g_hold_since) < 10000) return;
-        ui_bt_codec_upgrade_cancel();                                     /* no confirmed switch in 10 s: SBC this time */
-        fprintf(stderr, "route hold: no confirmed codec switch in 10 s, playing\n");
-        fflush(stderr);
-    } else {
-        if (!g_hold_settle) {
-            g_hold_settle = lv_tick_get() | 1;
-            return;
-        }  /* switch confirmed by BlueALSA: a short settle */
-        if (lv_tick_elaps(g_hold_settle) < 500) return;
-    }
-    ui_route_hold_cancel();
-    if (g_playing || ui_audio_running() == 1) {
-        fprintf(stderr, "route hold: already playing, nothing to do\n");
-        fflush(stderr);
-        return;
-    }   /* a toggle would PAUSE it */
-    if (ipc_send_cmd("0201000C0000") == 0) {
-        resume_guard_start(1, g_hold_mac, 1);
-        fprintf(stderr, "route hold: playing\n");
-        fflush(stderr);
-    }
-}
-/* The route is no longer valid (the headphones' link is gone, or the source changed): forget it with everything that
- * hangs off it - the codec switch, the hold and the resume guard - so the next route to the same headphones is a
- * full one (B01/B02). */
+/* The route is no longer valid: the headphones' link is gone, or the source changed */
 void ui_route_forget(const char *why) {
     if (!g_route_mac[0]) return;
     fprintf(stderr, "route BT %s forgotten (%s)\n", g_route_mac, why ? why : "");
     fflush(stderr);
     g_route_mac[0] = 0;
-    ui_bt_codec_upgrade_cancel();
-    ui_route_hold_cancel();
-    ui_resume_guard_cancel();
 }
 int ui_route_bt(const char *mac) {
-    if (modes_output_route() == OUT_USB) return -1; /* leave USB through the guarded headphone transition first */
-    if (modes_output_busy()) return -1;                  /* an output switch is in flight or recovering: the auto-route poll retries */
     if (!ui_local_playback_allowed()) return -1;
     if (ui_get_source_mode() != 0) return -1;            /* only while the source is Playback (not USB DAC, receiving...) */
     if (!mac) return -1;
@@ -653,146 +451,36 @@ int ui_route_bt(const char *mac) {
         else if (!((norm[i] >= '0' && norm[i] <= '9') || (norm[i] >= 'A' && norm[i] <= 'F'))) return -1;
     }
     if (!strcmp(norm, g_route_mac)) {
-        if (!ON_DISCFW) ui_bt_codec_upgrade_arm(norm, 0);
         return 0;
     }   /* already routed to this device */
-    /* a song still starting (a play request in flight, position not moving yet) looks "not playing", so routing
-     * now would arm the AAC/LDAC switch with no hold and switch codec once the song runs. Wait instead: -2 means
-     * "deferred, not refused"; the auto-route poll routes it a few seconds later, through the held path. Checked
-     * after the address is validated, so it never reads a missing or malformed one. */
-    if (ON_DISCFW) {                                       /* discfw has already moved the sound and picked the codec: note it */
-        snprintf(g_route_mac, sizeof g_route_mac, "%s", norm);
-        return 0;
-    }
-    if (g_play_pending && lv_tick_elaps(g_play_pending) < 12000) {
-        fprintf(stderr, "route BT deferred: a song is still starting\n");
-        fflush(stderr);
-        return -2;
-    }
-    /* Defer during the player's post-restart settle window: a route sent now could be reverted by the
-     * player's late init and leave the caches latched on a stale route. Return "not routed" so no caller
-     * latches g_bt_autorouted; the auto-route poll (which keeps firing) routes on the first tick past the
-     * window. Guarding here covers every path into routing (poll, connect-completion, and a device tap). */
-    if (ui_player_settling()) return -1;
-    track_state_t st;
-    ipc_get_state(&st);
-    int was_playing = g_playing;   /* real play state; raw st.state is unreliable (reports 0 while playing) so
-                                    * the old `st.state==1` was false during playback -> pause was SKIPPED */
-    if (!was_playing && ui_audio_running() == 1) {             /* sound is going out though position didn't show it yet: */
-        was_playing = 1;                                    /* treat as playing, so the route pauses and resumes it */
-        fprintf(stderr, "route BT: audio running though not seen playing - treating as playing\n");
-        fflush(stderr);
-    }
-    if (was_playing && ipc_send_cmd("0201000C0000") < 0) return -1;   /* pause; abort route if it can't be sent (don't switch output unpaused) */
-    /* N02 (Bluetooth findings, 21 Oct): every step is required. A rejected one ends the route: nothing is recorded as
-     * routed (the auto-route poll tries again later), the log names the step, and if the music was paused for the
-     * switch the user is told, since no blind play/pause toggle is sent to undo it. */
-    char f[48];
-    if (ui_bt_codec_frame(norm, f, sizeof f) < 0) return -1;   /* 06b3 with SBC (VALUE1 0) + MAC payload, as always */
-    const char *const steps[] = {
-        "0666000C0006",                                 /* stock pre-stop: normalize local output state */
-        "0642000C0000",                                 /* reset network/output mode */
-        "0657000C0008",                                 /* work-mode 8 (required orchestration, not our work_mode) */
-        "06c1000C0000",                                 /* initialize the player's BT subsystem */
-        "0666000C0002",                                 /* out_dev = BT source */
-        "0657000C0008",
-        f,                                              /* the route's SBC codec frame for this device */
-    };
-    for (unsigned i = 0; i < sizeof steps / sizeof *steps; i++) {
-        if (ipc_send_cmd(steps[i]) < 0) {
-            fprintf(stderr, "route BT %s incomplete: step %u (%.12s) rejected%s\n", norm, i + 1, steps[i],
-                    was_playing ? "; music was paused for it" : "");
-            fflush(stderr);
-            if (was_playing) ui_toast("Bluetooth didn't start - press Play to resume");
-            return -1;
-        }
-        if (i == 4) modes_output_reset();                /* no longer on SPDIF / USB audio */
-    }
-    if (st.volume_seq) {
-        char v[16];
-        snprintf(v, sizeof v, "0715000C%04X", st.volume);
-        ipc_send_cmd(v);
-    }
-    /* Safe minimal resume; deterministic load/play remains a future improvement. */
-    if (st.have_track && st.position_ms > 0) ui_seek_to(st.position_ms);  /* resume position, not restart */
+    /* discfw has already moved the sound and picked the codec: note it */
     snprintf(g_route_mac, sizeof g_route_mac, "%s", norm);
-    ui_bt_codec_upgrade_arm(norm, 1);                      /* AAC/LDAC chosen: switch once BlueALSA has the PCM (no-op for SBC) */
-    if (was_playing) {
-        /* AAC/LDAC: switching codec renegotiates the link, which stopped songs a few seconds in (#13). So the music
-         * waits, paused, until the switch is done (route_hold_tick), and plays on the final codec. SBC: play now. */
-        if (bt_codec_upgrade_pending()) route_hold_start(norm);
-        else {
-            ipc_send_cmd("0201000C0000");
-            resume_guard_start(1, norm, 1);
-        }   /* play; the pause/play was a guess */
-    }
-    fprintf(stderr, "route BT %s (playing=%d pos=%ldms)\n", norm, was_playing, st.position_ms);
-    fflush(stderr);
     return 0;
 }
 int ui_route_analog(void) {
-    if (modes_output_busy()) return -1;
     if (!ui_local_playback_allowed()) return -1;
     if (!g_route_mac[0]) return 0;                       /* already on local/analog */
-    if (ON_DISCFW) {
-        g_route_mac[0] = 0;
-        return 0;
-    }
-    track_state_t st;
-    ipc_get_state(&st);
-    int was_playing = g_playing;   /* real play state (raw st.state reports 0 while playing) */
-    if (was_playing && ipc_send_cmd("0201000C0000") < 0) return -1;   /* pause; abort route if it can't be sent (don't switch output unpaused) */
-    /* the route commands must land; if either fails, keep g_route_mac set + return failure so a
-     * retry re-runs - clearing it would falsely say "on analog" and leave the player stuck on BT. */
-    if (ipc_send_cmd("0666000C0006") < 0) return -1;     /* out_dev = analog/local DAC */
-    if (ipc_send_cmd("0657000C0008") < 0) return -1;
-    if (st.have_track && st.position_ms > 0) ui_seek_to(st.position_ms);
-    if (was_playing) ipc_send_cmd("0201000C0000");       /* play */
     g_route_mac[0] = 0;
-    ui_bt_codec_upgrade_cancel();
-    ui_route_hold_cancel();
-    ui_resume_guard_cancel();   /* nothing of the BT route outlives it */
-    fprintf(stderr, "route analog (playing=%d)\n", was_playing);
-    fflush(stderr);
     return 0;
 }
 
-/* Working-mode (audio SOURCE) switch. Replays the stock V2.28 sequences captured + live-verified
- * 2026-08-23: each sets the gadget selector byte (0642) + audio route (0657); the
- * player's state-machine thread reads the 0642 byte edge-triggered and (re)builds the USB gadget.
- * 0=Local 1=USB-DAC 2=BT-Receiving 3=USB-Storage. Pause first so the path isn't reconfigured mid-
- * output; only Local resumes (the others hand audio to the host/BT, where local playback is moot). */
-/* Best-effort mirror of the current source mode. diskOS boots the player forced to LOCALPLAYER, so
- * 0 is correct at startup; it is not authoritative after a bare mq_ui restart mid-mode, so it is used
+/* Audio source: 0 = this Disc, 1 = USB DAC, 2 = Bluetooth receiving, 3 = USB storage. */
+/* Best-effort mirror of the current source mode. 0 is
+ * correct at startup; it is not authoritative after a bare mq_ui restart mid-mode, so it is used
  * only to show the picker checkmark, never to block a switch (Local must always be re-issuable). */
-/* _Atomic: written on the UI thread (ui_set_source_mode) and READ on the coldplug worker thread
- * (coldplug_should_run / coldplug_thread). A plain int here is a C11 data race; the atomic makes the
- * load/store well-defined (seq_cst) without a mutex for this single word. */
+/* _Atomic: worker threads read it too. */
 static _Atomic int g_source_mode = 0;
 int ui_get_source_mode(void) {
     return g_source_mode;
 }
 
-/* SD operations share an admission gate. It closes before an export is queued and
- * reopens only after that export was observed and its return mount is confirmed. */
-static int sd_exported_to_host(void);
-static int coldplug_mounted(void);
-static int rmguard_dir_ok(const char *dir);
+/* The card. Readers hold an sd_io lease, writers count themselves in g_sd_writers; both are refused while the card isn't
+ * mounted and during a Restart. In USB storage mode discfw doesn't mount it. */
+static int sd_mounted(void);
 static _Atomic int g_sd_writable = 1;
 static _Atomic int g_sd_writers = 0;
-static _Atomic int g_sd_hold = 0;
-/* Player-launch verdict as the UI sees it: -1 = still pending, 0 = launched unprotected/unconfirmed,
- * 1 = this player's launch was confirmed guarded AND locally owned. Atomic because worker threads read
- * it through storage_media_local(). Admission stays CLOSED for anything but 1, which is why this is
- * separate from g_sd_hold: a PENDING verdict must not poison g_sd_phase the way a real hold does. */
-static _Atomic int g_launch_verdict = -1;
-static pthread_mutex_t g_sd_mode_mu = PTHREAD_MUTEX_INITIALIZER;
-#define SD_EXPORT_MARKER "/tmp/.diskos_sd_export_intent"
-typedef enum { SD_LOCAL, SD_DRAIN, SD_WAIT_HOST, SD_HOST, SD_WAIT_LOCAL, SD_UNKNOWN } sd_phase_t;
-static sd_phase_t g_sd_phase = SD_LOCAL;
-static uint32_t g_sd_deadline;
-static int g_sd_return_mode;
-static int g_sd_reissue;
+/* 0 until sd_start_cb runs, half a second into the main loop: nothing reads the card before the first screen is up. */
+static _Atomic int g_sd_started = 0;
 /* Main loop rest. When no finger is down the loop sleeps until the next LVGL timer (animation frames included), a
  * touch on the panel, or news from the player or a worker thread - instead of waking every 30 ms to look. Workers
  * that hand results to the loop body (not to a timer) call ui_loop_wake(). The write end is non-blocking: a full
@@ -806,22 +494,14 @@ void ui_loop_wake(void) {
     }
 }
 static void storage_tick(lv_timer_t *t);
-/* storage_tick runs every 100 ms while a card handoff is moving, and once a second when there is nothing to do (a
- * settled local card, USB storage handed over, or a held card). Each transition into a moving phase calls
- * storage_fast(), so the first step after it is as prompt as before. */
-static lv_timer_t *g_t_storage;
-static void storage_fast(void) {
-    if (g_t_storage) lv_timer_set_period(g_t_storage, 100);
-}
 static int storage_media_local(void);
-static int storage_host_confirmed(void);
 int ui_local_playback_allowed(void) {
-    return atomic_load(&g_launch_verdict) == 1 && g_sd_phase == SD_LOCAL && !g_sd_hold && sd_io_healthy();
+    return atomic_load(&g_sd_started);
 }
 
 /* SD quiesce for a device Restart: closes both admission paths (sd_io leases and sd_write_begin writers) and keeps
  * storage_tick from reopening them while set (it otherwise resumes a closed-but-local card within ~100 ms). The caller
- * polls ui_sd_quiesce_drained() and either reboots or ends the quiesce, which reopens only a still-local card. */
+ * polls ui_sd_quiesce_drained() and either reboots or ends the quiesce, which reopens it. */
 static _Atomic int g_sd_quiesce = 0;
 void ui_sd_quiesce_begin(void) {
     discshelf_stop();
@@ -834,14 +514,12 @@ int ui_sd_quiesce_drained(void) {
 }
 void ui_sd_quiesce_end(void) {
     atomic_store(&g_sd_quiesce, 0);
-    if (g_sd_phase == SD_LOCAL && !g_sd_hold) {
-        atomic_store(&g_sd_writable, 1);
-        sd_io_resume();
-    }
+    atomic_store(&g_sd_writable, 1);
+    sd_io_resume();
 }
 int sd_write_begin(void) {
     atomic_fetch_add(&g_sd_writers, 1);
-    if (!atomic_load(&g_sd_writable) || sd_exported_to_host()) {
+    if (!atomic_load(&g_sd_writable)) {
         atomic_fetch_sub(&g_sd_writers, 1);
         return 0;
     }
@@ -850,118 +528,8 @@ int sd_write_begin(void) {
 void sd_write_end(void) {
     atomic_fetch_sub(&g_sd_writers, 1);
 }
-int ui_source_switch_failed(void) {
-    return g_sd_phase == SD_UNKNOWN || g_sd_hold;
-}
-int ui_source_switch_pending(void) {
-    return g_sd_phase == SD_DRAIN || g_sd_phase == SD_WAIT_HOST || g_sd_phase == SD_WAIT_LOCAL;
-}
-/* State is recorded before sending a request, so a UI restart cannot forget a
- * queued export. E/H/R distinguish an unobserved export from a confirmed one. */
-static int storage_mark(char phase, int mode) {
-    char tmp[] = SD_EXPORT_MARKER ".XXXXXX";
-    int fd = mkstemp(tmp);
-    if (fd < 0) return 0;
-    char b[8];
-    int n = snprintf(b, sizeof b, "%c %d\n", phase, mode);
-    int ok = write(fd, b, (size_t)n) == n && fsync(fd) == 0;
-    if (close(fd) != 0) ok = 0;
-    if (!ok || rename(tmp, SD_EXPORT_MARKER) != 0) {
-        unlink(tmp);
-        return 0;
-    }
-    return 1;
-}
-/* Verifying our own PATH is not enough: the already-running stock player can
- * have inherited an unprotected environment from an older boot image. */
-static int storage_player_guarded(void) {
-    DIR *d = opendir("/proc");
-    if (!d) return 0;
-    struct dirent *e;
-    int found = 0, ok = 1;
-    while (ok && (e = readdir(d))) {
-        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
-        char p[320], comm[64];
-        snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
-        FILE *f = fopen(p, "r");
-        if (!f) continue;
-        char *got = fgets(comm, sizeof comm, f);
-        fclose(f);
-        if (!got || strcmp(comm, "mq_player\n")) continue;
-        found++;
-        snprintf(p, sizeof p, "/proc/%s/environ", e->d_name);
-        f = fopen(p, "r");
-        if (!f) {
-            ok = 0;
-            break;
-        }
-        char env[8192];
-        size_t n = fread(env, 1, sizeof env - 1, f);
-        int err = ferror(f);
-        fclose(f);
-        env[n] = 0;
-        if (err || n == sizeof env - 1) {
-            ok = 0;
-            break;
-        }
-        int guarded = 0;
-        for (size_t i = 0; i < n; i += strlen(env + i) + 1) {
-            if (strncmp(env + i, "PATH=", 5)) continue;
-            char *path = env + i + 5, *sep = strchr(path, ':');
-            if (sep) *sep = 0;
-            guarded = path[0] == '/' && rmguard_dir_ok(path);
-            break;
-        }
-        if (!guarded) ok = 0;
-    }
-    closedir(d);
-    return found > 0 && ok;
-}
-static int source_send(int mode) {
-    {
-        ui_route_forget("source change");
-        bt_autoroute_reset();
-    }   /* the source owns the output now */
-    if (ipc_send_cmd("0666000C0006") < 0) return -1;
-    modes_output_reset();                                /* every source change starts from the internal DAC route */
-    switch (mode) {
-        case 0:
-            if (ipc_send_cmd("0642000C0000") < 0) return -1;
-            return ipc_send_cmd("0657000C0008");
-        case 1:                                          /* USB DAC: the player's own USB DAC work mode (1). With 8 (local
-                                                          * playback) the gadget binds and the host plays, but the player
-                                                          * never reads the incoming audio: silent on the latest firmware. */
-            if (ipc_send_cmd("0642000C0002") < 0) return -1;
-            return ipc_send_cmd("0657000C0001");
-        case 2:
-            if (ipc_send_cmd("0818000C0000") < 0 || ipc_send_cmd("0642000C0000") < 0) return -1;
-            return ipc_send_cmd("0657000C0006");
-        case 3:
-            if (ipc_send_cmd("0642000C0001") < 0) return -1;
-            return ipc_send_cmd("0657000C0008");
-            /* BT streaming and AirPlay: the 0657 values verified on the hardware before the 1.2.0 rebase (WORK_MODE 5 and a
-             * listener on port 5000 for AirPlay). The rebase took upstream's switch, which has no such modes, so these two
-             * rows silently did nothing since. */
-        case 4:
-            if (ipc_send_cmd("0642000C0000") < 0) return -1;
-            return ipc_send_cmd("0657000C0007");
-        case 5:
-            if (ipc_send_cmd("0642000C0000") < 0) return -1;
-            return ipc_send_cmd("0657000C000A");
-    }
-    return -1;
-}
-static void storage_unknown(const char *why) {
-    sd_io_hold();
-    atomic_store(&g_sd_writable, 0);
-    sonic_stop();
-    g_sd_phase = SD_UNKNOWN;
-    fprintf(stderr, "storage: %s; SD access remains held\n", why);
-    fflush(stderr);
-    ui_toast("Storage state uncertain - reboot device");
-}
-/* On discfw a working mode is a boot mode: discsys restarts the Disc into it, and back. */
-static int discfw_source_mode(int mode) {
+/* A working mode is a boot mode: discsys restarts the Disc into it, and back. */
+int ui_set_source_mode(int mode) {
     static const char *const NAME[] = { "player", "usbdac", "btrx", "storage" };
     if (mode < 0 || mode > 3) {
         ui_toast("Not available on this firmware");
@@ -979,222 +547,15 @@ static int discfw_source_mode(int mode) {
     ui_toast("Restarting...");
     return 0;
 }
-int ui_set_source_mode(int mode) {
-    if (ON_DISCFW) return discfw_source_mode(mode);
-    if (modes_output_busy()) {
-        ui_toast("Switching output - try again");
-        return -1;
-    }
-    if (mode < 0 || mode > 5) return -1;                 /* 0 Playback, 1 USB DAC, 2 BT DAC, 3 USB storage, 4 BT streaming, 5 AirPlay */
-    if (modes_output_route() == OUT_USB) {
-        if (mode == 0) return modes_output_mode_switch(OUT_INTERNAL);
-        ui_toast("Return to playback before changing USB mode");
-        return -1;
-    }
-    if (mode != 5) ma_mode_leaving();                    /* MA Sendspin rides on AirPlay: another mode turns it off */
-    if (ui_source_switch_pending()) {
-        ui_toast("Storage is switching");
-        return -1;
-    }
-    if (g_sd_phase == SD_UNKNOWN || g_sd_hold || !sd_io_healthy()) {
-        ui_toast("SD access is held this boot");
-        return -1;
-    }
-    /* Every source change drives the player (and USB/card ownership with it), so none may happen before this
-     * boot's launch verdict has qualified the player - a PENDING or negative verdict refuses it too. */
-    if (atomic_load(&g_launch_verdict) != 1) {
-        ui_toast("SD access is not ready yet");
-        return -1;
-    }
-    if (mode == 3) {
-        if (g_sd_phase == SD_HOST) return 0;
-        if (!scanner_yield()) {
-            ui_toast("Let the library scan finish first");
-            return -1;
-        }
-        if (!storage_player_guarded()) {
-            ui_toast("Storage protection is unavailable");
-            return -1;
-        }
-        if (!storage_media_local()) {
-            ui_toast("SD card is not ready");
-            return -1;
-        }
-        struct timespec ts;
-        clock_gettime(CLOCK_REALTIME, &ts);
-        ts.tv_nsec += 200000000L;
-        if (ts.tv_nsec >= 1000000000L) {
-            ts.tv_sec++;
-            ts.tv_nsec -= 1000000000L;
-        }
-        if (pthread_mutex_timedlock(&g_sd_mode_mu, &ts) != 0) {
-            ui_toast("SD card is busy - try again");
-            return -1;
-        }
-        if (!storage_mark('D', 3)) {
-            pthread_mutex_unlock(&g_sd_mode_mu);
-            ui_toast("Couldn't prepare USB storage");
-            return -1;
-        }
-        sd_io_hold();
-        atomic_store(&g_sd_writable, 0);
-        g_source_mode = 3;
-        g_sd_phase = SD_DRAIN;
-        sonic_stop();
-        g_sd_deadline = lv_tick_get() + 20000;
-        storage_fast();
-        art_cancel();
-        pthread_mutex_unlock(&g_sd_mode_mu);
-        return 0;
-    }
-    if (g_sd_phase == SD_HOST) {
-        if (!storage_mark('R', mode)) {
-            ui_toast("Couldn't leave USB storage");
-            return -1;
-        }
-        g_sd_return_mode = mode;
-        g_sd_phase = SD_WAIT_LOCAL;
-        g_sd_deadline = lv_tick_get() + 20000;
-        storage_fast();
-        if (source_send(mode) < 0) {
-            storage_unknown("return request failed");
-            return -1;
-        }
-        return 0;
-    }
-    int was_playing = g_playing;
-    if (was_playing && ipc_send_cmd("0201000C0000") < 0) {
-        ui_toast("Player is busy - try again");
-        return -1;
-    }
-    if (source_send(mode) < 0) {
-        ui_toast("Couldn't switch mode");
-        return -1;
-    }
-    g_source_mode = mode;
-    if (mode == 0 && was_playing) ipc_send_cmd("0201000C0000");
-    return 0;
-}
-static void storage_resume_local(void) {
-    if (unlink(SD_EXPORT_MARKER) != 0 && errno != ENOENT) {
-        storage_unknown("cannot clear handoff state");
-        return;
-    }
-    if (!sd_io_resume()) {
-        storage_unknown("local mount changed during return");
-        return;
-    }
-    atomic_store(&g_sd_writable, 1);
-    g_sd_phase = SD_LOCAL;
-    g_source_mode = g_sd_return_mode;
-    g_sd_reissue = 0;
-    albumwall_prewarm_seed();
-    fprintf(stderr, "storage: local mount confirmed; SD readers and artwork cache resumed\n");
-    fflush(stderr);
-}
+/* Every 100 ms until the card is open, then once a second. */
 static void storage_tick(lv_timer_t *t) {
-    if (t) {
-        int moving = g_sd_phase == SD_DRAIN || g_sd_phase == SD_WAIT_HOST || g_sd_phase == SD_WAIT_LOCAL ||
-                     (g_sd_phase == SD_LOCAL && !sd_io_allowed());
-        lv_timer_set_period(t, moving ? 100 : 1000);
-    }
-    if (g_sd_hold || atomic_load(&g_sd_quiesce)) return;   /* a Restart is draining the card: never reopen it here */
-    if (!sd_io_healthy()) {
-        if (g_sd_phase != SD_UNKNOWN) storage_unknown("artwork decoder did not exit");
-        return;
-    }
-    if (g_sd_phase == SD_LOCAL) {
-        if (!sd_io_allowed() && storage_media_local()) {
-            if (sd_io_resume() && mdb_library_empty() && !mdb_load_failed()) scanner_start();
-        }
-        return;
-    }
-    if (g_sd_phase == SD_DRAIN) {
-        if (sd_io_active() == 0 && atomic_load(&g_sd_writers) == 0) {
-            if (!storage_mark('E', 3)) {
-                storage_unknown("cannot record export request");
-                return;
-            }
-            g_sd_phase = SD_WAIT_HOST;
-            g_sd_deadline = lv_tick_get() + 20000;
-            if (g_playing && ipc_send_cmd("0201000C0000") < 0) {
-                storage_unknown("pause request failed");
-                return;
-            }
-            if (source_send(3) < 0) storage_unknown("export request failed");
-            return;
-        }
-        if ((int32_t)(lv_tick_get() - g_sd_deadline) >= 0) {
-            /* No export command was sent. Existing readers must finish before the
-             * gate can reopen; never claim a transfer occurred. */
-            storage_unknown("SD readers did not finish");
-        }
-    } else if (g_sd_phase == SD_WAIT_HOST) {
-        if (storage_host_confirmed() && !coldplug_mounted()) {
-            if (!storage_mark('H', 3)) {
-                storage_unknown("cannot record completed export");
-                return;
-            }
-            g_sd_phase = SD_HOST;
-            g_sd_reissue = 0;
-            fprintf(stderr, "storage: export confirmed with no local mount\n");
-            fflush(stderr);
-        } else if ((int32_t)(lv_tick_get() - g_sd_deadline) >= 0) storage_unknown("export not confirmed");
-        /* A recovered E/R marker must not drive the player before this launch is qualified: the reissue
-         * is a storage TRANSITION, so it belongs behind the same gate as every other card access. */
-        else if (g_sd_reissue && atomic_load(&g_launch_verdict) == 1 && source_send(3) == 0) g_sd_reissue = 0;
-    } else if (g_sd_phase == SD_WAIT_LOCAL) {
-        if (storage_media_local()) {
-            storage_resume_local();
-            return;
-        }
-        if ((int32_t)(lv_tick_get() - g_sd_deadline) >= 0) storage_unknown("return mount not confirmed");
-        /* same gate as the recovered export above: a recovered R marker must not drive the player before
-         * this launch is qualified */
-        else if (g_sd_reissue && atomic_load(&g_launch_verdict) == 1 && source_send(g_sd_return_mode) == 0)
-            g_sd_reissue = 0;
-    }
+    if (t) lv_timer_set_period(t, sd_io_allowed() ? 1000 : 100);
+    if (atomic_load(&g_sd_quiesce)) return;   /* a Restart is draining the card: never reopen it here */
+    if (!sd_io_allowed() && storage_media_local() && sd_io_resume() && mdb_library_empty() && !mdb_load_failed()) scanner_start();
 }
 static void storage_init(void) {
     sd_io_init(storage_media_local);
-    FILE *f = fopen(SD_EXPORT_MARKER, "r");
-    if (f) {
-        char phase = 0;
-        int mode = 0;
-        int n = fscanf(f, "%c %d", &phase, &mode);
-        fclose(f);
-        atomic_store(&g_sd_writable, 0);
-        if (n == 2 && (phase == 'H' || phase == 'E') && storage_host_confirmed() && !coldplug_mounted()) {
-            g_sd_phase = storage_mark('H', 3) ? SD_HOST : SD_UNKNOWN;
-            g_source_mode = 3;
-        } else if (n == 2 && phase == 'E' && mode == 3) {
-            g_sd_phase = SD_WAIT_HOST;
-            g_source_mode = 3;
-            g_sd_reissue = 1;
-            g_sd_deadline = lv_tick_get() + 20000;
-        } else if (n == 2 && phase == 'R' && mode >= 0 && mode < 3) {
-            g_sd_phase = SD_WAIT_LOCAL;
-            g_sd_return_mode = mode;
-            g_source_mode = 3;
-            g_sd_reissue = 1;
-            g_sd_deadline = lv_tick_get() + 20000;
-        } else if (n == 2 && phase == 'D' && !sd_exported_to_host()) {
-            /* D is always replaced by E before any export command is sent. */
-            if (unlink(SD_EXPORT_MARKER) == 0) {
-                g_sd_phase = SD_LOCAL;
-                atomic_store(&g_sd_writable, 1);
-            }
-            else g_sd_phase = SD_UNKNOWN;
-        } else g_sd_phase = SD_UNKNOWN;
-    } else if (errno != ENOENT || sd_exported_to_host()) {
-        g_sd_phase = SD_UNKNOWN;
-        atomic_store(&g_sd_writable, 0);
-    }
-    if (g_sd_hold) {
-        g_sd_phase = SD_UNKNOWN;
-        atomic_store(&g_sd_writable, 0);
-    }
-    if (g_sd_phase == SD_LOCAL && !g_sd_hold) sd_io_resume();
+    sd_io_resume();
 }
 
 static int book_session_active(void);   /* fwd: an audiobook is the active playback context (defined with the book statics) */
@@ -1260,31 +621,13 @@ void ui_reapply_audio(void) {
 static void reapply_retry_cb(lv_timer_t *t) {
     (void)t;
     g_reapply_tmr = NULL;                       /* one-shot: LVGL deletes it after this call */
-    if (modes_output_busy()) {
-        reapply_later();
-        return;
-    }  /* an output switch owns the player right now: try later */
     reapply_send_all();
 }
 static void reapply_audio_body(void) {
-    /* NOTE: the v2.40 local-init (0666 route + 0657 LOCALPLAYER work-mode, which fixes the "g_fiio_local
-     * is null" / NO_WORK_MODE start_local failure) is DELIBERATELY NOT sent here. This runs at boot-ready
-     * and on reconnect, when a freshly-booted player is still idle-fresh - sending 0666 then either wedges
-     * it or doesn't stick (device-verified: work-mode stayed NULL despite this running at cold boot). The
-     * local-init is instead handled by the v2.40 work-mode handshake (localplayer_workmode_cb), which uses the
-     * player's a607 mode oracle to set + confirm LOCALPLAYER once the player is ready - see there. */
-    /* defaults match the device's observed current state (DRE on, Gain low, analog out,
-     * Slow-LL filter) so a boot re-apply doesn't change the sound until the user does. */
     g_mode_applied = -1;   /* a fresh or reconnected player: unknown until the mode below is re-sent */
-    modes_output_reset();  /* a fresh or reconnected player is on the internal DAC: the SPDIF setting mirrors that */
 }
 static void reapply_sends(void) {
     ui_set_dre(simple_cfg_get_int("audio_dre",    1));
-    ui_set_gain(simple_cfg_get_int("audio_gain",  0));
-    /* Output route (raw 0666) is deliberately not reapplied here: this also runs on player
-     * RECONNECT, and sending 0666 to a freshly-booted player can wedge it (see the reconnect
-     * warning below). Analog is the boot default; SPDIF / USB audio are chosen per player run
-     * (modes.c, never persisted), so there is no output route to restore here. */
     ui_set_dac_filter(simple_cfg_get_int("audio_filter", 1));
     ui_set_replay_gain(simple_cfg_get_int("replay_gain", 0));
     /* The rest of the managed settings, reapplied so a player restart/reconnect can't leave the
@@ -1297,8 +640,6 @@ static void reapply_sends(void) {
         else if (wm >= 0 && wm <= 4) ui_set_workmode(wm);                  /* stored play mode; don't let a garbage cfg get rewritten to 0 */
         int mp = simple_cfg_get_int("memory_play", -1);
         if (mp >= 0)             ui_set_memory(mp);    /* Resume Playback */
-        int gp = simple_cfg_get_int("gapless", -1);
-        if (gp >= 0)             ui_set_gapless(gp);
         int mv = simple_cfg_get_int("max_vol", -1);
         if (mv >= 10)            ui_set_maxvol(mv);    /* <10 or unset = skip */
         int bl = simple_cfg_get_int("balance", -100);
@@ -1309,160 +650,10 @@ static void reapply_sends(void) {
  * confirm via the next a2 track update (the verified oracle); g_play_pending holds
  * the start tick (0 = nothing pending). Cleared on track update or a 6s timeout. */
 static uint32_t g_play_pending = 0;
-/* ---- Resume guard (issue #13: songs stopping ~6 s into a playlist on Bluetooth) --------------------------------
- * A Bluetooth re-route (the player restarts its audio when a new list is built and the auto-route sends it back to
- * the headphones) pauses and resumes with one toggle chosen by a guess at the play state, which can leave the song
- * stopped. Position-based play state can't tell that apart from a pause on the headphones or a song's end, so the
- * guard is narrow:
- *  - it watches only while the same headphones, player session and track are current, and stops at a song's end or
- *    when the user presses Play/Pause on screen (ui_resume_guard_cancel), or after 10 s;
- *  - after a re-route (reason 1), if position stops moving for 3.5 s it presses play once; if music still doesn't move,
- *    it shows a hint instead of acting again;
- *  - after an AAC/LDAC switch (reason 2) it only shows the hint: it never presses play, never changes the codec and
- *    never remembers a "failed" codec from a stop alone. */
-static uint32_t g_rg_until, g_rg_still;
-static unsigned g_rg_generation, g_rg_path_seq;
-static int g_rg_pos_id, g_rg_reason, g_rg_resumed;
-static char g_rg_mac[20], g_rg_path[TRACK_PATH];
-void ui_resume_guard_cancel(void) {
-    g_rg_until = 0;
-}
-static void resume_guard_start(int reason, const char *mac, int force) {
-    ui_resume_guard_cancel();
-    if (!force && !g_playing && !g_play_pending) return;  /* nothing was playing: nothing to protect */
-    track_state_t st;
-    ipc_get_state(&st);
-    if (!mac || !mac[0] || strcmp(mac, ui_route_mac()) || !st.have_track) return;
-    snprintf(g_rg_mac, sizeof g_rg_mac, "%s", mac);
-    snprintf(g_rg_path, sizeof g_rg_path, "%s", st.path);
-    g_rg_path_seq = st.path_seq;
-    g_rg_pos_id = st.pos_id;
-    g_rg_generation = ipc_generation();
-    g_rg_reason = reason;
-    g_rg_resumed = 0;
-    g_rg_still = 0;
-    g_rg_until = (lv_tick_get() + 10000) | 1;
-}
-void ui_resume_guard_arm(int reason, const char *mac) {
-    resume_guard_start(reason, mac, 0);
-}
-static void resume_guard_tick(int playing) {
-    if (!g_rg_until) return;
-    uint32_t now = lv_tick_get();
-    track_state_t st;
-    ipc_get_state(&st);
-    if ((int32_t)(now - g_rg_until) > 0 || g_rg_generation != ipc_generation()
-       || strcmp(g_rg_mac, ui_route_mac()) || !st.have_track
-       || strcmp(g_rg_path, st.path) || g_rg_pos_id != st.pos_id || g_rg_path_seq != st.path_seq
-       || (st.duration_ms > 0 && st.position_ms >= st.duration_ms - 1500)) {
-        ui_resume_guard_cancel();
-        return;                 /* something else changed, or the song is ending: not ours */
-    }
-    if (playing) {
-        g_rg_still = 0;
-        return;
-    }
-    if (!g_rg_still) {
-        g_rg_still = now | 1;
-        return;
-    }
-    if (lv_tick_elaps(g_rg_still) < 3500) return;
-    g_rg_still = 0;
-    /* "Not playing" here only means the position stopped moving, which can also be
-     * late position reports while the music plays. The only command we have is a play/pause TOGGLE, which would then
-     * PAUSE working audio (seen as a song pausing ~5-6 s in). So the guard never sends one: it only offers the hint. */
-    ui_resume_guard_cancel();
-    fprintf(stderr, "resume guard: position not advancing for 3.5 s after a %s; hint shown, no command sent\n",
-            g_rg_reason == 2 ? "codec switch" : "route");
-    fflush(stderr);
-    ui_toast("Playback paused - press Play to resume");
-}
 static char g_play_initpath[TRACK_PATH] = "";   /* track path at play-initiation (for the pending-clear) */
 static char g_play_inittitle[160] = "";  /* title at play-init: tracks of one CUE/ISO share a path, so a title change also confirms */
 static int g_play_initposid = 0;         /* a2 pos_id (LIST_SONG_0.ID) at play-init: a change is a row change even inside one shared file */
 static long g_play_initpos = 0;          /* position at play-init: a backward jump = restart (same-track replay) */
-/* V2.40 LOCALPLAYER work-mode one-shot. Mechanism (RE'd from mq_player_v240):
- *  - v2.40's player needs 0666(local route)+0657(LOCALPLAYER work-mode) set at runtime or local
- *    start_local fails ("work mode NULL"/NO_WORK_MODE -> g_fiio_local null). Protocol 0657=8 maps to
- *    internal work-mode 1 (LOCALPLAYER); 0 = NO_WORK_MODE.
- *  - WHY an early 0657 doesn't stick: an async mode-control thread (player 0x4dca64) keeps running after
- *    the /player command server goes live. It runs ~50x100ms polls + up to ~2s of 1s sleeps (~7s worst
- *    case), calling close_player() (resets work-mode to 0) and re-initing per late hardware state - which
- *    clobbers any 0657 sent inside that window. So we wait past it (~8s guard; we use 9s) before sending.
- *  - why there is no a607 oracle on /ui: the 0607 query handler writes its a607 reply to a SEPARATE
- *    fd-based transport (mask 0, raw write to fd 0x83e5f4), never the /ui mqueue - so we can never see it.
- *    There is NO deterministic /ui frame meaning "late init finished". a1=needs playback, a2=server
- *    liveness only, a714=volume. The best anchor is: solicit a2 with 02020008, then a fixed settle delay.
- *  - IDLE PLAYER IS SILENT: a fresh cold-boot player emits nothing unsolicited, so ipc_rx_frames() stays
- *    0 forever unless we poke it. We therefore actively send 02020008 every tick until it answers (a2),
- *    anchor the settle timer on that first response, then send 0666+0657 EXACTLY ONCE per player
- *    generation. Gated Local source + analog output (g_route_mac empty) so it never stomps a BT A2DP
- *    route, never while a play is pending. The play-timeout handler re-asserts once as a safety net. */
-static unsigned g_play_sent_gen = 0xFFFFFFFFu;   /* ipc generation in which a play command was last sent: that generation's one-shot is moot */
-void ui_note_transport_sent(void) {
-    g_play_sent_gen = ipc_generation();
-}
-static void localplayer_workmode_cb(lv_timer_t *t) {
-    /* These commands drive the player and its USB/card ownership, so they need the same admission as any
-     * other card access: a qualified launch verdict, SD not held, no decoder fault. A pending verdict waits
-     * (the timer retries), it is never a reason to go ahead. */
-    if (!ui_local_playback_allowed()) return;
-    static unsigned done_gen = 0xFFFFFFFFu;   /* generation whose one-shot we've already sent */
-    static unsigned wait_gen = 0xFFFFFFFFu;   /* generation whose settle timer is running */
-    static uint32_t wait_start = 0;
-    static unsigned rx_gen  = 0xFFFFFFFFu;    /* generation the rx_base snapshot belongs to */
-    static unsigned rx_base = 0;              /* cumulative rx_frames at the start of this generation */
-    if (!fw_needs_localplayer_init()) {
-        lv_timer_del(t);
-        return;
-    }
-    if (ui_get_source_mode() != 0 || g_route_mac[0]) return;   /* only while Local source + analog output */
-    if (modes_output_busy()) return;                            /* an output switch owns 0666/0642/0657 right now */
-    if (g_play_pending) return;                                 /* never inject 0666 into a starting play */
-    if (book_session_active()) return;                          /* never re-init the route under an active book: 0666 interrupts the stream (books clear g_play_pending, so this is the remaining guard) */
-    unsigned gen = ipc_generation();
-    unsigned rx  = ipc_rx_frames();           /* CUMULATIVE across generations -> anchor per-generation via rx_base */
-    if (rx_gen != gen) {
-        rx_gen = gen;
-        rx_base = rx;
-    }           /* new generation -> snapshot the count */
-    if (rx == rx_base) {
-        ipc_send_probe("02020008");
-        return;
-    }   /* SOLICIT: THIS generation's player hasn't answered yet (idle player is silent) */
-    if (gen == done_gen) return;                                /* already sent this generation */
-    if (g_play_sent_gen == gen) {                                /* a play was started this generation (the play path sends its own preamble while stopped): g_playing is only inferred, so never risk 0666 mid-stream */
-        done_gen = gen;
-        fprintf(stderr, "v2.40 workmode: local-init skipped, play already sent (gen %u)\n", gen);
-        fflush(stderr);
-        return;
-    }
-    uint32_t now = lv_tick_get();
-    if (wait_gen != gen) {
-        wait_gen = gen;
-        wait_start = now;
-        return;
-    }   /* first response this gen -> start settle */
-    if (now - wait_start < 9000) return;                        /* settle past the ~7s mode-control-thread window */
-    /* Already PLAYING locally (the user started a song inside the settle window): the player has a working local
-     * route and work-mode and the card isn't exported - exactly the state this one-shot exists to establish - and
-     * 0666 would close the stream mid-song (seen live on V2.57). Count this generation as initialised. */
-    if (g_playing) {
-        done_gen = gen;
-        fprintf(stderr, "v2.40 workmode: local-init skipped, already playing (gen %u)\n", gen);
-        fflush(stderr);
-        return;
-    }
-    /* USB gadget selector -> Local/no-export: tears down any mass-storage the stock player
-     * auto-bound from a persisted WORK_MODE=4 (recovers hand-deploys + belt-and-suspenders for
-     * the flashed boot gate). Sent past the settle window so the async mode-control thread can't
-     * clobber it. If the send fails, don't mark this generation done - retry next tick rather than
-     * leave the card exported. */
-    if (modes_local_init(1) < 0) return;   /* 0642 gadget (0 = none, 5 = USB host), 0666 local route (6 internal, 4 SPDIF, 3 USB audio: (re)inits the local device, creates g_fiio_local), 0657 8 LOCALPLAYER work-mode (fixes NO_WORK_MODE) */
-    done_gen = gen;   /* only mark this generation initialised once all three commands were actually sent */
-    fprintf(stderr, "v2.40 workmode: local-init sent once (gen %u)\n", gen);
-    fflush(stderr);
-}
 void ui_rescan_library(void) {
     if (scanner_active()) {
         if (scanner_cancel()) ui_toast("Cancelling scan...");
@@ -1609,32 +800,11 @@ static void scanner_poll(lv_timer_t *t) {
         ui_toast(b);
     }
 }
-static unsigned g_play_last_gen = 0xFFFFFFFFu;
-static uint32_t g_play_last_tick = 0;   /* generation + tick of the last play command we sent */
-/* Is a previous play still starting? g_playing lags the stream by seconds and 0666 under it releases the local output. */
-static int play_recent(void) {
-    return g_play_pending || (g_play_last_gen == ipc_generation() && lv_tick_elaps(g_play_last_tick) < 10000);
-}
-static void play_note_sent(void) {
-    g_play_last_gen = ipc_generation();
-    g_play_last_tick = lv_tick_get();
-}
 /* Authoritative play state (the main loop normalizes the unreliable raw st.state into g_playing:
  * 1=playing while position advances, else 0). Exposed so lastfm/route logic share one source of
  * truth instead of re-deriving play/pause from position deltas. */
 int ui_is_playing(void) {
     return g_playing;
-}
-/* Admission for an output-route switch (modes.c): NULL = go, else the toast reason. 0666 re-inits the output, so never
- * during a start-up, a book, another source, a BT route or the post-restart settle. */
-const char *ui_output_blocked(void) {
-    if (!ui_local_playback_allowed()) return "SD card is not ready";
-    if (ui_get_source_mode() != 0) return "Return to local playback first";
-    if (g_route_mac[0]) return "Bluetooth output is active";
-    if (ui_player_settling()) return "Player is starting - try again";
-    if (play_recent()) return "Player is busy - try again";
-    if (book_session_active()) return "Stop the audiobook first";
-    return NULL;
 }
 
 /* Optimistic play/pause icon hint. Play state is INFERRED from position advance with a grace period,
@@ -1690,125 +860,10 @@ static long g_ctx_pid, g_active_pid;
 static lv_obj_t *g_sd_ov;
 void ui_invalidate_play_scope(void) { /* v1.2 always rebuilds; no scope cache to invalidate */
 }
-/* ---- Is sound actually going out? -----------------------------------------------------------------------
- * Disco's "playing" is a guess from the song position moving; it can miss real playback (position reports late).
- * Before any action that would stop or interrupt music because it "isn't playing" - powering off, resetting the
- * output for a route, a play/pause toggle - ask the audio system as well: the kernel's playback state for the
- * Disc's own output, and BlueALSA's stream state for Bluetooth. 1 = sound is going out, 0 = not, -1 = can't tell. */
-#ifndef ASOUND_DIR
-#define ASOUND_DIR "/proc/asound"
-#endif
-int ui_alsa_running(void) {
-    DIR *d = opendir(ASOUND_DIR);
-    if (!d) return -1;
-    struct dirent *c;
-    int seen = 0, run = 0;
-    while (!run && (c = readdir(d))) {
-        if (strncmp(c->d_name, "card", 4) || !(c->d_name[4] >= '0' && c->d_name[4] <= '9')) continue;
-        char cp[512];
-        snprintf(cp, sizeof cp, ASOUND_DIR "/%s", c->d_name);
-        DIR *cd = opendir(cp);
-        if (!cd) continue;
-        struct dirent *p;
-        while (!run && (p = readdir(cd))) {
-            size_t l = strlen(p->d_name);
-            if (strncmp(p->d_name, "pcm", 3) || !l || p->d_name[l-1] != 'p') continue;   /* playback devices only */
-            for (int sub = 0; sub < 8 && !run; sub++) {
-                char sp[1024], line[96];
-                snprintf(sp, sizeof sp, "%s/%s/sub%d/status", cp, p->d_name, sub);
-                FILE *f = fopen(sp, "r");
-                if (!f) break;
-                seen = 1;
-                while (fgets(line, sizeof line, f)) if (!strncmp(line, "state:", 6) && strstr(line, "RUNNING")) {
-                    run = 1;
-                    break;
-                }
-                fclose(f);
-            }
-        }
-        closedir(cd);
-    }
-    closedir(d);
-    return run ? 1 : seen ? 0 : -1;
-}
-int ui_audio_running(void) {
-    if (ui_alsa_running() == 1) return 1;
-    if (g_route_mac[0]) return bt_audio_running() == 1 ? 1 : (ui_alsa_running() == 0 ? 0 : -1);
-    return ui_alsa_running();
-}
-/* ---- Start on the right codec ----------------------------------------------------------------------------
- * Right after headphones connect, the AAC/LDAC switch is still to come; switching rebuilds the Bluetooth link, which
- * stops a playing song. So a play request made in that moment waits: the switch goes ahead with nothing playing,
- * and the music starts once BlueALSA confirms the codec (or after 10 s, or if the route goes away). A second Play
- * press starts it at once. Covers every list play (songs, albums, playlists, queue) and Play on a paused song. */
-static struct {
-    int active, running, kind, list_type, pos1, build_idx, q_internal;
-    char name[384];
-    uint32_t since;
-} g_dp;
-static int play_waits_for_codec(void) {
-    return !g_dp.running && g_route_mac[0] && !g_playing && !g_hold_since && bt_codec_upgrade_pending()
-        && ui_audio_running() != 1;                              /* music already going out: don't hold anything back */
-}
-static void play_defer_note(void) {
-    if (!g_dp.active) {
-        g_dp.since = lv_tick_get() | 1;
-        ui_toast("Getting Bluetooth ready...");
-        fprintf(stderr, "play: waiting for the codec switch before starting\n");
-        fflush(stderr);
-    }
-    g_dp.active = 1;
-}
-static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_idx);
-static void play_defer_tick(void) {
-    if (!g_dp.active) return;
-    if (g_route_mac[0] && bt_codec_upgrade_pending() && lv_tick_elaps(g_dp.since) < 10000) return;
-    g_dp.active = 0;
-    g_dp.running = 1;
-    fprintf(stderr, "play: starting now (%s)\n", bt_codec_upgrade_pending() ? "codec switch still pending" : "codec ready");
-    fflush(stderr);
-    if (g_dp.kind == 1) {
-        int was = g_q_internal;
-        g_q_internal = g_dp.q_internal;
-        ui_play_list_ex(g_dp.list_type, g_dp.name, g_dp.pos1, g_dp.build_idx);
-        g_q_internal = was;
-    }
-    else ipc_send_cmd("0201000C0000");                         /* Play on a paused song */
-    g_dp.running = 0;
-}
-/* transport: Play pressed while a play waits -> start now; Play on a paused song before the switch -> wait */
-int ui_play_defer_transport(int is_toggle) {
-    if (!is_toggle) return 0;
-    if (g_dp.active) {
-        g_dp.since = lv_tick_get() - 10001;
-        play_defer_tick();
-        return 1;
-    }   /* impatient: go now */
-    if (play_waits_for_codec()) {
-        g_dp.kind = 2;
-        play_defer_note();
-        return 1;
-    }
-    return 0;
-}
 static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_idx) {
-    if (modes_output_busy()) {
-        ui_toast("Switching output - try again");
-        return 0;
-    }   /* an output switch (0666 re-init) is in flight or recovering */
     if (!ui_local_playback_allowed()) {
         ui_toast("Return to local playback first");
         return 0;
-    }
-    if (play_waits_for_codec()) {                                /* headphones just connected: switch first, then play */
-        g_dp.kind = 1;
-        g_dp.list_type = list_type;
-        g_dp.pos1 = pos1;
-        g_dp.build_idx = build_idx;
-        g_dp.q_internal = g_q_internal;
-        snprintf(g_dp.name, sizeof g_dp.name, "%s", name ? name : "");
-        play_defer_note();
-        return 1;
     }
     /* A music list play (not a custom playlist, type 5) makes the stock player build its queue from the
      * UNFILTERED SONG table. If a .m4b hasn't migrated out yet, it would leak into that queue - so ensure
@@ -1832,23 +887,6 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
     }   /* the frame must hold the whole name (a type-7 artist+album name is up to ~2x160 chars) */
     char f[420];
     int sent = 0;
-    g_play_sent_gen = ipc_generation();
-    /* V2.40 local-play preamble (live-confirmed on device 2026-09-01). The player's mode-control
-     * thread drifts the output route to BT (out_dev=2) and resets the work-mode to NULL when idle,
-     * so a play from stopped fails: it hangs ~15s trying to open a BT PCM ("Failed to get BT device
-     * MAC"), or reports "work mode NULL". Re-assert the stock local-play preamble TIGHT before the
-     * play command - local output route, then LOCALPLAYER work-mode - exactly as stock mq_ui does on
-     * a local-play transition (the player processes /player frames serially, so 0666's close_player
-     * runs, 0657 re-sets the mode, then 0100 plays with output=local + mode=LOCALPLAYER). Gated:
-     * v2.40 only (V2.09/V2.28 don't drift, and 0666's close_player could disturb their working path);
-     * Local source + analog output only (never a BT A2DP route); and only while STOPPED (an active
-     * track-jump already has the route+mode correct, and 0666 would gap the audio). */
-    /* Not while a previous play is still starting (g_playing lags the stream by seconds): 0666 releases the local
-     * output under it (seen live). Only the idle / long-gap case needs the preamble. */
-    int recent_play = play_recent();
-    if (fw_needs_localplayer_init() && ui_get_source_mode() == 0 && !g_route_mac[0] && !g_playing && !recent_play) {
-        modes_local_init(0);   /* 0666 local route (6 internal, 4 SPDIF, 3 + 0642 5 USB audio), then 0657 8 LOCALPLAYER work-mode */
-    }
     {   /* always rebuild: the player's queue can change under us (Play Through Folders), so no type-0 shortcut */
         int datalen = 8 + (int)strlen(name);          /* f1(4)+f2(4)+name */
         snprintf(f, sizeof f, "0100%04X%04X%04X%s",
@@ -1857,7 +895,6 @@ static int ui_play_list_ex(int list_type, const char *name, int pos1, int build_
         ipc_get_state(&cur);   /* snapshot before the send: the player's reply may already update the state */
         if (ipc_send_cmd(f) == 0) {
             sent = 1;
-            play_note_sent();
             fprintf(stderr, "play(build) type=%d pos=%d name='%s' -> %s\n", list_type, pos1, name, f);
             /* rebuild can take seconds - acknowledge + arm completion/timeout.
              * Capture the current track path so we clear only on a real track change
@@ -1890,43 +927,6 @@ int ui_play_list(int list_type, const char *name, int pos1) {
         return ok;
     }
     return ui_play_list_ex(list_type, name, pos1, -1);
-}
-int ui_play_context(int *type, char *name, int cap, long *pid) {
-    if (type) *type = g_ctx_type;
-    if (name && cap > 0) snprintf(name, (size_t)cap, "%s", g_ctx_name);
-    if (pid) *pid = g_ctx_pid;
-    return g_ctx_type;
-}
-int ui_play_restore(int type, const char *name, long pid, int pos) {
-    if (modes_output_busy() || !ui_local_playback_allowed()) return 0;
-    int was = g_q_internal, sent = 0;
-    g_q_internal = 1;
-    char mode[16];
-    snprintf(mode, sizeof mode, "0102000C%04X", simple_cfg_get_int("work_mode", 0)&0xFFFF);
-    if (type == 5 && pid > 0) sent = ui_play_playlist(pid, pos);
-    else if (ipc_send_cmd(mode) >= 0) {
-        if (type >= 0 && type != 5) {
-            ui_invalidate_play_scope();
-            sent = ui_play_list(type, name, pos);
-        }
-        else sent = 1;
-    }
-    g_q_internal = was;
-    return sent;
-}
-int ui_play_slot(int pos) {
-    if (modes_output_busy() || !ui_local_playback_allowed()) return 0;
-    int was = g_q_internal;
-    g_q_internal = 1;
-    if (ipc_send_cmd("0102000C0000") < 0) {
-        g_q_internal = was;
-        return 0;
-    } /* Sequential while queued songs play */
-    ui_invalidate_play_scope();
-    g_active_pid = 0;
-    int sent = ui_play_list(5, "", pos);
-    g_q_internal = was;
-    return sent;
 }
 void ui_shutdown_screen(void) {
     if (g_sd_ov) {
@@ -2042,12 +1042,6 @@ static void lowbat_show(int left) {
     lv_obj_move_foreground(ov);
     ui_request_wake();                                     /* lit until it's over */
 }
-long ui_playing_playlist(void) {
-    return g_active_pid;
-}
-void ui_restart(void) {
-    ui_theme_reload("fork");
-}
 void ui_power_off(void) {
     power_shutdown_request();
 }
@@ -2082,7 +1076,6 @@ int ui_play_playlist(long pid, int pos) {
     }
     g_book_single_mode = 0;                                 /* not a book */
     send_play_mode(simple_cfg_get_int("work_mode", 0));  /* set the music play-mode explicitly - a song-row tap in a playlist does not, and a prior book left Single */
-    if (ui_get_source_mode() == 0 && !g_route_mac[0]) ipc_send_cmd("0657000C0008");  /* local work-mode: a type-5 play from an idle player needs it (same as a book) */
     if (pos < 1) pos = 1;
     int ppos = mdb_reserved_slot_player_pos(pid, pos);      /* the tapped row in the player's read of the slot */
     if (ppos < 1) {
@@ -2097,10 +1090,6 @@ int ui_play_playlist(long pid, int pos) {
  * shuffle, device-verified). A type-0 jump: no rebuild, so the loaded scope stays valid. Refused while a rebuild is
  * pending (the list being jumped in may not be the one on screen). Same local-play preamble rule as ui_play_list. */
 int ui_queue_jump(int ord1) {
-    if (modes_output_busy()) {
-        ui_toast("Switching output - try again");
-        return -1;
-    }
     if (!ui_local_playback_allowed()) {
         ui_toast("Return to local playback first");
         return -1;
@@ -2112,14 +1101,9 @@ int ui_queue_jump(int ord1) {
     if (ord1 < 1 || ord1 > 0xFFFF) return -1;
     ui_cancel_book_resume();
     ui_disarm_book_eoc();
-    if (fw_needs_localplayer_init() && ui_get_source_mode() == 0 && !g_route_mac[0] && !g_playing && !play_recent()) {
-        modes_local_init(0);   /* 0666 local route (6 internal, 4 SPDIF, 3 + 0642 5 USB audio), then 0657 8 LOCALPLAYER work-mode */
-    }
-    g_play_sent_gen = ipc_generation();
     char f[24];
     snprintf(f, sizeof f, "0100%04X%04X0000", 16, (ord1 - 1) & 0xFFFF);
     int rc = ipc_send_cmd(f);
-    if (rc == 0) play_note_sent();
     fprintf(stderr, "queue jump pos=%d -> %s (rc=%d)\n", ord1, f, rc);
     fflush(stderr);
     return rc;
@@ -2145,7 +1129,6 @@ int ui_play_plan(mdb_plan_t *plan, int song_id) {
         }
         g_book_single_mode = 0;
         send_play_mode(simple_cfg_get_int("work_mode", 0));
-        if (ui_get_source_mode() == 0 && !g_route_mac[0]) ipc_send_cmd("0657000C0008");
         return ui_play_list_ex(5, "", pos, -1);
     }
     if (plan->list_type != 2 && plan->list_type != 3 && plan->list_type != 7) {
@@ -2160,11 +1143,6 @@ int ui_play_plan(mdb_plan_t *plan, int song_id) {
     return ui_play_list_ex(plan->list_type, plan->name, pos, -1);
 }
 int ui_follow_plan(mdb_plan_t *plan, int song_id) {
-#ifdef DISKOS_DISCFW
-    if (modes_output_busy()) {
-        ui_toast("Switching output - try again");
-        return 0;
-    }
     if (!ui_local_playback_allowed()) {
         ui_toast("Return to local playback first");
         return 0;
@@ -2192,9 +1170,6 @@ int ui_follow_plan(mdb_plan_t *plan, int song_id) {
     g_ctx_name[0] = 0;
     if (!playing) ui_transport_command("0201000C0000");
     return 1;
-#else
-    return ui_play_plan(plan, song_id);                     /* FiiO's player can't change its list behind a song */
-#endif
 }
 /* Favourite/unfavourite the CURRENT song (0104: 1=love -> MY_LOVE, 0=unlove). */
 void ui_set_favorite(int on) {
@@ -2268,7 +1243,6 @@ int ui_play_song_by_path(const char *path) {
 /* Folder browser -> play a file and stay in its folder: Next, Previous, Repeat and Shuffle go through the files the folder
  * shows (issue b0hemia/diskOS#48). FiiO's player sorts a folder in an order of its own, so there it is still all songs. */
 int ui_play_folder_song(const char *path) {
-#ifdef DISKOS_DISCFW
     char dir[380];                                         /* the longest name a play command can carry */
     const char *sl = path ? strrchr(path, '/') : NULL;
     if (sl && sl > path && (size_t)(sl - path) < sizeof dir) {
@@ -2277,7 +1251,6 @@ int ui_play_folder_song(const char *path) {
         int pos = id > 0 ? mdb_play_pos(id, 4, dir) : 0;
         if (pos > 0) return ui_play_list(4, dir, pos);
     }
-#endif
     return ui_play_song_by_path(path);
 }
 
@@ -2369,10 +1342,6 @@ void ui_book_user_seeked(long target_ms) {
 
 /* Play an audiobook (v1: single-file .m4b) and resume at resume_ms (0 = start). */
 int ui_play_book(const char *path, long resume_ms) {
-    if (modes_output_busy()) {
-        ui_toast("Switching output - try again");
-        return 0;
-    }
     if (!ui_local_playback_allowed()) {
         ui_toast("Return to local playback first");
         return 0;
@@ -2394,15 +1363,6 @@ int ui_play_book(const char *path, long resume_ms) {
     if (!mdb_reserved_slot_set(path)) {
         ui_toast("Couldn't start book");
         return 0;
-    }
-    /* A type-5 play from an idle player can leave the work-mode NULL (player logs NO_WORK_MODE and never
-     * starts). Re-assert the local-play route + work-mode first - device-verified this is what a book
-     * play needs; ui_play_list's own preamble is gated to V2.40, but a book must start on V2.09/V2.28 too.
-     * Local analog route only (never a BT A2DP path). */
-    if (ui_get_source_mode() == 0 && !g_route_mac[0]) {
-        ipc_send_cmd("0657000C0008");                      /* LOCALPLAYER work-mode (fixes NO_WORK_MODE). NOT 0666:
-                                                            * we're already on the local route (gated above), and a
-                                                            * redundant out_dev re-init pauses the stream ~1.5s in. */
     }
     if (send_play_mode(4) != 0) {
         ui_toast("Couldn't start book");
@@ -2587,12 +1547,7 @@ static int on_search_play(int id) {
     return ui_play_list(1, "", pos);
 }
 void ui_set_workmode(int mode) {
-    /* LOCAL play-mode setter = command 0102 (class 1): 0102 000C <mode 4hex>.
-     * GROUND TRUTH captured 2026-06-25 by strace'ing the stock UI's mq_timedsend
-     * while tapping its play-mode control (see COMMAND_MAP.md). Stock cycles 5
-     * modes 0..4: 0=Sequential, 1=Shuffle, 2=Repeat One, 3=Repeat All, 4=Single.
-     * (This replaces the wrong 0657, which is the audio SOURCE switch and could
-     * wedge the device.) */
+    /* 0=Sequential, 1=Shuffle, 2=Repeat One, 3=Repeat All, 4=Single */
     if (mode < 0 || mode > 4) mode = 0;
     /* Persist here so cfg is the single source of truth: every play path that sets the
      * mode (Playlist Play/Shuffle, Library long-press, NP toggle, Settings, Tune) goes
@@ -2687,8 +1642,8 @@ void app_launch(const char *exec) {
     }
     app_launch_direct(exec);
 }
-/* Live Vol-Up pin level; 1 = held. Same register map as the boot override (x2000 pinctrl, GPB PxPIN,
- * bit 13, active low) - the input layer is unusable here because the stock player grabs event0. */
+/* Live Vol-Up pin level; 1 = held (x2000 pinctrl, GPB PxPIN,
+ * bit 13, active low) - read here because the app that is running owns the screen and its events. */
 /* Mapped once and kept: re-opening and re-mapping /dev/mem five times a second is pure waste. NULL if
  * the mapping is unavailable, in which case the escape below is simply unavailable too (and says so). */
 static volatile uint32_t *gpio_gpb_pin(void) {
@@ -2820,8 +1775,7 @@ static void app_run(const char *exec) {
     if (pid > 0) {
         int status = 0;
         int grouped = 1;                            /* POSIX_SPAWN_SETPGROUP: the group exists before exec */
-        /* The app owns the screen until it exits, so a HUNG app used to own it forever - taking Settings,
-         * and with it the user's route back to the stock firmware, for the rest of the session. Wait
+        /* The app owns the screen until it exits, so a hung app would own it forever. Wait
          * without a deadline (a long-running app is legitimate) but keep an escape: hold Vol-Up for ~3s
          * to force-close it. Measured as elapsed MONOTONIC time, not a count of loop iterations. */
         struct timespec t0 = {0, 0};
@@ -2881,8 +1835,6 @@ static void state_sync_retry_cb(lv_timer_t *t) {
     ipc_send_probe("02020008");   /* silent: a miss during the connect race must not toast */
 }
 
-static int run_bounded(char *const argv[], int timeout_ms);   /* fork+exec with a hard timeout (defined below) */
-
 /* Background ipc connect: at cold boot the player creates its /ui queue well
  * after we start (slower than launched-standalone), so a one-shot retry isn't
  * enough. Keep trying until /ui exists, then sync state and stop. */
@@ -2890,11 +1842,6 @@ static void ipc_connect_retry_cb(lv_timer_t *t) {
     if (ipc_start() == 0) {
         fprintf(stderr, "ipc connected (deferred)\n");
         fflush(stderr);
-        /* NB: we no longer force SYSCONFIG.WORK_MODE here. A player restart bumps the IPC
-         * generation, so localplayer_workmode_cb re-asserts Local per generation (0642=no-export +
-         * 0666 route + 0657 LOCALPLAYER audio) once the new player settles. Forcing WORK_MODE
-         * on every reconnect would clobber a deliberate per-session USB-Storage/USB-DAC pick;
-         * the persisted default is set once at boot + by the flashed pre-launch gate. */
         ipc_send_probe("02020008");   /* request live track once connected (silent) */
         /* audio re-apply is handled by the main-loop seq gate (covers this deferred connect
          * AND a later player restart via seq-reset detection) - no premature send here. */
@@ -2963,7 +1910,7 @@ static void crash_log(int sig, siginfo_t *si, void *ucv) {
     }
     /* The flash sometimes reads back wrong (discfw's docs/STOCK_KERNEL.md) and the bad copy stays in the page cache, so
      * every restart crashes again until discfw's guard notices, up to 10 s later. Have the next start read it afresh. */
-    fd = ON_DISCFW ? open("/proc/sys/vm/drop_caches", O_WRONLY) : -1;
+    fd = open("/proc/sys/vm/drop_caches", O_WRONLY);
     if (fd >= 0) {
         (void)write(fd, "3", 1);
         close(fd);
@@ -2972,35 +1919,14 @@ static void crash_log(int sig, siginfo_t *si, void *ucv) {
     raise(sig);
 }
 
-/* Boot-hang protection ------------------------------------------------------
- * Two independent guards keep the device from ever sitting in a black-screen
- * hang at boot (fiio_init's watchdog only respawns a DEAD mq_ui via `pgrep -x`,
- * never one that's alive-but-stuck in init - so an init hang is invisible to it):
- *
- *  1) run_bounded(): the blocking boot `system()` calls (sqlite WORK_MODE fix,
- *     hwclock -s) run as a killable child in its own process group with a hard
- *     timeout, so a locked DB or a busy RTC/I2C can't wedge init forever.
- *  2) an alarm(BOOT_DEADLINE_S) armed before risky init and disarmed once the
- *     first frame paints: if we never reach the main loop, SIGALRM _exit()s us
- *     (only our own process - never mq_player) so fiio_init respawns a fresh
- *     mq_ui instead of leaving a permanent black screen. */
-/* PGID of the in-flight run_bounded child (0 = none), so the boot watchdog can
- * KILL it before exiting instead of abandoning a stuck child. A child stuck
- * before exec is still named "mq_ui" and would satisfy fiio_init's `pgrep -x mq_ui`
- * -> suppress our respawn; killing its group closes that hole. */
-static volatile sig_atomic_t g_bounded_pgid = 0;
-/* ...and its PID. The group only exists if setpgid worked; the PID always identifies the child, so every
- * kill path signals both. Registered and cleared with SIGALRM blocked (see run_bounded). */
-static volatile sig_atomic_t g_bounded_pid = 0;
-
+/* An alarm armed before the start-up work and disarmed once the first frame is painted: a hang there would leave a black
+ * screen, so SIGALRM ends this process and discfw's init starts it again. */
 static void boot_alarm_handler(int sig) {
     (void)sig;
-    if (g_bounded_pgid > 0) kill(-(pid_t)g_bounded_pgid, SIGKILL);  /* never abandon a stuck child */
-    if (g_bounded_pid > 0) kill((pid_t)g_bounded_pid, SIGKILL);     /* ...even if it never got its group */
     /* The diagnostic must never be able to PREVENT the exit. stderr points at the boot log on NAND, and
      * a write to the same storage that wedged us can block indefinitely - so re-arm first with the
-     * DEFAULT disposition: if the write does block, SIGALRM then terminates us anyway and the firmware
-     * watchdog still gets its respawn. All async-signal-safe. */
+     * DEFAULT disposition: if the write does block, SIGALRM then terminates us anyway and init
+     * still gets to start us again. All async-signal-safe. */
     signal(SIGALRM, SIG_DFL);
     {
         sigset_t s;
@@ -3011,113 +1937,7 @@ static void boot_alarm_handler(int sig) {
     alarm(5);
     static const char m[] = "=== diskos BOOT WATCHDOG timeout -> exit for respawn ===\n";
     (void)write(2, m, sizeof m - 1);
-    _exit(124);   /* async-signal-safe; fiio_init's `pgrep -x mq_ui` misses -> respawn */
-}
-
-/* Deferred reaper: a child SIGKILLed on timeout may sit in uninterruptible I/O past our ~1s bounded reap;
- * when it finally exits it becomes a zombie (we're still its parent). Without collection, repeated timeouts
- * (e.g. RTC saves on a flaky bus) accumulate zombies and can exhaust the process table. Retain the PID and
- * sweep it with a non-blocking waitpid on later run_bounded calls until it's collected. */
-#define DEFER_REAP_MAX 16
-static pid_t g_defer_reap[DEFER_REAP_MAX];
-static void defer_reap_sweep(void) {
-    for (int i = 0; i < DEFER_REAP_MAX; i++) {
-        if (g_defer_reap[i] > 0) {
-            pid_t w = waitpid(g_defer_reap[i], NULL, WNOHANG);
-            if (w == g_defer_reap[i] || (w < 0 && errno == ECHILD)) g_defer_reap[i] = 0;  /* collected or already gone */
-        }
-    }
-}
-static int defer_reap_has_slot(void) {
-    for (int i = 0; i < DEFER_REAP_MAX; i++) if (g_defer_reap[i] == 0) return 1;
-    return 0;
-}
-static void defer_reap_add(pid_t p) {
-    for (int i = 0; i < DEFER_REAP_MAX; i++) if (g_defer_reap[i] == 0) {
-        g_defer_reap[i] = p;
-        return;
-    }
-    /* unreachable: run_bounded refuses to fork unless a slot is free, so a slot always exists here */
-}
-
-/* Run argv[] as a child in its own process group; wait up to timeout_ms.
- * On timeout, SIGKILL the group and reap with a bound. Returns 0 on clean exit,
- * -1 otherwise. Registers the child in g_bounded_pgid so the boot watchdog can
- * kill it on timeout rather than leaving an "mq_ui"-named process alive. */
-static int run_bounded(char *const argv[], int timeout_ms) {
-    defer_reap_sweep();   /* opportunistically collect any previously-abandoned timed-out child */
-    if (!defer_reap_has_slot()) return -1;   /* no reaping capacity (16 children stuck) -> refuse to fork rather
-                                             * than spawn a child we couldn't track/reap -> bounds the leak at 16 */
-    /* Block the deadline signal across fork + grouping + registration. A SIGALRM landing inside that
-     * window used to exec the stock player while this child was not yet in g_bounded_pgid, leaving it
-     * running - and, in the launcher, still able to mutate the settings database after stock started. */
-    sigset_t alrm, prev;
-    sigemptyset(&alrm);
-    sigaddset(&alrm, SIGALRM);
-    sigprocmask(SIG_BLOCK, &alrm, &prev);
-    pid_t pid;
-    int spawn_rc = command_spawn(&pid, argv);
-    if (spawn_rc) {
-        sigprocmask(SIG_SETMASK, &prev, NULL);
-        fprintf(stderr, "command spawn failed: %s (%s)\n", argv[0], strerror(spawn_rc));
-        return -1;
-    }
-    int grouped = 1; /* POSIX_SPAWN_SETPGROUP succeeded before returning */
-    g_bounded_pid = pid;                  /* always: the direct child is killable even without a group */
-    g_bounded_pgid = grouped ? pid : 0;   /* only claim group-kill when the group really exists */
-    sigprocmask(SIG_SETMASK, &prev, NULL);
-    struct timespec t0;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    int rc = -1;
-    for (;;) {
-        int status = 0;
-        /* Reap and unregister with the deadline BLOCKED: once waitpid collects the child its PID is free
-         * for reuse, so a deadline firing between the reap and the unregister would signal a stranger. */
-        sigprocmask(SIG_BLOCK, &alrm, NULL);
-        pid_t w = waitpid(pid, &status, WNOHANG);
-        if (w == pid) {
-            g_bounded_pid = 0;
-            g_bounded_pgid = 0;
-            sigprocmask(SIG_SETMASK, &prev, NULL);
-            rc = (WIFEXITED(status) && WEXITSTATUS(status) == 0) ? 0 : -1;
-            break;
-        }
-        sigprocmask(SIG_SETMASK, &prev, NULL);
-        if (w < 0 && errno != EINTR && errno != ECHILD) {
-            rc = -1;
-            break;
-        }
-        struct timespec now;
-        clock_gettime(CLOCK_MONOTONIC, &now);
-        long ms = (now.tv_sec - t0.tv_sec)*1000 + (now.tv_nsec - t0.tv_nsec)/1000000;
-        if (ms >= timeout_ms) {
-            if (grouped) kill(-pid, SIGKILL);   /* the group, when we know one was established */
-            kill(pid, SIGKILL);                /* and the child itself, always */
-            /* bounded reap: try up to ~1s, then hand the PID to the deferred reaper (a D-state child that
-             * outlives this window would otherwise zombie on its eventual exit) - never block indefinitely. */
-            int reaped = 0;
-            sigprocmask(SIG_BLOCK, &alrm, NULL);        /* same reap/unregister rule as above */
-            for (int k = 0; k < 100; k++) {
-                if (waitpid(pid, &status, WNOHANG) == pid) {
-                    reaped = 1;
-                    break;
-                }
-                usleep(10000);
-            }
-            if (!reaped) defer_reap_add(pid);
-            g_bounded_pid = 0;
-            g_bounded_pgid = 0;
-            sigprocmask(SIG_SETMASK, &prev, NULL);
-            rc = -1;
-            break;
-        }
-        usleep(10000);                 /* 10ms poll granularity */
-    }
-    sigprocmask(SIG_BLOCK, &alrm, NULL);
-    g_bounded_pid = 0;
-    g_bounded_pgid = 0;
-    sigprocmask(SIG_SETMASK, &prev, NULL);
-    return rc;
+    _exit(124);
 }
 
 /* the frequent polls (album-art 120ms, lyrics 500ms, weather 1s); paused while the
@@ -3142,62 +1962,6 @@ static void polls_set_paused(int paused) {
         lv_timer_resume(g_t_lyr);
         lv_timer_resume(g_t_wx);
     }
-}
-
-/* Periodic RTC save WITHOUT blocking the UI thread. It used to run `hwclock -w` through run_bounded, which
- * waits on the UI thread: normally a few ms, but with a busy RTC/I2C bus up to its 3 s deadline plus ~1 s of
- * reaping, every 5 minutes. Now the tick only STARTS the child (own process group, same child setup as
- * run_bounded) and a short poll timer, alive only while a save is in flight, collects it; the first poll after the
- * deadline kills the group and hands the PID to the deferred reaper. The poll runs on the UI loop, so while that loop
- * is busy elsewhere (e.g. an app owns the screen) a stuck save lives until the loop resumes - it only ever costs a
- * process, never UI time. At most one save is in flight. */
-#define RTC_SAVE_TIMEOUT_MS 3000
-static pid_t g_rtc_pid;              /* in-flight `hwclock -w` child, 0 = none */
-static int g_rtc_grouped;            /* its process group was verified to exist */
-static uint32_t g_rtc_t0;            /* lv_tick when it started */
-static void rtc_save_poll(lv_timer_t *t) {
-    int status = 0;
-    pid_t w = waitpid(g_rtc_pid, &status, WNOHANG);
-    if (w == g_rtc_pid || (w < 0 && errno == ECHILD)) {
-        g_rtc_pid = 0;
-        lv_timer_del(t);
-        return;
-    }   /* done */
-    if (lv_tick_elaps(g_rtc_t0) < RTC_SAVE_TIMEOUT_MS) return;                                     /* still running */
-    if (g_rtc_grouped) kill(-g_rtc_pid, SIGKILL);
-    kill(g_rtc_pid, SIGKILL);
-    if (waitpid(g_rtc_pid, &status, WNOHANG) != g_rtc_pid) defer_reap_add(g_rtc_pid);   /* collected later */
-    fprintf(stderr, "rtc save: timed out after %d ms, killed\n", RTC_SAVE_TIMEOUT_MS);
-    g_rtc_pid = 0;
-    lv_timer_del(t);
-}
-static void hwclock_save_tick(lv_timer_t *t) {
-    (void)t;
-    if (ON_DISCFW) return;                    /* discfw keeps the RTC in UTC and saves it itself */
-    if (g_rtc_pid) return;                    /* the previous save is still in flight: its poll times it out */
-    defer_reap_sweep();
-    if (!defer_reap_has_slot()) return;       /* same leak bound as run_bounded: never a child we couldn't reap */
-    pid_t pid = 0;                           /* posix_spawn, not fork(): a fork of the big UI can fail for memory */
-    char *a[] = { "hwclock", "-w", NULL };
-    if (command_spawn(&pid, a) != 0 || pid <= 0) return;
-    g_rtc_grouped = (setpgid(pid, pid) == 0 || (errno == EACCES && getpgid(pid) == pid));
-    g_rtc_pid = pid;
-    g_rtc_t0 = lv_tick_get();
-    if (!lv_timer_create(rtc_save_poll, 100, NULL)) {     /* no poll timer: fall back to a bounded kill now */
-        if (g_rtc_grouped) kill(-pid, SIGKILL);
-        kill(pid, SIGKILL);
-        if (waitpid(pid, NULL, WNOHANG) != pid) defer_reap_add(pid);
-        g_rtc_pid = 0;
-    }
-}
-
-void ui_rtc_save_now(void) {
-    hwclock_save_tick(NULL);
-}   /* Date & Time: persist a hand-set clock right away */
-
-/* Bounded external command, exposed so saver.c can decode the vinyl cover without an unbounded popen. */
-int ui_run_bounded(char *const argv[], int timeout_ms) {
-    return run_bounded(argv, timeout_ms);
 }
 
 /* ---- rim (circumference) scroll -------------------------------------------
@@ -3410,17 +2174,8 @@ static void lastfm_tick(lv_timer_t *t) {
     lastfm_poll();
 }
 
-static int launch_status_get(void);   /* player-launcher verdict; defined with the launch gate below */
-/* ---- microSD coldplug worker (native thread) -------------------------------
- * mq_player mounts the card by listening for the DISK 'add' uevent on
- * /sys/block/mmcblk0 (device-verified: re-emitting the PARTITION uevent does
- * nothing). Its Netlink listener isn't bound until ~100s into boot, so it MISSES
- * the already-inserted card's boot-time add event and the library comes up empty
- * until a physical reinsert. This worker re-emits the disk 'add' every few
- * seconds until the card mounts (bounded), then exits - same effect as a reinsert.
- * A native thread (not a shell subprocess) can't be orphaned/reaped ambiguously,
- * runs on every UI generation, and logs observably. */
-static int coldplug_mounted(void) {
+/* the card is mounted here */
+static int sd_mounted(void) {
     FILE *m = fopen("/proc/mounts", "r");
     if (!m) return 0;
     char line[512], dev[128], target[128];
@@ -3448,9 +2203,6 @@ static void *log_maintenance(void *unused) {
         diskos_log_rotate("/usr/data/diskos_boot.log", 256*1024);
         funlockfile(stderr);
         funlockfile(stdout);
-        diskos_log_rotate("/usr/data/coldplug.log", 64*1024);
-        diskos_log_rotate("/usr/data/volup_boot.log", 64*1024);
-        diskos_log_rotate("/usr/data/diskos_rmguard.log", 64*1024);
     }
     return NULL;
 }
@@ -3463,572 +2215,12 @@ static void log_maintenance_start(void) {
     (void)pthread_create(&thread, &attr, log_maintenance, NULL);
     pthread_attr_destroy(&attr);
 }
-static void coldplug_log(const char *msg) {
-    FILE *f = fopen("/usr/data/coldplug.log", "a");
-    if (f) {
-        fprintf(f, "%ld %s\n", (long)time(NULL), msg);
-        fclose(f);
-    }
-}
-/* Is the mass-storage gadget exporting the card to a USB host (so the host owns /dev/mmcblk0 and a
- * device-side mount would dual-access-corrupt exFAT)? Reads the real gadget state, not our g_source_mode
- * mirror - the player can enter a USB mode without going through ui_set_source_mode(). storage_demo is
- * not configured at boot (S99usbserial only builds the serial gadget); it appears only when a storage
- * session starts. The stock storage_config.sh sets the LUN backing file before binding the UDC and blanks
- * the UDC BEFORE clearing the LUN, so a blank UDC alone does not prove the card is free - we also check
- * the LUN. Fail-CLOSED: node present but UDC unreadable -> assume exported. */
-static int sd_exported_to_host(void) {
-    const char *udcp = "/sys/kernel/config/usb_gadget/storage_demo/UDC";
-    const char *fndir = "/sys/kernel/config/usb_gadget/storage_demo/functions";
-    struct stat sb;
-    /* FULLY fail-closed: only a confirmed ENOENT counts as "node absent"; any other stat/read failure is
-     * ambiguous gadget state -> assume exported. */
-    errno = 0;
-    int have_udc = (stat(udcp, &sb) == 0);
-    int udc_err = (!have_udc && errno != ENOENT);
-    if (udc_err) return 1;                                       /* ambiguous -> exported */
-    if (have_udc) {
-        FILE *f = fopen(udcp, "r");
-        if (!f) return 1;                                        /* present but unreadable -> exported */
-        char b[64] = {0};
-        size_t n = fread(b, 1, sizeof b - 1, f);
-        int rerr = ferror(f);
-        fclose(f);
-        if (rerr) return 1;                                      /* read error -> exported */
-        for (size_t i = 0; i < n; i++) if (b[i] > ' ') return 1;  /* UDC bound -> exported */
-    }
-    /* UDC blank/absent: the LUN backing file is authoritative during the blank-UDC transition windows.
-     * The mass-storage function name is path-dependent (RE'd player builder: mass_storage.0; stock
-     * storage_config.sh: mass_storage.msg) -> check every mass_storage.* function. A function directory
-     * whose LUN file is missing/unreadable is a gadget mid-construction -> ambiguous -> exported. */
-    errno = 0;
-    DIR *d = opendir(fndir);
-    if (!d) return (errno == ENOENT) ? 0 : 1;                    /* functions dir genuinely absent -> not exported */
-    int exported = 0;
-    struct dirent *e;
-    while (!exported && (e = readdir(d))) {
-        if (strncmp(e->d_name, "mass_storage.", 13) != 0) continue;
-        char lunp[512];
-        snprintf(lunp, sizeof lunp, "%s/%s/lun.0/file", fndir, e->d_name);
-        FILE *g = fopen(lunp, "r");
-        if (!g) {
-            exported = 1;
-            break;
-        }                           /* function present, LUN unreadable -> exported */
-        char l[300] = {0};
-        size_t m = fread(l, 1, sizeof l - 1, g);
-        int rerr = ferror(g);
-        fclose(g);
-        if (rerr || (m && strstr(l, "mmcblk0"))) exported = 1;   /* read error, or LUN backs /dev/mmcblk0 -> exported */
-    }
-    closedir(d);
-    return exported;
-}
 static int storage_media_local(void) {
-    /* The launch verdict gates every admission path (sd_io_init's callback, sd_io_resume, storage_tick,
-     * the play path) - not just the three startup calls. Until the current player's launch is confirmed
-     * we must not read the card at all, because we cannot yet know the delete guard is in effect. */
-    if (atomic_load(&g_launch_verdict) != 1) return 0;
-    /* discfw: in its USB storage mode the card is never mounted here, so the mount alone says it */
-    return !g_sd_hold && !sd_exported_to_host() && coldplug_mounted();
-}
-/* A conservative "possibly exported" result cannot acknowledge our request.
- * Require both a bound controller and the actual card backing file. */
-static int storage_host_confirmed(void) {
-    const char *base = "/sys/kernel/config/usb_gadget/storage_demo";
-    char p[512], b[320];
-    snprintf(p, sizeof p, "%s/UDC", base);
-    FILE *f = fopen(p, "r");
-    if (!f) return 0;
-    size_t n = fread(b, 1, sizeof b - 1, f);
-    int err = ferror(f);
-    fclose(f);
-    b[n] = 0;
-    int bound = 0;
-    for (size_t i = 0; i < n; i++) if (b[i] > ' ') bound = 1;
-    if (err || !bound) return 0;
-    snprintf(p, sizeof p, "%s/functions", base);
-    DIR *d = opendir(p);
-    if (!d) return 0;
-    struct dirent *e;
-    int backed = 0;
-    while ((e = readdir(d))) {
-        if (strncmp(e->d_name, "mass_storage.", 13)) continue;
-        snprintf(p, sizeof p, "%s/functions/%s/lun.0/file", base, e->d_name);
-        f = fopen(p, "r");
-        if (!f) continue;
-        n = fread(b, 1, sizeof b - 1, f);
-        err = ferror(f);
-        fclose(f);
-        b[n] = 0;
-        while (n && (b[n-1] == '\n' || b[n-1] == '\r')) b[--n] = 0;
-        if (!err && (!strcmp(b, "/dev/mmcblk0") || !strcmp(b, "/dev/mmcblk0p1"))) backed = 1;
-    }
-    closedir(d);
-    return backed;
-}
-/* Is the USB-DAC (uac_demo) gadget bound? Mirror of sd_exported_to_host for the audio gadget. Not a
- * corruption path (no SD block access), so a read failure is treated as "not bound" (fail-open). */
-static int uac_bound(void) {
-    const char *udc = "/sys/kernel/config/usb_gadget/uac_demo/UDC";
-    FILE *f = fopen(udc, "r");
-    if (!f) return 0;                                            /* absent/unreadable -> not bound */
-    char b[64] = {0};
-    size_t n = fread(b, 1, sizeof b - 1, f);
-    int rerr = ferror(f);
-    fclose(f);
-    if (rerr) return 0;
-    for (size_t i = 0; i < n; i++) if (b[i] > ' ') return 1;      /* non-blank UDC -> bound */
-    return 0;
-}
-/* detect the source mode from the REAL USB gadget state, not our intent mirror: Storage =
- * storage_demo exported, USB-DAC = uac_demo bound, else no USB gadget (Local; BT sink is
- * gadget-invisible so it reads as Local here). */
-int ui_detect_source_mode(void) {
-    if (sd_exported_to_host()) return 3;
-    if (uac_bound())           return 1;
-    return 0;
-}
-/* May the V2.40 worker direct-mount the card RIGHT NOW? Checked (under g_sd_mode_mu) immediately before
- * each mount attempt: absolute cold-boot window (fail-closed on unreadable uptime) AND the card is not
- * exported to a host. Re-evaluated per attempt so a slow first mount can't let a second begin outside the
- * window / after a host grabbed the card. The window matches coldplug_should_run()'s 150s worker-start
- * gate (a 45s cliff here starved first-boot mounts when the S97 install delay pushed mq_ui start past
- * 45s: worker ran but every mount hit "window elapsed" -> SD never mounted). The authoritative host-safety
- * guard is sd_exported_to_host() (fail-closed UDC+LUN); the uptime bound is a belt-and-suspenders proxy. */
-static int sd_cold_mount_allowed(void) {
-    double up = -1.0;
-    FILE *pu = fopen("/proc/uptime", "r");
-    if (pu) {
-        if (fscanf(pu, "%lf", &up) != 1) up = -1.0;
-        fclose(pu);
-    }
-    /* g_sd_writable==0 means a Storage export is intended/pending (quiesced) - exclude that window even
-     * if the gadget has not bound YET, so a mount can't race a queued-but-unexecuted export (M19). */
-    return (up >= 0.0 && up <= 150.0 && !sd_exported_to_host() && atomic_load(&g_sd_writable));
-}
-static void *coldplug_thread(void *arg) {
-    (void)arg;
-    const int direct_sd_mount = fw_needs_direct_sd_mount();
-    /* Mount the already-inserted microSD at /tmp/sdcard at COLD boot. V2.09/V2.28: the player's uevent
-     * listener mounts it once bound (~100s in); we re-emit the disk 'add' to trigger it. V2.40: the
-     * player no longer mounts on that nudge, so we mount the card DIRECTLY. Either way this is ONE-SHOT:
-     * we exit as soon as it's mounted and never re-mount (an indefinite writable remounter is unsafe -
-     * it could mount during an async Storage->Local transition before the gadget detaches). Non-tethered
-     * users - the shipping case - keep the card mounted after this; the tethered "player releases it"
-     * case is dev-only. Every mount is under g_sd_mode_mu AND gated on Local mirror + real gadget state
-     * (sd_exported_to_host) so we never touch the block device while a USB host owns it. */
-    if (coldplug_mounted()) return NULL;            /* already mounted (player did it / warm restart) */
-    coldplug_log("coldplug worker start");
-    /* Do nothing to the card until the player launcher has published its verdict. We start before the
-     * player (fiio_init runs mq_ui, sleeps 2s, then the player), so acting on our own checks alone could
-     * mount and read the card before the launcher has established whether the delete guard is actually in
-     * effect. A failure verdict aborts the worker outright - including the synthetic insert event, which
-     * is itself what invokes the stock player's destructive cleanup. No verdict within the window is
-     * treated as a failure. This is a background thread, so waiting here never delays the UI. */
-    for (int w = 0; ; w++) {
-        int v = launch_status_get();
-        if (v == 1) break;
-        if (v == 0) {
-            coldplug_log("launcher reported unprotected/unconfirmed - SD left untouched this boot");
-            return NULL;
-        }
-        if (w >= 40) {
-            coldplug_log("no launcher verdict within 20s - SD left untouched this boot");
-            return NULL;
-        }
-        struct timespec hs = { 0, 500L*1000*1000 };
-        nanosleep(&hs, NULL);
-    }
-    /* SD-WIPE SAFETY (2026-09-21): the synthetic disk 'add' makes the stock player run its SD-mount routine,
-     * which does "umount /tmp/sdcard; rm -rf /tmp/sdcard" WITHOUT checking the umount - if the card is
-     * mounted and busy (our scan/prewarm/playback) that empties the card. The rootfs rm guard defuses the
-     * delete; independently we must never create the ordering "event queued -> we direct-mount and read ->
-     * event handled". So on direct-mount firmware the worker has two ONE-WAY phases: direct-mount attempts
-     * first (no event); only if those fail does it fall back to the event, and once an event has been
-     * emitted it never direct-mounts again (a still-queued event could arrive after a later mount). */
-    int nudged = 0;
-    for (int i = 0; i < 120; i++) {                  /* ~6 min cap (120 x 3s) covers the ~100s listener */
-        if (coldplug_mounted()) {
-            coldplug_log("SD mounted - done");
-            return NULL;
-        }
-        pthread_mutex_lock(&g_sd_mode_mu);
-        if (ui_get_source_mode() == 0 && !sd_exported_to_host() && !coldplug_mounted() && atomic_load(&g_sd_writable)) {
-            if (!direct_sd_mount || nudged || i >= 10) {
-                /* V2.09/V2.28: the player's uevent listener mounts the card (bound ~100s in) - bounded retries,
-                 * each only while genuinely unmounted (checked above). V2.40/V2.57: fallback only, after ~30s
-                 * of failed direct mounts, and one-way. */
-                if (direct_sd_mount && !nudged) coldplug_log("direct mount failed -> falling back to the player's uevent listener (one-way: no more direct mounts)");
-                nudged = 1;
-                int fd = open("/sys/block/mmcblk0/uevent", O_WRONLY | O_CLOEXEC);
-                if (fd >= 0) {
-                    ssize_t w = write(fd, "add\n", 4);
-                    (void)w;
-                    close(fd);
-                }
-            }
-            else {                                 /* V2.40/V2.57: direct-mount phase (no event) */
-                /* Guard each mount attempt with sd_cold_mount_allowed() (absolute cold-boot window + not
-                 * exported), re-evaluated per attempt so a slow exfat mount can't let the vfat fallback
-                 * begin outside the window or after a host grabbed the card. The window keeps the safety
-                 * argument on "early boot, no storage session yet" rather than the check-then-act race
-                 * (the stock Storage transition doesn't take g_sd_mode_mu). */
-                mkdir("/tmp/sdcard", 0755);
-                /* the stock player owns the USB gadget cross-process - g_sd_mode_mu cannot exclude
-                 * it, so a mount can still race an export begun in the window after sd_exported_to_host().
-                 * Re-check the real gadget state after a successful mount: if the card became host-exported,
-                 * unmount immediately (fail-closed) rather than dual-access; the one-shot then gives up. */
-                if (sd_cold_mount_allowed() && mount("/dev/mmcblk0p1", "/tmp/sdcard", "exfat", 0, NULL) == 0) {
-                    if (sd_exported_to_host()) {
-                        if (umount("/tmp/sdcard") != 0 && umount2("/tmp/sdcard", MNT_DETACH) != 0)
-                            coldplug_log("WARNING: post-mount export + unmount BOTH failed (card busy) - possible transient dual-access");
-                        else
-                            coldplug_log("post-mount export detected -> unmounted, host owns card (one-shot gives up)");
-                        pthread_mutex_unlock(&g_sd_mode_mu);
-                        return NULL;    /* explicit: don't fight the host */
-                    }
-                    coldplug_log("SD direct-mounted (V2.40 exfat)");
-                    pthread_mutex_unlock(&g_sd_mode_mu);
-                    return NULL;
-                }
-                else if (sd_cold_mount_allowed() && mount("/dev/mmcblk0p1", "/tmp/sdcard", "vfat", 0, NULL) == 0) {
-                    if (sd_exported_to_host()) {
-                        if (umount("/tmp/sdcard") != 0 && umount2("/tmp/sdcard", MNT_DETACH) != 0)
-                            coldplug_log("WARNING: post-mount export + unmount BOTH failed (card busy) - possible transient dual-access");
-                        else
-                            coldplug_log("post-mount export detected -> unmounted, host owns card (one-shot gives up)");
-                        pthread_mutex_unlock(&g_sd_mode_mu);
-                        return NULL;
-                    }
-                    coldplug_log("SD direct-mounted (V2.40 vfat)");
-                    pthread_mutex_unlock(&g_sd_mode_mu);
-                    return NULL;
-                }
-                if (!sd_cold_mount_allowed()) {      /* window elapsed / card exported -> give up (one-shot) */
-                    pthread_mutex_unlock(&g_sd_mode_mu);
-                    coldplug_log("V2.40 SD one-shot: window elapsed or card exported (SD not mounted)");
-                    return NULL;
-                }
-                {
-                    char b[96];
-                    snprintf(b, sizeof b, "SD direct-mount failed errno=%d(%s)", errno, strerror(errno));
-                    coldplug_log(b);
-                }
-            }
-        }
-        pthread_mutex_unlock(&g_sd_mode_mu);
-        struct timespec ts = { 3, 0 };
-        nanosleep(&ts, NULL);
-    }
-    coldplug_log("coldplug TIMEOUT - SD never mounted");
-    return NULL;
-}
-/* Only nudge on a genuine COLD boot, while the player's SD listener is not yet bound (~first 100s).
- * On a late/bare mq_ui RESTART the listener is long up (a normal insert auto-mounts) AND the device
- * may be in Storage/USB-DAC mode with the card EXPORTED to a USB host - re-emitting the disk 'add'
- * then risks concurrent host/device access + SD corruption. Gate on system uptime (a restart-proof
- * proxy for "cold boot") plus the Local-mode mirror. */
-static int coldplug_should_run(void) {
-    double up = -1.0;
-    FILE *u = fopen("/proc/uptime", "r");
-    if (u) {
-        if (fscanf(u, "%lf", &up) != 1) up = -1.0;
-        fclose(u);
-    }
-    /* fail-closed: an unreadable/malformed uptime is not treated as a cold boot (0 would be fail-open,
-     * enabling the SD mount on a late restart where the card may be exported to a host). */
-    if (up < 0.0 || up > 150.0) {
-        coldplug_log("skip: uptime unreadable or late (not a verified cold boot)");
-        return 0;
-    }
-    if (ui_get_source_mode() != 0) {
-        coldplug_log("skip: not in Local mode (card may be exported to a host)");
-        return 0;
-    }
-    return 1;
-}
-static void coldplug_start(void) {
-    if (!coldplug_should_run()) return;
-    pthread_t th;
-    if (pthread_create(&th, NULL, coldplug_thread, NULL) == 0) pthread_detach(th);
+    return atomic_load(&g_sd_started) && sd_mounted();
 }
 
-/* ---- stock-player launcher prep + SD guard ---------------------------------
- * The stock mount routine ignores failed unmounts before recursive cleanup.
- * Rebuilt images guard /bin/rm itself, plus the first PATH entry, including stock
- * fallback/watchdog launches. Hand-deploys can establish a verified NAND fallback.
- * The launcher verifies protection and resets/reads back persisted local mode
- * itself before exec. Failure holds the launcher instead of starting the player.
- */
-#define RMGUARD_ROOTFS     "/opt/diskos/bin"
-#define RMGUARD_SYSTEM     "/bin"
-#define RMGUARD_FALLBACK   "/usr/data/diskos/bin"
-static const char RMGUARD_SCRIPT[] =
-    "#!/bin/sh\n"
-    "# diskOS SD guard - installed read-only at /opt/diskos/bin/rm and put FIRST in PATH by the boot hook.\n"
-    "#\n"
-    "# The stock player prepares the card with \"umount /tmp/sdcard\" followed by \"rm -rf /tmp/sdcard\" and never\n"
-    "# checks whether the umount succeeded. When the card is busy (still mounted) the delete runs on the\n"
-    "# mounted card and empties it. This wrapper refuses any rm whose operand is the card mountpoint or\n"
-    "# anything under it; the exact mountpoint gets the stock's legitimate \"remove a stale empty dir\" via a\n"
-    "# NON-recursive rmdir (EBUSY while mounted, fine when empty and unmounted). Everything else is passed to\n"
-    "# the real rm unchanged. The decision is made before any logging; logging is best-effort and can never\n"
-    "# fall through to the real rm. Canonical paths also cover relative paths, repeated slashes,\n"
-    "# dot components and symlink aliases. This is a guard for rm, not a block-device write filter.\n"
-    "# Logging is evidence, not a prerequisite: it writes to NAND, and the caller here is the stock player\n"
-    "# performing its mount cleanup, so a stalled write would stall THAT. Detached and size-capped, it can\n"
-    "# never delay the decision above, which has already been made by the time this runs.\n"
-    "log_bg() {\n"
-    "    { [ -f /usr/data/diskos_rmguard.log ] && [ \"$(/bin/busybox wc -c < /usr/data/diskos_rmguard.log 2>/dev/null)\" -gt 65536 ]; } \\\n"
-    "        || echo \"$(/bin/busybox date '+%F %T' 2>/dev/null) $1\" >> /usr/data/diskos_rmguard.log 2>/dev/null\n"
-    "}\n"
-    "\n"
-    "options=1\n"
-    "for a in \"$@\"; do\n"
-    "    if [ \"$options\" = 1 ]; then\n"
-    "        case \"$a\" in --) options=0; continue ;; -*) continue ;; esac\n"
-    "    fi\n"
-    "    resolved=$(/bin/busybox readlink -f -- \"$a\" 2>/dev/null)\n"
-    "    for operand in \"$a\" \"$resolved\"; do\n"
-    "    case \"$operand\" in\n"
-    "        /tmp/sdcard|/tmp/sdcard/)\n"
-    "            /bin/busybox rmdir /tmp/sdcard 2>/dev/null\n"
-    "            log_bg \"rmdir-only: rm $*\" &\n"
-    "            exit 0 ;;\n"
-    "        /|/tmp|/tmp/|/tmp/sdcard/*)\n"
-    "            log_bg \"blocked: rm $*\" &\n"
-    "            exit 0 ;;\n"
-    "    esac\n"
-    "    done\n"
-    "done\n"
-    "exec /bin/busybox rm \"$@\"\n"
-    "";
-static int rmguard_dir_ok(const char *dir) {
-    char p[256];
-    int n = snprintf(p, sizeof p, "%s/rm", dir);
-    if (n < 0 || n >= (int)sizeof p) return 0;
-    /* An executable called rm may be the real destructive command. Verify the complete
-     * wrapper, including existing fallback copies; a header alone is not sufficient. */
-    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) return 0;
-    struct stat sb;
-    const size_t len = sizeof RMGUARD_SCRIPT - 1;
-    int ok = fstat(fd, &sb) == 0 && S_ISREG(sb.st_mode) &&
-             sb.st_size == (off_t)len && access(p, X_OK) == 0;
-    size_t pos = 0;
-    char buf[512];
-    while (ok && pos < len) {
-        size_t want = len - pos;
-        if (want > sizeof buf) want = sizeof buf;
-        ssize_t got = read(fd, buf, want);
-        if (got < 0 && errno == EINTR) continue;
-        if (got <= 0 || memcmp(buf, RMGUARD_SCRIPT + pos, (size_t)got) != 0) {
-            ok = 0;
-            break;
-        }
-        pos += (size_t)got;
-    }
-    close(fd);
-    return ok && pos == len;
-}
-/* Publish the fallback guard on /usr/data (tmp + fsync + rename) and VERIFY it (exact content + exec bit). */
-static int rmguard_write_fallback(void) {
-    mkdir("/usr/data/diskos", 0755);
-    mkdir(RMGUARD_FALLBACK, 0755);
-    const size_t len = sizeof RMGUARD_SCRIPT - 1;
-    char tmp[256], dst[256];
-    int nt = snprintf(tmp, sizeof tmp, "%s/.rm.XXXXXX", RMGUARD_FALLBACK);
-    int nd = snprintf(dst, sizeof dst, "%s/rm", RMGUARD_FALLBACK);
-    if (nt < 0 || nt >= (int)sizeof tmp || nd < 0 || nd >= (int)sizeof dst) return 0;
-    /* UI startup and the player launcher may publish concurrently. Each owns its
-     * temporary file, then atomically replaces the same verified destination. */
-    int fd = mkstemp(tmp);
-    if (fd < 0) return 0;
-    int ok = fcntl(fd, F_SETFD, FD_CLOEXEC) == 0;
-    size_t pos = 0;
-    while (ok && pos < len) {
-        ssize_t w = write(fd, RMGUARD_SCRIPT + pos, len - pos);
-        if (w < 0 && errno == EINTR) continue;
-        if (w <= 0) {
-            ok = 0;
-            break;
-        }
-        pos += (size_t)w;
-    }
-    if (ok) ok = fchmod(fd, 0755) == 0 && fsync(fd) == 0;
-    if (close(fd) != 0) ok = 0;
-    if (!ok || rename(tmp, dst) != 0) {
-        unlink(tmp);
-        return 0;
-    }
-    int dfd = open(RMGUARD_FALLBACK, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (dfd < 0) return 0;
-    ok = fsync(dfd) == 0;
-    close(dfd);
-    return ok && rmguard_dir_ok(RMGUARD_FALLBACK);
-}
-/* Ensure an executable guard exists and PATH starts with its directory. Returns 1 if guarded, 0 if NO
- * guard could be established (caller decides the fail policy). Idempotent; safe to call from the UI and
- * from the launcher. Only mutates PATH of this process (and, for the launcher, the exec'd player). */
-static int rmguard_ensure(void) {
-    if (ON_DISCFW) return 1;                              /* FiiO's player isn't there to delete anything */
-    const char *cur = getenv("PATH");
-    if (!cur || !*cur) cur = "/bin:/sbin:/usr/bin:/usr/sbin";
-    const char *gdir = NULL;
-    if (rmguard_dir_ok(RMGUARD_ROOTFS)) gdir = RMGUARD_ROOTFS;
-    else if (rmguard_dir_ok(RMGUARD_SYSTEM)) gdir = RMGUARD_SYSTEM;
-    else if (rmguard_dir_ok(RMGUARD_FALLBACK) || rmguard_write_fallback()) gdir = RMGUARD_FALLBACK;
-    if (!gdir) return 0;
-    size_t glen = strlen(gdir);
-    if (strncmp(cur, gdir, glen) == 0 && (cur[glen] == ':' || cur[glen] == '\0')) return 1;
-    char np[1024];
-    int n = snprintf(np, sizeof np, "%s:%s", gdir, cur);
-    if (n <= 0 || n >= (int)sizeof np) return 0;
-    return setenv("PATH", np, 1) == 0;
-}
-static int player_config_absent_without_card(void) {
-    struct stat sb;
-    if (stat("/usr/data/fiio/db/sysconfig.db", &sb) == 0 || errno != ENOENT) return 0;
-    /* Let stock create its full default schema only with the card removed.
-     * A corrupt/unreadable existing database never takes this first-run path. */
-    return stat("/sys/class/block/mmcblk0", &sb) != 0 && errno == ENOENT;
-}
-/* ---- launch outcome, published by the player launcher for the UI ------------------------------
- * On tmpfs, so its lifetime is exactly one boot and it can never carry a stale success into the next.
- * The UI treats "absent" and "unreadable" as not safe, so a launcher that never got to publish (crash,
- * deadline, read-only /tmp) keeps diskOS's own SD features off without ever delaying the player. */
-#ifndef LAUNCH_STATUS_PATH
-#define LAUNCH_STATUS_PATH "/tmp/.diskos_launch_status"
-#endif
-#ifndef PLAYER_COMM_NAME
-#define PLAYER_COMM_NAME "mq_player"   /* what the launcher becomes after exec; overridden by tests */
-#endif
-#ifndef BOOT_LOG_PATH
-#define BOOT_LOG_PATH "/usr/data/diskos_boot.log"
-#endif
-#ifndef LAUNCH_DEADLINE_S
-#define LAUNCH_DEADLINE_S  20      /* hard cap on the whole preparation path before we exec stock */
-#endif
-
-/* Invalidate any record from an EARLIER player before we start preparing. Without this, player A's
- * success stays readable while player B is still deciding - and a crash, a deadline or a failed publish
- * would leave A's success standing in for B. */
-static void launch_status_invalidate(void) {
-    unlink(LAUNCH_STATUS_PATH);
-}
-
-static void launch_status_publish(int guard, int local) {
-    char buf[96];
-    int n = snprintf(buf, sizeof buf, "guard=%d local=%d pid=%ld\n", guard, local, (long)getpid());
-    if (n <= 0 || n >= (int)sizeof buf) return;
-    char tmp[sizeof LAUNCH_STATUS_PATH + 16];
-    if (snprintf(tmp, sizeof tmp, "%s.XXXXXX", LAUNCH_STATUS_PATH) >= (int)sizeof tmp) return;
-    int fd = mkstemp(tmp);              /* unique: a shared name is unsafe with overlapping writers */
-    if (fd < 0) return;
-    size_t len = (size_t)n, pos = 0;
-    while (pos < len) {
-        ssize_t w = write(fd, buf+pos, len-pos);
-        if (w < 0 && errno == EINTR) continue;
-        if (w <= 0) break;
-        pos += (size_t)w;
-    }
-    int ok = (pos == len) && (fchmod(fd, 0644) == 0);
-    close(fd);
-    if (!ok || rename(tmp, LAUNCH_STATUS_PATH) != 0) unlink(tmp);
-}
-/* 1 = this player's launch was confirmed; 0 = it was reported unprotected/unconfirmed; -1 = not published
- * yet, or published by a player that is no longer the one running.
- *
- * tmpfs gives the record a BOOT lifetime, which is not the same as a PLAYER-GENERATION lifetime: the
- * firmware watchdog can respawn the stock player directly, bypassing our launcher entirely, and that
- * player inherits no verdict. So the recorded pid is verified to still be the live mq_player. Parsing is
- * strict - a substring match would accept "guard=10". */
-static int launch_status_get(void) {
-    if (ON_DISCFW) return 1;
-    int fd = open(LAUNCH_STATUS_PATH, O_RDONLY|O_CLOEXEC);
-    if (fd < 0) return -1;
-    char buf[96];
-    ssize_t got = read(fd, buf, sizeof buf - 1);
-    close(fd);
-    if (got <= 0) return -1;
-    buf[got] = 0;
-    int guard = -1, local = -1, used = -1;
-    long pid = -1;
-    /* %n gives the consumed length, so trailing junk ("pid=123junk") is rejected rather than ignored. */
-    if (sscanf(buf, "guard=%d local=%d pid=%ld%n", &guard, &local, &pid, &used) != 3) return -1;
-    if (used < 0 || guard < 0 || guard > 1 || local < 0 || local > 1 || pid <= 0) return -1;
-    for (const char *t = buf + used; *t; t++) if (*t != '\n' && *t != ' ' && *t != '\t') return -1;
-    /* identity: the launcher execs INTO the stock player, so the recorded pid is the player's pid */
-    char cp[64];
-    snprintf(cp, sizeof cp, "/proc/%ld/comm", pid);
-    int cfd = open(cp, O_RDONLY|O_CLOEXEC);
-    if (cfd < 0) return -1;                       /* that player is gone -> no verdict applies */
-    char cn[32];
-    ssize_t cg = read(cfd, cn, sizeof cn - 1);
-    close(cfd);
-    if (cg <= 0) return -1;
-    cn[cg] = 0;
-    char *nl = strchr(cn, '\n');
-    if (nl) *nl = 0;
-    if (strcmp(cn, PLAYER_COMM_NAME) != 0) return -1;  /* pid reused by something else */
-    /* A zombie keeps its name, so it would otherwise pass as a live player. */
-    {
-        char sp[64];
-        snprintf(sp, sizeof sp, "/proc/%ld/stat", pid);
-        int sfd = open(sp, O_RDONLY|O_CLOEXEC);
-        if (sfd < 0) return -1;
-        char sb[256];
-        ssize_t sg = read(sfd, sb, sizeof sb - 1);
-        close(sfd);
-        if (sg <= 0) return -1;
-        sb[sg] = 0;
-        const char *rp = strrchr(sb, ')');                 /* comm can contain spaces; state follows ") " */
-        if (!rp || !rp[1] || !rp[2]) return -1;
-        if (rp[2] == 'Z' || rp[2] == 'X') return -1;        /* zombie/dead is not a running player */
-    }
-    /* PIN the generation: once a verdict has been accepted, a DIFFERENT player may not inherit it.
-     * (A replacement writes its own record, or none at all if the firmware watchdog respawned stock
-     * directly - either way this rejects it and the gate timer revokes.) */
-    {
-        static long pinned = 0;
-        if (pinned == 0) pinned = pid;
-        else if (pinned != pid) return -1;
-    }
-    return (guard == 1 && local == 1) ? 1 : 0;
-}
-/* Bounded, best-effort APPEND to the boot log. Usable before stderr is redirected (the launcher runs
- * long before that) and it never truncates, so a launcher note survives the UI opening the same file. */
-static void boot_note(const char *msg) {
-    int fd = open(BOOT_LOG_PATH, O_WRONLY|O_CREAT|O_APPEND|O_CLOEXEC, 0644);
-    if (fd < 0) return;
-    (void)write(fd, msg, strlen(msg));
-    (void)write(fd, "\n", 1);
-    close(fd);
-}
-/* Local ownership confirmed? Deliberately SEPARATE from the guard check: the two failures are
- * independent, mean different things, and are reported independently (a single boolean lost that). */
-static int player_local_mode_confirmed(void) {
-    /* Check actual host ownership; a saved database mode is not a detach acknowledgement. */
-    if (sd_exported_to_host()) return 0;
-    if (player_config_absent_without_card()) return 1;
-    /* Fresh, bounded reset and read-back in the launcher itself. An old marker from
-     * another UI instance cannot authorize this launch, and elapsed time is not success. */
-    char *a[] = { "sh", "-c",
-        "[ -f /usr/data/fiio/db/sysconfig.db ] && "
-        "sqlite3 -cmd '.timeout 3000' /usr/data/fiio/db/sysconfig.db 'UPDATE SYSCONFIG SET WORK_MODE=0 WHERE ID=1 AND WORK_MODE IS NOT 0' && "
-        "[ \"$(sqlite3 -cmd '.timeout 3000' /usr/data/fiio/db/sysconfig.db 'SELECT WORK_MODE FROM SYSCONFIG WHERE ID=1')\" = \"0\" ]", NULL };
-    if (run_bounded(a, 8000) != 0) return 0;
-    return !sd_exported_to_host();
-}
-/* Normalise signal state before any exec. Three separate problems, all of which outlive the exec:
- *  - a pending alarm is INHERITED, so our watchdog could fire inside the program we hand off to;
- *  - alarm(0) does not discard a signal that has already been generated, so we set SIG_IGN and unblock,
- *    which discards it, before restoring the default;
- *  - SIG_IGN itself is inherited across exec, so the disposition must end at SIG_DFL, and the blocked
- *    mask must be cleared (a handler runs with its own signal blocked, so exec'ing from inside one
- *    would otherwise hand the stock binary a blocked SIGALRM).
- * Every call here is async-signal-safe, so this is valid from a handler as well as the normal path. */
+/* Before an exec: a pending alarm, SIG_IGN and a blocked mask all survive it, and alarm(0) does not discard a signal that
+ * was already generated (SIG_IGN plus unblocking does). */
 static void handoff_signal_reset(void) {
     alarm(0);
     signal(SIGALRM, SIG_IGN);
@@ -4038,148 +2230,18 @@ static void handoff_signal_reset(void) {
     sigprocmask(SIG_UNBLOCK, &s, NULL);   /* discards an already-generated SIGALRM */
     signal(SIGALRM, SIG_DFL);             /* SIG_IGN would survive the exec */
 }
-/* The one place that hands off to the stock player. Kills any preparation child first: a shell or
- * sqlite left running would otherwise keep mutating state after stock has started. */
-static void exec_stock_player(void) {
-    if (g_bounded_pgid > 0) kill(-(pid_t)g_bounded_pgid, SIGKILL);
-    if (g_bounded_pid > 0) kill((pid_t)g_bounded_pid, SIGKILL);   /* the child itself, grouped or not */
-    handoff_signal_reset();
-    char *pa[2];
-    pa[0] = (char *)"mq_player";
-    pa[1] = NULL;
-    execv("/usr/bin/mq_player", pa);
-    _exit(127);                            /* exec failed: let the watchdog respawn stock */
-}
-/* Deadline handler. Deliberately does NO I/O: a write to the boot log or to stderr can itself block on
- * the very storage that wedged preparation, which would defeat the whole point of having a deadline. */
-static void launch_deadline_exec(int sig) {
-    (void)sig;
-    exec_stock_player();
-}
-/* Hard rule: this must never prevent the stock player from running.
- * diskOS may switch off its own features; it may not take away the user's player or their route back
- * to stock firmware. The earlier version ended in for(;;)pause() while keeping the name mq_player, so
- * the watchdog saw a live player and never respawned stock - a transient database lock could therefore
- * deny the device a player until it was reflashed, and it also broke the "Default UI = Stock" and
- * hold-Vol-Up recovery paths, which only redirect the UI and still route the PLAYER through us.
- *
- * Now: bounded attempts under an overall deadline, publish the outcome for the UI, always fall through
- * to the stock exec. An unprotected launch is not claimed to be safe - it is unprotected recovery, and
- * the UI says so - but it is strictly the user's device to run. */
-static void player_launch_prepare(void) {
-    launch_status_invalidate();            /* no earlier player's verdict may stand in for this one */
-    {
-        struct sigaction sa;
-        memset(&sa, 0, sizeof sa);
-        sa.sa_handler = launch_deadline_exec;
-        sigemptyset(&sa.sa_mask);
-        sa.sa_flags = 0;                     /* no SA_RESTART: blocking syscalls return EINTR */
-        sigaction(SIGALRM, &sa, NULL);
-        alarm(LAUNCH_DEADLINE_S);
-    }
 
-    int guard = 0, local = 0;
-    for (int attempt = 0; attempt < 2; attempt++) {
-        if (attempt) usleep(250000);        /* one retry for a transient db lock / startup overlap */
-        if (!guard) guard = rmguard_ensure();
-        if (!local) local = player_local_mode_confirmed();
-        if (guard && local) break;
-    }
-    /* The diagnostics stay INSIDE the deadline. They touch NAND, so a stalled write here would
-     * otherwise recreate exactly the failure this deadline exists to prevent: a live launcher that
-     * never reaches the stock player. If the alarm fires during them, the handler execs stock and the
-     * missing note is the acceptable loss. alarm(0) happens in exec_stock_player(), not here. */
-    launch_status_publish(guard, local);
-    if (!guard)      boot_note("launcher: SD guard unavailable - stock player launched UNPROTECTED; diskOS SD features held");
-    else if (!local) boot_note("launcher: local ownership unconfirmed - stock player launched; diskOS SD features held");
-}
-
-/* Start the SD-backed features (first-run scan, cover prewarm) only once the player launcher has
- * confirmed both the delete guard and local ownership. We run before the player, so our own checks
- * passing is not sufficient evidence that the launch was protected. A failure verdict, or no verdict
- * inside the window, holds diskOS's SD features for the boot; it never affects the player. */
-static void sd_degraded_notice_cb(lv_timer_t *t) {
+/* Once, half a second into the main loop: open the card (storage_tick then resumes its readers and starts a first scan)
+ * and begin with the covers. */
+static void sd_start_cb(lv_timer_t *t) {
     (void)t;
-    if (g_sd_hold) ui_toast("SD protection unavailable - library and artwork are off");
-}
-static void sd_features_gate_cb(lv_timer_t *t) {
-    static int waited = 0, started = 0;
-    int v = launch_status_get();
-    if (v < 0 && !started) {
-        if (++waited < 60) return;                    /* ~30s for a launcher that starts 2s after us */
-        v = 0;                                       /* no NAND diagnostic on the UI thread (see below) */
-    }
-    if (v == 1) {
-        if (!started) {
-            started = 1;
-            atomic_store(&g_launch_verdict, 1);      /* this OPENS admission: storage_tick resumes leases
-                                                      * and runs the first-run scan through its own gate */
-            if (!ON_DISCFW) coldplug_start();        /* auto-mount the already-inserted card */
-            ui_art_retry();                          /* a cover asked for before this point failed: ask again */
-            ui_start_art_prewarm();
-            albumwall_prewarm_seed();
-            lv_timer_set_period(t, 5000);            /* keep re-validating, just less often */
-        }
-        return;
-    }
-    /* Negative, OR the player that earned the verdict is gone. The firmware watchdog can respawn the
-     * stock player directly, which never runs our launcher and so inherits no verdict - we cannot prove
-     * what that replacement did, so this is a ONE-WAY revocation for the rest of the boot. Revoking means
-     * closing admission AND stopping work already in flight, not just setting a flag. */
-    atomic_store(&g_launch_verdict, 0);
-    g_sd_hold = 1;
-    atomic_store(&g_sd_writable, 0);
-    sd_io_hold();                                    /* no new leases */
-    /* Closing admission does not stop work already running: a scan holds one lease for its whole walk,
-     * and prewarm/fallback decoders are deliberately non-cancellable. Both have to be stopped explicitly
-     * or they keep reading the card after we have declared it unsafe. */
-    scanner_abort();
-    sonic_stop();
-    art_kill_all();
-    g_sd_phase = SD_UNKNOWN;
-    g_play_pending = 0;                              /* the pending-playback repair would re-drive the player */
-    /* No NAND diagnostic here: this runs on the UI thread with no deadline, and the earlier version forked
-     * an unsupervised child for it that kept the UI's identity. The on-screen notice is the report. */
-    ui_toast("SD protection unavailable - library and artwork are off");
-    lv_timer_create(sd_degraded_notice_cb, 300000, NULL);   /* recurring, not a single toast */
-    lv_timer_del(t);
+    atomic_store(&g_sd_started, 1);
+    ui_art_retry();                          /* a cover asked for before this point failed: ask again */
+    ui_start_art_prewarm();
+    albumwall_prewarm_seed();
 }
 
-/* ---- boot select record (tests slice between these markers - keep them) ----
- * S96diskos_select writes exactly "diskos\n" or "stock\n". Returns 1 only for a regular, non-symlink file
- * holding exactly those 7 bytes "diskos\n" - the same rule as payload/diskos-selected, the shell reader
- * used by S97 and the boot hook, so the three consumers cannot disagree about one record. (The shell side
- * needs the exact-size rule because BusyBox ash `read` drops NUL bytes.) Missing, unreadable, FIFO/device,
- * wrong size, NUL-containing or any other content is 0 = stock. Non-blocking open so a FIFO planted at the
- * path cannot stall us. */
-static int boot_select_is_diskos(const char *path) {
-    char rec[8] = {0};
-    ssize_t n = -1;
-    int fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return 0;
-    struct stat st;
-    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 7)
-        n = read(fd, rec, sizeof rec);
-    close(fd);
-    return n == 7 && memcmp(rec, "diskos\n", 7) == 0;
-}
-
-/* Enforce the record. Anything but a positive diskOS record hands this process to the stock UI, and that
- * is TERMINAL: if the stock exec fails we exit rather than run diskOS against the boot's decision.
- * fiio_init's watchdog then sees no mq_ui and respawns the stock UI by its bare name. */
-static void boot_select_enforce(const char *path) {
-    if (boot_select_is_diskos(path)) return;
-    handoff_signal_reset();                  /* exec keeps a pending timer AND a blocked mask -
-                                              * neither may cross into the stock UI */
-    char *sa[2];
-    sa[0] = "mq_ui";
-    sa[1] = NULL;
-    execv("/usr/bin/mq_ui", sa);
-    _exit(127);                              /* never fall through into diskOS */
-}
-/* ---- end boot select record ---- */
-
-/* Apply a theme change: re-launch the UI (same PID, same argv[0]="mq_ui", so the boot watchdog never sees a gap), at
+/* Apply a theme change: re-launch the UI (same PID), at
  * `screen` (a deep-link name). The player is a separate process and keeps playing. Refused while a library scan is
  * running (its transaction must finish or roll back first). If the exec fails nothing is lost: every fd was only
  * marked close-on-exec, so this process keeps running and the change applies at the next start. */
@@ -4193,8 +2255,6 @@ int ui_theme_reload(const char *screen) {
         return -1;
     }
     art_kill_all();
-    if (g_bounded_pgid > 0) kill(-(pid_t)g_bounded_pgid, SIGKILL);
-    if (g_bounded_pid > 0) kill((pid_t)g_bounded_pid, SIGKILL);
     for (int fd = 3; fd < 1024; fd++) {
         int fl = fcntl(fd, F_GETFD);
         if (fl >= 0) fcntl(fd, F_SETFD, fl | FD_CLOEXEC);
@@ -4203,13 +2263,10 @@ int ui_theme_reload(const char *screen) {
     handoff_signal_reset();
     setenv("DISKOS_THEME_RELOAD", "1", 1);
     char *ua[3];
-    ua[0] = ON_DISCFW ? "discui" : "mq_ui";              /* the name discfw's updater looks for */
+    ua[0] = "discui";              /* the name discfw's updater looks for */
     ua[1] = (char *)(screen ? screen : "home");
     ua[2] = NULL;
-    /* Re-exec the image that is RUNNING (the launcher's verified private copy, or whichever build fell back), never the
-     * mutable /usr/data/mq_ui pathname: that could swap a running fallback for the unverified/trial file. /proc/self/exe
-     * still works when the running file was unlinked. The boot markers (/tmp/.diskos_run, .diskos_launched) describe this
-     * same build, so they are neither rewritten nor re-checked here. A failed exec keeps us running (no path fallback). */
+    /* the image that is running, also when its file was replaced by an update. A failed exec keeps us running. */
     execv("/proc/self/exe", ua);
     unsetenv("DISKOS_THEME_RELOAD");
     alarm(0);
@@ -4418,8 +2475,8 @@ static void wake_pipe_drain(void) {
     }
 }
 static void dark_rest(void) {
-    int brisk = lv_tick_elaps(g_dark_brisk_at) < DARK_BRISK_MS || !ON_DISCFW || g_play_pending || g_hold_since || g_rg_until ||
-                g_dp.active || g_sd_phase != SD_LOCAL || !sd_io_allowed() || ipc_tx_waiting() || modes_output_busy() ||
+    int brisk = lv_tick_elaps(g_dark_brisk_at) < DARK_BRISK_MS || g_play_pending ||
+                !sd_io_allowed() || ipc_tx_waiting() ||
                 discshelf_busy() || ma_controls();
     struct pollfd pf[2] = { { .fd = g_touch_raw, .events = POLLIN }, { .fd = g_wake_pipe[0], .events = POLLIN } };
     (void)poll(pf, 2, brisk ? LOOP_REST_MAX_MS : DARK_REST_MS);   /* a descriptor of -1 is skipped */
@@ -4449,7 +2506,7 @@ static void loop_rest(void) {
     if (rt) lv_timer_resume(rt);   /* overdue now, so the next pass reads the panel straight away */
 }
 
-/* fiio_init starts us with stdin/stdout closed. Fill 0..2 with /dev/null first, so no descriptor opened later
+/* We may be started with stdin/stdout closed. Fill 0..2 with /dev/null first, so no descriptor opened later
  * can land there and be overwritten when a helper child dup2()s its stdio (that broke every SD-card update). */
 static void stdio_fill_standard_fds(void) {
     for (int fd = 0; fd < 3; fd++) if (fcntl(fd, F_GETFD) < 0) {
@@ -4458,7 +2515,7 @@ static void stdio_fill_standard_fds(void) {
     }
 }
 
-/* Arm the boot watchdog: SIGALRM after `secs` runs boot_alarm_handler, which _exit()s so fiio_init respawns us. */
+/* Arm the boot watchdog: SIGALRM after `secs` runs boot_alarm_handler, which _exit()s so init starts us again. */
 static void boot_watchdog_arm(unsigned secs) {
     struct sigaction al;
     memset(&al, 0, sizeof al);
@@ -4467,60 +2524,6 @@ static void boot_watchdog_arm(unsigned secs) {
     al.sa_flags = 0;
     sigaction(SIGALRM, &al, NULL);
     alarm(secs);
-}
-
-/* argv[0] dispatch for the read-only fiio_init watchdog.
- * busybox `pgrep -x NAME` matches the FULL cmdline (argv[0]), not comm, and
- * the watchdog greps bare "mq_ui"/"mq_player". fiio_init launches the override
- * with FULL paths (/usr/data/mq_ui, /usr/data/mq_player) -> pgrep -x never
- * matches -> it kills us and respawns stock. So normalise argv[0] to the bare
- * name the watchdog expects:
- *   - invoked as .../mq_player (the player symlink -> this binary): exec the
- *     real stock player with argv[0]="mq_player".
- *   - invoked as anything other than exactly "mq_ui": re-exec self with
- *     argv[0]="mq_ui" so `pgrep -x mq_ui` matches. */
-static void argv0_normalize(int argc, char **argv) {
-    const char *a0 = (argv[0] && argv[0][0]) ? argv[0] : "mq_ui";
-    const char *slash = strrchr(a0, '/');
-    const char *base = slash ? slash+1 : a0;
-    if (strcmp(base, "mq_player") == 0) {
-        if (strcmp(a0, "mq_player") != 0) {
-            /* argv strings are writable. Normalize before any safe hold,
-             * without re-opening a NAND pathname that could disappear. */
-            size_t old_len = strlen(argv[0]);
-            memmove(argv[0], "mq_player", sizeof "mq_player");
-            memset(argv[0] + sizeof "mq_player", 0, old_len + 1 - sizeof "mq_player");
-        }
-        player_launch_prepare();   /* verified guard + fresh local-mode confirmation */
-        exec_stock_player();       /* single handoff: child cleanup + signal normalisation + exec */
-    }
-    if (strcmp(a0, "mq_ui") != 0) {
-        char *ua[3];
-        ua[0] = "mq_ui";
-        ua[1] = (argc > 1 ? argv[1] : NULL);
-        ua[2] = NULL;
-        handoff_signal_reset();         /* the pending 45s timer must not cross into the new image */
-        execv("/proc/self/exe", ua);    /* the running image (same bytes), not a mutable path; fall through and run if exec fails */
-        alarm(45);                      /* exec failed: we keep running, so re-arm */
-    }
-}
-
-/* Boot-default UI + Vol-Up override: CONSUME the boot's one decision, never re-sample it.
- * S96diskos_select read /usr/data/boot_default_stock and the Vol-Up pin once, before any diskOS code
- * ran, and wrote exactly "diskos" or "stock" to /tmp/.diskos_boot_select (tmpfs: this boot only).
- * We used to sample the pin again here, which could disagree with S96: default Stock + Vol-Up held
- * selected diskOS at S96, the user let go while S97 ran, and we switched back to Stock.
- * FAILURE POLICY matches S96/S97/the boot hook: only a positive "diskos" record runs diskOS; missing,
- * unreadable, non-regular or malformed means stock. The read is non-blocking and tmpfs-only, and the
- * 45s boot watchdog above is already armed if anything here stalls. */
-static void boot_select_consume(void) {
-    /* Diagnostic, gated behind /usr/data/volup_dbg so a release image logs nothing by default. */
-    FILE *bl = (access("/usr/data/volup_dbg", F_OK) == 0) ? fopen("/usr/data/volup_boot.log", "a") : NULL;
-    if (bl) {
-        fprintf(bl, "boot select record run_diskos=%d\n", boot_select_is_diskos("/tmp/.diskos_boot_select"));
-        fclose(bl);
-    }
-    boot_select_enforce("/tmp/.diskos_boot_select");
 }
 
 /* stdout and stderr go to the boot log. Preserve recent evidence across boots; keep open append descriptors valid. */
@@ -4565,7 +2568,7 @@ static void rng_seed(void) {
     srand(seed);
 }
 
-/* /dev/fb0 may not be ready the instant fiio_init launches us at boot: retry for 5 s. 1 = open. */
+/* /dev/fb0 may not be ready the instant we start: retry for 5 s. 1 = open. */
 static int framebuffer_open(void) {
     for (int i = 0; i < 20; i++) {
         if (fbpan_create("/dev/fb0")) return 1;
@@ -4576,9 +2579,7 @@ static int framebuffer_open(void) {
     return 0;
 }
 
-/* Touch is default-ON: the whole UI is dead without it, and a fresh install carries no
- * /usr/data/touch_on marker, so opt-in gating meant a stock image booted untouchable.
- * /usr/data/touch_off is the recovery override (e.g. a wedged panel). */
+/* /usr/data/touch_off switches touch off (a wedged panel). */
 static void touch_init(void) {
     if (access("/usr/data/touch_off", 0) != 0) {
         g_touch = lv_evdev_create(LV_INDEV_TYPE_POINTER, discfw_touch_dev());
@@ -4673,35 +2674,6 @@ static void boot_watchdog_disarm(void) {
     signal(SIGALRM, SIG_IGN);
     sigprocmask(SIG_UNBLOCK, &as, NULL);
 }
-/* Boot: the stock player starts in Local mode (no USB gadget); if that cannot be confirmed, hold our SD activity. */
-static void boot_workmode_reset(void) {
-    if (ON_DISCFW) return;
-    /* Default the persisted work-mode to 0 (Local) at boot. The stock player's startup jump
-     * table (RE 2026-09-05) maps SYSCONFIG.WORK_MODE -> USB gadget: 4=mass-storage EXPORT of the
-     * SD, 1=USB-DAC, 0/3/5=Local/no gadget. diskOS previously forced 4 believing it was
-     * "LOCALPLAYER", which silently exported the card whenever a cable was attached at boot.
-     * Runtime local AUDIO is asserted separately via 0666+0657 (localplayer_workmode_cb), so 0 here does
-     * not affect playback. The player launcher independently resets this before stock exec; this
-     * is the belt-and-suspenders for hand-deploys. USB-DAC/Storage stay opt-in per session. */
-    {
-        char *a[] = { "sh", "-c",
-                    "[ -f /usr/data/fiio/db/sysconfig.db ] && sqlite3 -cmd '.timeout 3000' /usr/data/fiio/db/sysconfig.db 'UPDATE SYSCONFIG SET WORK_MODE=0 WHERE ID=1 AND WORK_MODE IS NOT 0'", NULL };
-        run_bounded(a, 8000);   /* bounded: a locked/corrupt sysconfig.db can't wedge boot */
-    }
-    /* Confirm the row rather than trusting an UPDATE that may have matched no row.
-     * Unconfirmed -> hold this UI's SD activity for the boot. The player launcher
-     * performs its own fresh reset/read-back instead of trusting a shared marker. */
-    {
-        char *v[] = { "sh", "-c",
-                    "[ -f /usr/data/fiio/db/sysconfig.db ] && [ \"$(sqlite3 -cmd '.timeout 3000' /usr/data/fiio/db/sysconfig.db 'SELECT WORK_MODE FROM SYSCONFIG WHERE ID=1')\" = \"0\" ]", NULL };
-        if (run_bounded(v, 5000) != 0) {
-            g_sd_hold = 1;
-            fprintf(stderr, "WORK_MODE reset UNCONFIRMED -> diskOS SD activity held this boot\n");
-            fflush(stderr);
-        }
-    }
-}
-
 /* The click callbacks and the periodic services: clock, status, Bluetooth, weather, lyrics, Last.fm, scanner,
  * books, playlists, SD features, album art and the player work mode. */
 static void services_start(void) {
@@ -4709,7 +2681,6 @@ static void services_start(void) {
     home_set_settings_click_cb(go_settings);
     library_set_song_click_cb(on_song_play);   /* tap a song -> play it */
     search_set_song_click_cb(on_search_play);   /* search result -> play in all-songs scope (no stale drill ctx) */
-    lv_timer_create(hwclock_save_tick, 300000, NULL); /* write system time back to the RTC every 5 min */
     lv_timer_create(clock_tick, 10000, NULL);   /* refresh wall clock every 10s */
     g_t_book = lv_timer_create(book_tick, 400, NULL);   /* drive the audiobook session: confirm load, resume, checkpoint */
     clock_tick(NULL);                           /* set immediately */
@@ -4726,10 +2697,9 @@ static void services_start(void) {
     /* move any .m4b left in SONG out to BOOKS (upgrade / no-rescan devices) so books never sit in the music queue. Not
      * here: with a large library the search alone holds up the start. Playing a list checks it first (queue_play). */
     lv_timer_create(migrate_books_retry_cb, 300, NULL);
-    lv_timer_create(playlist_port_cb, 5000, NULL);       /* bring pre-1.2.0 / stock-migrated playlists into agreement (see playlist_port_cb) */
-    lv_timer_create(sd_features_gate_cb, 500, NULL);     /* start SD-backed features only on a positive launcher verdict */
+    lv_timer_create(playlist_port_cb, 5000, NULL);       /* see playlist_port_cb */
+    lv_timer_set_repeat_count(lv_timer_create(sd_start_cb, 500, NULL), 1);
     g_t_art = lv_timer_create(ui_art_poll, 120, NULL);    /* apply finished album-art decode (worker thread) */
-    lv_timer_create(localplayer_workmode_cb, 500, NULL);  /* V2.40: solicit a2, settle past the mode-control thread, then set LOCALPLAYER work-mode once */
 }
 
 /* Connect to the player and ask for its current state; both retry in the background at a cold boot. */
@@ -4818,15 +2788,14 @@ static void discfw_tick(void) {
     ma_send_tick();
     for (int k; (k = discfw_take_key());)
         ui_transport_command(k == DISCFW_KEY_PLAY ? "0201000C0000" : k == DISCFW_KEY_NEXT ? "0201000C0001" : "0201000C0002");
-#ifdef DISKOS_DISCFW
     static int installing;
     if (!installing && !strcmp(d.ota.st, "installing")) {    /* this start is the trial of a new version: say what is going on */
         installing = 1;
         system_discfw_update_show();
     }
-#endif
     if (strcmp(shown, d.mode)) {
         snprintf(shown, sizeof shown, "%s", d.mode);
+        /* airplay and rtp: only discfw's own interface offers them; whoever comes from there finds the way back */
         g_source_mode = !strcmp(d.mode, "usbdac") ? 1 : !strcmp(d.mode, "btrx") ? 2 : !strcmp(d.mode, "storage") ? 3 :
                         !strcmp(d.mode, "airplay") ? 5 : !strcmp(d.mode, "rtp") ? 4 : 0;
         if (g_source_mode) screen_show(SCR_WORKMODE);        /* nothing else works in it: show where to go back */
@@ -4846,7 +2815,7 @@ int main(int argc, char **argv) {
     }
     stdio_fill_standard_fds();
     /* MA Sendspin: this same binary runs the Music Assistant player as a child (ma.c starts it as
-     * "ma-sendspin --sendspin ...": a different argv[0], so fiio_init's `pgrep -x mq_ui` never mistakes it for the UI) */
+     * "ma-sendspin --sendspin ...") */
     if (argc > 1 && !strcmp(argv[1], "--sendspin")) {
         return sendspin_main(argc - 1, argv + 1);
     }
@@ -4858,32 +2827,21 @@ int main(int argc, char **argv) {
         dup2(fileno(stdout), fileno(stderr));
         return boomshine_main(argc - 1, argv + 1);
     }
-    /* Arm the boot watchdog before anything else - in particular before the argv dispatch and the
-     * stock-UI selection below. Those read /usr/data and /dev/mem, so they can block; until now they
-     * ran with no deadline at all, and a hang there took away the user's route to the stock firmware
-     * with no recovery but a reflash. On timeout the handler _exit()s, fiio_init's `pgrep -x mq_ui`
-     * misses us, and its watchdog relaunches the bare name - which resolves to the STOCK UI. So a wedge
-     * here now ends up in stock rather than nowhere. Re-armed again below for the init phase proper. */
+    /* before anything else: what follows reads /usr/data, which can block. Armed again below for the rest. */
     boot_watchdog_arm(45);
     discfw_log_open();
-    if (ON_DISCFW) boot_warm_start();
+    boot_warm_start();
 #ifdef DISKOS_DIAG_FBMARK
     /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
      * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
      * but no real UI => we reached main() and died during init. Never ship. */
     system("/bin/sh /etc/diag_fb.sh magenta");
 #endif
-    if (ON_DISCFW) setenv("PATH", "/opt/diskos/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);   /* our wget comes before BusyBox's */
-    if (!ON_DISCFW) {                         /* there inittab starts us, by any name, and there is no stock interface */
-        argv0_normalize(argc, argv);
-        boot_select_consume();
-    }
-    else {
+    setenv("PATH", "/opt/diskos/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);   /* our wget comes before BusyBox's */
+    {
         discfw_tz_load();
         discfw_databases();
-#ifdef DISKOS_DISCFW
         eqcurve_init();
-#endif
     }
     if (!ui_instance_acquire()) {
         static const char msg[] = "diskos: another test UI owns the display, or instance lock unavailable\n";
@@ -4892,11 +2850,6 @@ int main(int argc, char **argv) {
     }
     boot_log_open();
     crash_handlers_install();
-    /* Boot-hang backstop: if we don't reach the main loop + first paint within
-     * BOOT_DEADLINE_S, SIGALRM _exit()s us so fiio_init respawns a fresh mq_ui
-     * (an alive-but-hung mq_ui is invisible to its `pgrep -x` watchdog). The
-     * ceiling is generous so a slow-but-progressing boot never trips it; it's
-     * disarmed (alarm(0)) the instant the first frame is on screen. */
     #define BOOT_DEADLINE_S 45
     boot_watchdog_arm(BOOT_DEADLINE_S);
     fprintf(stderr, "=== diskOS Disco %s main start argc=%d ===\n", DISCO_VERSION, argc);
@@ -4904,53 +2857,30 @@ int main(int argc, char **argv) {
     /* WiFi bring-up + keep-alive is handled by wifi_supervise() in the main loop (which
      * also restarts the supplicant if it dies, so a known net returning in range auto-
      * joins). Intent is seeded from SYSCONFIG.WIFI_STATUS after cfg_load, below. */
-    boot_workmode_reset();
-    /* SD guard: establish it now (before the player is launched 2s after us) so the launcher finds it. If no
-     * guard can exist on this system, hold our SD activity: nothing of ours may keep the card busy. */
-    if (!rmguard_ensure()) {
-        g_sd_hold = 1;
-        fprintf(stderr, "SD guard could NOT be established -> diskOS SD activity held this boot\n");
-        fflush(stderr);
-    }
-    /* Start the SSH server at boot (if installed) so a wedged USB serial can never
-     * strand dev access again: dropbear listens once wlan0 gets an address. Harmless
-     * if /usr/data/sshd isn't present; start-ssh.sh no-ops if already running. Not on discfw: it has its own SSH,
-     * which Debug Mode turns on, so nothing may open another way in. */
-    if (!ON_DISCFW) system("[ -x /usr/data/sshd/start-ssh.sh ] && /usr/data/sshd/start-ssh.sh >/dev/null 2>&1 &");
-    (void)fw_os_ver();  /* populate fwcaps' static cache on this (main) thread before coldplug_start()
-                         * creates the worker - pthread_create is a memory barrier, so the worker reads
-                         * the already-initialised cache (no first-init data race between the threads). */
     storage_init();
-    /* coldplug_start() runs from sd_features_gate_cb, after the launcher publishes its verdict */
     rng_seed();
     boot_step(NULL);
     lv_init();
-    if (ON_DISCFW && !getenv("DISKOS_THEME_RELOAD")) fbpan_keep_picture();   /* its boot picture, until splash_early / splash_cover */
+    if (!getenv("DISKOS_THEME_RELOAD")) fbpan_keep_picture();   /* its boot picture, until splash_early / splash_cover */
     if (!framebuffer_open()) {
         fprintf(stderr, "fbpan failed (gave up)\n");
         return 1;
     }
     cfg_load();
     discfw_mpd_net(cfg_get_int(DISCFW_CFG_MPD_NET, 0));    /* before the link to discsys starts */
-    if (!ON_DISCFW) {
-        char *a[] = { "hwclock", "-s", NULL };
-        run_bounded(a, 6000);
-    }                    /* load system clock from RTC (kept in local time) before Auto picks day / night */
     theme_init();   /* the palette for this run: before any screen is built */
     swipe_thresh_load();
     settings_apply_startup();   /* restore saved brightness */
     boot_step("settings");
     if (!getenv("DISKOS_THEME_RELOAD")) splash_early();   /* the slow part comes now: the name is up meanwhile */
     boot_step("the name");
-    wifi_init_intent();         /* seed wifi_on intent from stock WIFI_STATUS (first run only) */
+    wifi_init_intent();         /* first run only */
     fprintf(stderr, "step:screens_init\n");
     fflush(stderr);
     screens_init();
     boot_step("other screens");
     services_start();
     boot_step("services");
-    /* Auto-scan and the cover/accent prewarm start from sd_features_gate_cb, once the launcher verdict is known
-     * (the prewarm worker then gates itself on the "Album art caching" setting and the battery temperature). */
     player_link_start();
 
     touch_init();
@@ -5012,11 +2942,7 @@ int main(int argc, char **argv) {
      * IPC connect, etc.). Created earlier, its time-based animation would elapse during that
      * blocking init (the loop isn't ticking yet) and get skipped. Here it animates cleanly in the
      * loop from t=0. It's on lv_layer_top so it covers whatever's already drawn, then reveals it. */
-    if (ui_source_switch_pending()) g_sd_deadline = lv_tick_get() + 20000;
-    g_t_storage = lv_timer_create(storage_tick, 100, NULL);
-    {
-        system_ota_health_init();
-    }   /* system.c: proves a trial OTA build healthy after 15 s */
+    lv_timer_create(storage_tick, 100, NULL);
     if (getenv("DISKOS_THEME_RELOAD")) unsetenv("DISKOS_THEME_RELOAD");   /* a theme re-launch: no boot splash */
     else splash_start();
     boot_step("start of the animation");
@@ -5026,21 +2952,13 @@ int main(int argc, char **argv) {
      * disarming (a blocked write must never leave us alive-but-disarmed), and mask
      * SIGALRM across alarm(0) so an already-pending timer can't fire after we disarm. */
     lv_refr_now(NULL);
-    if (g_sd_hold) {
-        ui_toast("SD protection unavailable - library and artwork are off");
-        lv_timer_create(sd_degraded_notice_cb, 300000, NULL);   /* keep saying so; a toast is missable */
-    }
     boot_watchdog_disarm();
     log_maintenance_start();
     for (;;) {
         if (ipc_take_reconnected()) {       /* player restarted + /ui reattached: resync UI-owned state */
-            /* Arm the post-restart settle window so BT routing (and the v2.40 local-init) wait out the
-             * player's ~7s late-init before sending an output route that it could otherwise overwrite. */
             g_settle_armed = 1;
             g_settle_until = lv_tick_get() + 9000;
             /* A player restart stopped the book (the fresh player is idle) while our session is still set -
-             * and a stale book-path in the reconnected state could keep book_tick treating it as playing,
-             * which suppresses the local re-init (localplayer_workmode_cb bails under an active book) and wedges.
              * END the session WITHOUT flushing: the reconnected state can carry the restarted player's
              * shallow replay position (a valid path + fresh seq, but from the new instance), and saving that
              * would clobber a deep bookmark. So force g_book_ckpt_ok=0 before the cancel - BOOK_PROGRESS
@@ -5052,32 +2970,13 @@ int main(int argc, char **argv) {
                 ui_cancel_book_resume();
                 g_book_noadopt_until = lv_tick_get() + 4000;
             }
-            /* the fresh player defaults to local/analog output, so our "routed to X" cache is stale: clear it
-             * so ui_reapply_audio's local re-init isn't suppressed, then recover the still-connected speaker
-             * via the (settle-deferred) auto-route poll. */
-            ui_route_forget("player restarted");   /* with its codec switch, hold and guard (one place does it all) */
-            bt_notify_player_restart();
-            ui_reapply_audio();           /* re-send managed audio config (DRE/filter/etc.); the v2.40 local-init
-                                           * is not here - it's sent from the play path when the player is ready. */
+            ui_route_forget("player restarted");
+            ui_reapply_audio();           /* re-send managed audio config (DRE/filter/etc.) */
         }
-        if (ON_DISCFW) discfw_tick();
+        discfw_tick();
         if (g_settle_armed) (void)ui_player_settling();   /* service the settle expiry every loop so a dormant armed flag can never wrap (~24.9d) into a false "settling" */
         ipc_get_state(&st);
         wifi_supervise();   /* keep wpa_supplicant alive when Wi-Fi should be on (auto-reconnect) */
-        /* NOTE: the MAIN LOOP never re-sends audio settings per-tick. Managed settings are (re)applied
-         * only by ui_reapply_audio() on a confirmed player reconnect (the ipc_take_reconnected() gate
-         * above) and by the live apply_* handlers on a user change. Sending 0666 (output route) to an
-         * IDLE, freshly-booted player re-inits its path and wedges it (g_fiio_local null) - which is
-         * exactly why the v2.40 Local-init in ui_reapply_audio() rides on the reconnect (the player is
-         * re-initialised by then), gated to Local + fw==240, rather than a blind boot send. At cold boot
-         * the player recreates /ui after we start (main.c ~L590 note), so that reconnect reliably fires.
-         * Volume persistence relies on the player's shutdown-save. */
-        /* VOLUME MEMORY: handled NATIVELY by the player, which saves SYSCONFIG.VOLUME on real
-         * shutdown and restores it on boot. diskOS does not restore/save volume - an earlier
-         * attempt to infer it from a714 frames could corrupt cfg under a lossy/backlogged /ui
-         * (no ack to correlate our restore's echo). The "boots at 0" seen in dev was our
-         * `reboot`s skipping the player's shutdown-save, not a real power-off. VERIFY on device:
-         * set a volume, power OFF with the button, power ON -> should return to that volume. */
         /* Player a714 frames also include route/query echoes. Only a changed level
          * after the initial baseline counts as activity; identical reports must not
          * keep the idle timer (or display timer) alive. This cannot distinguish a
@@ -5106,7 +3005,6 @@ int main(int argc, char **argv) {
             g_pos_path = st.path_seq;
             g_pos_moved_at = lv_tick_get() | 1;
         }
-        if (playing) g_play_sent_gen = ipc_generation();   /* playback observed this generation (any start, incl. hardware keys): its one-shot is moot */
         queue_tick(&st, playing);
         {
             ui_shufhist_tick(&st);
@@ -5118,7 +3016,6 @@ int main(int argc, char **argv) {
             zune_ui_tick();
         }
         discshelf_tick();
-        play_defer_tick();           /* a play waiting for the codec switch */
         crashlog_tick();
         crashlog_screen(screen_current());   /* freeze detector + memory watch; the stall reporter's screen (log only) */
         {   /* the player restarted underneath us: worth a line in the crash log (who went down first?) */
@@ -5127,12 +3024,10 @@ int main(int argc, char **argv) {
             if (seen_gen && gen != seen_gen) crashlog_note("player restarted (connection %u -> %u)", seen_gen, gen);
             if (gen) seen_gen = gen;
         }
-        route_hold_tick();
-        resume_guard_tick(playing);
         stats_tick(&st, playing);   /* Listening Stats: log songs that really play */
         tagfix_auto_tick(&st, playing);
         int heard = playing || ma_playing();
-        if (ON_DISCFW && !heard && g_source_mode == 2) {   /* Bluetooth receiver: the phone plays */
+        if (!heard && g_source_mode == 2) {   /* Bluetooth receiver: the phone plays */
             bt_track_t t;
             (void)bt_peer_song(&t);
             heard = t.playing;
@@ -5155,9 +3050,6 @@ int main(int argc, char **argv) {
             (g_play_initposid > 0 && st.pos_id > 0 && st.pos_id != g_play_initposid) ||
             st.position_ms + 1500 < g_play_initpos)) {
             g_play_pending = 0;
-            {
-                system_ota_note_playback();
-            }   /* OTA health: a real playback start was confirmed */
         }
         if (bl_state != 2 && (st.seq != last || playing != last_playing || ui_take_art_force())) {
             last = st.seq;
@@ -5230,9 +3122,6 @@ int main(int argc, char **argv) {
         if (g_play_pending && lv_tick_elaps(g_play_pending) > 12000) {
             g_play_pending = 0;
             if (!playing) ui_toast("Couldn't start playback");
-            /* No automatic 0666/0657 here: g_playing is only inferred from position updates, so it is not proof
-             * that output stopped, and 0666 into a live stream releases the local output (release_local, then
-             * NO_WORK_MODE, seen live). The next tap's preamble above re-asserts local init while stopped. */
         }
         /* spin the vinyl only while it's the visible, playing, lit Now Playing */
         ui_vinyl_spin(playing && screen_current() == SCR_NOWPLAYING && bl_state == 0);
@@ -5695,71 +3584,6 @@ int main(int argc, char **argv) {
             }
         }
 
-        {   /* the power key held - the player owns the key and starts its own shutdown, so show the themed
-             * screen while that runs. The level is read from the GPIO pin (X2000 GPE bit 31, active low) because the
-             * input layer never delivers this key to us. Released early and still running 3.5 s later: a false
-             * alarm, the screen goes away. Hold time: cfg "pwr_hold_ms" (default 5000, the player's own 5 s hold). */
-            static volatile uint32_t *gpe;
-            static int gpe_tried;
-            static uint32_t last_pkpoll;
-            static int pk_down, pk_shown, pk_seen_up;
-            static uint32_t pk_since, pk_rel;   /* pk_seen_up: ignore a key still held from power-on */
-            if (lv_tick_elaps(last_pkpoll) >= 50) {
-                last_pkpoll = lv_tick_get();
-                if (!gpe && !gpe_tried && !ON_DISCFW) {   /* discsys says when it shuts down (discfw_tick) */
-                    gpe_tried = 1;
-                    int m = open("/dev/mem", O_RDONLY | O_SYNC | O_CLOEXEC);
-                    if (m >= 0) {
-                        void *mp = mmap(NULL, 4096, PROT_READ, MAP_SHARED, m, 0x10010000);
-                        close(m);
-                        if (mp != MAP_FAILED) gpe = (volatile uint32_t *)((char *)mp + 0x400);
-                    }
-                }
-                int d = gpe ? (((*gpe >> 31) & 1u) == 0) : 0;
-                if (!d) pk_seen_up = 1;
-                if (d && !pk_down && pk_seen_up) {
-                    pk_down = 1;
-                    pk_since = lv_tick_get();
-                }
-                else if (!d && pk_down) {
-                    pk_down = 0;
-                    pk_rel = lv_tick_get();
-                }
-                int hold = simple_cfg_get_int("pwr_hold_ms", 5000);
-                if (hold < 300) hold = 300;
-                /* The player's own power-off (the 5 s hold) kills the interface and powers off without a sync. Save
-                 * what diskOS holds in memory and flush the card well before that; harmless if the key is let go. */
-                static int pk_saved;
-                static pid_t pk_sync;
-                if (pk_sync > 0 && waitpid(pk_sync, NULL, WNOHANG) != 0) pk_sync = 0;   /* reap the flush */
-                if (!pk_down) pk_saved = 0;
-                else if (!pk_saved && lv_tick_elaps(pk_since) >= (uint32_t)(hold > 2500 ? hold - 2500 : hold / 2)) {
-                    pk_saved = 1;
-                    stats_flush();
-                    eqstore_flush();
-                    usage_save();
-                    char *sync_argv[] = { "sync", NULL };
-                    pid_t sp = 0;
-                    if (pk_sync <= 0 && command_spawn(&sp, sync_argv) == 0 && sp > 0) pk_sync = sp;
-                    fprintf(stderr, "power key held: saved and flushed before the player's power-off\n");
-                    fflush(stderr);
-                }
-                if (pk_down && !pk_shown && lv_tick_elaps(pk_since) >= (uint32_t)hold) {
-                    pk_shown = 1;
-                    if (bl_state) {
-                        ui_backlight(ui_effective_brightness());
-                        bl_state = 0;
-                        player_blanked = 0;
-                    }   /* lit, so it can be seen */
-                    last_activity = lv_tick_get();
-                    ui_shutdown_screen();
-                } else if (pk_shown && !pk_down && lv_tick_elaps(pk_rel) > 3500 && power_shutdown_phase() == PW_OFF) {
-                    ui_shutdown_hide();
-                    pk_shown = 0;
-                }
-            }
-        }
-
         /* screensaver + backlight power saving (the screen is the biggest drain):
          * idle > saver_timeout       -> show saver, dim backlight
          * idle > saver+screenoff      -> backlight off entirely */
@@ -5813,12 +3637,12 @@ int main(int argc, char **argv) {
             if (screen_current() == SCR_SAVER) screen_back();
         }
         {   /* Idle power-off (issue #17): only "idle" when playing music locally and nothing is playing. A working mode
-             * other than Playback (USB DAC, Bluetooth DAC, BT streaming, AirPlay, USB storage) is the Disc in use
+             * other than Playback (USB DAC, Bluetooth DAC, USB storage) is the Disc in use
              * without a song of its own moving, and a Disc on external power (plugged in, or charging) is on purpose:
              * neither powers off. */
             int busy = playing || ma_playing() || discshelf_busy() || ui_get_source_mode() != 0 || usage_charging() || usage_plugged_in() == 1;
             power_tick(last_activity, busy);
-        }   /* Sendspin: AirPlay playback the player may not report */   /* After all input is consumed (a pending touch must win the race): SD-safe shutdown, diskOS idle power-off, temperature notice */
+        }   /* Sendspin plays without MPD */   /* After all input is consumed (a pending touch must win the race): SD-safe shutdown, diskOS idle power-off, temperature notice */
         int in_saver = (screen_current() == SCR_SAVER);
         /* a manual Sleep request ends the moment the panel is woken (we leave SCR_SAVER) */
         if (g_manual_sleep && !in_saver) g_manual_sleep = 0;

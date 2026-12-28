@@ -53,9 +53,6 @@ int  ipc_quiet_end(void);             /* ends it; returns how many sends failed 
 int  ipc_take_send_error(void);        /* 1 (and clears) if a recent send failed */
 void ipc_health_check(void);           /* ~30s: detect player-restart queue recreation (fstat identity) */
 int  ipc_take_reconnected(void);       /* 1 (and clears) after a recovery reattach -> caller resyncs */
-unsigned ipc_rx_frames(void);          /* count of /ui frames received from the player (>0 => player up) */
-int  ipc_player_mode(void);            /* last a607 player mode this gen: -1=none, 8=LOCALPLAYER (v2.40 oracle) */
-#ifdef DISKOS_DISCFW
 /* The queue (queue.c) on discfw: the player link holds the waiting songs and lines them up behind the current one. */
 typedef struct {
     int uid;          /* names this entry; never 0 */
@@ -67,6 +64,5 @@ int  ipc_queue_play(int uid);                              /* this one now; thos
 int  ipc_queue_took(void);                                 /* the last waiting song that was started or passed over */
 int  ipc_list_follow(int start);                           /* the reserved slot becomes the list and the playing song goes on as its song `start` (from 0) */
 unsigned ipc_list_rev(void);                               /* bumps when that is done */
-#endif
 unsigned ipc_generation(void);         /* bumps on each /ui reattach (player restart) - v2.40 one-shot re-arm */
 #endif

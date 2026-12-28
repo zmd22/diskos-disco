@@ -270,9 +270,6 @@ void null_menu_destroy(null_menu_t *m)
 float null_menu_position(const null_menu_t *m) {
     return m ? m->pos : 0;
 }
-int null_menu_dragging(const null_menu_t *m) {
-    return m && m->drag;
-}
 
 void null_menu_set_shortcut(null_menu_t *m, void (*callback)(int)) {
     if (m) m->shortcut = callback;

@@ -464,11 +464,6 @@ int artcache_cover_path(const char *track, char *out, int cap) {
     return result;
 }
 
-void artcache_put(const char *track, const char *cover, const char *thumb, const char *bg) {
-    if (!sd_io_begin()) return;
-    artcache_put_leased(track, NULL, cover, thumb, bg);
-    sd_io_end();
-}
 int artcache_key(const char *track, char *out, int cap) {
     if (cap < 24 || !sd_io_begin()) return -1;
     int r = fingerprint(track, out, cap);
