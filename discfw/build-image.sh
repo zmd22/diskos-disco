@@ -55,6 +55,7 @@ r=$tmp/root
 unsquashfs -no-progress -d "$r" "$base" > /dev/null
 patch -s -p1 -d "$r" < "$here/rootfs.patch"
 python3 "$here/fix-dac-filter.py" "$r/usr/sbin/discd"
+python3 "$here/fix-bt-connect.py" "$r/usr/libexec/bluetooth/bluetoothd"
 find "$r" -name '*.orig' -exec rm {} +
 cp -R --no-preserve=ownership "$here/overlay/." "$r/"
 python3 "$here/slim-image.py" "$r"                          # the updater needs room for the whole image on the Disc

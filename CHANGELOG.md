@@ -17,9 +17,10 @@ In test versions so far.
 - **Fixed:** Reset Disco Settings left Ring's settings behind.
 - **Fixed:** Album Art Cache on "Idle & Charging" never prepared any covers.
 - **Fixed:** in Zune and Graphite, Quick Settings kept saying that Bluetooth is starting while no music played, also when it was on already.
-- **Bluetooth headphones that connect while a song plays:** their sound could break down right away and stay on the wired output until you
-  disconnected and reconnected them. The song now waits a few seconds until they are ready, then goes on in them by itself. A song you paused
-  stays paused, and one that loses its headphones doesn't go on out loud. Not confirmed on a Disc yet.
+- **Bluetooth headphones that connect by themselves:** some got no sound, and Play did nothing, until you disconnected and reconnected them:
+  the Disc asked them for their codecs while they were still setting up the sound. It no longer does, so they keep the codec they chose
+  themselves; your choice in Bluetooth Codec counts when you connect them from the Disc. Bluetooth now runs at 44.1 kHz throughout. A song that plays while they connect waits a few
+  seconds, then goes on in them. A song you paused stays paused, and one that loses its headphones doesn't go on out loud.
 - **Fixed:** the hint "Tap title for more" kept coming back after you had done it.
 - **Fixed:** a playlist's menu stayed open over the next screen when you swiped back. The same goes for the questions "Remove from Favourites?" and "Restart now?", and for Sendspin's pairing token.
 

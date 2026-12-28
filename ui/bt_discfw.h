@@ -195,11 +195,10 @@ static void dfw_call_last(const discfw_bt_t *b) {
     D.calls++;
     discfw_send("bt connect %s", d->mac);
 }
-/* Headphones that connect by themselves while music plays. discfw 1.0.2 moves the sound over the moment their channel
- * appears; MPD opens it at 48 kHz, BlueALSA changes the channel over from 44.1, and headphones that are still setting it up
- * don't answer. After 5 seconds the channel breaks down and the sound is back on the wired output for good, though they stay
- * connected. Seen in the log of a Disc with a MOMENTUM TW 4, every time they connected by themselves.
- * So the music waits from their connecting (dfw_start) until the channel has stood still for a moment, and goes on by itself. */
+/* Headphones that connect by themselves while music plays: discfw 1.0.2 moves the sound over the moment their channel appears,
+ * while they are still setting it up. So the music waits from their connecting (dfw_start) until the channel has stood still for
+ * a moment, and goes on by itself. Made when their channel broke down every time; the cause was another (docs/WHY.md,
+ * fix-bt-connect.py), so the wait can go once that is proven on a Disc while music plays. */
 #define DFW_SETTLE    4000
 #define DFW_HOLD_MAX 20000
 static void dfw_hold(const discfw_bt_t *b) {
