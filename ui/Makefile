@@ -167,6 +167,14 @@ HOST_OBJS := $(filter-out $(APP)/main.o $(APP)/theme_kit.o $(APP)/config.o $(APP
 host-render: $(HOST_OBJS)
 	$(CC) $(LDFLAGS) -o $(HOST_DIR)/host-render $(HOST_OBJS) $(LDLIBS) -lcrypt -Wl,--wrap=lv_obj_set_local_style_prop,--wrap=ssdb_open,--wrap=ui_play_list,--wrap=mdb_song_count,--wrap=ui_seek_to,--wrap=ui_set_volume,--wrap=ui_display_is_off,--wrap=ipc_get_state,--wrap=ui_is_playing,--wrap=ui_transport_command,--wrap=ipc_transport,--wrap=mdb_get_peq_readonly,--wrap=mdb_song_accent,--wrap=art_make_all_ex_gen,--wrap=art_make_all_sharp,--wrap=wifi_radio_live,--wrap=bt_state,--wrap=wifi_toggle,--wrap=bt_toggle,--wrap=artcache_get_thumb,--wrap=artcache_get_cover,--wrap=ui_local_playback_allowed,--wrap=mdb_song_rates
 .PHONY: host-render
+# The interface as it is, with a way in for tests/robot.py. Never for a Disc: `make robot` refuses its compiler.
+$(HOST_DIR)/robot.o: $(APP)/tests/robot.c | $(HOST_DIR)
+	$(CC) $(CFLAGS) -DDISKOS_HOST -Werror -c $< -o $@
+ROBOT_OBJS := $(filter-out $(APP)/theme_kit.o,$(OBJS)) $(HOST_DIR)/theme_kit.o $(HOST_DIR)/robot.o
+robot: $(ROBOT_OBJS)
+	@[ -z "$(CROSS)" ] || { echo "robot: only for this computer (CROSS=)"; exit 1; }
+	$(CC) $(LDFLAGS) -Wl,--wrap=lv_timer_handler -o $(HOST_DIR)/robot $(ROBOT_OBJS) $(LDLIBS)
+.PHONY: robot
 -include $(HOST_DIR)/*.d
 
 $(APP)/vendor/smb-build/libsmb2.a: $(wildcard $(APP)/vendor/libsmb2/lib/*.c) $(wildcard $(APP)/vendor/libsmb2/include/smb2/*.h) $(APP)/tools/build_smb.py

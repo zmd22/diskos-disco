@@ -40,6 +40,10 @@ static void close_pop(lv_obj_t **p) {
         *p = NULL;
     }
 }
+void playlistview_close_popups(void) {
+    close_pop(&g_menu);
+    close_pop(&g_dialog);
+}
 
 /* Enable/disable the transport buttons for an empty playlist: at 0 songs Play/Shuffle would only
  * toast, so show them disabled. LV_STATE_DISABLED (not clearing CLICKABLE) so the theme kit still

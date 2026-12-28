@@ -180,6 +180,9 @@ void songmenu_close(void);            /* hold menu (songmenu.c) */
 void fileops_rescan(void);            /* start a rescan unless one runs */
 void fileops_ask_later(const char *title, const char *detail, const char *yes, void (*go)(void));   /* Not now / <yes>, once nothing else is going on */
 void fileops_close(void);             /* file confirm / destination picker (fileops.c) */
+void playlistview_close_popups(void); /* a playlist's menu and its delete question */
+void library_fav_modal_close(void);   /* "Remove from Favourites?" */
+void settings_boot_modal_dismiss(void);   /* "Restart now?", unless the restart is under way */
 void eqcustom_pad_close(void);        /* EQ number pad (eqcustom.c) */
 void ui_set_favorite(int on);   /* love/unlove the current song (0104) */
 /* add-to-playlist picker (npmenus.c) */
