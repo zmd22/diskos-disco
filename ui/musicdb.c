@@ -595,11 +595,12 @@ static void songs_read(sqlite3 *d, songset_t *set) {
     else snprintf(codes, sizeof codes, "0,0,0,0");
     snprintf(sql, sizeof sql,
         "SELECT IFNULL(TITLE,IFNULL(NAME,'Untitled')),IFNULL(ARTIST,''),IFNULL(ALBUM,''),"
-        "IFNULL(DURATION,0),ID,IFNULL(GENRE,''),%s,IFNULL(TRACK,0),%s,IFNULL(DISC,0),IFNULL(PATH,'') FROM SONG "
+        "IFNULL(DURATION,0),ID,IFNULL(GENRE,''),%s,IFNULL(TRACK,0),%s,IFNULL(DISC,0),IFNULL(PATH,''),%s FROM SONG "
         "WHERE lower(PATH) NOT LIKE '%%.m4b' "   /* audiobooks live in the Books view, not the music lists */
         "ORDER BY %s;",
         has_aa ? "IFNULL(COALESCE(NULLIF(ALBUM_ARTIST,''),ARTIST),'')" : "IFNULL(ARTIST,'')",
         codes,
+        table_has_col(d, "SONG", "SONG_PRODUCTION_YEAR") ? "IFNULL(SONG_PRODUCTION_YEAR,0)" : "0",
         has_codes ? MDB_SONG_ORDER : "1 COLLATE NOCASE");
     if (sqlite3_prepare_v2(d, sql, -1, &st, NULL) != SQLITE_OK) {
         set->err = 1;
@@ -624,6 +625,8 @@ static void songs_read(sqlite3 *d, songset_t *set) {
         s->code_genre  = sqlite3_column_int(st, 10);
         s->code_group = sqlite3_column_int(st, 11);
         s->disc = sqlite3_column_int(st, 12);
+        s->year = sqlite3_column_int(st, 14);                    /* a text column: the number it starts with */
+        if (s->year < 1000 || s->year > 2999) s->year = 0;
         if (!s->title || !s->artist || !s->album || !s->genre || !s->artist_group) {
             set->err = 1;                                        /* no memory: keep the complete rows */
             rc = SQLITE_DONE;
@@ -745,7 +748,7 @@ int mdb_load(void) {
     songs_read(d, &set);
     if (ours) sqlite3_exec(d, "COMMIT;", 0, 0, 0);
     /* a list still on screen may point at rows that are gone now: they read as empty, never as freed text */
-    for (int i = set.n; i < old && i < set.cap; i++) set.v[i] = (mdb_row_t){ 0, "", "", "", "", "", 0, 0, 0, 0, 0, 0, 0, 0 };
+    for (int i = set.n; i < old && i < set.cap; i++) set.v[i] = (mdb_row_t){ 0, "", "", "", "", "", 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     strs_free(g_strs);
     free(g_dup);
     g_dup = set.dup;
@@ -1815,8 +1818,61 @@ static int scope_hides(int kind, int i, const char *key) {
     int keep = dup_keep(i);
     return keep >= 0 && scope_has(kind, &g_songs[keep], key);
 }
-int mdb_artist_album_hides(const mdb_row_t *s, const char *artist) {
-    return s >= g_songs && s < g_songs + g_n && scope_hides(MDB_SCOPE_ARTIST, (int)(s - g_songs), artist);
+typedef struct {
+    const mdb_row_t *s;          /* its first song */
+    int at, n, year;             /* where that one stands in the artist's list, how many songs */
+} artist_album_t;
+static int artist_album_name(const artist_album_t *x, const artist_album_t *y) {
+    return x->s->album == y->s->album ? 0 : strcasecmp(x->s->album, y->s->album);
+}
+static int artist_album_songs(const void *a, const void *b) {    /* an album's songs together, by year */
+    const artist_album_t *x = a, *y = b;
+    int c = artist_album_name(x, y);
+    if (!c) c = x->year - y->year;
+    return c ? c : x->at - y->at;
+}
+static int artist_album_order(const void *a, const void *b) {
+    const artist_album_t *x = a, *y = b;
+    if (x->year != y->year) return !x->year ? 1 : !y->year ? -1 : x->year - y->year;
+    return artist_album_name(x, y);
+}
+int mdb_artist_albums(const char *artist, const mdb_row_t *const *songs, int n, char names[][MDB_STR], int *counts, int *rep, int cap) {
+    artist_album_t *v = malloc((size_t)(n > 0 ? n : 1) * sizeof *v);
+    int m = 0, k = 0;
+    if (!v) return 0;
+    for (int i = 0; i < n; i++) {
+        const mdb_row_t *s = songs[i];
+        if (!s->album[0] || (s >= g_songs && s < g_songs + g_n && scope_hides(MDB_SCOPE_ARTIST, (int)(s - g_songs), artist))) continue;
+        v[m++] = (artist_album_t){ s, i, 1, s->year };
+    }
+    qsort(v, (size_t)m, sizeof *v, artist_album_songs);
+    for (int a = 0, b; a < m; a = b) {
+        /* songs of one album can name different years (a bonus track, a best-of): most of them decide, then the latest */
+        artist_album_t al = v[a];
+        int run = 0, most = 0;
+        for (b = a; b < m && !artist_album_name(&v[a], &v[b]); b++) {
+            run = b > a && v[b].year == v[b-1].year ? run + 1 : 1;
+            if (v[b].year && run >= most) {
+                most = run;
+                al.year = v[b].year;
+            }
+            if (v[b].at < al.at) {
+                al.at = v[b].at;
+                al.s = v[b].s;
+            }
+        }
+        al.n = b - a;
+        v[k++] = al;             /* k <= a: read already */
+    }
+    qsort(v, (size_t)k, sizeof *v, artist_album_order);
+    if (k > cap) k = cap;
+    for (int i = 0; i < k; i++) {
+        snprintf(names[i], MDB_STR, "%s", v[i].s->album);
+        counts[i] = v[i].n;
+        if (rep) rep[i] = v[i].s->id;
+    }
+    free(v);
+    return k;
 }
 static int scope_song_cmp(const void *a, const void *b) {        /* the player's album order (code, name; exact name = one group), then library order */
     const mdb_row_t *x = *(const mdb_row_t *const *)a, *y = *(const mdb_row_t *const *)b;
