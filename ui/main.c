@@ -861,6 +861,7 @@ void ui_shutdown_screen(int restart) {
     lv_obj_t *o = lv_obj_create(lv_layer_top());
     g_sd_ov = o;
     lv_obj_remove_style_all(o);
+    kit_keep(o);                                                /* solid, not the see-through of a sheet */
     lv_obj_set_size(o, 360, 360);
     lv_obj_set_style_bg_color(o, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);

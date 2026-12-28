@@ -7,7 +7,7 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 In test versions so far.
 
 - **A pause made elsewhere shows at once,** for example from an MPD app. Before, the button changed after 1.6 seconds.
-- **Fixed:** the Disc said "Shutting down" when it restarts, for example into Bluetooth DAC. It says "Restarting" now.
+- **Fixed:** the Disc said "Shutting down" when it restarts, for example into Bluetooth DAC. It says "Restarting" now, and the menu no longer shows through that screen.
 - **Fixed:** a queued song from a CUE sheet showed the length of the whole file instead of its own.
 - **Fixed:** Reset Disco Settings left Ring's settings behind.
 
