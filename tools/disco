@@ -108,6 +108,8 @@ def setup_sim():
     recipe = h.hexdigest()[:12]
     mark = SIM / ".recipe"
     install(SIM_PACKAGES)
+    if subprocess.run([sys.executable, "-c", "import PIL"], stderr=subprocess.DEVNULL).returncode:   # not the system's Python
+        run(sys.executable, "-m", "pip", "install", "-q", "--root-user-action=ignore", "pillow")
     if not mark.exists() or mark.read_text() != recipe:
         if SIM.exists():
             sim_stop()
