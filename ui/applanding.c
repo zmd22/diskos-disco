@@ -5,6 +5,7 @@
 #include "screenmgr.h"
 #include "screens.h"
 #include "applist.h"
+#include "discshelf/stage.h"
 #include "disco.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -17,6 +18,7 @@
 #define BUTTON_W 174
 typedef struct {
     lv_obj_t *tile, *title, *tag, *about, *button, *button_l;
+    shelf_art_t shelf;                 /* Disc Shelf shows its own picture instead of the tile */
     char exec[256];
 } landing_t;
 static landing_t g_app, g_roulette;   /* SCR_APPLAND, and Album Roulette's own (SCR_ROULETTE, a menu section) */
@@ -109,6 +111,14 @@ static void build(lv_obj_t *root, landing_t *p) {
 static void fill(landing_t *p, const char *name, const char *tagline, const char *about, const char *button, const char *exec, const char *icon) {
     snprintf(p->exec, sizeof p->exec, "%s", exec ? exec : "");
     lv_obj_clean(p->tile);
+    int shelf = !strcmp(p->exec, APP_BUILTIN_SHELF);
+    if (shelf && !p->shelf.group) {
+        shelf_art_create(&p->shelf, lv_obj_get_parent(p->tile), 180, 166);
+        lv_obj_move_to_index(p->shelf.group, 0);
+        kit_bare(p->shelf.group);
+    }
+    if (p->shelf.group) (shelf ? lv_obj_remove_flag : lv_obj_add_flag)(p->shelf.group, LV_OBJ_FLAG_HIDDEN);
+    (shelf ? lv_obj_add_flag : lv_obj_remove_flag)(p->tile, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *l = lv_label_create(p->tile);
     lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
     disco_vec_icon(l, icon && icon[0] ? icon : "@letter:?", ICON);

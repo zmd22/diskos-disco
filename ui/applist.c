@@ -15,7 +15,7 @@ static const app_def_t APPS[] = {   /* in the order All apps lists them */
       APP_BUILTIN_STATS, "@stats", stats_open, NULL },
     { "cat-dash", "Cat Dash", "Run, cat, run!", "Tap to jump.\nSwipe down to duck.", "Play",
       APP_BUILTIN_RUNNER, "@cat", runner_open, NULL },
-    { "disc-shelf", "Disc Shelf", "Your music, to go.", "Navidrome or SMB3.", "Open",
+    { "disc-shelf", "Disc Shelf", "Your music, to go.", "From Navidrome or\na shared folder.", "Open",
       APP_BUILTIN_SHELF, "@shelf", discshelf_open, NULL },
 };
 #define NAPPS ((int)(sizeof APPS / sizeof APPS[0]))

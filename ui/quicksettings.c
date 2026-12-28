@@ -1043,9 +1043,6 @@ static lv_obj_t *g_zq_banner, *g_zq_row, *g_zq_title, *g_zq_artist, *g_zq_title_
 static int g_zq_cycle;
 static char g_zq_title_text[160], g_zq_artist_text[160];
 static int g_zq_playing = -1, g_zq_visible, g_zq_scroll;
-static int zq_allowed(int id) {
-    return !discshelf_navigation_locked() || id == T_WIFI || id == T_BT || id == Q_EQ || id == Q_PLAYBACK || id == Q_GAIN || id == Q_SHUFFLE;
-}
 static void zq_move(void *o, int32_t x) {
     lv_obj_set_x(o, x);
 }
@@ -1147,7 +1144,7 @@ static void zqs_paint(void) {
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) sub = id == T_BT && bt_state() == BT_TURNING_ON ? "starting" : on ? "on" : "off";
         if (id == Q_EQ && on) sub = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
         if (id == T_MODE && ui_get_source_mode() == 0) sub = modes_current() == 6 ? "sendspin in" : modes_current() ? "sendspin out" : "player";
-        lv_opa_t opacity = zq_allowed(id) ? LV_OPA_COVER : LV_OPA_40;
+        lv_opa_t opacity = LV_OPA_COVER;
         if (lv_obj_get_style_opa(g_zq_btn[i], 0) != opacity) lv_obj_set_style_opa(g_zq_btn[i], opacity, 0);
         lv_color_t ink = on ? ui_current_accent() : TC(TEXT_PRIMARY), mark = on ? ui_current_accent() : TC(CONTROL_TRACK);
         if (!lv_color_eq(lv_obj_get_style_text_color(g_zq_ic[i], 0), ink)) lv_obj_set_style_text_color(g_zq_ic[i], ink, 0);
@@ -1158,13 +1155,13 @@ static void zqs_paint(void) {
 }
 static void zq_tap(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i < 0 || i >= g_nitems || !zq_allowed(g_items[i])) return;
+    if (i < 0 || i >= g_nitems) return;
     quicksettings_null_action(g_items[i], 0);
     zqs_paint();
 }
 static void zq_hold(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i < 0 || i >= g_nitems || !zq_allowed(g_items[i])) return;
+    if (i < 0 || i >= g_nitems) return;
     int id = g_items[i];
     if (id == T_WIFI || id == T_BT || id == Q_EQ) quicksettings_null_action(id, 1);
     else if (id == Q_GAIN) setlist_open("Audio");
@@ -1427,14 +1424,14 @@ static void cqs_paint(void) {
         if (id == Q_EQ && on) v = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
         if (id == T_MODE) v = modes_current() == 0 ? "Playback" : ui_get_source_mode() == 0 ? modes_current() == 6 ? "Sendspin In" : "Sendspin Out" : ">";   /* the Working mode screen's own name */
         set_text_if(g_cq_val[i], v);
-        lv_obj_set_style_opa(g_cq_row[i], zq_allowed(id) ? LV_OPA_COVER : LV_OPA_40, 0);
+        lv_obj_set_style_opa(g_cq_row[i], LV_OPA_COVER, 0);
     }
     if (g_cq_bright && !lv_obj_has_state(g_cq_bright, LV_STATE_PRESSED) && lv_slider_get_value(g_cq_bright) != ui_get_brightness())
         lv_slider_set_value(g_cq_bright, ui_get_brightness(), LV_ANIM_OFF);
 }
 static void cq_tap(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i < 0 || i >= g_nitems || !zq_allowed(g_items[i])) return;
+    if (i < 0 || i >= g_nitems) return;
     quicksettings_null_action(g_items[i], 0);
     cqs_paint();
 }

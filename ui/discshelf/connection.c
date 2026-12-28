@@ -162,7 +162,9 @@ int ds_settings_validate(const ds_settings_t *c, int test, char *err, size_t cap
     return 1;
 }
 int ds_settings_save(const char *path, const ds_settings_t *c, char *err, size_t cap) {
-    if (!ds_settings_validate(c, 0, err, cap)) return 0;
+    return ds_settings_validate(c, 0, err, cap) && ds_settings_store(path, c, err, cap);
+}
+int ds_settings_store(const char *path, const ds_settings_t *c, char *err, size_t cap) {
     char parent[1200], tmp[1280];
     if (strlen(path) >= sizeof parent) goto fail;
     strcpy(parent, path);

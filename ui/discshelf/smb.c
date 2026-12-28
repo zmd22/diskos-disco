@@ -21,7 +21,17 @@
 extern char ds_server[1024], ds_username[256], ds_password[256], ds_download_root[1024], ds_state_dir[1100];
 #define PATHCAP 1024
 #define MAX_ENTRIES 100000
-#define CHUNK 32768
+#define FLUSH (2*1024*1024)
+#define CHUNK (128*1024)      /* one read request */
+#define READS 2               /* requests on their way at once: the next one arrives while this one is written */
+#define PARTIALS 8            /* unfinished files kept on the card for later, the newest ones */
+/* One read request of a download */
+typedef struct {
+    uint8_t *data;
+    uint64_t at;
+    uint32_t want, got;
+    int status, done, empty;
+} slot_t;
 /* Only the worker touches this state. Responses and downloads have fixed bounds. */
 typedef struct {
     struct smb2_context *client;
@@ -29,6 +39,8 @@ typedef struct {
     char source[33];
     int done, status;
     void *result;
+    slot_t slot[READS];
+    int saved, present, unfinished;   /* this download: finished files, files that were there already, kept partial files */
     uint8_t dir_id[SMB2_FD_SIZE];
     int query_end, entries;
     const char *listing;
@@ -73,9 +85,9 @@ static int fail_errno(smb_state_t *s, int error) {
     if (!s->failure[0]) snprintf(s->failure, sizeof s->failure, "%s failed: %s.", s->operation ? s->operation : "SMB request", strerror(error));
     return 0;
 }
-static int wait_rpc(smb_state_t *s) {
+static int wait_for(smb_state_t *s, const int *done, const int *status) {
     long long end = mono_ms()+30000;
-    while (!s->done) {
+    while (!*done) {
         if (cancelled()) {
             fail_errno(s, ECANCELED);
             drop(s);
@@ -111,13 +123,16 @@ static int wait_rpc(smb_state_t *s) {
                 return 0;
             }
         }
-        for (size_t i = 0; i < n && !s->done; i++) if (p[i].revents && smb2_service_fd(s->client, p[i].fd, p[i].revents) < 0) {
+        for (size_t i = 0; i < n && !*done; i++) if (p[i].revents && smb2_service_fd(s->client, p[i].fd, p[i].revents) < 0) {
             fail_errno(s, EIO);
             drop(s);
             return 0;
         }
     }
-    return s->status >= 0 ? 1 : fail_errno(s, s->status >= -4095 ? -s->status : EIO);
+    return *status >= 0 ? 1 : fail_errno(s, *status >= -4095 ? -*status : EIO);
+}
+static int wait_rpc(smb_state_t *s) {
+    return wait_for(s, &s->done, &s->status);
 }
 static int queued(smb_state_t *s, int rc) {
     return rc >= 0 ? wait_rpc(s) : fail_text(s, "Could not start the SMB request. Retry the connection.");
@@ -450,7 +465,170 @@ static int stat_remote(smb_state_t *s, struct smb2fh *fh, struct smb2_stat_64 *s
 static int stable(const struct smb2_stat_64 *a, const struct smb2_stat_64 *b) {
     return a->smb2_type == SMB2_TYPE_FILE && b->smb2_type == SMB2_TYPE_FILE && a->smb2_ino == b->smb2_ino && a->smb2_size == b->smb2_size && a->smb2_mtime == b->smb2_mtime && a->smb2_mtime_nsec == b->smb2_mtime_nsec;
 }
-static int download_file(smb_state_t *s, const char *path, int replace, int *saved, int *kept) {
+/* An unfinished file stays next to where it belongs, under a hidden name made from its path. How much of it is safely on
+ * the card is noted in the catalogue; without a note (say after a power cut) the file is started over. */
+static void partial_name(smb_state_t *s, const char *path, char out[80]) {
+    char key[PATHCAP+40], hash[33];
+    int n = snprintf(key, sizeof key, "%s\n%s", s->source, path);
+    md5_hex(key, n, hash);
+    snprintf(out, 80, ".shelf-%s.part", hash);
+}
+static int64_t partial_find(smb_state_t *s, const char *path, const struct smb2_stat_64 *st) {
+    sqlite3_stmt *q = NULL;
+    int64_t bytes = 0;
+    if (sqlite3_prepare_v2(s->db, "SELECT bytes FROM partials WHERE source=? AND path=? AND size=? AND mtime=? AND nsec=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, s->source, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, path, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 3, st->smb2_size);
+        sqlite3_bind_int64(q, 4, st->smb2_mtime);
+        sqlite3_bind_int64(q, 5, st->smb2_mtime_nsec);
+        if (sqlite3_step(q) == SQLITE_ROW) bytes = sqlite3_column_int64(q, 0);
+    }
+    sqlite3_finalize(q);
+    return bytes > 0 && (uint64_t)bytes <= st->smb2_size ? bytes : 0;
+}
+static int partial_forget(smb_state_t *s, const char *source, const char *path) {
+    sqlite3_stmt *q = NULL;
+    int ok = sqlite3_prepare_v2(s->db, "DELETE FROM partials WHERE source=? AND path=?", -1, &q, NULL) == SQLITE_OK;
+    if (ok) {
+        sqlite3_bind_text(q, 1, source, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, path, -1, SQLITE_STATIC);
+        ok = sqlite3_step(q) == SQLITE_DONE;
+    }
+    sqlite3_finalize(q);
+    return ok;
+}
+/* Only the newest few stay, so files that nobody continues can't fill the card */
+static void partial_trim(smb_state_t *s) {
+    for (int n = 0; n < 100; n++) {
+        sqlite3_stmt *q = NULL;
+        char source[33] = "", path[PATHCAP] = "", hash[33], key[PATHCAP+40], tmp[80], name[STR];
+        if (sqlite3_prepare_v2(s->db, "SELECT source,path FROM partials ORDER BY id DESC LIMIT 1 OFFSET ?", -1, &q, NULL) != SQLITE_OK) return;
+        sqlite3_bind_int(q, 1, PARTIALS);
+        int found = sqlite3_step(q) == SQLITE_ROW;
+        if (found) {
+            snprintf(source, sizeof source, "%s", sqlite3_column_text(q, 0));
+            snprintf(path, sizeof path, "%s", sqlite3_column_text(q, 1));
+        }
+        sqlite3_finalize(q);
+        if (!found) return;
+        md5_hex(key, snprintf(key, sizeof key, "%s\n%s", source, path), hash);
+        snprintf(tmp, sizeof tmp, ".shelf-%s.part", hash);
+        int dir = parent_fd(path, 0, name);
+        if (dir >= 0) {
+            unlinkat(dir, tmp, 0);
+            close(dir);
+        }
+        if (!partial_forget(s, source, path)) return;
+    }
+}
+static int partial_keep(smb_state_t *s, const char *path, const struct smb2_stat_64 *st, int fd, uint64_t bytes) {
+    if (!bytes || fsync(fd)) return 0;
+    /* A stop interrupts the catalogue's statements; this note is written because of the stop */
+    sqlite3_progress_handler(s->db, 0, NULL, NULL);
+    sqlite3_stmt *q = NULL;
+    int ok = sqlite3_prepare_v2(s->db, "INSERT OR REPLACE INTO partials(source,path,size,mtime,nsec,bytes) VALUES(?,?,?,?,?,?)", -1, &q, NULL) == SQLITE_OK;
+    if (ok) {
+        sqlite3_bind_text(q, 1, s->source, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, path, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 3, st->smb2_size);
+        sqlite3_bind_int64(q, 4, st->smb2_mtime);
+        sqlite3_bind_int64(q, 5, st->smb2_mtime_nsec);
+        sqlite3_bind_int64(q, 6, bytes);
+        ok = sqlite3_step(q) == SQLITE_DONE;
+    }
+    sqlite3_finalize(q);
+    if (ok) partial_trim(s);
+    sqlite3_progress_handler(s->db, 1000, sql_stop, NULL);
+    return ok;
+}
+static int write_all(smb_state_t *s, int fd, const uint8_t *data, size_t size) {
+    for (size_t at = 0; at < size;) {
+        ssize_t n = write(fd, data+at, size-at);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return fail_errno(s, n < 0 ? errno : EIO);
+        at += n;
+    }
+    return 1;
+}
+static void read_cb(struct smb2_context *c, int status, void *data, void *arg) {
+    (void)c;
+    (void)data;
+    slot_t *r = arg;
+    r->status = status;
+    r->done = 1;
+}
+static int read_start(smb_state_t *s, struct smb2fh *fh, slot_t *r) {
+    r->done = r->status = 0;
+    if (smb2_pread_async(s->client, fh, r->data+r->got, r->want-r->got, r->at+r->got, read_cb, r) >= 0) return 1;
+    return fail_text(s, "Could not start the SMB request. Retry the connection.");
+}
+/* Copy the file from *pos on. *pos moves with what is written, *local says that the card and not the connection failed.
+ * After a failure no request may stay behind: they point into this state, so the connection is dropped. */
+static int copy_data(smb_state_t *s, struct smb2fh *fh, int fd, uint64_t size, uint64_t *pos, int *local) {
+    uint32_t max = smb2_get_max_read_size(s->client);
+    if (max > CHUNK) max = CHUNK;
+    if (!max) return fail_text(s, "SMB server returned an invalid read limit.");
+    uint64_t next = *pos, flushed = *pos;
+    int head = 0, flying = 0, window = 1, ok = 1;   /* the second request waits for the first answer, which brings credits */
+    while (ok && *pos < size) {
+        s->operation = "Read SMB file";
+        while (ok && flying < window && next < size) {
+            slot_t *r = &s->slot[(head+flying)%READS];
+            r->at = next;
+            r->want = size-next < max ? (uint32_t)(size-next) : max;
+            r->got = 0;
+            r->empty = 0;
+            ok = !cancelled() && read_start(s, fh, r);
+            if (ok) {
+                next += r->want;
+                flying++;
+            }
+        }
+        slot_t *r = &s->slot[head];
+        ok = ok && !cancelled() && wait_for(s, &r->done, &r->status);
+        if (!ok) break;
+        if ((uint32_t)r->status > r->want-r->got || (!r->status && r->empty++)) {
+            ok = fail_text(s, "SMB file ended before the expected size. Retry download.");
+            break;
+        }
+        r->got += r->status;
+        if (r->got < r->want) {   /* a short answer: ask for the rest before going on */
+            ok = read_start(s, fh, r);
+            continue;
+        }
+        s->operation = "Write to SD";
+        if (!write_all(s, fd, r->data, r->want)) {
+            *local = 1;
+            ok = 0;
+            break;
+        }
+        *pos += r->want;
+#ifdef SYNC_FILE_RANGE_WRITE
+        if (*pos-flushed >= FLUSH) {   /* never more than twice this waits for the card: unwritten data fills the Disc's little memory */
+            sync_file_range(fd, 0, flushed, SYNC_FILE_RANGE_WAIT_BEFORE|SYNC_FILE_RANGE_WRITE|SYNC_FILE_RANGE_WAIT_AFTER);
+            sync_file_range(fd, flushed, *pos-flushed, SYNC_FILE_RANGE_WRITE);
+            flushed = *pos;
+        }
+#endif
+        head = (head+1)%READS;
+        flying--;
+        window = READS;
+        pthread_mutex_lock(&ds_shared.mu);
+        ds_shared.byte_done = *pos;
+        pthread_mutex_unlock(&ds_shared.mu);
+    }
+    if (!ok) drop(s);
+    return ok;
+}
+/* "2 saved, 1 unfinished, 3 already there" */
+static void counts(const smb_state_t *s, char *out, size_t cap) {
+    const struct { int n; const char *text; } part[] = {{s->saved, "saved"}, {s->unfinished, "unfinished"}, {s->present, "already there"}};
+    size_t at = 0;
+    snprintf(out, cap, "Nothing was saved");
+    for (int i = 0; i < 3; i++) if (part[i].n && at < cap) at += snprintf(out+at, cap-at, "%s%d %s", at ? ", " : "", part[i].n, part[i].text);
+}
+static int download_file(smb_state_t *s, const char *path, int replace) {
     if (!connect_share(s) || !safe_path(path)) return 0;
     s->operation = "Open SMB file";
     begin(s);
@@ -460,10 +638,12 @@ static int download_file(smb_state_t *s, const char *path, int replace, int *sav
     s->operation = "Read SMB file information";
     int ok = fh && stat_remote(s, fh, &before);
     if (ok && (before.smb2_type != SMB2_TYPE_FILE || before.smb2_size > INT64_MAX)) ok = fail_text(s, "SMB file type or size is unsupported.");
-    char name[STR], tmp[80] = {0};
-    int dir = -1, fd = -1, temp_owned = 0;
+    char name[STR], tmp[80];
+    int dir = -1, fd = -1, temp_owned = 0, resumable = 0;
+    uint64_t pos = 0;
     struct stat old = {0};
     int exists = 0, skip = 0, was_owned = 0;
+    partial_name(s, path, tmp);
     if (ok) {
         s->operation = "Open SD folder";
         dir = parent_fd(path, 1, name);
@@ -480,97 +660,85 @@ static int download_file(smb_state_t *s, const char *path, int replace, int *sav
         } else if (errno != ENOENT) ok = fail_errno(s, errno);
     }
     if (ok && !skip) {
+        struct stat part;
+        pos = partial_find(s, path, &before);
+        if (pos && (fstatat(dir, tmp, &part, AT_SYMLINK_NOFOLLOW) || !S_ISREG(part.st_mode) || (uint64_t)part.st_size < pos)) pos = 0;
         if (!ds_available_memory()) ok = fail_text(s, "Not enough free memory to download.");
-        else if (!ds_storage_headroom(before.smb2_size)) ok = fail_text(s, "Not enough free SD space for this download and its reserve.");
+        else if (!ds_storage_headroom(before.smb2_size-pos)) ok = fail_text(s, "Not enough free SD space for this download and its reserve.");
+        else if (!partial_forget(s, s->source, path)) ok = fail_text(s, "Cannot update the SMB catalogue on SD. Check free space.");
         if (ok) {
-            s->operation = "Create temporary SD file";
-            for (int n = 0; n < 20; n++) {
-                snprintf(tmp, sizeof tmp, ".shelf-%ld-%d.part", (long)getpid(), n);
-                if (!strcmp(tmp, name)) continue;
-                fd = openat(dir, tmp, O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW, 0600);
-                if (fd >= 0 || errno != EEXIST) break;
-            }
-            ok = fd >= 0;
-            temp_owned = ok;
-            if (!ok) fail_errno(s, errno);
+            s->operation = pos ? "Open unfinished SD file" : "Create temporary SD file";
+            if (!pos) unlinkat(dir, tmp, 0);
+            fd = openat(dir, tmp, O_WRONLY|O_CLOEXEC|O_NOFOLLOW|(pos ? 0 : O_CREAT|O_EXCL), 0600);
+            temp_owned = fd >= 0;
+            if (fd < 0 || (pos && (ftruncate(fd, pos) || lseek(fd, pos, SEEK_SET) < 0))) ok = fail_errno(s, errno);
         }
     }
     if (ok && !skip) {
-        ds_status_text("Downloading %s", name);
-        uint64_t pos = 0;
+        char n[96] = "";
+        if (s->saved || s->present) counts(s, n, sizeof n);
+        ds_status_text("Downloading %s\n%s", name, n);
         pthread_mutex_lock(&ds_shared.mu);
         ds_shared.transfer_serial++;
-        ds_shared.byte_done = 0;
+        ds_shared.byte_done = pos;
         ds_shared.byte_total = before.smb2_size;
         pthread_mutex_unlock(&ds_shared.mu);
-        uint32_t max = smb2_get_max_read_size(s->client);
-        if (max > CHUNK) max = CHUNK;
-        if (!max) ok = fail_text(s, "SMB server returned an invalid read limit.");
-        while (ok && pos < before.smb2_size) {
-            uint32_t count = before.smb2_size-pos < max ? (uint32_t)(before.smb2_size-pos) : max;
-            s->operation = "Read SMB file";
-            begin(s);
-            ok = !cancelled() && queued(s, smb2_pread_async(s->client, fh, s->buffer, count, pos, rpc_cb, s));
-            if (!ok) break;
-            int got = s->status;
-            if (got <= 0 || (uint32_t)got > count) {
-                ok = fail_text(s, "SMB file ended before the expected size. Retry download.");
-                break;
-            }
-            s->operation = "Write to SD";
-            int at = 0;
-            while (at < got) {
-                ssize_t n = write(fd, s->buffer+at, got-at);
-                if (n < 0 && errno == EINTR) continue;
-                if (n <= 0) {
-                    ok = fail_errno(s, n < 0 ? errno : EIO);
-                    break;
-                }
-                at += n;
-            }
-            pos += at;
-            pthread_mutex_lock(&ds_shared.mu);
-            ds_shared.byte_done = pos;
-            pthread_mutex_unlock(&ds_shared.mu);
-        }
-        if (ok) {
+        int local = 0;
+        ok = copy_data(s, fh, fd, before.smb2_size, &pos, &local);
+        if (!ok) resumable = !local;
+        else {
             s->operation = "Verify SMB file";
             ok = stat_remote(s, fh, &after);
-        }
-        if (ok && !stable(&before, &after)) ok = fail_text(s, "File changed on the SMB server. Retry download.");
-        if (ok && cancelled()) ok = 0;
-        if (ok) {
-            s->operation = "Flush download to SD";
-            if (fsync(fd)) ok = fail_errno(s, errno);
+            if (!ok) resumable = 1;
+            else if (!stable(&before, &after)) ok = fail_text(s, "File changed on the SMB server. Retry download.");
         }
     }
     if (!ok && !s->failure[0] && !cancelled()) fail_errno(s, EIO);
+    /* From here on the whole file is on the card and checked: a stop no longer throws it away, and neither does a
+     * connection that fails while closing (the next file connects again). */
+    int whole = ok && !skip;
     if (fh && s->client) {
         s->operation = "Close SMB file";
         begin(s);
-        if (!queued(s, smb2_close_async(s->client, fh, rpc_cb, s))) ok = 0;
+        if (!queued(s, smb2_close_async(s->client, fh, rpc_cb, s))) {
+            drop(s);
+            if (whole) s->failure[0] = 0;
+            else ok = 0;
+        }
+    }
+    if (whole) {
+        ds_status_text("Saving %s", name);
+        s->operation = "Flush download to SD";
+        if (fsync(fd)) ok = fail_errno(s, errno);
     }
     if (fd >= 0) {
+        if (resumable && partial_keep(s, path, &before, fd, pos)) {
+            temp_owned = 0;
+            s->unfinished++;
+        }
         s->operation = "Close SD file";
         if (close(fd)) ok = fail_errno(s, errno);
         fd = -1;
     }
     if (ok && !skip) {
-        ds_status_text("Saving %s to SD...", name);
         s->operation = "Save download to SD";
         struct stat check;
-        if (exists) {
+        if (!shelf_sd_ready()) ok = fail_errno(s, EIO);
+        else if (exists) {
             if (fstatat(dir, name, &check, AT_SYMLINK_NOFOLLOW)) ok = fail_errno(s, errno);
             else if (!S_ISREG(check.st_mode) || check.st_dev != old.st_dev || check.st_ino != old.st_ino || check.st_size != old.st_size || check.st_mtim.tv_sec != old.st_mtim.tv_sec || check.st_mtim.tv_nsec != old.st_mtim.tv_nsec)
                 ok = fail_text(s, "Destination changed during download. Kept existing file.");
             else if (renameat(dir, tmp, dir, name)) ok = fail_errno(s, errno);
-        } else if (!ds_smb_publish_new(dir, tmp, name, s->buffer, CHUNK, cancelled, ds_storage_headroom)) ok = fail_errno(s, errno);
+        } else if (!ds_smb_publish_new(dir, tmp, name)) ok = fail_errno(s, errno);
         if (ok) {
+            temp_owned = 0;
             s->operation = "Flush SD folder";
             if (fsync(dir)) ok = fail_errno(s, errno);
         }
         if (ok) {
+            s->saved++;
             sqlite3_stmt *q = NULL;
+            sqlite3_progress_handler(s->db, 0, NULL, NULL);   /* the file is there: note it even after a stop */
             ok = sqlite3_prepare_v2(s->db, "INSERT OR REPLACE INTO downloads VALUES(?,?,?,?,?)", -1, &q, NULL) == SQLITE_OK;
             if (ok) {
                 sqlite3_bind_text(q, 1, s->source, -1, SQLITE_STATIC);
@@ -581,25 +749,37 @@ static int download_file(smb_state_t *s, const char *path, int replace, int *sav
                 ok = sqlite3_step(q) == SQLITE_DONE;
             }
             sqlite3_finalize(q);
-            if (ok) (*saved)++;
-            else fail_text(s, "File saved, but download history could not be updated on SD.");
+            sqlite3_progress_handler(s->db, 1000, sql_stop, NULL);
+            if (!ok) fail_text(s, "File saved, but download history could not be updated on SD.");
         }
     }
     if (dir >= 0) {
         if (temp_owned) unlinkat(dir, tmp, 0);
         close(dir);
     }
-    if (skip) (*kept)++;
+    if (skip) s->present++;
     if (!ok) drop(s);
     return ok;
 }
-static int download_selected(smb_state_t *s, int n, int replace) {
-    if (!sql(s, "DELETE FROM jobs")) return 0;
-    for (int i = 0; i < n; i++) {
+/* The result page: what happened, then what is on the card now. reason: why it ended early, NULL = the user stopped it */
+static void report(const smb_state_t *s, const char *headline, const char *reason) {
+    char n[96];
+    counts(s, n, sizeof n);
+    if (reason) ds_status_text("%s\n%s\n%s", headline, reason, n);
+    else ds_status_text("%s\n%s", headline, n);
+    pthread_mutex_lock(&ds_shared.mu);
+    ds_shared.saved = s->saved;
+    pthread_mutex_unlock(&ds_shared.mu);
+}
+/* resume: the list of the download that was stopped is still there, with what is left to do */
+static int download_selected(smb_state_t *s, int n, int replace, int resume) {
+    s->saved = s->present = s->unfinished = 0;
+    if (!resume && !sql(s, "DELETE FROM jobs")) return 0;
+    for (int i = 0; i < n && !resume; i++) {
         char path[PATHCAP];
         if (!resolve(s, ds_shared.picks[i].id, path) || !job_add(s, path, ds_shared.picks[i].kind == SMB_DIR)) return 0;
     }
-    int ok = 1, saved = 0, kept = 0, count = 0;
+    int ok = 1, count = 0;
     while (ok && !cancelled()) {
         sqlite3_stmt *q = NULL;
         if (sqlite3_prepare_v2(s->db, "SELECT path,dir FROM jobs WHERE done=0 ORDER BY path LIMIT 1", -1, &q, NULL) != SQLITE_OK) return 0;
@@ -633,7 +813,7 @@ static int download_selected(smb_state_t *s, int n, int replace) {
                 close(parent);
             }
             if (ok) ok = list_directory(s, path, 1);
-        } else ok = download_file(s, path, replace, &saved, &kept);
+        } else ok = download_file(s, path, replace);
         if (ok) {
             if (sqlite3_prepare_v2(s->db, "UPDATE jobs SET done=1 WHERE path=?", -1, &q, NULL) != SQLITE_OK) return 0;
             sqlite3_bind_text(q, 1, path, -1, SQLITE_STATIC);
@@ -642,15 +822,16 @@ static int download_selected(smb_state_t *s, int n, int replace) {
         }
     }
     if (cancelled()) ok = 0;
-    if (ok) ds_status_text("Done: %d downloaded, %d kept.\nUse Disco indexing for new music.", saved, kept);
+    if (ok) report(s, "Finished", NULL);
     return ok;
 }
 void *ds_smb_worker(void *unused) {
     (void)unused;
     smb_state_t *s = calloc(1, sizeof *s);
     if (!s) goto fail_no_state;
-    s->buffer = malloc(CHUNK);
+    s->buffer = malloc(READS*CHUNK);
     if (!s->buffer) goto fail;
+    for (int i = 0; i < READS; i++) s->slot[i].data = s->buffer+i*CHUNK;
     char name[1200], identity[2800];
     snprintf(identity, sizeof identity, "%s\n%s\n%s\n%s\n%s", ds_server, ds_smb_share, ds_username, ds_smb_domain, ds_download_root);
     md5_hex(identity, strlen(identity), s->source);
@@ -658,7 +839,7 @@ void *ds_smb_worker(void *unused) {
     if (sqlite3_open(name, &s->db) != SQLITE_OK) goto fail;
     sqlite3_busy_timeout(s->db, 1000);
     sqlite3_progress_handler(s->db, 1000, sql_stop, NULL);
-    if (!sql(s, "PRAGMA cache_size=-128;PRAGMA mmap_size=0;PRAGMA temp_store=FILE;PRAGMA journal_mode=DELETE;PRAGMA max_page_count=32768;CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT,parent TEXT,path TEXT UNIQUE,name TEXT,dir INTEGER,size INTEGER,mtime INTEGER,nsec INTEGER,seen INTEGER);CREATE INDEX IF NOT EXISTS by_parent ON entries(parent,dir DESC,name COLLATE NOCASE,path);CREATE TABLE IF NOT EXISTS downloads(source TEXT,path TEXT,size INTEGER,mtime INTEGER,nsec INTEGER,PRIMARY KEY(source,path));DROP TABLE IF EXISTS jobs;CREATE TABLE jobs(path TEXT PRIMARY KEY,dir INTEGER,done INTEGER);DELETE FROM entries;")) goto fail;
+    if (!sql(s, "PRAGMA cache_size=-128;PRAGMA mmap_size=0;PRAGMA temp_store=FILE;PRAGMA journal_mode=DELETE;PRAGMA max_page_count=32768;CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT,parent TEXT,path TEXT UNIQUE,name TEXT,dir INTEGER,size INTEGER,mtime INTEGER,nsec INTEGER,seen INTEGER);CREATE INDEX IF NOT EXISTS by_parent ON entries(parent,dir DESC,name COLLATE NOCASE,path);CREATE TABLE IF NOT EXISTS downloads(source TEXT,path TEXT,size INTEGER,mtime INTEGER,nsec INTEGER,PRIMARY KEY(source,path));CREATE TABLE IF NOT EXISTS partials(id INTEGER PRIMARY KEY AUTOINCREMENT,source TEXT,path TEXT,size INTEGER,mtime INTEGER,nsec INTEGER,bytes INTEGER,UNIQUE(source,path));DROP TABLE IF EXISTS jobs;CREATE TABLE jobs(path TEXT PRIMARY KEY,dir INTEGER,done INTEGER);DELETE FROM entries;")) goto fail;
     ds_status_text("Connecting to SMB3 share...");
     int connected = connect_share(s);
     pthread_mutex_lock(&ds_shared.mu);
@@ -680,13 +861,14 @@ void *ds_smb_worker(void *unused) {
         req = ds_shared.req;
         n = ds_shared.npicks;
         replace = ds_shared.replace;
+        int resume = ds_shared.resume;
         pthread_mutex_unlock(&ds_shared.mu);
         int ok;
         s->failure[0] = 0;
         s->operation = command == 2 ? "Download selection" : "Load SMB folder";
         if (command == 2) {
             int previous_pm = ds_wifi_copy_begin();
-            ok = download_selected(s, n, replace);
+            ok = download_selected(s, n, replace, resume);
             ds_wifi_copy_end(previous_pm);
         } else {
             char path[PATHCAP];
@@ -695,10 +877,14 @@ void *ds_smb_worker(void *unused) {
             if (ok) ok = publish(s, req);
         }
         if (!ok) {
-            if (cancelled()) ds_status_text("Cancelled. Completed files kept.");
+            if (cancelled()) {
+                if (command == 2) report(s, "Stopped", NULL);
+                else ds_status_text("Cancelled.");
+            }
             else {
                 if (!s->failure[0]) snprintf(s->failure, sizeof s->failure, "%s failed. Check connection or SD card, then retry.", s->operation);
-                ds_status_text("%s", s->failure);
+                if (command == 2) report(s, "Didn't finish", s->failure);
+                else ds_status_text("%s", s->failure);
                 fprintf(stderr, "Disc Shelf: %s\n", s->failure);
             }
         }

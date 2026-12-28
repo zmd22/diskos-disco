@@ -336,8 +336,6 @@ static void transition_core(int from, int to, int dir)
 void screen_show(int which)
 {
     if (which < 0 || which >= SCR_COUNT) return;
-    /* A copy owns Shelf's UI/SD lifetime. Only temporary system overlays may leave it. */
-    if (discshelf_navigation_locked() && which != SCR_SHELF && which != SCR_SAVER && which != SCR_QUICK) return;
     if ((th_disco_family() || th_null()) && which == SCR_NOWPLAYING && !disco_np_wanted()) {
         screen_home();
         return;
@@ -369,7 +367,6 @@ int screen_press_was_long(void)
 /* Straight to Home, dropping the whole back stack. */
 void screen_home(void)
 {
-    if (discshelf_navigation_locked()) return;
     if (th_zune()) zhome_focus_now_playing();
     if (s_current == SCR_HOME) {
         s_sp = 0;
@@ -387,11 +384,6 @@ void screen_home(void)
  * input event, so they always step back one screen. */
 void screen_back(void)
 {
-    /* Before long-press Home and other generic handlers: never tear down an active copy. */
-    if (s_current == SCR_SHELF && discshelf_navigation_locked()) {
-        discshelf_back_consumed();
-        return;
-    }
     if (th_zune() && zune_overlay_back()) return;
     if (azjump_close_active()) return;
     if (th_simple() && simple_nav_is_open()) {

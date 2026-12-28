@@ -271,6 +271,7 @@ static void on_line(const char *line) {
         else key = !strcmp(v, "volup") ? DISCFW_KEY_NEXT : !strcmp(v, "voldown") ? DISCFW_KEY_PREV : 0;
     }
     pthread_mutex_lock(&g_mu);
+    if (!strcmp(tag, "!screen") || !strcmp(tag, "!key")) g_st.button_seq++;
     if (key && g_key_n < (int)(sizeof g_keys / sizeof *g_keys)) g_keys[g_key_n++] = key;
     if (is_state || is_vol) {
         if (discfw_field(line, is_vol ? "pct" : "vol", v, sizeof v)) vol = g_st.volume_pct = atoi(v);

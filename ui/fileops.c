@@ -216,7 +216,8 @@ static struct {
 /* ---------------------------------------------------------------- after a change: offer a rescan, never start one */
 static void confirm(const char *title, const char *detail, const char *no, const char *yes, void (*on_yes)(void));
 static lv_timer_t *g_ask;
-static void rescan_go(void) {
+static struct { char title[48], detail[96]; const char *yes; void (*go)(void); } g_note;   /* another question for the same quiet moment */
+void fileops_rescan(void) {
     if (scanner_active()) ui_toast("Already scanning");      /* ui_rescan_library() would stop that scan */
     else ui_rescan_library();
 }
@@ -227,12 +228,21 @@ static void ask_cb(lv_timer_t *t) {
         lv_display_get_inactive_time(NULL) < 800) return;
     lv_timer_delete(t);
     g_ask = NULL;
-    confirm("Rescan library?", "Some files on the card changed", "Not now", "Rescan", rescan_go);
+    if (g_note.title[0]) confirm(g_note.title, g_note.detail, "Not now", g_note.yes, g_note.go);
+    else confirm("Rescan library?", "Some files on the card changed", "Not now", "Rescan", fileops_rescan);
+    g_note.title[0] = 0;
 }
 static void ask_rescan(void) {
     if (!g_ask) g_ask = lv_timer_create(ask_cb, 300, NULL);
 }
 
+void fileops_ask_later(const char *title, const char *detail, const char *yes, void (*go)(void)) {
+    snprintf(g_note.title, sizeof g_note.title, "%s", title);
+    snprintf(g_note.detail, sizeof g_note.detail, "%s", detail);
+    g_note.yes = yes;
+    g_note.go = go;
+    ask_rescan();
+}
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static lv_timer_t *g_poll;
 static void *worker(void *arg) {

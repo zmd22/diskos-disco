@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 27 December 2026, for 5.4.0.
+Last updated 28 December 2026, for 5.4.1.
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -45,6 +45,7 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Smart Playlists with 40 % of 28,000 songs scanned: the picks sound great | 5.3.0 or a test after it |
 | Ring: 1.2 % of one core for the interface on Now Playing (54 seconds, 24-bit FLAC, screen on), 25 % on average and 67 % at the most in 90 seconds of busy use, 15.5 to 21 MB of memory, no crash. "Might be our best work yet" | `42d4e562` (About) |
 | Sendspin Out: the Disc's music plays on a Sendspin speaker, and the volume buttons set it | `7a5a107` |
+| Disc Shelf: downloads from SMB at up to 2.3 MB/s, from Navidrome at almost 4 MB/s | a 5.4.0 test of 28 December |
 | Weather over an encrypted connection, quick taps, covers, Peek's volume bars, Browse Files asking after deleting | `c9f312d` |
 | **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, in the test version after it | `cd9889b` |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
@@ -53,6 +54,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 
 | What | State |
 |---|---|
+| Disc Shelf: Continue after a stop, music and memory during a download, power loss while saving (5.4.1) | Tests, a real Samba server and the simulator only. |
+| Longer rests with the screen off, and the buttons then (5.4.1) | Simulator only. Any effect on the battery is an estimate: too small to measure. |
 | Less work for the volume in Ring (5.4.0) | Processor emulator only: 54 instead of 140 million instructions a second while it changes, with the same pixels as before. |
 | Screensaver styles, Weather, Zune's new type, the equalizer's Reset, Follow Recent Songs (5.4.0) | The test versions with them ran on a real Disc, without a word on these yet. |
 | Sendspin Out to Bluetooth or USB headphones' levels, and its processor load (5.4.0) | Not tried on a real Disc. |
@@ -122,6 +125,8 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.3.1 test | 27 Dec | yes | `d40010c`, then `7a5a107`: 5.3.1 plus one weather screen, Reset in the equalizer, Follow Recent Songs, the new Sendspin screen and Sendspin Out, then the speaker's own volume. Runs on a real Disc. |
 | 5.3.1 test | 27 Dec | yes | `44c0f99`: the one before plus the new Ring, screensaver styles for every theme, and a Zune that's easier to read. Runs on a real Disc. |
 | **5.4.0** | 27 Dec | release | `44c0f99` with less work for the volume in Ring. Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| 5.4.0 test | 28 Dec | yes | `6455ce4`, then `412b350`: 5.4.0 plus the new Disc Shelf, then fewer looks for work with the screen off (PR 170). Runs on a real Disc. |
+| **5.4.1** | 28 Dec | release | `412b350` with the new number. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.

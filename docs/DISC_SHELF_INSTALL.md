@@ -8,9 +8,9 @@ original files to your SD card.
 ## Setting up
 
 1. Open **Disc Shelf** from the menu, All apps or a shortcut.
-2. Tap **Open Disc Shelf**. Nothing connects until you do.
-3. Under **Server**, choose **Navidrome** or **SMB3**. Each has its own settings, and only the chosen one connects.
-4. Fill in the details below, pick a download folder on the SD card and save.
+2. The pill at the top switches between **Navidrome** and **SMB**. Each has its own settings, and only the chosen one connects.
+3. Tap **Set up** (later: the gear at the bottom), fill in the details below, pick a download folder on the SD card and save.
+4. Tap **Browse**. Nothing connects until you do.
 
 ### Navidrome
 
@@ -20,9 +20,9 @@ original files to your SD card.
 
 You browse by artist, album and track. Downloads are the original files, never transcoded.
 
-### SMB3 (experimental)
+### SMB (experimental)
 
-SMB3 support is experimental, so back up first. If you report a problem, include your NAS or server version, but
+This needs SMB3, and support for it is experimental, so back up first. If you report a problem, include your NAS or server version, but
 never passwords or login URLs.
 
 - **Host or IP**, optionally with `:port`, without `smb://`.
@@ -45,13 +45,17 @@ Swipe from the middle of a row to start choosing, tap more circles, then tap **D
 - A check mark means chosen and not on the card yet; an SD icon means chosen and already on the card.
 - The A–Z keys, letter circle and page dots work here too.
 
-While a download runs, you see the file name, its progress, speed and size. The **D!** circle on the right edge shows
-what's playing, with Previous, Play/Pause and Next; close it and the download carries on.
+While a download runs, you see the file name, its progress, speed and size, and how many files are done. The percentage
+is for the current file.
 
-Home and Back are locked during a download. Use **Cancel** to stop: finished files are kept and the unfinished one is
-deleted. Quick Settings and the screensaver still work, but downloads don't continue in the background. When you
-replace a file, the old one stays until the new one has arrived safely. Disc Shelf doesn't rescan your library; Disco
-picks up new files the usual way.
+**Hide**, Back and Home leave the download running, so you can play music or do something else. When it ends, a message
+says how many files were saved and offers to rescan the library, which makes the new songs show up. The theme can't be
+changed while a download runs.
+
+**Stop** ends it. Finished files stay, and the screen says how many. From SMB, the unfinished file stays too (hidden, for the
+eight newest), and **Continue** or a later download of the same file goes on where it stopped, unless the file changed on the
+share. From Navidrome, the unfinished song starts over. When you replace a file, the old one stays until the new one has
+arrived safely.
 
 ## File names
 
@@ -72,13 +76,11 @@ Unicode is kept. Files you downloaded earlier keep their names. From SMB3, files
 ## Good to know
 
 - Downloads keep the Disc from powering off when idle, and turn off Wi-Fi power saving while they run.
-- Nothing happens while Disc Shelf is closed: no searching, syncing or checking in the background.
+- Apart from a running download, nothing happens while Disc Shelf is closed: no searching, syncing or checking in the background.
 - Disc Shelf keeps track of its downloads in a `.shelf` folder inside your download folder. Don't change it while the
   app is open.
-- **Older SD cards:** on some FAT/exFAT cards, a finished download can't simply be moved into place. Disc Shelf then
-  copies it instead (you'll see **Saving … to SD…**), which briefly needs room for a second copy of that file. It
-  never overwrites an existing file this way. If the power fails during this step, delete the half-saved file before
-  trying again.
+- If the power fails at the moment a file is put in place, an empty file with its name can stay behind. Delete it, then
+  download the file again.
 - The old standalone **Disc Shelf 1.0.4** (Navidrome only) was last shipped with
   [3.3.1](https://github.com/zmd22/diskos-disco/releases/tag/v3.3.1). Use the built-in app instead; it reads the old
   app's settings.
