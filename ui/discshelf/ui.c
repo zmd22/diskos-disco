@@ -1053,7 +1053,7 @@ void discshelf_tick(void) {
         if (now == SCR_SHELF) away = 0;
         else if (now != SCR_SAVER && now != SCR_QUICK && !away) {
             away = lv_tick_get() | 1;
-            if (busy && copying) ui_toast("The download goes on");
+            if (busy && copying) ui_toast("Downloading in background");
         }
         if (!sd_io_allowed()) {
             if (away && busy && copying) ui_toast("Download stopped");
