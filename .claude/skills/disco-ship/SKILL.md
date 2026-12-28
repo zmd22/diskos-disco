@@ -4,7 +4,8 @@ description: Use when the maintainer orders a test version for their Disc or a r
 ---
 # Getting Disco onto Discs
 
-Only on the maintainer's word, each time. A **test version** goes to their Disc (pre-release `discfw-dev`) and keeps the last release's number with "test".
+Only on the maintainer's word, each time. A **test version** goes to their Disc (pre-release `discfw-dev`) and keeps the last release's number with "test",
+or takes the next one when they name it.
 A **release** gets a new number and goes to everyone. The details are in `docs/DISCFW.md`, "Publish"; this is the order that has worked.
 
 ## Test version

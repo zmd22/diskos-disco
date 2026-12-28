@@ -4,7 +4,8 @@
 #   test     builds the version from its commit and offers it in the pre-release discfw-dev, to Discs that take test versions.
 #            It stops unless the interface comes out exactly as the one that was checked before (its SHA-256).
 #            A version that isn't released yet can be offered again from a later commit; it replaces the earlier test build.
-#            With DISCO_TEST_LABEL set in ui/version.h it is called "5.1.0-test" and keeps the number of the last release.
+#            With DISCO_TEST_LABEL set in ui/version.h it is called "5.1.0-test" and keeps the number of the last release,
+#            or takes the next one when the maintainer names it.
 #   release  takes the image that was tested from discfw-dev, as it is, and makes it the release everyone on Disco 5 is offered.
 #
 # How to use it: docs/DISCFW.md, "Build".
@@ -71,13 +72,14 @@ jobs:
         run: |
           git merge-base --is-ancestor "$COMMIT" origin/dev-discfw || { echo "::error::The commit isn't in dev-discfw"; exit 1; }
           grep -q "^#define DISCO_VERSION *\"$VERSION\"" ui/version.h || { echo "::error::The commit isn't version $VERSION"; exit 1; }
-          test -f "docs/releases/v$VERSION.md"
           LABEL=$(sed -n 's/^#define DISCO_TEST_LABEL *"\([a-z]*\)".*/\1/p' ui/version.h)
           if [ -n "$LABEL" ]; then            # a build that calls itself a test on the Disc never goes to everyone
             [ "$KIND" = test ] || { echo "::error::This is a test build: empty DISCO_TEST_LABEL and offer that build first"; exit 1; }
             echo "IMAGE=discfw-disco-$VERSION-$LABEL.squashfs" >> "$GITHUB_ENV"
             echo "SHOWN=$VERSION $LABEL" >> "$GITHUB_ENV"
             echo "NEWS=CHANGELOG.md" >> "$GITHUB_ENV"
+          elif [ ! -f "docs/releases/v$VERSION.md" ]; then
+            echo "::error::docs/releases/v$VERSION.md is missing"; exit 1
           elif gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "::error::v$VERSION is already released"; exit 1
           fi
