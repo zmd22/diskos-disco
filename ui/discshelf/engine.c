@@ -721,7 +721,7 @@ static int download_track(item_t r, int *saved, int *skipped) {
         (*skipped)++;
         return 1;
     }
-    ds_status_text("Downloading %s\n%d saved / %d already local", r.name, *saved,
+    ds_status_text("Downloading %s\n%d saved, %d already there", r.name, *saved,
               *skipped);
     ds_url_encode(r.id, encoded, sizeof encoded);
     snprintf(args, sizeof args, "id=%s", encoded);
@@ -915,12 +915,18 @@ static int download_picks(item_t *picks, int n) {
                 ok = 0;
         }
     }
-    if (ok)
-        ds_status_text("Done: %d downloaded, %d already local.\nUse Disco indexing to "
-                                "add new files.",
-                                saved, skipped);
-    else if (atomic_load(&ds_abort_job))
-        ds_status_text("Cancelled. Completed files kept.");
+    pthread_mutex_lock(&ds_shared.mu);
+    ds_shared.saved = saved;
+    char why[160];
+    snprintf(why, sizeof why, "%.159s", ds_shared.message);
+    pthread_mutex_unlock(&ds_shared.mu);
+    why[strcspn(why, "\n")] = 0;
+    if (ok) {
+        if (saved && skipped) ds_status_text("Finished\n%d saved, %d already there", saved, skipped);
+        else if (saved) ds_status_text("Finished\n%d saved", saved);
+        else ds_status_text("Finished\n%d already there", skipped);
+    } else if (atomic_load(&ds_abort_job)) ds_status_text(saved ? "Stopped\n%d saved" : "Stopped\nNothing was saved", saved);
+    else ds_status_text("Didn't finish\n%s\n%d saved", why, saved);
     return ok;
 }
 void *shelf_worker(void *arg) {
@@ -949,7 +955,7 @@ void *shelf_worker(void *arg) {
     int warmed = fetch("getArtists", "", "artists");
     pthread_mutex_lock(&ds_shared.mu);
     ds_shared.busy = 0;
-    snprintf(ds_shared.message, sizeof ds_shared.message, warmed ? "Ready to browse" : "Cannot load artists. Tap Browse to retry.");
+    snprintf(ds_shared.message, sizeof ds_shared.message, warmed ? "Ready to browse" : "Cannot load artists. Check server or Wi-Fi.");
     ds_shared.revision++;
     pthread_mutex_unlock(&ds_shared.mu);
     while (!atomic_load(&ds_stopping)) {

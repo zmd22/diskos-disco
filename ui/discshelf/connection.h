@@ -17,4 +17,5 @@ void ds_secret_clear(void *, size_t);
 void ds_session_clear(void);
 int ds_settings_load(const char *, ds_settings_t *);
 int ds_settings_save(const char *, const ds_settings_t *, char *, size_t);
+int ds_settings_store(const char *, const ds_settings_t *, char *, size_t);   /* save as it is, even half filled in */
 int ds_settings_validate(const ds_settings_t *, int, char *, size_t);

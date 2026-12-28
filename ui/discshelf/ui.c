@@ -16,7 +16,7 @@
 #include "fonts_intl.h"
 #include "screens.h"
 #include "shelf.h"
-#include "landing.h"
+#include "stage.h"
 #include "setup.h"
 #include "ipc.h"
 #include <math.h>
@@ -29,11 +29,11 @@
 #include <sys/resource.h>
 #include <unistd.h>
 static lv_obj_t *header_more[8];   /* what else the theme's header drew (a rule, a plate, the battery): not on the home page */
-static lv_obj_t *landing, *row_pool[PAGE], *list_extent, *progress_bar, *progress_amount, *progress_percent;
+static lv_obj_t *row_pool[PAGE], *list_extent;
 static int total_rows, window_pending, window_delivery;
 static unsigned next_generation;
 static lv_obj_t *root, *content, *heading, *note, *download,
-    *az, *backbtn, *brand_icon, *clearbtn, *letters, *progress_label;
+    *az, *backbtn, *clearbtn, *letters, *progress_label;
 static azjump_t alphabet;
 static unsigned modal_hidden;
 static int modal_saved;
@@ -41,6 +41,7 @@ static item_t *rows;
 #define ROW_STEP (th_null()?64:56)
 static lv_obj_t *host_root, *choice;
 static curvelist_t list_curve;
+static uint32_t away;                /* since when another screen shows; 0 = this one does */
 static int closing, preview_mode, hint_requested;
 static uint32_t last_tick;
 /* Four one-second samples, computed only while the download screen is visible. */
@@ -80,9 +81,12 @@ static double progress_speed(unsigned serial, int64_t bytes, uint32_t now) {
     return download_speed.count ? download_speed.rate : -1;
 }
 
+static ds_about_t about;            /* the chosen source's server and share, for the start page */
 static int title_width, restart_after_close;
 static int title_cy = 44;   /* the title's centre line: the top navigation line, or Zune's back ring */
-static void settings_cb(lv_event_t *e);
+static void settings_open(void);
+static void settings_saved(void);
+static void stage_update(void);
 static mp_gesture_t swipe;
 static void update_title(void);
 static void positions(void);
@@ -96,38 +100,18 @@ static char report_message[256], browse_message[256];
 static request_t stack[32], current;
 static char captions[32][STR];
 static int level, rendering;
-static int copying;
+static int copying, last_replace;
+static int switching;                /* the other source starts as soon as this one has closed */
+static int report_result, report_saved, unscanned;   /* unscanned: files saved since the last rescan offer */
 static int set_text(lv_obj_t *obj, const char *text);
-LV_FONT_DECLARE(diskos_splash_disco_72)
-static lv_obj_t *music_button, *music_overlay, *music_track, *music_artist, *music_progress, *music_pp;
-static void music_close(void) {
-    if (music_overlay) lv_obj_delete(music_overlay);
-    music_overlay = music_track = music_artist = music_progress = music_pp = NULL;
-}
-static void music_refresh(void) {
-    if (!music_overlay) return;
-    track_state_t state;
-    ipc_get_state(&state);
-    set_text(music_track, state.have_track ? state.title : "Not Playing");
-    set_text(music_artist, state.have_track ? state.artist : "");
-    int pct = state.have_track && state.duration_ms > 0 ? (int)((int64_t)state.position_ms*1000/state.duration_ms) : 0;
-    if (pct < 0) pct = 0;
-    if (pct > 1000) pct = 1000;
-    if (lv_bar_get_value(music_progress) != pct) lv_bar_set_value(music_progress, pct, LV_ANIM_OFF);
-    ui_pp_glyph(music_pp, ui_pp_icon_playing(ui_is_playing()));
-}
-static void music_control(lv_event_t *e) {
-    int action = (int)(intptr_t)lv_event_get_user_data(e);
-    if (action == 3) {
-        music_close();
-        return;
-    }
-    const char *commands[] = {"0201000C0002", "0201000C0000", "0201000C0001"};
-    ui_transport_command(commands[action]);
-    music_refresh();
-}
-static void music_open(lv_event_t *e);
 static void render(void);
+static void request(request_t req);
+static void start_download(int replace, int resume);
+static int stage_on(void);
+static void report_close(void);
+static void stage_button(void);
+static void stage_foot(void);
+static void stage_source(int side);
 static void refresh_selection(void);
 static int az_open(void) {
     return alphabet.wheel || (letters && !lv_obj_has_flag(letters, LV_OBJ_FLAG_HIDDEN));
@@ -183,70 +167,6 @@ static lv_obj_t *button(lv_obj_t *parent, const char *text, int x, int y, int w,
         lv_obj_add_event_cb(b, cb, LV_EVENT_SHORT_CLICKED, data);
     return b;
 }
-static void music_open(lv_event_t *e) {
-    (void)e;
-    if (music_overlay || !copying) return;
-    music_overlay = lv_obj_create(root);
-    lv_obj_remove_style_all(music_overlay);
-    lv_obj_set_size(music_overlay, 360, 360);
-    lv_obj_set_style_bg_color(music_overlay, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(music_overlay, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(music_overlay, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
-    kit_keep(music_overlay);
-    lv_obj_t *title = label(music_overlay, "Now playing", 80, 46, 200, TF(UI_24));
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-    music_track = label(music_overlay, "", 44, 102, 272, TF(UI_24));
-    kit_keep(music_track);
-    lv_label_set_long_mode(music_track, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_style_text_align(music_track, LV_TEXT_ALIGN_CENTER, 0);
-    music_artist = label(music_overlay, "", 44, 140, 272, TF(UI_20));
-    kit_keep(music_artist);
-    lv_label_set_long_mode(music_artist, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_style_text_align(music_artist, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_color(music_artist, TC(TEXT_SECONDARY), 0);
-    music_progress = lv_bar_create(music_overlay);
-    kit_keep(music_progress);
-    lv_obj_set_pos(music_progress, 72, 184);
-    lv_obj_set_size(music_progress, 216, 5);
-    lv_bar_set_range(music_progress, 0, 1000);
-    lv_obj_set_style_bg_color(music_progress, TC(CONTROL_TRACK), 0);
-    lv_obj_set_style_bg_color(music_progress, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
-    lv_obj_remove_flag(music_progress, LV_OBJ_FLAG_CLICKABLE);
-
-    const char *icons[] = {LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT};
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *b = button(music_overlay, icons[i], 62+i*82, 212, 72, 64, music_control, (void *)(intptr_t)i);
-        lv_obj_t *glyph = lv_obj_get_child(b, 0);
-        lv_obj_set_style_text_font(glyph, ui_font_cjk(24), 0);
-        lv_obj_set_style_text_color(glyph, TC(ACCENT_PRIMARY), 0);
-        if (th_zune()) {
-            lv_obj_set_style_shadow_width(b, 0, 0);
-            lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
-            lv_obj_set_style_border_width(b, i == 1 ? 1 : 0, 0);
-        }
-        if (i == 1) music_pp = glyph;
-    }
-    button(music_overlay, "Close", 108, 302, 144, 38, music_control, (void *)3);
-    music_refresh();
-}
-static void music_button_create(void) {
-    music_button = button(root, "", 312, 159, 42, 42, music_open, NULL);
-    /* The same outline D! logo as Squash's hub, reduced for the screen edge. */
-    lv_obj_set_style_radius(music_button, LV_RADIUS_CIRCLE, 0);
-    lv_obj_t *logo = lv_obj_get_child(music_button, 0);
-    set_text(logo, "D!");
-    lv_obj_set_style_text_font(logo, &diskos_splash_disco_72, 0);
-    lv_obj_set_size(logo, 90, 72);
-    lv_obj_set_style_text_align(logo, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_color(logo, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_transform_scale_x(logo, 96, 0);
-    lv_obj_set_style_transform_scale_y(logo, 96, 0);
-    lv_obj_set_style_transform_pivot_x(logo, 45, 0);
-    lv_obj_set_style_transform_pivot_y(logo, 36, 0);
-    lv_obj_center(logo);
-    kit_keep(logo);
-    lv_obj_add_flag(music_button, LV_OBJ_FLAG_HIDDEN);
-}
 static int pick_index(const item_t *r) {
     for (int i = 0; i < nselected; i++)
         if (selected[i].kind == r->kind && !strcmp(selected[i].id, r->id))
@@ -288,18 +208,8 @@ static void request(request_t req) {
     nselected = selecting = 0;
     render();
 }
-static void exit_cb(lv_event_t *e) {
-    (void)e;
-    if (discshelf_navigation_locked()) return;
-    close_choice();
-    quit = 1;
-    screen_back();
-    atomic_store(&ds_stopping, 1);
-    atomic_store(&ds_abort_job, 1);
-}
 static void back_cb(lv_event_t *e) {
     (void)e;
-    if (discshelf_navigation_locked()) return;
     if (az_open()) {
         az_close();
         return;
@@ -314,11 +224,7 @@ static void back_cb(lv_event_t *e) {
         return;
     }
     if (reporting) {
-        reporting = 0;
-        if (view == HOME)
-            render();
-        else
-            request(current);
+        report_close();
         return;
     }
     if (level > 0) {
@@ -330,12 +236,12 @@ static void back_cb(lv_event_t *e) {
         render();
     }
 }
-static void home_cb(lv_event_t *e) {
-    int v = atomic_load(&ds_source) == DS_SMB ? SMB_BROWSER : (int)(intptr_t)lv_event_get_user_data(e);
+static void browse_start(void) {
+    int v = atomic_load(&ds_source) == DS_SMB ? SMB_BROWSER : ARTISTS;
     if (busy)
         return;
     level = 0;
-    strcpy(captions[0], v == SMB_BROWSER ? "Files" : v == ALBUMS ? "Albums" : "Artists");
+    snprintf(captions[0], sizeof captions[0], "%s", v == ARTISTS ? "Artists" : about.share[0] ? about.share : "Files");
     request((request_t){.view = v, .letter = 'A'});
 }
 static void row_event(lv_event_t *e) {
@@ -403,22 +309,11 @@ static void scroll_page(lv_event_t *e) {
     pthread_mutex_unlock(&ds_shared.mu);
 }
 
-static void start_download(int replace) {
-    if (busy) {
-        atomic_store(&ds_abort_job, 1);
-        return;
-    }
-    if (fatal)
-        return;
-    if (reporting) {
-        reporting = 0;
-        if (view == HOME)
-            render();
-        else
-            request(current);
-        return;
-    }
-    if (!nselected && view != TRACKS && view != ARTIST_ALBUMS) {
+static void start_download(int replace, int resume) {
+    if (busy || fatal) return;
+    reporting = 0;
+    last_replace = replace;
+    if (!resume && !nselected && view != TRACKS && view != ARTIST_ALBUMS) {
         ds_status_text("Select items using the circles");
         return;
     }
@@ -439,6 +334,9 @@ static void start_download(int replace) {
     copying = 1;
     ds_shared.req = current;
     ds_shared.replace = replace;
+    ds_shared.resume = resume;
+    ds_shared.saved = 0;
+    ds_shared.byte_done = ds_shared.byte_total = 0;
     ds_shared.command = 2;
     pthread_cond_signal(&ds_shared.wake);
     ds_shared.busy = 1;
@@ -457,7 +355,7 @@ static void close_choice(void) {
 static void choose_download(lv_event_t *e) {
     int replace = (int)(intptr_t)lv_event_get_user_data(e);
     close_choice();
-    start_download(replace);
+    start_download(replace, 0);
 }
 static void dismiss_choice(lv_event_t *e) {
     (void)e;
@@ -465,8 +363,8 @@ static void dismiss_choice(lv_event_t *e) {
 }
 static void download_cb(lv_event_t *e) {
     (void)e;
-    if (busy || reporting) {
-        start_download(0);
+    if (busy) {
+        atomic_store(&ds_abort_job, 1);
         return;
     }
     if (fatal || !nselected) return;
@@ -567,9 +465,8 @@ static void positions(void) {
 static void update_title(void) {
     if (!heading) return;
     char b[STR];
-    if (busy && copying) snprintf(b, sizeof b, "Downloading");
-    else if (nselected) snprintf(b, sizeof b, "%d selected", nselected);
-    else snprintf(b, sizeof b, "%s", view == ARTISTS ? "Artists" : view == ARTIST_ALBUMS ? "Albums" : view == SMB_BROWSER && level == 0 ? "Files" : captions[level]);
+    if (nselected) snprintf(b, sizeof b, "%d picked", nselected);
+    else snprintf(b, sizeof b, "%s", view == ARTISTS ? "Artists" : view == ARTIST_ALBUMS ? "Albums" : captions[level]);
     theme_title_text(heading, b);
     /* Dynamic titles may step down a face: centre the new face rather than
     * retaining the shared title helper's old baseline padding. */
@@ -583,8 +480,6 @@ static void download_text(void) {
     char text[80];
     if (busy)
         strcpy(text, "Cancel");
-    else if (reporting)
-        strcpy(text, "Continue");
     else if (nselected)
         snprintf(text, sizeof text, "Download (%d)", nselected);
     else
@@ -601,14 +496,14 @@ static void download_text(void) {
         font = next;
     }
     lv_obj_set_style_text_font(lv_obj_get_child(download, 0), font, 0);
-    lv_obj_set_width(heading, nselected ? 124 : title_width);
-    if ((selecting || nselected) && view != HOME && !busy && !reporting)
+    lv_obj_set_width(heading, nselected && !th_zune() ? th_classic() ? 94 : 118 : title_width);
+    if ((selecting || nselected) && view != HOME && !busy)
         lv_obj_remove_flag(clearbtn, LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_add_flag(clearbtn, LV_OBJ_FLAG_HIDDEN);
     if (view == HOME || fatal)
         lv_obj_add_flag(download, LV_OBJ_FLAG_HIDDEN);
-    else if (nselected || busy || reporting)
+    else if (nselected || busy)
         lv_obj_remove_flag(download, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(download, LV_OBJ_FLAG_HIDDEN);
 }
@@ -644,7 +539,7 @@ static void refresh_selection(void) {
                 if (picked && rows[i].local == 1) lv_obj_remove_flag(stamp, LV_OBJ_FLAG_HIDDEN);
                 else lv_obj_add_flag(stamp, LV_OBJ_FLAG_HIDDEN);
             }
-            if (picked) lv_obj_remove_flag(dot, LV_OBJ_FLAG_HIDDEN);
+            if (picked || local) lv_obj_remove_flag(dot, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
         }
     }
@@ -729,78 +624,166 @@ static void render_window(void) {
     curve_rows();
     rendering = 0;
 }
+/* ---- the one-disc page: start, a running download, its result */
+static int stage_on(void) {
+    return view == HOME || fatal || reporting || (busy && copying);
+}
+static void lines(const char *text, char out[3][160]) {
+    for (int i = 0; i < 3; i++) {
+        size_t n = strcspn(text, "\n");
+        snprintf(out[i], 160, "%.*s", (int)n, text);
+        text += n;
+        if (*text) text++;
+    }
+}
+static int offline(const char *text) {
+    return !strncmp(text, "Cannot", 6);
+}
+static void stage_update(void) {
+    char text[256], part[3][160], amount[96], percent[16];
+    int64_t bytes, total;
+    unsigned transfer;
+    int smb = atomic_load(&ds_source) == DS_SMB;
+    pthread_mutex_lock(&ds_shared.mu);
+    snprintf(text, sizeof text, "%s", ds_shared.message);
+    bytes = ds_shared.byte_done;
+    total = ds_shared.byte_total;
+    transfer = ds_shared.transfer_serial;
+    pthread_mutex_unlock(&ds_shared.mu);
+    shelf_face_t f = {.top = "Disc Shelf", .side = smb, .done = -1};
+    if (busy && copying) {
+        lines(text, part);
+        f.top = smb ? "Downloading from SMB" : "Downloading from Navidrome";
+        f.line[0] = !strncmp(part[0], "Downloading ", 12) ? part[0]+12 : part[0];
+        f.line[1] = "";
+        f.line[2] = part[1];
+        f.lit = f.moving = 1;
+        f.done = 0;
+        f.button = atomic_load(&ds_abort_job) ? "Stopping..." : "Stop";
+        f.quiet = 1;
+        f.foot = "Hide";
+        if (total > 0) {
+            int done = bytes >= total ? 1000 : (int)(bytes*1000/total);
+            double speed = progress_speed(transfer, bytes, lv_tick_get());
+            int n = snprintf(amount, sizeof amount, "%.1f of %.1f MB", bytes/1048576.0, total/1048576.0);
+            if (speed >= 0) snprintf(amount+n, sizeof amount-n, ", %.1f MB/s", speed/1048576);
+            snprintf(percent, sizeof percent, "%d%%", done/10);
+            f.done = done;
+            f.mid = percent;
+            f.line[1] = amount;
+        } else download_speed.active = 0;
+    } else if (reporting) {
+        int whole = report_result == 1;
+        lines(report_message, part);
+        for (int i = 0; i < 3; i++) f.line[i] = part[i];
+        f.mid = whole ? LV_SYMBOL_OK : LV_SYMBOL_PAUSE;
+        f.lit = whole;
+        f.button = !whole ? "Continue" : report_saved ? "Rescan library" : "OK";
+        f.foot = whole && !report_saved ? NULL : smb ? "Back to files" : "Back to music";
+    } else {
+        f.sources = 1;
+        f.foot = LV_SYMBOL_SETTINGS;
+        f.line[1] = about.server;
+        if (switching || (busy && !fatal)) {
+            f.line[0] = "Connecting...";
+            f.lit = f.moving = 1;
+        } else if (!about.ready) {
+            f.line[0] = "Not set up yet";
+            f.line[1] = smb ? "Music from a shared folder" : "Music from your server";
+            f.button = "Set up";
+        } else if (fatal || offline(text)) {
+            f.line[0] = fatal ? "Can't start" : "Can't connect";
+            f.line[1] = fatal ? report_message : text;
+            f.button = "Try again";
+        } else {
+            f.line[0] = smb ? "Your files" : "Your collection";
+            if (smb && about.share[0]) {
+                snprintf(amount, sizeof amount, "%.40s on %.40s", about.share, about.server);
+                f.line[1] = amount;
+            }
+            f.lit = 1;
+            f.button = "Browse";
+        }
+    }
+    shelf_stage_show(&f);
+}
+static void report_close(void) {
+    reporting = 0;
+    if (view == HOME) render();
+    else request(current);
+}
+static void stage_button(void) {
+    if (switching) return;
+    if (busy && copying) {
+        atomic_store(&ds_abort_job, 1);
+        stage_update();
+    } else if (reporting) {
+        if (report_result != 1) start_download(last_replace, 1);
+        else {
+            if (report_saved) {
+                unscanned = 0;
+                fileops_rescan();
+            }
+            report_close();
+        }
+    } else if (!about.ready) settings_open();
+    else if (fatal) settings_saved();                         /* start over */
+    else browse_start();
+}
+static void stage_foot(void) {
+    if (busy && copying) screen_back();                       /* it goes on in the background */
+    else if (reporting) report_close();
+    else settings_open();
+}
+static void stage_source(int side) {
+    if (copying && busy) return;
+    char msg[200];
+    if (preview_mode) atomic_store(&ds_source, side);
+    else if (!ds_setup_switch(side, msg, sizeof msg)) {
+        ui_toast(msg);
+        return;
+    } else {
+        switching = 1;
+        atomic_store(&ds_source, side);
+        settings_saved();
+    }
+    ds_setup_about(&about);
+    stage_update();
+}
 static void render(void) {
     az_close();
     rendering = 1;
-    if (music_button) {
-        if (busy && copying) lv_obj_remove_flag(music_button, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(music_button, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (view == HOME) {
-        lv_obj_add_flag(brand_icon, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(landing, LV_OBJ_FLAG_HIDDEN);
+    if (stage_on()) {
+        lv_obj_t *list[] = {content, heading, backbtn, az, clearbtn, note, download};
+        for (unsigned i = 0; i < sizeof list/sizeof *list; i++) lv_obj_add_flag(list[i], LV_OBJ_FLAG_HIDDEN);
         for (int i = 0; i < 8 && header_more[i]; i++) lv_obj_add_flag(header_more[i], LV_OBJ_FLAG_HIDDEN);
         for (int k = 0; k < 11; k++) if (list_curve.dot[k]) lv_obj_add_flag(list_curve.dot[k], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(content, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(heading, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(backbtn, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(az, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(clearbtn, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(note, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(download, LV_OBJ_FLAG_HIDDEN);
-        const char *status = fatal ? report_message : busy ? "Loading artists..." : "Ready to browse";
-        shelf_home_status(status, busy || fatal);
+        shelf_stage_visible(1);
+        stage_update();
         rendering = 0;
         return;
     }
-    lv_obj_remove_flag(brand_icon, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(landing, LV_OBJ_FLAG_HIDDEN);
+    shelf_stage_visible(0);
     for (int i = 0; i < 8 && header_more[i]; i++) lv_obj_remove_flag(header_more[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(content, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(heading, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(backbtn, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(note, LV_OBJ_FLAG_HIDDEN);
     char caption[STR];
-    const char *base = busy && copying ? "Downloading" : view == ARTISTS ? "Artists" : view == ARTIST_ALBUMS || view == ALBUMS ? "Albums" : captions[level];
+    const char *base = view == ARTISTS ? "Artists" : view == ARTIST_ALBUMS || view == ALBUMS ? "Albums" : captions[level];
     if (current.letter && view != TRACKS) snprintf(caption, sizeof caption, "%.480s - %c", base, current.letter);
     else snprintf(caption, sizeof caption, "%s", base);
     update_title();
     lv_obj_remove_flag(az, LV_OBJ_FLAG_HIDDEN);
-    if (view == TRACKS || busy || fatal || reporting) lv_obj_add_flag(az, LV_OBJ_FLAG_HIDDEN);
+    if (view == TRACKS || busy) lv_obj_add_flag(az, LV_OBJ_FLAG_HIDDEN);
     memset(row_pool, 0, sizeof row_pool);
     lv_obj_clean(content);
     list_extent = NULL;
     progress_label = NULL;
-    progress_bar = NULL;
-    progress_amount = NULL;
-    progress_percent = NULL;
-    if (reporting || fatal) {
-        progress_label = label(content, report_message, 44, 20, 230, TF(UI_20));
-        lv_label_set_long_mode(progress_label, LV_LABEL_LONG_WRAP);
-    }
-    else if (busy) {
-        progress_label = label(content, "Loading...", 44, 16, 240, TF(UI_20));
+    if (busy) {
+        progress_label = label(content, "Loading...", 44, 76, 256, TF(UI_20));
         kit_keep(progress_label);
-        lv_obj_set_style_text_line_space(progress_label, 0, 0);
-        lv_obj_set_height(progress_label, 3*lv_font_get_line_height(TF(UI_20)));
-        lv_label_set_long_mode(progress_label, LV_LABEL_LONG_DOT);
-        const lv_font_t *percent_font = th_null() ? TF(UI_18) : TF(UI_24);
-        progress_percent = label(content, "", 44, 108, 240, percent_font);
-        kit_keep(progress_percent);
-        lv_obj_set_height(progress_percent, lv_font_get_line_height(percent_font));
-        lv_label_set_long_mode(progress_percent, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(progress_percent, LV_TEXT_ALIGN_CENTER, 0);
-        progress_bar = lv_bar_create(content);
-        lv_obj_set_pos(progress_bar, 52, 150);
-        lv_obj_set_size(progress_bar, 240, 10);
-        lv_obj_set_style_bg_color(progress_bar, TC(CONTROL_TRACK), 0);
-        lv_obj_set_style_bg_color(progress_bar, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
-        const lv_font_t *amount_font = th_null() ? TF(UI_20) : TF(UI_28);
-        progress_amount = label(content, "", 44, 174, 240, amount_font);
-        kit_keep(progress_amount);
-        lv_obj_set_height(progress_amount, lv_font_get_line_height(amount_font));
-        lv_label_set_long_mode(progress_amount, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(progress_amount, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_align(progress_label, LV_TEXT_ALIGN_CENTER, 0);
     } else {
         for (int i = 0; i < PAGE; i++) row_create(i);
         list_extent = lv_obj_create(content);
@@ -817,26 +800,19 @@ static void render(void) {
         }
     }
     download_text();
-    if (music_overlay) lv_obj_move_foreground(music_overlay);
     rendering = 0;
 }
 
 static void tick(lv_timer_t *timer) {
     (void)timer;
-    music_refresh();
     if (az_open()) return;
     /* Keep a row under the finger stable while a viewport result is delivered. */
     for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) if (lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) return;
     int redraw = 0;
-    int64_t bytes, total;
     char text[256];
     int b;
-    unsigned transfer;
     pthread_mutex_lock(&ds_shared.mu);
     b = ds_shared.busy;
-    bytes = ds_shared.byte_done;
-    total = ds_shared.byte_total;
-    transfer = ds_shared.transfer_serial;
     snprintf(text, sizeof text, "%s", ds_shared.message);
     if (ds_shared.revision != revision) {
         revision = ds_shared.revision;
@@ -858,6 +834,9 @@ static void tick(lv_timer_t *timer) {
             if (fatal) snprintf(report_message, sizeof report_message, "%s", text);
             if (ds_shared.done) {
                 reporting = 1;
+                report_result = ds_shared.done;
+                report_saved = ds_shared.saved;
+                unscanned += report_saved;
                 snprintf(report_message, sizeof report_message, "%s", text);
                 if (ds_shared.done == 1) {
                     nselected = 0;
@@ -873,24 +852,8 @@ static void tick(lv_timer_t *timer) {
         if (window_delivery && row_pool[0]) render_window();
         else render();
     }
-    if (view == HOME) shelf_home_status(fatal ? report_message : text, busy || fatal);
-    if (progress_label && busy) {
-        set_text(progress_label, text);
-        char amount[96];
-        if (total > 0) snprintf(amount, sizeof amount, "%.1f / %.1f MiB", bytes/1048576.0, total/1048576.0);
-        else amount[0] = 0;
-        if (progress_amount) set_text(progress_amount, amount);
-        if (progress_bar && total > 0) {
-            int percent = bytes >= total ? 100 : (int)(bytes*100/total);
-            lv_bar_set_value(progress_bar, percent, LV_ANIM_OFF);
-            double speed = progress_speed(transfer, bytes, lv_tick_get());
-            char value[64];
-            if (speed < 0) snprintf(value, sizeof value, "%d%%", percent);
-            else if (speed >= 1048576) snprintf(value, sizeof value, "%d%% / %.1f MiB/s", percent, speed/1048576);
-            else snprintf(value, sizeof value, "%d%% / %.0f KiB/s", percent, speed/1024);
-            if (progress_percent) set_text(progress_percent, value);
-        } else download_speed.active = 0;
-    }
+    if (stage_on()) stage_update();
+    else if (progress_label && busy) set_text(progress_label, text);
     if (!busy) {
         download_speed.active = 0;
         if (view != HOME) scroll_page(NULL);
@@ -901,7 +864,8 @@ static void build(void) {
     root = host_root;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    landing = shelf_home_create(root, home_cb, exit_cb, settings_cb);
+    static const shelf_stage_cb_t CB = {stage_button, stage_foot, stage_source};
+    shelf_stage_create(root, &CB);
     uint32_t before = lv_obj_get_child_count(root);
     heading = ui_header_cb(root, "Disc Shelf", back_cb);
     title_width = lv_obj_get_style_width(heading, 0);
@@ -937,7 +901,7 @@ static void build(void) {
         lv_obj_remove_flag(backbtn, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
         for (int i = 0; i < n; i++) lv_obj_set_parent(made[i], backbtn);
         hx = lv_obj_get_style_x(heading, 0);
-        hw = 276-hx;
+        hw = 300-hx;
         /* centre the title on the ring (the first thing made after it), as on Zune's other pivot pages */
         if (n) title_cy = lv_obj_get_style_y(made[0], 0)+lv_obj_get_style_height(made[0], 0)/2;
     }
@@ -946,11 +910,10 @@ static void build(void) {
     lv_obj_set_style_text_align(heading, LV_TEXT_ALIGN_LEFT, 0);
     lv_label_set_long_mode(heading, LV_LABEL_LONG_DOT);
     title_width = hw;
-    brand_icon = shelf_brand_icon(root, 170, 6, 20);
     content = lv_obj_create(root);
     lv_obj_remove_style_all(content);
-    lv_obj_set_pos(content, 8, 70);
-    lv_obj_set_size(content, 344, 252);
+    lv_obj_set_pos(content, 8, th_zune() ? 92 : 70);            /* below Zune's taller title */
+    lv_obj_set_size(content, 344, th_zune() ? 230 : 252);
     lv_obj_set_style_pad_bottom(content, 44, 0);
     curvelist_attach(&list_curve, content, root, 276);
     lv_obj_set_layout(content, LV_LAYOUT_NONE);
@@ -969,7 +932,7 @@ static void build(void) {
     azjump_create(&alphabet, root, jump_to_letter, "shelf");
     az = alphabet.btn;
     letters = alphabet.grid;
-    clearbtn = button(root, LV_SYMBOL_CLOSE, 270, 50, 32, 32, clear_cb, NULL);
+    clearbtn = button(root, LV_SYMBOL_CLOSE, th_classic() ? 234 : 258, 22, 32, 32, clear_cb, NULL);
     render();
 
 }
@@ -980,6 +943,12 @@ void discshelf_create(lv_obj_t *r) {
 void discshelf_open(void) {
     screen_need(SCR_SHELF);
     preview_mode = 0;
+    if (rows && !closing) {                                   /* a download went on without the screen */
+        away = 0;
+        render();
+        screen_show(SCR_SHELF);
+        return;
+    }
     if (rows || ds_context) {
         ui_toast("Disc Shelf is still closing");
         return;
@@ -993,6 +962,9 @@ void discshelf_open(void) {
     view = HOME;
     level = 0;
     nrows = nselected = total_rows = offset = selecting = quit = fatal = reporting = copying = closing = modal_saved = 0;
+    away = switching = 0;
+    ds_setup_about(&about);
+    atomic_store(&ds_source, about.source);
     revision = -1;
     busy = 1;
     current = (request_t){0};
@@ -1007,15 +979,9 @@ void discshelf_open(void) {
     }
     build();
     screen_show(SCR_SHELF);
-    music_button_create();
 }
 int discshelf_back_consumed(void) {
     if (!rows) return 0;
-    if (music_overlay) {
-        music_close();
-        return 1;
-    }
-    if (discshelf_navigation_locked()) return 1;
     if (ds_setup_close()) return 1;
     if (choice) {
         close_choice();
@@ -1025,11 +991,11 @@ int discshelf_back_consumed(void) {
         az_close();
         return 1;
     }
-    if (view == HOME) return 0;
+    if (view == HOME || (busy && copying)) return 0;         /* leaving; a download goes on */
     back_cb(NULL);
     return 1;
 }
-int discshelf_navigation_locked(void) {
+int discshelf_downloading(void) {
     return rows && copying && !closing && (busy || discshelf_busy());
 }
 void discshelf_stop(void) {
@@ -1044,16 +1010,55 @@ int discshelf_busy(void) {
     pthread_mutex_unlock(&ds_shared.mu);
     return b;
 }
+/* Left while it was downloading: go on, and say so at the end. Nothing else keeps the app open. */
+static void away_tick(void) {
+    if (busy && copying) {
+        if (discshelf_busy()) return;
+        tick(NULL);                                           /* takes the result in */
+        if (busy) return;
+        char part[3][160];
+        lines(report_message, part);
+        if (report_result == 1) {
+            if (unscanned) fileops_ask_later("Download finished", part[1], "Rescan", fileops_rescan);
+            else ui_toast("Download finished, nothing new");
+            unscanned = 0;
+        } else if (!atomic_load(&ds_abort_job)) {             /* stays open, so that it can be continued */
+            fileops_ask_later("Download stopped", part[1], "Show", discshelf_open);
+            away = lv_tick_get() | 1;
+            return;
+        }
+        discshelf_stop();
+        return;
+    }
+    if (reporting && report_result != 1 && !atomic_load(&ds_abort_job) && lv_tick_elaps(away) < 10*60*1000) return;
+    if (unscanned) {                                          /* left without the rescan */
+        char part[64];
+        snprintf(part, sizeof part, unscanned == 1 ? "1 new file from Disc Shelf" : "%d new files from Disc Shelf", unscanned);
+        fileops_ask_later("Rescan library?", part, "Rescan", fileops_rescan);
+        unscanned = 0;
+    }
+    discshelf_stop();
+}
 void discshelf_tick(void) {
     if (!ds_context) return;
-    if (!preview_mode && (!sd_io_allowed() || (screen_current() != SCR_SHELF && screen_current() != SCR_SAVER && screen_current() != SCR_QUICK))) discshelf_stop();
+    if (!preview_mode && !closing) {
+        int now = screen_current();
+        if (now == SCR_SHELF) away = 0;
+        else if (now != SCR_SAVER && now != SCR_QUICK && !away) {
+            away = lv_tick_get() | 1;
+            if (busy && copying) ui_toast("The download goes on");
+        }
+        if (!sd_io_allowed()) {
+            if (away && busy && copying) ui_toast("Download stopped");
+            discshelf_stop();
+        } else if (away) away_tick();
+    }
     if (closing) {
         if (!ds_backend_collect()) return;
-        music_close();
-        music_button = NULL;
         ds_setup_close();
         close_choice();
         azjump_destroy(&alphabet);
+        shelf_stage_closed();
         lv_obj_clean(host_root);
         memset(&list_curve, 0, sizeof list_curve);
         free(rows);
@@ -1081,6 +1086,7 @@ void discshelf_tick(void) {
 /* Native LVGL fixture: never starts a worker or touches a server/card. */
 void discshelf_preview(const char *scene) {
     if (ds_context || rows) return;
+    screen_need(SCR_SHELF);
     preview_mode = 1;
     ds_context = calloc(1, sizeof *ds_context);
     rows = calloc(PAGE, sizeof *rows);
@@ -1095,7 +1101,7 @@ void discshelf_preview(const char *scene) {
     atomic_store(&ds_source, !strncmp(scene, "smb-", 4) ? DS_SMB : DS_NAVIDROME);
     if (!strncmp(scene, "smb-", 4)) {
         view = SMB_BROWSER;
-        strcpy(captions[0], "Files");
+        strcpy(captions[0], "Music");
     }
     if (!strcmp(scene, "albums")) {
         view = ARTIST_ALBUMS;
@@ -1123,25 +1129,46 @@ void discshelf_preview(const char *scene) {
     }
     build();
     screen_show(SCR_SHELF);
-    music_button_create();
-    if (!strcmp(scene, "home") || !strcmp(scene, "smb-home")) {
+    about = (ds_about_t){.ready = strcmp(scene, "smb-new") != 0};
+    strcpy(about.server, atomic_load(&ds_source) == DS_SMB ? "nas.local" : "music.home");
+    if (atomic_load(&ds_source) == DS_SMB) strcpy(about.share, "Music");
+    if (strstr(scene, "home") || !strcmp(scene, "smb-new") || !strcmp(scene, "smb-offline")) {
         view = HOME;
+        busy = !strcmp(scene, "smb-home-wait");
+        if (!strcmp(scene, "smb-offline")) strcpy(ds_shared.message, "Cannot reach nas.local");
         render();
     }
-    if (!strcmp(scene, "selected") || !strcmp(scene, "dialog")) {
+    if (!strncmp(scene, "smb-report-", 11)) {
+        copying = reporting = 1;
+        report_saved = strcmp(scene+11, "none") ? 12 : 0;
+        report_result = strcmp(scene+11, "stopped") ? 1 : 2;
+        strcpy(report_message, report_result == 2 ? "Stopped\n7 saved, 1 unfinished" : report_saved ? "Finished\n12 saved, 3 already there" : "Finished\n15 already there");
+        render();
+    }
+    if (strstr(scene, "selected") || strstr(scene, "dialog")) {
         toggle(&rows[0]);
         toggle(&rows[1]);
         toggle(&rows[2]);
         refresh_selection();
-        if (!strcmp(scene, "dialog")) download_cb(NULL);
+        if (strstr(scene, "dialog")) download_cb(NULL);
     }
     if (!strcmp(scene, "setup") || !strcmp(scene, "smb-setup")) {
+        view = HOME;
+        render();
         ds_setup_open(NULL);
         if (!strcmp(scene, "smb-setup")) {
             ds_setup_preview_source(DS_SMB);
         }
     }
-    if (!strcmp(scene, "download") || !strcmp(scene, "player")) {
+    if (!strcmp(scene, "smb-note")) {                         /* finished while the user is somewhere else */
+        screen_show(SCR_NOWPLAYING);
+        fileops_ask_later("Download finished", "12 saved, 3 already there", "Rescan", fileops_rescan);
+        for (int i = 0; i < 150; i++) {
+            lv_tick_inc(10);
+            lv_timer_handler();
+        }
+    }
+    if (!strcmp(scene, "download") || !strcmp(scene, "smb-download")) {
         view = TRACKS;
         busy = copying = 1;
         download_speed.active = 0;
@@ -1150,22 +1177,12 @@ void discshelf_preview(const char *scene) {
         ds_shared.busy = 1;
         ds_shared.byte_done = 37LL*1048576;
         ds_shared.byte_total = 86LL*1048576;
-        snprintf(ds_shared.message, sizeof ds_shared.message, "Downloading Everything in Its Right Place - Live at the Roundhouse, London, Special Extended Anniversary Edition\n3 saved / 2 already local");
+        strcpy(ds_shared.message, "Downloading 04 Northern Lights.flac\n3 saved, 2 already there");
         pthread_mutex_unlock(&ds_shared.mu);
         tick(NULL);
         lv_tick_inc(1000);
-        ds_shared.byte_done += 820*1024;
+        ds_shared.byte_done += 1900*1024;
         tick(NULL);
-        assert(strstr(lv_label_get_text(progress_percent), "820 KiB/s"));
-        lv_obj_update_layout(content);
-        assert(lv_obj_get_height(progress_label) == 3*lv_font_get_line_height(TF(UI_20)));
-        if (!strcmp(scene, "player")) {
-            track_state_t st = {.have_track = 1, .duration_ms = 240000, .position_ms = 92000};
-            strcpy(st.artist, "The Midnight");
-            strcpy(st.title, "Everything in Its Right Place");
-            ipc_seed_state(&st);
-            music_open(NULL);
-        }
     }
     if (!strcmp(scene, "grid")) {
         azjump_show(&alphabet, 1);
@@ -1185,12 +1202,7 @@ static void settings_saved(void) {
     restart_after_close = 1;
     discshelf_stop();
 }
-static void settings_cb(lv_event_t *e) {
-    (void)e;
-    if (busy) {
-        ui_toast("Wait for loading, or cancel first");
-        return;
-    }
+static void settings_open(void) {
     ds_setup_open(settings_saved);
 }
 
@@ -1203,11 +1215,10 @@ lv_obj_t *discshelf_test_list(void) {
 void discshelf_test_reset(void) {
     /* Preview-only cleanup; real lifetimes are owned by the backend completion handshake. */
     if (!preview_mode) return;
-    music_close();
-    music_button = NULL;
     ds_setup_close();
     close_choice();
     azjump_destroy(&alphabet);
+    shelf_stage_closed();
     lv_obj_clean(host_root);
     memset(&list_curve, 0, sizeof list_curve);
     free(rows);

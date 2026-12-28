@@ -96,7 +96,7 @@ static int read_file(struct smb2_server *s, struct smb2_context *c, struct smb2_
     (void)s;
     (void)c;
     int n = slot(q->file_id);
-    if (n < 0 || q->length > 65536) return -1;
+    if (n < 0 || q->length > 1048576) return -1;
     r->data = malloc(q->length);
     if (!r->data) return -1;
     ssize_t got = pread(h[n].fd, r->data, q->length, q->offset);

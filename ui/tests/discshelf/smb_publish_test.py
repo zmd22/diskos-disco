@@ -11,15 +11,11 @@ import tempfile
 
 ui = Path(__file__).resolve().parents[2]
 driver = r'''
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
 #include "discshelf/smb_publish.h"
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,178 +24,100 @@ driver = r'''
 #include <unistd.h>
 
 static const char *mode;
-static int directory, destination = -1, reads, writes, syncs, spaces, cancels, changed;
-static size_t copied;
-static uint64_t requested_space;
-static unsigned char payload[131077];
-
-long __real_syscall(long, ...);
+static int directory;
 int __real_linkat(int, const char *, int, const char *, int);
 int __real_openat(int, const char *, int, ...);
-ssize_t __real_read(int, void *, size_t);
-ssize_t __real_write(int, const void *, size_t);
-int __real_fsync(int);
+int __real_renameat(int, const char *, int, const char *);
+long __real_syscall(long, ...);
 
 static int is(const char *value) { return !strcmp(mode, value); }
-static void foreign(void) {
-    int f = __real_openat(directory, "final", O_WRONLY | O_CREAT | O_EXCL, 0600);
-    assert(f >= 0);
-    assert(__real_write(f, "KEEP", 4) == 4);
-    assert(!close(f));
+static void put(const char *name, const char *text) {
+    int f = __real_openat(directory, name, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(f >= 0 && write(f, text, strlen(text)) == (ssize_t)strlen(text) && !close(f));
+}
+static void holds(const char *name, const char *text) {
+    char b[32] = "";
+    int f = __real_openat(directory, name, O_RDONLY | O_NOFOLLOW);
+    assert(f >= 0 && read(f, b, sizeof b-1) == (ssize_t)strlen(text) && !strcmp(b, text) && !close(f));
+}
+static int there(const char *name) {
+    struct stat st;
+    return !fstatat(directory, name, &st, AT_SYMLINK_NOFOLLOW);
 }
 long __wrap_syscall(long number, ...) {
-    assert(number == SYS_renameat2);
-    va_list ap; va_start(ap, number);
-    int olddir = va_arg(ap, int); const char *oldname = va_arg(ap, const char *);
-    int newdir = va_arg(ap, int); const char *newname = va_arg(ap, const char *);
-    unsigned int flags = va_arg(ap, unsigned int); va_end(ap);
-    if (is("native") || is("native-collision"))
-        return __real_syscall(number, olddir, oldname, newdir, newname, flags);
+    va_list ap;
+    va_start(ap, number);
+    int olddir = va_arg(ap, int);
+    const char *oldname = va_arg(ap, const char *);
+    int newdir = va_arg(ap, int);
+    const char *newname = va_arg(ap, const char *);
+    unsigned flags = va_arg(ap, unsigned);
+    va_end(ap);
+    assert(number == SYS_renameat2 && flags == 1);
+    if (!strncmp(mode, "native", 6)) return __real_syscall(number, olddir, oldname, newdir, newname, flags);
     errno = is("rename-io") ? EIO : is("enosys") ? ENOSYS : EINVAL;
     return -1;
 }
-int __wrap_linkat(int olddir, const char *oldname, int newdir,
-                  const char *newname, int flags) {
-    if (is("link")) return __real_linkat(olddir, oldname, newdir, newname, flags);
+int __wrap_linkat(int olddir, const char *oldname, int newdir, const char *newname, int flags) {
+    if (!strncmp(mode, "link", 4) && !is("link-io")) return __real_linkat(olddir, oldname, newdir, newname, flags);
     errno = is("link-io") ? EIO : is("notsup") ? EOPNOTSUPP : EPERM;
     return -1;
 }
 int __wrap_openat(int dir, const char *name, int flags, ...) {
-    mode_t permissions = 0;
-    if (flags & O_CREAT) {
-        va_list ap; va_start(ap, flags); permissions = va_arg(ap, int); va_end(ap);
+    va_list ap;
+    va_start(ap, flags);
+    int permissions = flags & O_CREAT ? va_arg(ap, int) : 0;
+    va_end(ap);
+    assert(!strcmp(name, "final") && (flags & (O_CREAT | O_EXCL | O_NOFOLLOW)) == (O_CREAT | O_EXCL | O_NOFOLLOW));
+    if (is("create-race")) put("final", "KEEP");
+    int fd = __real_openat(dir, name, flags, permissions);
+    if (fd >= 0 && is("replace-race")) {                      /* someone takes the name right after the claim */
+        assert(!unlinkat(directory, "final", 0));
+        put("final", "KEEP");
     }
-    if (!strcmp(name, "final") && (flags & O_CREAT)) {
-        assert((flags & (O_EXCL | O_NOFOLLOW)) == (O_EXCL | O_NOFOLLOW));
-        if (is("create-race")) foreign();
-        destination = __real_openat(dir, name, flags, permissions);
-        return destination;
-    }
-    return __real_openat(dir, name, flags, permissions);
+    return fd;
 }
-ssize_t __wrap_read(int fd, void *buf, size_t count) {
-    reads++;
-    if (is("read-io") && reads == 3) { errno = EIO; return -1; }
-    if (is("early-eof") && reads == 3) return 0;
-    if (is("short") && reads == 1) { errno = EINTR; return -1; }
-    if (is("short") && count > 17) count = 17;
-    return __real_read(fd, buf, count);
-}
-ssize_t __wrap_write(int fd, const void *buf, size_t count) {
-    assert(fd == destination); writes++;
-    if (is("write-io") && writes == 3) { errno = ENOSPC; return -1; }
-    if (is("write-zero") && writes == 3) return 0;
-    if (is("short") && writes == 1) { errno = EINTR; return -1; }
-    if (is("short") && count > 3) count = 3;
-    if (is("replace-race") && writes == 3) {
-        assert(!unlinkat(directory, "final", 0)); foreign();
-        errno = EIO; return -1;
+int __wrap_renameat(int olddir, const char *oldname, int newdir, const char *newname) {
+    if (is("move-io") || is("move-io-race")) {
+        if (is("move-io-race")) {
+            assert(!unlinkat(directory, "final", 0));
+            put("final", "KEEP");
+        }
+        errno = EIO;
+        return -1;
     }
-    if (is("source-change") && writes == 3) {
-        int source = __real_openat(directory, "source.part", O_WRONLY);
-        assert(source >= 0); payload[0] ^= 0xff;
-        assert(__real_write(source, payload, 1) == 1);
-        const struct timespec stamp[2] = {{1, 0}, {1, 0}};
-        assert(!futimens(source, stamp)); assert(!close(source));
-    }
-    ssize_t n = __real_write(fd, buf, count);
-    if (n > 0) copied += n;
-    return n;
-}
-int __wrap_fsync(int fd) {
-    assert(fd == destination); syncs++;
-    if (is("sync-io")) { errno = EIO; return -1; }
-    if (is("short") && syncs == 1) { errno = EINTR; return -1; }
-    return __real_fsync(fd);
-}
-static int cancelled(void) {
-    cancels++;
-    /* Simulate ordinary external mutation after all I/O has succeeded: the
-     * callback returns false, so only final publication validation catches it. */
-    if (!changed && syncs > 0 && is("success-replace-race")) {
-        changed = 1; assert(!unlinkat(directory, "final", 0)); foreign();
-    }
-    if (!changed && syncs > 0 && is("success-truncate")) {
-        changed = 1; assert(!ftruncate(destination, 1));
-    }
-    return is("cancel-before") || (is("cancel") && copied >= 514) ||
-           (is("cancel-synced") && syncs > 0);
-}
-static int space(uint64_t extra) {
-    spaces++; requested_space = extra;
-    return !is("space");
-}
-static void exact(const char *name, const unsigned char *bytes, size_t size) {
-    int fd = __real_openat(directory, name, O_RDONLY | O_NOFOLLOW);
-    assert(fd >= 0);
-    struct stat st; assert(!fstat(fd, &st)); assert(st.st_size == (off_t)size);
-    unsigned char buffer[1024]; size_t offset = 0;
-    while (offset < size) {
-        ssize_t n = __real_read(fd, buffer, sizeof buffer);
-        assert(n > 0 && offset + (size_t)n <= size);
-        assert(!memcmp(buffer, bytes + offset, n)); offset += n;
-    }
-    assert(!close(fd));
+    return __real_renameat(olddir, oldname, newdir, newname);
 }
 int main(int argc, char **argv) {
-    assert(argc == 3); mode = argv[1];
-    directory = open(argv[2], O_RDONLY | O_DIRECTORY); assert(directory >= 0);
-    for (size_t i = 0; i < sizeof payload; i++) payload[i] = (i * 7) % 251;
-    size_t size = is("empty") ? 0 : sizeof payload;
-    int fd = __real_openat(directory, "source.part", O_WRONLY | O_CREAT | O_EXCL, 0600);
-    assert(fd >= 0); assert(__real_write(fd, payload, size) == (ssize_t)size);
-    assert(!__real_fsync(fd)); assert(!close(fd));
-    if (is("collision") || is("native-collision")) foreign();
+    assert(argc == 3);
+    mode = argv[1];
+    directory = open(argv[2], O_RDONLY | O_DIRECTORY);
+    assert(directory >= 0);
+    put("source.part", "song");
+    int taken = strstr(mode, "collision") != NULL;
+    if (taken) put("final", "KEEP");
     if (is("symlink")) assert(!symlinkat("source.part", directory, "final"));
     if (is("directory")) assert(!mkdirat(directory, "final", 0700));
-    unsigned char bounded[259]; memset(bounded, 0xa5, sizeof bounded);
-    int ok = ds_smb_publish_new(directory, "source.part", "final", bounded + 1,
-                                257, cancelled, space);
-    int error = errno;
-    assert(bounded[0] == 0xa5 && bounded[258] == 0xa5);
-    int success = is("native") || is("link") || is("fallback") || is("short") ||
-                  is("empty") || is("enosys") || is("notsup");
-    assert(ok == success);
-    if (success) {
-        exact("final", payload, size);
-        if (!is("native") && !is("link")) {
-            assert(spaces == 1 && requested_space == size);
-            assert(syncs > 0 && copied == size);
-        } else assert(!spaces && !reads && !writes);
+    int ok = ds_smb_publish_new(directory, "source.part", is("bad-name") ? "../final" : "final"), error = errno;
+    if (is("native") || is("link") || is("fallback") || is("enosys") || is("notsup")) {
+        assert(ok);
+        holds("final", "song");
+        assert(!there("source.part"));
     } else {
-        int expected = (is("collision") || is("native-collision") || is("create-race") ||
-                        is("symlink") || is("directory")) ? EEXIST :
-                       (is("space") || is("write-io")) ? ENOSPC :
-                       (is("cancel") || is("cancel-before") || is("cancel-synced")) ? ECANCELED : EIO;
-        assert(error == expected);
-        if (is("collision") || is("native-collision") || is("create-race") ||
-            is("replace-race") || is("success-replace-race"))
-            exact("final", (const unsigned char *)"KEEP", 4);
-        else if (is("symlink")) {
-            struct stat st; assert(!fstatat(directory, "final", &st, AT_SYMLINK_NOFOLLOW));
-            assert(S_ISLNK(st.st_mode));
-        } else if (is("directory")) {
-            struct stat st; assert(!fstatat(directory, "final", &st, AT_SYMLINK_NOFOLLOW));
-            assert(S_ISDIR(st.st_mode));
-        } else {
-            struct stat st; assert(fstatat(directory, "final", &st, AT_SYMLINK_NOFOLLOW));
-            assert(errno == ENOENT);
-        }
-        if (is("space")) assert(spaces == 1 && requested_space == size && destination < 0);
+        assert(!ok);
+        holds("source.part", "song");
+        int race = is("create-race") || is("replace-race") || is("move-io-race");
+        assert(error == (is("bad-name") ? EINVAL : strstr(mode, "-io") ? EIO : EEXIST));
+        if (taken || race) holds("final", "KEEP");
+        else assert(there("final") == (is("symlink") || is("directory")));   /* no empty claim stays behind */
     }
-    if (!is("native")) exact("source.part", payload, size);
-    assert(!close(directory));
-    printf("PASS %s: result=%d errno=%d copied=%zu\n", mode, ok, error, copied);
+    printf("PASS %s\n", mode);
     return 0;
 }
 '''
 
-cases = ["native", "link", "fallback", "enosys", "notsup", "empty", "short",
-         "native-collision", "collision", "create-race", "replace-race",
-         "symlink", "directory", "space", "write-io", "write-zero", "read-io",
-         "early-eof", "sync-io", "cancel-before", "cancel", "cancel-synced",
-         "rename-io", "link-io", "success-replace-race", "success-truncate",
-         "source-change"]
+cases = ["native", "native-collision", "link", "link-collision", "fallback", "enosys", "notsup", "collision",
+         "create-race", "replace-race", "symlink", "directory", "rename-io", "link-io", "move-io", "move-io-race", "bad-name"]
 with tempfile.TemporaryDirectory(prefix="shelf-publish-") as temporary:
     root = Path(temporary)
     source = root / "driver.c"
@@ -208,13 +126,10 @@ with tempfile.TemporaryDirectory(prefix="shelf-publish-") as temporary:
     subprocess.run(["cc", "-g", "-O1", "-Wall", "-Wextra", "-Werror", "-D_GNU_SOURCE",
                     "-fsanitize=address,undefined", "-I" + str(ui), str(source),
                     str(ui / "discshelf/smb_publish.c"),
-                    *["-Wl,--wrap=" + name for name in
-                      ("syscall", "linkat", "openat", "read", "write", "fsync")],
+                    *["-Wl,--wrap=" + name for name in ("syscall", "linkat", "openat", "renameat")],
                     "-o", str(exe)], check=True)
     for case in cases:
         directory = root / case
         directory.mkdir()
-        subprocess.run([str(exe), case, str(directory)],
-                       env={**os.environ, "ASAN_OPTIONS": "detect_leaks=1"},
-                       check=True, timeout=10)
-print("PASS SMB publication: old-FAT fallback, bounded copy, races, failures and cancellation")
+        subprocess.run([str(exe), case, str(directory)], check=True, timeout=10)
+print("PASS SMB publication: old-FAT rename behind an exclusive claim, races and failures")

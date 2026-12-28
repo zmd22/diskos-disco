@@ -4184,6 +4184,10 @@ static void boot_select_enforce(const char *path) {
  * running (its transaction must finish or roll back first). If the exec fails nothing is lost: every fd was only
  * marked close-on-exec, so this process keeps running and the change applies at the next start. */
 int ui_theme_reload(const char *screen) {
+    if (discshelf_downloading()) {                           /* the restart would cut it off */
+        ui_toast("Disc Shelf is downloading - try again when it finishes");
+        return -1;
+    }
     if (!scanner_yield()) {
         ui_toast("Library scan running - try again when it finishes");
         return -1;

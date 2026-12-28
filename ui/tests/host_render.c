@@ -238,7 +238,7 @@ static int null_transport_calls;
 static char null_last_command[24];
 int __real_ui_transport_command(const char *);
 int __wrap_ui_transport_command(const char *cmd) {
-    if (getenv("REVIEW_BRAUN") || getenv("REVIEW_ZQS_BANNER") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_SHELF_PLAYER") || getenv("REVIEW_NULL") || getenv("REVIEW_NULL_GESTURES") || getenv("REVIEW_SQUASH_HOLD") || getenv("REVIEW_SIMPLE_PERF") || getenv("REVIEW_SIMPLE")) {
+    if (getenv("REVIEW_BRAUN") || getenv("REVIEW_ZQS_BANNER") || getenv("REVIEW_ZUNE") || getenv("REVIEW_ZUNE_BACK") || getenv("REVIEW_SHELF_BACKGROUND") || getenv("REVIEW_NULL") || getenv("REVIEW_NULL_GESTURES") || getenv("REVIEW_SQUASH_HOLD") || getenv("REVIEW_SIMPLE_PERF") || getenv("REVIEW_SIMPLE")) {
         null_transport_calls++;
         snprintf(null_last_command, sizeof null_last_command, "%s", cmd);
         return 0;
@@ -3329,66 +3329,40 @@ int main(int argc, char **argv) {
         screen_set_anim(0);
         discshelf_preview(argv[3]+6);
         nav_wait(50);
-        if (getenv("REVIEW_SHELF_PLAYER")) {
-            assert(discshelf_navigation_locked());
+        if (getenv("REVIEW_SHELF_BACKGROUND")) {              /* scene smb-download: leaving never stops it */
+            void discshelf_test_reset(void);
+            assert(discshelf_downloading());
             atomic_store(&ds_abort_job, 0);
             screen_show(SCR_HOME);
-            assert(screen_current() == SCR_SHELF);
-            screen_home();
-            assert(screen_current() == SCR_SHELF);
-            /* Back dismisses only the local overlay; further Back cannot cancel/exit. */
+            assert(screen_current() == SCR_HOME && discshelf_downloading() && !atomic_load(&ds_abort_job));
+            screen_show(SCR_SHELF);
             screen_back();
-            assert(!find_visible_text(screen_get_root(SCR_SHELF), "Now playing"));
-            screen_back();
-            assert(screen_current() == SCR_SHELF && !atomic_load(&ds_abort_job));
+            assert(screen_current() == SCR_HOME && discshelf_downloading() && !atomic_load(&ds_abort_job));
+            screen_show(SCR_SHELF);
             lv_indev_t *in = lv_indev_create();
             lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
             lv_indev_set_read_cb(in, nav_read);
             lv_timer_set_period(lv_indev_get_read_timer(in), 10);
-            nav_touch((lv_point_t){112, 44}, 80);
-            nav_touch((lv_point_t){112, 44}, 750);
-            assert(screen_current() == SCR_SHELF && !atomic_load(&ds_abort_job));
-            nav_touch((lv_point_t){333, 180}, 80);
-            assert(find_visible_text(screen_get_root(SCR_SHELF), "Now playing"));
-            const char *commands[] = {"0201000C0002", "0201000C0000", "0201000C0001"};
-            for (int i = 0; i < 3; i++) {
-                int calls = null_transport_calls;
-                nav_touch((lv_point_t){98+82*i, 244}, 80);
-                assert(null_transport_calls == calls+1 && !strcmp(null_last_command, commands[i]));
-            }
-            screen_show(SCR_QUICK);
-            assert(screen_current() == SCR_QUICK);
-            screen_home();
-            screen_show(SCR_HOME);
-            assert(screen_current() == SCR_QUICK);
-            screen_back();
-            assert(screen_current() == SCR_SHELF);
-            nav_touch((lv_point_t){180, 321}, 80);
-            assert(!find_visible_text(screen_get_root(SCR_SHELF), "Now playing"));
-            nav_touch((lv_point_t){180, 306}, 80);
-            assert(atomic_load(&ds_abort_job));
-            assert(discshelf_navigation_locked());
-            screen_home();
-            assert(screen_current() == SCR_SHELF);
-            /* Completion releases the guard and does not invalidate an open music overlay. */
-            nav_touch((lv_point_t){333, 180}, 80);
+            nav_touch((lv_point_t){180, 335}, 80);            /* Hide */
+            assert(screen_current() == SCR_HOME && !atomic_load(&ds_abort_job));
+            screen_show(SCR_SHELF);
+            nav_wait(50);
+            nav_touch((lv_point_t){180, 298}, 80);            /* Stop */
+            assert(atomic_load(&ds_abort_job) && discshelf_downloading());
             pthread_mutex_lock(&ds_shared.mu);
             ds_shared.busy = 0;
-            ds_shared.done = 1;
+            ds_shared.done = 2;
             ds_shared.revision++;
-            strcpy(ds_shared.message, "Download finished");
+            strcpy(ds_shared.message, "Stopped\n7 saved, 1 unfinished");
             pthread_mutex_unlock(&ds_shared.mu);
             nav_wait(250);
             discshelf_tick();
-            assert(!discshelf_navigation_locked());
-            assert(find_visible_text(screen_get_root(SCR_SHELF), "Now playing"));
-            screen_back();
-            screen_home();
-            assert(screen_current() == SCR_HOME);
-            void discshelf_test_reset(void);
+            assert(!discshelf_downloading());
+            assert(find_visible_text(screen_get_root(SCR_SHELF), "7 saved, 1 unfinished"));
+            assert(find_visible_text(screen_get_root(SCR_SHELF), "Continue"));
             discshelf_test_reset();
             lv_indev_delete(in);
-            puts("PASS Shelf player: three transport controls, Home/Back/header blocked without cancellation, QS round-trip, explicit Cancel, lock through cancellation, completion with overlay open");
+            puts("PASS Shelf download: Home, Back and Hide leave it running, Stop asks it to stop, the result says what was saved");
             return 0;
         }
         if (getenv("REVIEW_SHELF")) {
