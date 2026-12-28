@@ -112,12 +112,19 @@ static void test_song(const track_state_t *st, int playing) {   /* NULL: nothing
     if (st) {
         song.have = 1;
         snprintf(song.title, sizeof song.title, "%s", st->title);
+        snprintf(song.home_title, sizeof song.home_title, "%s", st->title);
         snprintf(song.artist, sizeof song.artist, "%s", st->artist);
         snprintf(song.album, sizeof song.album, "%s", st->album);
         snprintf(song.path, sizeof song.path, "%s", st->path);
     }
     state_set_song(&song);
     state_set_play(playing, playing);
+}
+static void test_names(const char *title, const char *artist, int playing) {
+    track_state_t st = { 0 };
+    snprintf(st.title, sizeof st.title, "%s", title);
+    snprintf(st.artist, sizeof st.artist, "%s", artist);
+    test_song(&st, playing);
 }
 static int test_panel_off, test_state_reads, test_track_override;
 static track_state_t test_track_state;
@@ -928,10 +935,10 @@ static void review_qs(void) {
         assert(qs_wifi_taps == style+1);
 
         qs_bt = BT_TURNING_ON;
-        quicksettings_refresh(1);
+        quicksettings_refresh();
         assert(find_text(quicksettings_test_button(1), "..."));
         qs_bt = BT_ON;
-        quicksettings_refresh(1);
+        quicksettings_refresh();
         assert(find_text(quicksettings_test_button(1), "On"));
         assert_visible_icon_glyphs(root);
     }
@@ -3574,8 +3581,8 @@ int main(int argc, char **argv) {
                 usleep(1000);
             }
             assert(ui_art_revision() == revision && ui_current_cover_dsc());
-            ui_publish_art_surfaces(&same, 1);
-            ui_publish_art_surfaces(&same, 1);
+            ui_publish_art_surfaces();
+            ui_publish_art_surfaces();
             /* Rapid new albums must ultimately bind the LAST sharp pixels. */
             track_state_t next = st;
             for (int i = 0; i < 12; i++) {
@@ -3623,12 +3630,11 @@ int main(int argc, char **argv) {
             assert(loaded == (getenv("DISKOS_ART_RACE_EXPECT_MISSING") == NULL));
             printf("PASS: controlled A -> B (blocked load) -> A; final artwork=%s\n", loaded ? "present" : "missing (baseline reproduction)");
         }
-        ui_publish_art_surfaces(&st, 1);
+        ui_publish_art_surfaces();
         test_song(&st, 1);
         state_set_clock("10:09", "Saturday, 3 October");
         state_set_weather("\xEF\x86\x85  18\xC2\xB0" "C  Clear");
         test_status(getenv("QS_BATT") ? atoi(getenv("QS_BATT")) : 67, getenv("QS_CHARGE") ? atoi(getenv("QS_CHARGE")) : 0);
-        quicksettings_set_now_playing(st.title, st.artist, 1);
         const char *page = argv[3]+(art_race ? 17 : (long_names ? 13 : 8));
         int scr = SCR_HOME;
         if (!strcmp(page, "bt")) {
@@ -3755,7 +3761,6 @@ int main(int argc, char **argv) {
         } else if (!strcmp(page, "charging")) test_status(67, 1);
         else if (!strncmp(page, "saver", 5)) {
             cfg_set_int_deferred("saver_look", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 6);
-            saver_set_track(st.title, st.artist);
             state_set_clock("10:09", "Saturday, 3 October");
             state_set_weather("\xEF\x86\x85  18°C Clear");
             scr = SCR_SAVER;
@@ -4072,7 +4077,7 @@ int main(int argc, char **argv) {
             nav_wait(100);
         }
         if (getenv("ZSAVER_IDLE")) {
-            saver_set_track(NULL, NULL);
+            test_song(NULL, 0);
         }
         if (getenv("ZSAVER_T")) {
             state_set_clock(getenv("ZSAVER_T"), "");
@@ -5436,7 +5441,7 @@ int main(int argc, char **argv) {
             nav_wait(100);
             watch_styles(screen_get_root(SCR_QUICK));
             test_style_events = 0;
-            for (int i = 0; i < 20; i++) quicksettings_set_now_playing(st.title, st.artist, 1);
+            for (int i = 0; i < 20; i++) test_song(&st, 1);
             assert(test_style_events == 0);
             puts("PASS Zune QS: identical playback refreshes perform no style writes");
         }
@@ -5563,7 +5568,7 @@ int main(int argc, char **argv) {
             nav_wait(100);
             send_result = 0;
             setenv("NP_PLAYING", "1", 1);
-            quicksettings_set_now_playing("A very long title to exercise the scrolling banner", "The Midnight", 1);
+            test_names("A very long title to exercise the scrolling banner", "The Midnight", 1);
             lv_obj_t *banner = ui_action_find("qs.zune.track");
             assert(banner);
             int calls = null_transport_calls;
@@ -5594,21 +5599,21 @@ int main(int argc, char **argv) {
             nav_wait(2200);
             assert(lv_obj_get_x(row) < 0);
             /* Unchanged playback refreshes must not restart the animation. */
-            quicksettings_set_now_playing("A very long title to exercise the scrolling banner", "The Midnight", 1);
+            test_names("A very long title to exercise the scrolling banner", "The Midnight", 1);
             nav_wait(300);
             int before = lv_obj_get_x(row);
             for (int tick = 0; tick < 6; tick++) {
-                quicksettings_set_now_playing("A very long title to exercise the scrolling banner", "The Midnight", 1);
+                test_names("A very long title to exercise the scrolling banner", "The Midnight", 1);
                 nav_wait(100);
             }
             assert(lv_obj_get_x(row) < before-20);
             /* Pausing far into a long marquee always restores the complete centered message. */
             nav_wait(4000);
-            quicksettings_set_now_playing("A very long title to exercise the scrolling banner", "The Midnight", 0);
+            test_names("A very long title to exercise the scrolling banner", "The Midnight", 0);
             lv_obj_update_layout(row);
             assert(abs(2*lv_obj_get_x(row)+lv_obj_get_width(row)-272) <= 1);
             /* Short metadata scrolls too, without dwell or reverse playback. */
-            quicksettings_set_now_playing("Hi", "", 1);
+            test_names("Hi", "", 1);
             nav_wait(100);
             before = lv_obj_get_x(row);
             nav_wait(200);
@@ -5637,11 +5642,11 @@ int main(int argc, char **argv) {
             assert(quicksettings_items_save(six, 6) == 0);
             quicksettings_build();
             setenv("NP_PLAYING", "1", 1);
-            quicksettings_set_now_playing(st.title, st.artist, 1);
+            test_song(&st, 1);
             quicksettings_zune_visible(1);
-            quicksettings_set_now_playing(NULL, NULL, 0);
+            test_song(NULL, 0);
             assert(find_visible_text(banner, "no music"));
-            quicksettings_set_now_playing(st.title, st.artist, 1);
+            test_song(&st, 1);
             puts("PASS Zune QS redesign: banner pause/resume, hidden marquee stopped, visible scrolling, all 21 short labels fit");
         }
         if (getenv("REVIEW_ZQS")) {
@@ -7236,7 +7241,7 @@ int main(int argc, char **argv) {
         nav_wait(350);
         assert(screen_current() == SCR_QUICK);
         assert(ui_eq_select(2) == 0);
-        quicksettings_refresh(1);
+        quicksettings_refresh();
         nav_wait(150);
         assert(quicksettings_item_active(eq));
         puts("PASS: QS EQ tap toggles last preset, custom-name On/Off popup, active styling, failure preservation, invalid-preset fallback and Hold opens EQ without toggling");
@@ -7853,9 +7858,9 @@ int main(int argc, char **argv) {
         lv_refr_now(d);
     }
     if (getenv("QS_PAUSED")) {
-        quicksettings_set_now_playing("A long title to exercise a scrolled pause position", "The Midnight", 1);
+        test_names("A long title to exercise a scrolled pause position", "The Midnight", 1);
         nav_wait(3500);
-        quicksettings_set_now_playing("A long title to exercise a scrolled pause position", "The Midnight", 0);
+        test_names("A long title to exercise a scrolled pause position", "The Midnight", 0);
         lv_refr_now(d);
     }
     if (getenv("TOAST")) {

@@ -723,7 +723,7 @@ static void song_show(lv_obj_t *l)
     char b[192];
     have = s->have;
     idle_apply();
-    theme_upper(b, sizeof b, have ? s->title : "NOT PLAYING");   /* the wide face: "nothing playing" would have to scroll */
+    theme_upper(b, sizeof b, have ? s->home_title : "NOT PLAYING");   /* the wide face: "nothing playing" would have to scroll */
     if (strcmp(last_title, b)) {
         snprintf(last_title, sizeof last_title, "%s", b);
         text_set(l, b);

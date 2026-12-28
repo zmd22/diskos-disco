@@ -173,6 +173,12 @@ static void bright_change_cb(lv_event_t *e) {
 static void bright_release_cb(lv_event_t *e) {
     ui_set_brightness(lv_arc_get_value(lv_event_get_target(e)));
 }
+static void set_text_if(lv_obj_t *l, const char *t) {
+    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
+}
+static void pp_show(lv_obj_t *l) {
+    set_text_if(l, state_play()->icon ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+}
 static void pp_cb(lv_event_t *e) {
     (void)e;
     if (ui_transport_command(PLAYER_TOGGLE) == 0) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(ui_is_playing()));
@@ -195,7 +201,6 @@ static void brqs_build(void);
 static void brqs_create(lv_obj_t *);
 static lv_obj_t *g_brqs_btn[QS_MAX_ITEMS], *g_brqs_status;
 static void zqs_paint(void);
-static void zqs_track(const char *, const char *, int);
 static void cqs_paint(void);
 static void cqs_items_build(void);
 static void cqs_create(lv_obj_t *root);
@@ -245,7 +250,7 @@ static void eq_toggle(void) {
     char message[160];
     snprintf(message, sizeof message, "EQ %s\nPreset: %s", preset ? "On" : "Off", ui_eq_name(remembered));
     ui_toast(message);
-    quicksettings_refresh(ui_is_playing());
+    quicksettings_refresh();
 }
 static int slot_of(int id) {
     for (int i = 0; i < g_nitems; i++) if (g_items[i] == id) return i;
@@ -339,7 +344,7 @@ static void pick_cb(int i) {                                       /* short taps
 static void base_pick(int slot) {
     if (slot >= 0 && slot < g_nitems) {
         pick_cb(g_items[slot]);
-        quicksettings_refresh(ui_is_playing());
+        quicksettings_refresh();
     }
 }
 static void base_hold(lv_event_t *e) {
@@ -371,7 +376,7 @@ static void prog_tick(lv_timer_t *t) {
     (void)t;
     if (!g_prog || screen_current() != SCR_QUICK) return;
     rescan_show(scanner_active() ? 1 : 0);                     /* also picks up a scan started elsewhere */
-    quicksettings_refresh(ui_is_playing());                     /* Bluetooth comes up in the background, brightness and mode change elsewhere */
+    quicksettings_refresh();                                    /* Bluetooth comes up in the background, brightness and mode change elsewhere */
     dq_paint();
     track_state_t st;
     ipc_get_state(&st);
@@ -420,9 +425,6 @@ static void rescan_show(int on) {
 #define DQ_OX (disco_mirror() ? 180 - DQ_CX : DQ_CX - 180)               /* the field's middle as an offset (Disco Left: on the left) */
 static int g_hub_d = ORBIT_HUB;                                    /* the cover disc (Disco: bigger) */
 static lv_obj_t *g_dq_row[QS_MAX_ITEMS], *g_dq_ico[QS_MAX_ITEMS], *g_dq_val[QS_MAX_ITEMS], *g_dq_name[QS_MAX_ITEMS], *g_dq_badge[QS_MAX_ITEMS];
-static void set_text_if(lv_obj_t *l, const char *t) {
-    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
-}
 static void set_col_if(lv_obj_t *l, lv_color_t c) {
     if (l && !lv_color_eq(lv_obj_get_style_text_color(l, 0), c)) lv_obj_set_style_text_color(l, c, 0);
 }
@@ -823,6 +825,7 @@ void quicksettings_create(lv_obj_t *root)
     lv_obj_center(g_pp_glyph);
 
     state_watch_status(g_batt_icon, batt_show);
+    state_watch_play(g_pp_glyph, pp_show);
     if (!g_prog_timer) g_prog_timer = lv_timer_create(prog_tick, 1000, NULL);
     if (th_disco_family()) disco_layout(root);
 }
@@ -857,23 +860,7 @@ void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
     lv_obj_set_style_bg_color(g_cover_clip, ui_media_accent(), 0);
     lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
 }
-void quicksettings_set_now_playing(const char *title, const char *artist, int playing)
-{
-    if (!screen_built(SCR_QUICK)) return;
-    if (th_simple()) {
-        simple_qs_track(title, artist, playing);
-        return;
-    }
-    if (th_zune()) {
-        zqs_track(title ? title : "", artist ? artist : "", playing);
-        return;
-    }
-    (void)title;
-    (void)artist;
-    if (g_pp_glyph) lv_label_set_text(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    if (g_prog) lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
-}
-void quicksettings_refresh(int playing)
+void quicksettings_refresh(void)
 {
     if (!screen_built(SCR_QUICK)) return;
     if (th_braun()) {
@@ -881,7 +868,7 @@ void quicksettings_refresh(int playing)
         return;
     }
     if (th_simple()) {
-        simple_qs_refresh(playing);
+        simple_qs_refresh();
         return;
     }
     if (th_null()) {
@@ -889,7 +876,6 @@ void quicksettings_refresh(int playing)
         return;
     }
     if (th_zune()) {
-        zqs_track(NULL, NULL, playing);
         zqs_paint();
         return;
     }
@@ -898,7 +884,6 @@ void quicksettings_refresh(int playing)
         return;
     }
     if (!g_prog) return;
-    if (g_pp_glyph) set_text_if(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED))   /* don't fight an active drag */
         lv_arc_set_value(g_bright, ui_get_brightness());
     if (th_disco_family()) orbit_set_glyph(&g_orb, T_MODE, mode_glyph());
@@ -1014,14 +999,13 @@ enum { ZQ_N = 6 };
 static lv_obj_t *g_zq_btn[ZQ_N], *g_zq_ic[ZQ_N], *g_zq_sub[ZQ_N], *g_zq_hit[ZQ_N], *g_zq_mark[ZQ_N], *g_zq_bright, *g_zq_items;
 static lv_obj_t *g_zq_banner, *g_zq_row, *g_zq_title, *g_zq_artist, *g_zq_title_copy, *g_zq_artist_copy;
 static int g_zq_cycle;
-static char g_zq_title_text[160], g_zq_artist_text[160];
-static int g_zq_playing = -1, g_zq_visible, g_zq_scroll;
+static int g_zq_playing = -1 /* 1 = a song plays and its name runs */, g_zq_visible, g_zq_scroll;
 static void zq_move(void *o, int32_t x) {
     lv_obj_set_x(o, x);
 }
 static void zq_scroll_update(void) {
     if (!g_zq_row) return;
-    int want = g_zq_visible && g_zq_playing && *g_zq_title_text && g_zq_cycle > 0;
+    int want = g_zq_visible && g_zq_playing && g_zq_cycle > 0;
     if (want == g_zq_scroll) return;
     g_zq_scroll = want;
     lv_anim_delete(g_zq_row, zq_move);
@@ -1045,29 +1029,16 @@ void quicksettings_zune_visible(int on) {
     g_zq_visible = on;
     zq_scroll_update();
 }
-static void zqs_track(const char *title, const char *artist, int playing) {
-    if (!title) title = g_zq_title_text;
-    if (!artist) artist = g_zq_artist_text;
-    int changed = strcmp(g_zq_title_text, title) || strcmp(g_zq_artist_text, artist) || g_zq_playing != !!playing;
-    if (title != g_zq_title_text) snprintf(g_zq_title_text, sizeof g_zq_title_text, "%s", title);
-    if (artist != g_zq_artist_text) snprintf(g_zq_artist_text, sizeof g_zq_artist_text, "%s", artist);
-    g_zq_playing = !!playing;
-    if (!g_zq_title || !changed) return;
+static void zqs_track(int playing) {
+    const disc_song_t *s = state_song();
+    char a[204], b[168];
+    playing = playing && s->title[0];
+    snprintf(a, sizeof a, "%s%s", playing ? s->title : s->title[0] ? "paused / " : "no music", playing ? " " : "");
+    snprintf(b, sizeof b, "%s%s", playing ? s->artist[0] ? "by " : "" : s->title[0] ? "resume" : "", playing ? s->artist : "");
+    if (g_zq_playing == playing && !strcmp(lv_label_get_text(g_zq_title), a) && !strcmp(lv_label_get_text(g_zq_artist), b)) return;   /* the running name isn't started again */
+    g_zq_playing = playing;
     lv_anim_delete(g_zq_row, zq_move);
     g_zq_scroll = 0;
-    char a[180], b[180];
-    if (!*title) {
-        snprintf(a, sizeof a, "no music");
-        b[0] = 0;
-    }
-    else if (playing) {
-        snprintf(a, sizeof a, "%s ", title);
-        snprintf(b, sizeof b, "%s%s", *artist ? "by " : "", artist);
-    }
-    else {
-        snprintf(a, sizeof a, "paused / ");
-        snprintf(b, sizeof b, "resume");
-    }
     lv_label_set_text(g_zq_title, a);
     lv_label_set_text(g_zq_artist, b);
     lv_obj_set_style_text_color(g_zq_title, playing ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), 0);
@@ -1083,7 +1054,7 @@ static void zqs_track(const char *title, const char *artist, int playing) {
     lv_label_set_text(g_zq_artist_copy, b);
     lv_obj_set_pos(g_zq_title_copy, g_zq_cycle, 0);
     lv_obj_set_pos(g_zq_artist_copy, g_zq_cycle+w, 0);
-    if (playing && *title) {
+    if (playing) {
         lv_obj_remove_flag(g_zq_title_copy, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(g_zq_artist_copy, LV_OBJ_FLAG_HIDDEN);
     }
@@ -1091,21 +1062,23 @@ static void zqs_track(const char *title, const char *artist, int playing) {
         lv_obj_add_flag(g_zq_title_copy, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_zq_artist_copy, LV_OBJ_FLAG_HIDDEN);
     }
-    lv_obj_set_width(g_zq_row, playing && *title ? g_zq_cycle+content : content);
+    lv_obj_set_width(g_zq_row, playing ? g_zq_cycle+content : content);
     /* Position explicitly even when both the old and new states are stationary. */
-    lv_obj_set_x(g_zq_row, playing && *title ? 0 : (272-content)/2);
+    lv_obj_set_x(g_zq_row, playing ? 0 : (272-content)/2);
     zq_scroll_update();
+}
+static void zqs_song_show(lv_obj_t *w) {
+    (void)w;
+    zqs_track(state_play()->icon);
 }
 static void zq_banner_tap(lv_event_t *e) {
     (void)e;
-    track_state_t st;
-    ipc_get_state(&st);
-    if (!st.have_track) {
+    if (!state_song()->have) {
         ui_toast("No track playing");
         return;
     }
     int next = !ui_is_playing();
-    if (ui_transport_command(PLAYER_TOGGLE) == 0) zqs_track(st.title, st.artist, next);
+    if (ui_transport_command(PLAYER_TOGGLE) == 0) zqs_track(next);
 }
 static void zqs_paint(void) {
     for (int i = 0; i < g_nitems; i++) {
@@ -1223,11 +1196,10 @@ static void zqs_create(lv_obj_t *root) {
     lv_obj_t *l = zq_label(root, "brightness", 110, 304, 140, &font_zune_regular_16, TC(TEXT_MUTED));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     zune_status(root, SCR_QUICK);
-    track_state_t st;
-    ipc_get_state(&st);
     g_zq_playing = -1;
-    zqs_track(st.have_track ? st.title : "", st.artist, ui_is_playing());
     zqs_paint();
+    state_watch_song(root, zqs_song_show);
+    state_watch_play(root, zqs_song_show);
 }
 static lv_obj_t *zqs_test_button(int slot) {
     return slot >= 0 && slot < g_nitems ? g_zq_hit[slot] : NULL;

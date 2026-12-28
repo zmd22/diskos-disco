@@ -2096,32 +2096,27 @@ int ui_theme_reload(const char *screen) {
     return -1;
 }
 /* Publish completed artwork only on track/decode events, never on position ticks. */
-void ui_publish_art_surfaces(const track_state_t *st, int playing) {
+void ui_publish_art_surfaces(void) {
     home_set_art_src(ui_current_thumb_src());
     home_set_backdrop(ui_current_backdrop_img());
     if (th_null()) null_art_changed();
     if (th_disco_family()) disco_art_changed();   /* Disco's sharp cover + tinted backdrops */
     quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
-    quicksettings_set_now_playing(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL, playing);
-    saver_set_track(st->have_track ? st->title : NULL, st->have_track ? st->artist : NULL);
-    npmenu_set(st->have_track ? st : NULL, playing, ui_current_thumb_src());
+    saver_art_changed();
 }
 /* A screen built after startup (screenmgr.c) starts with the state it missed. */
 void ui_screen_built(int which) {
     track_state_t st;
     ipc_get_state(&st);
-    const char *title = st.have_track ? st.title : NULL, *artist = st.have_track ? st.artist : NULL;
     if (which == SCR_QUICK) {
         quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
-        quicksettings_set_now_playing(title, artist, g_playing);
-        quicksettings_refresh(g_playing);
+        quicksettings_refresh();
     }
     else if (which == SCR_SAVER) {
         ui_clock_refresh();
-        saver_set_track(title, artist);
         saver_set_accent(ui_current_accent());
     }
-    else if (which == SCR_NPMENU) npmenu_set(st.have_track ? &st : NULL, g_playing, ui_current_thumb_src());
+    else if (which == SCR_NPMENU) npmenu_set(st.have_track ? &st : NULL);
     else if (which == SCR_SONGINFO && st.have_track) songinfo_set(&st);
     if (th_null() && (which == SCR_QUICK || which == SCR_SAVER)) null_art_changed();
 }
@@ -2844,6 +2839,7 @@ int main(int argc, char **argv) {
             snprintf(song.artist, sizeof song.artist, "%s", st.have_track ? st.artist : "");
             snprintf(song.album, sizeof song.album, "%s", st.have_track ? st.album : "");
             snprintf(song.path, sizeof song.path, "%s", st.have_track ? st.path : "");
+            snprintf(song.home_title, sizeof song.home_title, "%s", song.title);
             /* Disco Options > Track Number: "3. Title" (the number from the tags, looked up once per track) */
             if (st.have_track && ((th_disco_family() && simple_cfg_get_int("disco_trackno", 0)) || (th_null() && simple_cfg_get_int("null_trackno", 0)))) {
                 static char tn_path[TRACK_PATH];
@@ -2856,7 +2852,7 @@ int main(int argc, char **argv) {
                     if (st.pos_id > 0 && mdb_song_subtrack(st.path, st.pos_id, &sub, &cue, &iso) == 1) tn_no = sub;   /* a CUE/ISO track */
                     else if (!ipc_external_active()) tn_no = mdb_track_no_by_path(st.path);
                 }
-                if (tn_no > 0) snprintf(song.title, sizeof song.title, "%d. %s", tn_no, st.title);
+                if (tn_no > 0) snprintf(song.home_title, sizeof song.home_title, "%d. %s", tn_no, st.title);
             }
             state_set_song(&song);
             /* The art + backdrop surfaces only change on a TRACK change (or when a decode completes -
@@ -2866,18 +2862,18 @@ int main(int argc, char **argv) {
             const char *idnow = st.have_track ? st.path : "";
             if (strcmp(idnow, np_last_path) != 0) {
                 snprintf(np_last_path, sizeof np_last_path, "%s", idnow);
-                ui_publish_art_surfaces(&st, playing);
+                ui_publish_art_surfaces();
             }
-            quicksettings_refresh(playing);
+            quicksettings_refresh();
             /* Song Info's file/DB probes are deferred until the page is visible. */
-            npmenu_set(st.have_track ? &st : NULL, playing, ui_current_thumb_src());
+            npmenu_set(st.have_track ? &st : NULL);
         }
         /* album art decodes off-thread now, so it usually lands after the seq-gated
          * push above - re-push the art-dependent surfaces when a decode completes.
          * Test bl_state first so the one-shot flag is not consumed while the screen is
          * off (bl_state==2): it stays set and is applied on wake, else art goes stale. */
         if (bl_state != 2 && ui_take_art_applied()) {
-            ui_publish_art_surfaces(&st, playing);
+            ui_publish_art_surfaces();
         }
         {
             static unsigned info_seq;
@@ -3065,7 +3061,7 @@ int main(int argc, char **argv) {
                     } else if (down && sy < 40 && (cur == SCR_HOME || (th_squash() && cur != SCR_QUICK && cur != SCR_SAVER && cur != SCR_NOWPLAYING && !npshade_style()))) {
                         onboarding_discovered(HINT_QUICK);
                         screen_show(SCR_QUICK);
-                        quicksettings_refresh(playing);
+                        quicksettings_refresh();
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
                         screen_back();
@@ -3083,7 +3079,7 @@ int main(int argc, char **argv) {
                         if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();
                         else {
                             screen_show(SCR_QUICK);
-                            quicksettings_refresh(playing);
+                            quicksettings_refresh();
                         }
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
@@ -3197,7 +3193,7 @@ int main(int argc, char **argv) {
                                 if (npshade_style() && cur != SCR_HOME && cur != SCR_NOWPLAYING) npshade_open();   /* QS style "Shade": now playing first */
                                 else {
                                     screen_show(SCR_QUICK);
-                                    quicksettings_refresh(playing);
+                                    quicksettings_refresh();
                                 }       /* pull down from top edge */
                             } else if (cur == SCR_NOWPLAYING) {
                                 /* On Now Playing a nav swipe must be a LONG, STRAIGHT,

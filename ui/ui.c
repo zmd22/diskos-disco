@@ -2207,7 +2207,7 @@ void ui_imm_edge_open(int which) {
     else if (which == IMM_PULL_TOP) {
         onboarding_discovered(HINT_QUICK);
         screen_show(SCR_QUICK);
-        quicksettings_refresh(ui_is_playing());
+        quicksettings_refresh();
     }   /* straight to QS: no Shade over Immersive */
 }
 static void imm_controls_build(lv_obj_t *fs) {
@@ -2841,7 +2841,7 @@ static void apply_accent(void)
     /* keep the other accent-bearing surfaces in lockstep so no screen shows a stale
      * (hardcoded-pink) accent: Home's now-playing capsule + the saver decorations. */
     home_set_accent(accent);
-    quicksettings_refresh(ui_is_playing());
+    quicksettings_refresh();
     saver_set_accent(accent);
     kit_accent_changed();
 }

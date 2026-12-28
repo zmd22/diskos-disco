@@ -551,6 +551,10 @@ static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
     kit_keep(a);
     return a;
 }
+static void qs_play_show(lv_obj_t *badge) {
+    (void)badge;
+    simple_qs_refresh();
+}
 static void qs_batt_show(lv_obj_t *l) {
     (void)l;
     int pct = state_status()->batt, charging = state_status()->charging;
@@ -561,14 +565,15 @@ static void qs_batt_show(lv_obj_t *l) {
     lv_obj_set_style_text_color(qs_batt_icon, c, 0);
     lv_label_set_text(qs_batt_icon, charging ? LV_SYMBOL_CHARGE : pct < 0 ? "?" : pct < 15 ? LV_SYMBOL_BATTERY_EMPTY : LV_SYMBOL_BATTERY_FULL);
 }
-void simple_qs_refresh(int playing) {
+void simple_qs_refresh(void) {
     if (!qs_root || screen_current() != SCR_QUICK) return;
+    int playing = state_play()->icon;
     if (own_theme()) {
         own_theme()->qs_refresh();
         return;
     }
-    if (qs_pp_icon && qs_last_playing != !!playing) {
-        qs_last_playing = !!playing;
+    if (qs_pp_icon && qs_last_playing != playing) {
+        qs_last_playing = playing;
         lv_label_set_text(qs_pp_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
         if (qs_pp_badge) {
             lv_obj_set_style_bg_grad_dir(qs_pp_badge, LV_GRAD_DIR_NONE, 0);
@@ -656,15 +661,10 @@ void simple_qs_art(const void *src) {
     lv_obj_center(qs_cover_img);
     lv_obj_remove_flag(qs_cover_img, LV_OBJ_FLAG_HIDDEN);
 }
-void simple_qs_track(const char *t, const char *a, int p) {
-    (void)t;
-    (void)a;
-    simple_qs_refresh(p);
-}
 static void qs_tick(lv_timer_t *t) {
     (void)t;
     if (ui_display_is_off() || screen_current() != SCR_QUICK) return;
-    simple_qs_refresh(ui_is_playing());
+    simple_qs_refresh();
     if (qs_batt && state_status()->charging && state_status()->batt >= 0) {
         int phase = lv_tick_get()%1600;
         lv_obj_set_style_arc_opa(qs_batt, 140+115*(phase < 800 ? phase : 1600-phase)/800, LV_PART_INDICATOR);
@@ -715,7 +715,7 @@ void simple_qs_build(void) {
     }
     qs_last_mode = -1;
     qs_radio_valid = 0;
-    simple_qs_refresh(ui_is_playing());
+    simple_qs_refresh();
 }
 void simple_qs_create(lv_obj_t *r) {
     qs_last_playing = qs_last_progress = -1;
@@ -769,7 +769,8 @@ void simple_qs_create(lv_obj_t *r) {
     ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)PLAYER_TOGGLE, "qs.pp", UI_CORE);
     simple_qs_art(ui_current_cover_dsc() ? ui_current_cover_dsc() : ui_current_sharp_img());
     state_watch_status(qs_batt, qs_batt_show);
-    simple_qs_refresh(ui_is_playing());
+    state_watch_play(badge, qs_play_show);
+    simple_qs_refresh();
     if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 100, NULL);
     simple_qs_visible(screen_current() == SCR_QUICK);
 }
