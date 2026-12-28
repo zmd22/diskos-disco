@@ -18,6 +18,7 @@ typedef struct {
     char mode[16];             /* "player", "storage", "usbdac", "btrx", "airplay", "rtp" */
     char out[8];               /* "dac", "bt", "usb" */
     int shutting_down;
+    unsigned button_seq;       /* goes up with every button press and every change of the screen that discsys reports */
     int lowbat_s;              /* the battery is empty: seconds until discfw switches off, 0 = no */
     struct {                   /* update over Wi-Fi, as discsys reports it */
         char st[12];           /* "off", "idle", "checking", "current", "available", "downloading", "verifying", "ready", "installing", "error" */
