@@ -2438,7 +2438,7 @@ static void add_play_header(int centered) {
 static const char *VIEW_TITLE[] = { "Library", "Songs", "Albums", "Artists", "Playlists", "Favourites", "Genres", "", "Most Played", "Recently Played", "History", "", "Smart Playlists", "Albums Like This" };
 
 /* Rows for VIEW_ARTIST_ALBUMS: row 0 "All Songs" (every track by the artist), then each distinct
- * non-empty album among those tracks (case-insensitive, like mdb_albums), alphabetically. Tracks with
+ * non-empty album among those tracks (case-insensitive, like mdb_albums), by year. Tracks with
  * no album tag appear only under All Songs. Returns the row count (0 = no tracks). */
 static int artist_albums(const char *artist) {
     if (g_arep_cap < g_grp_cap) {
@@ -2454,27 +2454,7 @@ static int artist_albums(const char *artist) {
     snprintf(g_gnames[0], MDB_STR, "All Songs");
     g_gcounts[0] = ns;
     g_first[0] = '#';
-    int n = 1;
-    for (int i = 0; i < ns; i++) {
-        const char *al = g_buf[i]->album;
-        if (!al[0] || mdb_artist_album_hides(g_buf[i], artist)) continue;
-        int j = 1;
-        while (j < n && strcasecmp(g_gnames[j], al) < 0) j++;
-        if (j < n && !strcasecmp(g_gnames[j], al)) {
-            g_gcounts[j]++;
-            continue;
-        }
-        if (n >= g_grp_cap) break;
-        memmove(g_gnames+j+1, g_gnames+j, (size_t)(n-j)*MDB_STR);
-        memmove(g_gcounts+j+1, g_gcounts+j, (size_t)(n-j)*sizeof *g_gcounts);
-        if (g_arep && g_arep_cap >= g_grp_cap) {
-            memmove(g_arep+j+1, g_arep+j, (size_t)(n-j)*sizeof *g_arep);
-            g_arep[j] = g_buf[i]->id;
-        }
-        snprintf(g_gnames[j], MDB_STR, "%s", al);
-        g_gcounts[j] = 1;
-        n++;
-    }
+    int n = 1 + mdb_artist_albums(artist, g_buf, ns, g_gnames + 1, g_gcounts + 1, g_arep && g_arep_cap >= g_grp_cap ? g_arep + 1 : NULL, g_grp_cap - 1);
     for (int i = 1; i < n; i++) g_first[i] = first_letter(g_gnames[i]);
     return n;
 }

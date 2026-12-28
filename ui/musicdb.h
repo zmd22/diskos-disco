@@ -48,7 +48,7 @@ typedef struct {
     int id;
     const char *title, *artist, *artist_group, *album, *genre;   /* never NULL, at most MDB_STR - 1 bytes */
     unsigned album_h;
-    int dur_ms, disc, track;
+    int dur_ms, disc, track, year;   /* year: 0 = no tag */
     int code_artist, code_album, code_genre, code_group;
 } mdb_row_t;
 
@@ -179,7 +179,9 @@ int  mdb_album_files(const char *album, const mdb_row_t **out, int cap);   /* th
  * counts or plays an album goes by it; Songs, search, playlists, favourites and folders don't. */
 void mdb_set_hide_dups(int on);
 int  mdb_album_hides(int i);              /* 1 = album lists leave out mdb_song(i) */
-int  mdb_artist_album_hides(const mdb_row_t *s, const char *artist);   /* the same for this artist's albums */
+/* The albums among an artist's n songs (mdb_artist_songs): oldest first, those without a year last, else by name. rep (may be
+ * NULL) = the ID of each one's first song. Returns how many were written, at most cap. */
+int  mdb_artist_albums(const char *artist, const mdb_row_t *const *songs, int n, char names[][MDB_STR], int *counts, int *rep, int cap);
 int  mdb_album_shown_id(int id);          /* the copy album lists show for this song; itself when it is not hidden */
 int  mdb_album_shown_plan(const char *album, mdb_plan_t *plan);   /* Albums list: 1 = the album hides copies, this plays what it shows (caller frees) */
 int  mdb_album_track_ids(const char *album, int *ids, int cap);   /* unsorted IDs, no DB sort (cover lookup) */
