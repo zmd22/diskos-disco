@@ -13,6 +13,7 @@
  * before the spin and stays hidden until the end, or LVGL would redraw it under every frame. About 2.5 MB, freed after. */
 #include "screens.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_fonts.h"
 #include "theme_kit.h"
 #include "textutil.h"
@@ -28,7 +29,7 @@
 #include <time.h>
 
 #define SP_MS   1900            /* the whole splash */
-#define SP_LIST_MS 2600         /* Zune and Graphite */
+#define SP_LIST_MS 2600         /* Zune, and a theme with its own */
 #define T_SNAP  880             /* Home is drawn into its picture (the name is standing still) */
 #define T_STILL 200             /* where the glitter starts when the name has been up since splash_early */
 #define T_SPIN  960             /* the name starts to turn */
@@ -63,14 +64,14 @@ static lv_obj_t *g_cover;
 static float clampf(float v) {
     return v < 0 ? 0 : v > 1 ? 1 : v;
 }
-static float seg(float t, float a, float b) {
+float splash_seg(float t, float a, float b) {
     return clampf((t - a) / (b - a));
 }
-static float smooth(float t) {
+float splash_smooth(float t) {
     t = clampf(t);
     return t * t * (3 - 2 * t);
 }
-static float ease(float t) {
+float splash_ease(float t) {
     t = clampf(t);
     float r = 1 - t;
     return 1 - r * r * r;
@@ -221,7 +222,7 @@ static void spin_draw(int ang, float scale, float gain, float hole, float sheen)
         rad[q].a = g_w->pol[k < NRAD ? k : NRAD - 1];
         rad[q].b = g_w->pol[k + 1 < NRAD ? k + 1 : NRAD - 1];
         rad[q].f = (uint16_t)((s - k) * 256);
-        float soft = 14 + hole * 0.25f, in = hole > 0 ? smooth((hole - r) / soft + 0.5f) : 0;
+        float soft = 14 + hole * 0.25f, in = hole > 0 ? splash_smooth((hole - r) / soft + 0.5f) : 0;
         rad[q].m = g_sp.home ? (uint16_t)(256 * in) : 0;
         rad[q].g = k < NRAD - 1 ? (uint16_t)(256 * gain * (1 - in)) : 0;
     }
@@ -284,7 +285,7 @@ static const struct {           /* where, when (ms), how long the arms are, and 
                     { 228, 160, 600, 20, 0 }, { 150, 150, 690, 11, 5 }, { 286, 204, 740, 15, 0 }, { 60, 196, 800, 12, 2 }, { 200, 143, 850, 13, 0 } };
 static int spark_draw(int i, int clock, float k) {                 /* 1 if it shows at this time */
     if (clock < T_STILL) return 0;
-    float v = seg(T_STILL + (clock - T_STILL) % SPARK_ROUND, spark[i].at, spark[i].at + SPARK_LIFE);
+    float v = splash_seg(T_STILL + (clock - T_STILL) % SPARK_ROUND, spark[i].at, spark[i].at + SPARK_LIFE);
     if (v <= 0 || v >= 1) return 0;
     float s = sinf(3.14159f * v);
     star(spark[i].x, spark[i].y, spark[i].len * (0.4f + 0.6f * s), s * k, spark[i].col ? g_col.band[spark[i].col - 1] : g_col.ink);
@@ -339,30 +340,30 @@ int splash_loading(void) {
 
 /* ---- the timeline ---- */
 static void zframe(float t);
-static void cframe(float t);
 static void splash_frame(int ms) {
-    float t = ms / (float)(th_zune() || th_classic() ? SP_LIST_MS : SP_MS);
+    float t = ms / (float)(th_zune() || themed()->splash.build ? SP_LIST_MS : SP_MS);
     if (th_zune()) {
         zframe(t);
         return;
     }
-    if (th_classic()) {
-        cframe(t);
+    if (themed()->splash.build) {
+        themed()->splash.frame(t);
+        lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - splash_seg(t, 0.9f, 1))), 0);
         return;
     }
     colours_take();
     if (ms >= T_SPIN) unroll_wait();
-    if (ms < T_SPIN) still_draw(g_sp.early ? 1 : smooth(seg(ms, 0, 320)), (box_t){ 0, 0, 359, 359 });
+    if (ms < T_SPIN) still_draw(g_sp.early ? 1 : splash_smooth(splash_seg(ms, 0, 320)), (box_t){ 0, 0, 359, 359 });
     else {
-        float u = seg(ms, T_SPIN, SP_MS), turn = 2.6f * u * u;       /* turns so far; speeding up all the way */
+        float u = splash_seg(ms, T_SPIN, SP_MS), turn = 2.6f * u * u;       /* turns so far; speeding up all the way */
         float speed = 5.2f * u / (SP_MS - T_SPIN);                  /* turns per ms */
         float scale = (1 - 0.07f * sinf(3.14159f * clampf(u / 0.3f))) * expf(2 * u * u);   /* a small step back, then at you */
         smear((int)(NANG * speed * (50 + 60 * u)));                 /* the exposure: 50 ms, longer as it nears */
-        float open = seg(ms, T_OPEN, SP_MS);
-        spin_draw((int)(turn * NANG), scale, 1 + 1.3f * smooth(u * 1.6f), 300 * open * open, 0.5f * smooth(u * 2));
+        float open = splash_seg(ms, T_OPEN, SP_MS);
+        spin_draw((int)(turn * NANG), scale, 1 + 1.3f * splash_smooth(u * 1.6f), 300 * open * open, 0.5f * splash_smooth(u * 2));
         /* a few flecks thrown off it, each a short trail */
         for (int i = 0; i < 12; i++) {
-            float v = seg(ms, T_SPIN + 130 + i * 37 % 260, T_SPIN + 560 + i * 37 % 260);
+            float v = splash_seg(ms, T_SPIN + 130 + i * 37 % 260, T_SPIN + 560 + i * 37 % 260);
             if (v <= 0 || v >= 1) continue;
             for (int k = 0; k < 4; k++) {
                 float w = v - k * 0.035f, a = i * 2.4f + 3.2f * w, r = 50 + 190 * w * w + i % 3 * 22;
@@ -370,7 +371,7 @@ static void splash_frame(int ms) {
             }
         }
     }
-    for (int i = 0; i < NSPARK; i++) spark_draw(i, ms + g_sp.ahead, 1 - seg(ms, T_SPIN, T_SPIN + 90));
+    for (int i = 0; i < NSPARK; i++) spark_draw(i, ms + g_sp.ahead, 1 - splash_seg(ms, T_SPIN, T_SPIN + 90));
     lv_image_cache_drop(&g_dsc);
     lv_obj_invalidate(g_sp.img);
 }
@@ -450,15 +451,18 @@ static lv_obj_t *bare_arc(lv_obj_t *parent, int r, int w, lv_color_t c, lv_opa_t
     return a;
 }
 static int zbuild(void);
-static int cbuild(void);
 static int build(void) {
     if (th_zune()) return zbuild();
-    if (th_classic()) return cbuild();
+    const int own = themed()->splash.build != NULL;
     g_sp.root = plain(lv_layer_top());
     lv_obj_set_size(g_sp.root, 360, 360);
-    lv_obj_set_style_bg_color(g_sp.root, TC(FIXED_SPLASH_BG), 0);
+    lv_obj_set_style_bg_color(g_sp.root, own ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
     lv_obj_set_style_bg_opa(g_sp.root, LV_OPA_COVER, 0);
     lv_obj_add_flag(g_sp.root, LV_OBJ_FLAG_CLICKABLE);             /* swallow taps during the splash */
+    if (own) {
+        themed()->splash.build(g_sp.root);
+        return 1;
+    }
     kit_bare(g_sp.root);
     if (!word_make()) return 0;
     g_sp.img = lv_image_create(g_sp.root);
@@ -475,7 +479,7 @@ void splash_cover(void) {
     g_cover = plain(lv_layer_top());
     kit_bare(g_cover);          /* or a theme makes it a dialog's see-through scrim, and Home shows through */
     lv_obj_set_size(g_cover, 360, 360);
-    lv_obj_set_style_bg_color(g_cover, th_classic() ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
+    lv_obj_set_style_bg_color(g_cover, themed()->splash.build ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
     lv_obj_set_style_bg_opa(g_cover, LV_OPA_COVER, 0);
     lv_obj_add_flag(g_cover, LV_OBJ_FLAG_CLICKABLE);
 }
@@ -487,7 +491,7 @@ static void cover_off(void) {
 }
 /* Building the screens and connecting to the player takes seconds on a Disc: the name is up meanwhile, glittering. */
 void splash_early(void) {
-    if (g_sp.root || th_zune() || th_classic()) return;     /* those two keep the boot picture until splash_cover */
+    if (g_sp.root || th_zune() || themed()->splash.build) return;     /* these keep the boot picture until splash_cover */
     if (!build()) {
         splash_free();
         return;
@@ -600,83 +604,12 @@ static int zbuild(void) {
     return 1;
 }
 static void zframe(float t) {
-    float in = smooth(seg(t, 0, 0.18f));
+    float in = splash_smooth(splash_seg(t, 0, 0.18f));
     lv_obj_set_style_opa(g_zword, (lv_opa_t)(255 * in), 0);
-    lv_obj_set_style_opa(g_zsub, (lv_opa_t)(255 * smooth(seg(t, 0.1f, 0.3f))), 0);
-    lv_obj_set_style_opa(g_zdot, (lv_opa_t)(255 * smooth(seg(t, 0.22f, 0.32f))), 0);
-    int a = 270 + (int)(720 * ease(t));                                   /* two turns, easing out */
-    int len = 40 + (int)(80 * smooth(seg(t, 0, 0.5f)));
+    lv_obj_set_style_opa(g_zsub, (lv_opa_t)(255 * splash_smooth(splash_seg(t, 0.1f, 0.3f))), 0);
+    lv_obj_set_style_opa(g_zdot, (lv_opa_t)(255 * splash_smooth(splash_seg(t, 0.22f, 0.32f))), 0);
+    int a = 270 + (int)(720 * splash_ease(t));                                   /* two turns, easing out */
+    int len = 40 + (int)(80 * splash_smooth(splash_seg(t, 0, 0.5f)));
     lv_arc_set_bg_angles(g_zload, a % 360, (a + len) % 360);
-    lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - seg(t, 0.9f, 1))), 0);
-}
-
-/* ==== Graphite: a seal - its ring drawing itself round the screen edge, the GR mark and the wordmark coming up,
- * a pill bar between two dots filling; then Home ==== */
-LV_IMAGE_DECLARE(img_classic_mark);
-LV_IMAGE_DECLARE(img_classic_word);
-static lv_obj_t *g_cring, *g_cmark, *g_cword, *g_cbar, *g_cdot[2];
-static lv_obj_t *cimage(const lv_image_dsc_t *src, int y) {
-    lv_obj_t *o = lv_image_create(g_sp.root);
-    kit_keep(o);
-    lv_image_set_src(o, src);                                      /* A8 coverage: drawn in the recolour (ink) */
-    lv_obj_set_style_image_recolor(o, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_style_image_recolor_opa(o, LV_OPA_COVER, 0);
-    lv_obj_align(o, LV_ALIGN_TOP_MID, 0, y);
-    return o;
-}
-static int cbuild(void) {
-    g_sp.root = plain(lv_layer_top());
-    lv_obj_set_size(g_sp.root, 360, 360);
-    lv_obj_set_style_bg_color(g_sp.root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(g_sp.root, LV_OPA_COVER, 0);
-    lv_obj_add_flag(g_sp.root, LV_OBJ_FLAG_CLICKABLE);
-    g_cring = lv_arc_create(g_sp.root);
-    kit_keep(g_cring);
-    lv_obj_remove_style(g_cring, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(g_cring, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(g_cring, 336, 336);
-    lv_obj_center(g_cring);
-    lv_arc_set_rotation(g_cring, 270);
-    lv_arc_set_bg_angles(g_cring, 0, 360);
-    lv_arc_set_angles(g_cring, 0, 0);
-    lv_obj_set_style_arc_opa(g_cring, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(g_cring, 7, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(g_cring, TC(TEXT_PRIMARY), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(g_cring, false, LV_PART_INDICATOR);
-    g_cmark = cimage(&img_classic_mark, 74);
-    g_cword = cimage(&img_classic_word, 208);
-    g_cbar = lv_bar_create(g_sp.root);
-    lv_obj_remove_style_all(g_cbar);
-    kit_keep(g_cbar);
-    lv_obj_set_size(g_cbar, 110, 14);
-    lv_obj_align(g_cbar, LV_ALIGN_TOP_MID, 0, 270);
-    lv_bar_set_range(g_cbar, 0, 1000);
-    lv_obj_set_style_border_width(g_cbar, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_color(g_cbar, TC(TEXT_PRIMARY), LV_PART_MAIN);
-    lv_obj_set_style_radius(g_cbar, 7, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(g_cbar, 3, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(g_cbar, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(g_cbar, TC(TEXT_PRIMARY), LV_PART_INDICATOR);
-    lv_obj_set_style_radius(g_cbar, 4, LV_PART_INDICATOR);
-    for (int i = 0; i < 2; i++) {                                    /* the dots either side of the bar */
-        g_cdot[i] = plain(g_sp.root);
-        kit_keep(g_cdot[i]);
-        lv_obj_set_size(g_cdot[i], 8, 8);
-        lv_obj_set_style_radius(g_cdot[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(g_cdot[i], TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_bg_opa(g_cdot[i], LV_OPA_COVER, 0);
-        lv_obj_align(g_cdot[i], LV_ALIGN_TOP_MID, i ? 71 : -71, 273);
-    }
-    return 1;
-}
-static void cframe(float t) {
-    lv_arc_set_angles(g_cring, 0, (int)(360 * ease(seg(t, 0, 0.36f))));   /* the ring draws itself clockwise */
-    lv_obj_set_style_image_opa(g_cmark, (lv_opa_t)(255 * smooth(seg(t, 0.15f, 0.42f))), 0);
-    lv_obj_set_style_image_opa(g_cword, (lv_opa_t)(255 * smooth(seg(t, 0.3f, 0.5f))), 0);
-    lv_opa_t b = (lv_opa_t)(255 * smooth(seg(t, 0.28f, 0.38f)));
-    lv_obj_set_style_opa(g_cbar, b, 0);
-    lv_obj_set_style_bg_opa(g_cdot[0], b, 0);
-    lv_obj_set_style_bg_opa(g_cdot[1], b, 0);
-    lv_bar_set_value(g_cbar, (int32_t)(1000 * ease(seg(t, 0.3f, 0.88f))), LV_ANIM_OFF);
-    lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - seg(t, 0.9f, 1))), 0);
+    lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - splash_seg(t, 0.9f, 1))), 0);
 }

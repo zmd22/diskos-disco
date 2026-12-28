@@ -35,7 +35,6 @@
 #include <unistd.h>
 #include "monotime.h"
 #include "theme_kit.h"
-#include "classic.h"
 #include "disco.h"
 
 #ifndef STATS_DB_PATH
@@ -667,7 +666,7 @@ static const lv_image_dsc_t *cover_image(const char *path, int size) {
 }
 /* the cover's colour, for the Wrapped dots: the thumb's most colourful pixels, lifted so a dot reads on the canvas */
 static lv_color_t cover_colour(const char *path) {
-    if (th_classic()) return TC(TEXT_PRIMARY);   /* Graphite: one ink, never the cover's colour */
+    if (themed()->one_ink) return TC(TEXT_PRIMARY);
     const lv_image_dsc_t *img = cover_image(path, 42);
     if (!img) return TC(ACCENT_PRIMARY);
     long acc[3] = { 0, 0, 0 }, wsum = 0;
@@ -753,8 +752,8 @@ static lv_obj_t *row(lv_obj_t *list) {
     lv_obj_set_size(r, ROW_W, ROW_H);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                                     /* rows_fit() places it */
     lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    if (th_classic()) {
-        classic_row_style(r);
+    if (themed()->column) {
+        themed()->column->row_style(r);
         return r;
     }
     lv_obj_set_style_radius(r, 14, 0);
@@ -801,7 +800,7 @@ static void rank(lv_obj_t *r, int n) {
 static void row_span(int y1, int y2, int *l, int *r) {
     int up = abs(y1 + 10 - 180), dn = abs(y2 - 10 - 180), far = up > dn ? up : dn;
     int half = far < 176 ? curvelist_circle_half(180, far) - 8 : 0;             /* the glass at the row's outer corner */
-    int straight = th_braun() || th_classic(), mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
+    int straight = th_braun() || themed()->column, mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
     if (half < 112) half = 112;                                                  /* on its way out: never narrower */
     if (mode == 1) {
         *l = 180 - ROW_W / 2 + (straight || th_dunkel() ? 0 : 6);               /* room for the position dots */

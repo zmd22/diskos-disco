@@ -1539,7 +1539,7 @@ static lv_obj_t *null_header(lv_obj_t *r, const char *t, lv_event_cb_t cb)
     return l;
 }
 const theme_kit_t theme_kit_null = {
-    .id = "null", .header = null_header, .style = null_style, .back_text = "<"};
+    .id = "null", .header = null_header, .style = null_style};
 
 void null_nav_set_open(int open)
 {

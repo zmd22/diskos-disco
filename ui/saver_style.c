@@ -27,7 +27,7 @@ LV_FONT_DECLARE(font_saver_100)
 
 LV_FONT_DECLARE(font_disco_76)
 LV_FONT_DECLARE(font_zune_light_96)
-LV_FONT_DECLARE(font_classic_64)
+
 LV_FONT_DECLARE(diskos_stone_clk_64)
 LV_FONT_DECLARE(null_pixel_70)
 LV_FONT_DECLARE(font_weather20)
@@ -54,14 +54,14 @@ static lv_font_t g_wxfont, g_wxicons;
 int saver_style_get(void) {
     int v = cfg_get_int(SAVER_STYLE_KEY, SAVER_THEME);
     if (v <= SAVER_THEME || v >= SAVER_STYLES) v = SAVER_THEME;
-    /* Stone, a custom theme and Ring until it has its own: Ring is their screensaver */
-    if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !th_braun() && !th_zune() && !th_classic()) return SAVER_RING;
+    /* a theme without one of its own: Ring is its screensaver */
+    if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !th_braun() && !th_zune() && !themed()->saver.create) return SAVER_RING;
     return v;
 }
 void saver_style_migrate(void) {
     if (cfg_get_int(SAVER_STYLE_KEY, -1) >= 0) return;
-    int old = cfg_get_int("saver_style", 5), used = theme_preset() == 8 || theme_preset() == THEME_PRESET_STONE || theme_custom_active();
-    /* everyone has the old key at 5 (Ring), but only these themes (8 is the one called Ring) ever showed it: elsewhere the theme's own stays */
+    int old = cfg_get_int("saver_style", 5), used = theme_preset() == 8 || theme_preset() == 6 || theme_custom_active();
+    /* everyone has the old key at 5 (Ring), but only these themes (8 was called Ring, 6 is Stone) ever showed it: elsewhere the theme's own stays */
     cfg_set_int(SAVER_STYLE_KEY, used && old >= 0 && old < 5 ? old + 1 : SAVER_THEME);
 }
 
@@ -71,7 +71,7 @@ static lv_color_t rgb(uint32_t c) {
 }
 /* the accent, never too dark to be seen on black at the screensaver's brightness */
 static lv_color_t accent(void) {
-    if (th_classic()) return rgb(WHITE);
+    if (themed()->one_ink) return rgb(WHITE);
     lv_color_t c = ui_media_accent();
     for (int k = 0; k < 12 && ((c.red * 77 + c.green * 150 + c.blue * 29) >> 8) < 110; k++)
         c = theme_color_mix(TC(FIXED_MEDIA_WHITE), c, 32);
@@ -81,8 +81,8 @@ static lv_color_t accent(void) {
 static const lv_font_t *clock_face(void) {
     if (themed()->saver_clock) return themed()->saver_clock;
     return th_disco() ? &font_disco_76 :
-           th_zune() ? &font_zune_light_96 : th_classic() ? &font_classic_64 : th_null() ? &null_pixel_70 :
-           th_squash() || theme_preset() == THEME_PRESET_STONE ? &diskos_stone_clk_64 : &font_saver_100;
+           th_zune() ? &font_zune_light_96 : th_null() ? &null_pixel_70 :
+           th_squash() ? &diskos_stone_clk_64 : &font_saver_100;
 }
 /* for names and translated words: a theme without type of its own has no accents and no Japanese behind TF() */
 static const lv_font_t *names(const lv_font_t *f, int px) {
@@ -337,7 +337,7 @@ static void ring_draw(lv_event_t *e) {
         arc(l, from, to, 4, theme_color_mix(a, TC(FIXED_MEDIA_BLACK), (uint8_t)(70 + 185 * to / LV_MAX(g_deg, 90))));
     }
     dot(l, g_rx, g_ry, RIDER / 2 + 4, TC(FIXED_MEDIA_BLACK));
-    dot(l, g_rx, g_ry, RIDER / 2, th_classic() ? rgb(GREY) : theme_color_mix(a, TC(FIXED_MEDIA_BLACK), 150));   /* no cover: a plain disc */
+    dot(l, g_rx, g_ry, RIDER / 2, themed()->one_ink ? rgb(GREY) : theme_color_mix(a, TC(FIXED_MEDIA_BLACK), 150));   /* no cover: a plain disc */
 }
 static void ring_put(void) {
     long pos = 0, dur = 0;

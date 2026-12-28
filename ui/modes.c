@@ -7,7 +7,7 @@
 
 #include <string.h>
 #include "orbit.h"
-#include "classic.h"
+#include "theme_module.h"
 #include "theme.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -95,7 +95,7 @@ static void icon_spin(lv_obj_t *l, int on) {
     lv_anim_start(&a);
 }
 static void disco_paint(int slot, int pending) {
-    if (th_classic()) {   /* Graphite: a tick (turning arrows while it switches) right of the active mode */
+    if (themed()->column) {   /* a column: a tick (turning arrows while it switches) right of the active mode */
         for (int i = 0; i < N_MODES; i++) {
             lv_obj_t *r = g_drow[i];
             if (!r) continue;
@@ -176,7 +176,7 @@ static void paint(int slot, const char *glyph) {
         zmodes_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }   /* slot = orbit index, or -1 for none */
-    if ((th_disco_family() || th_null() || th_classic())) {
+    if ((th_disco_family() || th_null() || themed()->column)) {
         disco_paint(slot, glyph && !strcmp(glyph, LV_SYMBOL_REFRESH));
         return;
     }
@@ -431,13 +431,14 @@ void modes_create(lv_obj_t *root) {
         squash_modes_create(root);
         return;
     }
-    if (th_classic()) {   /* Graphite: its header and menu list */
-            ui_header(root, "Working mode");
-        lv_obj_t *list = classic_list(root, CLASSIC_LIST_Y, CLASSIC_LIST_H);
+    if (themed()->column) {
+        const theme_column_t *col = themed()->column;
+        ui_header(root, "Working mode");
+        lv_obj_t *list = col->list(root, col->y, col->end - col->y);
         memset(g_drow, 0, sizeof g_drow);
         for (int k = 0; k < mode_count(); k++) {
             int i = mode_slot(k);
-            lv_obj_t *r = g_drow[i] = classic_row(list, MODES[i].name, 0);
+            lv_obj_t *r = g_drow[i] = col->row(list, MODES[i].name, 0);
             ui_on(r, disco_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
             lv_obj_t *v = lv_label_create(r);
             lv_label_set_text(v, "");

@@ -18,7 +18,7 @@
 #include "screens.h"
 #include "modes.h"
 #include "braun.h"
-#include "classic.h"
+#include "theme_module.h"
 #include "theme.h"
 #include "curvelist.h"
 #include "musicdb.h"
@@ -556,8 +556,8 @@ static void handle_cb(lv_event_t *e) {
         g_drag = (int)lv_obj_get_index(row) - row_child0;
         g_drag_row0 = g_drag;
         lv_obj_remove_flag(g_list, LV_OBJ_FLAG_SCROLLABLE);       /* the drag moves the row, not the list */
-        lv_obj_set_style_bg_color(row, th_classic() ? TC(SURFACE_STRONG) : TC(QUEUE_DRAG), 0);
-        if (th_classic()) lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(row, themed()->column ? TC(SURFACE_STRONG) : TC(QUEUE_DRAG), 0);
+        if (themed()->column) lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
     } else if (c == LV_EVENT_PRESSING && g_drag >= 0) {
         lv_indev_t *in = lv_indev_active();
         if (!in) return;
@@ -729,8 +729,8 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
         }
         lv_obj_set_user_data(r, NULL);                       /* let the curve size it afresh */
     }
-    if (th_classic()) {   /* Graphite: a 34 px menu row - the title (a play mark on the current song), the handle */
-        lv_obj_set_size(r, 260, 34);
+    if (themed()->column) {   /* a menu row: the title (a play mark on the current song), the handle */
+        lv_obj_set_size(r, themed()->column->w, themed()->column->row_h);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(r, 0, 0);
         lv_obj_remove_flag(r, LV_OBJ_FLAG_USER_1);
@@ -748,16 +748,16 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
         lv_obj_set_style_text_font(tl, ui_font_user(20), 0);
         lv_obj_set_style_text_color(tl, TC(TEXT_PRIMARY), 0);
         lv_label_set_long_mode(tl, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(tl, 260 - x - (now ? 10 : 44), lv_font_get_line_height(ui_font_user(20)));
+        lv_obj_set_size(tl, themed()->column->w - x - (now ? 10 : 44), lv_font_get_line_height(ui_font_user(20)));
         lv_obj_align(tl, LV_ALIGN_LEFT_MID, x, 0);
         if (!now) {
             lv_obj_t *h = lv_obj_get_child(r, -1);
-            lv_obj_set_size(h, 40, 34);
+            lv_obj_set_size(h, 40, themed()->column->row_h);
             lv_obj_align(h, LV_ALIGN_RIGHT_MID, 0, 0);
             lv_obj_t *g = lv_obj_get_child(h, 0);
             if (g) lv_obj_set_style_text_color(g, TC(TEXT_PRIMARY), 0);
         }
-        classic_row_style(r);
+        themed()->column->row_style(r);
     }
     return r;
 }
@@ -779,7 +779,7 @@ static void queue_position_cb(lv_event_t *e) {
     }
     if (row_child0 >= (int)lv_obj_get_child_count(g_list)) return;
     lv_obj_t *first = lv_obj_get_child(g_list, row_child0);
-    int idx = (lv_obj_get_scroll_y(g_list)-lv_obj_get_y(first))/(th_classic() ? 34 : 78);
+    int idx = (lv_obj_get_scroll_y(g_list)-lv_obj_get_y(first))/(themed()->column ? themed()->column->row_h : 78);
     if (idx < 0) idx = 0;
     if (idx >= g_qn) idx = g_qn-1;
     char b[48];
@@ -918,7 +918,7 @@ void queue_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    if (th_classic()) {   /* Graphite: its header, the summary under the rule, framed buttons, a menu list */
+    if (themed()->column) {   /* the theme's header, the summary under the rule, framed buttons, a menu list */
         lv_obj_add_flag(hb, LV_OBJ_FLAG_HIDDEN);
         ui_header_cb(root, "Queue", back_cb);
         lv_obj_set_style_text_font(g_sub, TF(UI_14), 0);
@@ -948,11 +948,12 @@ void queue_create(lv_obj_t *root) {
             else lv_obj_center(lv_obj_get_child(b, 0));
             kit_keep(b);
         }
-        int ly = CLASSIC_LIST_END - 5 * CLASSIC_ROW_H;   /* the menu box: whole rows to its end */
-        lv_obj_set_pos(g_list, 50, ly);
-        lv_obj_set_size(g_list, 260, CLASSIC_LIST_END - ly);
+        const theme_column_t *col = themed()->column;
+        int ly = col->end - 5 * col->row_h;              /* whole rows to its end */
+        lv_obj_set_pos(g_list, 180 - col->w / 2, ly);
+        lv_obj_set_size(g_list, col->w, col->end - ly);
         lv_obj_set_style_pad_row(g_list, 0, 0);
-        lv_obj_set_style_pad_bottom(g_list, CLASSIC_ROW_H, 0);
+        lv_obj_set_style_pad_bottom(g_list, col->row_h, 0);
     }
     if (th_zune()) {
         lv_obj_add_flag(hb, LV_OBJ_FLAG_HIDDEN);

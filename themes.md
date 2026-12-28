@@ -104,8 +104,8 @@ then their parts are in these files:
   needs a new meaning; do not scatter hard-coded palette values through screens.
 - Use `theme_color_from_rgb()` for runtime colours such as artwork-derived RGB.
   Keep explicit fixed media colours behind the existing role API.
-- Define palettes in `ui/tools/gen_theme_presets.py`; regenerate
-  `ui/theme_presets.inc`. Do not hand-edit generated output as the source of truth.
+- Define a palette in the theme's own folder. Where a script makes it (Stone: `gen_palette.py`, which also checks the
+  contrast), change the script and run it again, not its output.
 - Register font sources, generated faces and licences. The existing general font
   generator is `ui/tools/gen_theme_fonts.py`; Null also has its own font assets.
 - Preserve symbol and international/CJK fallback chains. A display font that
@@ -118,9 +118,9 @@ Apps (icon, landing screen, colours) have their own guide: [docs/APPS.md](docs/A
 
 ### Builder and styling rules
 
-`theme_kit_t` supports headers, a widget styler, Home builders/layouts, Now
-Playing layouts, QS hooks, saver hooks and state/title callbacks. A missing hook
-falls back to the default kit implementation. Prefer the smallest override:
+`theme_kit_t` supports a header, a widget styler, a Home builder and a Now Playing
+layout; a theme with a folder has more in `theme_module.h`. A missing hook falls
+back to the default kit implementation. Prefer the smallest override:
 
 1. Palette/font definition for a visual recolour.
 2. A component styler for common widget treatment.
@@ -328,7 +328,7 @@ Run from the repository root:
 
 ```bash
 make -s -C ui check-theme
-python3 ui/tools/gen_theme_presets.py --check
+python3 ui/themes/stone/gen_palette.py --check
 make -s -C ui CROSS= host-render -j2
 ```
 

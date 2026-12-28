@@ -276,14 +276,12 @@ void kit_pass(lv_obj_t *root) {
     }
     lv_obj_update_layout(root);
     pass(root, KIT_OTHER, 1, on_top_layer(root), force);
-    if (theme_kit()->pass_end) theme_kit()->pass_end();
     library_kit_done(root);
 }
 void kit_restyle(lv_obj_t *root) {
     if (!root || !theme_kit()->style) return;
     lv_obj_update_layout(root);
     pass(root, KIT_OTHER, 1, on_top_layer(root), 1);
-    if (theme_kit()->pass_end) theme_kit()->pass_end();
     library_kit_done(root);
 }
 

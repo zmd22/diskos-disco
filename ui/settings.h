@@ -21,5 +21,6 @@ typedef struct setting_s {            /* which page a row is on, and where: LAYO
 
 void settings_diskos_id(char *buf, int n);
 void settings_restart_prompt(const char *note);
+void theme_reload_or_revert(const char *key);     /* from a row's apply: restart the screen with the new value; if that fails, the old one comes back */
 
 #endif

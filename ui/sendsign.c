@@ -5,6 +5,7 @@
 #include "sendsign.h"
 #include "ma.h"
 #include "theme.h"
+#include "theme_module.h"
 
 #define SIGN 22
 #define ROOM (pixels() ? 32 : SIGN + 7)
@@ -28,7 +29,7 @@ static const char *const PIX[9] = {
     "..........#.",
 };
 static int pixels(void) {
-    return th_null() || th_classic();
+    return th_null() || themed()->pixels;
 }
 static void box(lv_layer_t *layer, int x, int y, int w, int h, int radius, lv_color_t c, lv_opa_t opa) {
     lv_draw_rect_dsc_t d;

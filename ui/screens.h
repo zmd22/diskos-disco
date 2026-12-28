@@ -112,6 +112,9 @@ void boot_step(const char *name);   /* main.c: logs what startup spent its time 
 void splash_early(void);         /* the name, standing, as soon as the theme is known: on screen while the rest loads (main.c) */
 void splash_cover(void);         /* a plain cover in the splash colour until splash_start (main.c, before the first frame) */
 void splash_test_frame(int ms);   /* host renders: the splash at ms */
+float splash_seg(float t, float a, float b);    /* for a theme's own: how far t is from a to b, 0..1 */
+float splash_smooth(float t);                   /* 0..1, slow at both ends ... */
+float splash_ease(float t);                     /* ... or only at the end */
 int  ui_edge_nav(void);
 void ui_status_refresh(void);     /* re-poll the home status row (battery/wifi/bt) now, e.g. after a radio toggle */
 lv_obj_t *screen_get_root(int which);
@@ -428,7 +431,6 @@ int  ui_take_art_applied(void);           /* 1 once after art (re)applied -> re-
 int  ui_np_seek_press(int x, int y);
 int  ui_np_cover_hit(int x, int y);      /* 1 = (x,y) is on the visible NP cover */
 void ui_np_seek_line(lv_obj_t *bar);     /* theme: seek on this straight bar/slider instead of the ring */
-void ui_np_pp_filled(int on);            /* theme: the play key is filled with the accent (recolour its fill) */
 void ui_np_backdrop_enabled(int on);     /* theme: 0 = no blurred cover behind Now Playing */
 int  ui_np_seek_move(int x, int y);
 int  ui_np_seek_pending(void);              /* the press is, or may still become, a seek */
@@ -457,7 +459,6 @@ void ui_show_volume(int vol);      /* show the on-screen volume bar (auto-hides)
 void home_create(lv_obj_t *root);
 void home_shortcuts_create(lv_obj_t *root);
 void home_shortcuts_refresh(void);
-void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
 /* weather.c */
 void weather_fetch_async(void);
 void weather_poll(lv_timer_t *t);

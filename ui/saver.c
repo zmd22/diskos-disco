@@ -12,7 +12,7 @@
 #include "braun.h"
 #include "own_theme.h"
 #include "theme.h"
-#include "classic.h"
+#include "theme_module.h"
 #include "ipc.h"
 #include "theme_kit.h"
 #include "braun_saver.h"
@@ -33,7 +33,7 @@ static void theme_create(lv_obj_t *root) {
     else if (th_disco_family()) dsaver_create(root);     /* Disco: the Music screen at rest */
     else if (th_braun()) bsaver_create(root);
     else if (th_zune()) zsaver_create(root);
-    else if (th_classic()) csaver_create(root);
+    else if (themed()->saver.create) themed()->saver.create(root);
 }
 static void accent_show(lv_obj_t *root) {
     (void)root;
@@ -135,7 +135,7 @@ void saver_tick(void) {
     if (screen_current() == SCR_SAVER) saver_mode_sync();
     if (!g_theme_built) return;
     if (th_zune()) zsaver_tick();
-    else if (th_classic()) csaver_tick();
+    else if (themed()->saver.tick) themed()->saver.tick();
 }
 
 /* Outside Playback, a song update redraws the mode lines instead of showing the local song. */
@@ -152,5 +152,5 @@ static void saver_put(const char *title, const char *artist) {
     else if (th_disco_family()) dsaver_set_track(title, artist);
     else if (th_braun()) bsaver_set_track(title, artist);
     else if (th_zune()) zsaver_set_track(title, artist);
-    else if (th_classic()) csaver_set_track(title, artist);
+    else if (themed()->saver.track) themed()->saver.track(title, artist);
 }

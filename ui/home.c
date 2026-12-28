@@ -10,7 +10,6 @@
 /* the Zune theme's Home (zune_home.c) */
 #include "own_theme.h"
 #include "theme.h"
-#include "classic.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -271,9 +270,8 @@ static void accent_show(lv_obj_t *w) {
     accent_paint();
 }
 /* The blurred cover behind Home (blank -> black) and the small one on the progress ring. */
-static int g_home_bg_on = 1;
 static void backdrop_show(lv_obj_t *bg) {
-    const void *src = g_home_bg_on ? ui_current_backdrop_img() : NULL;
+    const void *src = ui_current_backdrop_img();
     lv_image_set_src(bg, NULL);                              /* same RAM buffer, new pixels: force a redraw */
     if (src) {
         lv_image_set_src(bg, src);
@@ -283,10 +281,6 @@ static void backdrop_show(lv_obj_t *bg) {
         lv_obj_add_flag(bg, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_home_scrim, LV_OBJ_FLAG_HIDDEN);
     }
-}
-void home_set_backdrop_enabled(int on) {
-    g_home_bg_on = on;
-    if (g_home_bg) backdrop_show(g_home_bg);
 }
 static void thumb_show(lv_obj_t *img) {
     const void *src = ui_current_thumb_src();

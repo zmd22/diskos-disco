@@ -15,6 +15,7 @@
 #include "anim.h"
 #include "zune_thumbs.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "braun.h"
 #include "orbit.h"
 #include "musicdb.h"
@@ -382,13 +383,13 @@ static void open_menu(const char *title, const int *acts, int n) {
     orbit_popup_polish(&g_orb);
     if (g_song_ring) {
         for (int i = 0; i < g_nact; i++) {
-            if (th_classic()) kit_keep(g_orb.btn[i]);        /* Graphite: a drawn icon is no text, it would get a frame */
+            if (themed()->framed) kit_keep(g_orb.btn[i]);   /* a drawn icon is no text, it would get a frame */
             if (g_act[i] == A_ALBUM) disco_vec_icon(g_orb.icon[i], "@vinyl", 24);
             if (g_act[i] == A_ARTIST) disco_vec_icon(g_orb.icon[i], "@mic", 24);
         }
     }
     for (int i = 0; i < g_nact; i++) if (g_act[i] == A_MIX) {
-        if (th_classic()) kit_keep(g_orb.btn[i]);
+        if (themed()->framed) kit_keep(g_orb.btn[i]);
         disco_vec_icon(g_orb.icon[i], "@mix", 24);
     }
     for (int i = 0; i < g_nact; i++) if (g_act[i] == A_MOOD) disco_vec_icon(g_orb.icon[i], "@sphere", 24);

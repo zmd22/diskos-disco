@@ -32,7 +32,6 @@
 #include "braun.h"
 
 #include "theme.h"
-#include "classic.h"
 #include "onboarding.h"
 #include "anim.h"
 #include "fonts_intl.h"   /* Cyrillic/Greek/Latin-ext fallback (issue #3) */
@@ -352,7 +351,7 @@ static int g_tol_grab = 34, g_tol_wander = 48;                       /* band hal
 
 static lv_obj_t *g_seek_bar;
 static int g_br_radio;                           /* Braun, Layout: 0 Record, 1 Radio */
-static int g_np_backdrop_on = 1, g_pp_filled;
+static int g_np_backdrop_on = 1;
 static void seek_show(int32_t v) {
     if (th_braun()) br_scale_set(g_br_scale, v, 0);      /* the hidden ring and bar below keep the value a release reads */
     if (ring) lv_arc_set_value(ring, v);
@@ -367,9 +366,6 @@ void ui_np_seek_line(lv_obj_t *bar) {
     if (lv_obj_check_type(bar, &lv_slider_class)) lv_slider_set_range(bar, 0, 1000);
     else lv_bar_set_range(bar, 0, 1000);
     seek_show(shown_progress);
-}
-void ui_np_pp_filled(int on) {
-    g_pp_filled = on;
 }
 void ui_np_backdrop_enabled(int on) {
     g_np_backdrop_on = on;
@@ -989,7 +985,7 @@ static int imm_step(int small, int medium, int large) {
 /* One accent for the ring, the buttons and the small info. It lies on a dark record in every theme, light variants
  * included, so a dark accent is raised toward white; Zune's and Braun's fixed accents stay what they are. */
 static lv_color_t imm_accent(void) {
-    if (th_classic()) return TC(FIXED_MEDIA_WHITE);
+    if (themed()->one_ink) return TC(FIXED_MEDIA_WHITE);
     lv_color_t c = ui_media_accent();
     if (th_zune() || th_braun()) return c;
     for (int k = 0; k < 12 && ((c.red*77+c.green*150+c.blue*29)>>8) < 150; k++)
@@ -2645,7 +2641,7 @@ static void np_mid_cb(lv_event_t *e) {
         if (code == LV_EVENT_PRESSING && in && (abs(p.x-g_zmid_press.x) > 16 || abs(p.y-g_zmid_press.y) > 16)) g_zmid_moved = 1;
         if (code != LV_EVENT_CLICKED) return;
         if (in && (g_zmid_rim || g_zmid_moved || abs(p.x-g_zmid_press.x) > 16 || abs(p.y-g_zmid_press.y) > 16)) return;
-    } else if (th_classic()) {                                 /* hold: Immersive; tap: the actions menu */
+    } else if (themed()->np.menu) {                              /* hold: Immersive; tap: the actions menu */
         static int held;
         if (code == LV_EVENT_PRESSED) {
             held = 0;
@@ -2676,7 +2672,7 @@ static void np_mid_cb(lv_event_t *e) {
         screen_show(SCR_LIBRARY);
         return;
     }
-    if (th_zune() || th_classic()) {
+    if (th_zune() || themed()->np.menu) {
         screen_show(SCR_NPMENU);
         return;
     }
@@ -2785,12 +2781,12 @@ void ui_zune_art_sync(void) {
 }
 static lv_color_t np_col(void) {
     if (th_zune()) return (g_zart && np_acc_set) ? np_acc : TC(ACCENT_PRIMARY);
-    if (th_braun() || th_classic()) return TC(ACCENT_PRIMARY);
+    if (th_braun() || themed()->one_ink) return TC(ACCENT_PRIMARY);
     return ((g_np_poster || g_np_ring) && np_acc_set && !ui_accent_is_static()) ? np_acc : accent;
 }
 lv_color_t ui_media_accent(void) {
     if (th_zune()) return (g_zart && np_acc_set) ? np_acc : TC(ACCENT_PRIMARY);
-    if (th_simple() || th_classic()) return TC(ACCENT_PRIMARY);
+    if (th_simple() || themed()->one_ink) return TC(ACCENT_PRIMARY);
     if (th_braun()) return TC(ACCENT_PRIMARY);
     return (np_acc_set && !ui_accent_is_static()) ? np_acc : accent;
 }   /* theme.h: media surfaces (Braun: orange) */
@@ -2820,10 +2816,7 @@ static void apply_accent(void)
         lv_obj_set_style_text_color(cover_note, th_braun() ? TC(TEXT_SECONDARY) : TC(FIXED_MEDIA_WHITE), LV_PART_MAIN);
     }
 
-    if (btn_pp && g_pp_filled) {
-        lv_obj_set_style_bg_color(btn_pp, np_col(), 0);
-        lv_obj_set_style_text_color(btn_pp, theme_on_color(np_col()), 0);
-    } else if (btn_pp) {
+    if (btn_pp) {
         lv_obj_set_style_text_color(btn_pp, th_braun() ? TC(ON_ACCENT) : th_zune() ? TC(TEXT_PRIMARY) : np_col(), LV_PART_MAIN);   /* Braun: white on the orange button */
     }
 
@@ -2860,7 +2853,7 @@ lv_color_t ui_disco_fit_accent(lv_color_t c) {
     return c;
 }
 lv_color_t ui_current_accent(void) {
-    if (th_simple() || th_null() || th_zune() || th_classic()) return TC(ACCENT_PRIMARY);
+    if (th_simple() || th_null() || th_zune() || themed()->one_ink) return TC(ACCENT_PRIMARY);
     return th_braun() ? TC(ACCENT_PRIMARY) : ui_disco_fit_accent(accent);
 }   /* Braun: orange everywhere */
 
@@ -2931,7 +2924,7 @@ static void fav_refresh(int on, int have)
     g_np_fav = on;
     g_np_have = have;
     if (!btn_fav || !fav_icon) return;
-    if (have && !th_zune() && !th_classic()) lv_obj_remove_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);   /* Zune: Favourite lives in the hub */
+    if (have && !th_zune() && !themed()->np.menu) lv_obj_remove_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);   /* Zune: Favourite lives in the hub */
     else     lv_obj_add_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(fav_icon, HEART_FILLED);                     /* theme: solid, colour carries the state */
     lv_obj_set_style_text_color(fav_icon, on ? np_col() : th_braun() ? TC(TEXT_SECONDARY) : (g_np_poster || g_np_ring) ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), LV_PART_MAIN);
@@ -3059,6 +3052,7 @@ void ui_vinyl_spin(int want)
 /* Now Playing style: 0 = album cover (rounded square), 1 = vinyl disc. */
 static void np_layout(int poster);
 static void np_layout_ring(int on);
+static void np_theme_layout(void);
 static int g_np_idle = -1;                                 /* Now Playing shows its nothing-playing state */
 static void np_idle_apply(int idle, int force);
 static void zune_title_fit_text(const char *t);
@@ -3142,6 +3136,7 @@ void ui_set_np_style(int style)
     np_layout(g_np_poster);
     np_layout_ring(g_np_ring);
     if (theme_kit()->fork_np_layout) theme_kit()->fork_np_layout();
+    if (themed()->np.layout) np_theme_layout();
     np_queue_place();
     apply_accent();
     ui_np_rescroll();
@@ -4130,106 +4125,22 @@ void kit_fork_np_zune(void) {
         }
     }   /* nothing loaded: applied again, this layout pass has just reset the column */
 }
-/* Classic: a title bar, "n of N", three centred lines, decorative bars, a pill seek bar, times, prev / play / next */
-void kit_fork_np_classic(void) {
-    if (!th_classic() || !g_np_scr) return;
-    static lv_obj_t *seek;
+/* a theme with a folder lays out Music's parts itself */
+static void np_theme_layout(void) {
+    if (!g_np_scr) return;
+    const np_parts_t parts = {
+        .root = g_np_scr, .title = title, .artist = artist, .album = album, .elapsed = t_elapsed, .remain = t_remain, .sep = t_sep,
+        .prev = btn_prev, .pp = btn_pp, .next = btn_next, .middle = np_mid_btn, .cover = cover, .ring = ring,
+        .fav = btn_fav, .queue = btn_queue, .mode = btn_mode, .sleep = btn_sleep, .dots = { np_dots[0], np_dots[1] },
+    };
     ui_np_backdrop_enabled(0);
     lv_obj_set_style_bg_color(g_np_scr, TC(CANVAS), LV_PART_MAIN);
-    SHOW(np_dots[0], 0);
-    SHOW(np_dots[1], 0);
-    SHOW(cover, 0);
-    SHOW(ring, 0);
-    SHOW(t_sep, 0);
-    SHOW(album, 1);
-    SHOW(btn_fav, 0);
-    SHOW(btn_queue, 0);
-    SHOW(btn_mode, 0);
-    SHOW(btn_sleep, 0);   /* in the actions menu: tap the title */
-    lv_obj_t *lines[3] = { title, artist, album };
-    const lv_font_t *fonts[3] = { TF(MUSIC_TITLE), TF(MUSIC_ARTIST), TF(MUSIC_ALBUM) };
-    const int ys[3] = { 106, 136, 162 };
-    for (int i = 0; i < 3; i++) if (lines[i]) {
-        lv_obj_set_style_text_font(lines[i], fonts[i], 0);
-        lv_obj_set_style_text_color(lines[i], i == 2 ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_align(lines[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_size(lines[i], 260, lv_font_get_line_height(fonts[i]));
-        lv_label_set_long_mode(lines[i], LV_LABEL_LONG_DOT);
-        lv_obj_align(lines[i], LV_ALIGN_TOP_MID, 0, ys[i]);
-    }
-    SHOW(np_mid_btn, 1);
-    if (np_mid_btn) {
-        lv_obj_set_size(np_mid_btn, 260, 80);
-        lv_obj_align(np_mid_btn, LV_ALIGN_TOP_MID, 0, 104);
-    }
-    if (!seek) {
-        seek = lv_slider_create(g_np_scr);
-        lv_obj_remove_style_all(seek);
-        kit_keep(seek);
-        lv_obj_set_size(seek, 240, 14);
-        lv_obj_set_pos(seek, 60, 230);
-        lv_obj_set_style_border_width(seek, 2, LV_PART_MAIN);
-        lv_obj_set_style_border_color(seek, TC(TEXT_PRIMARY), LV_PART_MAIN);
-        lv_obj_set_style_radius(seek, 7, LV_PART_MAIN);
-        lv_obj_set_style_pad_all(seek, 3, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(seek, LV_OPA_COVER, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(seek, TC(TEXT_PRIMARY), LV_PART_INDICATOR);
-        lv_obj_set_style_radius(seek, 4, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_opa(seek, LV_OPA_TRANSP, LV_PART_KNOB);
-        lv_obj_set_ext_click_area(seek, 18);
-        lv_obj_remove_flag(seek, LV_OBJ_FLAG_CLICKABLE);   /* the shared recognizer seeks; the bar only shows */
-    }
+    lv_obj_t *seek = themed()->np.layout(&parts);
     ui_np_seek_line(seek);
-    lv_obj_t *tm[2] = { t_elapsed, t_remain };
-    for (int i = 0; i < 2; i++) if (tm[i]) {
-        lv_obj_set_style_text_font(tm[i], TF(UI_18), 0);
-        lv_obj_set_style_text_color(tm[i], TC(TEXT_PRIMARY), 0);
-        lv_obj_set_width(tm[i], LV_SIZE_CONTENT);
-    }
-    if (t_elapsed) lv_obj_align(t_elapsed, LV_ALIGN_TOP_LEFT, 62, 252);
-    if (t_remain) lv_obj_align(t_remain, LV_ALIGN_TOP_RIGHT, -62, 252);
-    lv_obj_t *side[2] = { btn_prev, btn_next };
-    for (int i = 0; i < 2; i++) if (side[i]) {
-        lv_obj_set_style_bg_opa(side[i], LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(side[i], 0, 0);
-        lv_obj_set_style_shadow_width(side[i], 0, 0);
-        lv_obj_set_style_text_font(side[i], TF(UI_20), 0);
-        lv_obj_set_style_text_color(side[i], TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_bg_color(side[i], TC(TEXT_PRIMARY), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(side[i], LV_OPA_COVER, LV_STATE_PRESSED);
-        lv_obj_set_style_text_color(side[i], TC(CANVAS), LV_STATE_PRESSED);
-        lv_obj_set_style_radius(side[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_size(side[i], 48, 48);
-        lv_obj_set_style_pad_all(side[i], 0, 0);
-        lv_obj_set_style_text_align(side[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_pad_top(side[i], (48 - lv_font_get_line_height(TF(UI_20))) / 2, 0);
-        lv_obj_align(side[i], LV_ALIGN_CENTER, i ? 76 : -76, 300 - 180);
-    }
-    if (btn_pp) {
-        lv_obj_set_style_text_font(btn_pp, TF(UI_20), 0);
-        lv_obj_set_style_text_color(btn_pp, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_bg_opa(btn_pp, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_shadow_width(btn_pp, 0, 0);
-        lv_obj_set_style_border_color(btn_pp, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_border_width(btn_pp, 2, 0);
-        lv_obj_set_style_border_opa(btn_pp, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(btn_pp, TC(TEXT_PRIMARY), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(btn_pp, LV_OPA_COVER, LV_STATE_PRESSED);
-        lv_obj_set_style_text_color(btn_pp, TC(CANVAS), LV_STATE_PRESSED);
-        lv_obj_set_style_radius(btn_pp, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_pad_all(btn_pp, 0, 0);
-        lv_obj_set_size(btn_pp, 50, 50);
-        lv_obj_set_style_text_align(btn_pp, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_pad_top(btn_pp, (50 - lv_font_get_line_height(TF(UI_20))) / 2 - 1, 0);
-        lv_obj_set_style_pad_left(btn_pp, 2, 0);
-        lv_obj_align(btn_pp, LV_ALIGN_CENTER, 0, 300 - 180);
-    }
-    g_ring_cx = 180;
-    g_ring_cy = 180;
-    g_ring_r = 0;
+    g_ring_cx = g_ring_cy = 180;
+    g_ring_r = 0;                                   /* no ring to seek on: the bar */
     g_tol_grab = 18;
     g_tol_wander = 30;
-    classic_np_chrome(g_np_scr);
 }
 static void np_layout(int poster) {
     if (!poster && g_posterx) {
@@ -4287,8 +4198,8 @@ static void np_layout(int poster) {
         lv_label_set_long_mode(title, poster ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_align(title, LV_ALIGN_TOP_MID, 0, poster ? 146 : 198);
     }
-    SHOW(title_sh, poster && !th_classic());
-    SHOW(artist_sh, poster && !th_classic());   /* Graphite has its own, smaller title: these would show behind it */
+    SHOW(title_sh, poster && !themed()->np.layout);
+    SHOW(artist_sh, poster && !themed()->np.layout);   /* a theme's own, smaller title: these would show behind it */
     SHOW(np_mid_btn, poster);
     if (title) lv_obj_set_style_text_color(title, TC(TEXT_PRIMARY), 0);
     if (title_sh) {
@@ -6041,7 +5952,7 @@ const lv_font_t *ui_font_user(int size) {
     int fs = theme_font_size();
     if (fs == 0 && size > 14) size -= 2;
     else if (fs == 2 && size < 20) size += 2;
-    if (th_classic())   /* Graphite: every list size in ChicagoFLF (Large reaches 22) */
+    if (themed()->own_names)   /* every list size in its own face (Large reaches 22) */
         return size >= 24 ? TF(UI_24) : size >= 22 ? TF(UI_22) : theme_font((theme_font_role_t)(THEME_FONT_USER_14+(size >= 20 ? 3 : size >= 18 ? 2 : size >= 16 ? 1 : 0)));
     return ui_font_cjk(size);
 }
@@ -6502,7 +6413,7 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_style_arc_width(imm_prog, 3, LV_PART_MAIN);
     lv_obj_set_style_arc_color(imm_prog, TC(FIXED_MEDIA_TRACK), LV_PART_MAIN);
     lv_obj_set_style_arc_width(imm_prog, 3, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(imm_prog, th_classic() ? TC(FIXED_MEDIA_WHITE) : accent, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(imm_prog, themed()->one_ink ? TC(FIXED_MEDIA_WHITE) : accent, LV_PART_INDICATOR);
 
     /* bottom scrim so title/artist stay legible over any cover */
     lv_obj_t *scrim = lv_obj_create(fsart);
@@ -6693,17 +6604,16 @@ void ui_update(const track_state_t *st)
         char ab[240];
         if (!book_meta_line(st, ab, sizeof ab)) {        /* not a book -> album + position */
             const char *alb = st->album;
-            if (th_classic()) {
+            if (themed()->np.track) {
                 char ft[96];
-                classic_np_num(st->playing_num);
                 imm_tech_text(st, ft, sizeof ft);
-                classic_np_format(ft);
+                themed()->np.track(st, ft);
             }
-            if (alb[0] && st->playing_num[0] && !th_braun() && !th_classic())   /* Braun, Classic: the album alone */
+            if (alb[0] && st->playing_num[0] && !th_braun() && !themed()->np.track)   /* Braun, or the theme shows the number: the album alone */
                 snprintf(ab, sizeof ab, "%s  \xC2\xB7  %s", alb, st->playing_num);          /* Album · 3/19 */
             else if (alb[0])
                 snprintf(ab, sizeof ab, "%s", alb);                                         /* Album */
-            else if (st->playing_num[0] && !th_braun() && !th_classic()) {
+            else if (st->playing_num[0] && !th_braun() && !themed()->np.track) {
                 const char *sl = strchr(st->playing_num, '/');
                 if (sl && sl[1]) snprintf(ab, sizeof ab, "%.*s / %s", (int)(sl - st->playing_num), st->playing_num, sl + 1);  /* 3 / 19 */
                 else            snprintf(ab, sizeof ab, "%s", st->playing_num);
@@ -6738,11 +6648,11 @@ void ui_update(const track_state_t *st)
         if (is_book) {
             lv_obj_add_flag(btn_fav, LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(btn_mode, LV_OBJ_FLAG_HIDDEN);
-            if (!th_braun() && !th_classic()) lv_obj_remove_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);   /* moon replaces the heart for books (Braun: the track menu) */
+            if (!th_braun() && !themed()->np.menu) lv_obj_remove_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);   /* moon replaces the heart for books (Braun: the track menu) */
             int armed = ui_sleep_state(NULL);                   /* accent the moon while a timer is set */
             lv_obj_set_style_text_color(sleep_icon, armed ? accent : TC(TEXT_MUTED), LV_PART_MAIN);
         } else {
-            if (!th_zune() && !th_classic()) lv_obj_remove_flag(btn_mode, LV_OBJ_FLAG_HIDDEN);   /* Zune: play mode lives in the actions menu */
+            if (!th_zune() && !themed()->np.menu) lv_obj_remove_flag(btn_mode, LV_OBJ_FLAG_HIDDEN);   /* Zune: play mode lives in the actions menu */
             lv_obj_add_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);
             ui_np_close_overlays();   /* not a book -> dismiss any open sleep popover (its context is gone) */
         }

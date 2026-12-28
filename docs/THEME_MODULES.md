@@ -36,14 +36,15 @@ from what is a program (screens). A downloaded theme may only ever bring values.
 3. For each place that is left: is there a field already? Otherwise add one that says what is different, not who is.
    Don't turn a one-off into a field if the theme can do it in its own function.
 4. Where it isn't certain that the result is the same, the old code stays.
-5. `tools/disco shots SCREENS --themes all --still --before origin/dev-discfw` compares every picture pixel by pixel. `--do` opens menus and settings pages.
-   What moves (progress, waves) may differ; nothing else.
+5. `tools/disco same --before origin/dev-discfw` draws some 200 pages in every theme with both versions and compares them pixel by pixel, in half a minute
+   a theme. It has no player and no touch: `tools/disco shots SCREENS --themes all --still --before origin/dev-discfw` does the same with the real
+   interface, and `--do` opens what is reached by touch. What moves (progress, waves) may differ; nothing else.
 6. `tools/disco test theme_folders reset_keys font_coverage settings_alignment render review_ui`
 
 ## State
 
 | Theme | |
 |---|---|
-| Tide, Blink, Peek, Ring | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use |
-| Graphite, Stone, Zune, Braun, Null, Disco | next, each with its own screens and many small differences |
+| Tide, Blink, Peek, Ring, Graphite, Stone | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use. Menus as one column of rows, as in Graphite, are `column` in `theme_module.h`: the shared screens lay themselves out for it |
+| Zune, Braun, Null, Disco | next, each with its own screens and many small differences |
 | Squash, Dunkel | last: other themes are built on them, so what is shared has to be separated from what is theirs |

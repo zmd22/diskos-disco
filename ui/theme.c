@@ -330,28 +330,24 @@ static const uint32_t DEFAULT_LIGHT[THEME_CLR_COUNT] = {
     [THEME_CLR_USAGE_BAND] = 0xD1D1D6,
 };
 
-#include "theme_presets.inc"   /* generated: tools/gen_theme_presets.py */
 
 typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT], FORK_CLASSIC[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
-    THEME_PRESETS_GENERATED
     [THEME_PRESET_BRAUN] = { "Braun", FORK_BRAUN[0], FORK_BRAUN[1] },
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
     [THEME_PRESET_SIMPLE] = { "Squash", FORK_SIMPLE[0], FORK_SIMPLE[1] },
     [THEME_PRESET_DUNKEL] = { "Dunkel", FORK_DUNKEL[0], FORK_DUNKEL[1] },
     [THEME_PRESET_ZUNE] = { "Zune", FORK_ZUNE[0], FORK_ZUNE[1] },
-    [THEME_PRESET_CLASSIC] = { "Graphite", FORK_CLASSIC[0], FORK_CLASSIC[1] },
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
- THEME_PRESET_NAMES_GENERATED,
- [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_ZUNE] = "Zune", [THEME_PRESET_CLASSIC] = "Graphite" };
+ [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_ZUNE] = "Zune" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
 }
@@ -364,7 +360,7 @@ static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
     {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
-    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}, {100, THEME_PRESET_BRAUN}, {110, THEME_PRESET_STONE}, {120, THEME_PRESET_CLASSIC}
+    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}, {100, THEME_PRESET_BRAUN}
 };
 static int g_nshown;
 static void theme_modules_init(void) {
@@ -382,7 +378,7 @@ static void theme_modules_init(void) {
         g_shown[at].place = m->place;
         g_shown[at].id = m->id;
     }
-    for (int i = 0; theme_modules[i]; i++) theme_modules[i]->palettes();
+    for (int i = 0; theme_modules[i]; i++) if (theme_modules[i]->palettes) theme_modules[i]->palettes();
 }
 int theme_shown_count(void) {
     return g_nshown;
@@ -405,6 +401,9 @@ const theme_module_t *themed(void) {
 }
 const uint32_t *theme_default_dark(void) {
     return DEFAULT_DARK;
+}
+const uint32_t *theme_default_light(void) {
+    return DEFAULT_LIGHT;
 }
 static uint32_t g_custom[2][THEME_CLR_COUNT];      /* the saved custom theme, fixed roles filled from Default */
 static int g_custom_on, g_custom_fixed_accent;
@@ -533,11 +532,11 @@ const lv_font_t *theme_font_substitute(const lv_font_t *f) {
         { &lv_font_montserrat_32, THEME_FONT_UI_24 }, { &lv_font_montserrat_36, THEME_FONT_UI_24 },
         { &lv_font_montserrat_40, THEME_FONT_UI_24 } };
     if (!g_def || !f) return NULL;
-    if (th_null() || th_classic()) {
+    if (th_null() || themed()->own_names) {
         const int px[] = {14, 16, 18, 20};
         for (int k = 0; k < 4; k++) if (f == ui_font_cjk(px[k])) return theme_font((theme_font_role_t)(THEME_FONT_USER_14+k));
     }
-    if (th_classic()) {
+    if (themed()->own_names) {
         if (f == ui_font_cjk(22)) return theme_font(THEME_FONT_UI_22);
         if (f == ui_font_cjk(24)) return theme_font(THEME_FONT_UI_24);
         if (f == ui_font_cjk(28)) return theme_font(THEME_FONT_UI_28);
@@ -806,79 +805,6 @@ int th_zune(void) {
     return g_preset == THEME_PRESET_ZUNE;
 }
 
-/* Classic: a monochrome LCD - one backlight colour, one ink, one mid tone; selection is ink with backlight text. */
-int theme_classic_backlight(void) {
-    int b = cfg_get_int("classic_backlight", 0);
-    return b >= 0 && b <= 2 ? b : 0;
-}
-static uint32_t classic_mix(uint32_t a, uint32_t b, int pct) {   /* pct% of a over b, per channel */
-    uint32_t o = 0;
-    for (int sh = 0; sh < 24; sh += 8) {
-        uint32_t x = a>>sh&255, y = b>>sh&255;
-        o |= ((x*pct+y*(100-pct))/100)<<sh;
-    }
-    return o;
-}
-static void classic_palettes_init(void) {
-    static const uint32_t LIGHT[3][3] = {{0xE2E5E6, 0x141416, 0x5E6064}, {0xB8BFAE, 0x1E211C, 0x4E5448}, {0xF6B25C, 0x241608, 0x6A4216}};
-    const uint32_t *l = LIGHT[theme_classic_backlight()];
-    const uint32_t DARK[3] = {0x121412, 0xD6DCCE, 0x9AA092};
-    for (int v = 0; v < 2; v++) {
-        const uint32_t *c = v ? l : DARK;
-        uint32_t bg = c[0], ink = c[1], mid = c[2];
-        uint32_t *p = FORK_CLASSIC[v];
-        memcpy(p, v ? DEFAULT_LIGHT : DEFAULT_DARK, sizeof FORK_CLASSIC[v]);
-        uint32_t t12 = classic_mix(ink, bg, 12), t25 = classic_mix(ink, bg, 25), t35 = classic_mix(ink, bg, 35);
-        p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = p[THEME_CLR_IMAGE_TINT] = p[THEME_CLR_KEY_SURFACE] = bg;
-        p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_ART_PLACEHOLDER] = p[THEME_CLR_CONNECTED_SURFACE] = p[THEME_CLR_ART_WALL_FRONT] = t12;
-        p[THEME_CLR_SURFACE_STRONG] = p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_ART_WALL_SIDE] = t25;
-        p[THEME_CLR_LIST_PRESSED] = p[THEME_CLR_SURFACE_PRESSED] = p[THEME_CLR_RAISED_PRESSED] = p[THEME_CLR_KEY_PRESSED] = p[THEME_CLR_KEY_SELECTED] = t35;
-        p[THEME_CLR_BORDER] = p[THEME_CLR_TEXT_SEPARATOR] = t35;
-        p[THEME_CLR_BORDER_STRONG] = ink;
-        p[THEME_CLR_TEXT_PRIMARY] = p[THEME_CLR_TEXT_LYRICS] = p[THEME_CLR_KEY_TEXT] = p[THEME_CLR_INPUT_CURSOR] = ink;
-        p[THEME_CLR_TEXT_SECONDARY] = p[THEME_CLR_TEXT_MUTED] = p[THEME_CLR_INPUT_PLACEHOLDER] = p[THEME_CLR_FOLDER_ICON] = mid;
-        p[THEME_CLR_TEXT_FOOTNOTE] = p[THEME_CLR_TEXT_HINT] = mid;
-        p[THEME_CLR_TEXT_DISABLED] = t35;
-        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = ink;
-        p[THEME_CLR_ON_ACCENT] = bg;
-        p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_CONTROL_KNOB] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_PAGE_DOT_ACTIVE] = ink;
-        p[THEME_CLR_CONTROL_TRACK] = p[THEME_CLR_CONTROL_TRACK_STRONG] = p[THEME_CLR_WIDGET_TRACK] = p[THEME_CLR_PAGE_DOT_INACTIVE] = t25;
-        p[THEME_CLR_SWITCH_ON] = ink;
-        p[THEME_CLR_SWITCH_OFF] = t35;
-        p[THEME_CLR_SWITCH_KNOB] = bg;
-        p[THEME_CLR_ACTION_SURFACE] = ink;
-        p[THEME_CLR_ON_ACTION] = bg;
-        p[THEME_CLR_SIGNAL_ACTIVE] = ink;
-        p[THEME_CLR_SIGNAL_INACTIVE] = mid;
-        p[THEME_CLR_GRABBER] = mid;
-        p[THEME_CLR_DOT_GRID] = t12;
-        p[THEME_CLR_STATUS_SUCCESS] = p[THEME_CLR_STATUS_INFO] = ink;
-        p[THEME_CLR_STATUS_WARNING] = p[THEME_CLR_STATUS_DANGER] = p[THEME_CLR_STATUS_DANGER_STRONG] = ink;
-        p[THEME_CLR_DANGER_SURFACE] = p[THEME_CLR_DANGER_BUTTON_SURFACE] = p[THEME_CLR_DANGER_PANEL_SURFACE] = p[THEME_CLR_DANGER_DIALOG] = t12;
-        p[THEME_CLR_DANGER_SURFACE_PRESSED] = t25;
-        p[THEME_CLR_EQ_ZERO] = p[THEME_CLR_EQ_READONLY] = mid;
-        p[THEME_CLR_EQ_SLOT] = t12;
-        p[THEME_CLR_EQ_FADER] = ink;
-        p[THEME_CLR_EQ_CHIP] = bg;
-        p[THEME_CLR_EQ_FADER_DISABLED] = p[THEME_CLR_EQ_CAP_DISABLED] = t35;
-        p[THEME_CLR_WEATHER_SUN] = p[THEME_CLR_WEATHER_MOON] = p[THEME_CLR_WEATHER_RAIN] = ink;
-        p[THEME_CLR_WEATHER_BORDER] = t35;
-        p[THEME_CLR_TOAST_SURFACE] = bg;
-        p[THEME_CLR_TOAST_BORDER] = ink;
-        p[THEME_CLR_TOAST_ORB] = mid;
-        p[THEME_CLR_VOLUME_TRACK] = t25;
-        p[THEME_CLR_VOLUME_BADGE] = bg;
-        p[THEME_CLR_VOLUME_TICK_MAJOR] = p[THEME_CLR_VOLUME_DIGITS] = ink;
-        p[THEME_CLR_VOLUME_TICK_MINOR] = p[THEME_CLR_VOLUME_CAPTION] = mid;
-        p[THEME_CLR_ORBIT_PRESSED] = t35;
-        p[THEME_CLR_ORBIT_SHADOW] = t25;
-        p[THEME_CLR_ORBIT_POINTER] = ink;
-        p[THEME_CLR_ORBIT_HUB] = bg;
-    }
-}
-int th_classic(void) {
-    return g_preset == THEME_PRESET_CLASSIC;
-}
 
 /* Squash following the Accent Colour: the live accent - fitted to read on Squash's surfaces - takes every orange role.
  * The orange stays as ACCENT_IDLE, what shows with no song in album mode. */
@@ -1028,7 +954,6 @@ void theme_init(void) {
     simple_palettes_init();
     dunkel_palettes_init();
     zune_palettes_init();
-    classic_palettes_init();
     theme_modules_init();
     fork_config_migrate();
     if (cfg_get_int("theme_preset", -1) == THEME_PRESET_BRAUN2) cfg_set_int("theme_preset", THEME_PRESET_BRAUN);   /* the two became one */
@@ -1212,7 +1137,7 @@ char *theme_lower(char *dst, int cap, const char *src) {
 }
 /* A header title set after its header was laid out (a playlist's name) that is too wide for its box steps down the
  * theme's smaller faces rather than ending in "...", its last line staying where it was. Chosen before the text is
- * set: a dotted label edits its own copy. A title form may add a little (the terminal's "~/"): measured with it. */
+ * set: a dotted label edits its own copy. */
 #define TITLE_STEPPED THEME_TITLE_STEPPED
 const char theme_title_tag = 0;
 /* a title's next smaller face: a display-face theme steps inside its own face first (HEADER_SM), so titles don't
@@ -1230,7 +1155,7 @@ static void title_face(lv_obj_t *l, const char *text) {
     int room = lv_obj_get_content_width(l);
     if (room <= 0) return;
     char m[168];
-    lv_snprintf(m, sizeof m, "%s%s", theme_kit()->title ? "~/" : "", text);
+    lv_snprintf(m, sizeof m, "%s", text);
     const lv_font_t *f = hf;
     for (int k = 0; k < 4; k++) {
         lv_point_t sz;
@@ -1257,15 +1182,13 @@ void theme_title_text(lv_obj_t *label, const char *text) {
      * picks its dots against that box: a longer title wrapped, became "..." and then shrank to fit the dots. Set the
      * text at the title's widest instead, so it dots only past that, then let it take its content size again. */
     int fit = lv_obj_get_style_width(label, 0) == LV_SIZE_CONTENT && lv_label_get_long_mode(label) == LV_LABEL_LONG_SCROLL_CIRCULAR;
-    if (fit && theme_kit()->title_fit) theme_kit()->title_fit(label, buf);   /* the theme sizes it for this text */
-    else if (fit) {
+    if (fit) {
         int32_t mw = lv_obj_get_style_max_width(label, 0);
         if (mw <= 0 || mw >= LV_COORD_MAX || LV_COORD_IS_PCT(mw)) mw = lv_obj_get_content_width(lv_obj_get_parent(label));
         lv_obj_set_width(label, mw);
         lv_obj_update_layout(label);
     }
-    if (theme_kit()->title) theme_kit()->title(label, buf);   /* the theme's title form (e.g. "~/library") */
-    else lv_label_set_text(label, buf);
+    lv_label_set_text(label, buf);
     if (fit) lv_obj_set_width(label, LV_SIZE_CONTENT);
 }
 
