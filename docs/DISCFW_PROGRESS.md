@@ -246,8 +246,7 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 - MPD sometimes notices a skip, seek or pause late, by up to 1.5 seconds. That needs a change in MPD.
 - Time Zone "Automatic" does nothing on discfw. Choose the zone yourself.
 - Adding a queued track of a CUE file to a playlist from Now Playing may add the whole file.
-- The image contains the MIT `LICENSE` file, although the interface in it is GPL-3.0-or-later. `build-image.sh` has to be corrected.
-- 13 of the 61 test scripts already failed on the unmodified 4.0.0 code. None has been confirmed as a bug in Disco, and not all have been
-  looked into. Compare against unmodified code before blaming a change.
+- Nine of the 79 test scripts fail on unmodified code. The reasons are in `tools/dev/known-failures.txt`; `tools/disco test` counts them apart.
+- The DRE switch has no effect: discfw 1.0.2 writes to the wrong register. Fixed in its source, not in a release yet ([more](WHY.md)).
 
 **Not decided:** signing the images. They only carry a checksum today.

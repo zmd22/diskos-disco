@@ -31,6 +31,7 @@ its own page.
 
 ## Developing
 
+- [Working on Disco](../CLAUDE.md): rules, the way of a change, tools. [Why is it like this?](WHY.md)
 - [How Disco 5 is built](DISCFW.md): image, updates and how the parts fit together
 - [What was done and tested](DISCFW_PROGRESS.md): every test version, results, open points
 - [Build and test](DEV_WORKFLOW.md) · [Branch and release rules](DEVELOPMENT.md) · [Targets](../todo.md)
