@@ -15,10 +15,9 @@
  * Disc is unplugged after a full charge. What counts as a charger session and a full charge is in
  * battcycle.h. A few bytes in /usr/data/usage.bin_charge, saved with the rest. */
 #include "screens.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "config.h"
 #include "theme.h"
-#include "theme_module.h"
 #include "battcycle.h"
 #include "battmodel.h"
 #include "discfw.h"
@@ -595,8 +594,8 @@ static void us_tick_cb(lv_timer_t *t) {
     (void)t;
     if (screen_current() == SCR_USAGE) draw();
 }
-LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_12)
-LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_semibold_11)
+
+
 static lv_obj_t *g_zu_cap, *g_zu_l1, *g_zu_l2, *g_zu_l3, *g_zu_lim, *g_zu_tick;
 static void zdur(char *b, size_t n, int m) {
     if (m < 60) snprintf(b, n, "%dm", m);
@@ -609,7 +608,7 @@ static lv_obj_t *zu_lab(lv_obj_t *root, const lv_font_t *f, lv_color_t c, int y)
     lv_obj_set_width(l, 260);
     lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(l, zune_font(f), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(f), 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
     return l;
@@ -726,7 +725,7 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(g_zu_tick, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g_zu_tick, TC(TEXT_PRIMARY), 0);
     lv_obj_clear_flag(g_zu_tick, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    g_zu_cap = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 56);
+    g_zu_cap = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_MUTED), 56);
     lv_label_set_text(g_zu_cap, "BATTERY");
     lv_obj_set_style_text_letter_space(g_zu_cap, 2, 0);
     g_chg_ic = lv_label_create(root);
@@ -735,15 +734,15 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_set_style_text_color(g_chg_ic, TC(ACCENT_PRIMARY), 0);
     lv_obj_align(g_chg_ic, LV_ALIGN_TOP_MID, 0, 64);
     g_pct = lv_label_create(root);
-    lv_obj_set_style_text_font(g_pct, zune_font(&font_zune_light_96), 0);
+    lv_obj_set_style_text_font(g_pct, ui_font_intl(pivot_face(PIVOT_LIGHT_96)), 0);
     lv_obj_set_style_text_color(g_pct, TC(TEXT_PRIMARY), 0);
-    g_zu_l1 = zu_lab(root, &font_zune_regular_17, TC(TEXT_SECONDARY), 184);
-    g_zu_l2 = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 218);
+    g_zu_l1 = zu_lab(root, pivot_face(PIVOT_REGULAR_17), TC(TEXT_SECONDARY), 184);
+    g_zu_l2 = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_MUTED), 218);
     lv_obj_add_flag(g_zu_l2, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_zu_l2, 12);   /* hold: restart the totals */
     lv_obj_add_event_cb(g_zu_l2, zu_cap_hold_cb, LV_EVENT_LONG_PRESSED, NULL);
-    g_zu_l3 = zu_lab(root, &font_zune_regular_16, TC(TEXT_PRIMARY), 244);
-    g_zu_lim = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 276);
+    g_zu_l3 = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_PRIMARY), 244);
+    g_zu_lim = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_MUTED), 276);
     /* keep the stock statics non-NULL so shared code paths stay safe */
     g_sub = g_sub2 = g_zu_l1;
     g_cap = g_zu_l2;
@@ -767,7 +766,7 @@ static lv_obj_t *centre_label(lv_obj_t *root, const lv_font_t *f, lv_color_t col
     return l;
 }
 void usage_create(lv_obj_t *root) {
-    if (th_zune()) {
+    if (pivot()) {
         zusage_create(root);
         return;
     }

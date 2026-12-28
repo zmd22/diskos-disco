@@ -20,7 +20,6 @@
 #include "musicdb.h"
 #include "artcache.h"
 #include "curvelist.h"
-#include "zune_dial.h"
 #include "art.h"
 #include "sqlite3.h"
 #include "textutil.h"
@@ -1090,8 +1089,8 @@ static void heading(int k) {
     const lv_font_t *f = TF(UI_20);
     lv_obj_t *p = box(b, 0, 12, 0, 38, 19, TC(SURFACE), flat() ? LV_OPA_TRANSP : LV_OPA_COVER);
     lv_obj_t *l = text(p, t, 16, 0, 0, f, TC(ACCENT_PRIMARY), LV_TEXT_ALIGN_LEFT);
-    if (th_zune()) {                                         /* Zune swaps in its own face on entry: measure that one */
-        zune_retype(l);
+    if (pivot()) {                                         /* Zune swaps in its own face on entry: measure that one */
+        pivot()->retype(l);
         f = lv_obj_get_style_text_font(l, 0);
     }
     int tw = text_w(t, f), cw = text_w(LV_SYMBOL_RIGHT, TF(UI_16)), pw = tw + cw + 40;

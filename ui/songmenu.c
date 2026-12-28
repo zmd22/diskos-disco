@@ -13,7 +13,7 @@
 #include "dunkel.h"
 #include "screens.h"
 #include "anim.h"
-#include "zune_thumbs.h"
+#include "thumbs.h"
 #include "theme.h"
 #include "theme_module.h"
 #include "orbit.h"
@@ -22,12 +22,11 @@
 #include "disco.h"
 #include <stdio.h>
 #include <string.h>
-#include "zune_dial.h"
 #include "theme_kit.h"
 #include "track_sheet.h"
 
 enum { A_QUEUE, A_PLAYLIST, A_FAV, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE, A_PLAY, A_SHUFFLE, A_MOOD, A_SELECT, A_LYRICS, A_VQUEUE, A_NEXT, A_MIX, A_N };   /* LYRICS, VQUEUE: the song ring only */
-static void (*g_sel_next)(void), (*g_sel)(void);   /* Zune: "Select" starts picking from this item (the Library sets it per hold) */
+static void (*g_sel_next)(void), (*g_sel)(void);   /* Pivot: "Select" starts picking from this item (the Library sets it per hold) */
 void songmenu_offer_select(void (*fn)(void)) {
     g_sel_next = fn;
 }
@@ -179,14 +178,14 @@ static void hub_cb(lv_event_t *e) {
     close_ov();
 }
 /* Zune (Figma 32): the item small at the top (its cover beside it), the actions as a dial; tap off the dial = close */
-LV_FONT_DECLARE(font_zune_regular_16)
+
 static void zpick_async(void *u) {
     pick((int)(intptr_t)u);
 }
 static void zpick(int i) {
     lv_async_call(zpick_async, (void *)(intptr_t)i);
 }   /* the dial goes with the overlay: not from its own click */
-static void zune_menu(const char *title, const int *acts, int n) {
+static void pivot_menu(const char *title, const int *acts, int n) {
     g_ov = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(g_ov);
     kit_keep(g_ov);
@@ -211,8 +210,8 @@ static void zune_menu(const char *title, const int *acts, int n) {
         lb[i] = lab[i];
         if (g_act[i] == A_QUEUE && !focus) focus = i;
     }
-    zdial_build(g_ov, lb, g_nact, focus, zpick, 56, "songmenu.zune");
-    for (int i = 0; i < g_nact; i++) if (g_act[i] == A_DELETE) zdial_set_color(i, TC(ACCENT_PRIMARY));
+    pivot()->dial.build(g_ov, lb, g_nact, focus, zpick, 56, "songmenu.zune");
+    for (int i = 0; i < g_nact; i++) if (g_act[i] == A_DELETE) pivot()->dial.colour(i, TC(ACCENT_PRIMARY));
     lv_obj_t *t = lv_label_create(g_ov);
     kit_keep(t);
     char b[300];
@@ -221,7 +220,7 @@ static void zune_menu(const char *title, const int *acts, int n) {
     lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_width(t, 200);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(t, zune_font(&font_zune_regular_16), 0);
+    lv_obj_set_style_text_font(t, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 26);
     if (screen_current() == SCR_LIBRARY) onboarding_discovered(HINT_LIBRARY);
@@ -280,8 +279,8 @@ static void dunkel_menu(const char *title, const int *acts, int n) {
 }
 static void open_menu(const char *title, const int *acts, int n) {
     close_ov();
-    if (th_zune()) {
-        zune_menu(title, acts, n);
+    if (pivot()) {
+        pivot_menu(title, acts, n);
         return;
     }
     if (th_dunkel()) {
@@ -341,7 +340,7 @@ static void open_menu(const char *title, const int *acts, int n) {
     }
     g_sel = g_sel_next;
     g_sel_next = NULL;                                   /* offered for this menu only */
-    if (g_sel && th_zune() && g_nact < 8) {
+    if (g_sel && pivot() && g_nact < 8) {
         g_act[g_nact] = A_SELECT;
         it[g_nact].glyph = GLYPH[A_SELECT];
         it[g_nact].cap = CAP[A_SELECT];
@@ -422,10 +421,10 @@ void songmenu_open_song(const char *path) {                   /* Library */
     static const int M[11] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_ALBUM, A_ARTIST, A_LYRICS, A_INFO, A_TAGS, A_VQUEUE };
     int R[8] = { A_FAV, A_LYRICS, A_ALBUM, A_ARTIST, A_NEXT, A_INFO, A_QUEUE, A_PLAYLIST };   /* as the Music pop-up, clockwise from 12, with Play next for View queue */
     int A[11], n = 0, first = song_first();
-    for (int i = 0; i < 11; i++) if ((mood || M[i] != A_MOOD) && (th_zune() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? first : M[i];
+    for (int i = 0; i < 11; i++) if ((mood || M[i] != A_MOOD) && (pivot() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? first : M[i];
     R[4] = first;
     if (mood) R[!is_current(path) ? 1 : first == A_MIX ? 6 : 4] = A_MOOD;                                /* for the one that says nothing here: the playing song next or queued, or another song's lyrics */
-    g_song_ring = !th_zune() && !th_dunkel();
+    g_song_ring = !pivot() && !th_dunkel();
     open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : n);
     g_song_ring = 0;
 }
@@ -440,8 +439,8 @@ void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {
     snprintf(g_name, sizeof g_name, "%s", name);
     static const int M[10] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
     int A[10], n = 0;
-    int list = th_zune() || th_dunkel() || th_disco() || th_simple() || th_null();   /* a ring of eight has no room for Mood */
-    for (int i = 0; i < 10; i++) if (((list && sphere_ui_enabled()) || M[i] != A_MOOD) && (th_zune() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? song_first() : M[i];
+    int list = pivot() || th_dunkel() || th_disco() || th_simple() || th_null();   /* a ring of eight has no room for Mood */
+    for (int i = 0; i < 10; i++) if (((list && sphere_ui_enabled()) || M[i] != A_MOOD) && (pivot() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? song_first() : M[i];
     open_menu(name, A, n);
 }
 void songmenu_open_folder(const char *dir, const char *name, void (*done)(void)) { /* folder browser: a folder */

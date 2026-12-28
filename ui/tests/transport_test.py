@@ -51,8 +51,8 @@ static int sh_back(int *id,char *p,int cap){(void)p;(void)cap;*id=back_ord;retur
 static int sh_forward(int *id,char *p,int cap){(void)id;(void)p;(void)cap;return 0;}
 static int mdb_queue_ord(int id,const char *p){(void)p;return id;}
 static int ui_queue_jump(int ord){jumped=ord;return 0;}
-static int th_zune(void){return 0;}
-static void zune_scan_show(void){}
+typedef struct {void (*scan)(void);} theme_pivot_t;
+static const theme_pivot_t *pivot(void){return 0;}
 static int ui_is_playing(void){return g_playing;}
 static int ui_local_playback_allowed(void){return local;}
 static void ui_toast(const char *s){snprintf(toast,sizeof toast,"%s",s);}

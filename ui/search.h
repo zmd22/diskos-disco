@@ -5,7 +5,7 @@
 #define SEARCH_H
 
 void search_landing_reset(void);
-int search_zune_enter(void);
+int search_entered(void);
 int search_typing(void);                  /* 1 = the keyboard is what is on the Search screen */
 
 #endif

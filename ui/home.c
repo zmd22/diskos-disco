@@ -7,7 +7,6 @@
 #include "fork_theme.h"
 #include "theme_kit.h"
 #include "theme_module.h"
-/* the Zune theme's Home (zune_home.c) */
 #include "own_theme.h"
 #include "theme.h"
 #include <stdbool.h>
@@ -18,7 +17,6 @@
 #include <stdlib.h>
 #include "ipc.h"
 #include "disco_saver.h"
-#include "zune_home.h"
 
 LV_FONT_DECLARE(font_weather16)
 static lv_font_t s_wfont;   /* montserrat_14 with the weather-icon font as fallback */

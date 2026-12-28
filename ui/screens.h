@@ -56,6 +56,7 @@ void queue_create(lv_obj_t *root);
  * moved to the new value once, see disco_nav_migrate) */
 enum { DISCO_NAV_MUSIC, DISCO_NAV_SEARCH, DISCO_NAV_QUEUE, DISCO_NAV_UPNEXT, DISCO_NAV_SHORTCUTS, DISCO_NAV_QUICK,
        DISCO_NAV_VOLUME, DISCO_NAV_SCREENOFF, DISCO_NAV_PLAYPAUSE, DISCO_NAV_NEXT, DISCO_NAV_NONE, DISCO_NAV_SHUFFLE, DISCO_NAV_COUNT };
+extern const char *OPT_NAV_ACTION[DISCO_NAV_COUNT];   /* their names (settings.c) */
 /* Append new actions: existing saved action numbers must not change. */
 int library_shuffle_all(void);
 void disco_nav_migrate(void);
@@ -71,7 +72,7 @@ void songmenu_open_song(const char *path);   /* Library long-press on a song */
 void songmenu_open_file(const char *dir, const char *name, void (*done)(void));   /* folder browser: a song file */
 void songmenu_open_folder(const char *dir, const char *name, void (*done)(void)); /* folder browser: a folder */
 void songmenu_open_group(const char *col, const char *val, const char *title, void (*play)(int shuffle));   /* Library: album / artist / genre (fork) */
-void songmenu_offer_select(void (*fn)(void));   /* Zune: the next hold menu offers "select" (start picking) */
+void songmenu_offer_select(void (*fn)(void));   /* Pivot: the next hold menu offers "select" (start picking) */
 void fileops_action(const char *dir, const char *name, int is_dir, void (*done)(void), int action);  /* 0 rename, 1 copy/move, 2 delete */
 void songinfo_show_song(const track_state_t *st);
 void songinfo_unpin(void);
@@ -96,7 +97,6 @@ void screens_init(void);
 void screen_show(int which);
 void screen_back(void);
 void screen_home(void);              /* straight to Home, clearing the back stack */
-void zhome_focus_now_playing(void);   /* Zune Home always returns to the Now Playing item */
 int  screen_press_was_long(void);    /* in a click handler: the press was a long press */
 void screen_set_anim(int on);
 int  screen_get_anim(void);
@@ -113,6 +113,8 @@ void splash_early(void);         /* the name, standing, as soon as the theme is 
 void splash_cover(void);         /* a plain cover in the splash colour until splash_start (main.c, before the first frame) */
 void splash_test_frame(int ms);   /* host renders: the splash at ms */
 float splash_seg(float t, float a, float b);    /* for a theme's own: how far t is from a to b, 0..1 */
+lv_obj_t *splash_plain(lv_obj_t *parent);       /* ... a bare object, and a circle line of radius r round the glass's middle */
+lv_obj_t *splash_arc(lv_obj_t *parent, int r, int w, lv_color_t c, lv_opa_t opa);
 float splash_smooth(float t);                   /* 0..1, slow at both ends ... */
 float splash_ease(float t);                     /* ... or only at the end */
 int  ui_edge_nav(void);
@@ -419,6 +421,8 @@ int  bt_radio_on(void);              /* current mode; 0 = Album Art Cache off */
 int  ui_display_is_off(void);            /* fully-off panel; visual callbacks may skip work */
 int  ui_main_is_idle(void);               /* main.c: 1 when the screen is dimmed/off (no active use) */
 const lv_font_t *ui_font_cjk(int size);   /* international/CJK user-text chain */
+const lv_font_t *ui_font_intl(const lv_font_t *base);     /* a theme's own face with the international fonts behind it, for names */
+int ui_font_is_intl(const lv_font_t *f);                  /* it is one of those */
 const lv_font_t *ui_font_cjk_behind(const lv_font_t *face, int px);   /* the fallback for a theme's own face of px */
 const lv_font_t *ui_face_cjk(const lv_font_t *face, int px);          /* such a face with it */
 void ui_reveal_title(lv_obj_t *label);

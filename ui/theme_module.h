@@ -41,6 +41,45 @@ typedef struct {
     void (*keep_tree)(lv_obj_t *o);                                         /* the styling pass leaves o and everything in it alone */
 } theme_plate_t;
 
+/* Its screens are words on a plain ground, in lower case and nothing in boxes: a large title that runs off the glass (the pivot), lists
+ * that follow the bezel, choices on a dial of words. Shared screens that find this lay themselves out that way. */
+typedef enum {
+    PIVOT_SEMIBOLD_11, PIVOT_SEMIBOLD_22, PIVOT_REGULAR_12, PIVOT_REGULAR_13, PIVOT_REGULAR_14, PIVOT_REGULAR_15, PIVOT_REGULAR_16, PIVOT_REGULAR_17, PIVOT_REGULAR_19,
+    PIVOT_LIGHT_18, PIVOT_LIGHT_21, PIVOT_LIGHT_24, PIVOT_LIGHT_28, PIVOT_LIGHT_32, PIVOT_LIGHT_40, PIVOT_LIGHT_50, PIVOT_LIGHT_72, PIVOT_LIGHT_96, PIVOT_FACES
+} pivot_face_t;
+#define PIVOT_DIAL_MAX 32                       /* words on one dial */
+typedef struct {
+    const lv_font_t *const *face;               /* by pivot_face_t; ui_font_intl() puts the international fonts behind one */
+    lv_obj_t *(*title)(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);   /* back_cb NULL = screen_back() */
+    lv_obj_t *(*status)(lv_obj_t *root, int scr);                           /* time and battery at the top, kept current while scr shows */
+    void (*status_now)(void);
+    void (*status_entering)(int scr);                                       /* before scr is drawn: hidden ones aren't kept current */
+    lv_obj_t *(*rim)(lv_obj_t *parent, int scr, int knob);                  /* the song's progress round the glass */
+    void (*empty)(lv_obj_t *parent, const char *msg, const char *help);     /* in an empty list's place */
+    void (*confirm)(const char *title, const char *body, const char *no, const char *yes, void (*on_yes)(void));   /* on the whole glass */
+    int (*confirm_open)(void);
+    void (*scan)(void);                                                     /* the library scan's progress, on the whole glass */
+    int (*back)(void);                                                      /* closes one of these two: 1 if one was open */
+    void (*close)(void);
+    void (*retype)(lv_obj_t *root);                                         /* a stock screen's labels in these faces */
+    lv_obj_t *(*toast)(const char *icon, const char *msg);
+    int (*inset)(int distance, int nearest);                                /* how far the glass's edge is in, that far from the middle line */
+    struct {                                                                /* one at a time: building another replaces it */
+        void (*build)(lv_obj_t *parent, const char *const *labels, int n, int focus, void (*pick)(int), int top, const char *action);
+        void (*wraps)(void);                                                /* the next one built has no ends */
+        void (*colour)(int i, lv_color_t c);
+        void (*text)(int i, const char *t);
+        void (*sub)(int i, const char *t);                                  /* a small line under it while it is in focus */
+        void (*icon)(int i, const char *glyph, const char *badge);
+        void (*bottom)(int y);                                              /* nothing shows below y */
+    } dial;
+    void (*tick)(void);                                                     /* now and then while the screen is on: the time */
+    void (*home_start)(void);                                               /* Home begins with Now Playing in focus */
+    void (*lock_shown)(int on);                                             /* the lock screen came or went, also with the light */
+    int (*from_cover)(void);                                                /* Music takes the accent from the cover */
+    const char *sleep_key;                                                  /* where its sleep dial keeps the minutes */
+} theme_pivot_t;
+
 typedef struct theme_module {
     /* who it is */
     int id;                                     /* what theme_preset saves: never changed, never given to another theme (theme.h) */
@@ -64,6 +103,7 @@ typedef struct theme_module {
     const own_theme_t *own;                     /* Music, Quick Settings, volume, standby */
     const theme_column_t *column;               /* its menus, see above */
     const theme_plate_t *plate;                 /* its panel and keys, see above */
+    const theme_pivot_t *pivot;                 /* its words on a plain ground, see above */
     struct {
         lv_obj_t *(*layout)(const np_parts_t *p);       /* places Music's parts (theme_kit.h); returns the bar to seek on */
         void (*track)(const track_state_t *st, const char *format);     /* another song: its place in the list, "FLAC / 1411 kbps ..." */
@@ -81,8 +121,13 @@ typedef struct theme_module {
         void (*create)(lv_obj_t *root);
         void (*build)(void);                    /* the user chose other ones */
         void (*paint)(void);
+        void (*shown)(int on);                  /* opened or left, also with the light */
         lv_obj_t *(*button)(int slot);
     } qs;
+    struct {                                    /* the page behind Accent colour, NULL = the shared ring of colours */
+        void (*create)(lv_obj_t *root);
+        void (*open)(void);                     /* again: from the saved one */
+    } accent;
     lv_obj_t *(*volume_bar)(lv_obj_t *panel);   /* fills the volume popup; returns its slider */
     void (*volume_dress)(lv_obj_t *panel, lv_obj_t *arc, lv_obj_t *number);    /* the shared volume dial, in its own look */
     void (*volume_level)(int v, int max);
@@ -94,6 +139,7 @@ typedef struct theme_module {
     struct {                                    /* the start, over the empty CANVAS; t = 0..1, it fades out at the end by itself */
         void (*build)(lv_obj_t *root);
         void (*frame)(float t);
+        int dark_cover;                         /* until its first frame the glass is dark, whatever CANVAS is */
     } splash;
     void (*ground)(lv_obj_t *root);             /* paints a screen's background, NULL = the plain CANVAS */
     lv_obj_t *(*veil)(lv_obj_t *p, int y, int h, int down);     /* that background again over rows y..y+h-1, clear at its lower (down) or upper edge */
@@ -108,6 +154,7 @@ typedef struct theme_module {
     } menu;
     int plain_sheets;                           /* sheets come up as in Dunkel, though it draws screens of its own */
     int overlay_last;                           /* its overlay on a sheet has to stay the last child, above what is added later */
+    int ringlike;                               /* what is on wears the accent and covers have a ring (th_ringlike()) */
     int framed;                                 /* buttons and keys are frames with small corners; what is on is filled with ink */
     int pixels;                                 /* its type is made of pixels: so are the drawn pictures */
     int bare_type;                              /* its type lacks the magnifier and the apps' symbols: the shared icon faces stand behind it */
@@ -134,6 +181,7 @@ typedef struct theme_module {
     /* settings and words */
     const setting_t *settings;                  /* its own rows, on its own page in this order */
     int nsettings;
+    const char *const *rows_beside;             /* row by row: the shared one (settings_display.h) after which it stands; NULL = its own page */
     const char *const *hides;                   /* shared rows that do nothing here, by key, or by label if they have none; NULL at the end */
     const char *(*hint)(int id);                /* a first-use tip in the theme's own words, NULL = the shared one */
     int play_hint_first;                        /* how to pause can't be seen: that tip comes before every other */
@@ -146,6 +194,12 @@ const theme_module_t *theme_module(void);       /* the running theme's, NULL whe
 const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a theme without a folder is empty */
 static inline const theme_plate_t *plate(void) {        /* the panel and keys of the running theme, NULL = it has none */
     return themed()->plate;
+}
+static inline const theme_pivot_t *pivot(void) {        /* the running theme's words on a plain ground, NULL = it has none */
+    return themed()->pivot;
+}
+static inline const lv_font_t *pivot_face(pivot_face_t i) {
+    return pivot() ? pivot()->face[i] : theme_font(THEME_FONT_UI_16);
 }
 const theme_module_t *theme_module_id(int id);  /* any theme's */
 extern const theme_module_t *const theme_modules[];             /* all of them, NULL at the end */

@@ -5,12 +5,11 @@
 #include "theme.h"
 #include "theme_module.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
 #include "textutil.h"
 #include <math.h>
 #include <stdlib.h>
-LV_FONT_DECLARE(font_zune_regular_13)
-LV_FONT_DECLARE(font_zune_regular_16)
+
+
 #include "musicdb.h"
 #include <sys/stat.h>
 #include <string.h>
@@ -404,7 +403,7 @@ void songinfo_create(lv_obj_t *root)
         g_val[i] = v;
         if (i == F_TITLE || i == F_ARTIST) lv_obj_add_flag(cell, LV_OBJ_FLAG_HIDDEN);   /* shown in the header instead */
     }
-    if (th_zune()) {
+    if (pivot()) {
         zsi_build(root, list);
         return;
     }
@@ -643,8 +642,8 @@ static void zsi_build(lv_obj_t *root, lv_obj_t *list) {
         lv_obj_t *c = lv_obj_get_child(root, i);
         if (c != list && c != g_ring && c != g_cover && c != g_title && c != g_artist) lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
     }
-    zune_pivot(root, "info", NULL);
-    zune_status(root, SCR_SONGINFO);
+    pivot()->title(root, "info", NULL);
+    pivot()->status(root, SCR_SONGINFO);
     g_zlist = list;
     kit_keep(list);
     lv_obj_set_pos(list, 0, 100);
@@ -659,12 +658,12 @@ static void zsi_build(lv_obj_t *root, lv_obj_t *list) {
         lv_obj_set_style_pad_row(g_cell[i], 2, 0);
         lv_obj_set_width(g_key[i], LV_SIZE_CONTENT);
         lv_obj_set_style_text_align(g_key[i], LV_TEXT_ALIGN_LEFT, 0);
-        lv_obj_set_style_text_font(g_key[i], zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(g_key[i], ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
         lv_obj_set_style_text_color(g_key[i], TC(TEXT_MUTED), 0);
-        lv_obj_set_style_text_font(g_val[i], zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(g_val[i], ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
         lv_obj_set_style_text_color(g_val[i], TC(TEXT_PRIMARY), 0);
         lv_label_set_long_mode(g_val[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_height(g_val[i], lv_font_get_line_height(&font_zune_regular_16));
+        lv_obj_set_height(g_val[i], lv_font_get_line_height(pivot_face(PIVOT_REGULAR_16)));
         kit_keep(g_cell[i]);
         kit_keep(g_key[i]);
         kit_keep(g_val[i]);
@@ -777,7 +776,7 @@ void songinfo_output_tick(void)
         lv_obj_remove_flag(g_cell[F_OUTPUT], LV_OBJ_FLAG_HIDDEN);
     }
     else lv_obj_add_flag(g_cell[F_OUTPUT], LV_OBJ_FLAG_HIDDEN);
-    if (th_zune() && !g_zsi_pending) {
+    if (pivot() && !g_zsi_pending) {
         g_zsi_pending = 1;
         lv_async_call(zsi_async, NULL);
     }   /* rows moved: re-curve them */
@@ -906,7 +905,7 @@ void songinfo_set(const track_state_t *st)
     lv_label_set_text(g_key[F_ARTIST],   th_null() ? (book ? "AUTHOR" : "ARTIST") : (book ? "Author" : "Artist"));
     lv_label_set_text(g_key[F_ALBUM],    th_null() ? (book ? "READ" : "ALBUM") : (book ? "Progress" : "Album"));
     lv_label_set_text(g_key[F_DURATION], th_null() ? "LENGTH" : (book ? "Total length" : "Duration"));
-    if (th_zune()) {                                                        /* its keys are lower case */
+    if (pivot()) {                                                        /* its keys are lower case */
         static const int K[] = { F_ARTIST, F_ALBUM, F_DURATION };
         for (int k = 0; k < 3; k++) {
             char low[32];

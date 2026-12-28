@@ -16,9 +16,8 @@
 #include "musicdb.h"
 #include "ipc.h"
 #include <stdint.h>
-#include "zune_dial.h"
-#include "zune_thumbs.h"
-#include "lvgl/src/misc/lv_event_private.h"   /* Zune: run a context action as if its button was clicked */
+#include "thumbs.h"
+#include "lvgl/src/misc/lv_event_private.h"   /* Pivot: run a context action as if its button was clicked */
 #include "textutil.h"
 #include "disco.h"
 #include "main.h"
@@ -294,12 +293,12 @@ static void build_menu(lv_obj_t *box);
 void npmenu_refresh_art(void) {
     build_menu(g_box_menu);
 }   /* SCR_NPMENU shown */
-/* ---- Zune: the actions menu and the play-mode list, as dials (Figma: 11 "Now playing - actions", 16 "Play mode") ----
+/* ---- Pivot: the actions menu and the play-mode list, as dials (Figma: 11 "Now playing - actions", 16 "Play mode") ----
  * Tapping the title on Now Playing (or swiping to the hub) opens the actions; "play mode" swaps the same screen to the
  * mode list, and picking a mode returns to Now Playing. */
 static lv_obj_t *g_zbox;
-static void zune_actions(lv_obj_t *box, const track_state_t *st);
-static void zune_header(lv_obj_t *box, const char *text, int with_art) {
+static void pivot_actions(lv_obj_t *box, const track_state_t *st);
+static void pivot_header(lv_obj_t *box, const char *text, int with_art) {
     lv_obj_t *row = lv_obj_create(box);
     lv_obj_remove_style_all(row);
     kit_keep(row);
@@ -332,7 +331,7 @@ static void zune_header(lv_obj_t *box, const char *text, int with_art) {
     lv_obj_set_style_text_font(l, TF(UI_12), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
 }
-static void zune_run(lv_event_cb_t cb) {
+static void pivot_run(lv_event_cb_t cb) {
     lv_event_t ev;
     memset(&ev, 0, sizeof ev);
     ev.code = LV_EVENT_CLICKED;
@@ -341,25 +340,25 @@ static void zune_run(lv_event_cb_t cb) {
 /* play mode: Figma order, then Single (a stock mode the design left out) */
 static const int ZPM_MODE[5] = { 0, 3, 2, 1, 4 };
 static const char *const ZPM_LABEL[5] = { "in order", "repeat all", "repeat one", "shuffle", "single" };
-static void zune_pm_pick(int i) {
+static void pivot_pm_pick(int i) {
     if (i < 0 || i >= 5) return;
     ui_np_set_playmode(ZPM_MODE[i]);
     screen_back();
 }
-static void zune_playmode(lv_obj_t *box) {
+static void pivot_playmode(lv_obj_t *box) {
     lv_obj_clean(box);
     int cur = simple_cfg_get_int("work_mode", 0), focus = 0;
     for (int i = 0; i < 5; i++) if (ZPM_MODE[i] == cur) focus = i;
-    zdial_build(box, ZPM_LABEL, 5, focus, zune_pm_pick, 56, "npmenu.zune.mode");
+    pivot()->dial.build(box, ZPM_LABEL, 5, focus, pivot_pm_pick, 56, "npmenu.zune.mode");
     /* the stock play-mode glyphs (Figma 16): arrow = in order, loop = repeat all, loop + 1 = repeat one, shuffle; single
      * = arrow + 1 */
-    zdial_set_icon(0, "\xEF\x85\xB8", NULL);
-    zdial_set_icon(1, LV_SYMBOL_LOOP, NULL);
-    zdial_set_icon(2, LV_SYMBOL_LOOP, "1");
-    zdial_set_icon(3, LV_SYMBOL_SHUFFLE, NULL);
-    zdial_set_icon(4, "\xEF\x85\xB8", "1");
-    zdial_set_color(focus, TC(ACCENT_PRIMARY));         /* the mode that's on */
-    zdial_set_bottom(268);
+    pivot()->dial.icon(0, "\xEF\x85\xB8", NULL);
+    pivot()->dial.icon(1, LV_SYMBOL_LOOP, NULL);
+    pivot()->dial.icon(2, LV_SYMBOL_LOOP, "1");
+    pivot()->dial.icon(3, LV_SYMBOL_SHUFFLE, NULL);
+    pivot()->dial.icon(4, "\xEF\x85\xB8", "1");
+    pivot()->dial.colour(focus, TC(ACCENT_PRIMARY));         /* the mode that's on */
+    pivot()->dial.bottom(268);
     lv_obj_t *h = lv_label_create(box);
     kit_keep(h);
     lv_label_set_text(h, "play mode");
@@ -371,7 +370,7 @@ static void zune_playmode(lv_obj_t *box) {
 /* ---- Zune sleep timer (Figma 17 + 66): a dial of minutes - drag round it to set 5 to 120, ticks every 15, 0 at the
  * top - with the minutes huge in the middle, when it stops, what happens then (pause / power off) and "start". While
  * it runs the arc shrinks with the time left, with "+15 min" and "cancel timer". ---- */
-LV_FONT_DECLARE(font_zune_light_96)
+
 static lv_obj_t *g_zs_arc, *g_zs_big, *g_zs_sub, *g_zs_then[3], *g_zs_under, *g_zs_go, *g_zs_plus, *g_zs_cancel;
 static lv_timer_t *g_zs_tm;
 static int g_zs_min = 45, g_zs_drag;
@@ -450,7 +449,7 @@ static void zs_touch_cb(lv_event_t *e) {
     }
     else if (c == LV_EVENT_PRESSING && g_zs_drag) zs_set_from(p);
     else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
-        if (g_zs_drag) simple_cfg_set_int("zune_sleep_min", g_zs_min);
+        if (g_zs_drag) simple_cfg_set_int(pivot()->sleep_key, g_zs_min);
         g_zs_drag = 0;
     }
 }
@@ -461,7 +460,7 @@ static void zs_then_cb(lv_event_t *e) {
 static void zs_start_cb(lv_event_t *e) {
     (void)e;
     ui_set_sleep_timer(g_zs_min);
-    zune_status_refresh();
+    pivot()->status_now();
     zs_paint();
     char t[48];
     snprintf(t, sizeof t, "Sleep in %d min", g_zs_min);
@@ -474,14 +473,14 @@ static void zs_plus_cb(lv_event_t *e) {
     int m = (secs + 59) / 60 + 15;
     if (m > 120) m = 120;
     ui_set_sleep_timer(m);
-    zune_status_refresh();
+    pivot()->status_now();
     zs_paint();
 }
 static void zs_cancel_cb(lv_event_t *e) {
     (void)e;
     ui_set_sleep_timer(0);
     simple_cfg_set_int("sleep_idx", 0);
-    zune_status_refresh();
+    pivot()->status_now();
     zs_paint();
     ui_toast("Sleep timer off");
 }
@@ -507,9 +506,9 @@ static lv_obj_t *zs_text(lv_obj_t *box, const char *t, const lv_font_t *f, lv_co
     }
     return l;
 }
-static void zune_sleep(lv_obj_t *box) {
+static void pivot_sleep(lv_obj_t *box) {
     lv_obj_clean(box);
-    g_zs_min = simple_cfg_get_int("zune_sleep_min", 45);
+    g_zs_min = simple_cfg_get_int(pivot()->sleep_key, 45);
     if (g_zs_min < 5 || g_zs_min > 120) g_zs_min = 45;
     lv_obj_t *touch = lv_obj_create(box);
     lv_obj_remove_style_all(touch);
@@ -563,7 +562,7 @@ static void zune_sleep(lv_obj_t *box) {
             lv_obj_set_pos(n, (int)(180 + 122 * cos(a)) - lv_obj_get_width(n) / 2, (int)(180 + 122 * sin(a)) - lv_obj_get_height(n) / 2);
         }
     }
-    g_zs_big = zs_text(box, "45", &font_zune_light_96, TC(TEXT_PRIMARY), 80, NULL, NULL, NULL);
+    g_zs_big = zs_text(box, "45", pivot_face(PIVOT_LIGHT_96), TC(TEXT_PRIMARY), 80, NULL, NULL, NULL);
     lv_obj_set_style_text_letter_space(g_zs_big, -4, 0);
     g_zs_sub = zs_text(box, "", TF(UI_14), TC(TEXT_MUTED), 186, NULL, NULL, NULL);
     lv_obj_t *then = lv_obj_create(box);
@@ -620,84 +619,84 @@ static void ctx_mix_cb(lv_event_t *e) {
     instant_mix();
 }
 static int g_zfirst;                                        /* the dial's first entry in SHEET_ORDER: 1 without Mix */
-static int zune_row(int act) {
+static int pivot_row(int act) {
     int row = 0;
     while (SHEET_ORDER[row] != act) row++;
     return row - g_zfirst;
 }
-static void zune_fav_paint(void) {
-    int row = zune_row(ZA_FAV);
-    zdial_set_text(row, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
-    zdial_set_color(row, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
+static void pivot_fav_paint(void) {
+    int row = pivot_row(ZA_FAV);
+    pivot()->dial.text(row, "favourite");   /* on: magenta (Open Sans has no heart glyph) */
+    pivot()->dial.colour(row, g_fav ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY));
 }
-static void zune_act_pick(int i) {
+static void pivot_act_pick(int i) {
     switch (i) {
         case ZA_ADDQ:
-            zune_run(ctx_queue_add_cb);
+            pivot_run(ctx_queue_add_cb);
             break;
         case ZA_MIX:
-            zune_run(ctx_mix_cb);
+            pivot_run(ctx_mix_cb);
             break;
         case ZA_IMM:
             shortcut_run("immersive");
             break;
         case ZA_MOOD:
-            if (sphere_ui_enabled()) zune_run(ctx_mood_cb);
+            if (sphere_ui_enabled()) pivot_run(ctx_mood_cb);
             else ui_toast("SongSphere is off: Settings > Playback");
             break;
         case ZA_FAV:
-            zune_run(ctx_fav_cb);
-            zune_fav_paint();
+            pivot_run(ctx_fav_cb);
+            pivot_fav_paint();
             break;
         case ZA_ALBUM:
-            zune_run(ctx_album_cb);
+            pivot_run(ctx_album_cb);
             break;
         case ZA_ARTIST:
-            zune_run(ctx_artist_cb);
+            pivot_run(ctx_artist_cb);
             break;
         case ZA_PLAYLIST:
-            zune_run(ctx_addpl_cb);
+            pivot_run(ctx_addpl_cb);
             break;
         case ZA_QUEUE:
             queue_open();
             break;
         case ZA_MODE:
-            if (g_zbox) zune_playmode(g_zbox);
+            if (g_zbox) pivot_playmode(g_zbox);
             break;
         case ZA_LYRICS:
-            zune_run(ctx_lyrics_cb);
+            pivot_run(ctx_lyrics_cb);
             break;
         case ZA_INFO:
-            zune_run(ctx_info_cb);
+            pivot_run(ctx_info_cb);
             break;
         case ZA_SLEEP:
-            if (g_zbox) zune_sleep(g_zbox);
+            if (g_zbox) pivot_sleep(g_zbox);
             break;
         case ZA_EQ:
-            zune_run(hub_eq_open_cb);
+            pivot_run(hub_eq_open_cb);
             break;
         case ZA_TAGS:
-            zune_run(tags_cb);
+            pivot_run(tags_cb);
             break;
     }
 }
-static void zune_dial_pick(int k) {
-    if (k >= 0 && k + g_zfirst < SHEET_N) zune_act_pick(SHEET_ORDER[k + g_zfirst]);
+static void pivot_dial_pick(int k) {
+    if (k >= 0 && k + g_zfirst < SHEET_N) pivot_act_pick(SHEET_ORDER[k + g_zfirst]);
 }
-static void zune_actions(lv_obj_t *box, const track_state_t *st) {
+static void pivot_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
     npmenu_set(st);                                    /* the track this menu acts on */
     lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
     g_zfirst = !instant_mix_shown();
-    zdial_build(box, ZA_LABEL + g_zfirst, SHEET_N - g_zfirst, g_zfirst, zune_dial_pick, 56, "npmenu.zune");
-    zune_fav_paint();
+    pivot()->dial.build(box, ZA_LABEL + g_zfirst, SHEET_N - g_zfirst, g_zfirst, pivot_dial_pick, 56, "npmenu.zune");
+    pivot_fav_paint();
     const char *ml = mood_label(st, "mood", 1);
-    if (ml) zdial_set_text(zune_row(ZA_MOOD), ml);
+    if (ml) pivot()->dial.text(pivot_row(ZA_MOOD), ml);
     char t[200];
     if (st && st->have_track) snprintf(t, sizeof t, "%.90s%s%.90s", st->title, st->artist[0] ? " \xC2\xB7 " : "", st->artist);
     else snprintf(t, sizeof t, "nothing playing");
-    zune_header(box, t, 1);
+    pivot_header(box, t, 1);
 }
 static void sheet_pick(lv_event_t *e) {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
@@ -713,10 +712,10 @@ static void sheet_pick(lv_event_t *e) {
         return;
     }
     if (i == ZA_FAV) {
-        zune_run(ctx_fav_cb);
+        pivot_run(ctx_fav_cb);
         return;
     }
-    zune_act_pick(i);
+    pivot_act_pick(i);
 }
 __attribute__((unused)) static void track_actions(lv_obj_t *box, const track_state_t *st) {
     g_zbox = box;
@@ -736,7 +735,7 @@ static lv_obj_t *g_cl_fav;
 static void column_pick(lv_event_t *e) {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
     if (k >= 0 && k < SHEET_N && SHEET_ORDER[k] == ZA_FAV) {
-        zune_run(ctx_fav_cb);
+        pivot_run(ctx_fav_cb);
         if (g_cl_fav) lv_label_set_text(g_cl_fav, g_fav ? "On" : "Off");
         return;
     }
@@ -778,7 +777,7 @@ static void column_actions(lv_obj_t *box, const track_state_t *st, int book) {
 }
 static int g_zsleep_direct;
 void npmenu_open_sleep(void) {
-    if (!th_zune()) {                                          /* the other themes: the timer in Settings */
+    if (!pivot()) {                                          /* the other themes: the timer in Settings */
         setlist_open("Sleep timer");
         return;
     }
@@ -796,13 +795,13 @@ static void build_menu(lv_obj_t *box) {
     track_state_t st;
     ipc_get_state(&st);
     int book = st.path[0] && mdb_is_book_path(st.path);
-    if (th_zune() && g_zsleep_direct) {
+    if (pivot() && g_zsleep_direct) {
         g_zsleep_direct = 0;
         g_zbox = box;
         npmenu_set(&st);
         lv_obj_set_style_bg_color(box, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-        zune_sleep(box);
+        pivot_sleep(box);
         return;
     }
     int ring = !book && (th_disco() || th_simple() || th_null());   /* the round menu, as the Library's album menu */
@@ -810,10 +809,10 @@ static void build_menu(lv_obj_t *box) {
         column_actions(box, &st, book);
         return;
     }
-    if (th_zune() && !book) {
-        zune_actions(box, &st);
+    if (pivot() && !book) {
+        pivot_actions(box, &st);
         return;
-    }   /* Zune: the actions as a dial (audiobooks keep their own four) */
+    }   /* Pivot: the actions as a dial (audiobooks keep their own four) */
     g_menu_bg = lv_image_create(box);                           /* the album's blurred wash, dimmed */
     lv_obj_set_size(g_menu_bg, 360, 360);
     lv_obj_clear_flag(g_menu_bg, LV_OBJ_FLAG_CLICKABLE);
@@ -949,7 +948,7 @@ void plpick_set_song(const char *path, int pos_id, const char *title) {
     g_pick_sub = g_pick_path[0] && mdb_song_subtrack_verified(g_pick_path, pos_id, title, &g_pick_track, NULL, NULL);
     /* the path alone names several tracks and none was established: never add them all */
     g_pick_unsure = g_pick_path[0] && !g_pick_sub && mdb_song_multi(g_pick_path);
-    plpick_reload();                  /* the playlists as they are now; Zune: the ticks and the title follow the song */
+    plpick_reload();                  /* the playlists as they are now; Pivot: the ticks and the title follow the song */
 }
 void plpick_set_group(const char *col, const char *val) {
     screen_need(SCR_PLPICK);
@@ -1008,7 +1007,7 @@ static int pick_add_to(long pid) {
 void plpick_set_folder(const char *dir) {
     plpick_set_song(NULL, 0, NULL);
     snprintf(g_pick_folder, sizeof g_pick_folder, "%s", dir ? dir : "");
-    if (th_zune()) plpick_reload();
+    if (pivot()) plpick_reload();
 }
 static lv_timer_t *g_pick_timer;
 static void pick_toast_hide_cb(lv_timer_t *t) {
@@ -1017,7 +1016,7 @@ static void pick_toast_hide_cb(lv_timer_t *t) {
     g_pick_timer = NULL;
 }
 static void pick_toast(const char *msg) {
-    if (th_zune() || screen_current() != SCR_PLPICK) {
+    if (pivot() || screen_current() != SCR_PLPICK) {
         ui_toast(msg);
         return;
     }                         /* Zune, or added from elsewhere (Dunkel's sheet): the shared toast */
@@ -1167,7 +1166,7 @@ static void pick_new_cb(lv_event_t *e) {
 static void zpick_reload(void);
 static void plpick_reload(void) {
     if (!g_pick_list) return;
-    if (th_zune()) {
+    if (pivot()) {
         zpick_reload();
         return;
     }
@@ -1192,7 +1191,7 @@ static void plpick_reload(void) {
 }
 static void zpick_create(lv_obj_t *root);
 void plpick_create(lv_obj_t *root) {
-    if (th_zune()) {
+    if (pivot()) {
         zpick_create(root);
         return;
     }
@@ -1216,7 +1215,7 @@ void plpick_create(lv_obj_t *root) {
 
 /* ---- Zune add-to-playlist (Figma 68): "add <song> to...", new playlist in a ring, each playlist with its mosaic and a
  * tick - filled when the song is already in it; a tap adds (or, for one song, takes it out again); done goes back ---- */
-LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_regular_16)
+
 static lv_obj_t *g_zpick_hdr, *g_zpick_hdr_l, *g_zpick_art;
 static long g_zpick_done[64];
 static int g_zpick_nd;              /* a group already added this visit (shows ticked) */
@@ -1342,12 +1341,12 @@ static void zpick_reload(void) {
     lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *p = lv_label_create(ring);
     lv_label_set_text(p, "+");
-    lv_obj_set_style_text_font(p, zune_font(&font_zune_light_24), 0);
+    lv_obj_set_style_text_font(p, ui_font_intl(pivot_face(PIVOT_LIGHT_24)), 0);
     lv_obj_set_style_text_color(p, TC(ACCENT_PRIMARY), 0);
     lv_obj_align(p, LV_ALIGN_CENTER, 0, -2);
     lv_obj_t *nl = lv_label_create(nr);
     lv_label_set_text(nl, "new playlist");
-    lv_obj_set_style_text_font(nl, zune_font(&font_zune_light_21), 0);
+    lv_obj_set_style_text_font(nl, ui_font_intl(pivot_face(PIVOT_LIGHT_21)), 0);
     lv_obj_set_style_text_color(nl, TC(ACCENT_PRIMARY), 0);
     lv_obj_align(nl, LV_ALIGN_LEFT_MID, 52, 0);
     ui_on(nr, pick_new_cb, LV_EVENT_CLICKED, NULL, "plpick.zune.new", UI_CORE);
@@ -1365,7 +1364,7 @@ static void zpick_reload(void) {
         lv_obj_t *l = lv_label_create(r);
         lv_label_set_text(l, names[i]);
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_light_21), 0);
+        lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_LIGHT_21)), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         lv_obj_set_width(l, lv_pct(60));
         lv_obj_align(l, LV_ALIGN_LEFT_MID, 52, 0);
@@ -1435,7 +1434,7 @@ static void zpick_create(lv_obj_t *root) {
     lv_obj_set_style_opa(dn, LV_OPA_50, LV_STATE_PRESSED);
     lv_obj_t *dl = lv_label_create(dn);
     lv_label_set_text(dl, "done");
-    lv_obj_set_style_text_font(dl, zune_font(&font_zune_regular_16), 0);
+    lv_obj_set_style_text_font(dl, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
     lv_obj_set_style_text_color(dl, TC(ACCENT_PRIMARY), 0);
     ui_on(dn, zpick_done_cb, LV_EVENT_CLICKED, NULL, "plpick.zune.done", UI_CORE);
     g_zpick_hdr = lv_obj_create(root);
@@ -1449,7 +1448,7 @@ static void zpick_create(lv_obj_t *root) {
     lv_obj_remove_flag(g_zpick_hdr, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     g_zpick_hdr_l = lv_label_create(g_zpick_hdr);
     lv_label_set_long_mode(g_zpick_hdr_l, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_font(g_zpick_hdr_l, zune_font(&font_zune_regular_13), 0);
+    lv_obj_set_style_text_font(g_zpick_hdr_l, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
     lv_obj_set_style_text_color(g_zpick_hdr_l, TC(TEXT_PRIMARY), 0);
     zpick_reload();
 }

@@ -5,7 +5,6 @@
  * "Disco!" (Monoton, the "!" in the accent colour) stands on black for a moment with a few sparkles on it. It then
  * spins and flies at the viewer; at speed its strokes smear into the grooves of a disc, and the disc's hole grows until
  * only Home (Disco's Music screen) is left. The name is up from the moment the theme is known. 1.9 s, once per boot, on lv_layer_top; it swallows taps and deletes itself.
- * Zune and Graphite have their own splashes, at the end of this file.
  *
  * Cost on the GPU-less renderer: one opaque 360 px picture per frame, filled here. The word is kept unrolled (1024
  * angles x 180 radii), so spinning is an offset, coming closer is a radius table and the blur is a running sum along
@@ -17,7 +16,6 @@
 #include "theme_fonts.h"
 #include "theme_kit.h"
 #include "textutil.h"
-#include "zune_dial.h"
 #include "fb_pan.h"
 #include <math.h>
 #include <pthread.h>
@@ -29,7 +27,7 @@
 #include <time.h>
 
 #define SP_MS   1900            /* the whole splash */
-#define SP_LIST_MS 2600         /* Zune, and a theme with its own */
+#define SP_LIST_MS 2600         /* a theme with its own */
 #define T_SNAP  880             /* Home is drawn into its picture (the name is standing still) */
 #define T_STILL 200             /* where the glitter starts when the name has been up since splash_early */
 #define T_SPIN  960             /* the name starts to turn */
@@ -78,7 +76,7 @@ float splash_ease(float t) {
 }
 
 /* ---- the name, once ---- */
-static lv_obj_t *plain(lv_obj_t *parent);
+lv_obj_t *splash_plain(lv_obj_t *parent);
 static lv_obj_t *word_label(lv_obj_t *parent, const char *s) {
     lv_obj_t *l = lv_label_create(parent);
     kit_keep(l);
@@ -339,13 +337,8 @@ int splash_loading(void) {
 }
 
 /* ---- the timeline ---- */
-static void zframe(float t);
 static void splash_frame(int ms) {
-    float t = ms / (float)(th_zune() || themed()->splash.build ? SP_LIST_MS : SP_MS);
-    if (th_zune()) {
-        zframe(t);
-        return;
-    }
+    float t = ms / (float)(themed()->splash.build ? SP_LIST_MS : SP_MS);
     if (themed()->splash.build) {
         themed()->splash.frame(t);
         lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - splash_seg(t, 0.9f, 1))), 0);
@@ -429,14 +422,14 @@ static void splash_tick(lv_timer_t *t) {
     }
     splash_frame(g_sp.ms);
 }
-static lv_obj_t *plain(lv_obj_t *parent) {
+lv_obj_t *splash_plain(lv_obj_t *parent) {
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
     kit_keep(o);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     return o;
 }
-static lv_obj_t *bare_arc(lv_obj_t *parent, int r, int w, lv_color_t c, lv_opa_t opa) {
+lv_obj_t *splash_arc(lv_obj_t *parent, int r, int w, lv_color_t c, lv_opa_t opa) {
     lv_obj_t *a = lv_arc_create(parent);
     lv_obj_remove_style_all(a);
     kit_keep(a);
@@ -450,11 +443,9 @@ static lv_obj_t *bare_arc(lv_obj_t *parent, int r, int w, lv_color_t c, lv_opa_t
     lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_INDICATOR);
     return a;
 }
-static int zbuild(void);
 static int build(void) {
-    if (th_zune()) return zbuild();
     const int own = themed()->splash.build != NULL;
-    g_sp.root = plain(lv_layer_top());
+    g_sp.root = splash_plain(lv_layer_top());
     lv_obj_set_size(g_sp.root, 360, 360);
     lv_obj_set_style_bg_color(g_sp.root, own ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
     lv_obj_set_style_bg_opa(g_sp.root, LV_OPA_COVER, 0);
@@ -476,10 +467,10 @@ static int build(void) {
 void splash_cover(void) {
     if (g_sp.root) lv_obj_move_foreground(g_sp.root);       /* over what was built since splash_early */
     if (g_cover || g_sp.root) return;
-    g_cover = plain(lv_layer_top());
+    g_cover = splash_plain(lv_layer_top());
     kit_bare(g_cover);          /* or a theme makes it a dialog's see-through scrim, and Home shows through */
     lv_obj_set_size(g_cover, 360, 360);
-    lv_obj_set_style_bg_color(g_cover, themed()->splash.build ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
+    lv_obj_set_style_bg_color(g_cover, themed()->splash.build && !themed()->splash.dark_cover ? TC(CANVAS) : TC(FIXED_SPLASH_BG), 0);
     lv_obj_set_style_bg_opa(g_cover, LV_OPA_COVER, 0);
     lv_obj_add_flag(g_cover, LV_OBJ_FLAG_CLICKABLE);
 }
@@ -491,7 +482,7 @@ static void cover_off(void) {
 }
 /* Building the screens and connecting to the player takes seconds on a Disc: the name is up meanwhile, glittering. */
 void splash_early(void) {
-    if (g_sp.root || th_zune() || themed()->splash.build) return;     /* these keep the boot picture until splash_cover */
+    if (g_sp.root || themed()->splash.build) return;     /* these keep the boot picture until splash_cover */
     if (!build()) {
         splash_free();
         return;
@@ -537,79 +528,4 @@ void splash_test_frame(int ms) {
     if (!g_sp.root && !build()) return;
     if (g_w && ms >= T_SNAP && !g_sp.home) under_snap();
     splash_frame(ms);
-}
-
-/* ==== Zune (Figma 01): "disc" in Light 64 with an accent dot, "snowsky" small and spaced under it, a hairline ring on
- * the rim with an accent loader sweeping round it; in, a turn or two, out to Home ==== */
-LV_FONT_DECLARE(font_zune_light_64) LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_regular_12)
-static lv_obj_t *g_zword, *g_zdot, *g_zsub, *g_zload;
-static int zbuild(void) {
-    g_sp.root = plain(lv_layer_top());
-    lv_obj_set_size(g_sp.root, 360, 360);
-    lv_obj_set_style_bg_color(g_sp.root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(g_sp.root, LV_OPA_COVER, 0);
-    lv_obj_add_flag(g_sp.root, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *tr = bare_arc(g_sp.root, 176, 2, TC(CONTROL_TRACK), LV_OPA_COVER);
-    lv_arc_set_bg_angles(tr, 0, 360);
-    g_zload = bare_arc(g_sp.root, 176, 3, ui_current_accent(), LV_OPA_COVER);
-    lv_obj_set_style_arc_rounded(g_zload, true, LV_PART_MAIN);
-    lv_arc_set_bg_angles(g_zload, 270, 330);
-    g_zword = lv_label_create(g_sp.root);
-    kit_keep(g_zword);
-    lv_label_set_text(g_zword, "disc");
-    lv_obj_set_style_text_font(g_zword, &font_zune_light_64, 0);
-    lv_obj_set_style_text_color(g_zword, TC(TEXT_PRIMARY), 0);
-    lv_obj_update_layout(g_zword);
-    int w = lv_obj_get_width(g_zword), h = lv_obj_get_height(g_zword);
-    lv_obj_set_pos(g_zword, 180 - (w + 14) / 2, 174 - h / 2 - 8);
-    g_zdot = plain(g_sp.root);
-    lv_obj_set_size(g_zdot, 10, 10);
-    lv_obj_set_style_radius(g_zdot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(g_zdot, ui_current_accent(), 0);
-    lv_obj_set_style_bg_opa(g_zdot, LV_OPA_COVER, 0);
-    lv_obj_set_pos(g_zdot, 180 - (w + 14) / 2 + w + 4, 174 - h / 2 - 8 + h - 18);
-    g_zsub = lv_label_create(g_sp.root);
-    kit_keep(g_zsub);
-    lv_label_set_text(g_zsub, "snowsky");
-    lv_obj_set_style_text_font(g_zsub, &font_zune_semibold_11, 0);
-    lv_obj_set_style_text_letter_space(g_zsub, 3, 0);
-    lv_obj_set_style_text_color(g_zsub, TC(TEXT_MUTED), 0);
-    lv_obj_align(g_zsub, LV_ALIGN_TOP_MID, 0, 222);
-    /* which build booted: VERSION from the launcher's run record ("2.6.1-zune27" -> "zune27"), so an update can be confirmed */
-    char ver[48] = "";
-    const char *ev = getenv("ZSPLASH_VER");
-    if (ev) snprintf(ver, sizeof ver, "%s", ev);
-    else {
-        FILE *f = fopen("/tmp/.diskos_run", "r");
-        char ln[160];
-        if (f) {
-            while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "VERSION=", 8)) {
-                ln[strcspn(ln, "\r\n")] = 0;
-                text_copy(ver, sizeof ver, ln + 8);
-                break;
-            }
-            fclose(f);
-        }
-    }
-    if (ver[0] && strcmp(ver, "flashed")) {
-        const char *v = strchr(ver, '-');
-        v = v ? v + 1 : ver;
-        lv_obj_t *vl = lv_label_create(g_sp.root);
-        kit_keep(vl);
-        lv_label_set_text(vl, v);
-        lv_obj_set_style_text_font(vl, zune_font(&font_zune_regular_12), 0);
-        lv_obj_set_style_text_color(vl, TC(TEXT_MUTED), 0);
-        lv_obj_align(vl, LV_ALIGN_TOP_MID, 0, 290);
-    }
-    return 1;
-}
-static void zframe(float t) {
-    float in = splash_smooth(splash_seg(t, 0, 0.18f));
-    lv_obj_set_style_opa(g_zword, (lv_opa_t)(255 * in), 0);
-    lv_obj_set_style_opa(g_zsub, (lv_opa_t)(255 * splash_smooth(splash_seg(t, 0.1f, 0.3f))), 0);
-    lv_obj_set_style_opa(g_zdot, (lv_opa_t)(255 * splash_smooth(splash_seg(t, 0.22f, 0.32f))), 0);
-    int a = 270 + (int)(720 * splash_ease(t));                                   /* two turns, easing out */
-    int len = 40 + (int)(80 * splash_smooth(splash_seg(t, 0, 0.5f)));
-    lv_arc_set_bg_angles(g_zload, a % 360, (a + len) % 360);
-    lv_obj_set_style_opa(g_sp.root, (lv_opa_t)(255 * (1 - splash_seg(t, 0.9f, 1))), 0);
 }

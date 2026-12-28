@@ -72,15 +72,15 @@ int azjump_owns_point(int x, int y) {
  * Cache the 27 positions once; repaint only after a selected-letter change. */
 static int focus_x[27], focus_y[27], focus_positions_ready;
 static char wheel_glyph(char c) {
-    return th_zune() && c >= 'A' && c <= 'Z' ? (char)(c+32) : c;
+    return pivot() && c >= 'A' && c <= 'Z' ? (char)(c+32) : c;
 }
 static const lv_font_t *wheel_font(int big) {
     if (plate()) return big ? TF(UI_36) : TF(UI_22);   /* Plate: a larger wheel; Inter with letters at 36 */
     if (th_null()) return big ? TF(UI_36) : TF(UI_16);
-    if (th_zune()) {
-        LV_FONT_DECLARE(font_zune_light_50)
-        LV_FONT_DECLARE(font_zune_regular_19)
-        return big ? &font_zune_light_50 : &font_zune_regular_19;
+    if (pivot()) {
+        
+        
+        return big ? pivot_face(PIVOT_LIGHT_50) : pivot_face(PIVOT_REGULAR_19);
     }
     return big ? TF(UI_40) : TF(UI_18);
 }
@@ -107,7 +107,7 @@ static void wheel_paint(azjump_t *a) {
 /* The letter wheel as a rim index: a few letters stand along the right edge, the current one on an accent disc at three
  * o'clock. They follow the finger continuously, and the list behind stays in view and jumps along. */
 static int rim_mode(void) {
-    return th_disco_family() || th_null() || th_zune();
+    return th_disco_family() || th_null() || pivot();
 }   /* every theme but Ring and Braun */
 static int rim_left(void) {
     return disco_mirror();
@@ -491,7 +491,7 @@ static void wheel_open(azjump_t *a) {
     a->focus = lv_obj_create(a->wheel);
     lv_obj_remove_style_all(a->focus);
     kit_keep(a->focus);
-    int b2 = plate(), cell = b2 ? 36 : 28, fd = b2 ? 44 : 34;
+    int b2 = plate() != NULL, cell = b2 ? 36 : 28, fd = b2 ? 44 : 34;
     if (b2) plate()->face(a->wheel);   /* Plate: the plain body, an orange focus key */
     lv_obj_set_size(a->focus, fd, fd);
     lv_obj_set_pos(a->focus, 180-fd/2, 46-fd/2);
@@ -534,7 +534,7 @@ static void wheel_open(azjump_t *a) {
     lv_obj_add_event_cb(hub, wheel_commit, LV_EVENT_SHORT_CLICKED, a);
     lv_obj_add_flag(hub, LV_OBJ_FLAG_EVENT_BUBBLE);
     a->selected = wheel_text(hub, "", wheel_font(1), TC(TEXT_PRIMARY));
-    lv_obj_t *hint = wheel_text(a->wheel, th_zune() ? "tap to jump" : "TAP TO JUMP", TF(UI_12), TC(ACCENT_PRIMARY));
+    lv_obj_t *hint = wheel_text(a->wheel, pivot() ? "tap to jump" : "TAP TO JUMP", TF(UI_12), TC(ACCENT_PRIMARY));
     lv_obj_set_size(hint, 170, lv_font_get_line_height(TF(UI_12))+4);
     lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(hint, 95, (b2 ? 254 : 234)-(lv_font_get_line_height(TF(UI_12))+4)/2);
@@ -644,7 +644,7 @@ static void grid_bg_cb(lv_event_t *e) {                       /* a tap outside t
 /* the keypad as it opens: above everything (Null keeps its lists in a higher layer), letters the list doesn't have
  * dimmed and untappable, the list's current letter filled in the accent */
 static void keypad_prepare(azjump_t *a) {
-    if ((!rim_mode() && !themed()->framed) || th_zune()) return;
+    if ((!rim_mode() && !themed()->framed) || pivot()) return;
     lv_obj_set_parent(a->grid, lv_layer_top());
     lv_obj_set_style_bg_color(a->grid, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(a->grid, themed()->framed ? LV_OPA_COVER : 250, 0);   /* set as it opens: no theme pass undoes it */
@@ -676,7 +676,7 @@ static void keypad_prepare(azjump_t *a) {
         else lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
     }
 }
-static void zgrid_cb(lv_event_t *e) {                        /* Zune: which tile was tapped (or none: close) */
+static void zgrid_cb(lv_event_t *e) {                        /* Pivot: which tile was tapped (or none: close) */
     lv_obj_t *g = lv_event_get_current_target(e);
     azjump_t *a = lv_obj_get_user_data(g);
     lv_point_t p;
@@ -792,7 +792,7 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
         lv_obj_set_style_text_font(l, th_simple() ? TF(UI_24) : TF(UI_20), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         lv_obj_center(l);
-        if (th_zune()) {                                            /* Figma 31: square tiles in rows that fit the glass */
+        if (pivot()) {                                            /* Figma 31: square tiles in rows that fit the glass */
             static const char *ORD = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
             static const int ROWN[5] = { 3, 6, 7, 7, 4 };
             int k = (int)(strchr(ORD, AZ[i]) - ORD), row = 0, base = 0;
@@ -807,10 +807,10 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
             lv_obj_set_style_bg_color(cell, TC(ACCENT_PRIMARY), 0);
             lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
             lv_obj_set_style_bg_color(cell, TC(TEXT_PRIMARY), LV_STATE_PRESSED);
-            LV_FONT_DECLARE(font_zune_regular_19)
+            
             char lo[2] = { (char)(AZ[i] >= 'A' && AZ[i] <= 'Z' ? AZ[i] + 32 : AZ[i]), 0 };
             lv_label_set_text(l, lo);
-            lv_obj_set_style_text_font(l, &font_zune_regular_19, 0);
+            lv_obj_set_style_text_font(l, pivot_face(PIVOT_REGULAR_19), 0);
             lv_obj_set_style_text_color(l, TC(ON_ACCENT), 0);
             kit_keep(cell);
             kit_keep(l);
@@ -818,7 +818,7 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
             lv_obj_set_user_data(cell, (void *)(intptr_t)AZ[i]);
         }
     }
-    if ((rim_mode() || themed()->framed) && !th_zune()) {   /* a round keypad - rows of 5, 6, 6, 6, 4 round keys that follow the circle */
+    if ((rim_mode() || themed()->framed) && !pivot()) {   /* a round keypad - rows of 5, 6, 6, 6, 4 round keys that follow the circle */
         static const int ROWN[5] = { 5, 6, 6, 6, 4 };
         lv_obj_set_style_bg_color(a->grid, TC(CANVAS), 0);
         lv_obj_set_style_bg_opa(a->grid, themed()->framed ? LV_OPA_COVER : 240, 0);
@@ -854,7 +854,7 @@ void azjump_create(azjump_t *a, lv_obj_t *root, azjump_cb_t jump, const char *ta
             kit_keep(cell);
         }
     }
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_set_style_bg_opa(a->grid, LV_OPA_COVER, 0);
         lv_obj_add_flag(gt, LV_OBJ_FLAG_HIDDEN);
         kit_keep(a->grid);
@@ -866,7 +866,7 @@ void azjump_show(azjump_t *a, int on) {
     if (!a->btn) return;
     if (on) {
         lv_obj_clear_flag(a->btn, LV_OBJ_FLAG_HIDDEN);
-        if (th_zune() && !wheel_mode(a)) {                    /* Zune (Figma 29:67): a 34 px magenta dot on the right rim, the current letter in it */
+        if (pivot() && !wheel_mode(a)) {                    /* Zune (Figma 29:67): a 34 px magenta dot on the right rim, the current letter in it */
             lv_obj_t *l = lv_obj_get_child(a->btn, 0);
             kit_keep(a->btn);
             kit_keep(l);
@@ -910,9 +910,9 @@ void azjump_destroy(azjump_t *a) {
     if (a->grid) lv_obj_delete(a->grid);
     memset(a, 0, sizeof *a);
 }
-/* Zune: the dot shows where the list is (its first visible row's letter, lower case) */
+/* Pivot: the dot shows where the list is (its first visible row's letter, lower case) */
 void azjump_letter(azjump_t *a, char letter) {
-    if (!th_zune() || !a || !a->btn || wheel_mode(a) || lv_obj_has_flag(a->btn, LV_OBJ_FLAG_HIDDEN)) return;
+    if (!pivot() || !a || !a->btn || wheel_mode(a) || lv_obj_has_flag(a->btn, LV_OBJ_FLAG_HIDDEN)) return;
     char t[2] = { (char)((letter >= 'A' && letter <= 'Z') ? letter + 32 : letter ? letter : '#'), 0 };
     lv_obj_t *l = lv_obj_get_child(a->btn, 0);
     if (l && strcmp(lv_label_get_text(l), t)) {

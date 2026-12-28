@@ -15,11 +15,11 @@
 #include <stdatomic.h>
 #include <unistd.h>
 #include "art.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "library.h"
 #include "ui.h"
-LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_light_50)
+
 
 /* Shared Coverflow: Zune's curved carousel, with colours and labels from the active theme.
  * Decode covers on the existing bounded worker/cache path; animate only visible card geometry.
@@ -430,7 +430,7 @@ static void aw_labels(void) {
     snprintf(cc, sizeof cc, "%d / %d", g_cur+1, g_nalb);
     lv_label_set_text(g_counter, cc);
     if (g_zpos) {
-        int st = 112 - (g_nalb > 1 ? g_cur * 62 / (g_nalb - 1) : 31);   /* Zune: a short arc travelling along the bottom rim */
+        int st = 112 - (g_nalb > 1 ? g_cur * 62 / (g_nalb - 1) : 31);   /* Pivot: a short arc travelling along the bottom rim */
         lv_arc_set_bg_angles(g_zpos, st, st + 18);
     }
 }
@@ -835,9 +835,9 @@ void albumwall_refresh(void) {
     lv_obj_set_style_bg_color(g_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_root, LV_OPA_COVER, 0);
     g_zpos = NULL;
-    lv_obj_t *heading = th_zune() ? zune_pivot(g_root, "albums", aw_back_cb) : ui_header_cb(g_root, "Albums", aw_back_cb);
+    lv_obj_t *heading = pivot() ? pivot()->title(g_root, "albums", aw_back_cb) : ui_header_cb(g_root, "Albums", aw_back_cb);
     library_category_nav(g_root, 1, heading);
-    if (th_zune()) zune_status(g_root, SCR_ALBUMWALL);
+    if (pivot()) pivot()->status(g_root, SCR_ALBUMWALL);
 
     g_nalb = g_names ? mdb_albums(g_names, g_artists, g_counts, g_names_cap) : 0;
     if (g_nalb <= 0) {
@@ -862,8 +862,8 @@ void albumwall_refresh(void) {
     lv_obj_set_style_text_font(g_initial, ui_text_font(20), 0);
     lv_obj_set_style_text_color(g_initial, TC(TEXT_MUTED), 0);
     lv_obj_align(g_initial, LV_ALIGN_TOP_MID, 0, AW_Y + AW_SRC/2 - 12);
-    if (th_zune()) {
-        lv_obj_set_style_text_font(g_initial, zune_font(&font_zune_light_50), 0);
+    if (pivot()) {
+        lv_obj_set_style_text_font(g_initial, ui_font_intl(pivot_face(PIVOT_LIGHT_50)), 0);
         lv_obj_align(g_initial, LV_ALIGN_TOP_MID, 0, AW_Y + AW_SRC/2 - 34);
     }
     lv_obj_add_flag(g_initial, LV_OBJ_FLAG_HIDDEN);
@@ -889,11 +889,11 @@ void albumwall_refresh(void) {
     lv_obj_set_style_text_font(g_counter, TF(UI_14), 0);
     lv_obj_set_style_text_color(g_counter, TC(TEXT_DISABLED), 0);
 
-    if (th_zune()) {                                      /* Zune: Light title, quiet artist, an arc instead of "3 / 12" */
-        lv_obj_set_style_text_font(g_name, zune_font(&font_zune_light_21), 0);
+    if (pivot()) {                                      /* Pivot: Light title, quiet artist, an arc instead of "3 / 12" */
+        lv_obj_set_style_text_font(g_name, ui_font_intl(pivot_face(PIVOT_LIGHT_21)), 0);
         lv_obj_set_height(g_name, 30);
         lv_obj_align(g_name, LV_ALIGN_TOP_MID, 0, 270);
-        lv_obj_set_style_text_font(g_artist, zune_font(&font_zune_regular_13), 0);
+        lv_obj_set_style_text_font(g_artist, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
         lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 298);
         lv_obj_add_flag(g_counter, LV_OBJ_FLAG_HIDDEN);
         g_zpos = lv_arc_create(g_root);

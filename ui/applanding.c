@@ -9,7 +9,7 @@
 #include "disco.h"
 #include "theme.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
@@ -57,7 +57,7 @@ static void fit(lv_obj_t *l, const char *s, const lv_font_t *f, int w, int lines
     for (int k = 0;; k++) {
         lv_point_t sz;
         lv_obj_set_style_text_font(l, f, 0);
-        if (th_zune()) zune_retype(l);                            /* Zune swaps in its own face on entry: measure that one */
+        if (pivot()) pivot()->retype(l);                            /* Zune swaps in its own face on entry: measure that one */
         const lv_font_t *own = lv_obj_get_style_text_font(l, 0), *next = theme_font_smaller(f);
         int h = lines * lv_font_get_line_height(own);
         lv_text_get_size(&sz, s, own, 0, 0, lines > 1 ? w : LV_COORD_MAX, LV_TEXT_FLAG_NONE);

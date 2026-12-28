@@ -6,7 +6,6 @@
 #include "own_theme.h"
 #include "theme.h"
 #include "theme_module.h"
-#include "zune_dial.h"
 #include "textutil.h"
 #include "theme_kit.h"
 #include "curvelist.h"
@@ -48,7 +47,7 @@ static void un_fmt_dur(int ms, char *out, size_t n) {
 static void un_note(const char *msg) {
     lv_obj_t *l = lv_label_create(g_un_list);
     char low[96];
-    if (th_zune()) {
+    if (pivot()) {
         text_lower(low, sizeof low, msg);
         msg = low;
     }
@@ -173,12 +172,12 @@ static void un_dunkel_row(int i) {
     }
 }
 
-/* Zune: the queue's look - text on black, the playing song in the accent, no boxes, nothing scrolling sideways */
-static void un_zune_row(int i) {
-    LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
+/* Pivot: the queue's look - text on black, the playing song in the accent, no boxes, nothing scrolling sideways */
+static void un_pivot_row(int i) {
+    
     const mdb_qrow_t *q = &g_un_rows[i];
     int cur = i == 0;
-    const lv_font_t *ft = zune_font(&font_zune_light_24), *fs = zune_font(&font_zune_regular_17);
+    const lv_font_t *ft = ui_font_intl(pivot_face(PIVOT_LIGHT_24)), *fs = ui_font_intl(pivot_face(PIVOT_REGULAR_17));
     lv_obj_t *r = lv_button_create(g_un_list);
     lv_obj_remove_style_all(r);
     kit_keep(r);
@@ -205,8 +204,8 @@ static void un_zune_row(int i) {
     }
 }
 static void un_add_row(int i) {
-    if (th_zune()) {
-        un_zune_row(i);
+    if (pivot()) {
+        un_pivot_row(i);
         return;
     }
     if (th_dunkel()) {
@@ -288,7 +287,7 @@ static void un_fill_cb(lv_timer_t *t) {
 /* A caption for the play modes where "what plays next" is not simply the next row. */
 static void un_mode_caption(int mode) {
     if (th_dunkel() && (mode == 1 || mode == 3)) return;         /* the bar below says it */
-    const char *c = mode == 1 && th_zune() ? "in shuffled order"
+    const char *c = mode == 1 && pivot() ? "in shuffled order"
                   : mode == 1 ? "Shuffle is on - this is the shuffled order"
                   : mode == 2 ? "Repeat One - this song repeats"
                   : mode == 3 ? "Repeat All - the queue starts again after the last song"
@@ -387,13 +386,13 @@ void upnext_mode_changed(void) {                                   /* sooner tha
 void upnext_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    ui_header(root, th_zune() ? "up next" : "Up Next");
-    if (th_zune()) zune_status(root, SCR_UPNEXT);
+    ui_header(root, pivot() ? "up next" : "Up Next");
+    if (pivot()) pivot()->status(root, SCR_UPNEXT);
 
     g_un_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_un_list);
-    lv_obj_set_pos(g_un_list, 30, th_zune() ? 108 : 72);
-    lv_obj_set_size(g_un_list, 300, th_zune() ? 236 : 272);
+    lv_obj_set_pos(g_un_list, 30, pivot() ? 108 : 72);
+    lv_obj_set_size(g_un_list, 300, pivot() ? 236 : 272);
     lv_obj_set_style_pad_bottom(g_un_list, 44, 0);                 /* last row scrolls clear of the round bezel */
     lv_obj_set_style_bg_opa(g_un_list, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_un_list, LV_FLEX_FLOW_COLUMN);

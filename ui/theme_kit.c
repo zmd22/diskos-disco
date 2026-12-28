@@ -181,7 +181,7 @@ static kit_role_t classify(lv_obj_t *o, kit_role_t parent_role, int is_root, int
  * and small round buttons give a little under the finger. A style transition per object - no extra objects, no
  * timers while idle. */
 static void press_polish(lv_obj_t *o, kit_role_t r) {
-    if (th_zune() || !(th_disco_family() || th_null())) return;
+    if (pivot() || !(th_disco_family() || th_null())) return;
     static const lv_style_prop_t props[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_BORDER_COLOR,
                                              LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y, 0 };
     static lv_style_transition_dsc_t tr;

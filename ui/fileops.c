@@ -8,11 +8,10 @@
  * through the SD write gate (nothing while the card is handed to a PC); copies and deletes run on a
  * worker thread with progress toasts; afterwards the folder refreshes and a dialog offers to rescan the library. */
 #include "screens.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "musicdb.h"
 #include "theme.h"
 #include "theme_kit.h"
-#include "theme_module.h"
 #include "orbit.h"
 #include "artcache.h"
 #include "ipc.h"
@@ -224,7 +223,7 @@ void fileops_rescan(void) {
 /* The change may finish minutes later on another screen: the question waits for a scan, a dialog, the keyboard, the
  * screensaver and a finger on the glass. Several changes meanwhile are one question. */
 static void ask_cb(lv_timer_t *t) {
-    if (W.busy || scanner_active() || g_ov || zune_confirm_open() || kbinput_active() || screen_current() == SCR_SAVER ||
+    if (W.busy || scanner_active() || g_ov || (pivot() && pivot()->confirm_open()) || kbinput_active() || screen_current() == SCR_SAVER ||
         lv_display_get_inactive_time(NULL) < 800) return;
     lv_timer_delete(t);
     g_ask = NULL;
@@ -348,10 +347,10 @@ static lv_obj_t *pill_btn(lv_obj_t *p, const char *txt, uint32_t bg, int x, lv_e
     return b;
 }
 static void confirm(const char *title, const char *detail, const char *no, const char *yes, void (*on_yes)(void)) {
-    if (th_zune()) {
-        zune_confirm(title, detail, no, yes, on_yes);
+    if (pivot()) {
+        pivot()->confirm(title, detail, no, yes, on_yes);
         return;
-    }   /* Zune: Figma 07 */
+    }   /* Pivot: Figma 07 */
     lv_obj_t *o = overlay();
     g_yes = on_yes;
     lv_obj_t *t = lv_label_create(o);
@@ -511,8 +510,8 @@ static void pick_here_cb(lv_event_t *e) {
     close_ov();
     do_copy_move();
 }
-LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_13)
-static lv_obj_t *zpick_row(const char *txt, lv_event_cb_t cb, intptr_t i, int muted) {   /* Zune: a bare text row, lower-case */
+
+static lv_obj_t *zpick_row(const char *txt, lv_event_cb_t cb, intptr_t i, int muted) {   /* Pivot: a bare text row, lower-case */
     lv_obj_t *r = lv_obj_create(g_pick_list);
     lv_obj_remove_style_all(r);
     kit_keep(r);
@@ -525,7 +524,7 @@ static lv_obj_t *zpick_row(const char *txt, lv_event_cb_t cb, intptr_t i, int mu
     lv_label_set_text(l, txt);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     lv_obj_set_width(l, 230);
-    lv_obj_set_style_text_font(l, zune_font(muted ? &font_zune_regular_16 : &font_zune_regular_19), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(muted ? pivot_face(PIVOT_REGULAR_16) : pivot_face(PIVOT_REGULAR_19)), 0);
     lv_obj_set_style_text_color(l, muted ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), LV_STATE_PRESSED);
     lv_obj_add_flag(l, LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -536,7 +535,7 @@ static void zpick_link(lv_obj_t *o, const char *txt, int x, int y, int accent, l
     lv_obj_t *l = lv_label_create(o);
     kit_keep(l);
     lv_label_set_text(l, txt);
-    lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_16), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
     lv_obj_set_style_text_color(l, accent ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
     lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(l, 14);
@@ -569,11 +568,11 @@ static void pick_fill(void) {
         }
         closedir(d);
     }
-    if (th_zune()) {
+    if (pivot()) {
         lv_label_set_text(g_pick_title, base);
         if (strcmp(g_pick, FO_ROOT)) zpick_row(".. up one level", pick_up_cb, 0, 1);
         for (int i = 0; i < g_nsub; i++) zpick_row(g_sub[i], pick_row_cb, i, 0);
-        if (!g_nsub) zune_empty(g_pick_list, "no folders here", NULL);
+        if (!g_nsub) pivot()->empty(g_pick_list, "no folders here", NULL);
         return;
     }
     if (strcmp(g_pick, FO_ROOT)) {                                   /* first row: up a level (clear of the rim) */
@@ -654,11 +653,11 @@ static void open_picker(int op) {
     snprintf(g_pick, sizeof g_pick, "%s", g_dir);
     lv_obj_t *o = overlay();
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-    if (th_zune()) {                                     /* Figma 71: lower-case Light header, the folder in accent, bare rows, text links */
+    if (pivot()) {                                     /* Figma 71: lower-case Light header, the folder in accent, bare rows, text links */
         lv_obj_t *h = lv_label_create(o);
         kit_keep(h);
         lv_label_set_text(h, op == OP_COPY ? "copy to" : op == OP_MOVE ? "move to" : "copy or move");
-        lv_obj_set_style_text_font(h, zune_font(&font_zune_light_32), 0);
+        lv_obj_set_style_text_font(h, ui_font_intl(pivot_face(PIVOT_LIGHT_32)), 0);
         lv_obj_set_style_text_color(h, TC(TEXT_PRIMARY), 0);
         lv_obj_align(h, LV_ALIGN_TOP_MID, 0, 26);
         g_pick_title = lv_label_create(o);
@@ -666,7 +665,7 @@ static void open_picker(int op) {
         lv_label_set_long_mode(g_pick_title, LV_LABEL_LONG_DOT);
         lv_obj_set_width(g_pick_title, 220);
         lv_obj_set_style_text_align(g_pick_title, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(g_pick_title, zune_font(&font_zune_regular_13), 0);
+        lv_obj_set_style_text_font(g_pick_title, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
         lv_obj_set_style_text_color(g_pick_title, TC(ACCENT_PRIMARY), 0);
         lv_obj_align(g_pick_title, LV_ALIGN_TOP_MID, 0, 72);
         g_pick_list = lv_obj_create(o);

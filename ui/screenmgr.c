@@ -4,7 +4,7 @@
 #include "onboarding.h"
 #include "azjump.h"
 #include "discshelf.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "null_theme.h"
 #include "lvgl/src/indev/lv_indev_private.h"   /* long_pr_sent: was the press that sent this click a long press? */
 #include "screens.h"
@@ -37,8 +37,8 @@ static int s_current = SCR_HOME;
 static int s_popping;
 static int s_stack[16];
 static int s_sp = 0;
-#define PUSH_MS (th_simple()?180:th_null()?200:th_zune()?200:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
-#define POP_MS (th_simple()?140:th_null()?180:th_zune()?160:240) //   /* exit faster than entrance - a premium-motion reflex */
+#define PUSH_MS (th_simple()?180:th_null()?200:pivot()?200:300) //   /* entrance (cubic ease-out: covers distance fast, settles gently) */
+#define POP_MS (th_simple()?140:th_null()?180:pivot()?160:240) //   /* exit faster than entrance - a premium-motion reflex */
 static int s_anim = 1;   /* slide transitions; disabled by /usr/data/anim_off */
 static int s_skip;       /* the next change shows at once: the caller animates it itself (Disco immersive) */
 
@@ -132,9 +132,9 @@ static void transition_core(int from, int to, int dir);
 static void transition(int from, int to, int dir)
 {
     if (from != to && npshade_active()) npshade_dismiss();   /* the Shade belongs to the screen it was pulled over (saver, Home...) */
-    if (th_zune() && from != to) {
-        zune_overlays_close();
-        zsaver_set_visible(to == SCR_SAVER);
+    if (pivot() && from != to) {
+        pivot()->close();
+        pivot()->lock_shown(to == SCR_SAVER);
     }
     quicksettings_visible(to == SCR_QUICK && !ui_display_is_off());
     if (from == SCR_NOWPLAYING && to != SCR_NOWPLAYING) ui_imm_control_cancel();
@@ -200,7 +200,7 @@ static void transition_core(int from, int to, int dir)
      * e.g. after editing Custom EQ / a setting detail page). */
     if (to == SCR_SETTINGS) settings_refresh_list();
     else if (to == SCR_SEARCH) {
-        search_zune_enter();
+        search_entered();
     }
     else if (to == SCR_SETLIST) setlist_refresh();          /* one category's rows, rebuilt per entry */
     else if (to == SCR_SETTING_DETAIL) setting_detail_refresh();  /* stay live if changed elsewhere (e.g. drawer EQ) */
@@ -228,11 +228,11 @@ static void transition_core(int from, int to, int dir)
                                                     * (Settings) elsewhere, without needing a restart */
 
     kit_pass(nw);   /* the active theme styles anything new on the incoming screen (no-op for Default) */
-    if (th_zune()) zune_status_entering(to);
-    if (th_zune() && (to == SCR_STATS || to == SCR_LASTFM || to == SCR_APPS || to == SCR_ROULETTE || to == SCR_APPLAND || to == SCR_APPSHELF
+    if (pivot()) pivot()->status_entering(to);
+    if (pivot() && (to == SCR_STATS || to == SCR_LASTFM || to == SCR_APPS || to == SCR_ROULETTE || to == SCR_APPLAND || to == SCR_APPSHELF
                      || to == SCR_ROULETTE_SPIN || to == SCR_MA || to == SCR_TUNE || to == SCR_APPPICK || to == SCR_SCCONFIG
                      || to == SCR_QSCONFIG || to == SCR_DEBUG || to == SCR_CHAPTERS)) {
-        zune_retype(nw);          /* stock screens without a Zune layout: at least the Zune type */
+        pivot()->retype(nw);          /* stock screens without a Zune layout: at least the Zune type */
     }
 
     /* Cancel any in-flight animation on both screens + reset their offset up front, so a
@@ -287,7 +287,7 @@ static void transition_core(int from, int to, int dir)
         return;
     }
     int left = from_left(), away = left ? -SCR_W : SCR_W;      /* where a screen comes in from */
-    if (!th_simple() && fbpan_glide(dir > 0 ? left ? FBPAN_PUSH_LEFT : FBPAN_PUSH : left ? FBPAN_POP_LEFT : FBPAN_POP, 0, th_zune() ? -1 : 0, dir > 0 ? PUSH_MS : POP_MS)) {
+    if (!th_simple() && fbpan_glide(dir > 0 ? left ? FBPAN_PUSH_LEFT : FBPAN_PUSH : left ? FBPAN_POP_LEFT : FBPAN_POP, 0, pivot() ? -1 : 0, dir > 0 ? PUSH_MS : POP_MS)) {
         show_raw(to);                               /* likewise, each at its own pace; Zune never dims the covered screen */
         return;
     }
@@ -303,7 +303,7 @@ static void transition_core(int from, int to, int dir)
             lv_obj_set_x(od, 0);
             lv_obj_clear_flag(od, LV_OBJ_FLAG_HIDDEN);
         }
-        if (s_scrim && od && !th_zune()) {          /* dim the covered screen: recedes into depth (Zune: pure black already -
+        if (s_scrim && od && !pivot()) {          /* dim the covered screen: recedes into depth (Pivot: pure black already -
                                                      * a fading scrim there only repaints the whole covered screen every frame) */
             lv_obj_set_style_opa(s_scrim, LV_OPA_TRANSP, 0);
             lv_obj_clear_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
@@ -318,7 +318,7 @@ static void transition_core(int from, int to, int dir)
     } else {                                        /* BACK: `od` slides out, revealing static `nw` */
         lv_obj_set_x(nw, 0);
         lv_obj_clear_flag(nw, LV_OBJ_FLAG_HIDDEN);
-        if (s_scrim && !th_zune()) {                /* revealed screen lifts out of depth */
+        if (s_scrim && !pivot()) {                /* revealed screen lifts out of depth */
             lv_obj_set_style_opa(s_scrim, 36, 0);
             lv_obj_clear_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
             lv_obj_move_foreground(s_scrim);        /* scrim above nw, below od */
@@ -369,7 +369,7 @@ int screen_press_was_long(void)
 /* Straight to Home, dropping the whole back stack. */
 void screen_home(void)
 {
-    if (th_zune()) zhome_focus_now_playing();
+    if (pivot()) pivot()->home_start();
     if (s_current == SCR_HOME) {
         s_sp = 0;
         return;
@@ -387,7 +387,7 @@ void screen_home(void)
 void screen_back(void)
 {
     if (ma_token_close()) return;
-    if (th_zune() && zune_overlay_back()) return;
+    if (pivot() && pivot()->back()) return;
     if (azjump_close_active()) return;
     if (th_simple() && simple_nav_is_open()) {
         simple_nav_open(0);

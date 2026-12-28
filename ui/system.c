@@ -7,7 +7,7 @@
 #include "version.h"
 #include "config.h"
 #include "settings.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "textutil.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -215,12 +215,12 @@ static void cb_close(lv_event_t *e) {
     }
 }
 
-/* Zune: these dialogs take the whole glass (black, the title in Light, lower case) and their buttons become the
+/* Pivot: these dialogs take the whole glass (black, the title in Light, lower case) and their buttons become the
  * split cap along the bottom, as in the confirm screen (Figma 07): left grey, right (or a lone one) in the accent */
-LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_light_28) LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_17)
+
 static lv_obj_t *modal_card(const char *title, int h) {
     modal_close();
-    if (th_zune()) {
+    if (pivot()) {
         (void)h;
         g_m = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(g_m);
@@ -240,13 +240,13 @@ static lv_obj_t *modal_card(const char *title, int h) {
         lv_obj_t *t = lv_label_create(card);
         kit_keep(t);
         lv_label_set_text(t, lt);
-        const lv_font_t *faces[] = {&font_zune_light_32, &font_zune_light_28, &font_zune_light_24};
-        const lv_font_t *f = zune_font(faces[2]);
+        const lv_font_t *faces[] = {pivot_face(PIVOT_LIGHT_32), pivot_face(PIVOT_LIGHT_28), pivot_face(PIVOT_LIGHT_24)};
+        const lv_font_t *f = ui_font_intl(faces[2]);
         for (int i = 0; i < 3; i++) {
             lv_point_t sz;
-            lv_text_get_size(&sz, lt, zune_font(faces[i]), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            lv_text_get_size(&sz, lt, ui_font_intl(faces[i]), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             if (sz.x <= 280) {
-                f = zune_font(faces[i]);
+                f = ui_font_intl(faces[i]);
                 break;
             }
         }
@@ -282,7 +282,7 @@ static lv_obj_t *modal_card(const char *title, int h) {
     return card;
 }
 static lv_obj_t *modal_text(lv_obj_t *card, const char *txt, int y, theme_color_role_t col) {
-    if (th_zune()) {
+    if (pivot()) {
         /* Title, readable body viewport, and footer own disjoint vertical bands. */
         lv_obj_t *title = lv_obj_get_child(card, 0);
         lv_obj_update_layout(title);
@@ -300,7 +300,7 @@ static lv_obj_t *modal_text(lv_obj_t *card, const char *txt, int y, theme_color_
         lv_label_set_long_mode(s, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(s, 260);
         lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(s, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(s, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
         lv_obj_set_style_text_color(s, col == THEME_CLR_TEXT_MUTED ? TC(TEXT_MUTED) : theme_color(col), 0);
         lv_obj_align(s, LV_ALIGN_TOP_MID, 0, 0);
         return s;
@@ -316,7 +316,7 @@ static lv_obj_t *modal_text(lv_obj_t *card, const char *txt, int y, theme_color_
     return s;
 }
 static void modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_t col, lv_event_cb_t cb, const char *action) {
-    if (th_zune()) {
+    if (pivot()) {
         int accent = x >= 0;                                      /* the right half, or a lone button: the accent */
         lv_obj_t *b = lv_obj_create(card);
         lv_obj_remove_style_all(b);
@@ -334,7 +334,7 @@ static void modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_
         lv_obj_t *l = lv_label_create(b);
         kit_keep(l);
         lv_label_set_text(l, lt);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_17), 0);
+        lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
         lv_obj_set_style_text_color(l, accent ? TC(ON_ACCENT) : TC(TEXT_PRIMARY), 0);
         lv_obj_align(l, LV_ALIGN_TOP_MID, x < 0 ? 20 : x > 0 ? -20 : 0, 22);
         return;
@@ -361,7 +361,7 @@ static void modal_simple(const char *title, const char *body) {          /* one 
      * long or translated message (up to ~10 lines) clears OK; capped at 300 like About so it stays on the round screen */
     lv_obj_update_layout(s);
     int32_t h = 46 + lv_obj_get_height(s) + 12 + 40 + 14;
-    if (h > 190 && !th_zune()) {
+    if (h > 190 && !pivot()) {
         lv_obj_set_height(c, h > 300 ? 300 : h);
         lv_obj_center(c);
     }
@@ -384,26 +384,26 @@ void system_about_open(int v) {
     lv_obj_set_style_pad_row(list, 6, 0);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_set_size(list, 260, 136);
         lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 112);
         lv_obj_set_style_pad_row(list, 2, 0);
     }
     for (int i = 0; i < n; i++) {
-        if (th_zune()) {                                            /* Figma 58: the value large, its name small under it */
+        if (pivot()) {                                            /* Figma 58: the value large, its name small under it */
             lv_obj_t *v = lv_label_create(list);
             kit_keep(v);
             lv_label_set_text(v, rows[i].value);
             lv_label_set_long_mode(v, LV_LABEL_LONG_WRAP);
             lv_obj_set_width(v, 256);
-            lv_obj_set_style_text_font(v, zune_font(&font_zune_regular_17), 0);
+            lv_obj_set_style_text_font(v, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
             lv_obj_set_style_text_color(v, TC(TEXT_PRIMARY), 0);
             char lb[48];
             text_lower(lb, sizeof lb, rows[i].label);
             lv_obj_t *l = lv_label_create(list);
             kit_keep(l);
             lv_label_set_text(l, lb);
-            lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_16), 0);
+            lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
             lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
             lv_obj_set_style_pad_bottom(l, 8, 0);
             continue;
@@ -555,8 +555,8 @@ static void reset_go(void) {
 }
 void system_reset_open(int v) {
     (void)v;
-    if (th_zune()) {
-        zune_confirm("reset settings?", "look and behaviour go back to defaults, then diskos restarts. music, wi-fi, bluetooth, eq and audio are kept.", "cancel", "reset", reset_go);
+    if (pivot()) {
+        pivot()->confirm("reset settings?", "look and behaviour go back to defaults, then diskos restarts. music, wi-fi, bluetooth, eq and audio are kept.", "cancel", "reset", reset_go);
         return;
     }
     lv_obj_t *c = modal_card("Reset Disco settings?", 250);

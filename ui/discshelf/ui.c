@@ -497,7 +497,7 @@ static void download_text(void) {
         font = next;
     }
     lv_obj_set_style_text_font(lv_obj_get_child(download, 0), font, 0);
-    lv_obj_set_width(heading, nselected && !th_zune() ? themed()->column ? 94 : 118 : title_width);
+    lv_obj_set_width(heading, nselected && !pivot() ? themed()->column ? 94 : 118 : title_width);
     if ((selecting || nselected) && view != HOME && !busy)
         lv_obj_remove_flag(clearbtn, LV_OBJ_FLAG_HIDDEN);
     else
@@ -919,8 +919,8 @@ static void build(void) {
     title_width = hw;
     content = lv_obj_create(root);
     lv_obj_remove_style_all(content);
-    lv_obj_set_pos(content, 8, th_zune() ? 92 : 70);            /* below Zune's taller title */
-    lv_obj_set_size(content, 344, th_zune() ? 230 : 252);
+    lv_obj_set_pos(content, 8, pivot() ? 92 : 70);            /* below Zune's taller title */
+    lv_obj_set_size(content, 344, pivot() ? 230 : 252);
     lv_obj_set_style_pad_bottom(content, 44, 0);
     curvelist_attach(&list_curve, content, root, 276);
     lv_obj_set_layout(content, LV_LAYOUT_NONE);

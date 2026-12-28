@@ -335,18 +335,17 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
     [THEME_PRESET_SIMPLE] = { "Squash", FORK_SIMPLE[0], FORK_SIMPLE[1] },
     [THEME_PRESET_DUNKEL] = { "Dunkel", FORK_DUNKEL[0], FORK_DUNKEL[1] },
-    [THEME_PRESET_ZUNE] = { "Zune", FORK_ZUNE[0], FORK_ZUNE[1] },
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
- [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_ZUNE] = "Zune" };
+ [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
 }
@@ -359,7 +358,7 @@ static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
     {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
-    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}
+    {80, THEME_PRESET_SIMPLE}
 };
 static int g_nshown;
 static void theme_modules_init(void) {
@@ -400,6 +399,9 @@ const theme_module_t *themed(void) {
 }
 const uint32_t *theme_default_dark(void) {
     return DEFAULT_DARK;
+}
+const uint32_t *theme_ring_palette(int light) {
+    return FORK_RING[light ? 1 : 0];
 }
 const uint32_t *theme_default_light(void) {
     return DEFAULT_LIGHT;
@@ -483,8 +485,8 @@ static void theme_fonts_install(void) {
             small.fallback = ui_font_cjk(14);
         }
         g_tf[r].fallback = px <= 12 ? &small : ui_font_cjk_behind(face, px);
-        if (th_zune() || themed()->bare_type) {
-            /* Open Sans (Zune) and Inter lack the shared magnifier and several app symbols.
+        if (themed()->bare_type) {
+            /* Open Sans and Inter lack the shared magnifier and several app symbols.
              * Reuse Squash's icon faces before the existing language fallback. */
             static lv_font_t symbols[THEME_FONT_COUNT];
             extern const lv_font_t font_theme_20, font_theme_24;
@@ -698,44 +700,6 @@ static void null_palettes_init(void) {
     }
 }
 
-/* Zune: pure black, white type, one hot accent (magenta by default; cfg zune_accent overrides). Hierarchy comes from
- * size and opacity, so surfaces stay near-black and the accent marks only what is live or selected. */
-static void zune_palettes_init(void) {
-    uint32_t acc = (uint32_t)cfg_get_int("zune_accent", 0xEC008C);
-    for (int v = 0; v < 2; v++) {
-        uint32_t *p = FORK_ZUNE[v];
-        memcpy(p, FORK_RING[v], sizeof FORK_ZUNE[v]);
-        if (!v) {
-            p[THEME_CLR_CANVAS] = 0x000000;
-            p[THEME_CLR_SURFACE] = 0x1C1C1F;
-            p[THEME_CLR_SURFACE_RAISED] = 0x2A2A2E;
-            p[THEME_CLR_CONTROL_TRACK] = 0x2E2E2E;
-            p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
-            p[THEME_CLR_TEXT_SECONDARY] = 0xADADAD;
-            p[THEME_CLR_TEXT_MUTED] = 0xADADAD;
-            p[THEME_CLR_TEXT_LYRICS] = 0xFFFFFF;
-            p[THEME_CLR_TEXT_DISABLED] = 0x4A4A4A;
-            p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-        } else {
-            p[THEME_CLR_CANVAS] = 0xFFFFFF;
-            p[THEME_CLR_SURFACE] = 0xF0F0F0;
-            p[THEME_CLR_SURFACE_RAISED] = 0xE4E4E4;
-            p[THEME_CLR_CONTROL_TRACK] = 0xD6D6D6;
-            p[THEME_CLR_TEXT_PRIMARY] = 0x000000;
-            p[THEME_CLR_TEXT_SECONDARY] = 0x595959;
-            p[THEME_CLR_TEXT_MUTED] = 0x595959;
-            p[THEME_CLR_TEXT_LYRICS] = 0x000000;
-            p[THEME_CLR_TEXT_DISABLED] = 0xB4B4B4;
-            p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-        }
-        p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = acc;
-        p[THEME_CLR_SWITCH_ON] = p[THEME_CLR_CONTROL_FILL] = p[THEME_CLR_WIDGET_PRIMARY] = p[THEME_CLR_PAGE_DOT_ACTIVE] = acc;
-    }
-}
-int th_zune(void) {
-    return g_preset == THEME_PRESET_ZUNE;
-}
-
 
 /* Squash following the Accent Colour: the live accent - fitted to read on Squash's surfaces - takes every orange role.
  * The orange stays as ACCENT_IDLE, what shows with no song in album mode. */
@@ -884,7 +848,6 @@ void theme_init(void) {
     null_palettes_init();
     simple_palettes_init();
     dunkel_palettes_init();
-    zune_palettes_init();
     theme_modules_init();
     fork_config_migrate();
     if (cfg_get_int("theme_preset", -1) == 14) cfg_set_int("theme_preset", 9);   /* Braun 2.0 became Braun */
@@ -897,8 +860,8 @@ void theme_init(void) {
         preset_set(THEME_PRESET_DISCO);
         cfg_set_int("theme_preset", g_preset);
     }
-    /* Zune hides the Outdoor toggle: a value saved under another theme must not lock it in Light */
-    int outdoor = cfg_get_int("outdoor", 0) == 1 && g_preset != THEME_PRESET_ZUNE;
+    /* A pivot theme hides the Outdoor toggle: a value saved under another theme must not lock it in Light */
+    int outdoor = cfg_get_int("outdoor", 0) == 1 && !themed()->pivot;
     g_outdoor = outdoor;
     g_variant = (outdoor || cfg_get_int("theme_variant", 0) == 1) ? 1 : 0;
     if (g_preset == THEME_PRESET_NULL || th_dunkel()) g_variant = 0;   /* dark-only themes */
@@ -1448,7 +1411,7 @@ int th_disco_family(void) {
     return th_disco() || th_simple();
 }
 int th_ringlike(void) {
-    return g_preset == THEME_PRESET_DISCO || g_preset == THEME_PRESET_ZUNE || th_simple();
+    return g_preset == THEME_PRESET_DISCO || (g_module && g_module->ringlike) || th_simple();
 }
 
 int th_night_now(void) {

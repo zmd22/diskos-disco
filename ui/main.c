@@ -67,8 +67,7 @@
 #include "main.h"
 #include "sendspin.h"
 #include "system.h"
-#include "zune_dial.h"
-#include "zune_thumbs.h"
+#include "thumbs.h"
 #include "dunkel.h"
 
 static lv_indev_t *g_touch = NULL;
@@ -573,8 +572,8 @@ void ui_rescan_library(void) {
         ui_toast("Couldn't start library scan");
         return;
     }
-    if (th_zune()) {
-        zune_scan_show();
+    if (pivot()) {
+        pivot()->scan();
         return;
     }
     ui_toast("Scanning library...");
@@ -2252,8 +2251,8 @@ void ui_home_hint(int x, int dy) {
     }
 }
 /* Shared predicate for the raw bottom-edge Home gesture and native regression checks. */
-int ui_zune_home_swipe(int from, int sx, int sy, int x, int y, uint32_t dt) {
-    return th_zune() && from != SCR_SAVER && sy > 320 && sy-y >= g_swipe_thresh*2 && sy-y > 2*abs(x-sx) && dt < 700;
+int ui_home_swipe(int from, int sx, int sy, int x, int y, uint32_t dt) {
+    return pivot() && from != SCR_SAVER && sy > 320 && sy-y >= g_swipe_thresh*2 && sy-y > 2*abs(x-sx) && dt < 700;
 }
 /* One rest of the main loop (screen on, no finger down). LVGL's touch-read timer is paused for the rest, so the
  * next due timer decides how long to sleep; a second lv_timer_handler() pass draws anything the loop body changed
@@ -2690,7 +2689,7 @@ int main(int argc, char **argv) {
     int cover_tap = 0;   /* press landed on the NP cover -> LVGL's cover click opens full-screen art (not a seek) */
     int shade_touch = 0; /* press began while the Shade was down: it owns the gesture, nothing beneath arms or hints */
     int fsart_touch = 0; /* press began while full-screen art was up -> LVGL's overlay click closes it; we only swallow */
-    int dk_fired = 0;    /* Dunkel, Zune: this swipe already acted before the finger lifted; the release does nothing more */
+    int dk_fired = 0;    /* Dunkel, Pivot: this swipe already acted before the finger lifted; the release does nothing more */
     int seek_touch = 0;  /* press began on Disco Music's progress line / ring -> no swipe-left to Apps */
     int sleep_touch = 0; /* press began while the sleep popover was up -> swallow the whole gesture (no ring seek) */
     int last_playing = -1, last_card = -1;
@@ -2770,8 +2769,8 @@ int main(int argc, char **argv) {
         {
             zthumb_tick();
         }
-        if (th_zune()) {
-            zune_ui_tick();
+        if (pivot()) {
+            pivot()->tick();
         }
         discshelf_tick();
         crashlog_tick();
@@ -3050,8 +3049,8 @@ int main(int argc, char **argv) {
                     else dk_fired = 0;
                     if (dk_fired && g_touch) lv_indev_wait_release(g_touch);   /* the button the swipe began on isn't tapped too */
                 }
-                /* Zune: Quick settings down and up during the swipe too (not while the press may still become a seek) */
-                if (th_zune() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
+                /* Pivot: Quick settings down and up during the swipe too (not while the press may still become a seek) */
+                if (pivot() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && !npshade_active()
                    && rim_state == RIM_IDLE && lv_tick_elaps(sms) < 700 && abs(p.y - sy) >= g_swipe_thresh && abs(p.y - sy) > 2 * abs(p.x - sx)) {
                     int down = p.y > sy, cur = screen_current();
                     dk_fired = 1;
@@ -3086,7 +3085,7 @@ int main(int argc, char **argv) {
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
                    && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);
-                if (!woke && !fsart_touch && !shade_touch && sy > 320 && screen_current() != SCR_HOME && screen_current() != SCR_QUICK && screen_current() != SCR_SAVER && (screen_current() != SCR_NOWPLAYING || th_zune()) && !sleep_touch
+                if (!woke && !fsart_touch && !shade_touch && sy > 320 && screen_current() != SCR_HOME && screen_current() != SCR_QUICK && screen_current() != SCR_SAVER && (screen_current() != SCR_NOWPLAYING || pivot()) && !sleep_touch
                    && sy - p.y > 0 && abs(p.y - sy) > 2 * abs(p.x - sx)) ui_home_hint(p.x, sy - p.y);   /* home-swipe feedback */
                 else ui_home_hint(0, 0);
                 if (shade_touch) { /* the Shade's own swipes are classified on release */
@@ -3112,8 +3111,8 @@ int main(int argc, char **argv) {
                 if (woke) {
                     woke = 0;   /* swallow the release that woke the saver */
                 } else if (dk_fired) {
-                    dk_fired = 0;   /* Dunkel, Zune: acted on mid-swipe */
-                } else if (!fsart_touch && !sleep_touch && ui_zune_home_swipe(s_press_scr, sx, sy, lastx, lasty, lv_tick_elaps(sms))) {
+                    dk_fired = 0;   /* Dunkel, Pivot: acted on mid-swipe */
+                } else if (!fsart_touch && !sleep_touch && ui_home_swipe(s_press_scr, sx, sy, lastx, lasty, lv_tick_elaps(sms))) {
                     /* Bottom-edge Home takes priority over a list's rim recognizer. */
                     rim_release();
                     screen_home();
@@ -3427,7 +3426,7 @@ int main(int argc, char **argv) {
         if (was_screen_off != g_screen_off) g_dark_brisk_at = lv_tick_get();
         if (was_screen_off && !g_screen_off) ui_clock_refresh();
         if (was_screen_off != g_screen_off) {
-            if (th_zune()) zsaver_set_visible(!g_screen_off && screen_current() == SCR_SAVER);
+            if (pivot()) pivot()->lock_shown(!g_screen_off && screen_current() == SCR_SAVER);
             quicksettings_visible(!g_screen_off && screen_current() == SCR_QUICK);
         }
         /* A's day/night appearance switches at an idle boundary, preserving the user's manual variant. */
