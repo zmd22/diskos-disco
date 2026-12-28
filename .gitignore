@@ -12,6 +12,7 @@ diskos_*.bin
 SHA256SUMS
 /ui/vendor/smb-build/
 ui/.built-for
+ui/themes/list.inc
 .fontcache/
 .venv/
 __pycache__/

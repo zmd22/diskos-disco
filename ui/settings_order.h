@@ -31,8 +31,8 @@ static int setting_rank(const setting_t *s) {
 }
 static int settings_collect(const char *group, int indices[N_SETTINGS]) {
     int count = 0, rank[N_SETTINGS];
-    for (int i = 0; i < N_SETTINGS; i++) {
-        const setting_t *s = &TABLE[i];
+    for (int i = 0; i < settings_count(); i++) {
+        const setting_t *s = setting_at(i);
         const char *page = settings_page(s);
         if (!page || strcmp(page, group) || display_variant_hidden(s) || settings_hidden(s)) continue;
         int r = setting_rank(s), at = count++;

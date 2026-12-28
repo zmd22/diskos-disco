@@ -13,7 +13,7 @@ KEEP = {                                                   # whole keys, as regu
     "what was done, not how it looks": r"search_r\d*|runner_best|songs_seen",
 }
 keys = set()
-for f in glob.glob(UI + "/*.c") + glob.glob(UI + "/*.h"):
+for f in glob.glob(UI + "/*.c") + glob.glob(UI + "/*.h") + glob.glob(UI + "/themes/*/*.c"):
     if f.endswith("sqlite3.c"): continue
     t = open(f, errors="replace").read()
     keys |= set(re.findall(r'cfg_(?:get|set)_(?:int|str)(?:_deferred)?\(\s*"(\w+)"', t))

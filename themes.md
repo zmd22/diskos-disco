@@ -79,7 +79,8 @@ promising that an exported JSON file can install a new interaction/layout.
 
 ## 2. Current implementation map
 
-These are the existing extension points, not a new API:
+**A new theme gets a folder of its own, `ui/themes/NAME/`:** see [docs/THEME_MODULES.md](docs/THEME_MODULES.md). The older themes move there one at a time; until
+then their parts are in these files:
 
 | Source | Responsibility |
 | --- | --- |

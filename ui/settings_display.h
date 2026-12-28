@@ -2,13 +2,15 @@
 /* Copyright (C) 2026 diskOS contributors */
 /* Where every setting is: LAYOUT names its page and label, and the order here is the order on the page, in every theme.
  * What people use most comes first, the second most important row last (one flick away), and rows about the same thing
- * stand together. The rules: docs/SETTINGS_TEMPLATE.md. TABLE retains saved keys, defaults and handlers. */
+ * stand together. The rules: docs/SETTINGS_TEMPLATE.md. TABLE retains saved keys, defaults and handlers.
+ * A theme with a folder of its own brings its rows along (theme_module.h); THEME_ROWS is their place. */
 typedef struct {
     const char *key;                /* the row's cfg key ... */
     void (*apply)(int);             /* ... or, for one without a key, what it opens ... */
     const char *info;               /* ... or, for a read-only row, its label in TABLE */
     const char *page, *label;       /* label NULL: the one in TABLE */
 } display_entry_t;
+#define THEME_ROWS "@theme"
 static const display_entry_t LAYOUT[] = {
     {"brightness", NULL, NULL, "Display", NULL},
     {"outdoor", NULL, NULL, "Display", "Outdoor mode"},
@@ -76,8 +78,7 @@ static const display_entry_t LAYOUT[] = {
     {"peek_moves", NULL, NULL, "Theme settings", NULL},
     {"ring_controls", NULL, NULL, "Theme settings", NULL},
     {"ring_day", NULL, NULL, "Theme settings", NULL},
-    {"blink_blinks", NULL, NULL, "Theme settings", NULL},
-    {"blink_cover", NULL, NULL, "Theme settings", NULL},
+    {THEME_ROWS, NULL, NULL, "Theme settings", NULL},                       /* all rows the running theme brings along, in its order */
     {"braun2_controls", NULL, NULL, "Theme settings", NULL},
     {"braun_layout", NULL, NULL, "Theme settings", NULL},
     {"classic_backlight", NULL, NULL, "Theme settings", NULL},
@@ -211,8 +212,14 @@ static const display_entry_t LAYOUT[] = {
 
 /* The setting's place in LAYOUT, or -1: a row in TABLE without one is not shown (settings_test_manifest reports it). */
 static int layout_index(const setting_t *s) {
+    const theme_module_t *m = theme_module();
+    int own = m && s >= m->settings && s < m->settings + m->nsettings;
     for (int i = 0; i < N_LAYOUT; i++) {
         const display_entry_t *d = &LAYOUT[i];
+        if (own) {
+            if (d->key && !strcmp(d->key, THEME_ROWS)) return i;
+            continue;
+        }
         if (d->key ? s->cfg_key && !strcmp(d->key, s->cfg_key) :
             d->apply ? s->type == ST_ACTION && s->apply == d->apply :
             s->type == ST_READONLY && !strcmp(s->label, d->info)) return i;
@@ -231,7 +238,7 @@ static int has_gestures(void) {
 static int has_music_page(void) {
     return (th_disco_family() && !own_theme()) || th_null();
 }
-/* Tide and Blink: water or a tongue is the progress, the volume fills the screen, and the cover gives the colours. What only shapes the bars, arcs
+/* Themes that draw their own screens: something else is the progress, the volume fills the screen, and the cover gives the colours. What only shapes the bars, arcs
  * and backgrounds of the other Disco themes has nothing to act on there. */
 static int own_hidden(const setting_t *s) {
     static const char *const keys[] = {"disco_controls", "simple_background", "simple_play_state", "simple_play_mode", "np_font", "np_style",
@@ -248,7 +255,8 @@ static int display_variant_hidden(const setting_t *s) {
     if (s->cfg_key && !strncmp(s->cfg_key, "tide_", 5) && !th_tide()) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "peek_", 5) && !th_peek()) return 1;
     if (s->cfg_key && !strncmp(s->cfg_key, "ring_", 5) && !th_ring()) return 1;
-    if (s->cfg_key && ((!strncmp(s->cfg_key, "blink_", 6) && !th_blink()) || (th_blink() && (!strcmp(s->cfg_key, "disco_times") || !strcmp(s->cfg_key, "disco_title_hold"))))) return 1;
+    if (s->cfg_key && theme_module() && theme_module()->hides)
+        for (const char *const *k = theme_module()->hides; *k; k++) if (!strcmp(s->cfg_key, *k)) return 1;
     if (th_braun() && s->cfg_key && (!strcmp(s->cfg_key, "np_style") || !strcmp(s->cfg_key, "disco_qs_style"))) return 1;
     if (th_braun() && s->apply == apply_open_colorpick) return 1;   /* Braun: a fixed orange accent, so no picker */
     if (s->cfg_key && (!strcmp(s->cfg_key, "braun2_controls") || !strcmp(s->cfg_key, "braun_layout")) && !th_braun()) return 1;   /* Braun Music options, only there */
@@ -328,8 +336,12 @@ static const char *display_group_alias(const char *g) {
 static const char *settings_page_title(const char *page) {
     if (strcmp(page, "Theme settings")) return page;
     if (th_disco()) return "Disco settings";
+    if (theme_module()) {
+        static char title[32];
+        snprintf(title, sizeof title, "%s settings", theme_module()->def.name);
+        return title;
+    }
     if (th_tide()) return "Tide settings";
-    if (th_blink()) return "Blink settings";
     if (th_peek()) return "Peek settings";
     if (th_ring()) return "Ring settings";
     if (th_dunkel()) return "Dunkel settings";

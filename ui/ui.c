@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "theme_module.h"
 #include "sendsign.h"
 #include "scrub_math.h"
 #include "simple_theme.h"
@@ -5869,7 +5870,7 @@ static void ui_fonts_init(void)
     th20 = font_thai_20;
     th20.fallback = &font_ja_20;
     th18 = font_thai_18;
-    th18.fallback = th_tide() || th_blink() || th_peek() || th_ring() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
+    th18.fallback = (theme_module() && theme_module()->names) || th_tide() || th_peek() || th_ring() ? &font_ja_20 : &font_ja_16;   /* the others' lines are too low for 20 px */
     th16 = font_thai_16;
     th16.fallback = &font_ja_16;
     th14 = font_thai_14;
@@ -5930,19 +5931,13 @@ static void ui_fonts_init(void)
             disco_font(head[i], px[i], &chain[i]);
         }
     }
-    if (th_tide() || th_blink() || th_peek() || th_ring()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
+    if ((theme_module() && theme_module()->names) || th_tide() || th_peek() || th_ring()) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */
         LV_FONT_DECLARE(font_tide_27)
         LV_FONT_DECLARE(font_tide_22)
         LV_FONT_DECLARE(font_tide_20)
         LV_FONT_DECLARE(font_tide_18)
         LV_FONT_DECLARE(font_tide_16)
         LV_FONT_DECLARE(font_tide_14)
-        LV_FONT_DECLARE(font_blink_28)
-        LV_FONT_DECLARE(font_blink_23)
-        LV_FONT_DECLARE(font_blink_21)
-        LV_FONT_DECLARE(font_blink_19)
-        LV_FONT_DECLARE(font_blink_17)
-        LV_FONT_DECLARE(font_blink_16)
         LV_FONT_DECLARE(font_peek_25)
         LV_FONT_DECLARE(font_peek_22)
         LV_FONT_DECLARE(font_peek_20)
@@ -5958,10 +5953,9 @@ static void ui_fonts_init(void)
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
         const lv_font_t *const tide[7] = {&font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14};
-        const lv_font_t *const blink[7] = {&font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16};
         const lv_font_t *const peek[7] = {&font_peek_25, &font_peek_25, &font_peek_22, &font_peek_20, &font_peek_18, &font_peek_16, &font_peek_14};
         const lv_font_t *const ring[7] = {&font_ring_27, &font_ring_27, &font_ring_23, &font_ring_21, &font_ring_19, &font_ring_17, &font_ring_15};
-        const lv_font_t *const *face = th_blink() ? blink : th_peek() ? peek : th_ring() ? ring : tide;
+        const lv_font_t *const *face = theme_module() ? theme_module()->names : th_peek() ? peek : th_ring() ? ring : tide;
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
             *head[i] = *face[i];

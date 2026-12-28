@@ -45,5 +45,5 @@ While music plays the face is awake: it blinks every few seconds and now and the
 **Settings › Display › Blink settings** has **Blinking** (off: the eyes stay still, which saves a little battery) and
 **Cover in the eyes** (off: plain dark pupils). Options for bars, arcs, backgrounds and accents are hidden, because Blink has none of them.
 
-In the settings files Blink is preset 18 and its keys start with `blink_`. The code is in `ui/blink.c`; the skins are `BLINK_SKINS`
-in `ui/theme.c`. What Tide and Blink share is in `ui/own_theme.c`.
+In the settings files Blink is preset 18 and its keys start with `blink_`. The code is in `ui/themes/blink/`; the skins are `SKINS`
+in its `theme.c`. What Tide and Blink share is in `ui/own_theme.c`.

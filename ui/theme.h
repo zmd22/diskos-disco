@@ -43,11 +43,12 @@ static inline int theme_text_icon(const char *t) {
 void        theme_init(void);
 int         theme_variant(void);                    /* 0 dark, 1 light (the active one) */
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
-/* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable.
+/* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable. Taken by themes with a folder of their own
+ * (ui/themes, theme_module.h), so not free either: 18 Blink.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
 #define THEME_PRESET_COUNT 20 /* saved-ID capacity, including retired holes */
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
-int th_dunkel(void);               /* Dunkel, or Tide, Blink, Peek or Ring, which are built on it */
+int th_dunkel(void);               /* Dunkel, or a theme built on it: Tide, Blink, Peek, Ring */
 #define THEME_PRESET_TIDE 17     /* two colours per cover, every amount is water: Dunkel's structure, its own look (tide.c) */
 int th_tide(void);
 uint32_t theme_tide_map(uint32_t rgb);            /* a colour of the previous pair in the current one */
@@ -72,9 +73,6 @@ void theme_tide_pair(int i, uint32_t *air, uint32_t *water);   /* pair i (0..THE
 #define TIDE_MIX_ONE(name, air, water) + 1
 #define THEME_TIDE_MIXES (0 TIDE_MIXES(TIDE_MIX_ONE))   /* they are pairs THEME_TIDE_PAIRS and up */
 int theme_tide_mix_changed(void);                /* tide_colours or peek_colours was set: 1 if the two colours are others now */
-#define THEME_PRESET_BLINK 18    /* a face whose skin follows the cover: Dunkel's structure, its own look (blink.c) */
-int th_blink(void);
-void theme_blink_skin(uint32_t *skin, uint32_t *lid);
 #define THEME_PRESET_PEEK 19     /* the cover through strips that move to the music: Dunkel's structure, Tide's pairs of colours (peek.c) */
 int th_peek(void);
 int th_pairs(void);               /* Tide or Peek: every colour is one of a pair, or between the two */
@@ -109,7 +107,9 @@ int th_braun(void);
 #define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */
 int th_disco(void);        /* the Disco theme is active */
 int th_ringlike(void);     /* Ring or Disco: the Ring interface (buttons, Now Playing ring, accent rules) */
-extern const char *const theme_preset_names[THEME_PRESET_COUNT];
+extern const char *theme_preset_names[THEME_PRESET_COUNT];
+int         theme_shown_count(void);                /* the themes Settings > Theme offers ... */
+int         theme_shown(int row);                   /* ... and the preset in each row, -1 = no such row */
 int         theme_preset(void);                     /* the active preset index (THEME_PRESET_CUSTOM = the saved one) */
 #define THEME_PRESET_CUSTOM 100                     /* cfg theme_preset value: use /usr/data/diskos-custom-theme.json */
 int         theme_custom_active(void);              /* 1 = this run uses the saved custom theme */
@@ -163,6 +163,8 @@ lv_color_t theme_color_mix(lv_color_t foreground, lv_color_t background, uint8_t
 lv_color_t  theme_color_from_rgb(uint32_t rgb);     /* runtime colours: album accent, user-picked RGB */
 lv_color_t  theme_on_color(lv_color_t bg);          /* readable text on a fill of bg (ON_ACCENT, else black/white) */
 lv_color_t  theme_accent_from_rgb(uint32_t rgb);    /* an album/user ACCENT made readable on this variant's surfaces */
+const uint32_t *theme_default_dark(void);           /* the dark palette a theme starts its own from */
+int         theme_rgb_hue(uint32_t rgb);            /* degrees, or -1 for a colour that is nearly grey */
 uint32_t    theme_rgb(theme_color_role_t role);     /* the role's 0xRRGGBB (for code that stores RGB ints) */
 #define TC(role) theme_color(THEME_CLR_##role)
 

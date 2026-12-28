@@ -16,6 +16,7 @@ Paths are relative to the repo root.
 | Library, albums, search and books | `ui/library.c`, `ui/albumwall.c`, `ui/search.c`, `ui/books.c`, `ui/playlistview.c`, `ui/scanner.c`, `ui/azjump.c` |
 | Smart Playlists ([guide](SMART_PLAYLISTS.md)) | `ui/sonic.c` (scan, store, picks), `ui/instantmix.c` (Mix), `sonic/` (the program that analyses a song) |
 | Settings hierarchy and visibility | `ui/settings.c`, `ui/settings_display.h`, `ui/settings_order.h` |
+| Themes with a folder of their own ([guide](THEME_MODULES.md)) | `ui/themes/`, `ui/theme_module.h`, `ui/theme_modules.c` |
 | Theme definitions and styling | `ui/theme.c`, `ui/theme_defs.c`, `ui/theme_kit.c`, `ui/theme_kits.c`, theme-specific modules and generated fonts |
 | Standby and overlays | `ui/saver.c`, `ui/saver_style.c` (the styles every theme offers), theme saver modules, `ui/toast.c`, `ui/onboarding.c` |
 | Network services | `ui/bt.c`, `ui/wifi.c`, `ui/weather.c`, `ui/lyrics.c`, `ui/lastfm.c`, Sendspin modules |

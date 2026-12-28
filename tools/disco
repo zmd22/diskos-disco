@@ -236,6 +236,9 @@ def presets():
     for line in (UI / "theme.c").read_text().splitlines():
         if "[THEME_PRESET_" in line and '] = "' in line:
             names |= {n: int(ids.get(ids[k], ids[k])) for k, n in re.findall(r'\[(THEME_PRESET_\w+)\] = "([^"]+)"', line)}
+    for f in sorted((UI / "themes").glob("*/theme.c")):                   # themes with a folder of their own
+        text = f.read_text()
+        names[re.search(r'\.name = "([^"]+)"', text).group(1)] = int(re.search(r"\.id = (\d+)", text).group(1))
     return names or die("no themes found in ui/theme.c")
 
 
@@ -379,7 +382,7 @@ def disc_ui():
 
 def sim_ui(exe, screen, env, disc=False):
     args = ["qemu-mipsel-static"] * disc + [str(exe)] + ([screen] if screen else [])         # the program has to be called mq_ui, or stopping misses it
-    p = subprocess.Popen(args, env={**env, "LD_PRELOAD": str(SIM / "shim.so")}, cwd=SIM, stdout=open(SIM / "ui.log", "w"),
+    p = subprocess.Popen(args, env={**env, "LD_PRELOAD": f'{SIM / "shim.so"} {os.environ.get("DISCO_STILL", "")}'}, cwd=SIM, stdout=open(SIM / "ui.log", "w"),
                          stderr=subprocess.STDOUT, start_new_session=True)
     settled(*((10, 40, 3) if disc else (2.6,)))
     if p.poll() is not None:
@@ -468,6 +471,10 @@ def shots(a):
         else:
             run("git", "-C", old, "checkout", "-q", "-f", "--detach", commit)
         trees.insert(0, ("before", old))
+    if a.still:
+        WORK.mkdir(parents=True, exist_ok=True)
+        run("gcc", "-shared", "-fPIC", "-o", WORK / "still.so", HERE / "still.c")
+        os.environ["DISCO_STILL"] = str(WORK / "still.so")
     jobs, files = [], []
     WORK.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="shots-", dir=WORK) as tmp:      # not in /tmp: each worker has one of its own
@@ -503,6 +510,21 @@ def shots(a):
         (dest / f"worker{i}.log").unlink()
     for b in boards(dest, a.screens, themes, sizes, [t for t, _ in trees]):
         print(b)
+    if a.before and a.still:
+        compare([f for *_, tag, f in files if tag == "before"])
+
+
+def compare(before):
+    """Which pictures are not the same, and where."""
+    from PIL import Image, ImageChops
+    other = 0
+    for f in before:
+        a, b = (Image.open(p).convert("RGB") for p in (f, f.with_name(f.name.replace("-before", "-after"))))
+        box = ImageChops.difference(a, b).getbbox()
+        if box:
+            other += 1
+            print(f"{f.name[:-11]}: differs in x {box[0]} to {box[2] - 1}, y {box[1]} to {box[3] - 1}")
+    print(f"{len(before) - other} of {len(before)} pictures are the same, pixel by pixel")
 
 
 def boards(dest, screens, themes, sizes, tags):
@@ -814,7 +836,8 @@ def main():
     c = s.add_parser("sim"); c.add_argument("what", choices=["start", "do", "stop"]); c.add_argument("words", nargs="*")
     c.add_argument("--theme"); c.add_argument("--size", choices=list(SIZES)); c.add_argument("--set", action="append", default=[]); c.add_argument("--disc", action="store_true"); c.set_defaults(go=sim)
     c = s.add_parser("shots"); c.add_argument("screens", nargs="+"); c.add_argument("--themes", default="all"); c.add_argument("--sizes", default="2")
-    c.add_argument("--before", metavar="REF"); c.add_argument("--do", default=""); c.add_argument("--out"); c.add_argument("--set", action="append", default=[])
+    c.add_argument("--before", metavar="REF"); c.add_argument("--still", action="store_true", help="stop the clock and, with --before, compare pixel by pixel")
+    c.add_argument("--do", default=""); c.add_argument("--out"); c.add_argument("--set", action="append", default=[])
     c.add_argument("--workers", type=int, default=os.cpu_count()); c.set_defaults(go=shots)
     c = s.add_parser("test"); c.add_argument("names", nargs="*"); c.add_argument("--list", action="store_true")
     c.add_argument("--jobs", type=int, default=os.cpu_count()); c.set_defaults(go=test)

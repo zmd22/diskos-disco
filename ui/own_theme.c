@@ -7,11 +7,17 @@
 #include "state.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "theme_module.h"
 #include <stdio.h>
 #include <string.h>
 
 const own_theme_t *own_theme(void) {
-    return th_tide() ? &theme_own_tide : th_blink() ? &theme_own_blink : th_peek() ? &theme_own_peek : th_ring() ? &theme_own_ring : NULL;
+    if (theme_module()) return theme_module()->own;
+    return th_tide() ? &theme_own_tide : th_peek() ? &theme_own_peek : th_ring() ? &theme_own_ring : NULL;
+}
+void own_theme_changed(int v) {
+    (void)v;
+    own_theme()->home_apply();
 }
 /* the draw tasks so far, finished now: the overlay reads their pixels */
 void ot_settle(lv_obj_t *o, lv_layer_t *layer) {

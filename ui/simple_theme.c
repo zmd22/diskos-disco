@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Squash: presentation over Disco's action catalogue, configuration editor and Music behaviour. */
+#include "theme_module.h"
 #include "simple_theme.h"
 #include "dunkel.h"
 #include "own_theme.h"
@@ -24,7 +25,8 @@ LV_FONT_DECLARE(diskos_splash_disco_72)
 /* Squash's keys are simple_*, Dunkel's dunkel_* (its own Music screen, hints and app shelf). */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
-    const char *ns = th_blink() ? "blink_" : th_tide() ? "tide_" : th_peek() ? "peek_" : th_ring() ? "ring_" : th_dunkel() ? "dunkel_" : "simple_";
+    const theme_module_t *m = theme_module();
+    const char *ns = m ? m->cfg : th_tide() ? "tide_" : th_peek() ? "peek_" : th_ring() ? "ring_" : th_dunkel() ? "dunkel_" : "simple_";
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
         snprintf(buf, n, "%s%s", ns, key);
@@ -39,17 +41,17 @@ static const char *scope(const char *key, char *buf, size_t n) {
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "%s%s", th_blink() ? "bk_app" : th_tide() ? "td_app" : th_peek() ? "pk_app" : th_ring() ? "rg_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
+        snprintf(buf, n, "%s%s", m ? m->cfg_app : th_tide() ? "td_app" : th_peek() ? "pk_app" : th_ring() ? "rg_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
         return buf;
     }
     return key;
 }
 int simple_cfg_get_int(const char *k, int d) {
     char b[64];
-    if (own_theme()) {   /* Tide's water and Blink's tongue are the progress; the clock is there unless it is switched off */
+    if (own_theme()) {   /* Tide's water or Blink's tongue is the progress; the clock is there unless it is switched off */
         if (!strcmp(k, "disco_prog_shape")) return 0;
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol") || !strcmp(k, "disco_scroll")) return 1;
-        if (!strcmp(k, "disco_clock")) return cfg_get_int(th_tide() ? "tide_clock" : th_peek() ? "peek_clock" : th_ring() ? "ring_clock" : "blink_clock", 1);
+        if (!strcmp(k, "disco_clock")) return cfg_get_int(scope(k, b, sizeof b), 1);
     }
     if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
@@ -1245,7 +1247,7 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
 }
 void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
     if (!th_simple()) return;
-    if (th_blink()) {                                        /* only its skin changes, and it paints that itself */
+    if (theme_module() && theme_module()->repaints) {
         own_theme()->colours_changed();
         return;
     }

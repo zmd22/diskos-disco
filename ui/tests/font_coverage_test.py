@@ -30,9 +30,13 @@ uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t cf){
 static int theme;
 static int th_disco(void){ return 0; }               /* its faces are checked in disco.c */
 static int th_tide(void){ return theme==1; }
-static int th_blink(void){ return theme==2; }
 static int th_peek(void){ return theme==3; }
 static int th_ring(void){ return theme==4; }
+/* Blink has a folder of its own: its faces come from its table (themes/blink/theme.c) */
+typedef struct { const lv_font_t *const *names; } theme_module_t;
+BLINK
+static const theme_module_t BLINK_MODULE = { NAMES };
+static const theme_module_t *theme_module(void){ return theme==2 ? &BLINK_MODULE : NULL; }
 static void disco_font(lv_font_t *out,int px,const lv_font_t *symbols){ (void)px; *out=*symbols; }
 /* ui.c takes its base Montserrat fonts from theme roles (TF(UI_n)); the real theme.c maps UI_n to Montserrat n. */
 #define TF(role) (&lv_font_montserrat_##role##_font)
@@ -48,6 +52,8 @@ static const lv_font_t *theme_font_original(int px){
     }
 }
 '''
+faces=(app/'themes/blink/theme.c').read_text(); a=faces.index('static const lv_font_t *const NAMES'); names=faces[a:faces.index(';',a)+1]
+header=header.replace('BLINK\n',''.join(f'LV_FONT_DECLARE(font_blink_{s})\n' for s in (16,17,19,21,23,28))+names+'\n',1)
 test=r'''
 int main(int argc,char **argv){
     theme = argc>1 ? argv[1][0]-'0' : 0;
@@ -100,7 +106,7 @@ with tempfile.TemporaryDirectory(prefix='diskos-font-test-') as tmp:
     for size in [16,20,28]: sources += [app/f'font_ja_{size}.c']
     for size in [14,16,18,20,22,24,28]: sources += [lvgl/f'src/font/lv_font_montserrat_{size}.c']
     for name in ['medium_14','medium_16','bold_18','bold_22']: sources += [app/f'font_inter_{name}.c']
-    sources += [app/f'font_tide_{s}.c' for s in (14,16,18,20,22,27)] + [app/f'font_blink_{s}.c' for s in (16,17,19,21,23,28)] + [app/f'font_peek_{s}.c' for s in (14,16,18,20,22,25)] + [app/f'font_ring_{s}.c' for s in (15,17,19,21,23,27)]
+    sources += [app/f'font_tide_{s}.c' for s in (14,16,18,20,22,27)] + [app/f'themes/blink/font_blink_{s}.c' for s in (16,17,19,21,23,28)] + [app/f'font_peek_{s}.c' for s in (14,16,18,20,22,25)] + [app/f'font_ring_{s}.c' for s in (15,17,19,21,23,27)]
     cmd=[os.environ.get('CC','cc'),'-g','-O1','-ffunction-sections','-fdata-sections','-fsanitize=address,undefined','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(app),'-I'+str(app.parent),*[str(x) for x in sources],'-Wl,--gc-sections','-o',str(p/'test')]
     subprocess.run(cmd,check=True);
     for theme in '01234':                     # the default faces, Tide, Blink, Peek, Ring
