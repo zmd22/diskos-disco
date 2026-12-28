@@ -57,9 +57,37 @@ diff -ru a/etc/init.d/rcS b/etc/init.d/rcS
 +read t1 _ < /proc/uptime
 +echo "rcS-end $t1 $t1" >> /run/boot.log
  splash exit
+diff -ru a/etc/init.d/S35radio b/etc/init.d/S35radio
+--- a/etc/init.d/S35radio
++++ b/etc/init.d/S35radio
+@@ -97,11 +97,13 @@
+ 	sbc=$(discfw cfg bt.sbc_quality 2>/dev/null)
+ 	ldac=$(discfw cfg bt.ldac_quality 2>/dev/null)
+ 	case ${ldac:-abr} in abr) ldac="--ldac-abr --ldac-quality=high" ;; *) ldac="--ldac-quality=$ldac" ;; esac
+-	codecs="-c aptx -c aptx-hd -c ldac -c opus --sbc-quality=${sbc:-high} $ldac"
++	codecs="-c aptx -c aptx-hd -c ldac --sbc-quality=${sbc:-high} $ldac"
+ 	if btrx; then
+ 		args="-p a2dp-sink -c aptx -c aptx-hd --a2dp-volume --io-rt-priority=40"
+ 	else
+-		args="-p a2dp-source $hfp $codecs --a2dp-volume --initial-volume=40 --keep-alive=5 --io-rt-priority=40"
++		# Disco: 44.1 kHz for every codec, the same as MPD (mpd-run), so without Opus, which has only 48. Headphones that connect
++		# by themselves choose the rate, and it can't be changed then (fix-bt-connect.py).
++		args="-p a2dp-source $hfp $codecs --a2dp-force-audio-cd --a2dp-volume --initial-volume=40 --keep-alive=5 --io-rt-priority=40"
+ 	fi
+ 	(while on bluetooth; do bluealsa -S $args; sleep 2; done) > /dev/null 2>&1 &
+ 	echo $! > /run/bluealsa-loop.pid
 diff -ru a/usr/libexec/discfw/mpd-run b/usr/libexec/discfw/mpd-run
 --- a/usr/libexec/discfw/mpd-run
 +++ b/usr/libexec/discfw/mpd-run
+@@ -90,7 +90,7 @@
+ 	type "alsa"
+ 	name "BT"
+ 	device "disc_bt"
+-	format "48000:*:2"
++	format "44100:*:2"
+ 	mixer_type "software"
+ 	enabled "no"
+ }
 @@ -104,6 +104,9 @@
  CONF
  } > $C.new && mv -f $C.new $C

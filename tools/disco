@@ -156,19 +156,22 @@ def same(a):
 TEST_PACKAGES = "build-essential pkg-config mpd mpc iproute2 sqlite3 squashfs-tools procps python3-venv fonts-dejavu-core".split()
 
 
+BASE_FILES = ("usr/sbin/discd", "usr/libexec/bluetooth/bluetoothd", "etc/init.d/S35radio", "usr/libexec/discfw/mpd-run")
+
+
 def setup_tests():
     """What the tests need: no compiler for the Disc, no simulator. The job on GitHub starts here too (.github/workflows/test.yml)."""
     install(TEST_PACKAGES)
     if subprocess.run([sys.executable, "-c", "import av, unicorn, aiosendspin, PIL, numpy"], stderr=subprocess.DEVNULL).returncode:
         run(sys.executable, "-m", "pip", "install", "-q", "--root-user-action=ignore", "-r", HERE / "tests-requirements.txt")
-    if not (WORK / "base/usr/sbin/discd").exists():          # a program of the discfw release Disco is built on, for its test
+    if not all((WORK / "base" / f).exists() for f in BASE_FILES):   # of the discfw release Disco is built on, for the tests of our changes
         want = re.search(r"^BASE_SHA256=(\w+)", (TOP / "discfw/build-image.sh").read_text(), re.M).group(1)
         image = WORK / f"discfw-{base_version()}.squashfs"
         WORK.mkdir(parents=True, exist_ok=True)
         run("curl", "-fsSL", "--retry", "3", "-o", image, f"{UPSTREAM}/releases/download/{base_version()}/{image.name}")
         if hashlib.sha256(image.read_bytes()).hexdigest() != want:
             die(f"{image} isn't the image discfw/build-image.sh expects")
-        run("unsquashfs", "-no-progress", "-f", "-d", WORK / "base", image, "usr/sbin/discd", stdout=subprocess.DEVNULL)
+        run("unsquashfs", "-no-progress", "-f", "-d", WORK / "base", image, *BASE_FILES, stdout=subprocess.DEVNULL)
 
 
 SIM_PACKAGES = "mpd mpc alsa-utils libmpdclient2t64 libasan8 libubsan1 libglib2.0-0t64 libfmt9 python3-pil".split()   # mpd: for its libraries
@@ -650,6 +653,7 @@ cd "$1/ui" && exec timeout 240 python3 "tests/$2.py" $4 >&3 2>&1
 # what a test wants to be started with
 WITH = {n: "tests/host_build/sendspin" for n in ("sendspin_connect_test", "sendspin_interop_test", "sendspin_output_test", "sendspin_source_test")}
 WITH["dac_filter_test"] = str(WORK / "base/usr/sbin/discd")
+WITH["bt_self_connect_test"] = str(WORK / "base")
 
 
 def copy_tree(tree):
