@@ -4,6 +4,7 @@
  * outlines, no shading. It is a Squash-family theme (th_simple() is true), so every screen keeps Squash's layout
  * and Disco's actions; this kit only changes how the pieces are drawn. Its Music screen, menus and Next up are
  * dunkel_sheets.c and disco_home.c. */
+#include "theme_module.h"
 #include "own_theme.h"
 #include "ring.h"
 #include "theme.h"
@@ -172,7 +173,7 @@ static void dunkel_back(lv_event_t *e) {
 }
 /* the header: a white chevron and the title in bold, both from the left of the top arc */
 static lv_obj_t *dunkel_header(lv_obj_t *r, const char *t, lv_event_cb_t cb) {
-    const char *shown = !strcmp(t, "Disco Options") ? th_blink() ? "Blink" : th_tide() ? "Tide" : th_peek() ? "Peek" : th_ring() ? "Ring" : "Dunkel" : !strcmp(t, "Disco Colours") ? "Colours"
+    const char *shown = !strcmp(t, "Disco Options") ? theme_def()->name : !strcmp(t, "Disco Colours") ? "Colours"
                       : !strcmp(t, "Disco Layout") ? "Layout" : t;
     lv_obj_t *b = lv_obj_create(r);
     lv_obj_remove_style_all(b);

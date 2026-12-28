@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "theme_module.h"
 #include "simple_theme.h"
 /* Contextual first-use hints. Only short-lived timers; no idle polling. */
 #include "onboarding.h"
@@ -31,6 +32,8 @@ _Static_assert(sizeof limits/sizeof *limits == HINT_COUNT, "hint limits");
 _Static_assert(sizeof text/sizeof *text == HINT_COUNT, "hint text");
 const char *onboarding_gesture_text(int id) {
     if (id < 0 || id >= HINT_COUNT) return "";
+    const char *own = theme_module() && theme_module()->hint ? theme_module()->hint(id) : NULL;
+    if (own) return own;
     if (th_tide()) {
         if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
         if (id == HINT_BRIGHTNESS) return "Drag the middle bubble up or down for brightness.";
@@ -51,14 +54,6 @@ const char *onboarding_gesture_text(int id) {
         if (id == HINT_SEEK) return "Drag the sun to move in the song.";
         if (id == HINT_CLOCK) return "Tap the clock for the weather.";
         if (id == HINT_MUSIC_GESTURES && cfg_get_int("ring_controls", 0) == 1) return "Swipe the title right for next, left for previous. Double-tap it to play or pause.";
-    }
-    if (th_blink()) {
-        if (id == HINT_VOLUME) return "Drag up or down for volume. Tap to close.";
-        if (id == HINT_BRIGHTNESS) return "Drag the line under the teeth for brightness.";
-        if (id == HINT_MUSIC_GESTURES) return "Tap the mouth to play or pause. Tap the right eye for the next song, the left one for the previous.";
-        if (id == HINT_SEEK) return "Drag the tongue to move in the song.";
-        if (id == HINT_CLOCK) return "Tap the clock for the weather.";
-        if (id == HINT_MUSIC) return "Hold the mouth for track options.";
     }
     if (th_dunkel()) {   /* Dunkel: its own gestures and words */
         if (id == HINT_MENU) return "Swipe up on Music for the menu.";
@@ -170,8 +165,7 @@ static void offer(lv_timer_t *t) {
     else if (id < 0 && (current == SCR_HOME || current == SCR_LIBRARY)) {
         track_state_t st;
         ipc_get_state(&st);
-        /* Blink has no play button: how to pause comes before everything else */
-        if (current == SCR_HOME && th_blink() && st.have_track && eligible(HINT_MUSIC_GESTURES)) id = HINT_MUSIC_GESTURES;
+        if (current == SCR_HOME && theme_module() && theme_module()->play_hint_first && st.have_track && eligible(HINT_MUSIC_GESTURES)) id = HINT_MUSIC_GESTURES;
         else if (eligible(HINT_MENU)) id = HINT_MENU;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_LIBRARY)) id = HINT_LIBRARY;
         else if (current == SCR_LIBRARY && library_actions && eligible(HINT_PICK)) id = HINT_PICK;

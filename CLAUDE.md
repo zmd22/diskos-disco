@@ -16,8 +16,8 @@ releases. Disco 4 and FiiO's firmware are history: their code is in the tag `v4.
 
 ## Rules for code
 
-- **One way per thing.** Extend the shared table or function instead of adding a parallel one: settings rows in `LAYOUT[]` (`ui/settings_display.h`), themes like
-  Tide and Ring in `ui/own_theme.h`, popups in `ui/dunkel_sheets.c`, apps in `ui/applist.c`.
+- **One way per thing.** Extend the shared table or function instead of adding a parallel one: settings rows in `LAYOUT[]` (`ui/settings_display.h`), a theme in its
+  own folder ([docs/THEME_MODULES.md](docs/THEME_MODULES.md)), popups in `ui/dunkel_sheets.c`, apps in `ui/applist.c`.
 - **Screens show, they don't find out.** Battery, Wi-Fi and Bluetooth come from `ui/state.h`; more moves there piece by piece ([docs/STATE.md](docs/STATE.md)). No new copies in a theme.
 - **Only discfw.** There is no build for FiiO's firmware any more. What discfw does itself is asked for directly (`discfw_set`, `discfw_send`); what needs
   the player's order of things goes through a named function in `ui/ipc.h`. No new text commands of our own.
@@ -66,7 +66,7 @@ and release notes describe the change and stand on their own:
 |---|---|
 | `build sim`, `build disc` | Keeps the two compilers' files apart. `disc` prints the SHA-256 the Publish job wants and the id About shows. |
 | `sim start SCREEN --theme Ring --size 2`, `sim do tap 180 300 shot`, `sim stop` | The real interface with a real MPD and discfw's own service. `--disc` runs the Disc's own build. |
-| `shots SCREEN... --before REF` | Every theme side by side, before above after, four at a time. `--sizes 0,1,2`, `--do "swipe 180 300 180 60"`. |
+| `shots SCREEN... --before REF` | Every theme side by side, before above after, four at a time. `--still` compares pixel by pixel. `--sizes 0,1,2`, `--do "swipe 180 300 180 60"`. |
 | `test [NAME...]` | All tests, each with its own files and network. About 3 minutes, before a test version; one name takes seconds. |
 | `robot crawl`, `robot monkey` | Opens every screen and what is on it, or touches at random, in every theme at once. Fails on a crash, a wrong memory access, a freeze, or a screen that can't be left. Before a test version, `--seconds 180`. `--seed` repeats a run. |
 | `offered SHA256` | Downloads the test version that is online and checks that it is whole and holds the program you tested. |

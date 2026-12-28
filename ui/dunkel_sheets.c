@@ -8,6 +8,7 @@
  *   browse       swipe up on Now Playing: the Disco menu's sections (Library, Search, Settings, ...)
  *   browse music from Up Next: Songs, Albums, Artists, Playlists, Folders, Library
  * Also here: the bar at the foot of Up Next (Shuffle, Browse, Repeat). */
+#include "theme_module.h"
 #include "dunkel.h"
 #include "own_theme.h"
 #include "disco.h"
@@ -105,7 +106,7 @@ static lv_obj_t *sheet_new(int top) {
     lv_obj_clear_flag(grab, LV_OBJ_FLAG_CLICKABLE);
     kit_keep(grab);
     if (own_theme()) own_theme()->sheet(s, top);
-    if (th_blink()) lv_obj_add_flag(grab, LV_OBJ_FLAG_HIDDEN);  /* the lip says it can be pulled */
+    if (theme_module() && theme_module()->no_grabber) lv_obj_add_flag(grab, LV_OBJ_FLAG_HIDDEN);
     g_scrim[g_n] = s;
     g_panel[g_n] = p;
     g_n++;
@@ -531,9 +532,10 @@ static lv_obj_t *list_row(lv_obj_t *l, int y, const char *glyph, lv_color_t gc, 
     return b;
 }
 static void menu_list(void) {
-    int blink = th_blink(), ring = th_ring(), top = blink ? 104 : ring ? 0 : 26, head = blink ? 4 : ring ? 0 : 46;    /* Blink: the eyes are above, looking at the rows */
+    const theme_module_t *m = theme_module();
+    int own = m && m->menu.top, plain = own && m->menu.plain, ring = th_ring(), top = own ? m->menu.top : ring ? 0 : 26, head = own ? m->menu.head : ring ? 0 : 46;
     lv_obj_t *p = sheet_new(top);
-    lv_obj_t *status = blink ? NULL : menu_status(p, ring ? 14 : 20);
+    lv_obj_t *status = plain ? NULL : menu_status(p, ring ? 14 : 20);
     lv_obj_t *l = g_menu_list = lv_obj_create(p);
     lv_obj_remove_style_all(l);
     lv_obj_set_pos(l, 0, head);
@@ -563,7 +565,7 @@ static void menu_list(void) {
     }
     int y = 0;
     lv_obj_t *np = list_row(l, y, LV_SYMBOL_PLAY, TC(ACCENT_PRIMARY), "Now Playing", song);
-    if (blink) {                                                      /* the song sits on the tongue */
+    if (own && m->menu.song_on_accent) {
         lv_obj_set_style_radius(np, 27, 0);
         lv_obj_set_style_bg_color(np, TC(ACCENT_PRIMARY), 0);
         lv_obj_set_style_bg_opa(np, LV_OPA_COVER, 0);
@@ -580,7 +582,7 @@ static void menu_list(void) {
     lv_obj_set_pos(pad, 0, y);
     lv_obj_set_size(pad, 1, 60);
     kit_keep(pad);
-    for (int k = blink; k < 2; k++) {                                 /* soft edges: rows fade in and out, so it reads as scrolling */
+    for (int k = plain; k < 2; k++) {                                 /* soft edges: rows fade in and out, so it reads as scrolling */
         lv_obj_t *f = lv_obj_create(p);
         lv_obj_remove_style_all(f);
         lv_obj_set_size(f, 360, k ? 44 : 14);
@@ -791,7 +793,7 @@ void dunkel_scroll_thumb(lv_obj_t **parts, int count, int position, int total) {
     kit_keep(t);
     lv_obj_set_style_radius(t, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(t, th_blink() ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_bg_color(t, theme_module() && theme_module()->thumb_accent ? TC(ACCENT_PRIMARY) : TC(TEXT_SECONDARY), 0);
     if (th_ring()) {                                                   /* a small moon, along the glass */
         float a = (-42.0f + 84.0f * (float)position / (float)total) * 3.14159265f / 180;
         lv_obj_set_size(t, 12, 12);

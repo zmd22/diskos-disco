@@ -9,7 +9,7 @@
  * screen not drawn here is Dunkel's (th_dunkel() is true) in Blink's colours; lists get a strip of skin above them. */
 #include "ma.h"
 #include "sendsign.h"
-#include "own_theme.h"
+#include "themes/blink/blink.h"
 #include "lvgl/src/misc/lv_area_private.h"
 #include "config.h"
 #include "disco.h"
@@ -257,7 +257,7 @@ static void eye_dirty(lv_obj_t *o, const eye_t *e) {
 }
 static void skins(ink_t *skin, ink_t *lid) {
     uint32_t s, l;
-    theme_blink_skin(&s, &l);
+    blink_skin(&s, &l);
     *skin = ink(s);
     *lid = ink(l);
 }
@@ -1020,7 +1020,7 @@ static void blink_saver_create(lv_obj_t *root) {
     state_watch_status(s_batt, saver_batt_show);
 }
 
-const own_theme_t theme_own_blink = {
+const own_theme_t blink_own = {
     blink_home_create, blink_home_track, blink_home_art, blink_home_apply, blink_home_owns, blink_screen,
     blink_colours, NULL, blink_sheet, sheet_edge,
     blink_qs_create, blink_qs_build, blink_qs_refresh, blink_qs_owns,

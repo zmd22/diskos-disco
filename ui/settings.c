@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "theme_module.h"
 #include "gif_saver.h"
 #include "saver_style.h"
 #include "screenmgr.h"
@@ -118,21 +119,7 @@ static void bounded_detached(const char *cmd, int ms) {
 }
 
 /* ---- setting model ------------------------------------------------------ */
-typedef enum { ST_TOGGLE, ST_SLIDER, ST_CYCLER, ST_READONLY, ST_ACTION, ST_CHOICE } st_type_t;   /* CHOICE: pick from a list */
-
-typedef struct setting_s {            /* which page a row is on, and where: LAYOUT in settings_display.h */
-    const char *label;
-    st_type_t   type;
-    const char *cfg_key;
-    int         min, max, step;            /* slider */
-    const char *const *opts;
-    int nopts;    /* cycler */
-    const char *ro_val;                    /* readonly */
-    void (*apply)(int v);                  /* optional apply hook / decode seam */
-    int  def;
-    const char *desc;                      /* detail-page description */
-    const char *const *opt_descs;          /* per-option descriptions (cyclers) */
-} setting_t;
+/* setting_t: settings.h */
 
 /* apply hooks (decode seams live in main.c) */
 
@@ -557,10 +544,6 @@ static void apply_theme_settings(int v);
 static void apply_sleep_settings(int v);
 static void apply_bluetooth_connection(int v);
 static void apply_grp_musicinfo(int v);
-static void apply_own_music(int v) {
-    (void)v;
-    own_theme()->home_apply();
-}
 #define MIX_NAME(name, air, water) , name
 static const char *OPT_TIDE_MIX[1 + THEME_TIDE_MIXES] = { "From the cover" TIDE_MIXES(MIX_NAME) };
 static const char *OPT_PEEK_SCREEN[] = { "Middle", "Spotlight", "Curtain" };
@@ -1237,26 +1220,22 @@ static const setting_t TABLE[] = {
       "Hold the title for Immersive, favourite/unfavourite, or nothing. Tap still opens track actions.", NULL },
     { "Colours", ST_CHOICE, "tide_colours", 0, 0, 0, OPT_TIDE_MIX, 1 + THEME_TIDE_MIXES, NULL, apply_tide_mix, 0,
       "The two colours of Tide: from the cover of each song, or one mix that stays.", NULL },
-    { "Controls", ST_CYCLER, "tide_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_own_music, 0,
+    { "Controls", ST_CYCLER, "tide_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, own_theme_changed, 0,
       "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
-    { "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Waves", ST_TOGGLE, "tide_waves", 0, 1, 1, NULL, 0, NULL, own_theme_changed, 1,
       "The water moves while music plays. Off: it stays flat and uses a little less battery.", NULL },
-    { "Main screen", ST_CHOICE, "peek_screen", 0, 0, 0, OPT_PEEK_SCREEN, 3, NULL, apply_own_music, 0,
+    { "Main screen", ST_CHOICE, "peek_screen", 0, 0, 0, OPT_PEEK_SCREEN, 3, NULL, own_theme_changed, 0,
       "Middle: the strips open from the centre. Spotlight: the music lights up the cover from below. Curtain: the strips hang from the edge.", NULL },
     { "Colours", ST_CHOICE, "peek_colours", 0, 0, 0, OPT_TIDE_MIX, 1 + THEME_TIDE_MIXES, NULL, apply_tide_mix, 0,
       "Text and background: from the cover of each song, or one mix that stays.", NULL },
-    { "Controls", ST_CYCLER, "peek_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_own_music, 0,
+    { "Controls", ST_CYCLER, "peek_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, own_theme_changed, 0,
       "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
-    { "Moving strips", ST_TOGGLE, "peek_moves", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Moving strips", ST_TOGGLE, "peek_moves", 0, 1, 1, NULL, 0, NULL, own_theme_changed, 1,
       "The strips move to the music. Off: they stay open and use a little less battery.", NULL },
-    { "Controls", ST_CYCLER, "ring_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_own_music, 0,
+    { "Controls", ST_CYCLER, "ring_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, own_theme_changed, 0,
       "Buttons, or Gestures on title and artist: swipe right for next, left for previous, double-tap for play/pause.", NULL },
-    { "Daylight", ST_TOGGLE, "ring_day", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
+    { "Daylight", ST_TOGGLE, "ring_day", 0, 1, 1, NULL, 0, NULL, own_theme_changed, 1,
       "The light on the cover follows the sun from the start of the song to its end. Off: it is always noon.", NULL },
-    { "Blinking", ST_TOGGLE, "blink_blinks", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
-      "The eyes blink and look around while music plays. Off: they stay still and use a little less battery.", NULL },
-    { "Cover in the eyes", ST_TOGGLE, "blink_cover", 0, 1, 1, NULL, 0, NULL, apply_own_music, 1,
-      "Both pupils show the cover. Off: plain dark pupils.", NULL },
     { "Controls", ST_CYCLER, "braun2_controls", 0, 0, 0, OPT_BRCTRL, 2, NULL, apply_braun_np, 0,
       "Buttons, or Gestures at the bottom: double-tap play/pause; swipe right next, left previous.", NULL },
     { "Layout", ST_CYCLER, "braun_layout", 0, 0, 0, OPT_BRLAYOUT, 2, NULL, apply_braun_np, 0,
@@ -1388,7 +1367,16 @@ static const setting_t TABLE[] = {
     { "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
       "Which codec Bluetooth headphones use. Changing it pauses the music for about 2 seconds.", NULL },
 };
-#define N_SETTINGS ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
+#define N_TABLE ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
+/* TABLE and behind it the rows the running theme brings along (theme_module.h) */
+#define N_SETTINGS (N_TABLE + 12)                                      /* room in arrays; how many there are: settings_count() */
+static int settings_count(void) {
+    const theme_module_t *m = theme_module();
+    return N_TABLE + (m ? LV_MIN(m->nsettings, N_SETTINGS - N_TABLE) : 0);
+}
+static const setting_t *setting_at(int i) {
+    return i < N_TABLE ? &TABLE[i] : &theme_module()->settings[i - N_TABLE];
+}
 
 #include "settings_display.h"
 #include "settings_order.h"
@@ -1687,7 +1675,7 @@ void settings_open_volkeys(void) {
     apply_volkeys_group(0);
 }   /* host renders */
 void settings_open_ma_delay(void) {
-    for (int i = 0; i < (int)(sizeof TABLE / sizeof TABLE[0]); i++) if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, "ma_delay_ms")) {
+    for (int i = 0; i < N_TABLE; i++) if (setting_at(i)->cfg_key && !strcmp(setting_at(i)->cfg_key, "ma_delay_ms")) {
         settings_open_detail(i);
         return;
     }
@@ -1879,7 +1867,7 @@ static void detail_cycle_cb(lv_event_t *e) {
         return;
     }
     if ((th_null() || th_dunkel()) && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(th_blink() ? "Blink takes its skin colour from the cover" : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_ring() ? "Ring takes its colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
+        ui_toast(theme_module() ? theme_module()->no_light : th_tide() ? "Tide has its own two colours" : th_peek() ? "Peek has its own two colours" : th_ring() ? "Ring takes its colours from the cover" : th_dunkel() ? "Dunkel is always dark" : "Null uses a fixed dark appearance");
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1969,10 +1957,8 @@ LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_14)
 static void row_cb(lv_event_t *e);
 static void list_back_cb(lv_event_t *e);
 static lv_obj_t *make_list(lv_obj_t *root);
-/* Themes offered: Disco first; the other presets stay in the code and keep working if already selected, but are not
+/* Themes offered: theme_shown() in theme.c; the other presets stay in the code and keep working if already selected, but are not
  * offered here for now (retired IDs have no name). Rows still carry the real preset index. */
-static const int THEME_SHOWN[] = { THEME_PRESET_DUNKEL, THEME_PRESET_TIDE, THEME_PRESET_BLINK, THEME_PRESET_PEEK, THEME_PRESET_RING, THEME_PRESET_DISCO, THEME_PRESET_NULL, THEME_PRESET_SIMPLE, THEME_PRESET_ZUNE, THEME_PRESET_BRAUN, THEME_PRESET_STONE, THEME_PRESET_CLASSIC };
-#define N_THEME_SHOWN ((int)(sizeof THEME_SHOWN / sizeof THEME_SHOWN[0]))
 static void detail_choice_cb(lv_event_t *e);
 static void classic_choice_cb(lv_event_t *e) {
     if (g_active && theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1989,7 +1975,7 @@ static int classic_detail_list(const setting_t *s, int v) {
     int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
     int is_variant = s->cfg_key && !strcmp(s->cfg_key, "theme_variant");
     static const int VARIANT_ORDER[3] = { 1, 0, 2 };
-    int n = is_theme ? N_THEME_SHOWN : shown_opts(s);
+    int n = is_theme ? theme_shown_count() : shown_opts(s);
     int h = (n < 6 ? n : 6) * 34;
     lv_obj_t *list = classic_list(g_detail_root, 78, h), *cur = NULL;
     if (n <= 6) {
@@ -1997,7 +1983,7 @@ static int classic_detail_list(const setting_t *s, int v) {
         lv_obj_remove_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     }   /* all fit: a still list */
     for (int r = 0; r < n; r++) {
-        int i = is_theme ? THEME_SHOWN[r] : (is_variant && n == 3) ? VARIANT_ORDER[r] : r;
+        int i = is_theme ? theme_shown(r) : (is_variant && n == 3) ? VARIANT_ORDER[r] : r;
         char nm[40];
         snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));
         if (is_theme && nm[0] >= 'a' && nm[0] <= 'z' && !strchr(nm, '_')) nm[0] -= 'a' - 'A';   /* "stone" -> "Stone" */
@@ -2077,7 +2063,7 @@ static void zrow_toggle_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     lv_obj_t *row = lv_event_get_current_target(e);
     int idx = (int)(uintptr_t)lv_event_get_user_data(e);
-    const setting_t *s = &TABLE[idx];
+    const setting_t *s = setting_at(idx);
     if (display_blocked(s)) return;
     set_val(s, !get_val(s));
     lv_obj_t *sw = lv_obj_get_child(row, -1);
@@ -2120,7 +2106,7 @@ static void zsetlist(lv_obj_t *root) {
     int indices[N_SETTINGS], count = settings_collect(g_active_group, indices);
     for (int ri = 0; ri < count; ri++) {
         int i = indices[ri];
-        const setting_t *s = &TABLE[i];
+        const setting_t *s = setting_at(i);
         lv_obj_t *row = lv_obj_create(list);
         lv_obj_remove_style_all(row);
         kit_keep(row);
@@ -2237,12 +2223,12 @@ static void zdetail_back(void *u) {
     (void)u;
     screen_back();
 }
-static int g_zdetail_theme;                                 /* the dial lists THEME_SHOWN: a row is not a preset ID */
+static int g_zdetail_theme;                                 /* the dial lists theme_shown(): a row is not a preset ID */
 static void zdetail_pick(int i) {
     const setting_t *s = g_active;
     if (g_zdetail_theme) {
-        if (i < 0 || i >= N_THEME_SHOWN) return;
-        i = THEME_SHOWN[i];
+        if (i < 0 || i >= theme_shown_count()) return;
+        i = theme_shown(i);
     }
     if (!s || display_blocked(s) || i < 0 || i >= shown_opts(s)) return;
     int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
@@ -2359,19 +2345,19 @@ static int zdetail(lv_obj_t *root) {
         static char names[ZDIAL_MAX][40];
         const char *lb[ZDIAL_MAX];
         int is_theme = s->cfg_key && !strcmp(s->cfg_key, "theme_preset");
-        int n = is_theme ? N_THEME_SHOWN : shown_opts(s);       /* themes: only the offered presets, no nameless rows */
+        int n = is_theme ? theme_shown_count() : shown_opts(s);       /* themes: only the offered presets, no nameless rows */
         g_zdetail_theme = is_theme;
         int v = get_val(s), f = 0;
         for (int r = 0; r < n; r++) {
-            int i = is_theme ? THEME_SHOWN[r] : r;
+            int i = is_theme ? theme_shown(r) : r;
             zlower(names[r], sizeof names[r], tr(s->opts[i]));
             lb[r] = names[r];
             if (i == v) f = r;
         }
         zdial_build(root, lb, n, f, zdetail_pick, 100, "settings.zdetail");
-        if ((is_theme ? THEME_SHOWN[f] : f) == v) zdial_set_color(f, TC(ACCENT_PRIMARY));
+        if ((is_theme ? theme_shown(f) : f) == v) zdial_set_color(f, TC(ACCENT_PRIMARY));
         if (s->opt_descs) for (int r = 0; r < n; r++) {
-            int i = is_theme ? THEME_SHOWN[r] : r;
+            int i = is_theme ? theme_shown(r) : r;
             if (s->opt_descs[i]) {
                 char d[120];
                 zlower(d, sizeof d, tr(s->opt_descs[i]));
@@ -2446,9 +2432,9 @@ void setting_detail_refresh(void) {
         lv_obj_set_height(list, s->opts == OPT_TIDE_MIX || (menu_tight() && !strcmp(s->cfg_key, "theme_preset")) ? 250 : 210);
         g_choice_list = list;
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
-        int nrows = is_theme ? N_THEME_SHOWN : shown_opts(s);
+        int nrows = is_theme ? theme_shown_count() : shown_opts(s);
         for (int r = 0; r < nrows; r++) {
-            int i = is_theme ? THEME_SHOWN[r] : r;
+            int i = is_theme ? theme_shown(r) : r;
             lv_obj_t *row = setting_card(list);
             int cur = (i == v);
             if (cur) lv_obj_set_style_bg_color(row, TC(SURFACE_SELECTED), 0);
@@ -2464,7 +2450,7 @@ void setting_detail_refresh(void) {
                     lv_obj_align(dot, LV_ALIGN_LEFT_MID, x + k * 12, 0);
                     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
                     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-                    lv_obj_set_style_bg_color(dot, theme_preset_color(i, i == THEME_PRESET_BLINK && k == 1 ? THEME_CLR_DECOR_1 : DOTS[k]), 0);   /* Blink: its skin */
+                    lv_obj_set_style_bg_color(dot, theme_preset_color(i, k == 1 && theme_module_id(i) && theme_module_id(i)->dot ? theme_module_id(i)->dot : DOTS[k]), 0);
                     lv_obj_set_style_border_width(dot, 1, 0);
                     lv_obj_set_style_border_color(dot, TC(BORDER_STRONG), 0);
                 }
@@ -2570,7 +2556,7 @@ void setting_detail_refresh(void) {
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = "Null uses a fixed dark appearance.\nLight/Dark is unavailable in this theme.";
-    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = th_blink() ? "Blink takes its skin colour from the cover.\nLight/Dark is unavailable in this theme." : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : th_ring() ? "Ring takes its colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (th_dunkel() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = theme_module() ? theme_module()->no_light_long : th_tide() ? "Tide has its own two colours: Tide settings > Colours.\nLight/Dark is unavailable in this theme." : th_peek() ? "Peek has its own two colours: Peek settings > Colours.\nLight/Dark is unavailable in this theme." : th_ring() ? "Ring takes its colours from the cover.\nLight/Dark is unavailable in this theme." : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
     if (th_null() && s->cfg_key && !strcmp(s->cfg_key, "null_side")) desc = "Null is right-handed only. This option is disabled.";
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
@@ -2617,9 +2603,9 @@ void setting_detail_create(lv_obj_t *root) {
 /* open a specific setting's detail page directly (verification / deep-link) */
 void settings_open_detail(int idx) {
     screen_need(SCR_SETTINGS);
-    if (idx < 0 || idx >= N_SETTINGS) return;
-    if (display_blocked(&TABLE[idx])) return;
-    g_active = &TABLE[idx];
+    if (idx < 0 || idx >= settings_count()) return;
+    if (display_blocked(setting_at(idx))) return;
+    g_active = setting_at(idx);
     if (nav_setting(g_active)) {
         g_nav_pending = get_val(g_active);
         if (g_nav_pending < 0 || g_nav_pending >= DISCO_NAV_COUNT) g_nav_pending = g_active->def;
@@ -2632,8 +2618,8 @@ void settings_open_detail(int idx) {
 void settings_open_key(const char *key) {
     if (!key) return;
     if (th_null() && !strcmp(key, "null_hints")) key = "disco_hints";
-    for (int i = 0; i < N_SETTINGS; i++)
-        if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)) {
+    for (int i = 0; i < settings_count(); i++)
+        if (setting_at(i)->cfg_key && !strcmp(setting_at(i)->cfg_key, key)) {
             settings_open_detail(i);
             return;
         }
@@ -2650,7 +2636,7 @@ static void list_back_cb(lv_event_t *e) {
 static void row_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     int idx = (int)(uintptr_t)lv_event_get_user_data(e);
-    const setting_t *s = &TABLE[idx];
+    const setting_t *s = setting_at(idx);
     if (display_blocked(s)) return;
     if (s->type == ST_TOGGLE) {
         int nv = !get_val(s);
@@ -2886,7 +2872,7 @@ static void classic_setlist(void) {
     int indices[N_SETTINGS], count = settings_collect(g_active_group, indices);
     for (int ri = 0; ri < count; ri++) {
         int i = indices[ri];
-        const setting_t *s = &TABLE[i];
+        const setting_t *s = setting_at(i);
         lv_obj_t *row = classic_row(list, display_label(s), 0);
         ui_on(row, row_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.row", UI_CORE);
         lv_obj_t *lbl = lv_obj_get_child(row, 0);
@@ -2970,7 +2956,7 @@ static void howto_body(lv_obj_t *root) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = th_blink() ? "Tap the mouth to play or pause, an eye to skip. Swipe up for the menu; tap a row to open it." : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_ring() ? "Swipe up on Music for the menu; tap a row to open it. Drag the sun to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
+        bodies[1] = theme_module() ? theme_module()->howto_menu : th_tide() ? "Swipe up on Music for the menu; tap a row to open it. Drag the cover up or down to move in the song." : th_peek() ? "Swipe up on Music for the menu; tap a row to open it. Swipe the cover to skip, double-tap it to play or pause." : th_ring() ? "Swipe up on Music for the menu; tap a row to open it. Drag the sun to move in the song." : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }
@@ -3052,7 +3038,7 @@ void setlist_refresh(void) {
     int indices[N_SETTINGS], count = settings_collect(g_active_group, indices);
     for (int ri = 0; ri < count; ri++) {
         int i = indices[ri];
-        const setting_t *s = &TABLE[i];
+        const setting_t *s = setting_at(i);
         lv_obj_t *row = setting_card(list);
         ui_on(row, row_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i, "settings.row", UI_CORE);
 
@@ -3187,8 +3173,8 @@ void settings_test_scroll(int y) {                                     /* host r
 }
 /* host renders: open the detail page of the setting saved under key */
 void settings_test_open_key(const char *key) {
-    for (int i = 0; key && i < N_SETTINGS; i++) if (TABLE[i].cfg_key && !strcmp(TABLE[i].cfg_key, key)) {
-        g_active = &TABLE[i];
+    for (int i = 0; key && i < settings_count(); i++) if (setting_at(i)->cfg_key && !strcmp(setting_at(i)->cfg_key, key)) {
+        g_active = setting_at(i);
         screen_show(SCR_SETTING_DETAIL);
         setting_detail_refresh();
         return;
@@ -3198,12 +3184,12 @@ void settings_test_open_key(const char *key) {
 /* Host verification uses the production collector; no saved preferences change. */
 void settings_test_manifest(void) {
     for (int g = 0; g < N_GROUPS; g++) printf("SETTINGS_ROOT|%d|%s\n", g, GROUPS[g]);
-    for (int i = 0; i < N_SETTINGS; i++) if (layout_index(&TABLE[i]) < 0) printf("SETTINGS_UNPLACED|%s\n", TABLE[i].label);
+    for (int i = 0; i < settings_count(); i++) if (layout_index(setting_at(i)) < 0) printf("SETTINGS_UNPLACED|%s\n", setting_at(i)->label);
     const char *pages[N_SETTINGS];
     int np = 0;
-    for (int i = 0; i < N_SETTINGS; i++) {
-        const char *page = settings_page(&TABLE[i]);
-        if (!page || display_variant_hidden(&TABLE[i])) continue;
+    for (int i = 0; i < settings_count(); i++) {
+        const char *page = settings_page(setting_at(i));
+        if (!page || display_variant_hidden(setting_at(i))) continue;
         int seen = 0;
         for (int j = 0; j < np; j++) if (!strcmp(page, pages[j])) seen = 1;
         if (!seen) pages[np++] = page;
@@ -3211,7 +3197,7 @@ void settings_test_manifest(void) {
     for (int g = 0; g < np; g++) {
         int indices[N_SETTINGS], n = settings_collect(pages[g], indices);
         for (int j = 0; j < n; j++) {
-            const setting_t *s = &TABLE[indices[j]];
+            const setting_t *s = setting_at(indices[j]);
             printf("SETTINGS_ROW|%s|%s|%d|%s|%d\n", pages[g], display_label(s), setting_is_onoff(s), s->cfg_key ? s->cfg_key : "", s->type);
         }
     }
@@ -3220,9 +3206,9 @@ void settings_test_manifest(void) {
 /* Exercise actual submenu handlers and Back paths without invoking device actions. */
 void settings_test_submenus(void) {
     int saved[N_SETTINGS];
-    for (int i = 0; i < N_SETTINGS; i++) saved[i] = TABLE[i].cfg_key ? simple_cfg_get_int(TABLE[i].cfg_key, -999) : 0;
-    for (int i = 0; i < N_SETTINGS; i++) {
-        const setting_t *s = &TABLE[i];
+    for (int i = 0; i < settings_count(); i++) saved[i] = setting_at(i)->cfg_key ? simple_cfg_get_int(setting_at(i)->cfg_key, -999) : 0;
+    for (int i = 0; i < settings_count(); i++) {
+        const setting_t *s = setting_at(i);
         const char *parent = settings_page(s);
         if (!parent || display_variant_hidden(s) || settings_hidden(s)) continue;
         void (*f)(int) = s->apply;
@@ -3242,8 +3228,8 @@ void settings_test_submenus(void) {
             abort();
         }
     }
-    for (int i = 0; i < N_SETTINGS; i++) if (TABLE[i].cfg_key && saved[i] != simple_cfg_get_int(TABLE[i].cfg_key, -999)) {
-        fprintf(stderr, "Navigation changed %s\n", TABLE[i].cfg_key);
+    for (int i = 0; i < settings_count(); i++) if (setting_at(i)->cfg_key && saved[i] != simple_cfg_get_int(setting_at(i)->cfg_key, -999)) {
+        fprintf(stderr, "Navigation changed %s\n", setting_at(i)->cfg_key);
         abort();
     }
     puts("PASS all visible submenu handlers, nonempty destinations, Back paths and saved settings");

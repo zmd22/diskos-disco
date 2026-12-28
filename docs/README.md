@@ -36,7 +36,7 @@ its own page.
 - [The shared state](STATE.md): how screens learn what the Disc is doing, and how one is moved over
 - [What was done and tested](DISCFW_PROGRESS.md): every test version, results, open points
 - [Targets](../todo.md): what could come next
-- [Source map](SOURCE_MAP.md) · [UI source and build](UI.md) · [Theme contract](../themes.md)
+- [Source map](SOURCE_MAP.md) · [UI source and build](UI.md) · [Theme contract](../themes.md) · [A theme in its own folder](THEME_MODULES.md)
 - [Apps](APPS.md): icon, landing screen and theming, and how to add one
 - [Settings implementation](SETTINGS_TEMPLATE.md) · [Design rules](DESIGN_SYSTEM.md)
 - Hardware: discfw's [hardware](https://github.com/olegantonyan/discfw/blob/master/docs/HARDWARE.md) and
