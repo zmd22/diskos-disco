@@ -16,6 +16,6 @@ description: Use for any change to what Disco shows - a theme, screen, menu, ico
 4. **Animations** need more than a still: `sim start`, then `sim do` with several `shot`s, or a short film. Never call it smooth; only a Disc shows that.
 5. **Show it.** Put the board into the project files and attach it with one or two sentences. Several ideas go into one picture with numbers.
    Commit nothing visible, on any branch, before the maintainer answered.
-6. After the yes: `tools/disco test`, commit, merge into `dev-discfw`. No test version of its own.
+6. After the yes: the tests that cover the change (`tools/disco test NAME`), commit, merge into `dev-discfw`. No test version of its own.
 
 New glyphs: `ui/tools/gen_*_fonts.py`. Look at Ä, é, Cyrillic and 日本 in the new face. LVGL keeps the shortened text of a "..." label, so measure the original.

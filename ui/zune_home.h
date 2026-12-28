@@ -8,10 +8,8 @@
 
 void zhome_set_clock(const char *t, const char *s);
 void zhome_set_weather(const char *s);
-void zhome_set_status(int batt, int charging, int wifi, int bt);
 void zhome_set_now_playing(const char *title, const char *artist, bool playing);
 void zhome_create(lv_obj_t *root);
-void zhome_status_parts(char *t, size_t n, int *pct, int *chg);
-int zhome_battery_pct(void);
+const char *zhome_time(void);         /* the time as the status line shows it */
 
 #endif

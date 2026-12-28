@@ -3,6 +3,7 @@
  * menus are a fixed column whose pressed row inverts to ink with backlight text. home.c forwards here when th_classic(). */
 #include "classic.h"
 #include "screens.h"
+#include "state.h"
 #include "ipc.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -18,20 +19,12 @@
 #define CL_COL_X 50            /* the menu column, fixed for every row */
 #define CL_COL_W 260
 
-/* ---- battery glyph: outline, nub and a fill sized to the level; every one on screen follows the last status ---- */
-#define CL_BATT_MAX 64
-static lv_obj_t *g_batt[CL_BATT_MAX];
-static int g_batt_pct = -1, g_batt_chg;
-static void batt_paint(lv_obj_t *b) {
+/* ---- battery glyph: outline, nub and a fill sized to the level ---- */
+static void batt_show(lv_obj_t *b) {
+    int pct = state_status()->batt < 0 ? 100 : state_status()->batt;
     lv_obj_t *fill = lv_obj_get_child(b, 1);
-    if (!fill) return;
-    int pct = g_batt_pct < 0 ? 100 : g_batt_pct > 100 ? 100 : g_batt_pct;
     lv_obj_set_width(fill, pct * 20 / 100 > 1 ? pct * 20 / 100 : 2);
-    lv_obj_set_style_bg_opa(fill, g_batt_chg ? LV_OPA_50 : LV_OPA_COVER, 0);   /* charging: a lighter fill */
-}
-static void batt_deleted(lv_event_t *e) {
-    lv_obj_t *b = lv_event_get_target(e);
-    for (int i = 0; i < CL_BATT_MAX; i++) if (g_batt[i] == b) g_batt[i] = NULL;
+    lv_obj_set_style_bg_opa(fill, state_status()->charging ? LV_OPA_50 : LV_OPA_COVER, 0);   /* charging: a lighter fill */
 }
 static lv_obj_t *plain(lv_obj_t *parent) {
     lv_obj_t *o = lv_obj_create(parent);
@@ -58,12 +51,7 @@ lv_obj_t *classic_battery(lv_obj_t *parent, int x, int y) {
     lv_obj_set_size(nub, 3, 6);
     lv_obj_set_style_bg_opa(nub, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(nub, TC(TEXT_PRIMARY), 0);
-    for (int i = 0; i < CL_BATT_MAX; i++) if (!g_batt[i]) {
-        g_batt[i] = b;
-        lv_obj_add_event_cb(b, batt_deleted, LV_EVENT_DELETE, NULL);
-        break;
-    }
-    batt_paint(b);
+    state_watch_status(b, batt_show);
     return b;
 }
 
@@ -356,11 +344,6 @@ void chome_create(lv_obj_t *root) {
 }
 void chome_set_clock(const char *t) {
     if (g_home_clock && t) lv_label_set_text(g_home_clock, t);
-}
-void chome_set_status(int batt, int charging) {
-    g_batt_pct = batt;
-    g_batt_chg = charging;
-    for (int i = 0; i < CL_BATT_MAX; i++) if (g_batt[i]) batt_paint(g_batt[i]);
 }
 void chome_set_now_playing(const char *title, const char *artist, int playing) {
     (void)title;

@@ -6,6 +6,7 @@
  * the rim as a thin arc (rainbow, accent or none, like Settings > Display > Progress Bar). Nothing moves between
  * minutes: it redraws once a minute. saver.c forwards here when th_disco_family(). */
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "config.h"
 #include "ipc.h"
@@ -26,7 +27,6 @@ static const void *saver_art(void) {
 static lv_obj_t *g_img, *g_t[2], *g_wx[2], *g_ti[2], *g_ar[2], *g_status[2], *g_seg[NSEG], *g_tr;
 static lv_font_t g_wf, g_title_font, g_artist_font;
 static char g_last[16];
-static int g_batt = -1, g_charging, g_wifi, g_bt;
 
 static void pair(lv_obj_t *root, lv_obj_t **p, const lv_font_t *f, int w, int y, int dim) {
     for (int k = 0; k < 2; k++) {                                   /* [0] a shadow 1 px down-right, [1] the text */
@@ -109,6 +109,13 @@ static void progress(void) {                                       /* once a min
         }
     }
 }
+static void status_show(lv_obj_t *l) {
+    const disc_status_t *s = state_status();
+    char text[96] = "";
+    snprintf(text, sizeof text, "%s%s%s", s->wifi ? LV_SYMBOL_WIFI "  " : "", s->bt ? LV_SYMBOL_BLUETOOTH "  " : "",
+        s->batt < 0 ? "" : s->charging ? LV_SYMBOL_CHARGE : s->batt < 15 ? LV_SYMBOL_BATTERY_EMPTY : s->batt < 40 ? LV_SYMBOL_BATTERY_1 : s->batt < 70 ? LV_SYMBOL_BATTERY_2 : LV_SYMBOL_BATTERY_FULL);
+    lv_label_set_text(l, text);
+}
 void dsaver_create(lv_obj_t *root) {
     memset(g_cur, 0, sizeof g_cur);
     static const uint32_t IRI[NSEG] = { 0xFF5AA0, 0xFFB45A, 0xFFF06A, 0x62F28C, 0x4AD8FF, 0xB36BFF };
@@ -150,7 +157,7 @@ void dsaver_create(lv_obj_t *root) {
     pair(root, g_ti, &g_title_font, 296, 194, 0);
     pair(root, g_ar, &g_artist_font, 280, th_simple() ? 250 : 244, 1);
     pair(root, g_status, th_simple() ? TF(UI_14) : TF(UI_20), 160, 20, 1);
-    dsaver_set_status(g_batt, g_charging, g_wifi, g_bt);
+    for (int k = 0; k < 2; k++) state_watch_status(g_status[k], status_show);
     for (int k = 0; k < 2; k++) {                                   /* the scaled clock grows from its middle */
         lv_obj_update_layout(g_t[k]);
         lv_obj_set_style_transform_pivot_x(g_t[k], lv_pct(50), 0);
@@ -158,17 +165,6 @@ void dsaver_create(lv_obj_t *root) {
     }
     g_last[0] = 0;
     progress();
-}
-void dsaver_set_status(int batt, int charging, int wifi, int bt) {
-    g_batt = batt;
-    g_charging = charging;
-    g_wifi = wifi;
-    g_bt = bt;
-    if (!g_status[0]) return;
-    char text[96] = "";
-    snprintf(text, sizeof text, "%s%s%s", wifi ? LV_SYMBOL_WIFI "  " : "", bt ? LV_SYMBOL_BLUETOOTH "  " : "",
-        batt < 0 ? "" : charging ? LV_SYMBOL_CHARGE : batt < 15 ? LV_SYMBOL_BATTERY_EMPTY : batt < 40 ? LV_SYMBOL_BATTERY_1 : batt < 70 ? LV_SYMBOL_BATTERY_2 : LV_SYMBOL_BATTERY_FULL);
-    for (int k = 0; k < 2; k++) lv_label_set_text(g_status[k], text);
 }
 void dsaver_set_clock(const char *t) {
     if (!g_t[1] || !t || !strcmp(t, g_last)) return;

@@ -6,6 +6,7 @@ Paths are relative to the repo root.
 |---|---|
 | Battery screen, history, time left and charge sessions | `ui/usage.c`, `ui/battmodel.c`, `ui/battcycle.c`; the readings come from `ui/discfw.c` |
 | Startup, power, input and screen lifetime | `ui/main.c`, `ui/screenmgr.c`, `ui/screens.h`, `ui/controls.c`, `ui/battery.c` |
+| What the Disc is doing, for every screen ([guide](STATE.md)) | `ui/state.c` |
 | The link to discfw and MPD ([guide](DISCFW.md)) | `ui/ipc_mpd.c`, `ui/discfw.c`, `ui/bt_discfw.h`, `ui/ss_alsa.h`, `ui/ss_net.h`, `discfw/` |
 | Startup animation, screen glides, letter picker | `ui/splash.c`, `ui/fb_pan.c`, `ui/azjump.c` |
 | Queue and song menus | `ui/queue.c`, `ui/upnext.c`, `ui/songmenu.c`, `ui/npmenus.c` |

@@ -33,6 +33,7 @@
 #include "fb_pan.h"
 #include "controls.h"
 #include "screens.h"
+#include "state.h"
 #include "npshade.h"
 #include "quicksettings.h"
 #include "ui.h"
@@ -74,11 +75,6 @@ static lv_indev_t *g_touch = NULL;
 static _Atomic int g_net_up = 0;          /* Wi-Fi has a link/address (status poll, every 3 s) */
 int ui_net_up(void) {
     return atomic_load(&g_net_up);
-}
-static int g_batt_pct = -1, g_batt_chg;   /* last status poll: battery level and charging (the shade's icon) */
-int ui_battery(int *charging) {
-    if (charging) *charging = g_batt_chg;
-    return g_batt_pct;
 }
 static int         g_screen_off = 0;   /* mirrors (bl_state==2) each main-loop iteration; read by the
                                           slow polls (status/clock) so screen-off work can be skipped
@@ -242,10 +238,7 @@ static void status_poll_cb(lv_timer_t *t) {
     bt = bt_radio_on();
 
     atomic_store(&g_net_up, wifi);
-    g_batt_pct = batt;
-    g_batt_chg = charging;
-    home_set_status(batt, charging, wifi, bt);
-    quicksettings_set_battery(batt, charging);
+    state_set_status((disc_status_t){ batt, charging, wifi, bt });
 }
 void ui_status_refresh(void) {
     status_poll_cb(NULL);
@@ -2120,7 +2113,6 @@ void ui_screen_built(int which) {
     if (which == SCR_QUICK) {
         quicksettings_set_art(ui_current_cover_dsc(), ui_current_backdrop_img());
         quicksettings_set_now_playing(title, artist, g_playing);
-        quicksettings_set_battery(g_batt_pct, g_batt_chg);
         quicksettings_refresh(g_playing);
     }
     else if (which == SCR_SAVER) {

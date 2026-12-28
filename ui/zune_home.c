@@ -5,6 +5,7 @@
  * track under it. A short accent tick on the left rim marks the focus line. The time and battery sit centred at the
  * top. Scroll to move the dial, tap any item to open it. home.c forwards its setters here when th_zune(). */
 #include "screens.h"
+#include "state.h"
 #include "simple_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -95,17 +96,13 @@ static const zitem_t ITEMS[] = {
 #define ZP (ZN * ZC)
 static lv_obj_t *g_dial, *g_row[ZP], *g_lbl[ZP], *g_sub[ZP], *g_status, *g_tick;
 static int g_size[ZP];                  /* the font step each label is on now (zune_step), -1 unset */
-static char g_time[24], g_batt[16], g_np_caption[192], g_weather_caption[192];
+static char g_time[24], g_np_caption[192], g_weather_caption[192];
 static const lv_font_t *small_font(void) {
     return zune_font(&font_zune_bold_14);
 }
 static const lv_font_t *np_sub_font(void) {
     return zune_font(&font_zune_regular_16);
 }
-static int g_batt_pct = -1, g_batt_chg;
-int zhome_battery_pct(void) {
-    return g_batt_pct;
-}   /* the lock screen shows it as "82%" */
 
 /* scroll-time setters that do nothing when the value is already set: every LVGL style write re-resolves the object's
  * styles and repaints it, and these run for every row on every scroll step */
@@ -208,6 +205,10 @@ static void item_cb(lv_event_t *e) {
 static void status_paint(void) {
     zune_status_refresh();
 }
+static void status_show(lv_obj_t *status) {
+    (void)status;                                            /* every Zune screen has its own; those that can be seen follow */
+    status_paint();
+}
 
 void zhome_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -286,6 +287,7 @@ void zhome_create(lv_obj_t *root) {
     lv_obj_update_layout(g_dial);
     lv_obj_scroll_to_y(g_dial, ZH_PITCH * (ZN + 2), LV_ANIM_OFF);   /* "library" in focus, in the middle copy */
     dial_layout();
+    state_watch_status(g_status, status_show);
 }
 
 void zhome_set_clock(const char *t, const char *sub) {
@@ -324,17 +326,6 @@ static void zhome_set_weather_one(lv_obj_t *sub, const char *s) {
     while (s && *s == ' ') s++;
     lv_label_set_text(sub, s ? s : "");
 }
-void zhome_set_status(int batt, int charging, int wifi, int bt) {
-    (void)wifi;
-    (void)bt;
-    if (g_batt_pct == batt && g_batt_chg == charging) return;
-    g_batt_pct = batt;
-    g_batt_chg = charging;
-    const char *g = charging ? LV_SYMBOL_CHARGE : batt >= 90 ? LV_SYMBOL_BATTERY_FULL : batt >= 65 ? LV_SYMBOL_BATTERY_3 :
-                    batt >= 40 ? LV_SYMBOL_BATTERY_2 : batt >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-    snprintf(g_batt, sizeof g_batt, "%s", batt >= 0 ? g : "");
-    status_paint();
-}
 void zhome_set_now_playing(const char *title, const char *artist, bool playing) {
     (void)playing;
     if (!g_sub[NP_IDX]) return;
@@ -349,11 +340,8 @@ void zhome_set_now_playing(const char *title, const char *artist, bool playing) 
 }
 
 /* Now Playing shows the same status line (ui.c) */
-/* the status line's parts: the time text, the battery level (-1 unknown) and whether it is charging */
-void zhome_status_parts(char *t, size_t n, int *pct, int *chg) {
-    snprintf(t, n, "%s", g_time);
-    *pct = g_batt_pct;
-    *chg = g_batt_chg;
+const char *zhome_time(void) {
+    return g_time;
 }
 lv_obj_t *zhome_test_subtext(void) {
     return g_sub[ZN+NP_IDX];

@@ -165,7 +165,7 @@ void orbit_set_pending(orbit_t *o, int p, lv_color_t accent) {
     }
 }
 void orbit_set_glyph(orbit_t *o, int i, const char *glyph) {
-    if (i >= 0 && i < o->n) lv_label_set_text(o->icon[i], glyph);
+    if (i >= 0 && i < o->n && strcmp(lv_label_get_text(o->icon[i]), glyph)) lv_label_set_text(o->icon[i], glyph);
 }
 void orbit_hub_create(orbit_t *o, lv_obj_t *root, lv_event_cb_t hub_cb, const char *glyph, const char *cap) {
     o->ring = lv_arc_create(root);

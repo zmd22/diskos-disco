@@ -21,6 +21,7 @@
 #include "peek.h"
 #include "quicksettings.h"
 #include "screens.h"
+#include "state.h"
 #include "simple_theme.h"
 #include "soundtap.h"
 #include "theme.h"
@@ -154,7 +155,7 @@ enum { MIDDLE, SPOTLIGHT, CURTAIN };                /* peek_screen: open from th
 #define TEXT_OUT 72
 static lv_obj_t *h_root, *h_strips, *h_title, *h_artist, *h_clock, *h_time, *h_track, *h_fill, *h_seek, *h_cover, *h_field, *h_btn[3], *h_lbl[3], *h_idle, *h_sign;
 static lv_timer_t *h_move, *h_tick, *h_back, *h_tap;
-static int h_have, h_isidle, h_playing, h_batt = 100, h_chg, h_seeking, h_dir;
+static int h_have, h_isidle, h_playing, h_seeking, h_dir;
 static char h_t[16] = "--:--", h_wx[24], h_ttl[256], h_who[256];
 static uint32_t h_sum;
 static struct {
@@ -398,7 +399,7 @@ static void peek_screen(int scr) {
 /* ---- the words, and where they stand ---- */
 static void clock_paint(void) {
     int foot = S.kind == CURTAIN && gestures() && !h_isidle;          /* beside the time: no room for the weather */
-    ot_music_clock(h_clock, h_t, foot ? "" : h_wx, h_batt, h_chg);
+    ot_music_clock(h_clock, h_t, foot ? "" : h_wx);
 }
 static void peek_home_clock(const char *t) {
     if (!t) return;
@@ -409,10 +410,9 @@ static void peek_home_weather(const char *s) {
     snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
     if (h_clock) clock_paint();
 }
-static void peek_home_status(int batt, int charging) {
-    h_batt = batt < 0 ? 100 : batt;
-    h_chg = charging;
-    if (h_clock) clock_paint();
+static void status_show(lv_obj_t *clock) {
+    (void)clock;
+    clock_paint();
 }
 /* one line, in the largest face it fits; longer than that ends in dots */
 static void line_fit(lv_obj_t *l, const char *s, const lv_font_t *const *f, int nf, int width, int base) {
@@ -765,6 +765,7 @@ static void peek_home_create(lv_obj_t *root) {
     lv_timer_pause(h_move);
     h_tick = lv_timer_create(home_tick, 1000, NULL);
     peek_home_apply();
+    state_watch_status(h_clock, status_show);
 }
 static lv_obj_t *q_root, *v_sheet;
 static void qs_colours(void);
@@ -794,7 +795,7 @@ typedef struct {
 } tile_t;
 static lv_obj_t *q_batt;
 static tile_t q_t[QS_N];
-static int q_built, q_pct = -1, q_chg, q_drag;
+static int q_built, q_drag;
 static int is_sleep(int id) {
     const qs_item_t *it = quicksettings_item(id);
     return it && it->code[0] == 't';
@@ -947,13 +948,11 @@ static void peek_qs_build(void) {
     q_built = 1;
     peek_qs_refresh();
 }
-static void peek_qs_battery(int pct, int charging) {
-    q_pct = pct;
-    q_chg = charging;
-    if (!q_batt) return;
+static void qs_batt_show(lv_obj_t *l) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, charging), pct > 100 ? 100 : pct);
-    ot_put(q_batt, b);
+    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, state_status()->charging), pct);
+    ot_put(l, b);
 }
 static void peek_qs_create(lv_obj_t *root) {
     q_root = root;
@@ -962,7 +961,7 @@ static void peek_qs_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     q_batt = ot_text(root, "", TF(UI_12));
     lv_obj_align(q_batt, LV_ALIGN_TOP_MID, 0, 15);
-    peek_qs_battery(q_pct, q_chg);
+    state_watch_status(q_batt, qs_batt_show);
     peek_qs_build();
 }
 static int peek_qs_owns(int x, int y) {
@@ -1078,12 +1077,11 @@ static lv_obj_t *peek_volume_build(lv_obj_t *sheet, void (*close)(void)) {
 
 /* ---- standby: ten small strips are the battery --------------------------------------------------------------------- */
 static lv_obj_t *s_clock, *s_date, *s_batt, *s_track, *s_strips;
-static int s_pct = -1, s_chg;
 static void saver_draw(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
     lv_area_t s, box;
     lv_obj_get_coords(o, &s);
-    int pct = s_pct < 0 ? 50 : s_pct > 100 ? 100 : s_pct;
+    int pct = state_status()->batt < 0 ? 50 : state_status()->batt;
     for (int i = 0; i < 10; i++) {
         int part = LV_CLAMP(0, pct - i * 10, 10);
         lv_area_set(&box, s.x1 + i * 18, s.y1, s.x1 + i * 18 + 13, s.y2);
@@ -1091,15 +1089,12 @@ static void saver_draw(lv_event_t *e) {
                    s.x1 - 90, s.y1 - 160);
     }
 }
-static void peek_saver_battery(int pct, int charging) {
-    int other = pct != s_pct;
-    s_pct = pct;
-    s_chg = charging;
-    if (!s_strips) return;
+static void saver_batt_show(lv_obj_t *strips) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? " " : charging ? "Charging %d%%" : "Battery %d%%", pct > 100 ? 100 : pct);
+    snprintf(b, sizeof b, pct < 0 ? " " : state_status()->charging ? "Charging %d%%" : "Battery %d%%", pct);
     ot_put(s_batt, b);
-    if (other) lv_obj_invalidate(s_strips);
+    lv_obj_invalidate(strips);
 }
 static void peek_saver_clock(const char *t, const char *date) {
     if (!s_clock) return;
@@ -1129,13 +1124,13 @@ static void peek_saver_create(lv_obj_t *root) {
     lv_obj_add_event_cb(s_strips, saver_draw, LV_EVENT_DRAW_MAIN, NULL);
     s_batt = ot_text(root, " ", TF(UI_16));
     lv_obj_align(s_batt, LV_ALIGN_TOP_MID, 0, 296);
-    peek_saver_battery(s_pct, s_chg);
+    state_watch_status(s_strips, saver_batt_show);
 }
 
 const own_theme_t theme_own_peek = {
-    peek_home_create, peek_home_clock, peek_home_weather, peek_home_status, peek_home_track, peek_home_art, peek_home_apply, peek_home_owns, peek_screen,
+    peek_home_create, peek_home_clock, peek_home_weather, peek_home_track, peek_home_art, peek_home_apply, peek_home_owns, peek_screen,
     peek_colours, NULL, peek_sheet, sheet_edge,
-    peek_qs_create, peek_qs_build, peek_qs_refresh, peek_qs_battery, peek_qs_owns,
+    peek_qs_create, peek_qs_build, peek_qs_refresh, peek_qs_owns,
     peek_volume_build, peek_volume_get, peek_volume_set,
-    peek_saver_create, peek_saver_clock, peek_saver_battery, peek_saver_track
+    peek_saver_create, peek_saver_clock, peek_saver_track
 };

@@ -4,6 +4,7 @@
 #include "own_theme.h"
 #include "lvgl/src/misc/lv_text_private.h"
 #include "simple_theme.h"
+#include "state.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include <stdio.h>
@@ -152,7 +153,8 @@ int ot_break_lines(const char *s, const lv_font_t *f, int width, int lines, char
     }
     return 1;
 }
-void ot_music_clock(lv_obj_t *l, const char *t, const char *weather, int batt, int charging) {
+void ot_music_clock(lv_obj_t *l, const char *t, const char *weather) {
+    int batt = state_status()->batt < 0 ? 100 : state_status()->batt, charging = state_status()->charging;
     char b[80], pct[8] = "";
     const char *wx = simple_cfg_get_int("clock_weather", 1) ? weather : "";
     int num = simple_cfg_get_int("clock_batt_pct", 0), icon = num || charging || batt < 15;   /* the battery when it matters, or always as a number */

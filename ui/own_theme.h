@@ -12,7 +12,6 @@ typedef struct {
     void (*home_create)(lv_obj_t *root);
     void (*home_clock)(const char *t);
     void (*home_weather)(const char *s);            /* "<icon> 14°", already short */
-    void (*home_status)(int batt, int charging);
     void (*home_track)(const char *title, const char *artist, int have, int idle, int playing);
     void (*home_art)(void);
     void (*home_apply)(void);                       /* a Music setting changed */
@@ -27,7 +26,6 @@ typedef struct {
     void (*qs_create)(lv_obj_t *root);
     void (*qs_build)(void);
     void (*qs_refresh)(void);
-    void (*qs_battery)(int pct, int charging);
     int  (*qs_owns)(int x, int y);
     /* volume: fills `sheet`; the returned object takes the drag and reports LV_EVENT_VALUE_CHANGED */
     lv_obj_t *(*volume_build)(lv_obj_t *sheet, void (*close)(void));
@@ -36,7 +34,6 @@ typedef struct {
     /* standby */
     void (*saver_create)(lv_obj_t *root);
     void (*saver_clock)(const char *t, const char *date);
-    void (*saver_battery)(int pct, int charging);
     void (*saver_track)(const char *title, const char *artist);
 } own_theme_t;
 extern const own_theme_t theme_own_tide, theme_own_blink, theme_own_peek, theme_own_ring;
@@ -56,5 +53,5 @@ int  ot_clamp256(int v);
 /* the title in lines no wider than width; 0 if it needs more than `lines` at this size */
 int  ot_has_wide(const char *s);                    /* any Japanese or Chinese in it? */
 int  ot_break_lines(const char *s, const lv_font_t *f, int width, int lines, char *out, size_t cap, int *widest);
-void ot_music_clock(lv_obj_t *l, const char *t, const char *weather, int batt, int charging);   /* the line at the top of Music */
+void ot_music_clock(lv_obj_t *l, const char *t, const char *weather);   /* the line at the top of Music, with the battery */
 #endif

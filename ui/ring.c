@@ -21,6 +21,7 @@
 #include "quicksettings.h"
 #include "ring.h"
 #include "screens.h"
+#include "state.h"
 #include "simple_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
@@ -572,7 +573,7 @@ static FAST void moon_draw(lv_obj_t *o, lv_layer_t *layer, const moon_t *m, int 
 #define TEXT_OUT 72
 static lv_obj_t *h_root, *h_pic, *h_title, *h_artist, *h_clock, *h_time, *h_sun, *h_cover, *h_field, *h_btn[3], *h_lbl[3], *h_idle, *h_sign;
 static lv_timer_t *h_tick, *h_back, *h_tap;
-static int h_have, h_batt = 100, h_chg, h_seeking, h_dir;
+static int h_have, h_seeking, h_dir;
 static char h_t[16] = "--:--", h_wx[24], h_ttl[256], h_who[256];
 static uint32_t h_sum, h_lit;                       /* h_lit: when the light was last worked out, */
 static int h_litq;                                  /* and for which time of the day */
@@ -692,7 +693,7 @@ static void ring_screen(int scr) {
 
 /* ---- the words, and where they stand ---- */
 static void clock_paint(void) {
-    ot_music_clock(h_clock, h_t, h_wx, h_batt, h_chg);
+    ot_music_clock(h_clock, h_t, h_wx);
 }
 static void ring_home_clock(const char *t) {
     if (!t) return;
@@ -703,10 +704,9 @@ static void ring_home_weather(const char *s) {
     snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
     if (h_clock) clock_paint();
 }
-static void ring_home_status(int batt, int charging) {
-    h_batt = batt < 0 ? 100 : batt;
-    h_chg = charging;
-    if (h_clock) clock_paint();
+static void status_show(lv_obj_t *clock) {
+    (void)clock;
+    clock_paint();
 }
 /* one line, in the largest face it fits; longer than that ends in dots */
 static void line_fit(lv_obj_t *l, const char *s, const lv_font_t *const *f, int nf, int width, int base) {
@@ -1092,6 +1092,7 @@ static void ring_home_create(lv_obj_t *root) {
     planet_bake();
     h_tick = lv_timer_create(home_tick, TICK_MS, NULL);
     ring_home_apply();
+    state_watch_status(h_clock, status_show);
 }
 
 /* ---- sheets: the menus fill the screen; short ones rise like the horizon of another planet -------------------------------------------- */
@@ -1226,7 +1227,7 @@ typedef struct {
 } tile_t;
 static lv_obj_t *q_root, *q_batt;
 static tile_t q_t[TILES];
-static int q_n, q_pct = -1, q_chg, q_drag;
+static int q_n, q_drag;
 static void tile_draw(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
     const tile_t *t = lv_event_get_user_data(e);
@@ -1377,13 +1378,11 @@ static void ring_qs_build(void) {
     }
     ring_qs_refresh();
 }
-static void ring_qs_battery(int pct, int charging) {
-    q_pct = pct;
-    q_chg = charging;
-    if (!q_batt) return;
+static void qs_batt_show(lv_obj_t *l) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, charging), pct > 100 ? 100 : pct);
-    ot_put(q_batt, b);
+    snprintf(b, sizeof b, pct < 0 ? "%s" : "%s %d%%", ot_batt_glyph(pct, state_status()->charging), pct);
+    ot_put(l, b);
 }
 static void ring_qs_create(lv_obj_t *root) {
     q_root = root;
@@ -1392,7 +1391,7 @@ static void ring_qs_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     q_batt = ot_text(root, "", TF(UI_14));
     lv_obj_align(q_batt, LV_ALIGN_TOP_MID, 0, 9);
-    ring_qs_battery(q_pct, q_chg);
+    state_watch_status(q_batt, qs_batt_show);
     ring_qs_build();
 }
 static int ring_qs_owns(int x, int y) {
@@ -1495,7 +1494,6 @@ static lv_obj_t *ring_volume_build(lv_obj_t *sheet, void (*close)(void)) {
 
 /* ---- standby: a black sky; the moon in it wanes with the battery ------------------------------------------------------------------------ */
 static lv_obj_t *s_clock, *s_date, *s_batt, *s_track, *s_moon;
-static int s_pct = -1, s_chg;
 static void saver_draw(lv_event_t *e) {
     lv_obj_t *o = lv_event_get_target(e);
     lv_layer_t *layer = lv_event_get_layer(e);
@@ -1505,7 +1503,7 @@ static void saver_draw(lv_event_t *e) {
     if (lv_color_format_get_size(layer->color_format) != 4) return;
     ot_settle(o, layer);
     uint32_t lit = mix(0x000000, moon_lit(), 72);   /* a night moon */
-    int part = 8 + 38 * (s_pct < 0 ? 50 : s_pct > 100 ? 100 : s_pct) / 100;      /* of 256: never so much that it gets in the way of the clock */
+    int part = 8 + 38 * (state_status()->batt < 0 ? 50 : state_status()->batt) / 100;      /* of 256: never so much that it gets in the way of the clock */
     for (int y = a.y1; y <= a.y2; y++) {
         uint32_t *d = (uint32_t *)(void *)(layer->draw_buf->data + (size_t)(y - layer->buf_area.y1) * layer->draw_buf->header.stride) - layer->buf_area.x1;
         int dy = 2 * (y - box.y1) + 1 - W, half = ot_isqrt32((uint32_t)LV_MAX(0, W * W - dy * dy) * 1024), edge = (box.x1 + 180) * 64 + half * (part * 2 - 256) / 256;
@@ -1516,15 +1514,12 @@ static void saver_draw(lv_event_t *e) {
         }
     }
 }
-static void ring_saver_battery(int pct, int charging) {
-    int other = pct != s_pct;
-    s_pct = pct;
-    s_chg = charging;
-    if (!s_moon) return;
+static void saver_batt_show(lv_obj_t *moon) {
+    int pct = state_status()->batt;
     char b[32];
-    snprintf(b, sizeof b, pct < 0 ? " " : charging ? "Charging %d%%" : "Battery %d%%", pct > 100 ? 100 : pct);
+    snprintf(b, sizeof b, pct < 0 ? " " : state_status()->charging ? "Charging %d%%" : "Battery %d%%", pct);
     ot_put(s_batt, b);
-    if (other) lv_obj_invalidate(s_moon);
+    lv_obj_invalidate(moon);
 }
 static void ring_saver_clock(const char *t, const char *date) {
     if (!s_clock) return;
@@ -1555,7 +1550,7 @@ static void ring_saver_create(lv_obj_t *root) {
     s_batt = ot_text(root, " ", TF(UI_16));
     lv_obj_set_style_text_color(s_batt, TC(TEXT_SECONDARY), 0);
     lv_obj_align(s_batt, LV_ALIGN_TOP_MID, 24, 264);
-    ring_saver_battery(s_pct, s_chg);
+    state_watch_status(s_moon, saver_batt_show);
 }
 
 static void ring_colours(void) {                    /* another accent: what is drawn by hand follows */
@@ -1573,9 +1568,9 @@ static void ring_colours(void) {                    /* another accent: what is d
 }
 
 const own_theme_t theme_own_ring = {
-    ring_home_create, ring_home_clock, ring_home_weather, ring_home_status, ring_home_track, ring_home_art, ring_home_apply, ring_home_owns, ring_screen,
+    ring_home_create, ring_home_clock, ring_home_weather, ring_home_track, ring_home_art, ring_home_apply, ring_home_owns, ring_screen,
     ring_colours, NULL, ring_sheet, sheet_edge,
-    ring_qs_create, ring_qs_build, ring_qs_refresh, ring_qs_battery, ring_qs_owns,
+    ring_qs_create, ring_qs_build, ring_qs_refresh, ring_qs_owns,
     ring_volume_build, ring_volume_get, ring_volume_set,
-    ring_saver_create, ring_saver_clock, ring_saver_battery, ring_saver_track
+    ring_saver_create, ring_saver_clock, ring_saver_track
 };
