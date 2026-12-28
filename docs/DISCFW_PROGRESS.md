@@ -80,6 +80,7 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Zune's speed and crash fix, letter picker, Dunkel's volume popup (`0674e0b`) | Simulator only. |
 | MPD Remote Control (`1ed34e5`) | Simulator only. Whether the port really opens and closes on a Disc hasn't been checked. |
 | Which codec headphones get, and how it sounds | Not confirmed. |
+| Headphones that connect by themselves while a song plays: the sound moves over after a few seconds and goes on | Against stand-ins for discfw and a real MPD only. |
 | Finding Music Assistant without typing its address | Works on a virtual network, not confirmed on a real one. |
 | Sound through a USB DAC; Working mode as USB DAC, Bluetooth DAC or USB storage | No results from a real Disc recorded. |
 | Power button, battery life | No results. Battery life with Disco hasn't been measured. |

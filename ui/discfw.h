@@ -83,6 +83,7 @@ int  discfw_brightness(int level);                     /* 1..40, what discsys li
 int  discfw_screen(int on);                            /* 1: panel, touch and light on; 0: all off, as with the power button */
 void discfw_get_state(discfw_state_t *out);
 int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a message for the user */
+void discfw_on_headphones(void (*cb)(void));           /* headphones connected and the sound is still on the wired output; like discfw_on_volume */
 void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
 int  discfw_ota(const char *verb);                     /* "check", "install" or "cancel"; a refusal comes back as a toast */
 int  discfw_battery(discfw_battery_t *out);            /* the latest reading; 0 = none in the last minute */

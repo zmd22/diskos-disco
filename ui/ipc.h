@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 #ifndef IPC_H
 #define IPC_H
+#include <stdint.h>
 #define TRACK_PATH 512    /* a song's path: 256 cut the names of files in scripts that take 2 or 3 bytes a letter */
 typedef struct {
     char title[160];
@@ -45,6 +46,12 @@ int  ipc_transport(player_key_t key);
 int  ipc_seek(long ms);
 int  ipc_play_list(int type, int start, const char *name);   /* build a list and start with its song `start` (from 0). type: 1 all songs, 2 artist, 3 album, 4 folder, 5 the reserved slot, 6 favourites, 7 album of an artist, 10 genre */
 int  ipc_play_at(int index);           /* a song of the list as it is, by its place (from 0) */
+/* A pause that isn't the user's, while Bluetooth headphones set up their sound (bt_discfw.h). Anything the user or another
+ * app starts, stops or pauses ends it, so that ending it never starts music somebody has paused. */
+enum { IPC_HELD_ASKED = 1, IPC_HELD_ERROR };               /* asked for here / MPD paused because the output broke down */
+int  ipc_hold(void);                                       /* only does something while music plays; from any thread */
+int  ipc_hold_end(int play);                               /* over: go on playing, or stay paused */
+int  ipc_held(uint32_t *ms);                               /* 0 = not held; ms: for how long (may be NULL) */
 int  ipc_play_mode(int mode);          /* 0 in order, 1 shuffle, 2 repeat one, 3 repeat all, 4 single */
 int  ipc_favourite(int on);            /* the song playing now */
 /* The volume belongs to discfw and goes there at once. 0 = sent, -1 = no link to discfw. */

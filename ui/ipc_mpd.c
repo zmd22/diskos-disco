@@ -63,7 +63,7 @@ static _Atomic int g_vol_cap = VOL_MAX;
 static int g_sent_vol = -1, g_sent_pct = -1;               /* 0..120 as Disco asked, and the percentage it became */
 
 #define CMDS 64
-enum { C_KEY, C_SEEK, C_LIST, C_AT, C_MODE, C_FAVOURITE, C_QUEUE, C_QUEUED, C_FOLLOW };
+enum { C_KEY, C_SEEK, C_LIST, C_AT, C_MODE, C_FAVOURITE, C_QUEUE, C_QUEUED, C_FOLLOW, C_HOLD, C_HOLD_END };
 typedef struct {
     int what, a, b;
     char name[384];                                        /* C_LIST: an artist and an album can be two times 160 */
@@ -249,6 +249,8 @@ static win_t g_win[AHEAD + BEHIND + 8];
 static int g_wn;
 #define WIN_MAX (int)(sizeof g_win / sizeof *g_win)
 static int g_play_state = ST_STOP;
+static atomic_int g_held;      /* paused, but not by the user (ipc_hold) */
+static atomic_uint g_held_at;
 static long g_pos;                                         /* position at g_pos_at */
 static long long g_pos_at;
 
@@ -760,6 +762,10 @@ static void publish_pos(void) {
     pthread_mutex_unlock(&g_mu);
     notify();
 }
+static void held_set(int why) {
+    atomic_store(&g_held_at, (unsigned)mono_ms());
+    atomic_store(&g_held, why);
+}
 static void refresh(void) {
     mpd_status_t s;
     static int last_id = -1;
@@ -780,6 +786,10 @@ static void refresh(void) {
         mpd_cmd(NULL, NULL, "stop");                       /* the song ended: MPD then waits, paused, at the next one */
         s.state = ST_STOP;
     }
+    static long long failed_at = -1000;                    /* MPD writes its answer in two steps: "play" can still stand beside the error */
+    if (s.error) failed_at = mono_ms();
+    if (s.state != ST_PAUSE) held_set(0);
+    else if (was == ST_PLAY && mono_ms() - failed_at < 500) held_set(IPC_HELD_ERROR);
     g_play_state = s.state;
     g_pos = s.elapsed;
     g_pos_at = mono_ms();
@@ -1009,6 +1019,7 @@ static void do_seek(long ms) {
 }
 static void run(const cmd_t *c) {
     q_sync();
+    if (c->what == C_KEY || c->what == C_LIST || c->what == C_AT || c->what == C_QUEUED) held_set(0);   /* the user decides */
     switch (c->what) {
         case C_KEY:       do_transport(c->a); break;
         case C_SEEK:      do_seek(c->a); break;
@@ -1017,6 +1028,17 @@ static void run(const cmd_t *c) {
         case C_MODE:      set_mode(c->a); break;
         case C_FAVOURITE: do_favourite(c->a); break;
         case C_FOLLOW:    do_follow(c->a); break;
+        case C_HOLD:
+            refresh();                                     /* a pause from elsewhere may not have been seen yet */
+            if (g_play_state == ST_PLAY && mpd_cmd(NULL, NULL, "pause 1") == 0) {
+                g_play_state = ST_PAUSE;                   /* the refresh keeps it held */
+                held_set(IPC_HELD_ASKED);
+            }
+            break;
+        case C_HOLD_END:
+            if (atomic_load(&g_held) && c->a && g_play_state == ST_PAUSE) mpd_cmd(NULL, NULL, "pause 0");
+            held_set(0);
+            break;
         case C_QUEUE:     break;                           /* q_sync has the new queue, the refresh lines it up */
         case C_QUEUED: {
             int i = q_find(c->a);
@@ -1134,6 +1156,16 @@ static int cmd_put(int what, int a, int b, const char *name) {
 }
 int ipc_transport(player_key_t key) {
     return cmd_put(C_KEY, (int)key, 0, "");
+}
+int ipc_hold(void) {
+    return cmd_put(C_HOLD, 0, 0, "");
+}
+int ipc_hold_end(int play) {
+    return cmd_put(C_HOLD_END, play, 0, "");
+}
+int ipc_held(uint32_t *ms) {
+    if (ms) *ms = (unsigned)mono_ms() - atomic_load(&g_held_at);
+    return atomic_load(&g_held);
 }
 int ipc_seek(long ms) {
     return cmd_put(C_SEEK, (int)ms, 0, "");

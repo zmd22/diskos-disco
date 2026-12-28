@@ -4,7 +4,7 @@
 """A stand-in for discfw's discsys that behaves like the Disc's Bluetooth: a radio that takes seconds to start, scripts
 that must not overlap, headphones that are switched on and off, codecs that change after connecting.
 Used by discfw_bt_test.py; also runs alone:  fake_discsys_bt.py SOCKET CONTROL_SOCKET
-Control commands: "headset MAC on|off", "radio dead|good", "state" (one line of what the Disc would be doing)."""
+Control commands: "headset MAC on|off|mute|late" (mute: they connect from their side, without a sound channel; late: that comes 3 s after), "radio dead|good", "state" (one line of what the Disc would be doing)."""
 import os, socket, sys, threading, time
 
 START_S, STOP_S = 4, 0.6
@@ -74,8 +74,13 @@ class Disc:
         self.event("!vol pct=40 out=bt")
         self.later(2, self.best)
 
+    def silent(self, mac):
+        self.cur, self.codec, self.out = mac, "", "dac"
+        self.bt_event()
+        self.event("!vol pct=40 out=dac")
+
     def best(self):
-        if self.cur and self.codec != self.want_codec(self.cur):
+        if self.cur and self.codec and self.codec != self.want_codec(self.cur):
             self.codec = self.want_codec(self.cur)
             self.bt_event()
             self.event("!toast text=" + enc("Bluetooth codec: " + self.codec))
@@ -112,6 +117,8 @@ class Disc:
                 return self.event("!toast text=" + enc("Pairing failed: Authentication Failed"))
             d["paired"] = 1
             self.event("!toast text=" + enc("Paired, connecting…"))
+        if d.get("audio_dead"):
+            return self.event("!toast text=" + enc("Connect failed: br-connection-busy"))
         self.link(mac)
         self.event("!toast text=" + enc("Connect: done"))
 
@@ -169,9 +176,11 @@ class Disc:
         w = line.split()
         if w[0] == "headset":
             d = self.dev[w[1]]
-            d["on"] = w[2] == "on"
+            d["on"] = w[2] != "off"
             if d["on"] and d["paired"] and self.powered:
-                self.later(1, self.link, w[1])
+                self.later(1, self.link if w[2] == "on" else self.silent, w[1])
+                if w[2] == "late":
+                    self.later(4, self.link, w[1])
             if not d["on"] and self.cur == w[1]:
                 self.drop()
         elif w[0] == "refuse":

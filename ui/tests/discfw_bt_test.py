@@ -20,6 +20,7 @@ HARNESS = r'''
 #include <time.h>
 #include <unistd.h>
 #include "discfw.h"
+#include "ipc.h"
 #define BT_DFW_CODEC_N 6
 enum { BT_OFF, BT_ON, BT_TURNING_ON };
 enum { SCR_HOME, SCR_BT, SCR_BT_INFO };
@@ -59,6 +60,12 @@ static const char *bt_codec_display(const char *c) { return c; }
 static void dfw_scan(void);
 static void start_scan(void) { list_msg("Scanning"); dfw_scan(); }
 void ui_loop_wake(void) {}
+static int ui_get_source_mode(void) { return 0; }
+static int g_music, g_held;                                /* ipc_mpd.c's side: does music play, does it wait */
+static uint32_t g_held_at;
+int ipc_hold(void) { if (g_music) { g_music = 0; g_held_at = lv_tick_get(); g_held = IPC_HELD_ASKED; } return 0; }
+int ipc_hold_end(int play) { if (g_held && play) g_music = 1; g_held = 0; return 0; }
+int ipc_held(uint32_t *ms) { if (ms) *ms = lv_tick_elaps(g_held_at); return g_held; }
 #include "bt_discfw.h"
 static void cmd(char *l) {
     char a[32] = "", b[18] = "";
@@ -70,10 +77,12 @@ static void cmd(char *l) {
     else if (!strcmp(a, "disconnect")) { snprintf(g_disc_mac, sizeof g_disc_mac, "%s", b); g_disc_until = lv_tick_get() + 8000; discfw_send("bt disconnect %s", b); }
     else if (!strcmp(a, "forget")) discfw_send("bt forget %s", b);
     else if (!strcmp(a, "codec")) { g_codec = atoi(b); bt_dfw_codec_changed(); }
+    else if (!strcmp(a, "music")) { g_music = atoi(b); g_held = 0; }
+    else if (!strcmp(a, "error")) { g_music = 0; g_held_at = lv_tick_get(); g_held = IPC_HELD_ERROR; }
     else if (!strcmp(a, "first")) { g_moved = 0; g_on = 1; }
     else if (!strcmp(a, "info")) { snprintf(g_sel_mac, sizeof g_sel_mac, "%s", b); dfw_info(); }
     else if (!strcmp(a, "state")) {
-        printf("state=%d switch=%d hdr=%d cfg=%d route=%s last=%s list=%s\n", dfw_state(), g_switch, g_hdr, g_on, g_route, g_last, g_msg);
+        printf("state=%d switch=%d hdr=%d cfg=%d route=%s last=%s music=%d held=%d list=%s\n", dfw_state(), g_switch, g_hdr, g_on, g_route, g_last, g_music, g_held, g_msg);
         for (int i = 0; i < g_scan_n; i++) printf("row %s %s %d %s\n", g_scan_res[i].mac, g_scan_res[i].name, g_scan_res[i].connected, g_scan_res[i].codec);
     }
     printf(".\n");
@@ -191,6 +200,79 @@ with tempfile.TemporaryDirectory() as t:
     d.control("headset %s on" % A)
     st = ui.until(lambda s: s["route"] == A and s["rows"][0].endswith("1 aptX"))
     check("they reconnect by themselves on aptX", st and st["last"] == A, ui.state())
+    check("sound that came by itself isn't asked for", not any(l.startswith("bt connect") for l in d.log), d.log)
+    d.control("headset %s off" % A)
+    ui.until(lambda s: not s["route"])
+    d.log.clear()
+    d.control("headset %s mute" % A)
+    ui.until(lambda s: s["rows"][0].endswith("1 "))
+    time.sleep(0.4)
+    check("connected without sound: waited for at first", d.out == "dac" and "bt connect " + A not in d.log, (d.out, d.log))
+    st = ui.until(lambda s: s["route"] == A and s["rows"][0].endswith("1 aptX"), 3)
+    check("then asked for once, and the sound moves over", st and d.log.count("bt connect " + A) == 1, (st, d.log))
+    d.log.clear()
+    d.silent(A)                                  # the channel breaks down while they stay connected
+    st = ui.until(lambda s: not s["route"], 3) and ui.until(lambda s: s["route"] == A, 5)
+    check("lost again on the same connection: asked for a second time", st and d.log.count("bt connect " + A) == 1, (st, d.log))
+    d.log.clear()
+    d.silent(A)
+    time.sleep(4)
+    check("but not for ever", "bt connect " + A not in d.log, d.log)
+    def away():
+        d.control("headset %s off" % A)
+        ui.until(lambda s: not s["route"] and not s["rows"][0].endswith("1 "))
+        time.sleep(0.2)
+    PLAYS, WAITS, PAUSED = ("1", "0"), ("0", "1"), ("0", "0")
+    music = lambda s: (s["music"], s["held"])
+    away()
+    ui.do("music 1")
+    d.control("headset %s late" % A)
+    st = ui.until(lambda s: music(s) == WAITS, 1)
+    check("headphones connect while a song plays: it waits", st and d.out == "dac", ui.state())
+    st = ui.until(lambda s: d.out == "bt")
+    time.sleep(0.2)
+    check("still while their channel is new", music(ui.state()) == WAITS, ui.state())
+    st = ui.until(lambda s: music(s) == PLAYS, 2)
+    check("then it goes on in the headphones", st and d.out == "bt", ui.state())
+    ui.do("error 1")                             # MPD's output broke down
+    st = ui.until(lambda s: music(s) == PLAYS, 2)
+    check("paused by a fault while the channel holds: goes on again", st and d.out == "bt", ui.state())
+    ui.do("error 1")
+    d.silent(A)
+    time.sleep(0.6)
+    check("paused by a fault, channel gone: waits, not out loud", d.out == "dac" and ui.state()["music"] == "0", ui.state())
+    away()
+    check("and headphones gone: stays paused", music(ui.state()) == PAUSED, ui.state())
+    ui.do("music 1")
+    d.control("headset %s late" % A)
+    ui.until(lambda s: s["route"] == A)
+    away()
+    check("switched off while the song waits for them: stays paused", music(ui.state()) == PAUSED, ui.state())
+    d.control("headset %s late" % A)
+    ui.until(lambda s: d.out == "bt")
+    time.sleep(1)
+    check("paused by the user before: stays paused", music(ui.state()) == PAUSED, ui.state())
+    away()
+    ui.do("music 1")
+    d.control("headset %s late" % A)
+    ui.until(lambda s: music(s) == WAITS)
+    ui.do("music 0")
+    ui.until(lambda s: d.out == "bt")
+    time.sleep(1)
+    check("paused by the user meanwhile: stays paused", music(ui.state()) == PAUSED, ui.state())
+    away()
+    ui.do("music 1")
+    d.dev[A]["audio_dead"] = 1                   # only their hands-free side answers
+    d.control("headset %s mute" % A)
+    st = ui.until(lambda s: music(s) == WAITS)
+    began = time.time()
+    st = ui.until(lambda s: music(s) == PLAYS, 4)
+    check("they never take the sound: the song goes on where it was, after 20 s", st and d.out == "dac" and time.time() - began > 1.5, ui.state())
+    d.dev[A]["audio_dead"] = 0
+    away()
+    ui.do("music 0")
+    d.control("headset %s on" % A)
+    ui.until(lambda s: s["route"] == A and s["rows"][0].endswith("1 aptX"))
     d.log.clear()
     ui.do("screen home")
     ui.do("screen bt")
