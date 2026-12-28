@@ -173,7 +173,7 @@ $(HOST_DIR)/robot.o: $(APP)/tests/robot.c | $(HOST_DIR)
 ROBOT_OBJS := $(filter-out $(APP)/theme_kit.o,$(OBJS)) $(HOST_DIR)/theme_kit.o $(HOST_DIR)/robot.o
 robot: $(ROBOT_OBJS)
 	@[ -z "$(CROSS)" ] || { echo "robot: only for this computer (CROSS=)"; exit 1; }
-	$(CC) $(LDFLAGS) -Wl,--wrap=lv_timer_handler -o $(HOST_DIR)/robot $(ROBOT_OBJS) $(LDLIBS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=lv_timer_handler,--wrap=ui_set_source_mode -o $(HOST_DIR)/robot $(ROBOT_OBJS) $(LDLIBS)
 .PHONY: robot
 -include $(HOST_DIR)/*.d
 

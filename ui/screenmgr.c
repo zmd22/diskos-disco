@@ -191,6 +191,7 @@ static void transition_core(int from, int to, int dir)
     playlistview_close_popups();
     library_fav_modal_close();
     settings_boot_modal_dismiss();
+    ma_token_close();
     eqcustom_pad_close();   /* hold menu, its confirms and the EQ number pad too */
     ui_np_close_overlays();   /* dismiss the sleep-timer popover so it can't float onto another screen */
 
@@ -385,6 +386,7 @@ void screen_home(void)
  * input event, so they always step back one screen. */
 void screen_back(void)
 {
+    if (ma_token_close()) return;
     if (th_zune() && zune_overlay_back()) return;
     if (azjump_close_active()) return;
     if (th_simple() && simple_nav_is_open()) {

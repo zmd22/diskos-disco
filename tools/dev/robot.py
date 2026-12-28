@@ -31,12 +31,12 @@ HOME = 0                                     # SCR_HOME
 FREEZE_MS = 4000                             # the main loop stands still; on this slow build a heavy screen takes under 1000
 SOCKET = "/tmp/robot.sock"
 # What ends the session or takes the card away. The rest may be pressed: it is all a copy.
-LEAVE_ALONE = re.compile(r"\b(restart|shut ?down|power off|switch off|reset|delete|erase|format|usb storage|usb dac|bluetooth dac|install|"
+LEAVE_ALONE = re.compile(r"\b(restart|shut ?down|power off|switch off|reset|delete|erase|format|install|"
                          r"check for updates?|download update|debug mode)\b", re.I)
-# Faults found once, tried again in every run: a screen, what to touch there; then it must be possible to leave.
-FOUND_BEFORE = [(15, [(284, 88)])]           # a playlist's menu stayed open over the home screen
-PINNED = ("theme_preset", "font_size", "language", "screen_rot", "disco_side_pick", "work_mode", "ma_on", "ma_send")
-MODES = 24                                   # SCR_WORKMODE: every row there restarts something
+# Faults found once, tried again in every run: a screen, what to touch there (a point or a row's words); then it must be possible to leave.
+FOUND_BEFORE = [(15, [(284, 88)]),           # a playlist's menu stayed open over the home screen
+                (3, ["Connectivity", "Sendspin", "Pairing Token"])]      # so did the token
+PINNED = ("theme_preset", "font_size", "language", "disco_side_pick", "work_mode", "ma_on", "ma_send")
 BACKS = [(4, 180, 190, 180), (24, 262, 200, 262), (24, 98, 200, 98)]    # Null's open drawer takes swipes across the middle for itself
 PER_PLACE = 30                               # touches in one place, so that a long page doesn't use up the time
 
@@ -142,7 +142,7 @@ class Ui:
         self.worst = max(self.worst, late)
         if late > FREEZE_MS:
             raise Found(f"stood still for {late / 1000:.1f} s")
-        return {"screen": int(s[0]), "anims": int(s[1]), "theme": int(s[2]), "count": int(s[4]), "text": s[5], "top": s[6]}
+        return {"screen": int(s[0]), "anims": int(s[1]), "theme": int(s[2]), "count": int(s[4]), "turn": int(s[5]), "text": s[6], "top": s[7]}
 
     def things(self):
         out = []
@@ -169,16 +169,23 @@ class Ui:
     def note(self, *what):
         self.did.append(what)
 
+    def finger(self):
+        """Where a point of the picture is on the panel: Screen Rotation turns the one against the other."""
+        turn = self.state()["turn"]
+        return lambda x, y: disco.at(*{180: (x, y), 0: (359 - x, 359 - y), 90: (y, 359 - x), 270: (359 - y, x)}[turn])
+
     def tap(self, x, y, hold=0.06):
-        disco.touch(disco.at(x, y) + [(1, 330, 1), (0, 0, 0)])
+        at = self.finger()
+        disco.touch(at(x, y) + [(1, 330, 1), (0, 0, 0)])
         time.sleep(hold)
         disco.touch([(1, 330, 0), (0, 0, 0)])
 
     def swipe(self, x0, y0, x1, y1, seconds=0.16):
-        disco.touch(disco.at(x0, y0) + [(1, 330, 1), (0, 0, 0)])
+        at = self.finger()
+        disco.touch(at(x0, y0) + [(1, 330, 1), (0, 0, 0)])
         for i in range(1, 13):
             time.sleep(seconds / 12)
-            disco.touch(disco.at(x0 + (x1 - x0) * i // 12, y0 + (y1 - y0) * i // 12) + [(0, 0, 0)])
+            disco.touch(at(x0 + (x1 - x0) * i // 12, y0 + (y1 - y0) * i // 12) + [(0, 0, 0)])
         disco.touch([(1, 330, 0), (0, 0, 0)])
 
     def back(self, height=0):
@@ -223,11 +230,11 @@ def name_of(s, things):
     return f"{s['screen']}:{first}" + (f" +{popup}" if popup else "")
 
 
-def choices(screen, things, rng):
+def choices(things, rng):
     """What to touch here. Of a long list the first, the last and a few between."""
     groups = {}
     for t in things:
-        if t["events"] == 0 or screen == MODES or LEAVE_ALONE.search(t["text"]):
+        if t["events"] == 0 or LEAVE_ALONE.search(t["text"]):
             continue
         groups.setdefault((t["id"].rpartition(".")[0], t["action"]), []).append(t)
     out = []
@@ -252,7 +259,7 @@ def crawl(ui, budget, seed):
         name = name_of(s, things)
         seen.add(s["screen"])
         if name not in places:
-            places[name] = {"todo": {(k, t["id"], t["action"], plain(t["text"])): None for k, t in choices(s["screen"], things, rng)}, "way": list(way), "done": 0}
+            places[name] = {"todo": {(k, t["id"], t["action"], plain(t["text"])): None for k, t in choices(things, rng)}, "way": list(way), "done": 0}
             order.append(name)
         return name, things
 
@@ -287,11 +294,17 @@ def crawl(ui, budget, seed):
             raise Found(f"screen {screen} shows nothing")
         ui.go_home()
     for screen, touches in FOUND_BEFORE:
-        start_at(screen)
-        for x, y in touches:
-            ui.note("tap", x, y)
-            ui.tap(x, y)
+        _, things = start_at(screen)
+        for t in touches:
+            if isinstance(t, str):
+                row = next((r for r in things if r["events"] and plain(r["text"]).startswith(plain(t))), None)
+                if not row or not do(("tap", row["id"], row["action"], plain(row["text"])), things):
+                    break                                  # Zune, Stone and Squash draw the settings' first page without rows
+            else:
+                ui.note("tap", *t)
+                ui.tap(*t)
             ui.settle()
+            things = ui.things()
         ui.go_home()
     name, things = start_at(HOME)
     while time.monotonic() < end:
@@ -334,9 +347,6 @@ def monkey(ui, budget, seed):
             if (x - 180) ** 2 + (y - 180) ** 2 < 172 ** 2:
                 return x, y
     while time.monotonic() < end:
-        if ui.state()["screen"] == MODES:
-            ui.back()
-            continue
         things = ui.things()
         banned = [t for t in things if LEAVE_ALONE.search(t["text"])]
         x, y = point()

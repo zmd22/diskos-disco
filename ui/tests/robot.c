@@ -12,6 +12,7 @@
  * Touching is not done here: robot.py uses the touch panel, like a finger. */
 #include "lvgl/lvgl.h"
 #include "lvgl/src/display/lv_display_private.h"
+#include "../controls.h"
 #include "../screens.h"
 #include "../screenmgr.h"
 #include "../theme.h"
@@ -28,6 +29,7 @@
 #include <unistd.h>
 
 uint32_t __real_lv_timer_handler(void);
+int __wrap_ui_set_source_mode(int mode);
 static int srv = -1, con = -1;
 static char in[256];
 static size_t in_n;
@@ -125,7 +127,7 @@ static void command(char *c) {
         char text[400] = "", top[200] = "";
         if (root) words(root, text, sizeof text, 0);
         words(lv_layer_top(), top, sizeof top, 0);
-        say("%d\t%d\t%d\t%ld\t%d\t%s\t%s\n", screen_current(), lv_anim_count_running(), theme_preset(), longest, SCR_COUNT, text, top);
+        say("%d\t%d\t%d\t%ld\t%d\t%d\t%s\t%s\n", screen_current(), lv_anim_count_running(), theme_preset(), longest, SCR_COUNT, ctl_rot_deg(ctl_rot_get()), text, top);
         longest = 0;
     } else if (!strcmp(c, "list")) {
         list(lv_screen_active(), "s");
@@ -190,6 +192,12 @@ static void serve(void) {
         if (w <= 0) break;
         done += (size_t)w;
     }
+}
+/* A working mode restarts the Disc into it, and here that restart never comes: "Restarting" would stay for good. */
+int __wrap_ui_set_source_mode(int mode) {
+    (void)mode;
+    ui_toast("No working modes for the robot");
+    return -1;
 }
 uint32_t __wrap_lv_timer_handler(void) {
     static long last;

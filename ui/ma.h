@@ -25,6 +25,7 @@ void ma_settings_load(void);
 void ma_unpaired_changed(void);     /* Settings: Allow Unpaired switched */
 void ma_pair_code(void);
 void ma_show_token(void);            /* Settings: the Pairing PSK token as a QR code */
+int  ma_token_close(void);           /* 1 if it was open */
 void ma_forget_servers(void);        /* Settings: drop every pairing (asks first) */
 int  ma_pairing_shown(void);         /* a pairing code is on screen: keep it lit */
 void ma_restart(void);               /* new settings: restart the helper if it runs */

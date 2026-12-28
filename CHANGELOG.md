@@ -12,7 +12,7 @@ In test versions so far.
 - **Fixed:** Reset Disco Settings left Ring's settings behind.
 - **Fixed:** Album Art Cache on "Idle & Charging" never prepared any covers.
 - **Fixed:** the hint "Tap title for more" kept coming back after you had done it.
-- **Fixed:** a playlist's menu stayed open over the next screen when you swiped back. The same goes for the questions "Remove from Favourites?" and "Restart now?".
+- **Fixed:** a playlist's menu stayed open over the next screen when you swiped back. The same goes for the questions "Remove from Favourites?" and "Restart now?", and for Sendspin's pairing token.
 
 ## 5.4.1
 

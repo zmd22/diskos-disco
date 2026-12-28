@@ -561,6 +561,12 @@ void ma_show_token(void) {
     pov_button(o, "Close", 134);
     ssc_wipe(tok, sizeof tok);
 }
+/* Back closes the token and nothing else; without this the screens changed behind it. A pairing code stays until it is answered. */
+int ma_token_close(void) {
+    if (!g_pov_token) return 0;
+    pov_close();
+    return 1;
+}
 static void forget_yes(void) {
     ssc_keys k;
     if (ssc_keys_load(&k, 0) == 0) {
