@@ -18,7 +18,12 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 |---|---|
 | Settings live in three places: `diskos.conf`, discfw's own, and a database shaped like FiiO's (`SYSCONFIG`). | Play mode, rotation, volume keys, the time server and idle power-off are kept in that database, so they survive going back to FiiO's firmware. discfw is told of them at the start. One pair of functions reads and writes it (`sysconfig.c`). The maintainer turned down moving settings around, so it stays. |
 | The charge limit is written there too (`CHARGE_PROTECT`), though Disco never reads it. | Only for someone who goes back to FiiO's firmware. |
-| Disco looks at the brightness file to learn that the power button darkened the screen, and answers with a press of its own. | discfw's button turns off the panel and touch, Disco's timer only the light, and neither knows of the other's. Without this a press on a screen that Disco had darkened left it black until a restart. |
+| Disco writes the screen's light itself in two cases (`ui_backlight`): the screensaver's low light, and the dark after Screen Off. | discfw has no command for either. Its "off" also puts the touch panel to sleep, and then a touch couldn't wake the Disc. Everything else (level, waking, Lock on Timeout) goes through discfw. |
+| A press of the power button on a screen that Disco had darkened makes Disco ask for "on". | discfw thinks that screen is lit, so its button switches off what was meant to wake. |
+| While an app runs, Disco asks the kernel whether Volume Up is held (`discfw_volup_held`). | Holding it for 3 seconds closes a hung app. discfw reports a long press when it starts, never when it ends. It asks the kernel the same way for its own power button. |
+| The USB DAC and USB storage screens read `/sys/class/udc`. | discfw's "usb" means power on the cable, not that a computer has found the Disc. |
+| Wi-Fi networks are listed, joined and forgotten through `wpa_supplicant`'s socket, not discfw's `wifi` commands. | discfw does it the same way underneath, so nothing is gained for the user, and mistakes would lock people out of Wi-Fi updates. Its list is also in another order. Could go, about 350 lines, if someone tries it on a Disc with several networks. |
+| A few settings are read but can't be set any more (`dunkel_art`, `simple_title_al`, `disco_imm`). | Choices made in older versions still count. |
 | Disco counts the idle time before power-off itself. | discfw's own timer knows MPD, Bluetooth and buttons, but not Sendspin or a Disc Shelf download, which must keep the Disc on too. And Disco closes the library before it asks discfw to switch off. discfw's timer is set to 0. |
 | On-screen skips go out at most every 300 ms. | Each new song starts a cover, lyrics and history. A burst of skips brought the interface down on a Disc with Disco 4; not tried again on discfw. |
 | Books (`.m4b`) are moved out of the song table and play from a hidden playlist (id below 0). | They must not turn up in Shuffle or All Songs. Libraries from FiiO's firmware or old versions still have them there, so it is checked at every start. |
@@ -27,7 +32,7 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 | The library is in `/usr/data/fiio/db/song.db`, in FiiO's format, and the card is also at `/tmp/sdcard`. | Libraries and favourites from Disco 4 stay valid. Only the name is old. |
 | Disco is installed as `discui`. | discfw starts, watches and updates its interface by that name. |
 | The status check every 3 seconds goes on with the screen off. | It kept FiiO's player from freezing the Disc. Probably not needed on discfw, but it costs next to nothing, and only a long run on a Disc could prove it. |
-| 176 font files, 51 MB of source. | Generated, one per theme and size, because LVGL draws fixed sizes. The three Japanese ones are 5 MB of the program's 16. New themes: as few sizes as possible. |
+| About 160 font files. | Generated, one per theme and size, because LVGL draws fixed sizes. The three Japanese ones are 5 MB of the program's 16. New themes: as few sizes as possible. |
 | `main()` with 1,091 lines, `ui.c` with 7,000. | Grown. It works, and splitting it brings only risk while nobody works on it. |
 
 ## Cleared up on 2026-12-28
@@ -46,3 +51,9 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 - **Disco 4 was still in here,** because both versions were built from one tree while the move to discfw was tried. Gone: the code only FiiO's firmware used
   and its tests, the installer, flasher, Windows app, prebuilt programs and source archives. The tag `v4.0.0` keeps all of it, also as the GPL sources of the
   4.0.0 downloads, so it must stay.
+- **Disco read the hardware next to discfw.** The battery came from the kernel's files with rules that guessed whether the cable was in; now discfw's
+  service says it. The same goes for the screen's level and waking, the USB DAC's sample rate and setting the clock. Volume Up was read from the chip's
+  registers through `/dev/mem`.
+- **The album art cache's "Idle & Charging" never ran on discfw:** it waited for a charging current that FiiO's kernel always gives as 0.
+- **Files nobody used:** 13 fonts, LVGL's drivers and libraries for other devices, pictures of old versions, licence texts twice, design mock-ups. All of it is
+  still in the Git history.

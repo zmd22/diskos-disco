@@ -48,21 +48,14 @@ apply to the shipped binary (and whose source ships in `ui/` / `ui/lvgl/`):
 | **Source Han Sans** (Japanese and basic Chinese fallback font, subset, converted as `font_ja`) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
 | **Noto Sans**, **Noto Sans Thai** (international, Vietnamese and Thai fallback fonts, subsets) | SIL OFL 1.1 | `licenses/OFL-1.1-NotoSans.txt` |
 | **Noto Sans CJK KR** (Korean fallback font, subset) | SIL OFL 1.1 | `licenses/OFL-1.1-SourceHanSans.txt` |
-| **IBM Plex Mono** (converted as `diskos_mono`; Reserved Font Name "Plex") | SIL OFL 1.1 | `licenses/OFL-1.1-IBMPlexMono.txt` |
-| **Doto** (converted as `diskos_dot`) | SIL OFL 1.1 | `licenses/OFL-1.1-Doto.txt` |
+| **Doto** (source of Null's `null_dot`) | SIL OFL 1.1 | `licenses/OFL-1.1-Doto.txt` |
 | **Outfit** (converted as `font_disco`; its equal-width figures set as the default ones in the small sizes) | SIL OFL 1.1 | `licenses/OFL-1.1-Outfit.txt` |
 | **Gabarito** (converted as `font_tide`) | SIL OFL 1.1 | `licenses/OFL-1.1-Gabarito.txt` |
 | **Hanken Grotesk** (converted as `font_peek`) | SIL OFL 1.1 | `licenses/OFL-1.1-HankenGrotesk.txt` |
 | **Jost** (converted as `font_ring`) | SIL OFL 1.1 | `licenses/OFL-1.1-Jost.txt` |
 | **Baloo 2** (converted as `font_blink`) | SIL OFL 1.1 | `licenses/OFL-1.1-Baloo2.txt` |
 | **Inter** (converted as `diskos_hifi_ui`) | SIL OFL 1.1 | `licenses/OFL-1.1-Inter.txt` |
-| **DSEG7 Classic** (converted as `diskos_hifi_seg`; Reserved Font Name "DSEG") | SIL OFL 1.1 | `licenses/OFL-1.1-DSEG.txt` |
-| **JetBrains Mono** (converted as `diskos_term`) | SIL OFL 1.1 | `licenses/OFL-1.1-JetBrainsMono.txt` |
-| **Space Grotesk** (converted as `diskos_bauh`) | SIL OFL 1.1 | `licenses/OFL-1.1-SpaceGrotesk.txt` |
-| **IBM Plex Sans** (converted as `diskos_blue_sans`; Reserved Font Name "Plex") | SIL OFL 1.1 | `licenses/OFL-1.1-IBMPlexSans.txt` |
 | **Nunito** (converted as `diskos_stone`) | SIL OFL 1.1 | `licenses/OFL-1.1-Nunito.txt` |
-| **Courier Prime** (converted as `diskos_zine`) | SIL OFL 1.1 | `licenses/OFL-1.1-CourierPrime.txt` |
-| **Rubik Glitch** (converted as `diskos_zine_glitch`) | SIL OFL 1.1 | `licenses/OFL-1.1-RubikGlitch.txt` |
 | **Font Awesome Free** glyphs (via LVGL `LV_SYMBOL_*`) | OFL 1.1 (fonts) + CC-BY 4.0 (icons) | `licenses/OFL-1.1-FontAwesome.txt`, `licenses/CC-BY-4.0.txt` |
 | **Boomshine** game (built in since 1.5.0, `ui/boomshine/`) | MIT | `licenses/MIT-Boomshine.txt`, `ui/boomshine/NOTICE.md` |
 | **DejaVu Sans** glyphs (Boomshine's text) | Bitstream Vera / DejaVu licence | `licenses/LICENSE-DejaVu.txt` |

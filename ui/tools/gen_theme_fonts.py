@@ -24,8 +24,6 @@ FONTS = {
     'hifi': [('ui', 'concepts/Inter-VF.ttf', {'wght': 600}, (24,), TEXT)],
     'stone': [('ui', 'concepts/Nunito-VF.ttf', {'wght': 700}, (12, 14, 16, 18, 20, 24), TEXT),
               ('clk', 'concepts/Nunito-VF.ttf', {'wght': 800}, (64,), CLOCK)],
-    'splash': [('light', 'concepts/Inter-VF.ttf', {'wght': 300}, (26,), '0x64,0x69,0x6B,0x73'),
-               ('bold', 'concepts/Inter-VF.ttf', {'wght': 700}, (26,), '0x4F,0x53')]
 }
 
 

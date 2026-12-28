@@ -76,8 +76,8 @@ int __wrap_ssdb_open(void) {
 #include <stdatomic.h>
 
 /* Host-only controlled failure: hold album B's load while the UI returns to A. */
-static void volume_concept(int);
 void settings_open_group(const char *);
+void usage_test_battery(int pct, int charging);
 void ui_imm_style_apply(void);
 static atomic_int race_waiting, race_release, art_decode_calls;
 static const char *race_path = "/tmp/diskos-art-race-unreadable.mp3";
@@ -310,7 +310,6 @@ static lv_obj_t *find_text_prefix(lv_obj_t *o, const char *text) {
     }
     return NULL;
 }
-#include "az_wheel_designs.h"
 
 static lv_obj_t *find_heading(lv_obj_t *root, const char *text) {
     lv_obj_t *label = find_text(root, text);
@@ -3052,21 +3051,6 @@ int main(int argc, char **argv) {
         }
         goto render;
     }
-    if (!strncmp(argv[3], "sphere-", 7)) {             /* SongSphere concept mockups (tests/sphere_mock.c) */
-        void sphere_mock(lv_obj_t *root, int which);
-        lv_obj_t *r = lv_obj_create(lv_screen_active());
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, 360, 360);
-        lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_clip_corner(r, true, 0);
-        lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-        sphere_mock(r, atoi(argv[3]+7));
-        for (int i = 0; i < 10; i++) {
-            lv_tick_inc(10);
-            lv_timer_handler();
-        }
-        goto render;
-    }
     if (!strncmp(argv[3], "hint-", 5)) {              /* one first-use hint, shown (disco_hints On); HINT_SIDE=1 mirrors */
         int id = atoi(argv[3]+5);
         if (getenv("HINT_SIDE")) cfg_set_int("disco_side", atoi(getenv("HINT_SIDE")));
@@ -3109,21 +3093,6 @@ int main(int argc, char **argv) {
         }
         else onboarding_screen(SCR_HOME, 0);
         for (int i = 0; i < 120; i++) {
-            lv_tick_inc(10);
-            lv_timer_handler();
-        }
-        goto render;
-    }
-    if (!strncmp(argv[3], "stats-", 6)) {              /* Listening Stats concept mockups (tests/stats_mock.c) */
-        void stats_mock(lv_obj_t *root, int which);
-        lv_obj_t *r = lv_obj_create(lv_screen_active());
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, 360, 360);
-        lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_clip_corner(r, true, 0);
-        lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-        stats_mock(r, atoi(argv[3]+6));
-        for (int i = 0; i < 10; i++) {
             lv_tick_inc(10);
             lv_timer_handler();
         }
@@ -3201,20 +3170,6 @@ int main(int argc, char **argv) {
                 }
                 puts("PASS: Boomshine, Stats and generic app landing buttons remain readable");
             }
-        }
-        goto render;
-    }
-    if (!strncmp(argv[3], "disco-", 6)) {              /* "Disco" theme concept mockups (tests/disco_mock.c) */
-        void disco_mock(lv_obj_t *root, int which);
-        lv_obj_t *r = lv_obj_create(lv_screen_active());
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, 360, 360);
-        lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_clip_corner(r, true, 0);
-        disco_mock(r, atoi(argv[3]+6));
-        for (int i = 0; i < 10; i++) {
-            lv_tick_inc(10);
-            lv_timer_handler();
         }
         goto render;
     }
@@ -3780,8 +3735,8 @@ int main(int argc, char **argv) {
         }
         else if (!strcmp(page, "low")) {
             home_set_status(10, 0, 1, 1);
-            void usage_note_battery(int, int);
-            usage_note_battery(10, 0);
+            void usage_test_battery(int, int);
+            usage_test_battery(10, 0);
         } else if (!strcmp(page, "charging")) home_set_status(67, 1, 1, 1);
         else if (!strncmp(page, "saver", 5)) {
             cfg_set_int_deferred("saver_look", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 6);
@@ -6092,7 +6047,7 @@ int main(int argc, char **argv) {
             }
             const int pct[] = {0, 15, 67, 100};
             for (int charging = 0; charging < 2; charging++) for (int j = 0; j < 4; j++) {
-                usage_note_battery(pct[j], charging);
+                usage_test_battery(pct[j], charging);
                 usage_refresh();
                 assert(lv_arc_get_value(arc) == pct[j]);
                 lv_color_t want = charging ? (th_braun() ? TC(ACCENT_PRIMARY) : TC(STATUS_SUCCESS)) : pct[j] <= 15 ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : ui_current_accent();
@@ -7067,10 +7022,7 @@ int main(int argc, char **argv) {
             lv_obj_center(ml);
             kit_keep(ml);
         }
-        if (getenv("AZ_DESIGN")) {
-            azd_preview(ov, atoi(getenv("AZ_DESIGN")));
-        }
-        else if (strcmp(getenv("LETTER_WHEEL_PREVIEW"), "marker")) {
+        if (strcmp(getenv("LETTER_WHEEL_PREVIEW"), "marker")) {
             static azjump_t preview;
             azjump_create(&preview, ov, NULL, "library");
             cfg_set_int_deferred("library_seeking", 1);
@@ -7892,10 +7844,6 @@ int main(int argc, char **argv) {
         nav_wait(180);
         lv_refr_now(d);
     }
-    if (getenv("VOLUME_CONCEPT")) {
-        volume_concept(atoi(getenv("VOLUME_CONCEPT")));
-        lv_refr_now(d);
-    }
     if (getenv("QS_PAUSED")) {
         quicksettings_set_now_playing("A long title to exercise a scrolled pause position", "The Midnight", 1);
         nav_wait(3500);
@@ -7929,8 +7877,3 @@ int main(int argc, char **argv) {
     printf("PASS: %s preset=%s variant=%s up_next=%s\n", argv[3], argv[1], argv[2], argv[4]);
     return 0;
 }
-#include "disco_mock.c"
-#include "stats_mock.c"
-#include "sphere_mock.c"
-
-#include "volume_concepts_mock.c"

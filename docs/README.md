@@ -38,7 +38,8 @@ its own page.
 - [Source map](SOURCE_MAP.md) · [UI source and build](UI.md) · [Theme contract](../themes.md)
 - [Apps](APPS.md): icon, landing screen and theming, and how to add one
 - [Settings implementation](SETTINGS_TEMPLATE.md) · [Design rules](DESIGN_SYSTEM.md)
-- [Hardware](HARDWARE.md)
+- Hardware: discfw's [hardware](https://github.com/olegantonyan/discfw/blob/master/docs/HARDWARE.md) and
+  [kernel](https://github.com/olegantonyan/discfw/blob/master/docs/STOCK_KERNEL.md) notes
 - [Website](site/README.md)
 
 ## Disco 4

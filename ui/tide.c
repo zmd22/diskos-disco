@@ -951,7 +951,7 @@ static void bubble_cb(lv_event_t *e) {
         if (bright) {
             int n = v0 + (y0 - p.y) * 40 / BUB;
             n = n < 1 ? 1 : n > 40 ? 40 : n;
-            if (n != v) ui_backlight(n);
+            if (n != v) ui_brightness_try(n);
             v = n;
             bright_paint(v);
         } else {

@@ -26,30 +26,22 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" diskos-ui-builder
 
 ## License
 - **This UI:** GPL-3.0-or-later - [`COPYING`](COPYING). (c) diskOS contributors.
-- **LVGL 9.2.2** (vendored in `lvgl/`): MIT - [`licenses/LICENSE-LVGL-MIT.txt`](licenses/LICENSE-LVGL-MIT.txt).
+- **LVGL 9.2.2** (vendored in `lvgl/`): MIT - [`licenses/MIT-LVGL.txt`](../licenses/MIT-LVGL.txt).
   Enabled LVGL-bundled helpers: **TJpgDec** (JPEG decode, BSD-style (c) ChaN) and **qrcodegen**
   (QR codes, MIT (c) Project Nayuki) - texts in the repo `licenses/` (`LICENSE-TJpgDec.txt`, `MIT-qrcodegen.txt`).
+  Files that `lv_conf.h` switches off (other platforms' drivers, GPUs, unused libraries and font sizes) are left out. To switch one on,
+  take its files from the [9.2.2 release](https://github.com/lvgl/lvgl/tree/v9.2.2).
 - **SQLite amalgamation** (`sqlite3.c/.h`): public domain.
 - **jsmn** (`jsmn.h`): MIT (Serge Zaitsev).
 - **md5, RFC 1321** (`md5.c`): public domain (Alexander Peslyak).
 - **Optional Disco Music fonts:** Inter Semibold and Nunito Bold, pre-rendered at 30/22 px. Sources, OFL licenses and regeneration instructions: [fonts/nowplaying](fonts/nowplaying/README.md).
 - **Embedded fonts** (generated glyph arrays), all under the SIL Open Font License 1.1:
-  - **Montserrat** - Latin UI text - [`licenses/OFL-1.1-Montserrat.txt`](licenses/OFL-1.1-Montserrat.txt)
-  - **Source Han Sans** - Japanese and basic Chinese (`font_ja_16.c`, `font_ja_20.c`, `font_ja_28.c`, made by `tools/gen_japanese_font.py`) - [`licenses/OFL-1.1-SourceHanSans.txt`](licenses/OFL-1.1-SourceHanSans.txt)
-  - **Noto Sans** - Latin-extended / Greek / Cyrillic glyphs (`font_intl_14.c` .. `font_intl_20.c`) - [`licenses/OFL-1.1-NotoSans.txt`](licenses/OFL-1.1-NotoSans.txt)
-  - **Font Awesome 4.7.0** - UI + weather icon glyphs (`font_icons_20.c`, `font_icons_28.c`, `font_weather16.c`, `font_weather20.c`) - [`licenses/OFL-1.1-FontAwesome.txt`](licenses/OFL-1.1-FontAwesome.txt)
-  - **IBM Plex Mono** (SemiBold/Bold) - "something" theme text (`font_mono_*.c`); converted under the name `diskos_mono`
-    because the licence reserves the name "Plex" - [`licenses/OFL-1.1-IBMPlexMono.txt`](licenses/OFL-1.1-IBMPlexMono.txt)
-  - **Doto** (weight 700, square dots) - "something" theme titles and date (`font_dot_*.c`), converted as `diskos_dot` - [`licenses/OFL-1.1-Doto.txt`](licenses/OFL-1.1-Doto.txt)
-  - **Inter** (SemiBold) - hi-fi theme text (`font_hifi_*.c`) - [`licenses/OFL-1.1-Inter.txt`](licenses/OFL-1.1-Inter.txt)
-  - **DSEG7 Classic** (Bold) - hi-fi theme clock and time counters (`font_hifi_*.c`), converted without the name (Reserved Font Name "DSEG") - [`licenses/OFL-1.1-DSEG.txt`](licenses/OFL-1.1-DSEG.txt)
-  - **JetBrains Mono** (Medium / ExtraBold) - terminal theme text and clock (`font_term_*.c`) - [`licenses/OFL-1.1-JetBrainsMono.txt`](licenses/OFL-1.1-JetBrainsMono.txt)
-  - **Space Grotesk** (Medium / Bold) - bauhaus theme text, titles and clock (`font_bauh_*.c`) - [`licenses/OFL-1.1-SpaceGrotesk.txt`](licenses/OFL-1.1-SpaceGrotesk.txt)
-  - **IBM Plex Sans** (Medium) - blueprint theme text (`font_blue_*.c`), converted without the name (Reserved Font Name "Plex") - [`licenses/OFL-1.1-IBMPlexSans.txt`](licenses/OFL-1.1-IBMPlexSans.txt)
-  - **Nunito** (Bold / ExtraBold) - stone theme text and clock (`font_stone_*.c`) - [`licenses/OFL-1.1-Nunito.txt`](licenses/OFL-1.1-Nunito.txt)
-  - **Courier Prime** (Regular / Bold) - zine theme text and clock (`font_zine_*.c`) - [`licenses/OFL-1.1-CourierPrime.txt`](licenses/OFL-1.1-CourierPrime.txt)
-  - **Rubik Glitch** (Regular) - zine theme titles (`font_zine_*.c`) - [`licenses/OFL-1.1-RubikGlitch.txt`](licenses/OFL-1.1-RubikGlitch.txt)
-
-The "something" theme is an independent design; it is not affiliated with or endorsed by Nothing Technology Limited.
+  - **Montserrat** - Latin UI text - [`licenses/OFL-1.1-Montserrat.txt`](../licenses/OFL-1.1-Montserrat.txt)
+  - **Source Han Sans** - Japanese and basic Chinese (`font_ja_16.c`, `font_ja_20.c`, `font_ja_28.c`, made by `tools/gen_japanese_font.py`) - [`licenses/OFL-1.1-SourceHanSans.txt`](../licenses/OFL-1.1-SourceHanSans.txt)
+  - **Noto Sans** - Latin-extended / Greek / Cyrillic glyphs (`font_intl_14.c` .. `font_intl_20.c`) - [`licenses/OFL-1.1-NotoSans.txt`](../licenses/OFL-1.1-NotoSans.txt)
+  - **Font Awesome 4.7.0** - UI + weather icon glyphs (`font_icons_20.c`, `font_icons_28.c`, `font_weather16.c`, `font_weather20.c`) - [`licenses/OFL-1.1-FontAwesome.txt`](../licenses/OFL-1.1-FontAwesome.txt)
+  - **Doto** (weight 700, square dots) - Null's larger date and time (`fonts/null/font_dot_28.c`, enlarged into `font_null_music.c`) - [`licenses/OFL-1.1-Doto.txt`](../licenses/OFL-1.1-Doto.txt)
+  - **Inter** (SemiBold) - Braun's titles (`font_hifi_ui_24.c`) - [`licenses/OFL-1.1-Inter.txt`](../licenses/OFL-1.1-Inter.txt)
+  - **Nunito** (Bold / ExtraBold) - stone theme text and clock (`font_stone_*.c`) - [`licenses/OFL-1.1-Nunito.txt`](../licenses/OFL-1.1-Nunito.txt)
 
 All bundled components are permissive or public-domain and GPL-compatible.

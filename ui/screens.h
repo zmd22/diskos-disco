@@ -26,8 +26,7 @@ void npmenu_refresh_art(void);       /* NP menu shown: cover + wash */
 void usage_create(lv_obj_t *root);   /* Settings > Battery: the 24-hour usage dial */
 void usage_refresh(void);
 void usage_tick(int screen_on, int playing);        /* main loop: one sample a minute */
-void usage_note_battery(int pct, int charging);     /* status poll */
-int  usage_charging(void);                           /* battery charging now (charge current > 0) */
+int  usage_charging(void);                           /* battery charging now */
 int  usage_plugged_in(void);                         /* 1 on external power, 0 not, -1 unknown */
 void ui_shutdown_screen(int restart);   /* the themed "Shutting down" or "Restarting" screen (top layer) */
 void ui_shutdown_hide(void);
@@ -114,7 +113,6 @@ void splash_early(void);         /* the name, standing, as soon as the theme is 
 void splash_cover(void);         /* a plain cover in the splash colour until splash_start (main.c, before the first frame) */
 void splash_test_frame(int ms);   /* host renders: the splash at ms */
 int  ui_edge_nav(void);
-int  ui_round_width(int y, int margin);   /* the round screen's width at height y, less margin each side */
 void ui_status_refresh(void);     /* re-poll the home status row (battery/wifi/bt) now, e.g. after a radio toggle */
 lv_obj_t *screen_get_root(int which);
 /* screensaver (saver.c) */
@@ -341,7 +339,9 @@ void ui_request_sleep(void);  /* Quick Settings "Sleep": manual screen-off reque
 void ui_set_brightness(int v);   /* persist + apply */
 int  ui_get_brightness(void);
 int  ui_effective_brightness(void);   /* what the backlight runs at (Outdoor mode = full) */
-void ui_backlight(int v);        /* transient backlight write, no persist */
+void ui_backlight(int v);        /* the light alone, past discfw: dimming and Disco's own dark */
+void ui_brightness_try(int v);   /* while a brightness slider moves; ui_set_brightness at its end */
+void ui_screen_wake(void);       /* lit at the user's level again, whatever made it dark */
 void ui_set_sleep_timer(int minutes);   /* 0 = off; pauses playback when it elapses */
 void ui_set_sleep_eoc(long target_ms, const char *path, int at_book_end);  /* pause when that book's position reaches target_ms (end of chapter); at_book_end=1 if the target is the file end (last/chapterless chapter) so a rollover can fulfil it */
 void ui_disarm_book_eoc(void);  /* disarm any end-of-chapter sleep; call on explicit track navigation */

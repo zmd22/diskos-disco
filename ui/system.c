@@ -35,7 +35,7 @@
 
 const sys_paths_t SYS_DEV_PATHS = {
     "/etc/product_version/version.in", "/sys/class/net/wlan0/address", "/sys/class/bluetooth/hci0/address",
-    "/sys/class/power_supply/cw221X-bat", "/tmp/sdcard", "/usr/data", "/proc/mounts",
+    "/tmp/sdcard", "/usr/data", "/proc/mounts",
     "/etc/discfw-release", "/usr/data/.recovery/recovery_version"
 };
 
@@ -80,16 +80,6 @@ void sys_fmt_bytes(unsigned long long b, char *buf, size_t n) {
 }
 
 /* ---------------------------------------------------------------- About */
-int sys_read_battery(const sys_paths_t *pp) {
-    const sys_paths_t *p = pp ? pp : &SYS_DEV_PATHS;
-    char path[200], b[16];
-    snprintf(path, sizeof path, "%s/capacity", p->batt_dir);
-    if (read_small(path, b, sizeof b) != 0 || !b[0]) return -1;
-    char *e;
-    long v = strtol(b, &e, 10);
-    if (*e || v < 0 || v > 100) return -1;
-    return (int)v;
-}
 static void add_row(sys_about_row_t *rows, int *n, int max, const char *label, const char *fmt, ...) __attribute__((format(printf, 5, 6)));
 static void add_row(sys_about_row_t *rows, int *n, int max, const char *label, const char *fmt, ...) {
     if (*n >= max) return;
@@ -148,7 +138,7 @@ static void add_discfw_rows(const sys_paths_t *p, sys_about_row_t *rows, int *n,
 int sys_about_collect(const sys_paths_t *pp, const char *diskos_id, sys_about_row_t *rows, int max) {
     const sys_paths_t *p = pp ? pp : &SYS_DEV_PATHS;
     int n = 0;
-    char mac[32], path[200], b[64];
+    char mac[32], b[64];
     add_discfw_rows(p, rows, &n, max);
     add_row(rows, &n, max, "diskOS", "%s", diskos_id && *diskos_id ? diskos_id : "--");
     add_row(rows, &n, max, "Wi-Fi MAC", "%s", read_small(p->wlan_mac, mac, sizeof mac) == 0 && mac[0] ? mac : "--");
@@ -168,22 +158,12 @@ int sys_about_collect(const sys_paths_t *pp, const char *diskos_id, sys_about_ro
         sys_fmt_bytes((unsigned long long)sv.f_bavail * sv.f_frsize, c, sizeof c);
         add_row(rows, &n, max, "Internal", "%s free", c);
     }
-    int pct = sys_read_battery(p);
-    char hl[24] = "", cy[16] = "";
-    snprintf(path, sizeof path, "%s/health", p->batt_dir);
-    if (read_small(path, hl, sizeof hl) != 0) hl[0] = 0;
-    snprintf(path, sizeof path, "%s/cycle_count", p->batt_dir);
-    if (read_small(path, cy, sizeof cy) != 0) cy[0] = 0;
-    if (pct >= 0) snprintf(b, sizeof b, "%d%%", pct);
-    else snprintf(b, sizeof b, "--");
-    if (hl[0]) {
-        size_t l = strlen(b);
-        snprintf(b + l, sizeof b - l, ", %s", hl);
-    }
-    if (cy[0]) {
-        size_t l = strlen(b);
-        snprintf(b + l, sizeof b - l, ", %s cycles", cy);
-    }
+    discfw_battery_t bat;
+    if (discfw_battery(&bat)) {
+        size_t l = (size_t)snprintf(b, sizeof b, "%d%%", bat.pct);
+        if (bat.health[0]) l += (size_t)snprintf(b + l, sizeof b - l, ", %s", bat.health);
+        if (bat.cycles >= 0) snprintf(b + l, sizeof b - l, ", %d cycles", bat.cycles);
+    } else snprintf(b, sizeof b, "--");
     add_row(rows, &n, max, "Battery", "%s", b);
     return n;
 }

@@ -797,7 +797,7 @@ static void bright_cb(lv_event_t *e) {
         n = n < 1 ? 1 : n > 40 ? 40 : n;
         q_drag = 1;
         qs_look((p.x - 180) / 8, 14);
-        if (n != v || c == LV_EVENT_PRESSED) ui_backlight(n);
+        if (n != v || c == LV_EVENT_PRESSED) ui_brightness_try(n);
         v = n;
         bright_paint(v);
     } else if ((c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) && q_drag) {

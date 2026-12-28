@@ -526,7 +526,7 @@ static void qs_music(lv_event_t *e) {
 }
 static void qs_brightness(lv_event_t *e) {
     int value = lv_arc_get_value(qs_bright);
-    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) ui_backlight(value);
+    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) ui_brightness_try(value);
     else ui_set_brightness(value);
 }
 static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
