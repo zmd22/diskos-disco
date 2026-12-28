@@ -202,7 +202,8 @@ class Ui:
             if s["screen"] == HOME and not popups:
                 return
             now = (s["screen"], plain(s["text"]), [t["id"] for t in popups])
-            same = same + 1 if now == was else 0
+            waits = any("Reverting in" in t["text"] for t in popups)      # Screen Rotation's question answers itself after 10 seconds, back doesn't
+            same = same + 1 if now == was and not waits else 0
             was = now
             swipes += 1
             if same == 9 or swipes == 100:
