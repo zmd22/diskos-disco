@@ -1,7 +1,7 @@
 # Why is it like this?
 
 Disco grew out of diskOS on FiiO's player and moved to discfw later. This page lists what looks odd, where it comes from and what should happen to it.
-Looked at on 2026-12-28, commit `412b350`. **Nothing here is ordered work:** the maintainer decides. Correct an entry when it no longer holds.
+Looked at on 2026-12-28, commit `412b350` (the code of Disco 5.4.1). **Nothing here is ordered work:** the maintainer decides. Correct an entry when it no longer holds.
 
 ## Worth changing
 
