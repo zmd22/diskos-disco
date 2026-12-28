@@ -130,7 +130,7 @@ void stats_flush(void) {
 /* Stats keeps its Disco typography and component geometry under Null; only
  * semantic colours follow the selected Null palette. */
 static const lv_font_t *stats_font(theme_font_role_t role) {
-    return th_null() ? theme_font_default(role) : theme_font(role);
+    return blocks() ? theme_font_default(role) : theme_font(role);
 }
 #undef TF
 #define TF(role) stats_font(THEME_FONT_##role)
@@ -509,7 +509,7 @@ static lv_obj_t *box(lv_obj_t *p, int x, int y, int w, int h, int r, lv_color_t 
 /* This screen looks after itself in every theme (kit_bare on its lists): the faces are resolved here, so what is measured
  * is what is drawn, and the theme's styling pass doesn't take its blocks for headers, rows and cards. */
 static const lv_font_t *face(const lv_font_t *f) {
-    const lv_font_t *t = th_null() ? NULL : theme_font_substitute(f);
+    const lv_font_t *t = blocks() ? NULL : theme_font_substitute(f);
     return t ? t : f;
 }
 static const lv_font_t *name_font(int px) {                                   /* titles and names: any script */
@@ -819,7 +819,7 @@ static void row_span(int y1, int y2, int *l, int *r) {
         if (R && *r > R) *r = R;
         if (L && *l < L) *l = L;
     }
-    if (th_null() && y1 < 200 && y2 > 160 && *r > 316) *r = 316;                 /* and of Null's arrow */
+    if (blocks() && y1 < 200 && y2 > 160 && *r > 316) *r = 316;                 /* and of Null's arrow */
     *l = (*l + 2) / 4 * 4;                                                       /* small steps: not every pixel is a new layout */
     *r = *r / 4 * 4;
 }
@@ -1190,7 +1190,7 @@ static void sub_open(int k) {
     g_sub = panel();
     char t[48];
     snprintf(t, sizeof t, "%s", KIND_TITLE[k]);
-    if (th_null()) {
+    if (blocks()) {
         extern lv_obj_t *kit_default_header(lv_obj_t *, const char *, lv_event_cb_t);
         kit_default_header(g_sub, t, sub_back_cb);
     } else ui_header_cb(g_sub, t, sub_back_cb);
@@ -1215,7 +1215,7 @@ static void sub_open(int k) {
     kit_bare(g_subl);
     curvelist_attach(&g_cl2, g_subl, g_sub, ROW_W);
     curvelist_own_rows(&g_cl2);
-    g_cl2.disco_style = th_null();
+    g_cl2.disco_style = blocks() != NULL;
     lv_obj_add_event_cb(g_subl, fit_cb, LV_EVENT_SCROLL, NULL);
     for (int i = 0; i < kind_n(k); i++) item_row(g_subl, k, i);
     curvelist_update(&g_cl2);
@@ -1452,7 +1452,7 @@ void stats_create(lv_obj_t *root) {
     kit_bare(g_list);
     curvelist_attach(&g_cl, g_list, root, ROW_W);
     curvelist_own_rows(&g_cl);
-    g_cl.disco_style = th_null();
+    g_cl.disco_style = blocks() != NULL;
     lv_obj_add_event_cb(g_list, fit_cb, LV_EVENT_SCROLL, NULL);   /* after the curve's own handler */
 }
 lv_obj_t *stats_scroller(void) {

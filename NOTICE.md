@@ -64,7 +64,7 @@ apply to the shipped binary (and whose source ships in `ui/` / `ui/lvgl/`):
 
 Null's optional music typography includes Jersey 10, Pixelify Sans, Handjet and VT323
 from the Google Fonts repository (SIL Open Font License 1.1). Font sources, exact
-licence texts and the glyph generator are in `ui/fonts/null/jersey/`.
+licence texts and the glyph generator are in `ui/themes/null/fonts/jersey/`.
 
 ## Native Disc Shelf and libsmb2 (Disco 2.7.0)
 

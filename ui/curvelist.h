@@ -17,6 +17,7 @@ void curvelist_own_rows(curvelist_t *c);     /* after attach: the screen places 
 int curvelist_circle_half(int radius, int distance);
 void curvelist_edge_fade(lv_obj_t *list);   /* Disco, Squash, Null: soft top/bottom edges in the list's empty space */
 int curvelist_disco_scroll(void);
+void scroll_line(lv_obj_t **parts, int count, int position, int total);   /* the position as a straight line at the left */
 const lv_image_dsc_t *curvelist_fade_strip(int vertical, int len, int opaque_end, lv_color_t col);   /* dithered fade ramp */
 int  curvelist_wheel(void);
 void curvelist_wheel_exclude(lv_obj_t *list);   /* this list keeps its own motion in Wheel mode */                                 /* List motion "Wheel" is on (Disco, Squash, Null) */

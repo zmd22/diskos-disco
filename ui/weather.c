@@ -528,7 +528,7 @@ static int wx_kind_text(const char *glyph, const char *cond, int night) {
 }
 
 static int wx_pixels(void) {                                 /* the theme's type is made of pixels: so are the pictures */
-    return th_null() || themed()->pixels;
+    return blocks() || themed()->pixels;
 }
 
 /* ---- the pictures: distances to simple shapes on a 24 x 24 grid ---- */

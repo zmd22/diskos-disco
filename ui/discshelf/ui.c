@@ -12,7 +12,7 @@
 #include "curvelist.h"
 #include "sdio.h"
 #include "onboarding.h"
-#include "null_theme.h"
+#include "theme_module.h"
 #include "simple_theme.h"
 #include "fonts_intl.h"
 #include "screens.h"
@@ -39,7 +39,7 @@ static azjump_t alphabet;
 static unsigned modal_hidden;
 static int modal_saved;
 static item_t *rows;
-#define ROW_STEP (th_null()?64:56)
+#define ROW_STEP (blocks()?64:56)
 static lv_obj_t *host_root, *choice;
 static curvelist_t list_curve;
 static uint32_t away;                /* since when another screen shows; 0 = this one does */
@@ -384,7 +384,7 @@ static void download_cb(lv_event_t *e) {
     lv_obj_center(p);
     lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(p, th_null() ? 0 : 24, 0);
+    lv_obj_set_style_radius(p, blocks() ? 0 : 24, 0);
     kit_keep(p);
     lv_obj_t *l = label(p, "Download selection", 12, 12, 260, TF(UI_22));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
@@ -460,8 +460,8 @@ static void positions(void) {
         c = k >= 'a' && k <= 'z' ? k-32 : k >= 'A' && k <= 'Z' ? k : '#';
     }
     float a = (212-64*f)*3.14159265f/180;
-    int x = th_null() ? 30 : disco_mx((int)(180+153*cosf(a))-14, 28)+14;
-    azjump_position(&alphabet, c, x, th_null() ? 108+(int)(140*f) : (int)(180+153*sinf(a)));
+    int x = blocks() ? 30 : disco_mx((int)(180+153*cosf(a))-14, 28)+14;
+    azjump_position(&alphabet, c, x, blocks() ? 108+(int)(140*f) : (int)(180+153*sinf(a)));
 }
 static void update_title(void) {
     if (!heading) return;
@@ -564,7 +564,7 @@ static void row_create(int i) {
     lv_obj_set_style_bg_opa(row, 255, LV_STATE_PRESSED);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    const lv_font_t *row_font = th_null() ? TF(USER_18) : ui_font_cjk(16+2*theme_font_size());
+    const lv_font_t *row_font = blocks() ? TF(USER_18) : ui_font_cjk(16+2*theme_font_size());
     int text_h = lv_font_get_line_height(row_font);
     lv_obj_t *name = label(row, "", 12, (ROW_STEP-4-text_h)/2, 222, row_font);
     lv_obj_set_height(name, text_h);
@@ -583,7 +583,7 @@ static void row_create(int i) {
     lv_obj_remove_style_all(circle);
     lv_obj_set_size(circle, 30, 30);
     lv_obj_center(circle);
-    lv_obj_set_style_radius(circle, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(circle, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
     kit_keep(circle);
     lv_obj_set_style_border_width(circle, 2, 0);
     lv_obj_remove_flag(circle, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);

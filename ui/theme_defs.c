@@ -11,7 +11,7 @@
 #define F(role) [THEME_FONT_##role]
 
 extern const theme_kit_t theme_kit_ring;
-extern const theme_kit_t theme_kit_null, theme_kit_simple, theme_kit_dunkel;
+extern const theme_kit_t theme_kit_simple, theme_kit_dunkel;
 
 LV_FONT_DECLARE(font_dunkel_bold_24) LV_FONT_DECLARE(font_dunkel_bold_28) LV_FONT_DECLARE(font_dunkel_bold_32)
 LV_FONT_DECLARE(font_dunkel_semibold_18) LV_FONT_DECLARE(font_dunkel_semibold_22)
@@ -28,8 +28,6 @@ LV_FONT_DECLARE(font_simple_nunito_36)
 LV_FONT_DECLARE(font_np_nunito_22)
 LV_FONT_DECLARE(font_np_nunito_30)
 LV_FONT_DECLARE(font_inter_medium_20)
-LV_FONT_DECLARE(null_pixel_14) LV_FONT_DECLARE(null_pixel_21) LV_FONT_DECLARE(null_pixel_28) LV_FONT_DECLARE(null_pixel_56)
-LV_FONT_DECLARE(null_fine_12) LV_FONT_DECLARE(null_fine_16) LV_FONT_DECLARE(null_fine_18) LV_FONT_DECLARE(null_fine_20) LV_FONT_DECLARE(null_fine_24)
 LV_FONT_DECLARE(font_inter_medium_14)
 LV_FONT_DECLARE(font_inter_medium_16)
 LV_FONT_DECLARE(font_inter_medium_20)
@@ -43,7 +41,6 @@ LV_FONT_DECLARE(font_squash_inter_36)
 static const theme_def_t DEFS[] = {
  { .name = "Squash", .font = {F(MUSIC_TITLE) = &font_simple_nunito_36, F(MUSIC_ARTIST) = &font_simple_nunito_32, F(MUSIC_ALBUM) = &font_simple_nunito_28, F(QS_ICON_36) = &font_simple_icons_36, F(LAUNCHER_ICON_80) = &font_simple_icons_80, F(UI_26) = &font_simple_nunito_26, F(UI_36) = &font_simple_nunito_36, F(UI_22) = &font_np_nunito_22, F(UI_24) = &font_np_nunito_22, F(UI_28) = &font_np_nunito_30, F(UI_30) = &font_np_nunito_30, F(UI_32) = &font_np_nunito_30, F(HEADER) = &font_np_nunito_30, F(HEADER_SM) = &font_np_nunito_22, F(UI_20) = &font_inter_medium_20}, .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_simple },
  { .name = "Dunkel", .font = {F(UI_10) = &font_dunkel_text_12, F(UI_12) = &font_dunkel_text_12, F(UI_14) = &font_dunkel_text_14, F(UI_16) = &font_dunkel_text_16, F(UI_18) = &font_dunkel_text_18, F(UI_20) = &font_dunkel_text_20, F(UI_22) = &font_inter_bold_22, F(UI_24) = &font_dunkel_bold_24, F(UI_26) = &font_dunkel_bold_24, F(UI_28) = &font_dunkel_bold_28, F(UI_30) = &font_dunkel_bold_28, F(UI_32) = &font_dunkel_bold_32, F(UI_36) = &font_squash_inter_36, F(USER_14) = &font_dunkel_text_14, F(USER_16) = &font_dunkel_text_16, F(USER_18) = &font_dunkel_text_18, F(USER_20) = &font_dunkel_semibold_22, F(HEADER) = &font_dunkel_bold_24, F(HEADER_SM) = &font_inter_bold_22, F(MUSIC_TITLE) = &font_dunkel_bold_28, F(MUSIC_ARTIST) = &font_dunkel_text_20, F(MUSIC_ALBUM) = &font_dunkel_text_16, F(QS_ICON_28) = &font_dunkel_icons_26, F(QS_ICON_36) = &font_dunkel_icons_40, F(LAUNCHER_ICON_80) = &font_simple_icons_80, F(QS_BOLD_16) = &font_inter_bold_16, F(QS_BOLD_18) = &font_dunkel_semibold_18, F(QS_BOLD_22) = &font_inter_bold_22}, .traits = TRAIT(FLAT_LISTS), .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_dunkel },
- { .name = "Null", .font = {F(UI_10) = &null_fine_12, F(UI_12) = &null_fine_12, F(UI_14) = &null_fine_16, F(UI_16) = &null_fine_18, F(UI_18) = &null_fine_20, F(UI_20) = &null_fine_24, F(UI_22) = &null_pixel_21, F(UI_24) = &null_pixel_21, F(UI_28) = &null_pixel_28, F(UI_32) = &null_pixel_28, F(UI_36) = &null_pixel_28, F(UI_40) = &null_pixel_28, F(USER_14) = &null_fine_16, F(USER_16) = &null_fine_18, F(USER_18) = &null_fine_20, F(USER_20) = &null_fine_24, F(HEADER) = &null_pixel_21, F(HEADER_SM) = &null_pixel_14, F(CLOCK) = &null_pixel_28, F(SAVER_CLOCK) = &null_pixel_56, F(DATE) = &null_pixel_14}, .traits = TRAIT(FLAT_LISTS), .title_case = THEME_CASE_UPPER, .texture = THEME_TEX_NONE, .kit = &theme_kit_null },
     { .name = "Disco", .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_ring },
 };
 

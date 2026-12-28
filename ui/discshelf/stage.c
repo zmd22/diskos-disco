@@ -79,7 +79,7 @@ static void spines(shelf_art_t *a, int lit, int step) {       /* step < 0: at re
     }
 }
 void shelf_art_create(shelf_art_t *a, lv_obj_t *parent, int cx, int base) {
-    int square = th_null();
+    int square = blocks() != NULL;
     memset(a, 0, sizeof *a);
     lv_obj_t *g = a->group = box(parent, 180, 180, 360, 360, 0);
     for (int i = 0; i < ART_SPINES; i++) {
@@ -154,7 +154,7 @@ static void knob_x(void *o, int32_t x) {                      /* each name chang
     for (int i = 0; i < 2; i++) ink(g_seg[i], i == (x > SW_W/4) ? theme_on_color(TC(ACCENT_PRIMARY)) : TC(TEXT_SECONDARY));
 }
 static void switch_paint(int slide) {
-    int outline = th_null() || themed()->framed || themed()->outlined_switch, x = g_side ? SW_W/2 : 0;
+    int outline = blocks() || themed()->framed || themed()->outlined_switch, x = g_side ? SW_W/2 : 0;
     fill(g_sw, TC(SURFACE_RAISED));
     opa(g_sw, outline ? LV_OPA_TRANSP : LV_OPA_COVER);
     lv_obj_set_style_outline_width(g_sw, outline ? 2 : 0, 0);
@@ -204,12 +204,12 @@ void shelf_stage_show(const shelf_face_t *f) {
     if (f->done >= 0) {
         if (lv_arc_get_value(g_arc) != f->done) lv_arc_set_value(g_arc, f->done);
         lv_obj_set_style_arc_color(g_arc, TC(CONTROL_TRACK), LV_PART_MAIN);
-        lv_obj_set_style_arc_opa(g_arc, th_null() ? LV_OPA_30 : LV_OPA_COVER, LV_PART_MAIN);   /* Null: both parts share one blue */
+        lv_obj_set_style_arc_opa(g_arc, blocks() ? LV_OPA_30 : LV_OPA_COVER, LV_PART_MAIN);   /* Null: both parts share one blue */
         lv_obj_set_style_arc_color(g_arc, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     }
     show(g_pill, f->button != NULL);
     txt(g_pill_l, f->button);
-    lv_obj_set_style_border_width(g_pill, f->quiet && th_null() ? 1 : 0, 0);
+    lv_obj_set_style_border_width(g_pill, f->quiet && blocks() ? 1 : 0, 0);
     lv_obj_set_style_border_color(g_pill, TC(ACCENT_PRIMARY), 0);
     fill(g_pill, f->quiet ? TC(SURFACE_RAISED) : TC(ACCENT_PRIMARY));
     ink(g_pill_l, f->quiet ? TC(TEXT_PRIMARY) : theme_on_color(TC(ACCENT_PRIMARY)));
@@ -243,7 +243,7 @@ lv_obj_t *shelf_stage_create(lv_obj_t *parent, const shelf_stage_cb_t *cb) {
         lv_part_t part = i ? LV_PART_INDICATOR : LV_PART_MAIN;
         lv_obj_set_style_arc_opa(g_arc, LV_OPA_COVER, part);
         lv_obj_set_style_arc_width(g_arc, 6, part);
-        lv_obj_set_style_arc_rounded(g_arc, !th_null(), part);
+        lv_obj_set_style_arc_rounded(g_arc, !blocks(), part);
     }
     lv_obj_remove_flag(g_arc, LV_OBJ_FLAG_CLICKABLE);
     lv_arc_set_bg_angles(g_arc, 0, 360);
@@ -253,7 +253,7 @@ lv_obj_t *shelf_stage_create(lv_obj_t *parent, const shelf_stage_cb_t *cb) {
     g_line[1] = text(g_body, TF(USER_16), 261, 254);
     g_line[2] = text(g_body, TF(USER_14), 281, 270);
     g_top = text(p, TF(UI_14), 16, 150);
-    int round = th_null() ? 0 : themed()->framed ? 6 : LV_RADIUS_CIRCLE;
+    int round = blocks() ? 0 : themed()->framed ? 6 : LV_RADIUS_CIRCLE;
     g_sw = box(p, CX, SW_Y, SW_W, SW_H, round);
     g_knob = box(g_sw, SW_W/4, SW_H/2, SW_W/2, SW_H, round);
     lv_obj_set_style_bg_opa(g_knob, LV_OPA_COVER, 0);
@@ -265,12 +265,12 @@ lv_obj_t *shelf_stage_create(lv_obj_t *parent, const shelf_stage_cb_t *cb) {
         g_seg[i] = lv_label_create(half);
         lv_label_set_text(g_seg[i], SEG[i]);
         lv_obj_set_style_text_font(g_seg[i], TF(UI_14), 0);
-        if (th_null()) lv_obj_set_style_text_letter_space(g_seg[i], -1, 0);
+        if (blocks()) lv_obj_set_style_text_letter_space(g_seg[i], -1, 0);
         lv_obj_center(g_seg[i]);
         lv_obj_add_event_cb(half, seg_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
     lv_obj_set_x(g_knob, g_side ? SW_W/2 : 0);
-    g_pill = box(p, CX, 298, 148, 38, th_null() ? 0 : LV_RADIUS_CIRCLE);
+    g_pill = box(p, CX, 298, 148, 38, blocks() ? 0 : LV_RADIUS_CIRCLE);
     lv_obj_add_flag(g_pill, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_pill, 3);
     lv_obj_set_style_bg_opa(g_pill, LV_OPA_COVER, 0);

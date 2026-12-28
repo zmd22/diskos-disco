@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "simple_theme.h"
-#include "null_theme.h"
 #include "onboarding.h"
 #include "quicksettings.h"
 /* The Disco theme (fork): the Ring interface on the album cover.
@@ -143,12 +142,12 @@ static const char CODE[] = "mlsoceFaudbwrgqMRBSAPWTH";                /* one let
 static void menu_load(void) {
     menu_apps_scan();
     char buf[256];
-    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(th_null() ? "null_menu" : "disco_menu", "music,myqueue,library,search,eq,modes,ma,weather,shortcuts,apps,settings"));
+    snprintf(buf, sizeof buf, "%s", simple_cfg_get_str(theme_key("disco_menu"), "music,myqueue,library,search,eq,modes,ma,weather,shortcuts,apps,settings"));
     g_nmenu = 0;
-    const char *codes = simple_cfg_get_str(th_null() ? "null_mnu" : "disco_mnu", "");
+    const char *codes = simple_cfg_get_str(theme_key("disco_mnu"), "");
     if (codes && codes[0]) {                                        /* the compact form (since 1.2.5) */
         for (const char *p = codes; *p && g_nmenu < MAXM; p++) {
-            int s = menu_apps_decode_named(*p, CODE, th_null() ? "nm_app" : "dm_app");
+            int s = menu_apps_decode_named(*p, CODE, theme_key("dm_app"));
             if (s >= 0 && in_menu(s) < 0) g_menu[g_nmenu++] = s;
         }
         buf[0] = 0;
@@ -437,7 +436,7 @@ static void sheen_show_cb(lv_timer_t *t) {
 
 int disco_mirror(void) {
     static int m = -1;
-    if (m < 0) m = th_null() ? 0 : th_disco_family() && simple_cfg_get_int("disco_side", 0) == 1;
+    if (m < 0) m = blocks() ? 0 : th_disco_family() && simple_cfg_get_int("disco_side", 0) == 1;
     return m;
 }
 /* ---- the navigation circle ------------------------------------------------------------------------- */
@@ -1169,7 +1168,7 @@ static void ed_close(void) {
         picker_paint();
         if (th_simple()) simple_nav_refresh();
         if (g_edit_qs) quicksettings_build();
-        if (th_null()) null_menu_refresh();
+        if (blocks()) blocks()->drawer_items();
     }
 }
 int disco_editor_back(void) {
@@ -1182,7 +1181,7 @@ static void ed_close_cb(lv_event_t *e) {
 }
 static int ed_save(void) {
     if (g_edit_qs) return quicksettings_items_save(g_edit, g_edit_n);
-    if (menu_apps_save_named(g_edit, g_edit_n, CODE, th_null() ? "null_mnu" : "disco_mnu", th_null() ? "nm_app" : "dm_app") < 0) return -1;
+    if (menu_apps_save_named(g_edit, g_edit_n, CODE, theme_key("disco_mnu"), theme_key("dm_app")) < 0) return -1;
     memcpy(g_menu, g_edit, sizeof(int)*(size_t)g_edit_n);
     g_nmenu = g_edit_n;
     if (g_cur >= g_nmenu) g_cur = 0;
@@ -1299,7 +1298,7 @@ static void ed_build(void) {
     lv_obj_scroll_to_y(g_ed_list, sy, LV_ANIM_OFF);
 }
 static void editor_open(int qs) {
-    if (!qs && !th_disco_family() && !th_null()) {
+    if (!qs && !th_disco_family() && !blocks()) {
         ui_toast("This editor is part of Disco or Null");
         return;
     }
@@ -1320,7 +1319,9 @@ static void editor_open(int qs) {
     if (g_bd_ok && !th_simple()) lv_obj_set_style_bg_image_src(g_ed, &g_bd_dsc, 0);
     lv_obj_add_flag(g_ed, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
-    ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : th_null() ? "Null Menu" : "Disco Menu", ed_close_cb);
+    char own[32];
+    snprintf(own, sizeof own, "%s Menu", blocks() ? theme_def()->name : "Disco");
+    ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : own, ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
     lv_label_set_text(hint, qs ? (themed()->qs_one_free ? "One place is free: remove, then add" : quicksettings_item_limit() == 8 ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
@@ -1367,7 +1368,7 @@ lv_obj_t *disco_row(lv_obj_t *root, int y, int h, const char *glyph, const lv_fo
     if (reach > 170) reach = 170;
     int half = (int)sqrtf((float)(176 * 176 - reach * reach));
     int left = 180 - half + 14, right = 180 + half - 14;
-    int sl = th_null() ? 360 : sliver_left(y, y+h)-8;
+    int sl = blocks() ? 360 : sliver_left(y, y+h)-8;
     if (right > sl) right = sl;
     lv_obj_t *r = lv_obj_create(root);
     lv_obj_remove_style_all(r);
@@ -1417,10 +1418,10 @@ lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, co
     lv_obj_align(lv_obj_get_child(r, 0), LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_t *label = lv_obj_get_child(r, 1);
     lv_obj_align(label, LV_ALIGN_LEFT_MID, 46, 0);
-    const lv_font_t *face = th_null() ? TF(UI_20) : ui_font_cjk(20);
+    const lv_font_t *face = blocks() ? TF(UI_20) : ui_font_cjk(20);
     lv_obj_set_style_text_font(label, face, 0);
     lv_obj_set_size(label, right-left-72, lv_font_get_line_height(face));
-    if (th_null()) {
+    if (blocks()) {
         lv_obj_set_style_radius(r, 0, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(r, 0), TC(TEXT_SECONDARY), 0);
         kit_keep(label);
@@ -1454,12 +1455,12 @@ lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, co
 lv_obj_t *disco_title(lv_obj_t *root, const char *t) {
     lv_obj_t *l = lv_label_create(root);
     lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, th_simple() ? TF(UI_26) : th_null() ? TF(HEADER) : TF(UI_20), 0);
+    lv_obj_set_style_text_font(l, th_simple() ? TF(UI_26) : blocks() ? TF(HEADER) : TF(UI_20), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
-    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, (th_null() ? 36 : 28) - library_lift());   /* on the raised header line */
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, (blocks() ? 36 : 28) - library_lift());   /* on the raised header line */
     if (th_simple() && !th_dunkel()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);   /* Squash titles are orange; Dunkel's white */
     if (th_simple()) simple_keep_label(l);
-    if (th_null()) {
+    if (blocks()) {
         char upper[192];
         theme_upper(upper, sizeof upper, t);
         lv_label_set_text(l, upper);

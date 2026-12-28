@@ -3,7 +3,6 @@
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "onboarding.h"
-#include "null_theme.h"
 #include "battery.h"
 #include "quicksettings.h"
 #include "folderbrowser.h"
@@ -67,13 +66,13 @@ static const qs_item_t CATALOG[Q_COUNT] = {
     [Q_SLEEP] = {"t", "Sleep", "\xEF\x86\x86", "SLEEP"},
 };
 static const char *qs_config_key(void) {
-    return themed()->qs_cfg ? themed()->qs_cfg : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return themed()->qs_cfg ? themed()->qs_cfg : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
 }
 int quicksettings_item_limit(void) {
-    return themed()->qs_places ? themed()->qs_places : (th_null() || th_simple()) ? 8 : th_disco() ? 7 : 6;
+    return themed()->qs_places ? themed()->qs_places : (blocks() || th_simple()) ? 8 : th_disco() ? 7 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -373,7 +372,7 @@ static void look_tick(lv_timer_t *t) {
     if (abs(v - lv_arc_get_value(g_prog)) >= 3) lv_arc_set_value(g_prog, v);
 }
 void quicksettings_visible(int on) {
-    if (!screen_built(SCR_QUICK) || th_null()) return;
+    if (!screen_built(SCR_QUICK) || blocks()) return;
     if (themed()->qs.shown) themed()->qs.shown(on);
     if (!g_look && on) g_look = lv_timer_create(look_tick, own_theme() ? 500 : th_simple() ? 100 : 1000, NULL);   /* 100: the charging arc breathes */
     if (!g_look) return;
@@ -388,7 +387,7 @@ int quicksettings_test_looking(void) {
 }
 /* rescan: while the library scan runs, the Rescan icon turns red and spins (1 turn/s) */
 static void rescan_show(int on) {
-    if (th_disco_family() || th_null() || themed()->qs.create) {
+    if (th_disco_family() || themed()->qs.create) {
         g_scanning = on;
         return;
     }
@@ -701,10 +700,6 @@ static void theme_create(lv_obj_t *root)
         simple_qs_create(root);
         return;
     }
-    if (th_null()) {
-        null_qs_create(root);
-        return;
-    }
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
@@ -874,10 +869,6 @@ void quicksettings_refresh(void)
         simple_qs_refresh();
         return;
     }
-    if (th_null()) {
-        null_qs_refresh();
-        return;
-    }
     if (themed()->column) {
         cqs_paint();
         return;
@@ -901,10 +892,6 @@ void quicksettings_build(void) {
     }
     if (th_simple()) {
         simple_qs_build();
-        return;
-    }
-    if (th_null()) {
-        null_qs_build();
         return;
     }
     if (!g_root) return;
@@ -932,7 +919,7 @@ void qsconfig_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     ui_header(root, "Quick Settings");
-    if (!th_disco_family() && !th_null()) {
+    if (!th_disco_family() && !blocks()) {
         lv_obj_t *b = lv_button_create(root);
         lv_obj_set_size(b, 200, 52);
         lv_obj_center(b);
@@ -964,7 +951,6 @@ lv_obj_t *cqs_test_button(int slot);
 lv_obj_t *quicksettings_test_button(int slot) {
     if (themed()->qs.button) return themed()->qs.button(slot);
     if (th_simple()) return simple_test_qs_button(slot);
-    if (th_null()) return null_test_qs_field(slot);
     if (themed()->column) {
         return cqs_test_button(slot);
     }

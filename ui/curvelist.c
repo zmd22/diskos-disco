@@ -2,7 +2,6 @@
 #include "simple_theme.h"
 #include "curvelist.h"
 #include "lvgl/src/misc/lv_area_private.h"   /* lv_area_intersect */
-#include "null_theme.h"
 #include "dunkel.h"
 #include "theme.h"
 #include "theme_module.h"
@@ -31,7 +30,7 @@ int curvelist_circle_half(int radius, int distance) {
  * start on a circle round the navigation hub's centre, so they swing round that fixed point like spokes).
  * A theme can have the last one always (rows_on_rim): its rows follow the glass on the left, like its menu. */
 int curvelist_disco_scroll(void) {
-    return themed()->rows_on_rim ? 2 : th_null() ? simple_cfg_get_int("null_scroll", 0) : th_disco_family() ? simple_cfg_get_int("disco_scroll", 0) : 0;
+    return themed()->rows_on_rim ? 2 : blocks() || th_disco_family() ? simple_cfg_get_int(theme_key("disco_scroll"), 0) : 0;
 }
 int curvelist_disco_geom(int mode, int y1, int y2, int full_w, int *w, int *shift) {
     if (mode != 1 && mode != 2) return 0;
@@ -76,7 +75,7 @@ int curvelist_disco_geom(int mode, int y1, int y2, int full_w, int *w, int *shif
  * the soft edges. Rows step between three sizes (no per-frame scaling); spacing tightens away from the middle. */
 #define WHEEL_MODE 3
 int curvelist_wheel(void) {
-    return curvelist_disco_scroll() == WHEEL_MODE && (th_disco_family() || th_null()) && !pivot();
+    return curvelist_disco_scroll() == WHEEL_MODE && (th_disco_family() || blocks()) && !pivot();
 }
 static lv_color_t g_wheel_icon;   /* Squash: the colour icons take in this row (its orange, faded like the text) */
 static int is_icon(lv_obj_t *l) {
@@ -406,8 +405,8 @@ static void dots(curvelist_t *c) {
         return;
     }   /* Zune and Dunkel: none either (hidden once, not on every scroll step) */
     int32_t sy = lv_obj_get_scroll_y(c->list), sb = lv_obj_get_scroll_bottom(c->list), tot = sy + sb;
-    if (th_null() && !c->disco_style) {
-        null_scroll_line(c->dot, 11, sy, tot);
+    if (blocks() && !c->disco_style) {
+        scroll_line(c->dot, 11, sy, tot);
         return;
     }
     int idx = (tot <= 24) ? -1 : (int)((sy * 10 + tot / 2) / tot);
@@ -487,12 +486,12 @@ const lv_image_dsc_t *curvelist_fade_strip(int vertical, int len, int opaque_end
     return &dsc[i];
 }
 static void edge_fade_cb(lv_event_t *e) {
-    if (!(th_disco() || th_simple() || th_null())) return;
+    if (!(th_disco() || th_simple() || blocks())) return;
     lv_obj_t *list = lv_event_get_current_target(e);
     lv_area_t a;
     lv_obj_get_coords(list, &a);
     /* Roughly half a standard menu row; clamp for small embedded lists. */
-    int h = (curvelist_wheel() && !wheel_excluded(list)) ? WHEEL_FADE_BOT : th_null() ? 32 : 27;   /* Wheel: the footer's space */
+    int h = (curvelist_wheel() && !wheel_excluded(list)) ? WHEEL_FADE_BOT : blocks() ? 32 : 27;   /* Wheel: the footer's space */
     int height = lv_area_get_height(&a);
     if (h > height / 2) h = height / 2;
     int h_top = (curvelist_wheel() && !wheel_excluded(list)) ? WHEEL_FADE_TOP : h;       /* Wheel: the header's space above the row above */
@@ -580,7 +579,7 @@ static void edge_fade_cb(lv_event_t *e) {
 }
 void curvelist_edge_fade(lv_obj_t *list) {
     lv_obj_remove_event_cb(list, edge_fade_cb);
-    if (th_disco() || th_simple() || th_null())
+    if (th_disco() || th_simple() || blocks())
         lv_obj_add_event_cb(list, edge_fade_cb, LV_EVENT_DRAW_POST, NULL);
 }
 void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w) {
@@ -631,4 +630,37 @@ void curvelist_update(curvelist_t *c) {
         lv_timer_t *t = lv_timer_create(wheel_settle_cb, 60, c);
         lv_timer_set_repeat_count(t, 1);
     }
+}
+/* The position in a list as a straight line at the left, for a theme of blocks or a column. The three parts reuse the former dots so existing list lifecycle remains unchanged. */
+void scroll_line(lv_obj_t **parts, int count, int position, int total)
+{
+    if (count < 3 || !parts[0])
+        return;
+    for (int i = 0; i < count; i++) {
+        if (total <= 24 || i >= 3)
+            lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_remove_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    if (total <= 24)
+        return;
+    if (position < 0)
+        position = 0;
+    if (position > total)
+        position = total;
+    int x = 30, value = (int)((long long)position * 140 / total);
+    for (int i = 0; i < 3; i++) {
+        if (lv_obj_get_style_radius(parts[i], 0) != 0) lv_obj_set_style_radius(parts[i], 0, 0);
+        if (lv_obj_get_style_bg_opa(parts[i], 0) != LV_OPA_COVER) lv_obj_set_style_bg_opa(parts[i], LV_OPA_COVER, 0);
+        kit_keep(parts[i]);
+    }
+    lv_obj_set_pos(parts[0], x, 108);
+    lv_obj_set_size(parts[0], 3, 144);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(parts[0], 0), TC(TEXT_SECONDARY))) lv_obj_set_style_bg_color(parts[0], TC(TEXT_SECONDARY), 0);
+    lv_obj_set_pos(parts[1], x, 108);
+    lv_obj_set_size(parts[1], 3, value ? value : 1);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(parts[1], 0), TC(TEXT_PRIMARY))) lv_obj_set_style_bg_color(parts[1], TC(TEXT_PRIMARY), 0);
+    lv_obj_set_pos(parts[2], x - 2, 108 + value - 2);
+    lv_obj_set_size(parts[2], 7, 7);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(parts[2], 0), TC(TEXT_PRIMARY))) lv_obj_set_style_bg_color(parts[2], TC(TEXT_PRIMARY), 0);
 }

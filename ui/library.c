@@ -17,7 +17,6 @@
 #include "musicdb.h"
 #include "artcache.h"
 #include "azjump.h"
-#include "null_theme.h"
 #include "dunkel.h"
 #include "ipc.h"
 #include "thumbs.h"
@@ -49,10 +48,10 @@ static int lib_row_h(void);
  * the same lift so its header lines up. Ring, Braun and Zune keep their layouts. */
 #define LIB_LIFT 12
 #define LIB_GROW 12   /* extra list length at the bottom */
-#define LIB_LIFT_NULL 6   /* Null's wide pixel title needs a longer line than the top 12 px leave beside the arrow */
+#define LIB_LIFT_WIDE 6   /* Null's wide pixel title needs a longer line than the top 12 px leave beside the arrow */
 int library_lift(void) {
-    if (pivot() || !(th_disco_family() || th_null())) return 0;
-    return th_null() ? LIB_LIFT_NULL : LIB_LIFT;
+    if (pivot() || !(th_disco_family() || blocks())) return 0;
+    return blocks() ? LIB_LIFT_WIDE : LIB_LIFT;
 }
 static int lib_grow(void) {
     return library_lift() ? LIB_GROW : plate() ? 38 : 0;   /* Plate: its white panel reaches the lower edge */
@@ -75,14 +74,14 @@ static int hdr_half(int y1, int y2) {   /* half the screen's width across rows y
 static const lv_font_t *g_title_font0;   /* the Library title's own size, for refitting when its text changes */
 static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, int w);
 static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, int w) {   /* text: the full title (a "..." label reads back shortened) */
-    const lv_font_t *steps[8] = { f0, th_simple() ? TF(UI_28) : th_null() ? TF(HEADER_SM) : f0, th_simple() ? TF(UI_26) : f0, TF(UI_22), TF(UI_20), TF(UI_18), TF(UI_16), TF(UI_14) };
+    const lv_font_t *steps[8] = { f0, th_simple() ? TF(UI_28) : blocks() ? TF(HEADER_SM) : f0, th_simple() ? TF(UI_26) : f0, TF(UI_22), TF(UI_20), TF(UI_18), TF(UI_16), TF(UI_14) };
     const lv_font_t *f = f0, *best = f0;
     int best_w = 1 << 30;
     for (int k = 0; k < 8; k++) {   /* the first size (largest first) that fits; failing that, the narrowest */
         lv_point_t ts;
         lv_text_get_size(&ts, text, steps[k], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (k && lv_font_get_line_height(steps[k]) > lv_font_get_line_height(f0)) continue;   /* never larger than the theme's own */
-        if (ts.x <= w - (th_null() ? 0 : 6)) {
+        if (ts.x <= w - (blocks() ? 0 : 6)) {
             f = steps[k];
             best = NULL;
             break;
@@ -104,7 +103,7 @@ static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, in
         f = best;
     }
     lv_obj_set_style_text_font(title, f, 0);
-    if (th_null() && f != f0) lv_obj_add_flag(title, THEME_TITLE_STEPPED);   /* or the theme pass puts its big face back */
+    if (blocks() && f != f0) lv_obj_add_flag(title, THEME_TITLE_STEPPED);   /* or the theme pass puts its big face back */
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);              /* one line, always (a theme may have set wrapping) */
     lv_obj_set_height(title, lv_font_get_line_height(f));
     lv_obj_set_style_translate_y(title, -library_lift() + (lv_font_get_line_height(f0) - lv_font_get_line_height(f)) / 2, 0);   /* stays centred on the line */
@@ -119,7 +118,7 @@ void library_title_refit(lv_obj_t *title, const char *text) {
         lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
     }
     char up[160];
-    if (th_null()) {
+    if (blocks()) {
         theme_upper(up, sizeof up, text);
         text = up;
     }   /* Null: titles in capitals */
@@ -174,7 +173,7 @@ void library_header_lift(lv_obj_t *root, uint32_t from, lv_obj_t *title) {
         int edge = header_align(lv_obj_get_child(root, from), title);
         if (title == g_title) {
             g_arrow_edge = edge;
-            g_title_font0 = (th_simple() || th_null()) ? TF(HEADER) : TF(UI_20);
+            g_title_font0 = (th_simple() || blocks()) ? TF(HEADER) : TF(UI_20);
             g_title_x0 = g_hdr_x;
             g_title_w0 = g_hdr_w;
         }
@@ -221,7 +220,7 @@ static void zpiv_attach(void);
 static mp_host_t g_mp;
 static lv_obj_t *g_category_strip, *g_category_next;
 static int category_modern(void) {
-    return pivot() || th_disco_family() || th_null() || plate();
+    return pivot() || th_disco_family() || blocks() || plate();
 }
 static void category_click(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) lv_async_call(zpiv_go, lv_event_get_user_data(e));
@@ -355,7 +354,7 @@ static int lib_row_h(void) {
     if (plate()) return 56;
     if (library_wall_active()) return 98;
     if (themed()->column) return themed()->column->row_h - 4;      /* + the 4 px gap = the column's pitch */
-    if (!pivot()) return th_null() ? 60 : 52;
+    if (!pivot()) return blocks() ? 60 : 52;
     if (lib_zalbum()) return theme_font_size() == 2 ? 36 : 30;                             /* compact track rows under the album header */
     return theme_font_size() == 2 ? 66 : 58;
 }
@@ -649,15 +648,15 @@ static void pdots_update(void) {
         if (fraction < 0) fraction = 0;
         if (fraction > 1) fraction = 1;
         float angle = (212-64*fraction)*3.14159265f/180;
-        int straight = th_null() || themed()->column;   /* Null, a column: a straight rail instead of the rim */
+        int straight = blocks() || themed()->column;   /* Null, a column: a straight rail instead of the rim */
         int x = straight ? 30 : disco_mx((int)(180+153*cosf(angle))-14, 28)+14;
         int y = straight ? 108+(int)(140*fraction) : (int)(180+153*sinf(angle));
         int at = row;   /* the selected row: the top one, or in Wheel the one in the middle (its padding makes scroll 0 = row 0 centred) */
         azjump_index(&g_az, g_first, g_count, g_first[at]);   /* the pickers: which letters exist, and the selected row's letter */
         azjump_position(&g_az, g_first[at], x, y);
     }
-    if (th_null() || themed()->column) {
-        null_scroll_line(g_pdot, N_PDOTS, sy, tot);
+    if (blocks() || themed()->column) {
+        scroll_line(g_pdot, N_PDOTS, sy, tot);
         return;
     }
     if (th_dunkel()) {
@@ -717,7 +716,7 @@ static lv_obj_t *base_row(void) {
 /* Library text by Settings > Display > Font Size: titles 18 / 20 / 22 px, second lines 16 / 18 / 20 (one step up from
  * 1.4.0 at every size). Montserrat -> Inter -> international -> CJK, like all user text. */
 static const lv_font_t *lib_font(int small_px) {
-    return th_null() ? theme_font(small_px >= 18 ? THEME_FONT_USER_20 : THEME_FONT_USER_18) : ui_font_cjk(small_px + 2 * theme_font_size());
+    return blocks() ? theme_font(small_px >= 18 ? THEME_FONT_USER_20 : THEME_FONT_USER_18) : ui_font_cjk(small_px + 2 * theme_font_size());
 }
 static int *g_arep, g_arep_cap;   /* Artist -> Albums: one song id per album row, for its cover */
 /* a row of a column: one line like the menus (title, value on the right) */
@@ -1756,8 +1755,8 @@ static void add_row(int i) {
                 lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
                 lv_obj_set_size(img, 40, 40);
                 lv_obj_set_pos(img, 8, (ROW_H - 40) / 2);
-                lv_obj_set_style_radius(img, themed()->round_covers ? LV_RADIUS_CIRCLE : th_null() ? 0 : 6, 0);
-                lv_obj_set_style_clip_corner(img, !th_null() && !themed()->round_covers, 0);
+                lv_obj_set_style_radius(img, themed()->round_covers ? LV_RADIUS_CIRCLE : blocks() ? 0 : 6, 0);
+                lv_obj_set_style_clip_corner(img, !blocks() && !themed()->round_covers, 0);
                 lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
                 lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
                 zthumb_force(1);
@@ -3444,7 +3443,7 @@ static void library_reload_inner(void) {
     g_album_wheel_hdr = 0;
     lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
 
-    const char *ttl = (g_view == VIEW_GROUP) ? g_drill : (g_view == VIEW_ARTIST_ALBUMS) ? g_artist : g_view == VIEW_SMART && th_null() ? "Smart Lists" : VIEW_TITLE[g_view];
+    const char *ttl = (g_view == VIEW_GROUP) ? g_drill : (g_view == VIEW_ARTIST_ALBUMS) ? g_artist : g_view == VIEW_SMART && blocks() ? "Smart Lists" : VIEW_TITLE[g_view];
     if (pivot()) {
         zpiv_attach();
         zlib_layout();
@@ -4108,7 +4107,7 @@ void library_create(lv_obj_t *root) {
     g_position = lv_obj_create(root);
     lv_obj_remove_style_all(g_position);
     lv_obj_set_size(g_position, 108, 24);
-    lv_obj_align(g_position, LV_ALIGN_TOP_MID, 0, library_lift() ? (th_null() ? 24 : 18) : th_null() ? 70 : 42);
+    lv_obj_align(g_position, LV_ALIGN_TOP_MID, 0, library_lift() ? (blocks() ? 24 : 18) : blocks() ? 70 : 42);
     lv_obj_set_style_bg_color(g_position, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(g_position, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(g_position, LV_RADIUS_CIRCLE, 0);

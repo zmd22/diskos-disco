@@ -181,7 +181,7 @@ static kit_role_t classify(lv_obj_t *o, kit_role_t parent_role, int is_root, int
  * and small round buttons give a little under the finger. A style transition per object - no extra objects, no
  * timers while idle. */
 static void press_polish(lv_obj_t *o, kit_role_t r) {
-    if (pivot() || !(th_disco_family() || th_null())) return;
+    if (pivot() || !(th_disco_family() || blocks())) return;
     static const lv_style_prop_t props[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_BORDER_COLOR,
                                              LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y, 0 };
     static lv_style_transition_dsc_t tr;
@@ -207,7 +207,7 @@ void kit_media_scope(lv_obj_t *root) {
 static const char kit_bare_tag;   /* defined with kit_bare() below */
 static void pass(lv_obj_t *o, kit_role_t parent_role, int is_root, int on_top, int force) {
     if (o == media_scope || lv_obj_get_user_data(o) == (void *)&kit_bare_tag) return;
-    if (th_null() && (o == screen_get_root(SCR_BT) || o == screen_get_root(SCR_WIFI) || o == screen_get_root(SCR_SONGINFO) || o == screen_get_root(SCR_STATS) || o == screen_get_root(SCR_SPHERE) || o == screen_get_root(SCR_ROULETTE) || o == screen_get_root(SCR_ROULETTE_SPIN))) return;
+    if (blocks() && (o == screen_get_root(SCR_BT) || o == screen_get_root(SCR_WIFI) || o == screen_get_root(SCR_SONGINFO) || o == screen_get_root(SCR_STATS) || o == screen_get_root(SCR_SPHERE) || o == screen_get_root(SCR_ROULETTE) || o == screen_get_root(SCR_ROULETTE_SPIN))) return;
     void (*style)(lv_obj_t *, kit_role_t) = theme_kit()->style;
     kit_role_t r = classify(o, parent_role, is_root, on_top);
     if (force || !lv_obj_has_flag(o, KIT_DONE)) {

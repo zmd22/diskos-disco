@@ -3,7 +3,7 @@
 #include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
-#include "null_theme.h"
+#include "theme_module.h"
 #include "simple_theme.h"
 #include "caps.h"
 #include <spawn.h>
@@ -602,7 +602,7 @@ static int sig_bars(int sig) {
 }
 static void add_net_row(const char *ssid, int signal, int secured, int connected) {
     char st[64];
-    snprintf(st, sizeof st, "%s%s%s", th_null() && g_cur_ip[0] ? "" : "Connected", g_cur_ip[0] && !th_null() ? " - " : "", g_cur_ip);   /* Null's face is wide */
+    snprintf(st, sizeof st, "%s%s%s", blocks() && g_cur_ip[0] ? "" : "Connected", g_cur_ip[0] && !blocks() ? " - " : "", g_cur_ip);   /* Null's face is wide */
     lv_obj_t *r = caps_row(&g_caps, NULL, ssid, connected ? st : NULL, connected, sig_bars(signal), secured && !connected, NULL);
     netrow_t *nr = malloc(sizeof *nr);
     if (nr) {

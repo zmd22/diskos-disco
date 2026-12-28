@@ -18,7 +18,7 @@ static void track_sheet_text(lv_obj_t *p, const char *text, int x, int y, int w,
 }
 /* Action names in the Library's row font, so Settings > Font Size reads the same here. */
 static const lv_font_t *track_sheet_row_font(void) {
-    return th_null() ? theme_font(THEME_FONT_USER_18) : ui_font_cjk(18+2*theme_font_size());   /* Null: one step under its Library rows - the pixel face is wide */
+    return blocks() ? theme_font(THEME_FONT_USER_18) : ui_font_cjk(18+2*theme_font_size());   /* Null: one step under its Library rows - the pixel face is wide */
 }
 static void track_sheet_build(lv_obj_t *root, const char *title, const char *artist,
                               const void *cover, const char *const *names, const char *const *icons,
@@ -31,7 +31,7 @@ static void track_sheet_build(lv_obj_t *root, const char *title, const char *art
     int up = library_lift();                       /* header and contents in line with the Library's */
     {
         uint32_t n0 = lv_obj_get_child_count(root);
-        lv_obj_t *ht = th_null() ? kit_default_header(root, "Track", back) : ui_header_cb(root, "Track", back);
+        lv_obj_t *ht = blocks() ? kit_default_header(root, "Track", back) : ui_header_cb(root, "Track", back);
         library_header_lift(root, n0, ht);
     }
     lv_obj_t *tile = lv_obj_create(root);
@@ -49,7 +49,7 @@ static void track_sheet_build(lv_obj_t *root, const char *title, const char *art
         const lv_image_dsc_t *d = cover;
         if (d->header.w) lv_image_set_scale(im, 256*48/d->header.w);
     } else track_sheet_text(tile, LV_SYMBOL_AUDIO, 12, 12, 28, TF(UI_24), TC(ACCENT_PRIMARY));
-    track_sheet_text(root, title, 127, 70-up, 161, th_null() ? TF(UI_14) : TF(UI_20), TC(TEXT_PRIMARY));
+    track_sheet_text(root, title, 127, 70-up, 161, blocks() ? TF(UI_14) : TF(UI_20), TC(TEXT_PRIMARY));
     track_sheet_text(root, artist, 127, 98-up, 161, TF(UI_14), TC(TEXT_MUTED));
     lv_obj_t *list = lv_obj_create(root);
     lv_obj_remove_style_all(list);
@@ -70,7 +70,7 @@ static void track_sheet_build(lv_obj_t *root, const char *title, const char *art
         kit_keep(row);
         lv_obj_set_size(row, 244, 43);
         lv_obj_set_flex_grow(row, 0);
-        lv_obj_set_style_radius(row, th_null() ? 0 : 21, 0);
+        lv_obj_set_style_radius(row, blocks() ? 0 : 21, 0);
         lv_obj_set_style_bg_color(row, TC(SURFACE), 0);
         lv_obj_set_style_bg_opa(row, 255, 0);
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_USER_1);

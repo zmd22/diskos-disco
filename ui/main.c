@@ -2,7 +2,6 @@
 /* Copyright (C) 2026 diskOS contributors */
 #include "gif_saver.h"
 #include "simple_theme.h"
-#include "null_theme.h"
 #include "onboarding.h"
 #include "version.h"
 #include "logrotate.h"
@@ -2823,7 +2822,7 @@ int main(int argc, char **argv) {
             snprintf(song.path, sizeof song.path, "%s", st.have_track ? st.path : "");
             snprintf(song.home_title, sizeof song.home_title, "%s", song.title);
             /* Disco Options > Track Number: "3. Title" (the number from the tags, looked up once per track) */
-            if (st.have_track && ((th_disco_family() && simple_cfg_get_int("disco_trackno", 0)) || (th_null() && simple_cfg_get_int("null_trackno", 0)))) {
+            if (st.have_track && (th_disco_family() || blocks()) && simple_cfg_get_int(theme_key("disco_trackno"), 0)) {
                 static char tn_path[TRACK_PATH];
                 static int tn_posid = -1, tn_no;
                 if (strcmp(tn_path, st.path) || tn_posid != st.pos_id) {
@@ -2979,7 +2978,7 @@ int main(int argc, char **argv) {
                                || ((screen_current() == SCR_EQ_EDITOR || screen_current() == SCR_EQ_BAND) && eqcustom_owns_point(p.x, p.y))    /* and so does the EQ dial (fork) */
                                || (screen_current() == SCR_SPHERE && sphere_ui_owns_point(p.x, p.y));     /* and SongSphere's card pages */
                     seek_touch = dhome_owns_point(p.x, p.y) || simple_owns_point(p.x, p.y);
-                    if (th_null() && null_owns_point(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
+                    if (blocks() && blocks()->owns(p.x, p.y)) sleep_touch = 1;   /* Disco Music's seek line / ring (no swipe to Apps) */
                     if (fsart_touch || sleep_touch || shade_touch) {
                         /* a modal overlay is up -> LVGL handles it; arm no ring seek / rim scroll here */
                     } else if (screen_current() == SCR_NOWPLAYING) {

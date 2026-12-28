@@ -7,7 +7,6 @@
 #include "saver_style.h"
 #include "screenmgr.h"
 #include "simple_theme.h"
-#include "null_theme.h"
 #include "screens.h"
 #include "own_theme.h"
 #include "theme.h"
@@ -25,8 +24,7 @@ static lv_obj_t *g_root;
 static void song_show(lv_obj_t *root);
 static void theme_create(lv_obj_t *root) {
     g_theme_built = 1;
-    if (th_null()) null_saver_create(root);
-    else if (own_theme()) own_theme()->saver_create(root);
+    if (own_theme()) own_theme()->saver_create(root);
     else if (th_disco_family()) dsaver_create(root);     /* Disco: the Music screen at rest */
     else if (themed()->saver.create) themed()->saver.create(root);
 }
@@ -141,8 +139,7 @@ static void song_show(lv_obj_t *root) {
 static void saver_put(const char *title, const char *artist) {
     saver_style_track(title, artist);
     if (!g_theme_built) return;
-    if (th_null()) null_saver_track(title, artist);
-    else if (own_theme()) own_theme()->saver_track(title, artist);
+    if (own_theme()) own_theme()->saver_track(title, artist);
     else if (th_disco_family()) dsaver_set_track(title, artist);
     else if (themed()->saver.track) themed()->saver.track(title, artist);
 }

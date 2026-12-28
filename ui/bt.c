@@ -5,7 +5,7 @@
 #include <fcntl.h>
 #include "screens.h"
 #include "theme.h"
-#include "null_theme.h"
+#include "theme_module.h"
 #include "simple_theme.h"
 #include "caps.h"
 #include "theme_kit.h"
@@ -270,7 +270,7 @@ typedef struct {
 static void add_dev_row(const bt_scan_dev_t *d) {
     char st[64];                                           /* "LDAC - 70% battery"; the tint and the place say connected */
     snprintf(st, sizeof st, "%s", d->codec[0] ? d->codec : "Connected");
-    if (d->battery > 0) snprintf(st + strlen(st), sizeof st - strlen(st), " - %d%%%s", d->battery, th_null() ? "" : " battery");
+    if (d->battery > 0) snprintf(st + strlen(st), sizeof st - strlen(st), " - %d%%%s", d->battery, blocks() ? "" : " battery");
     lv_obj_t *r = caps_row(&g_caps, LV_SYMBOL_AUDIO, d->name, d->connected ? st : NULL, d->connected, -1, 0, !d->connected && d->saved ? "Saved" : NULL);
     devrow_t *dr = malloc(sizeof *dr);
     if (dr) {

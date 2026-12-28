@@ -891,7 +891,7 @@ void queue_create(lv_obj_t *root) {
         lv_obj_align(g_sub, LV_ALIGN_TOP_MID, 0, plate() ? 62 : th_simple() ? 50 : 46);
         if (th_simple()) lv_obj_set_style_text_font(g_sub, ui_font_cjk(18), 0);
         lv_obj_t *b3[3] = { g_play_btn, g_shuffle_btn, g_clear_btn };
-        int w3[3] = { th_simple() ? 94 : th_null() ? 100 : 92, th_simple() ? 46 : 44, th_simple() ? 100 : th_null() ? 104 : 92 }, x = 180 - (w3[0] + w3[1] + w3[2] + 2 * 8) / 2;   /* Null: its wide face */
+        int w3[3] = { th_simple() ? 94 : blocks() ? 100 : 92, th_simple() ? 46 : 44, th_simple() ? 100 : blocks() ? 104 : 92 }, x = 180 - (w3[0] + w3[1] + w3[2] + 2 * 8) / 2;   /* Null: its wide face */
         for (int k = 0; k < 3; k++) {
             lv_obj_set_size(b3[k], w3[k], th_simple() ? 46 : 40);
             lv_obj_set_pos(b3[k], x, plate() ? 84 : th_simple() ? 78 : 74);

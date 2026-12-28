@@ -12,7 +12,19 @@ __attribute__((weak)) lv_obj_t *zhome_test_subtext(void);
 #include "md5.h"
 #include "theme_module.h"
 #include "curvelist.h"
-#include "null_menu.h"
+#include "themes/null/menu.h"                    /* its drawer and tiles, weak like Zune's parts above */
+#include "themes/null/null.h"
+__typeof__(null_menu_create) null_menu_create __attribute__((weak));
+__typeof__(null_menu_set_active) null_menu_set_active __attribute__((weak));
+__typeof__(null_menu_destroy) null_menu_destroy __attribute__((weak));
+__typeof__(null_menu_position) null_menu_position __attribute__((weak));
+__typeof__(null_nav_set_open) null_nav_set_open __attribute__((weak));
+__typeof__(null_menu_refresh) null_menu_refresh __attribute__((weak));
+__typeof__(null_options_changed) null_options_changed __attribute__((weak));
+__typeof__(null_test_qs_field) null_test_qs_field __attribute__((weak));
+__typeof__(null_clockinfo_apply) null_clockinfo_apply __attribute__((weak));
+__attribute__((weak)) int null_test_qs_item(int);
+__attribute__((weak)) int null_test_heartbeat_paused(void);
 #include "azjump.h"
 #include "discshelf.h"
 #include "applist.h"
@@ -22,7 +34,6 @@ __attribute__((weak)) lv_obj_t *zhome_test_subtext(void);
 #include "lvgl/src/misc/lv_timer_private.h"
 #include "simple_theme.h"
 #include "lvgl/src/misc/lv_timer_private.h"
-#include "null_theme.h"
 #include "screens.h"
 #include "state.h"
 #include "screenmgr.h"
@@ -489,7 +500,7 @@ static void nav_touch_object(lv_obj_t *obj, int ms) {
 }
 static void review_null(void) {
     qs_wifi = qs_bt = 0;
-    assert(th_null() && theme_variant() == 0);
+    assert(blocks() && theme_variant() == 0);
     lv_indev_t *in = lv_indev_create();
     lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(in, nav_read);
@@ -526,7 +537,6 @@ static void review_null(void) {
     lv_obj_get_coords(t, &after);
     assert(!memcmp(&start, &after, sizeof start));
     assert(screen_current() == SCR_QUICK);
-    lv_obj_t *null_test_qs_field(int);
     int wifi = qs_wifi_taps;
     nav_touch_object(null_test_qs_field(0), 80);
     assert(qs_wifi_taps == wifi+1);
@@ -1371,7 +1381,7 @@ static void theme_scroll_audit(void) {
     curvelist_t c = {0};
     curvelist_attach(&c, list, root, 300);
     for (int mode = 0; mode < 3; mode++) {
-        simple_cfg_set_int_deferred(th_null() ? "null_scroll" : "disco_scroll", mode);
+        simple_cfg_set_int_deferred(theme_key("disco_scroll"), mode);
         for (int y = 0; y <= 280; y += 14) {
             lv_obj_scroll_to_y(list, y, LV_ANIM_OFF);
             curvelist_update(&c);
@@ -1382,7 +1392,7 @@ static void theme_scroll_audit(void) {
         }
     }
     lv_obj_delete(root);
-    if (th_null()) {
+    if (blocks()) {
         root = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(root);
         lv_obj_set_size(root, 360, 360);
@@ -1647,7 +1657,7 @@ static void review_estimated_lyrics(const char *out) {
     ui_update(&test_track_state);
     motion_position(1400);
     simple_cfg_set_int_deferred("imm_style", 0);
-    if (th_disco_family() || th_null()) disco_open_np_immersive();
+    if (th_disco_family() || blocks()) disco_open_np_immersive();
     else {
         screen_show(SCR_NOWPLAYING);
         ui_np_fsart_open();
@@ -2002,7 +2012,7 @@ static void review_lyrics_motion(const char *out) {
     lyrics_open();
     motion_wait_text(motion_second);
     ui_set_np_style(2);
-    if (th_disco_family() || th_null()) disco_open_np_immersive();
+    if (th_disco_family() || blocks()) disco_open_np_immersive();
     else {
         screen_show(SCR_NOWPLAYING);
         ui_np_fsart_open();
@@ -2145,7 +2155,7 @@ static void review_lyrics_motion(const char *out) {
     nav_wait(300);
     ui_np_fsart_close();
     nav_wait(100);
-    if (th_disco_family() || th_null()) disco_open_np_immersive();
+    if (th_disco_family() || blocks()) disco_open_np_immersive();
     else ui_np_fsart_open();
     nav_wait(600);
     assert(ui_np_fsart_active());
@@ -2197,7 +2207,7 @@ static void review_lyrics_motion(const char *out) {
     motion_position(3000);
     nav_wait(100);
     simple_cfg_set_int_deferred("imm_style", 0); /* user's Vinyl renderer */
-    if (th_disco_family() || th_null()) disco_open_np_immersive();
+    if (th_disco_family() || blocks()) disco_open_np_immersive();
     else {
         screen_show(SCR_NOWPLAYING);
         ui_np_fsart_open();
@@ -2379,7 +2389,6 @@ int main(int argc, char **argv) {
     if (getenv("NP_FONT")) cfg_set_int_deferred(atoi(argv[1]) == THEME_PRESET_SIMPLE ? "simple_track_font" : "np_font", atoi(getenv("NP_FONT")));
     if (getenv("NULL_PALETTE")) cfg_set_int_deferred("null_palette", atoi(getenv("NULL_PALETTE")));
     if (getenv("NULL_BG")) cfg_set_int_deferred("null_music_background", atoi(getenv("NULL_BG")));
-    if (getenv("NULL_SIDE")) cfg_set_int_deferred("null_side", atoi(getenv("NULL_SIDE")));
     if (getenv("NULL_TEXT")) cfg_set_int_deferred("null_text_align", atoi(getenv("NULL_TEXT")));
     if (getenv("NULL_QS_LAYOUT")) cfg_set_int_deferred("null_qs_layout", atoi(getenv("NULL_QS_LAYOUT")));
     if (getenv("NULL_FONTS")) cfg_set_int_deferred("null_music_fonts", atoi(getenv("NULL_FONTS")));
@@ -2754,7 +2763,7 @@ int main(int argc, char **argv) {
         }
         assert(search_scroller() == NULL);                       /* typing never searches */
         if (getenv("REVIEW_239_SEARCH")) {
-            assert(th_null());
+            assert(blocks());
             lv_obj_t *go = ui_action_find("search.go");
             assert(go);
             lv_obj_t *label = lv_obj_get_child(go, 0);
@@ -2823,13 +2832,13 @@ int main(int argc, char **argv) {
         screen_home();
         shuffle_test_active = 1;
         simple_cfg_set_int_deferred("disco_nav_v", 2);
-        simple_cfg_set_int_deferred(th_null() ? "null_nav_hold" : "disco_nav_hold", DISCO_NAV_SHUFFLE);
+        simple_cfg_set_int_deferred(theme_key("disco_nav_hold"), DISCO_NAV_SHUFFLE);
         lv_indev_t *in = lv_indev_create();
         lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
         lv_indev_set_read_cb(in, nav_read);
         lv_indev_set_long_press_time(in, 400);
         lv_timer_set_period(lv_indev_get_read_timer(in), 10);
-        if (th_null()) {
+        if (blocks()) {
             null_nav_set_open(1);
             nav_wait(250);
             nav_touch((lv_point_t){180, 200}, 750);
@@ -2852,7 +2861,7 @@ int main(int argc, char **argv) {
         assert(simple_cfg_get_int("work_mode", -1) == 1 && screen_current() == SCR_HOME);
         assert(find_visible_text(lv_layer_top(), "Happy listening!"));
         if (th_simple()) assert(!simple_nav_is_open());
-        else if (!th_null()) {
+        else if (!blocks()) {
             int disco_test_nav_open(void);
             assert(!disco_test_nav_open());
         }
@@ -2879,19 +2888,19 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "ssphere-guard")) {
         screen_set_anim(0);
         cfg_set_int("songsphere", 1);
-        simple_cfg_set_str(th_null() ? "null_mnu" : "disco_mnu", "mP");
+        simple_cfg_set_str(theme_key("disco_mnu"), "mP");
         screens_init();
         sphere_ui_landing();
         nav_wait(100);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens && !ds_context);
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "SONGSPHERE" : "SongSphere"));
         boomshine_landing();
         nav_wait(20);
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "SONGSPHERE" : "SongSphere"));
         discshelf_landing();
         nav_wait(20);
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "DISC SHELF" : "Disc Shelf"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "SONGSPHERE" : "SongSphere"));
         int disco_catalog_load(void);
         const char *disco_catalog_name(int);
         void disco_catalog_open(int);
@@ -2901,13 +2910,13 @@ int main(int argc, char **argv) {
         disco_catalog_open(index);
         nav_wait(100);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens && !ds_context);
-        assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
-        assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere"));
+        assert(!find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "DISC SHELF" : "Disc Shelf"));
+        assert(find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "SONGSPHERE" : "SongSphere"));
         app_launch(APP_BUILTIN_SPHERE);
         nav_wait(20);
         assert(screen_current() == SCR_APPLAND && !guard_db_opens);
         {
-            lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "SONGSPHERE" : "SongSphere");
+            lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "SONGSPHERE" : "SongSphere");
             lv_point_t sz;
             lv_text_get_size(&sz, lv_label_get_text(l), lv_obj_get_style_text_font(l, 0), lv_obj_get_style_text_letter_space(l, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             assert(sz.x <= lv_obj_get_width(l));
@@ -3138,7 +3147,7 @@ int main(int argc, char **argv) {
             assert(scr == SCR_APPLAND || scr == SCR_ROULETTE);
             assert(!guard_db_opens && !ds_context);
             char upper[96];
-            const char *t[4] = { th_null() ? theme_upper(upper, sizeof upper, a->name) : a->name, a->tagline, a->about, a->button };
+            const char *t[4] = { blocks() ? theme_upper(upper, sizeof upper, a->name) : a->name, a->tagline, a->about, a->button };
             for (int k = 0; k < 4; k++) {
                 lv_obj_t *l = find_visible_text(screen_get_root(scr), t[k]);   /* a shortened text ("...") isn't found */
                 if (!l) {
@@ -3178,7 +3187,7 @@ int main(int argc, char **argv) {
             lv_tick_inc(10);
             lv_timer_handler();
         }
-        if (th_null()) {
+        if (blocks()) {
             lv_obj_t *l = find_visible_text(screen_get_root(SCR_APPLAND), "Play");
             assert(l);
             lv_color_t ink = lv_obj_get_style_text_color(l, 0);
@@ -3273,8 +3282,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "shelf-preview")) {
             char hash[33];
             md5_hex("disc-shelf", 10, hash);
-            simple_cfg_set_str(th_null() ? "null_mnu" : "disco_mnu", "m0s");
-            simple_cfg_set_str(th_null() ? "nm_app0" : "dm_app0", hash);
+            simple_cfg_set_str(theme_key("disco_mnu"), "m0s");
+            simple_cfg_set_str(blocks() ? "nm_app0" : "dm_app0", hash);
         }
         screens_init();
         if (!strcmp(argv[3], "shelf-preview")) {
@@ -3288,12 +3297,12 @@ int main(int argc, char **argv) {
             disco_catalog_open(index);
             nav_wait(100);
             assert(screen_current() == SCR_APPLAND && !ds_context);
-            assert(find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
+            assert(find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "DISC SHELF" : "Disc Shelf"));
             /* Visiting other preview pages and returning must not start Shelf. */
             boomshine_landing();
             nav_wait(20);
             assert(!ds_context);
-            assert(!find_visible_text(screen_get_root(SCR_APPLAND), th_null() ? "DISC SHELF" : "Disc Shelf"));
+            assert(!find_visible_text(screen_get_root(SCR_APPLAND), blocks() ? "DISC SHELF" : "Disc Shelf"));
             discshelf_landing();
             nav_wait(100);
             assert(!ds_context);
@@ -3424,7 +3433,7 @@ int main(int argc, char **argv) {
         cfg_set_int_deferred("eq_preset", 11);
         cfg_set_int_deferred("eq_last", 11);
         cfg_set_str("eq_name11", "Warm analogue");
-        if (getenv("QS_ITEMS")) simple_cfg_set_str_deferred((theme_preset() == 9) ? "braun2_qs_items" : pivot() ? "zune_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items", getenv("QS_ITEMS"));
+        if (getenv("QS_ITEMS")) simple_cfg_set_str_deferred((theme_preset() == 9) ? "braun2_qs_items" : pivot() ? "zune_qs_items" : blocks() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items", getenv("QS_ITEMS"));
         if (getenv("ALBUM_VIEW")) cfg_set_int_deferred("album_view", atoi(getenv("ALBUM_VIEW")));
         if (getenv("DISCO_QS")) cfg_set_int_deferred("disco_qs_style", atoi(getenv("DISCO_QS")));
         if (getenv("DISCO_PROG")) cfg_set_int_deferred("disco_progress", atoi(getenv("DISCO_PROG")));
@@ -3453,7 +3462,6 @@ int main(int argc, char **argv) {
             }
             {
                 void dhome_clockinfo_apply(void);
-                void null_clockinfo_apply(void);
                 dhome_clockinfo_apply();
                 null_clockinfo_apply();
             }
@@ -3767,7 +3775,7 @@ int main(int argc, char **argv) {
             state_set_weather("\xEF\x86\x85  18°C Clear");
             scr = SCR_SAVER;
         }
-        if (th_null() && !strcmp(page, "scr43")) appshelf_open();
+        if (blocks() && !strcmp(page, "scr43")) appshelf_open();
         screen_show(scr);
         if (pivot()) pivot()->status_now();
         if (getenv("FB_FIXTURE")) {
@@ -4150,7 +4158,7 @@ int main(int argc, char **argv) {
         if (getenv("ZUNE_IMM")) {
             void ui_pivot_imm_preview(int, int);
             nav_wait(200);
-            if (th_disco_family() || th_null()) {
+            if (th_disco_family() || blocks()) {
                 disco_open_np_immersive();
                 nav_wait(900);
             } else screen_show(SCR_NOWPLAYING);
@@ -4364,7 +4372,7 @@ int main(int argc, char **argv) {
             wifi_preview_null();
         }
         if (!strncmp(page, "immersive", 9)) {
-            if (th_disco() || th_null()) disco_open_np_immersive();
+            if (th_disco() || blocks()) disco_open_np_immersive();
             else ui_np_fsart_open();
             if (getenv("SITE_CAPTURE")) nav_wait(800);
             assert(ui_np_fsart_active());
@@ -4392,7 +4400,7 @@ int main(int argc, char **argv) {
             }
         }
         if (getenv("REVIEW_NULL_BATTERY")) {
-            assert(th_null());
+            assert(blocks());
             lv_color_t green = TC(STATUS_SUCCESS);
             assert(green.green > green.red && green.green > green.blue);
             screen_show(SCR_QUICK);
@@ -4449,7 +4457,7 @@ int main(int argc, char **argv) {
             nav_wait(80);
             root = screen_get_root(SCR_SETLIST);
             assert(find_text(root, "Interaction hints") && find_text(root, "Show hints again"));
-            simple_cfg_set_int("disco_hints", th_null() ? 2 : 0);
+            simple_cfg_set_int("disco_hints", blocks() ? 2 : 0);
             cfg_set_int("null_hints", 0);
             lv_obj_t *mode = find_text(root, "Interaction hints");
             lv_obj_send_event(lv_obj_get_parent(mode), LV_EVENT_CLICKED, NULL);
@@ -4458,8 +4466,8 @@ int main(int argc, char **argv) {
             assert(right);
             lv_obj_send_event(lv_obj_get_parent(right), LV_EVENT_CLICKED, NULL);
             nav_wait(100);
-            assert(simple_cfg_get_int(th_null() ? "null_hints" : "disco_hints", 0) == 1);
-            if (th_null()) assert(cfg_get_int("disco_hints", 0) == 2);
+            assert(simple_cfg_get_int(theme_key("disco_hints"), 0) == 1);
+            if (blocks()) assert(cfg_get_int("disco_hints", 0) == 2);
             puts("PASS: Help in System, How to and back path, independent hint preferences");
             return 0;
         }
@@ -4521,22 +4529,12 @@ int main(int argc, char **argv) {
             nav_wait(120000);
             assert(lv_label_get_long_mode(l) == LV_LABEL_LONG_CLIP);
             lv_obj_delete(l);
-            if (th_null()) {
+            if (blocks()) {
                 assert(!disco_mirror());
                 extern void settings_open_key(const char *);
-                settings_open_key("null_side");
-                nav_wait(100);
-                lv_obj_t *detail = screen_get_root(SCR_SETTING_DETAIL);
-                int disabled = 0;
-                for (uint32_t i = 0; i < lv_obj_get_child_count(detail); i++) {
-                    lv_obj_t *o = lv_obj_get_child(detail, i);
-                    if (lv_obj_check_type(o, &lv_button_class) && lv_obj_has_state(o, LV_STATE_DISABLED)) disabled++;
-                }
-                assert(disabled == 2);
-                assert(find_text(detail, "Right"));
                 assert(strstr(onboarding_gesture_text(HINT_HANDLE), "Search"));
             }
-            puts("PASS: one focused library row, three-cycle Music scroll termination, Null right-only UI and handle hint");
+            puts("PASS: one focused library row, three-cycle Music scroll termination, handle hint");
             return 0;
         }
         if (getenv("HELP_MENU_BOTTOM")) {
@@ -4551,7 +4549,7 @@ int main(int argc, char **argv) {
         }
         if (getenv("REVIEW_239_POLISH")) {
             extern void settings_open_group(const char *);
-            assert(th_null());
+            assert(blocks());
             state_set_weather("18\xC2\xB0" "C");
             assert(find_text(screen_get_root(SCR_HOME), "18C"));
             if (scr == SCR_SAVER && !getenv("ZSAVER_IDLE")) {
@@ -4583,7 +4581,7 @@ int main(int argc, char **argv) {
         }
         if (getenv("REVIEW_239")) {
             extern void disco_track_overlay_open(void);
-            assert(th_disco_family() || th_null());
+            assert(th_disco_family() || blocks());
             screen_home();
             screen_set_anim(0);
             lv_indev_t *in = lv_indev_create();
@@ -4618,7 +4616,7 @@ int main(int argc, char **argv) {
             screen_back();
             assert(!disco_track_overlay_visible());
             assert(screen_current() == SCR_HOME);
-            if (th_null()) {
+            if (blocks()) {
                 test_song(NULL, 0);
                 nav_wait(50);
                 nav_touch((lv_point_t){180, 125}, 60);
@@ -4650,7 +4648,7 @@ int main(int argc, char **argv) {
         if (getenv("REVIEW_NULL_GESTURES")) {
             extern int disco_track_overlay_visible(void);
             extern void dhome_overlay_close(void);
-            assert(th_null());
+            assert(blocks());
             screen_home();
             screen_set_anim(0);
             cfg_set_int_deferred("null_controls", 2);
@@ -4715,7 +4713,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (getenv("REVIEW_NULL_ROUTES") || getenv("REVIEW_SIMPLE_ROUTES")) {
-            assert(th_null() || th_simple());
+            assert(blocks() || th_simple());
             for (int animated = 0; animated <= 1; animated++) {
                 screen_set_anim(animated);
                 screen_home();
@@ -4829,11 +4827,9 @@ int main(int argc, char **argv) {
         }
         if (getenv("REVIEW_QS_PARITY")) {
             void disco_test_editor_close(void);
-            lv_obj_t *null_test_qs_field(int);
-            int null_test_qs_item(int);
-            const char *key = th_simple() ? "simple_qs_items" : th_null() ? "null_qs_items" : "disco_qs_items", *other = (th_null() || th_simple()) ? "disco_qs_items" : "null_qs_items";
-            int initial[8] = {0, 1, 4, 2, 6, 7, 3, 5}, items[QS_MAX_ITEMS], n = (th_null() || th_simple()) ? 8 : 7;
-            if (!th_null() && !th_simple()) initial[6] = 5;
+            const char *key = th_simple() ? "simple_qs_items" : blocks() ? "null_qs_items" : "disco_qs_items", *other = (blocks() || th_simple()) ? "disco_qs_items" : "null_qs_items";
+            int initial[8] = {0, 1, 4, 2, 6, 7, 3, 5}, items[QS_MAX_ITEMS], n = (blocks() || th_simple()) ? 8 : 7;
+            if (!blocks() && !th_simple()) initial[6] = 5;
             cfg_set_str(other, "rf");
             assert(quicksettings_items_save(initial, n) == 0);
             screen_show(SCR_SETTINGS);
@@ -4854,7 +4850,7 @@ int main(int argc, char **argv) {
             screen_show(SCR_QUICK);
             nav_wait(250);
             if (th_simple()) assert(simple_test_qs_count() == count);
-            if (th_null()) for (int i = 0; i < 8; i++) {
+            if (blocks()) for (int i = 0; i < 8; i++) {
                 assert(null_test_qs_item(i) == (i < count ? items[i] : -1));
                 assert(lv_obj_has_flag(null_test_qs_field(i), LV_OBJ_FLAG_HIDDEN) == (i >= count));
             }
@@ -4868,11 +4864,11 @@ int main(int argc, char **argv) {
             assert(!strcmp(cfg_get_str(key, "?"), ""));
             assert(!strcmp(cfg_get_str(other, ""), "rf"));
             if (th_simple()) assert(simple_test_qs_count() == 0);
-            if (th_null()) for (int i = 0; i < 8; i++) assert(lv_obj_has_flag(null_test_qs_field(i), LV_OBJ_FLAG_HIDDEN));
+            if (blocks()) for (int i = 0; i < 8; i++) assert(lv_obj_has_flag(null_test_qs_field(i), LV_OBJ_FLAG_HIDDEN));
             assert(quicksettings_items_save(initial, n) == 0);
             quicksettings_build();
             nav_wait(150);
-            if (th_null()) for (int i = 0; i < 8; i++) assert(null_test_qs_item(i) == initial[i] && !lv_obj_has_flag(null_test_qs_field(i), LV_OBJ_FLAG_HIDDEN));
+            if (blocks()) for (int i = 0; i < 8; i++) assert(null_test_qs_item(i) == initial[i] && !lv_obj_has_flag(null_test_qs_field(i), LV_OBJ_FLAG_HIDDEN));
             puts("PASS: real shared QS editor reorder, remove Wi-Fi/Settings, add, reopen, empty selection, panel refresh and theme isolation");
             return 0;
         }
@@ -4880,7 +4876,7 @@ int main(int argc, char **argv) {
             review_qs();
             return 0;
         }
-        if (th_null() && getenv("REVIEW_SCRUB") && !getenv("IMM_SCRUB_TEST")) {
+        if (blocks() && getenv("REVIEW_SCRUB") && !getenv("IMM_SCRUB_TEST")) {
             lv_indev_t *in = lv_indev_create();
             lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
             lv_indev_set_read_cb(in, nav_read);
@@ -4930,8 +4926,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (getenv("REVIEW_DISPLAY_IDLE")) {
-            assert(th_null());
-            extern int null_test_heartbeat_paused(void);
+            assert(blocks());
             screen_home();
             nav_wait(200);
             assert(!null_test_heartbeat_paused());
@@ -4971,8 +4966,8 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (getenv("TEST_SETTINGS_MOTION")) {
-            assert(th_disco_family() || th_null());
-            const char *key = th_null() ? "null_scroll" : "disco_scroll";
+            assert(th_disco_family() || blocks());
+            const char *key = theme_key("disco_scroll");
             const int modes[] = {3, 1, 3, 2, 3, 0, 3, 1};
             for (unsigned i = 0; i < sizeof modes/sizeof modes[0]; i++) {
                 setlist_open("Display");
@@ -5064,7 +5059,7 @@ int main(int argc, char **argv) {
             screen_back();
             nav_wait(40);
             assert(screen_current() == SCR_SETLIST);
-            setlist_open(th_disco_family() || th_null() ? "Help" : "System");
+            setlist_open(th_disco_family() || blocks() ? "Help" : "System");
             nav_wait(40);
             assert(find_text(screen_get_root(SCR_SETLIST), pivot() ? "how to" : "How to"));
             puts("PASS shared settings roots, Equalizer routing/back, read-only DSD, legacy aliases, System parents, Battery and Help");
@@ -5078,11 +5073,11 @@ int main(int argc, char **argv) {
             for (size_t i = 0; i < sizeof top/sizeof top[0]; i++) assert(find_text(screen_get_root(SCR_SETLIST), top[i]));
             const char *pages[] = {"Text & layout", "Lyrics & Immersive", "Screensaver & lock", "Menus & gestures", "Online services", "Sleep timer", "Sendspin", "Date & Time", "Volume Keys", "About", "Gestures", "Colours", "Music screen", "Show on screen"};
             const char *parent[] = {"Display", "Display", "Display", "Display", "Connectivity", "Playback", "Connectivity", "System", "System", "System", "Menus & gestures", "Theme settings", "Theme settings", "Music screen"};
-            const char *keys[] = {"theme_variant", "theme_auto", "null_palette", "disco_controls", "null_controls", "np_font", "simple_track_font", "null_music_fonts", "disco_title_al", "null_text_align", "disco_trackno", "null_trackno", "disco_side_pick", "null_side", "saver_style", "np_style", "disco_hints", "null_hints", "accent_color"};
+            const char *keys[] = {"theme_variant", "theme_auto", "null_palette", "disco_controls", "null_controls", "np_font", "simple_track_font", "null_music_fonts", "disco_title_al", "null_text_align", "disco_trackno", "null_trackno", "disco_side_pick", "saver_style", "np_style", "disco_hints", "null_hints", "accent_color"};
             int saved[sizeof keys/sizeof keys[0]];
             for (size_t i = 0; i < sizeof keys/sizeof keys[0]; i++) saved[i] = simple_cfg_get_int(keys[i], -999);
             int disabled = 0;
-            for (size_t i = 0; i < (own_theme() ? 11 : th_disco_family() || th_null() ? sizeof pages/sizeof pages[0] : 10); i++) {   /* the last ones: not in every theme */
+            for (size_t i = 0; i < (own_theme() ? 11 : th_disco_family() || blocks() ? sizeof pages/sizeof pages[0] : 10); i++) {   /* the last ones: not in every theme */
                 settings_open_group(pages[i]);
                 nav_wait(30);
                 lv_obj_t *root = screen_get_root(SCR_SETLIST);
@@ -5107,13 +5102,13 @@ int main(int argc, char **argv) {
                 assert(settings_back_consumed());
                 char own[40];
                 snprintf(own, sizeof own, "%s settings", themed()->def.name ? themed()->def.name : "");
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : th_null() ? "Null settings" : themed()->def.name ? own : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : blocks() ? "Null settings" : themed()->def.name ? own : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
             }
             settings_open_group("Colours");
-            if (th_null()) {
+            if (blocks()) {
                 settings_open_key("theme_variant");
                 assert(screen_current() == SCR_SETLIST);
-                settings_open_key("null_side");
+                settings_open_key("disco_side_pick");
                 assert(screen_current() == SCR_SETLIST);
             }
             if (th_simple() && !th_dunkel()) {
@@ -5121,9 +5116,9 @@ int main(int argc, char **argv) {
                 assert(screen_current() == SCR_SETLIST);
             }
             for (size_t i = 0; i < sizeof keys/sizeof keys[0]; i++) assert(saved[i] == simple_cfg_get_int(keys[i], -999));
-            if (th_disco_family() || th_null()) {
+            if (th_disco_family() || blocks()) {
                 settings_open_group("Show on screen");
-                const char *key = th_null() ? "null_trackno" : "disco_trackno", *other = th_null() ? "disco_trackno" : "null_trackno";
+                const char *key = theme_key("disco_trackno"), *other = blocks() ? "disco_trackno" : "null_trackno";
                 int before = simple_cfg_get_int(key, 0), untouched = simple_cfg_get_int(other, 0);
                 lv_obj_t *label = find_text(screen_get_root(SCR_SETLIST), "Track number");
                 assert(label);
@@ -5137,7 +5132,7 @@ int main(int argc, char **argv) {
             assert(label);
             lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
             assert(screen_current() == SCR_SETTING_DETAIL);
-            if (!th_disco_family() && !th_null()) {
+            if (!th_disco_family() && !blocks()) {
                 settings_open_key("np_style");
                 assert(screen_current() == SCR_SETTING_DETAIL);
                 assert(find_heading(screen_get_root(SCR_SETTING_DETAIL), "Now Playing style"));
@@ -5145,7 +5140,7 @@ int main(int argc, char **argv) {
             printf("PASS: Display pages, back destinations, %d disabled controls, direct guards, writable theme-specific keys and preserved preferences (theme %d)\n", disabled, theme_preset());
             return 0;
         }
-        if (th_null() && getenv("REVIEW_SQUASH_ACCENT")) {
+        if (blocks() && getenv("REVIEW_SQUASH_ACCENT")) {
             setlist_open("Display");
             settings_open_group("Colours");
             nav_wait(100);
@@ -5218,7 +5213,7 @@ int main(int argc, char **argv) {
         }
         if (getenv("REVIEW_IMM_RENDER")) {
             /* Exercise the live renderer, not just a static overlay screenshot. */
-            if (th_disco_family() || th_null()) {
+            if (th_disco_family() || blocks()) {
                 disco_open_np_immersive();
                 nav_wait(900);
             } else {
@@ -5253,7 +5248,7 @@ int main(int argc, char **argv) {
             nav_wait(50);
             lv_obj_t *t = find_visible_text(fs, st.title), *a = find_visible_text(fs, st.artist);
             assert(t && a);
-            if (th_null()) {
+            if (blocks()) {
                 assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_DOT && lv_label_get_long_mode(a) == LV_LABEL_LONG_DOT);
                 int line = lv_font_get_line_height(lv_obj_get_style_text_font(t, 0));
                 assert(lv_obj_get_height(t) == line || lv_obj_get_height(t) == 2*line);   /* one line, or two for a long title */
@@ -5426,9 +5421,9 @@ int main(int argc, char **argv) {
             nav_wait(100);
             lv_obj_t *button = ui_action_find("imm.zune.prev"), *ctl = lv_obj_get_parent(button);
             assert(!lv_obj_has_flag(ctl, LV_OBJ_FLAG_HIDDEN));
-            nav_wait(th_null() ? 4000 : 12500);
+            nav_wait(blocks() ? 4000 : 12500);
             assert(lv_obj_has_flag(ctl, LV_OBJ_FLAG_HIDDEN));
-            if (!th_null()) {
+            if (!blocks()) {
                 assert(lv_label_get_long_mode(lv_obj_get_child(ctl, 1)) == LV_LABEL_LONG_CLIP);   /* the artist is the only name that scrolls */
             }
             puts("PASS Immersive auto-hide: long names do not reset timeout; hidden text animation stops");
@@ -5459,7 +5454,7 @@ int main(int argc, char **argv) {
             lv_timer_set_period(lv_indev_get_read_timer(in), 10);
             for (int scrub = 0; scrub <= 1; scrub++) {
                 cfg_set_int_deferred("imm_scrub", scrub);
-                if (th_disco_family() || th_null()) disco_open_np_immersive();
+                if (th_disco_family() || blocks()) disco_open_np_immersive();
                 else {
                     screen_show(SCR_NOWPLAYING);
                     ui_np_fsart_open();
@@ -6511,13 +6506,13 @@ int main(int argc, char **argv) {
             }
         }
         if (scr == SCR_SAVER && !getenv("ZSAVER_IDLE")) {
-            if (th_null()) {
+            if (blocks()) {
                 assert_visible_icon_glyphs(screen_get_root(scr));
                 assert(lv_font_get_line_height(lv_obj_get_style_text_font(find_text(screen_get_root(scr), "10:09"), 0)) >= 70);
             }
             char saver_title[192];
             theme_upper(saver_title, sizeof saver_title, st.title);
-            lv_obj_t *title = find_text(screen_get_root(scr), th_null() ? saver_title : st.title), *artist = find_text(screen_get_root(scr), st.artist);
+            lv_obj_t *title = find_text(screen_get_root(scr), blocks() ? saver_title : st.title), *artist = find_text(screen_get_root(scr), st.artist);
             assert(title && artist);
             assert(lv_label_get_long_mode(title) == ((th_simple() || (theme_preset() == 9)) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
             assert(lv_label_get_long_mode(artist) == ((th_simple() || (theme_preset() == 9)) ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_SCROLL_CIRCULAR));
@@ -6816,7 +6811,7 @@ int main(int argc, char **argv) {
         assert(mdb_load() > 0);
         lv_obj_t *root = screen_get_root(SCR_ROULETTE_SPIN), *play;
         screen_set_anim(1);
-#define UNTIL_WINNER do { play = NULL; for (int i = 0; i < 6000 && !(play = find_visible_text(root, th_null() ? "PLAY" : "Play")); i++) { nav_wait(10); usleep(2000); } assert(play); nav_wait(1000); } while (0)
+#define UNTIL_WINNER do { play = NULL; for (int i = 0; i < 6000 && !(play = find_visible_text(root, blocks() ? "PLAY" : "Play")); i++) { nav_wait(10); usleep(2000); } assert(play); nav_wait(1000); } while (0)
         for (int cycle = 0; cycle < 3; cycle++) {
             screen_show(SCR_ROULETTE);
             roulette_spin_open();
@@ -6940,7 +6935,7 @@ int main(int argc, char **argv) {
         cfg_set_int_deferred("library_seeking", 0);
         azjump_show(&picker, 1);
         if (pivot()) azjump_letter(&picker, 'Z');
-        assert(!strcmp(lv_label_get_text(lv_obj_get_child(picker.btn, 0)), pivot() ? "z" : th_disco_family() || th_null() ? "A - Z" : "A-Z"));
+        assert(!strcmp(lv_label_get_text(lv_obj_get_child(picker.btn, 0)), pivot() ? "z" : th_disco_family() || blocks() ? "A - Z" : "A-Z"));
         lv_obj_delete(parent);
         lv_indev_delete(in);
         puts("PASS: legacy picker, clockwise/reverse, Z/#/A wrap, tap/timeout confirmation, held touch, repeated cancel and option restore");
@@ -7015,7 +7010,7 @@ int main(int argc, char **argv) {
                 lv_obj_t *l = lv_label_create(ov);
                 char text[40];
                 snprintf(text, sizeof text, "%s", names[i]);
-                if (th_null()) for (char *p = text; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
+                if (blocks()) for (char *p = text; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
                 lv_label_set_text(l, text);
                 lv_obj_set_style_text_font(l, TF(UI_24), 0);
                 lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
@@ -7039,7 +7034,7 @@ int main(int argc, char **argv) {
             lv_obj_remove_style_all(mark);
             lv_obj_set_size(mark, 28, 28);
             lv_obj_set_pos(mark, 16, 166);
-            lv_obj_set_style_radius(mark, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_radius(mark, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
             lv_obj_set_style_bg_color(mark, TC(ACCENT_PRIMARY), 0);
             lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
             kit_keep(mark);
@@ -7138,11 +7133,11 @@ int main(int argc, char **argv) {
         assert(lv_label_get_long_mode(artist) == LV_LABEL_LONG_SCROLL_CIRCULAR);
         puts("PASS: popup title and artist retain infinite scrolling after two minutes and theme passes");
     }
-    if (th_null() && getenv("NULL_POPUP")) {
+    if (blocks() && getenv("NULL_POPUP")) {
         extern void disco_track_overlay_open(void);
         disco_track_overlay_open();
     }
-    if (th_null() && getenv("NULL_NAV")) {
+    if (blocks() && getenv("NULL_NAV")) {
         null_nav_set_open(atoi(getenv("NULL_NAV")));
         for (int i = 0; i < 24; i++) {
             lv_tick_inc(10);
@@ -7213,7 +7208,7 @@ int main(int argc, char **argv) {
         nav_wait(500);
         lv_obj_t *button = quicksettings_test_button(0);
         assert(button);
-        lv_event_code_t tap = th_null() ? LV_EVENT_CLICKED : LV_EVENT_SHORT_CLICKED;
+        lv_event_code_t tap = blocks() ? LV_EVENT_CLICKED : LV_EVENT_SHORT_CLICKED;
         int before = send_count;
         lv_obj_send_event(button, tap, NULL);
         nav_wait(150);
@@ -7222,14 +7217,14 @@ int main(int argc, char **argv) {
         lv_obj_t *glyph = find_text(button, "EQ");
         assert(glyph);
         if (th_simple()) assert(lv_color_eq(lv_obj_get_style_bg_color(button, 0), TC(ACCENT_PRIMARY)));
-        if (th_null()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_PRIMARY)));
+        if (blocks()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_PRIMARY)));
         if (th_disco()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), ui_current_accent()));
         lv_obj_send_event(button, tap, NULL);
         nav_wait(150);
         assert(cfg_get_int("eq_preset", -1) == 0 && !quicksettings_item_active(eq) && cfg_get_int("eq_last", 0) == 11);
         assert(find_visible_text(lv_layer_top(), "EQ Off\nPreset: Warm analogue"));
         if (th_simple()) assert(!lv_color_eq(lv_obj_get_style_bg_color(button, 0), TC(ACCENT_PRIMARY)));
-        if (th_null()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_SECONDARY)));
+        if (blocks()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_SECONDARY)));
         if (th_disco()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_PRIMARY)));
         send_result = -1;
         lv_obj_send_event(button, tap, NULL);
@@ -7542,7 +7537,7 @@ int main(int argc, char **argv) {
         }
         setlist_open("Display");
         nav_wait(250);
-        lv_obj_t *entry = find_visible_text(screen_get_root(SCR_SETLIST), th_null() ? "Null Options" : th_simple() ? "Squash Options" : "Disco Options");
+        lv_obj_t *entry = find_visible_text(screen_get_root(SCR_SETLIST), blocks() ? "Null Options" : th_simple() ? "Squash Options" : "Disco Options");
         assert(entry);
         lv_obj_send_event(lv_obj_get_parent(entry), LV_EVENT_CLICKED, NULL);
         nav_wait(250);
@@ -7550,7 +7545,7 @@ int main(int argc, char **argv) {
         lv_obj_t *menu = find_visible_text(root, "Menu items"), *qs = find_visible_text(root, "Quick settings");
         assert(menu && qs);
         assert(lv_obj_get_y(lv_obj_get_parent(menu)) < lv_obj_get_y(lv_obj_get_parent(qs)));
-        const char *key = th_null() ? "null_menu" : th_simple() ? "simple_menu" : "disco_menu";
+        const char *key = blocks() ? "null_menu" : th_simple() ? "simple_menu" : "disco_menu";
         cfg_set_str(key, "library");
         int disco_catalog_load(void);
         const char *disco_catalog_id(int);
@@ -7579,7 +7574,7 @@ int main(int argc, char **argv) {
         int before = screen_current();
         simple_cfg_set_int_deferred("work_mode", 0);
         for (int i = 1; i <= 5; i++) {
-            lv_obj_send_event(button, th_null() ? LV_EVENT_CLICKED : LV_EVENT_SHORT_CLICKED, NULL);
+            lv_obj_send_event(button, blocks() ? LV_EVENT_CLICKED : LV_EVENT_SHORT_CLICKED, NULL);
             nav_wait(40);
             assert(simple_cfg_get_int("work_mode", -1) == i%5);
             assert(screen_current() == before);

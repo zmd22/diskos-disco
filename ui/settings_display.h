@@ -25,7 +25,6 @@ static const display_entry_t LAYOUT[] = {
     {"font_size", NULL, NULL, "Text & layout", "Text size"},
     {"anim", NULL, NULL, "Text & layout", "Screen transitions"},
     {"disco_scroll", NULL, NULL, "Text & layout", "List motion"},
-    {"null_scroll", NULL, NULL, "Text & layout", "List motion"},
     {CTL_CFG_ROT, NULL, NULL, "Text & layout", "Screen rotation"},
 
     {"lyrics_progressive", NULL, NULL, "Lyrics & Immersive", NULL},
@@ -46,19 +45,13 @@ static const display_entry_t LAYOUT[] = {
     {NULL, apply_disco_qs_items, NULL, "Menus & gestures", "Quick Settings items"},
     {"qs_style", NULL, NULL, "Menus & gestures", "Quick Settings style"},
     {"disco_qs_style", NULL, NULL, "Menus & gestures", "Quick Settings layout"},
-    {"null_qs_layout", NULL, NULL, "Menus & gestures", "Quick Settings layout"},
     {NULL, apply_shortcuts, NULL, "Menus & gestures", NULL},
     {"disco_side_pick", NULL, NULL, "Menus & gestures", "Navigation side"},
-    {"null_side", NULL, NULL, "Menus & gestures", "Navigation side"},
-    {"null_autohide", NULL, NULL, "Menus & gestures", "Menu timeout"},
     {NULL, apply_grp_discolayout, NULL, "Menus & gestures", "Gestures"},
 
     {"disco_nav_double", NULL, NULL, "Gestures", "Menu double tap"},
-    {"null_nav_double", NULL, NULL, "Gestures", "Menu double tap"},
     {"disco_nav_hold", NULL, NULL, "Gestures", "Menu hold"},
-    {"null_nav_hold", NULL, NULL, "Gestures", "Menu hold"},
     {"disco_title_hold", NULL, NULL, "Gestures", "Title hold"},
-    {"null_title_hold", NULL, NULL, "Gestures", "Title hold"},
     {"swipe_thresh", NULL, NULL, "Gestures", "Back-swipe distance"},
 
     {NULL, apply_grp_discocolours, NULL, "Theme settings", "Colours"},
@@ -70,28 +63,19 @@ static const display_entry_t LAYOUT[] = {
     {"disco_vol", NULL, NULL, "Colours", "Volume colours"},
     {"disco_eq", NULL, NULL, "Colours", "Equalizer colours"},
     {"disco_sheen", NULL, NULL, "Colours", "Rim sheen"},
-    {"null_palette", NULL, NULL, "Colours", "Colour scheme"},
-    {"null_drawer_state_colours", NULL, NULL, "Colours", "Menu colours"},
     {"np_style", NULL, NULL, "Theme settings", "Now Playing style"},
 
     {"disco_controls", NULL, NULL, "Music screen", NULL},
-    {"null_controls", NULL, NULL, "Music screen", NULL},
     {"simple_background", NULL, NULL, "Music screen", NULL},
-    {"null_music_background", NULL, NULL, "Music screen", NULL},
     {"np_font", NULL, NULL, "Music screen", "Track font"},
-    {"null_music_fonts", NULL, NULL, "Music screen", "Track font"},
     {"disco_title_al", NULL, NULL, "Music screen", "Text alignment"},
-    {"null_text_align", NULL, NULL, "Music screen", "Text alignment"},
     {"disco_prog_shape", NULL, NULL, "Music screen", "Progress shape"},
     {NULL, apply_grp_musicinfo, NULL, "Music screen", "Show on screen"},
 
     {"disco_clock", NULL, NULL, "Show on screen", "Clock"},
-    {"null_clock", NULL, NULL, "Show on screen", "Clock"},
     {"clock_weather", NULL, NULL, "Show on screen", NULL},
     {"disco_times", NULL, NULL, "Show on screen", "Track times"},
     {"disco_trackno", NULL, NULL, "Show on screen", "Track number"},
-    {"null_trackno", NULL, NULL, "Show on screen", "Track number"},
-    {"null_music_album", NULL, NULL, "Show on screen", "Album"},
     {"simple_play_state", NULL, NULL, "Show on screen", NULL},
     {"simple_play_mode", NULL, NULL, "Show on screen", NULL},
 
@@ -214,15 +198,15 @@ static int layout_index(const setting_t *s) {
 }
 /* Interaction hints exist in these themes only */
 static int has_hints(void) {
-    return th_disco_family() || th_null();
+    return th_disco_family() || blocks();
 }
 /* A Gestures page of its own: the others have only the back-swipe, which then stands in Menus & gestures */
 static int has_gestures(void) {
-    return th_disco_family() || th_null() || pivot();
+    return th_disco_family() || blocks() || pivot();
 }
 /* The others have one or two settings of their own, too few for pages */
 static int has_music_page(void) {
-    return (th_disco_family() && !own_theme()) || th_null();
+    return (th_disco_family() && !own_theme()) || blocks();
 }
 /* Themes that draw their own screens: something else is the progress, the volume fills the screen, and the cover gives the colours. What only shapes the bars, arcs
  * and backgrounds of the other Disco themes has nothing to act on there. */
@@ -240,33 +224,18 @@ static int display_variant_hidden(const setting_t *s) {
     if (own_theme() && own_hidden(s)) return 1;
     if (themed()->hides)
         for (const char *const *k = themed()->hides; *k; k++) if (!strcmp(s->cfg_key ? s->cfg_key : s->label, *k)) return 1;
-    static const struct{
-        const char *common, *null_key;
-    } pairs[] = {
-        {"simple_background", "null_music_background"}, {"disco_controls", "null_controls"},
-        {"np_font", "null_music_fonts"}, {"disco_title_al", "null_text_align"},
-        {"disco_clock", "null_clock"}, {"disco_trackno", "null_trackno"},
-        {"disco_qs_style", "null_qs_layout"}, {"disco_side_pick", "null_side"},
-        {"disco_title_hold", "null_title_hold"}, {"disco_nav_double", "null_nav_double"},
-        {"disco_nav_hold", "null_nav_hold"}, {"disco_scroll", "null_scroll"}
-    };
-    if (!s->cfg_key) return 0;
-    for (size_t i = 0; i < sizeof pairs/sizeof pairs[0]; i++) if (!strcmp(s->cfg_key, th_null() ? pairs[i].common : pairs[i].null_key)) return 1;
     return 0;
 }
 static const char *display_disabled_reason(const setting_t *s) {
     const char *k = s->cfg_key ? s->cfg_key : "";
     if (s->apply == apply_sound_scan && !sonic_enabled()) return "Turn on Smart Playlists first.";
     if (!strcmp(k, "imm_scrub_action") && !simple_cfg_get_int("imm_scrub", 0)) return "Enable Circular control first.";
-    if (s->apply == apply_open_colorpick && (th_null() || themed()->no_accent)) return accent_disabled_reason();
-    if (!strcmp(k, "theme_variant") && th_null()) return "Null uses a fixed dark appearance. Choose a colour scheme instead.";
-    if (!strcmp(k, "null_side")) return "Null keeps its navigation on the right.";
-    if (!strcmp(k, "null_palette") && !th_null()) return "Colour schemes are specific to Null. Use light/dark and accent settings for this theme.";
-    if (!strncmp(k, "null_", 5) && !th_null()) return "This option is available in Null.";
+    if (s->apply == apply_open_colorpick && themed()->no_accent) return themed()->no_accent;
+    if (!strcmp(k, "theme_variant") && !th_dunkel() && themed()->no_light) return themed()->no_light;
     if (!strcmp(k, "simple_background") && !th_simple()) return "This theme uses its own artwork background.";
     if (!strncmp(k, "simple_play_", 12) && !th_simple()) return "These indicators belong to the Squash music screen.";
     if (!strcmp(k, SAVER_STYLE_KEY) && gif_saver_chosen()) return "A screensaver GIF is on. Turn it off to use a style.";
-    if ((!strcmp(k, "np_style") || !strcmp(k, "disc_colour")) && (th_disco_family() || th_null())) return "This theme uses its own Music and startup design.";
+    if ((!strcmp(k, "np_style") || !strcmp(k, "disc_colour")) && (th_disco_family() || blocks())) return "This theme uses its own Music and startup design.";
     if (th_dunkel()) {
         if (!strcmp(k, "disco_sheen")) return "Dunkel draws no borders.";
         if (!strcmp(k, "disco_side_pick")) return "Dunkel keeps its menu at the bottom and Next up at the right edge.";
@@ -279,8 +248,8 @@ static const char *display_disabled_reason(const setting_t *s) {
         if (!strcmp(k, "disco_qs_style")) return "Squash uses its own fixed Quick settings layout.";
     }
     if (!th_disco_family() && !strncmp(k, "disco_", 6) && strcmp(k, "disco_hints")) return "This option controls the Disco and Squash layout.";
-    if (!th_disco_family() && !th_null() && (s->apply == apply_disco_menu || !strcmp(k, "np_font"))) return "This option belongs to the Disco, Squash and Null music/navigation layouts.";
-    if (!th_disco_family() && !th_null() && (s->apply == apply_hints_reset || !strcmp(k, "disco_hints"))) return "Interaction hints are available in Disco, Squash and Null.";
+    if (!th_disco_family() && !blocks() && (s->apply == apply_disco_menu || !strcmp(k, "np_font"))) return "This theme has a Music screen and menus of its own.";
+    if (!th_disco_family() && !blocks() && (s->apply == apply_hints_reset || !strcmp(k, "disco_hints"))) return "This theme has no interaction hints.";
     return NULL;
 }
 static int display_blocked(const setting_t *s) {
@@ -314,7 +283,6 @@ static const char *settings_page_title(const char *page) {
     }
     if (th_dunkel()) return "Dunkel settings";
     if (th_simple()) return "Squash settings";
-    if (th_null()) return "Null settings";
     return "Custom settings";
 }
 /* The page's name in the header line, where the round glass leaves room for about 14 letters. */

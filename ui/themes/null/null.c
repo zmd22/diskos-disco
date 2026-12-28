@@ -6,13 +6,13 @@
  * All player/radio/library actions use existing diskOS dispatchers. No
  * background I/O here.
  */
-#include "null_theme.h"
+#include "themes/null/null.h"
 #include "search.h"
 #include "config.h"
 #include "onboarding.h"
 #include "ipc.h"
-#include "null_menu.h"
-#include "null_transport_icons.h"
+#include "themes/null/menu.h"
+#include "themes/null/icons.h"
 #include "quicksettings.h"
 #include "scanner.h"
 #include "screens.h"
@@ -88,9 +88,6 @@ static void heartbeat_sync(void) {
     else lv_timer_pause(clock_timer);
 }
 static char last_title[192], last_artist[192], last_album[192], last_times[64];
-static int left(void) {
-    return 0;
-}
 static lv_text_align_t alignment(void)
 {
     return simple_cfg_get_int("null_text_align", 0) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER;
@@ -400,9 +397,9 @@ static void nav_paint(void)
     }
     if (!band)
         return;
-    lv_obj_set_x(band, left() ? -360 + nav_value * 360 / 1000 : 360 - nav_value * 360 / 1000);
+    lv_obj_set_x(band, 360 - nav_value * 360 / 1000);
     layout_music();
-    int cx = left() ? 24 : 336, dir = left() ? 1 : -1;
+    int cx = 336, dir = -1;
     if (nav_open)
         dir = -dir;
     edge_points[0] = (lv_point_precise_t){cx - dir * 5, 168};
@@ -414,7 +411,7 @@ static void nav_paint(void)
         lv_line_set_points(edge_line[i], edge_points, 3);
         lv_obj_set_style_line_color(edge_line[i], col, 0);
     }
-    lv_obj_set_x(edge, left() ? 0 : 312);
+    lv_obj_set_x(edge, 312);
 }
 static void nav_anim(void *u, int32_t v)
 {
@@ -455,7 +452,7 @@ static void edge_event(lv_event_t *e)
         edge_drag = 0;
         last_touch = lv_tick_get();
     } else if (c == LV_EVENT_PRESSING) {
-        int dx = (p.x - edge_start.x) * (left() ? 1 : -1);
+        int dx = (p.x - edge_start.x) * (-1);
         if (abs(dx) > 7) {
             edge_drag = 1;
             lv_anim_delete(nav, nav_anim);
@@ -584,7 +581,7 @@ static void status_show(lv_obj_t *l)
 /* Clock and info changed: the percentage and the weather line (and with it the clock's tap) */
 void null_clockinfo_apply(void)
 {
-    if (!th_null() || !music_status)
+    if (!music_status)
         return;
     status_show(music_status);
     if (music_weather) {
@@ -1134,7 +1131,7 @@ static void controls_visibility(int cm, int visible)
 static void heartbeat(lv_timer_t *t)
 {
     (void)t;
-    if (!th_null() || ui_display_is_off())
+    if (ui_display_is_off())
         return;
     int cur = screen_current();
     track_state_t st = {0};
@@ -1202,15 +1199,13 @@ static void heartbeat(lv_timer_t *t)
 }
 int null_owns_point(int x, int y)
 {
-    if (!th_null())
-        return 0;
     if (volume_panel && !lv_obj_has_flag(volume_panel, LV_OBJ_FLAG_HIDDEN) && y >= 135 && y <= 225)
         return 1;
     if (screen_current() == SCR_QUICK || disco_track_overlay_visible())
         return 1;
     if (nav && !lv_obj_has_flag(nav, LV_OBJ_FLAG_HIDDEN) && nav_value > 0 && y >= 135 && y <= 225)
         return 1;
-    if (nav && !lv_obj_has_flag(nav, LV_OBJ_FLAG_HIDDEN) && y >= 152 && y <= 208 && (left() ? x <= 48 : x >= 312))
+    if (nav && !lv_obj_has_flag(nav, LV_OBJ_FLAG_HIDDEN) && y >= 152 && y <= 208 && (x >= 312))
         return 1;
     if (screen_current() == SCR_HOME) {
         if (y >= 198 && y <= 289 && x >= 18 && x < 58)
@@ -1228,8 +1223,6 @@ int null_owns_point(int x, int y)
 }
 void null_screen_leaving(void)
 {
-    if (!th_null())
-        return;
     dhome_overlay_close();
     cancel_track_tap();
     gz_last = 0;
@@ -1243,7 +1236,7 @@ void null_screen_leaving(void)
 }
 void null_screen_entered(int which)
 {
-    if (!th_null() || !nav)
+    if (!nav)
         return;
     heartbeat_sync();
     lv_obj_t *root = screen_get_root(which);
@@ -1270,7 +1263,7 @@ void null_screen_entered(int which)
 }
 void null_nav_refresh(void)
 {
-    if (!th_null() || !nav || screen_current() != SCR_SEARCH)
+    if (!nav || screen_current() != SCR_SEARCH)
         return;
     if (search_typing())
         lv_obj_add_flag(nav, LV_OBJ_FLAG_HIDDEN);
@@ -1290,7 +1283,7 @@ void null_init(lv_obj_t *parent)
     lv_obj_set_style_border_width(band, 1, 0);
     lv_obj_set_style_border_color(band, TC(BORDER), 0);
     null_menu_refresh();
-    edge = box(nav, left() ? 0 : 312, 152, 48, 56);
+    edge = box(nav, 312, 152, 48, 56);
     lv_obj_set_style_bg_opa(edge, 0, 0);
     lv_obj_add_flag(edge, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK);
     ui_on(edge, edge_event, LV_EVENT_ALL, NULL, "null.nav.drawer", UI_CORE);
@@ -1311,7 +1304,7 @@ void null_init(lv_obj_t *parent)
 }
 void null_options_changed(void)
 {
-    if (!th_null() || !home)
+    if (!home)
         return;
     if (clock_box) {
         if (simple_cfg_get_int("null_clock", 1))
@@ -1429,10 +1422,8 @@ void null_saver_track(const char *t, const char *a)
 /* Shared screen grammar: black canvas, square controls, pixel headers, fine
  * pixel reading text. No screen is rebuilt here, so its action registry, list
  * model, menus and keyboard remain intact. */
-static void null_style(lv_obj_t *o, kit_role_t role)
+void null_style(lv_obj_t *o, kit_role_t role)
 {
-    if (!th_null())
-        return;
     if (role == KIT_SCREEN) {
         if (o != qroot) {
             lv_obj_set_style_bg_color(o, TC(CANVAS), 0);
@@ -1513,10 +1504,8 @@ static void null_style(lv_obj_t *o, kit_role_t role)
         lv_obj_set_style_arc_rounded(o, 0, LV_PART_INDICATOR);
     }
 }
-static lv_obj_t *null_header(lv_obj_t *r, const char *t, lv_event_cb_t cb)
+lv_obj_t *null_header(lv_obj_t *r, const char *t, lv_event_cb_t cb)
 {
-    if (!th_null())
-        return theme_kit_default.header(r, t, cb);
     lv_obj_t *l = theme_kit_default.header(r, t, cb);
     char b[192];
     theme_upper(b, sizeof b, t);
@@ -1531,15 +1520,13 @@ static lv_obj_t *null_header(lv_obj_t *r, const char *t, lv_event_cb_t cb)
     lv_obj_set_style_text_font(l, f, 0);
     lv_obj_t *back = lv_obj_get_child(r, lv_obj_get_index(l) - 1);
     if (back) {
-        lv_obj_set_x(back, left() ? 244 : 72);
+        lv_obj_set_x(back, 72);
         lv_obj_t *ic = lv_obj_get_child(back, 0);
         if (ic)
-            text_set(ic, left() ? ">" : "<");
+            text_set(ic, "<");
     }
     return l;
 }
-const theme_kit_t theme_kit_null = {
-    .id = "null", .header = null_header, .style = null_style};
 
 void null_nav_set_open(int open)
 {
@@ -1547,39 +1534,6 @@ void null_nav_set_open(int open)
         nav_set(open);
 }
 
-/* The three parts reuse the former dots so existing list lifecycle remains unchanged. */
-void null_scroll_line(lv_obj_t **parts, int count, int position, int total)
-{
-    if (count < 3 || !parts[0])
-        return;
-    for (int i = 0; i < count; i++) {
-        if (total <= 24 || i >= 3)
-            lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
-        else
-            lv_obj_remove_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
-    }
-    if (total <= 24)
-        return;
-    if (position < 0)
-        position = 0;
-    if (position > total)
-        position = total;
-    int x = left() ? 327 : 30, value = (int)((long long)position * 140 / total);
-    for (int i = 0; i < 3; i++) {
-        if (lv_obj_get_style_radius(parts[i], 0) != 0) lv_obj_set_style_radius(parts[i], 0, 0);
-        if (lv_obj_get_style_bg_opa(parts[i], 0) != LV_OPA_COVER) lv_obj_set_style_bg_opa(parts[i], LV_OPA_COVER, 0);
-        kit_keep(parts[i]);
-    }
-    lv_obj_set_pos(parts[0], x, 108);
-    lv_obj_set_size(parts[0], 3, 144);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(parts[0], 0), TC(TEXT_SECONDARY))) lv_obj_set_style_bg_color(parts[0], TC(TEXT_SECONDARY), 0);
-    lv_obj_set_pos(parts[1], x, 108);
-    lv_obj_set_size(parts[1], 3, value ? value : 1);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(parts[1], 0), TC(TEXT_PRIMARY))) lv_obj_set_style_bg_color(parts[1], TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(parts[2], x - 2, 108 + value - 2);
-    lv_obj_set_size(parts[2], 7, 7);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(parts[2], 0), TC(TEXT_PRIMARY))) lv_obj_set_style_bg_color(parts[2], TC(TEXT_PRIMARY), 0);
-}
 static void qs_batt_show(lv_obj_t *l)
 {
     (void)l;
@@ -1705,8 +1659,6 @@ static void volume_event(lv_event_t *e)
 }
 void null_volume_show(int value)
 {
-    if (!th_null())
-        return;
     if (!volume_panel) {
         volume_panel = box(lv_layer_top(), 360, 135, 360, 90);
         lv_obj_add_flag(volume_panel, LV_OBJ_FLAG_CLICKABLE);

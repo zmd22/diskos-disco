@@ -63,8 +63,6 @@ uint32_t theme_squash_orange(void);                                      /* Squa
 /* repaint Squash's accent roles with the live accent; 1 if they changed (old: the previous accent and selection shade) */
 int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel);
 int th_disco_family(void);
-#define THEME_PRESET_NULL 11
-int th_null(void);
 int theme_ring_light(void);
 int theme_auto_supported(void);
 #define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */

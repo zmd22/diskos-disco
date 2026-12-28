@@ -774,7 +774,7 @@ void usage_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     if (plate()) plate()->face(root);
-    int centered = th_simple() || th_null();
+    int centered = th_simple() || blocks();
     int left = centered ? 0 : disco_mirror(), dx = centered ? 0 : (left ? 30 : -30);
     g_start = centered ? 130 : (left ? 220 : 40);
     g_ring = lv_arc_create(root);

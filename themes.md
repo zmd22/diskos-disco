@@ -90,7 +90,7 @@ then their parts are in these files:
 | [ui/theme_kit.h](ui/theme_kit.h) | Component hooks, part structures, action names and action tiers |
 | [ui/theme_kit.c](ui/theme_kit.c) | Kit resolution, widget classification, styling passes and action registration |
 | [ui/theme_kits.c](ui/theme_kits.c) | Existing component styles and layout overrides |
-| [ui/null_theme.c](ui/null_theme.c) | Null's custom Music, navigation, QS, saver and volume presentation |
+| [ui/themes/null/null.c](ui/themes/null/null.c) | Null's custom Music, navigation, QS, saver and volume presentation |
 | [ui/disco.c](ui/disco.c), [ui/disco_home.c](ui/disco_home.c) | Disco navigation/catalogue, shared editors, Music and track popup |
 | [ui/quicksettings.c](ui/quicksettings.c) | Shared QS catalogue, selected items, persistence and actions |
 | [ui/settings.c](ui/settings.c) | Settings rows, detail controls, theme visibility and Help/How to |

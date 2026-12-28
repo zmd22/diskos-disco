@@ -29,7 +29,7 @@ static const char *const PIX[9] = {
     "..........#.",
 };
 static int pixels(void) {
-    return th_null() || themed()->pixels;
+    return blocks() || themed()->pixels;
 }
 static void box(lv_layer_t *layer, int x, int y, int w, int h, int radius, lv_color_t c, lv_opa_t opa) {
     lv_draw_rect_dsc_t d;

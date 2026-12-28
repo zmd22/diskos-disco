@@ -56,17 +56,17 @@ static void one_line(lv_obj_t *l, int w) {
     lv_obj_set_size(l, w, lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
 }
 static const lv_font_t *head_font(void) {
-    return th_null() ? TF(UI_20) : TF(UI_22);
+    return blocks() ? TF(UI_20) : TF(UI_22);
 }
 /* names are user data, in every script: the theme's own faces carry that behind them, the default ones as a chain */
 static const lv_font_t *name_font(int down) {
-    if (th_null()) return down ? TF(UI_16) : TF(UI_18);
+    if (blocks()) return down ? TF(UI_16) : TF(UI_18);
     static const uint8_t OWN[] = { THEME_FONT_UI_18, THEME_FONT_UI_20, THEME_FONT_UI_22, THEME_FONT_UI_24 };
     int k = theme_font_size() + 1 - down;                  /* Settings > Display > Font Size */
     return TF(UI_22)->dsc != theme_font_default(THEME_FONT_UI_22)->dsc ? theme_font((theme_font_role_t)OWN[k]) : ui_font_cjk(16 + 2 * k);
 }
 static const lv_font_t *small_font(void) {
-    return th_null() ? TF(UI_16) : TF(UI_18);
+    return blocks() ? TF(UI_16) : TF(UI_18);
 }
 /* a swipe that began on a cap (Quick settings from the top, Home from the bottom) is no tap */
 static void only_taps(lv_event_t *e) {
@@ -81,7 +81,7 @@ static void tappable(lv_obj_t *o, lv_event_cb_t cb, void *data, const char *acti
 /* ---- rows ---- */
 /* Disco's navigation circle and Null's menu arrow lie over the rim on one side, at the middle of the screen */
 static int nav_side(void) {
-    return th_null() ? 1 : !th_disco() ? 0 : disco_mirror() ? -1 : 1;
+    return blocks() ? 1 : !th_disco() ? 0 : disco_mirror() ? -1 : 1;
 }
 static void place_row(caps_t *c, lv_obj_t *row) {
     lv_obj_t *in = lv_obj_get_child(row, 0), *name = lv_obj_get_child(in, 0);
@@ -293,7 +293,7 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_add_flag(c->off, LV_OBJ_FLAG_HIDDEN);
     if (power) tappable(c->off, cb, NULL, "caps.turn_on");
     c->off_disc = band(c->off, 122, 32, 116, 116, TC(ACCENT_PRIMARY));
-    lv_obj_set_style_radius(c->off_disc, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(c->off_disc, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
     c->off_icon = text(c->off_disc, theme_font_default(THEME_FONT_UI_48), TC(ON_ACCENT), LV_SYMBOL_POWER);
     lv_obj_center(c->off_icon);
     lv_obj_align(text(c->off, TF(UI_24), TC(TEXT_PRIMARY), "Turn on"), LV_ALIGN_TOP_MID, 0, 162);

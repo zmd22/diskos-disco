@@ -804,7 +804,7 @@ static void build_menu(lv_obj_t *box) {
         pivot_sleep(box);
         return;
     }
-    int ring = !book && (th_disco() || th_simple() || th_null());   /* the round menu, as the Library's album menu */
+    int ring = !book && (th_disco() || th_simple() || blocks());   /* the round menu, as the Library's album menu */
     if (themed()->column) {
         column_actions(box, &st, book);
         return;
@@ -854,7 +854,7 @@ static void build_menu(lv_obj_t *box) {
         if (ring) orbit_full_ring();
         orbit_item_t use[8];
         lv_event_cb_t cb[8];
-        memcpy(use, th_null() ? nit : it, sizeof use);
+        memcpy(use, blocks() ? nit : it, sizeof use);
         memcpy(cb, CB, sizeof cb);
         if (plate()) use[4].cap = "Queue";                /* the short word fits: no marquee */
         if (mood) {
@@ -1470,7 +1470,7 @@ static void fsart_deferred_cb(lv_timer_t *t) {
 }
 static void hub_fsart_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
-    if (th_disco_family() || th_null()) {
+    if (th_disco_family() || blocks()) {
         disco_open_np_immersive();
         return;
     }

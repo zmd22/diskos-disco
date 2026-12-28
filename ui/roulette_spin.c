@@ -18,6 +18,7 @@
 #include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include <math.h>
 #include <stdio.h>
@@ -156,7 +157,7 @@ static void spinning(void) {
 /* the winner's name: as large as it fits, up to 2 steps smaller, then it runs through three times */
 static void name(lv_obj_t *l, const char *s, const lv_font_t *f, int w, int scroll) {
     char up[MDB_STR * 2];
-    if (th_null()) s = theme_upper(up, sizeof up, s);
+    if (blocks()) s = theme_upper(up, sizeof up, s);
     lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
     for (int i = 0;; i++) {
         lv_point_t z;
@@ -329,7 +330,7 @@ static lv_obj_t *button(lv_obj_t *p, const char *text, int x, int y, int w, int 
     lv_obj_set_pos(b, x, y);
     lv_obj_set_size(b, w, h);
     lv_obj_set_ext_click_area(b, 4);
-    lv_obj_set_style_radius(b, th_null() ? 0 : h / 2, 0);
+    lv_obj_set_style_radius(b, blocks() ? 0 : h / 2, 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(b, main ? TC(ACCENT_PRIMARY) : TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_color(b, main ? TC(PRIMARY_PRESSED) : TC(SURFACE_PRESSED), LV_STATE_PRESSED);
@@ -367,7 +368,7 @@ static void build(void) {
     char up[64];
     S.dealing = ot_plain(S.root, 0, 0, 360, 360);
     const char *head = "Laying out\nyour albums";
-    lv_obj_t *l = line(S.dealing, 0, 220, th_null() ? theme_upper(up, sizeof up, head) : head, TF(UI_24), TC(TEXT_PRIMARY));
+    lv_obj_t *l = line(S.dealing, 0, 220, blocks() ? theme_upper(up, sizeof up, head) : head, TF(UI_24), TC(TEXT_PRIMARY));
     lv_obj_align(l, LV_ALIGN_CENTER, 0, -18);
     S.count = line(S.dealing, 214, 200, "", TF(UI_16), TC(TEXT_SECONDARY));
     S.result = ot_plain(S.root, 0, 0, 360, 360);
@@ -377,7 +378,7 @@ static void build(void) {
     lv_obj_add_event_cb(S.cover, cover_cb, LV_EVENT_LONG_PRESSED, NULL);
     S.title = line(S.result, 190, 224, "", TF(USER_20), TC(TEXT_PRIMARY));
     S.artist = line(S.result, 217, 196, "", TF(USER_16), TC(TEXT_SECONDARY));
-    button(S.result, th_null() ? "PLAY" : "Play", 103, 246, 104, 42, 1, play_cb);
+    button(S.result, blocks() ? "PLAY" : "Play", 103, 246, 104, 42, 1, play_cb);
     button(S.result, LV_SYMBOL_REFRESH, 215, 246, 42, 42, 0, again_cb);
     ot_show(S.result, 0);
 }

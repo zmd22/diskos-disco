@@ -45,6 +45,6 @@ from what is a program (screens). A downloaded theme may only ever bring values.
 
 | Theme | |
 |---|---|
-| Tide, Blink, Peek, Ring, Graphite, Stone, Braun, Zune | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use. Menus as one column of rows, as in Graphite, are `column` in `theme_module.h`: the shared screens lay themselves out for it. A look with keys, panels and lamps of its own, as Braun's, is `plate`: the shared screens build with those parts. Words on a plain ground instead of boxes, with a large title and dials, as in Zune, are `pivot`. Its rows on the shared settings pages name the row they stand after (`rows_beside`) |
-| Null, Disco | next, each with its own screens and many small differences |
+| Tide, Blink, Peek, Ring, Graphite, Stone, Braun, Zune, Null | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use. Menus as one column of rows, as in Graphite, are `column` in `theme_module.h`: the shared screens lay themselves out for it. A look with keys, panels and lamps of its own, as Braun's, is `plate`: the shared screens build with those parts. Words on a plain ground instead of boxes, with a large title and dials, as in Zune, are `pivot`. Its rows on the shared settings pages name the row they stand after (`rows_beside`). Square blocks and a drawer above every screen, as in Null, are `blocks`; where Null saves a shared choice under a key of its own, `theme_key()` says which |
+| Disco | next, each with its own screens and many small differences |
 | Squash, Dunkel | last: other themes are built on them, so what is shared has to be separated from what is theirs |
