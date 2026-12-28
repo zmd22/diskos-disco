@@ -8,15 +8,6 @@
 #include "theme_fonts.h"
 #include <string.h>
 
-LV_FONT_DECLARE(diskos_mono_14)
-LV_FONT_DECLARE(diskos_mono_16)
-LV_FONT_DECLARE(diskos_mono_18)
-LV_FONT_DECLARE(diskos_mono_20)
-LV_FONT_DECLARE(diskos_mono_24)
-LV_FONT_DECLARE(diskos_mono_bold_12)
-LV_FONT_DECLARE(diskos_dot_18)
-LV_FONT_DECLARE(diskos_dot_28)
-
 #define TRAIT(t) (1u << THEME_TRAIT_##t)
 #define F(role) [THEME_FONT_##role]
 
@@ -48,7 +39,7 @@ LV_FONT_DECLARE(font_np_nunito_22)
 LV_FONT_DECLARE(font_np_nunito_30)
 LV_FONT_DECLARE(font_inter_medium_20)
 LV_FONT_DECLARE(null_pixel_14) LV_FONT_DECLARE(null_pixel_21) LV_FONT_DECLARE(null_pixel_28) LV_FONT_DECLARE(null_pixel_56)
-LV_FONT_DECLARE(null_fine_12) LV_FONT_DECLARE(null_fine_14) LV_FONT_DECLARE(null_fine_16) LV_FONT_DECLARE(null_fine_18) LV_FONT_DECLARE(null_fine_20) LV_FONT_DECLARE(null_fine_24)
+LV_FONT_DECLARE(null_fine_12) LV_FONT_DECLARE(null_fine_16) LV_FONT_DECLARE(null_fine_18) LV_FONT_DECLARE(null_fine_20) LV_FONT_DECLARE(null_fine_24)
 LV_FONT_DECLARE(font_zune_light_18)
 LV_FONT_DECLARE(font_zune_light_21)
 LV_FONT_DECLARE(font_zune_light_24)
@@ -61,10 +52,8 @@ LV_FONT_DECLARE(font_zune_regular_13)
 LV_FONT_DECLARE(font_zune_regular_14)
 LV_FONT_DECLARE(font_zune_regular_15)
 LV_FONT_DECLARE(font_zune_regular_19)
-LV_FONT_DECLARE(font_zune_semibold_10)
 LV_FONT_DECLARE(font_zune_semibold_11)
 LV_FONT_DECLARE(font_zune_semibold_22)
-LV_FONT_DECLARE(font_zune_semibold_12)
 LV_FONT_DECLARE(font_zune_semibold_24)
 LV_FONT_DECLARE(font_zune_regular_16)
 LV_FONT_DECLARE(font_zune_regular_17)

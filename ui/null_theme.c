@@ -32,10 +32,10 @@ extern const lv_font_t null_pixel_14;
 static lv_font_t pixel14;
 extern const lv_font_t null_pixel_18, null_pixel_28, null_dot_40, null_jersey_46, null_pixelify_24, null_handjet_42, null_vt323_30;
 extern const lv_font_t null_fine_20;
-extern const lv_font_t null_pixel_16, null_pixel_24, null_dot_31, null_mono_27;
-extern const lv_font_t null_fine_16, null_fine_18, diskos_mono_16, diskos_mono_18;
-extern const lv_font_t null_jersey_42, null_pixelify_22, null_pixelify_20;
-extern const lv_font_t null_handjet_38, null_vt323_27, null_vt323_24, null_vt323_21, null_dot_36;
+extern const lv_font_t null_dot_31;
+extern const lv_font_t null_fine_16, null_fine_18;
+extern const lv_font_t null_pixelify_22;
+extern const lv_font_t null_vt323_27, null_vt323_24, null_dot_36;
 static lv_font_t music_fonts[4][5];
 static lv_obj_t *qdate, *qbicon, *qsun, *track_hit, *album_hit, *gesture_feedback, *feedback_icon;
 static lv_timer_t *track_tap_timer;
@@ -837,7 +837,7 @@ static void qs_bright_event(lv_event_t *e)
 {
     int value = lv_slider_get_value(lv_event_get_target(e));
     if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED)
-        ui_backlight(value);
+        ui_brightness_try(value);
     else
         ui_set_brightness(value);
 }

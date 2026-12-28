@@ -17,8 +17,7 @@ The full texts for what Disco contains. Which part is under which: [`../NOTICE.m
 | Source Han Sans SC (CJK fallback font in `mq_ui`) | OFL-1.1 | [`OFL-1.1-SourceHanSans.txt`](OFL-1.1-SourceHanSans.txt) |
 | Noto Sans (Latin/Greek/Cyrillic and Vietnamese fallback fonts in `mq_ui`) and Noto Sans Thai (Thai fallback, tone marks repositioned) | OFL-1.1 | [`OFL-1.1-NotoSans.txt`](OFL-1.1-NotoSans.txt) |
 | Noto Sans CJK KR (Korean fallback, 2,350 syllables, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-SourceHanSans.txt`](OFL-1.1-SourceHanSans.txt) |
-| IBM Plex Mono (converted as `diskos_mono`, "something" theme, in `mq_ui`) | OFL-1.1 (Reserved Font Name "Plex") | [`OFL-1.1-IBMPlexMono.txt`](OFL-1.1-IBMPlexMono.txt) |
-| Doto (converted as `diskos_dot`, "something" theme, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Doto.txt`](OFL-1.1-Doto.txt) |
+| Doto (source of Null's `null_dot`, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Doto.txt`](OFL-1.1-Doto.txt) |
 | Inter (converted as `diskos_hifi_ui`, hi-fi theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Inter.txt`](OFL-1.1-Inter.txt) |
 | Outfit (converted as `font_disco`, Disco theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Outfit.txt`](OFL-1.1-Outfit.txt) |
 | Gabarito (converted as `font_tide`, Tide theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Gabarito.txt`](OFL-1.1-Gabarito.txt) |
@@ -26,13 +25,7 @@ The full texts for what Disco contains. Which part is under which: [`../NOTICE.m
 | Baloo 2 (converted as `font_blink`, Blink theme text, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Baloo2.txt`](OFL-1.1-Baloo2.txt) |
 | Monoton by Vernon Adams (converted as `diskos_splash_disco_72`, the boot splash's "Disco!", in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Monoton.txt`](OFL-1.1-Monoton.txt) |
 | Instrument Sans (website text, `docs/site/instrument-sans.woff2`; not on the Disc) | OFL-1.1 | [`OFL-1.1-InstrumentSans.txt`](OFL-1.1-InstrumentSans.txt) |
-| DSEG7 Classic (converted as `diskos_hifi_seg`, hi-fi theme clock and time counters, in `mq_ui`) | OFL-1.1 (Reserved Font Name "DSEG") | [`OFL-1.1-DSEG.txt`](OFL-1.1-DSEG.txt) |
-| JetBrains Mono (converted as `diskos_term`, terminal theme text and clock, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-JetBrainsMono.txt`](OFL-1.1-JetBrainsMono.txt) |
-| Space Grotesk (converted as `diskos_bauh`, bauhaus theme text, titles and clock, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-SpaceGrotesk.txt`](OFL-1.1-SpaceGrotesk.txt) |
-| IBM Plex Sans (converted as `diskos_blue_sans`, blueprint theme text, in `mq_ui`) | OFL-1.1 (Reserved Font Name "Plex") | [`OFL-1.1-IBMPlexSans.txt`](OFL-1.1-IBMPlexSans.txt) |
 | Nunito (converted as `diskos_stone`, stone theme text and clock, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-Nunito.txt`](OFL-1.1-Nunito.txt) |
-| Courier Prime (converted as `diskos_zine`, zine theme text and clock, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-CourierPrime.txt`](OFL-1.1-CourierPrime.txt) |
-| Rubik Glitch (converted as `diskos_zine_glitch`, zine theme titles, in `mq_ui`) | OFL-1.1 | [`OFL-1.1-RubikGlitch.txt`](OFL-1.1-RubikGlitch.txt) |
 | MD5, Peslyak/"Solar Designer" (in `mq_ui`) | Public domain | in `../ui/md5.c`; no license text required |
 
 All texts are included verbatim from their sources, with their copyright lines.
