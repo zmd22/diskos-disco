@@ -12,9 +12,7 @@ typedef struct {
     char path[TRACK_PATH];
     long duration_ms;
     long position_ms;
-    int  state;       /* RAW A2 metadata when returned by ipc_get_state() - UNRELIABLE (reports 0 while
-                       * playing); never test it for play-state. The main loop overwrites ITS LOCAL copy
-                       * with the normalized 2=playing / 1=paused inference (and publishes g_playing). */
+    int  state;       /* 2 = playing, 1 = paused or stopped, as MPD says */
     int  have_track;
     int  pos_id;      /* the current row of the player queue (LIST_SONG_0.ID, from a2 song.pos_id); 0 = unknown */
     int  queued;      /* discfw: the queued song that plays (its uid, -1 after a restart); 0 = a song of the list. pos_id is then 0 */

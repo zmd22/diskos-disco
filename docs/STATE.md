@@ -43,6 +43,9 @@ open menu. The song's position isn't announced either, or every screen would wak
    play button, mode and brightness with every battery reading. That is now in their own timer, which only works while they are open.
    The screensaver's clock came every 10 seconds, changed or not, and drew the song's progress in Graphite, looked for a damaged GIF and reread the
    settings of Zune's lock screen. That is `saver_tick()` now.
+   Home's title came with every report of the player. With it came the play mode icon (now in the timer that moves the progress line), the page for
+   "nothing playing" 10 seconds after the start, the number of songs on that page (now told by the scan and the song list), and the play button's way back
+   after a tap that did nothing (`icon` in `disc_play_t`, which the main loop works out).
 4. Add the struct and its two functions, move **every** reader, and delete the old setters, copies and entries in `own_theme_t`. Two ways side by side are
    worse than the old one.
 5. Compare all 12 themes with `tools/disco shots home quick saver --before origin/dev-discfw`, also with a value that changes while the screen is
@@ -54,7 +57,7 @@ open menu. The song's position isn't announced either, or every screen would wak
 |---|---|---|
 | 1 | **Battery, charging, Wi-Fi, Bluetooth** (moved) | Small, in every theme, easy to compare. |
 | 2 | **Time, date and weather line** (moved) | Went the same way through `home.c` and `saver.c`. |
-| 3 | Song and playing or paused | The big one, split by screen: first Home, Quick Settings and standby, which are given it today, then those that call `ipc_get_state()`. What asks the player right before an action keeps doing so. |
+| 3 | **Song and playing or paused**: Home (moved). Next Quick Settings and the screensaver, then the screens that call `ipc_get_state()` | The big one, so split by screen. What asks the player right before an action keeps doing so. The play button's icon and what MPD says are two values: for 2 seconds after a tap the button shows the expected answer. |
 | 4 | Volume | Its sheets listen to a counter in the main loop. |
 | 5 | Cover and accent colour | Tied to when a cover has finished decoding; needs 3. |
 | 6 | Radios and working mode as Quick Settings show them | Lets the one-second repaints there go. |

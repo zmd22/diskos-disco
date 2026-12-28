@@ -4051,6 +4051,7 @@ static void lib_ensure_fav_cap(int need) {
 static void songs_ready_tick(lv_timer_t *t) {
     if (splash_active() || mdb_load_busy()) return;
     library_ensure_capacity();
+    dhome_songs_changed();
     if (sd_io_allowed()) albumwall_prewarm_seed();
     lv_timer_delete(t);
 }

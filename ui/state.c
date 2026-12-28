@@ -81,3 +81,41 @@ void state_set_weather(const char *line) {
 void state_watch_weather(lv_obj_t *widget, void (*show)(lv_obj_t *widget)) {
     watch(&g_weather_subject, widget, show);
 }
+
+static disc_song_t g_song;
+static int g_song_known;
+static lv_subject_t g_song_subject;
+
+const disc_song_t *state_song(void) {
+    return &g_song;
+}
+void state_set_song(const disc_song_t *s) {
+    if (g_song_known && s->have == g_song.have && !strcmp(s->title, g_song.title) && !strcmp(s->artist, g_song.artist) &&
+        !strcmp(s->album, g_song.album) && !strcmp(s->path, g_song.path)) return;
+    g_song = *s;
+    g_song_known = 1;
+    lv_subject_notify(subject(&g_song_subject));
+}
+/* Before the first answer "no song" would be a guess: Home would build its idle page and then take it down again. */
+static void song_watcher(lv_observer_t *o, lv_subject_t *s) {
+    if (g_song_known) watcher(o, s);
+}
+void state_watch_song(lv_obj_t *widget, void (*show)(lv_obj_t *widget)) {
+    lv_subject_add_observer_obj(subject(&g_song_subject), song_watcher, widget, (void *)show);
+}
+
+static disc_play_t g_play;
+static lv_subject_t g_play_subject;
+
+const disc_play_t *state_play(void) {
+    return &g_play;
+}
+void state_set_play(int playing, int icon) {
+    disc_play_t p = { !!playing, !!icon };
+    if (p.playing == g_play.playing && p.icon == g_play.icon) return;
+    g_play = p;
+    lv_subject_notify(subject(&g_play_subject));
+}
+void state_watch_play(lv_obj_t *widget, void (*show)(lv_obj_t *widget)) {
+    watch(&g_play_subject, widget, show);
+}

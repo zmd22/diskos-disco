@@ -6,7 +6,6 @@
 #include "lvgl/lvgl.h"
 #include <stdbool.h>
 
-void zhome_set_now_playing(const char *title, const char *artist, bool playing);
 void zhome_create(lv_obj_t *root);
 
 #endif

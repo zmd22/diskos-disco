@@ -451,6 +451,7 @@ def shots(a):
     if not (SIM / ".song").exists():
         setup()
     subprocess.run(["pkill", "-x", "mq_ui"])
+    insert_card()                                            # the workers share it; without it they show the song but can't play another
     dest = Path(a.out or WORK / "shots")
     dest.mkdir(parents=True, exist_ok=True)
     sizes = a.sizes.split(",")

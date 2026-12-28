@@ -15,7 +15,6 @@ lv_obj_t *classic_row(lv_obj_t *list, const char *label, int arrow);
 void classic_style(lv_obj_t *o, kit_role_t role);
 void classic_row_style(lv_obj_t *r);
 void chome_create(lv_obj_t *root);
-void chome_set_now_playing(const char *title, const char *artist, int playing);
 void classic_np_chrome(lv_obj_t *scr);
 void classic_np_num(const char *num);
 void classic_np_format(const char *fmt);

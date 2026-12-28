@@ -276,7 +276,6 @@ static const citem_t ITEMS[] = {
     { "Settings",      "home.classic.settings",   go_settings, 1 },
 };
 #define CN ((int)(sizeof ITEMS / sizeof ITEMS[0]))
-static lv_obj_t *g_home_state;   /* play / pause glyph at the left of Home's title bar */
 
 static void item_cb(lv_event_t *e) {
     if (screen_press_was_long()) return;
@@ -321,18 +320,18 @@ lv_obj_t *classic_list(lv_obj_t *root, int y, int h) {
     lv_obj_set_style_pad_bottom(list, CL_ROW_H, 0);
     return list;
 }
-static void state_paint(int playing) {
-    if (g_home_state) lv_label_set_text(g_home_state, playing ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
+static void play_show(lv_obj_t *l) {
+    lv_label_set_text(l, state_play()->icon ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
 }
 void chome_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    g_home_state = lv_label_create(root);
-    kit_keep(g_home_state);
-    lv_obj_set_style_text_font(g_home_state, TF(UI_14), 0);
-    lv_obj_set_style_text_color(g_home_state, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(g_home_state, 72, CL_TITLE_Y - 8);
-    state_paint(ui_is_playing());
+    lv_obj_t *l = lv_label_create(root);
+    kit_keep(l);
+    lv_obj_set_style_text_font(l, TF(UI_14), 0);
+    lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_pos(l, 72, CL_TITLE_Y - 8);
+    state_watch_play(l, play_show);
     ot_watch_time(title_label(root, "Graphite"));            /* Home's title: the time */
     classic_battery(root, 258, CL_TITLE_Y - 7);
     rule(root, CL_RULE_Y);
@@ -341,11 +340,6 @@ void chome_create(lv_obj_t *root) {
         lv_obj_t *r = classic_row(list, ITEMS[i].label, ITEMS[i].arrow);
         ui_on(r, item_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, ITEMS[i].action, UI_CORE);
     }
-}
-void chome_set_now_playing(const char *title, const char *artist, int playing) {
-    (void)title;
-    (void)artist;
-    state_paint(playing);
 }
 
 

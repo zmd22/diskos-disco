@@ -6,7 +6,6 @@ void null_init(lv_obj_t *parent);
 void null_home_create(lv_obj_t *root);
 void null_saver_create(lv_obj_t *root);
 void null_saver_track(const char *title, const char *artist);
-void null_home_update(const char *title, const char *artist, int playing);
 void null_art_changed(void);
 void null_options_changed(void);
 void null_menu_refresh(void);
