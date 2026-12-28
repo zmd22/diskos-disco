@@ -109,7 +109,7 @@ static const char *hint(int id) {
 #define F(role) [THEME_FONT_##role]
 static const lv_font_t *const NAMES[7] = { &font_blink_28, &font_blink_28, &font_blink_23, &font_blink_21, &font_blink_19, &font_blink_17, &font_blink_16 };
 const theme_module_t theme_blink = {
-    .id = 18, .place = 30, .base = THEME_PRESET_DUNKEL, .cfg = "blink_", .cfg_app = "bk_app",
+    .id = 18, .place = 30, .base = THEME_BASE_DUNKEL, .cfg = "blink_", .cfg_app = "bk_app",
     .def = { .name = "Blink", .traits = 1u << THEME_TRAIT_FLAT_LISTS, .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_dunkel, .font = {
         F(UI_10) = &font_blink_16, F(UI_12) = &font_blink_16, F(UI_14) = &font_blink_17, F(UI_16) = &font_blink_19,
         F(UI_18) = &font_blink_19, F(UI_20) = &font_blink_23, F(UI_22) = &font_blink_23, F(UI_24) = &font_blink_28,

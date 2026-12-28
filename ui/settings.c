@@ -635,7 +635,7 @@ const char *OPT_DCTRL[3] = { "Buttons", "Auto-hide", "Gestures" };
 static void apply_disco_controls(int v) {
     (void)v;
     dhome_controls_apply();
-    if (th_dunkel()) dhome_title_apply();                               /* Dunkel: Gestures has its own layout */
+    if (th_dunkel_family()) dhome_title_apply();                               /* Dunkel: Gestures has its own layout */
 }
 static void apply_disco_title(int v) {
     (void)v;
@@ -1045,7 +1045,7 @@ static const setting_t TABLE[] = {
       "What the screen does when you leave it: screensaver and when the screen switches off.", NULL },
     { "Online & Extras", ST_ACTION, NULL, 0, 0, 0, NULL, 0, LV_SYMBOL_RIGHT, apply_grp_onlineextras, 0,
       "Online album art and lyrics, the art cache, weather on Home, Shortcuts and the album view.", NULL },
-    { "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, THEME_PRESET_DUNKEL,
+    { "Theme",       ST_CHOICE, "theme_preset", 0, 0, 0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, 16,
       "Choose the UI theme. Restarts the screen; music continues.", NULL },
     { "Appearance",  ST_CYCLER, "theme_variant", 0, 0, 0, OPT_APPEARANCE, 3, NULL, apply_appearance, 0,
       "For themes supporting light and dark appearances only. Auto uses Dark from 7pm to 7am and Light from 7am to 7pm, using the device clock. Automatic changes apply when the screen is off. Outdoor mode keeps Light on.", NULL },
@@ -1757,7 +1757,7 @@ static void nudge_button(lv_obj_t *parent, lv_obj_t *sl, const char *txt, int di
 static void detail_cycle_cb(lv_event_t *e) {
     if (!g_active || display_blocked(g_active)) return;
     if (!theme_auto_supported() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
-        ui_toast(theme_module() ? theme_module()->no_light : "Dunkel is always dark");
+        ui_toast(themed()->no_light);
         return;
     }
     if (theme_outdoor() && g_active->cfg_key && !strcmp(g_active->cfg_key, "theme_variant")) {
@@ -1783,7 +1783,7 @@ static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
 /* Dunkel, Tide, Blink and Disco: menu rows follow Settings > Text size, close to the Library's spacing */
 static int menu_tight(void) {
-    return th_dunkel() || themed()->on_cover;
+    return th_dunkel_family() || themed()->on_cover;
 }
 static int menu_row_h(void) {
     return blocks() ? 64 : !menu_tight() ? TH_ROW_H : theme_font_size() == 0 ? 40 : 46;
@@ -1791,7 +1791,7 @@ static int menu_row_h(void) {
 /* a menu row's name: Disco's is one size up (18 / 20 / 22 px) */
 static const lv_font_t *menu_face(void) {
     if (themed()->on_cover) return theme_font_size() == 2 ? TF(UI_22) : TF(UI_20);
-    return th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST;
+    return th_dunkel_family() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST;
 }
 /* one-line rows: every label on the row's middle line, whatever its height */
 static void menu_row_centre(lv_obj_t *row) {
@@ -2438,7 +2438,7 @@ void setting_detail_refresh(void) {
     if (s->type == ST_CHOICE) desc = (s->opts == i18n_lang_names) ? "Screen redraws after selection."
                                   : (s->cfg_key && !strcmp(s->cfg_key, "bt_codec_dfw")) ? bt_dfw_codec_hint(v)
                                   : is_gif(s) ? s->desc : NULL;
-    if (!theme_auto_supported() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = theme_module() ? theme_module()->no_light_long : "Dunkel always uses its own dark colours.\nLight/Dark is unavailable in this theme.";
+    if (!theme_auto_supported() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) desc = themed()->no_light_long;
     if (s->type == ST_SLIDER && is_sync_delay(s)) {                 /* what it does above the slider, how to set it below */
         static const char *const SD_HELP[2] = { "Positive values delay the Disc; negative values play it earlier.",
                                                 "Double-tap the slider to reset to 0. - and + move it by 10 ms." };
@@ -2832,7 +2832,7 @@ static void howto_body(lv_obj_t *root) {
         snprintf(nav, sizeof nav, "Tap D! to open. Drag the wheel to browse; release to snap. Tap the icon to open. D! closes; double-tap D! / hold either icon for your shortcuts.");
         snprintf(quick, sizeof quick, "%sEight icon slots. Tap Wi-Fi / Bluetooth to toggle; hold for connections. Tap EQ to switch it; hold for the Equalizer. Hold other icons for names. Drag the sun arc for brightness; battery arc shows charge.", simple_cfg_get_int("qs_style", 0) == 1 ? "Shade: pull down for what's playing, again for QS. " : "");
         bodies[7] = "Clock: tap for Weather; hold the top strip to hide/show. Drag the bottom volume arc. Tap D! / outside to close; it auto-hides after input stops.";
-        bodies[1] = theme_module() ? theme_module()->howto_menu : th_dunkel() ? "Swipe up on Music for the menu; tap a row to open it. Swipe in from the right edge for Next up." : nav;
+        bodies[1] = themed()->howto_menu ? themed()->howto_menu : nav;
         bodies[2] = "Tap track text for actions / Mood. Double-tap: play/pause. Swipe right: next; left: previous. Hold uses your Title hold setting.";
         bodies[4] = quick;
     }
@@ -2956,12 +2956,12 @@ void setlist_refresh(void) {
         theme_list_row(row);
         {
             int disabled = display_disabled_reason(s) != NULL;
-            lv_obj_set_width(lbl, disabled ? (blocks() ? 166 : 180) : th_dunkel() || plate() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
+            lv_obj_set_width(lbl, disabled ? (blocks() ? 166 : 180) : th_dunkel_family() || plate() ? 222 : 202);   /* Dunkel's bold rows need every pixel */
             lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
             if (menu_tight()) {                                        /* one line: a long name steps down first, and gives way to the arrow in a narrow row */
                 const char *nm = display_label(s);                     /* the label may already hold a shortened copy */
-                int room = disabled ? 180 : th_dunkel() ? 222 : 202;
-                const lv_font_t *f = th_dunkel() ? TF(USER_20) : lv_obj_get_style_text_font(lbl, 0);   /* the kit's row face */
+                int room = disabled ? 180 : th_dunkel_family() ? 222 : 202;
+                const lv_font_t *f = th_dunkel_family() ? TF(USER_20) : lv_obj_get_style_text_font(lbl, 0);   /* the kit's row face */
                 const char *val = lv_label_get_text(vl);
                 int upto = 270 - lv_text_get_width(val, strlen(val), lv_obj_get_style_text_font(vl, 0), 0) - 6 - 18;
                 if (!disabled && room > upto) room = upto;

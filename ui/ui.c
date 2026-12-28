@@ -939,7 +939,7 @@ static const lv_font_t *imm_face(int max_height, const char *text, int width) {
         &font_inter_medium_16, &font_inter_medium_14};
     enum { NROLE = sizeof ROLE / sizeof ROLE[0], NINTER = sizeof INTER / sizeof INTER[0] };
     int own = theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc;
-    int inter = plate() || th_squash();                     /* their small text is Inter */
+    int inter = plate() || themed()->inter_small;                     /* their small text is Inter */
     if (!own && !inter) max_height -= 2;                              /* Montserrat's lines are tighter than the other faces' */
     const lv_font_t *best = NULL, *least = NULL;
     int best_slot = 0, least_slot = 0;
@@ -969,7 +969,7 @@ static const lv_font_t *imm_face(int max_height, const char *text, int width) {
 }
 /* Montserrat's own faces stop at ASCII, and the accented letters behind them at 20 px: 22 px is the largest that matches */
 static int imm_accent_cap(const char *text) {
-    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || plate() || th_squash()) return 0;
+    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || plate() || themed()->inter_small) return 0;
     for (const unsigned char *c = (const unsigned char *)text; c && *c; c++) if (*c >= 0xC3 && *c <= 0xC9) return 26;          /* height as imm_face() takes it */
     return 0;
 }

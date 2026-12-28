@@ -6,7 +6,7 @@ description: Use for any change to what Disco shows - a theme, screen, menu, ico
 
 1. **See it first.** `tools/disco shots SCREEN --themes X --sizes 0,1,2` on the unchanged code. The maintainer most likely uses text size Large (2);
    cut-off text often shows only there.
-2. **Find the shared place.** Many screens are one function for several themes; `th_dunkel()` is also true for Tide, Blink, Peek and Ring. Colours are
+2. **Find the shared place.** Many screens are one function for several themes; `th_dunkel_family()` is also true for Tide, Blink, Peek and Ring. Colours are
    roles (`TC`), fonts are roles (`TF`), and `make check-theme` stops the build otherwise. Keep a theme's look unless a redesign was asked for.
 3. **Change it,** then `tools/disco shots SCREEN --before origin/dev-discfw`, for all themes if shared code changed. Look at the picture yourself, whole:
    cut text, boxes instead of letters, things touching the round edge, themes that weren't meant to change.

@@ -64,7 +64,7 @@ void ui_music_scroll(lv_obj_t *label) {
         return;
     }   /* Braun wraps or truncates; nothing scrolls */
     /* Restore the saved alignment for a new title; short text remains centred. */
-    if (th_dunkel()) lv_obj_set_style_text_align(label, simple_cfg_get_int("disco_title_al", 1) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
+    if (th_dunkel_family()) lv_obj_set_style_text_align(label, simple_cfg_get_int("disco_title_al", 1) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
     else if (th_simple()) lv_obj_set_style_text_align(label, cfg_get_int("simple_title_al", 0) == 1 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
     if (!ready) {
         lv_anim_init(&motion);

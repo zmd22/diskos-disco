@@ -392,7 +392,7 @@ static void dots(curvelist_t *c) {
         }
         return;
     }   /* a column: none */
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         int32_t y = lv_obj_get_scroll_y(c->list);
         dunkel_scroll_thumb(c->dot, 11, y, y + lv_obj_get_scroll_bottom(c->list));
         return;

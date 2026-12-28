@@ -1426,7 +1426,7 @@ lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, co
         lv_obj_set_style_text_color(lv_obj_get_child(r, 0), TC(TEXT_SECONDARY), 0);
         kit_keep(label);
     } else simple_keep_label(label);
-    if (th_dunkel()) {   /* Dunkel: one straight column (glyphs centred in one slot, names on one line), a quiet press */
+    if (th_dunkel_family()) {   /* Dunkel: one straight column (glyphs centred in one slot, names on one line), a quiet press */
         int l2 = 40, w2 = 280;
         lv_obj_set_pos(r, l2, y);
         lv_obj_set_size(r, w2, h);
@@ -1458,7 +1458,7 @@ lv_obj_t *disco_title(lv_obj_t *root, const char *t) {
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_26) : blocks() ? TF(HEADER) : TF(UI_20), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, (blocks() ? 36 : 28) - library_lift());   /* on the raised header line */
-    if (th_simple() && !th_dunkel()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);   /* Squash titles are orange; Dunkel's white */
+    if (th_wheel()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);   /* Squash titles are orange; Dunkel's white */
     if (th_simple()) simple_keep_label(l);
     if (blocks()) {
         char upper[192];

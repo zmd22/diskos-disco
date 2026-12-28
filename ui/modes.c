@@ -317,7 +317,7 @@ static void squash_modes_create(lv_obj_t *root) {
     for (int k = 0; k < mode_count(); k++) {
         int i = mode_slot(k);
         /* six rows: Dunkel (its straight column) and Null (its large face) scroll; Squash tightens to fit the panel */
-        int roomy = th_dunkel() || blocks();
+        int roomy = th_dunkel_family() || blocks();
         int tight = mode_count() > 5;
         int y = roomy ? 60 + k * 54 : tight ? 58 + k * 44 : 60 + k * 48, h = roomy ? 50 : tight ? 41 : 44;
         lv_obj_t *r = squash_menu_row_at(root, y, h, MODES[i].glyph, TF(UI_24), MODES[i].name, NULL, NULL);
@@ -325,7 +325,7 @@ static void squash_modes_create(lv_obj_t *root) {
         sendout_icon(i, lv_obj_get_child(r, 0), 24);
         ui_on(r, disco_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "modes.select", UI_CORE);
     }
-    if (th_dunkel() || blocks()) {                                     /* the last row scrolls up into view */
+    if (th_dunkel_family() || blocks()) {                                     /* the last row scrolls up into view */
         lv_obj_add_flag(root, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_scroll_dir(root, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);

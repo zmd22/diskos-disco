@@ -79,7 +79,7 @@ static lv_color_t accent(void) {
 static const lv_font_t *clock_face(void) {
     if (themed()->saver_clock) return themed()->saver_clock;
     return pivot() ? pivot_face(PIVOT_LIGHT_96) :
-           th_squash() ? &diskos_stone_clk_64 : &font_saver_100;
+           &font_saver_100;
 }
 /* for names and translated words: a theme without type of its own has no accents and no Japanese behind TF() */
 static const lv_font_t *names(const lv_font_t *f, int px) {

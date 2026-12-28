@@ -53,7 +53,7 @@ static void look(void) {
     } else if (themed()->eq == THEME_EQ_EYES) {
         K.eyes = 1;
         K.lw = 6;
-    } else if (th_squash()) K.lw = 5;
+    } else if (themed()->eq == THEME_EQ_BOLD) K.lw = 5;
     else if (themed()->on_cover) K.rain = !simple_cfg_get_int("disco_eq", 0);   /* Display > Equalizer: Disco / Accent */
     else if (pivot()) {
         K.hair = 1;

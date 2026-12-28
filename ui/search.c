@@ -202,7 +202,7 @@ static lv_obj_t *res_label(lv_obj_t *r, const char *text, int x, int y, int w, c
     return l;
 }
 static const lv_font_t *name_font(void) {          /* the Library's faces; other scripts by fallback */
-    return th_dunkel() ? TF(USER_20) : plate() ? plate()->font(20, 0) : ui_font_user(18);
+    return th_dunkel_family() ? TF(USER_20) : plate() ? plate()->font(20, 0) : ui_font_user(18);
 }
 static void res_row(const mdb_row_t *s) {
     lv_obj_t *r = lv_obj_create(g_res_list);
@@ -215,7 +215,7 @@ static void res_row(const mdb_row_t *s) {
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     ui_on(r, result_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)s->id, "search.result", UI_CORE);
     ui_on(r, result_long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)s->id, "search.result.long", UI_CORE);
-    const lv_font_t *ft = pivot() ? TF(UI_24) : name_font(), *fs = pivot() ? ui_font_intl(pivot_face(PIVOT_REGULAR_12)) : th_dunkel() ? TF(UI_16) : plate() ? plate()->font(14, 0) : ui_font_user(16);
+    const lv_font_t *ft = pivot() ? TF(UI_24) : name_font(), *fs = pivot() ? ui_font_intl(pivot_face(PIVOT_REGULAR_12)) : th_dunkel_family() ? TF(UI_16) : plate() ? plate()->font(14, 0) : ui_font_user(16);
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), h = h1 + h2 + 8;
     if (h < RES_ROW_H) h = RES_ROW_H;
     lv_obj_set_size(r, RES_W, h);
@@ -259,7 +259,7 @@ static void res_artist(int i) {
     lv_obj_t *ic = lv_label_create(slot);
     lv_label_set_text(ic, "\xEF\x84\xB0");          /* microphone */
     lv_obj_set_style_text_font(ic, TF(ICON_20), 0);
-    lv_obj_set_style_text_color(ic, th_dunkel() ? TC(TEXT_PRIMARY) : ui_current_accent(), 0);
+    lv_obj_set_style_text_color(ic, th_dunkel_family() ? TC(TEXT_PRIMARY) : ui_current_accent(), 0);
     lv_obj_center(ic);
     kit_keep(ic);
     if (pivot()) {
@@ -478,7 +478,7 @@ static void land_build(void) {
         lv_obj_t *row = disco_row(g_land, 172 - library_lift() + i * 50, 44, "\xEF\x80\x97", TF(ICON_20), r[i], land_recent_cb, (void *)(intptr_t)i);   /* a clock */
         land_column(row);
         lv_obj_t *t = lv_obj_get_child(row, 1);
-        const lv_font_t *f = th_dunkel() ? TF(USER_20) : ui_font_cjk(18);
+        const lv_font_t *f = th_dunkel_family() ? TF(USER_20) : ui_font_cjk(18);
         lv_obj_set_style_text_font(t, f, 0);
         lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
         lv_obj_set_height(t, lv_font_get_line_height(f));
@@ -574,8 +574,8 @@ static void back_cb(lv_event_t *e) {
 static void key_style(lv_obj_t *k, int radius) {
     lv_obj_remove_style_all(k);
     lv_obj_set_style_radius(k, radius, 0);
-    lv_obj_set_style_bg_color(k, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);   /* Dunkel: black keys on #0D0D0D */
-    if (th_dunkel()) kit_keep(k);                                   /* the kit would make it text-only */
+    lv_obj_set_style_bg_color(k, th_dunkel_family() ? TC(KEY_SURFACE) : TC(SURFACE), 0);   /* Dunkel: black keys on #0D0D0D */
+    if (th_dunkel_family()) kit_keep(k);                                   /* the kit would make it text-only */
     lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(k, TC(SURFACE_RAISED), LV_STATE_PRESSED);
 }
@@ -675,7 +675,7 @@ void search_create(lv_obj_t *root) {
     lv_obj_set_size(g_field, 200, 42);                          /* its ends stay inside the circle */
     lv_obj_align(g_field, LV_ALIGN_TOP_MID, 0, 28);
     lv_obj_set_style_radius(g_field, TH_R_PILL, 0);
-    lv_obj_set_style_bg_color(g_field, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(g_field, th_dunkel_family() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(g_field, LV_OPA_COVER, 0);
     lv_obj_clear_flag(g_field, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *mg = lv_label_create(g_field);

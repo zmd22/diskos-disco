@@ -2321,7 +2321,7 @@ int main(int argc, char **argv) {
         }
         int retired = prior == 0 || prior == 2 || prior == 7;                          /* themes that are gone: Disco */
         int want = retired ? theme_stand_in() : prior == 14 ? 9 : prior >= 0 ? prior :
-                   prior == -2 ? (variant == 0 ? 8 : 9) : THEME_PRESET_DUNKEL;
+                   prior == -2 ? (variant == 0 ? 8 : 9) : (theme_preset_available(16) ? 16 : theme_stand_in());
         int light = prior >= 0 ? (variant >= 0 ? variant : 0) :
                   (prior == -2 && variant != 0 && variant != 2 ? 1 : 0);
         if (!strcmp(argv[3], "reset")) {
@@ -2337,7 +2337,7 @@ int main(int argc, char **argv) {
             assert(cfg_get_int("np_poster_v1", 0) == 0);
             assert(cfg_get_int("saver_ring_v1", 0) == 0);
             assert(cfg_get_int("accent_red_v1", 0) == 0);
-            want = THEME_PRESET_DUNKEL;
+            want = (theme_preset_available(16) ? 16 : theme_stand_in());
             light = 0;
         }
         theme_init();
@@ -2378,15 +2378,15 @@ int main(int argc, char **argv) {
     assert(!cfg_set_int_deferred("theme_variant", atoi(argv[2])));
     assert(!cfg_set_int_deferred("theme_auto", 0));
     assert(!cfg_set_int_deferred("up_next", atoi(argv[4])));
-    if (atoi(argv[1]) == THEME_PRESET_SIMPLE) {
+    if (atoi(argv[1]) == 12) {
         cfg_set_int_deferred("simple_clock", 1);
         cfg_set_str_deferred("simple_qs_items", "wbmerfhs");
     }
-    if (atoi(argv[1]) == THEME_PRESET_DUNKEL) cfg_set_str_deferred("dunkel_qs_items", "wbejfsdp");
+    if (atoi(argv[1]) == 16) cfg_set_str_deferred("dunkel_qs_items", "wbejfsdp");
     if (getenv("SIMPLE_SHAPE")) cfg_set_int_deferred("simple_prog_shape", atoi(getenv("SIMPLE_SHAPE")));
     if (getenv("SIMPLE_ALIGN")) cfg_set_int_deferred("simple_title_al", atoi(getenv("SIMPLE_ALIGN")));
     if (getenv("SIMPLE_BG")) cfg_set_int_deferred("simple_background", atoi(getenv("SIMPLE_BG")));
-    if (getenv("NP_FONT")) cfg_set_int_deferred(atoi(argv[1]) == THEME_PRESET_SIMPLE ? "simple_track_font" : "np_font", atoi(getenv("NP_FONT")));
+    if (getenv("NP_FONT")) cfg_set_int_deferred(atoi(argv[1]) == 12 ? "simple_track_font" : "np_font", atoi(getenv("NP_FONT")));
     if (getenv("NULL_PALETTE")) cfg_set_int_deferred("null_palette", atoi(getenv("NULL_PALETTE")));
     if (getenv("NULL_BG")) cfg_set_int_deferred("null_music_background", atoi(getenv("NULL_BG")));
     if (getenv("NULL_TEXT")) cfg_set_int_deferred("null_text_align", atoi(getenv("NULL_TEXT")));
@@ -2403,7 +2403,6 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "theme-retirement")) {
         int requested = atoi(argv[1]), expected = theme_preset_available(requested) ? requested : theme_stand_in();
         assert(theme_preset() == expected && cfg_get_int("theme_preset", -1) == expected);
-        assert(!theme_def_find("something") && !theme_def_find("hi-fi") && !theme_def_find("terminal") && !theme_def_find("bauhaus") && !theme_def_find("blueprint") && !theme_def_find("zine"));
         puts("PASS: retired theme IDs migrate safely to Disco; visible IDs and definitions retained");
         return 0;
     }
@@ -5102,7 +5101,7 @@ int main(int argc, char **argv) {
                 assert(settings_back_consumed());
                 char own[40];
                 snprintf(own, sizeof own, "%s settings", themed()->def.name ? themed()->def.name : "");
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (themed()->def.name ? own : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (own) : page_heading(parent[i])));
             }
             settings_open_group("Colours");
             if (blocks()) {
@@ -5111,7 +5110,7 @@ int main(int argc, char **argv) {
                 settings_open_key("disco_side_pick");
                 assert(screen_current() == SCR_SETLIST);
             }
-            if (th_simple() && !th_dunkel()) {
+            if (th_simple() && !th_dunkel_family()) {
                 settings_open_key("disco_controls");
                 assert(screen_current() == SCR_SETLIST);
             }

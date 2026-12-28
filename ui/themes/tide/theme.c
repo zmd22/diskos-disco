@@ -43,7 +43,7 @@ static const char *hint(int id) {
 #define F(role) [THEME_FONT_##role]
 static const lv_font_t *const NAMES[7] = { &font_tide_27, &font_tide_22, &font_tide_22, &font_tide_20, &font_tide_18, &font_tide_16, &font_tide_14 };
 const theme_module_t theme_tide = {
-    .id = 17, .place = 20, .base = THEME_PRESET_DUNKEL, .cfg = "tide_", .cfg_app = "td_app",
+    .id = 17, .place = 20, .base = THEME_BASE_DUNKEL, .cfg = "tide_", .cfg_app = "td_app",
     .def = { .name = "Tide", .traits = 1u << THEME_TRAIT_FLAT_LISTS, .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_dunkel, .font = {
         F(UI_10) = &font_tide_14, F(UI_12) = &font_tide_14, F(UI_14) = &font_tide_16, F(UI_16) = &font_tide_18, F(UI_18) = &font_tide_18,
         F(UI_20) = &font_tide_22, F(UI_22) = &font_tide_22, F(UI_24) = &font_tide_27, F(UI_26) = &font_tide_27, F(UI_28) = &font_tide_30,

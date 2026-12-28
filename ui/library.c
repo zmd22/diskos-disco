@@ -659,7 +659,7 @@ static void pdots_update(void) {
         scroll_line(g_pdot, N_PDOTS, sy, tot);
         return;
     }
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_scroll_thumb(g_pdot, N_PDOTS, sy, tot);
         return;
     }
@@ -750,7 +750,7 @@ static void row_two(lv_obj_t *r, const char *top, const char *sub, const char *r
         crow_one(r, top, right);
         return;
     }
-    const lv_font_t *ft = th_dunkel() ? TF(USER_20) : lib_font(18), *fs = th_dunkel() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
+    const lv_font_t *ft = th_dunkel_family() ? TF(USER_20) : lib_font(18), *fs = th_dunkel_family() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), two = sub && sub[0];
     int y1 = (ROW_H - (two ? h1 + h2 : h1)) / 2;
     if (y1 < 0) y1 = 0;
@@ -2364,7 +2364,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
         lv_obj_set_width(a, 240);
         lv_obj_set_style_text_align(a, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(a, artist);
-        lv_obj_set_style_text_font(a, th_dunkel() ? TF(UI_16) : plate() ? plate()->font(16, 0) : ui_text_font(15), 0);
+        lv_obj_set_style_text_font(a, th_dunkel_family() ? TF(UI_16) : plate() ? plate()->font(16, 0) : ui_text_font(15), 0);
         lv_obj_set_style_text_color(a, TC(TEXT_MUTED), 0);
         lv_obj_align(a, LV_ALIGN_TOP_MID, CX, 166 + (has_title ? 26 : 0));
     }
@@ -2377,7 +2377,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
         }   /* a few passes, then still */
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(t, album);
-        lv_obj_set_style_text_font(t, th_dunkel() ? TF(USER_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
+        lv_obj_set_style_text_font(t, th_dunkel_family() ? TF(USER_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
         lv_obj_align(t, LV_ALIGN_TOP_MID, CX, 164);
     }
@@ -3484,7 +3484,7 @@ static void library_reload_inner(void) {
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-            if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
+            if (th_dunkel_family()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
             if (themed()->column) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
@@ -3509,7 +3509,7 @@ static void library_reload_inner(void) {
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-            if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
+            if (th_dunkel_family()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
             if (themed()->column) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);

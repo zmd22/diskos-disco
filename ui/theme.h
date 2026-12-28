@@ -43,20 +43,17 @@ static inline int theme_text_icon(const char *t) {
 void        theme_init(void);
 int         theme_variant(void);                    /* 0 dark, 1 light (the active one) */
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
-/* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable. Taken by themes with a folder of their own
- * (ui/themes, theme_module.h), so not free either: 6 Stone, 8 Ring, 9 Braun, 10 Disco, 11 Null, 13 Zune,
- * 15 Graphite, 17 Tide, 18 Blink, 19 Peek.
+/* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable. Taken by the themes
+ * (ui/themes, theme_module.h), so never given to another, also when one is taken out: 6 Stone, 8 Ring, 9 Braun, 10 Disco,
+ * 11 Null, 12 Squash, 13 Zune, 15 Graphite, 16 Dunkel, 17 Tide, 18 Blink, 19 Peek.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
 #define THEME_PRESET_COUNT 20 /* saved-ID capacity, including retired holes */
-#define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
-int th_dunkel(void);               /* Dunkel, or a theme built on it: Tide, Blink, Peek, Ring */
+int th_dunkel_family(void);        /* Dunkel, or a theme built on it (THEME_BASE_DUNKEL): text on black, menus as sheets. th_simple() is true too */
 int theme_two_tone_changed(void);                /* its mix was set (two_tone.h): 1 if the two colours are others now */
 int theme_preset_available(int preset);
 int theme_stand_in(void);          /* the preset that runs when the chosen one is gone */
-#define THEME_PRESET_SQUASH 12
-#define THEME_PRESET_SIMPLE THEME_PRESET_SQUASH /* saved ID / internal compatibility */
 int th_simple(void);        /* the Squash family: Squash or Dunkel */
-int th_squash(void);        /* Squash itself */
+int th_wheel(void);         /* Squash's own look (THEME_BASE_SQUASH): the launcher wheel behind the D! key */
 /* Squash's accent (cfg squash_accent, set in the Accent colour picker): 0 = Squash orange, 1 = the shared Accent
  * Colour (picked, or from the album art) */
 int theme_squash_follows_accent(void);
@@ -74,6 +71,7 @@ int         theme_shown(int row);                   /* ... and the preset in eac
 int         theme_preset(void);                     /* the active preset index (THEME_PRESET_CUSTOM = the saved one) */
 #define THEME_PRESET_CUSTOM 100                     /* cfg theme_preset value: use /usr/data/diskos-custom-theme.json */
 int         theme_custom_active(void);              /* 1 = this run uses the saved custom theme */
+void        theme_black_palette(uint32_t *p, uint32_t idle);           /* white on near-black, idle = the accent without a song: Dunkel's, and what is built on it */
 const uint32_t *theme_preset_palette(int preset, int variant);         /* a preset's own colours; a theme built on another starts from them */
 lv_color_t  theme_preset_color(int preset, theme_color_role_t role);   /* preview: a preset's colour, active variant */
 
@@ -89,7 +87,7 @@ typedef enum {
 } theme_trait_t;
 int         theme_trait(theme_trait_t t);
 /* A theme's own language beyond colour: its fonts, background texture, title case and component kit. Each unique
- * theme has one (theme_defs.c); Default and custom themes have none (Default's fonts and components). */
+ * theme has one (its folder); Default and custom themes have none (Default's fonts and components). */
 typedef enum { THEME_TEX_NONE, THEME_TEX_DOTS, THEME_TEX_GRID, THEME_TEX_SCANLINES, THEME_TEX_PAPER, THEME_TEX_BEZEL } theme_texture_t;
 typedef enum { THEME_CASE_KEEP, THEME_CASE_UPPER, THEME_CASE_LOWER } theme_case_t;
 /* screens a textured theme draws on plain canvas (its design says so); every other screen shows the texture */
@@ -107,7 +105,6 @@ typedef struct theme_def {
 } theme_def_t;
 const theme_def_t *theme_def(void);
 const lv_font_t *theme_font_substitute(const lv_font_t *f);   /* Default face -> the theme's (NULL = keep) */           /* the active theme's definition, NULL for Default / custom */
-const theme_def_t *theme_def_find(const char *name);   /* theme_defs.c */
 void        theme_list_row(lv_obj_t *row);         /* call after a list row is filled: flat style + accent chevrons */
 char       *theme_lower(char *dst, int cap, const char *src);   /* as theme_upper, A-Z lower-cased */
 const lv_font_t *theme_font_smaller(const lv_font_t *f);   /* the theme's next smaller text face, NULL = none */

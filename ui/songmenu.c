@@ -283,7 +283,7 @@ static void open_menu(const char *title, const int *acts, int n) {
         pivot_menu(title, acts, n);
         return;
     }
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_menu(title, acts, n);
         return;
     }
@@ -424,7 +424,7 @@ void songmenu_open_song(const char *path) {                   /* Library */
     for (int i = 0; i < 11; i++) if ((mood || M[i] != A_MOOD) && (pivot() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? first : M[i];
     R[4] = first;
     if (mood) R[!is_current(path) ? 1 : first == A_MIX ? 6 : 4] = A_MOOD;                                /* for the one that says nothing here: the playing song next or queued, or another song's lyrics */
-    g_song_ring = !pivot() && !th_dunkel();
+    g_song_ring = !pivot() && !th_dunkel_family();
     open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : n);
     g_song_ring = 0;
 }

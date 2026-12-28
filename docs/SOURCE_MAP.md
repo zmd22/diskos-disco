@@ -17,7 +17,7 @@ Paths are relative to the repo root.
 | Smart Playlists ([guide](SMART_PLAYLISTS.md)) | `ui/sonic.c` (scan, store, picks), `ui/instantmix.c` (Mix), `sonic/` (the program that analyses a song) |
 | Settings hierarchy and visibility | `ui/settings.c`, `ui/settings_display.h`, `ui/settings_order.h` |
 | Themes with a folder of their own ([guide](THEME_MODULES.md)) | `ui/themes/`, `ui/theme_module.h`, `ui/theme_modules.c` |
-| Theme definitions and styling | `ui/theme.c`, `ui/theme_defs.c`, `ui/theme_kit.c`, `ui/theme_kits.c`, theme-specific modules and generated fonts |
+| Theme definitions and styling | `ui/theme.c`, `ui/theme_kit.c`, `ui/theme_kits.c`, each theme in `ui/themes/NAME/` |
 | Standby and overlays | `ui/saver.c`, `ui/saver_style.c` (the styles every theme offers), theme saver modules, `ui/toast.c`, `ui/onboarding.c` |
 | Network services | `ui/bt.c`, `ui/wifi.c`, `ui/weather.c`, `ui/lyrics.c`, `ui/lastfm.c`, Sendspin modules |
 | Built-in apps ([guide](APPS.md)) | `ui/applist.c` (the list), `ui/appicon.c`, `ui/applanding.c`, `ui/apps.c`, `ui/appshelf.c`, `ui/discshelf/`, `ui/boomshine/`, SongSphere (`ui/sphere_ui.c` its screen, `ui/mood_draw.c` its pictures, `ui/moodtag.c` the tags in memory, `ui/songsphere/` data and colours) and Roulette modules |

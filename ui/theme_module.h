@@ -11,7 +11,7 @@
 #include "settings.h"
 #include "theme_kit.h"
 
-typedef enum { THEME_EQ_PLAIN, THEME_EQ_EYES, THEME_EQ_WATER, THEME_EQ_DITHER } theme_eq_t;      /* what the equalizer's curve is drawn with (eqcurve.c) */
+typedef enum { THEME_EQ_PLAIN, THEME_EQ_EYES, THEME_EQ_WATER, THEME_EQ_DITHER, THEME_EQ_BOLD } theme_eq_t;      /* what the equalizer's curve is drawn with (eqcurve.c) */
 
 /* Its menus are one straight column of one-line rows, a value or a mark at their right end. Shared screens that find this lay
  * themselves out as such a column: Settings, Library, Queue, the song's menu, modes, Shortcuts, Quick Settings. */
@@ -98,11 +98,15 @@ typedef struct {
     void (*clock_info)(void);                                               /* Clock and info changed: battery percentage, weather */
 } theme_blocks_t;
 
+/* Squash's screens (simple_theme.c) and Dunkel's (dunkel_theme.c, dunkel_sheets.c, disco_home.c) are shared code, because other themes stand on
+ * them: Dunkel's on Squash's, and any theme on either. They work without the folder of the theme they are named after. */
+typedef enum { THEME_BASE_NONE, THEME_BASE_SQUASH, THEME_BASE_DUNKEL } theme_base_t;
+
 typedef struct theme_module {
     /* who it is */
     int id;                                     /* what theme_preset saves: never changed, never given to another theme (theme.h) */
     int place;                                  /* where Settings > Theme lists it, the smallest first */
-    int base;                                   /* THEME_PRESET_DUNKEL: a screen the theme doesn't draw is Dunkel's */
+    theme_base_t base;                          /* whose shared screens it uses where it draws none */
     theme_def_t def;                            /* name, fonts, component kit */
     const char *cfg, *cfg_app;                  /* its saved settings begin with these; also on the reset list (system.c) */
 
@@ -175,11 +179,13 @@ typedef struct theme_module {
     int overlay_last;                           /* its overlay on a sheet has to stay the last child, above what is added later */
     int on_cover;                               /* its screens lie on the song's cover, which shows through every page, with a round menu key at the rim: Music, Quick
                                                  * Settings, screensaver are the shared ones (disco.c, disco_home.c, disco_saver.c) in their own dress */
+    int first;                                  /* a new Disc starts with it */
     int stands_in;                              /* it runs when the chosen theme is gone */
     int ringlike;                               /* what is on wears the accent and covers have a ring (th_ringlike()) */
     int framed;                                 /* buttons and keys are frames with small corners; what is on is filled with ink */
     int pixels;                                 /* its type is made of pixels: so are the drawn pictures */
     int bare_type;                              /* its type lacks the magnifier and the apps' symbols: the shared icon faces stand behind it */
+    int inter_small;                            /* its small text is Inter: Immersive's too */
     int own_names;                              /* names from tags are set in the theme's own faces at every list size */
     const char *space_key;                      /* what the keyboard's space bar says, NULL = "space" */
     theme_font_role_t lyrics_font;              /* 0 = the shared 20 px face */
@@ -215,8 +221,8 @@ typedef struct theme_module {
     const char *howto_menu;                     /* Help > How to, the page about getting around */
 } theme_module_t;
 
-const theme_module_t *theme_module(void);       /* the running theme's, NULL when it has no folder yet */
-const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a theme without a folder is empty */
+const theme_module_t *theme_module(void);       /* the running theme's, NULL with a custom one */
+const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a custom theme is empty */
 static inline const theme_plate_t *plate(void) {        /* the panel and keys of the running theme, NULL = it has none */
     return themed()->plate;
 }

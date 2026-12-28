@@ -306,16 +306,11 @@ def build(a):
 
 def presets():
     """name -> saved number of every theme that can be chosen, read from the code."""
-    head = (UI / "theme.h").read_text()
-    ids = dict(re.findall(r"^#define (THEME_PRESET_\w+)\s+(\w+)", head, re.M))
     names = {}
-    for line in (UI / "theme.c").read_text().splitlines():
-        if "[THEME_PRESET_" in line and '] = "' in line:
-            names |= {n: int(ids.get(ids[k], ids[k])) for k, n in re.findall(r'\[(THEME_PRESET_\w+)\] = "([^"]+)"', line)}
-    for f in sorted((UI / "themes").glob("*/theme.c")):                   # themes with a folder of their own
+    for f in sorted((UI / "themes").glob("*/theme.c")):
         text = f.read_text()
         names[re.search(r'\.name = "([^"]+)"', text).group(1)] = int(re.search(r"\.id = (\d+)", text).group(1))
-    return names or die("no themes found in ui/theme.c")
+    return names or die("no themes found in ui/themes")
 
 
 def theme_ids(text):

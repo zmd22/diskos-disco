@@ -513,11 +513,11 @@ static const lv_font_t *face(const lv_font_t *f) {
     return t ? t : f;
 }
 static const lv_font_t *name_font(int px) {                                   /* titles and names: any script */
-    if (th_dunkel()) return px >= 28 ? TF(UI_28) : px >= 24 ? TF(UI_24) : px >= 20 ? TF(USER_20) : TF(UI_16);
+    if (th_dunkel_family()) return px >= 28 ? TF(UI_28) : px >= 24 ? TF(UI_24) : px >= 20 ? TF(USER_20) : TF(UI_16);
     return face(ui_font_cjk(px));
 }
 static int flat(void) {                                                         /* Dunkel, Tide, Blink: text without boxes */
-    return th_dunkel();
+    return th_dunkel_family();
 }
 /* a name that is too long passes by three times and then rests as "...", so nothing keeps the processor busy */
 static void name_rest(lv_anim_t *a) {
@@ -802,7 +802,7 @@ static void row_span(int y1, int y2, int *l, int *r) {
     int straight = plate() || themed()->column, mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
     if (half < 112) half = 112;                                                  /* on its way out: never narrower */
     if (mode == 1) {
-        *l = 180 - ROW_W / 2 + (straight || th_dunkel() ? 0 : 6);               /* room for the position dots */
+        *l = 180 - ROW_W / 2 + (straight || th_dunkel_family() ? 0 : 6);               /* room for the position dots */
         *r = 180 + (half < ROW_W / 2 ? half : ROW_W / 2);                       /* the names keep their edge, the counts stay in view */
     } else if (mode == 2 && curvelist_disco_geom(2, y1, y2, ROW_W, &w, &shift)) {
         *l = 180 + shift - w / 2;

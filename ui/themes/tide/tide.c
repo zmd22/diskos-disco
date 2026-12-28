@@ -8,7 +8,7 @@
  * pixels above the surface round: every pixel there is a mix of the two colours, so air + water - pixel is the same
  * mix the other way, anti-aliasing included. That costs no second set of labels and redraws only the strip that moved.
  *
- * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
+ * It is built on Dunkel (th_dunkel_family() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
 #include "sendsign.h"
 #include "themes/tide/tide.h"
 #include "lvgl/src/misc/lv_area_private.h"
