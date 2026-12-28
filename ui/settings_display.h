@@ -223,7 +223,7 @@ static int has_hints(void) {
 static int has_gestures(void) {
     return th_disco_family() || th_null() || th_zune();
 }
-/* Braun and Stone have two settings of their own, too few for pages; Zune has one, which stands in Display */
+/* The others have one or two settings of their own, too few for pages */
 static int has_music_page(void) {
     return (th_disco_family() && !own_theme()) || th_null();
 }
@@ -329,7 +329,7 @@ static const char *settings_page_title(const char *page) {
     if (th_null()) return "Null settings";
     if (th_zune()) return "Zune settings";
     if (th_braun()) return "Braun settings";
-    return theme_custom_active() ? "Custom settings" : "Stone settings";
+    return "Custom settings";
 }
 /* The page's name in the header line, where the round glass leaves room for about 14 letters. */
 static const char *settings_page_heading(const char *page) {

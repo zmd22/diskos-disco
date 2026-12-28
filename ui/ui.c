@@ -351,7 +351,7 @@ static int g_tol_grab = 34, g_tol_wander = 48;                       /* band hal
 
 static lv_obj_t *g_seek_bar;
 static int g_br_radio;                           /* Braun, Layout: 0 Record, 1 Radio */
-static int g_np_backdrop_on = 1, g_pp_filled;
+static int g_np_backdrop_on = 1;
 static void seek_show(int32_t v) {
     if (th_braun()) br_scale_set(g_br_scale, v, 0);      /* the hidden ring and bar below keep the value a release reads */
     if (ring) lv_arc_set_value(ring, v);
@@ -366,9 +366,6 @@ void ui_np_seek_line(lv_obj_t *bar) {
     if (lv_obj_check_type(bar, &lv_slider_class)) lv_slider_set_range(bar, 0, 1000);
     else lv_bar_set_range(bar, 0, 1000);
     seek_show(shown_progress);
-}
-void ui_np_pp_filled(int on) {
-    g_pp_filled = on;
 }
 void ui_np_backdrop_enabled(int on) {
     g_np_backdrop_on = on;
@@ -2819,10 +2816,7 @@ static void apply_accent(void)
         lv_obj_set_style_text_color(cover_note, th_braun() ? TC(TEXT_SECONDARY) : TC(FIXED_MEDIA_WHITE), LV_PART_MAIN);
     }
 
-    if (btn_pp && g_pp_filled) {
-        lv_obj_set_style_bg_color(btn_pp, np_col(), 0);
-        lv_obj_set_style_text_color(btn_pp, theme_on_color(np_col()), 0);
-    } else if (btn_pp) {
+    if (btn_pp) {
         lv_obj_set_style_text_color(btn_pp, th_braun() ? TC(ON_ACCENT) : th_zune() ? TC(TEXT_PRIMARY) : np_col(), LV_PART_MAIN);   /* Braun: white on the orange button */
     }
 

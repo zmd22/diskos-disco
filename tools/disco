@@ -308,8 +308,7 @@ def presets():
     """name -> saved number of every theme that can be chosen, read from the code."""
     head = (UI / "theme.h").read_text()
     ids = dict(re.findall(r"^#define (THEME_PRESET_\w+)\s+(\w+)", head, re.M))
-    names = {n.capitalize(): int(i) for i, n in re.findall(r'\[(\d+)\] = "(\w+)"', re.search(
-        r"^#define THEME_PRESET_NAMES_GENERATED.*", (UI / "theme_presets.inc").read_text(), re.M).group(0))}
+    names = {}
     for line in (UI / "theme.c").read_text().splitlines():
         if "[THEME_PRESET_" in line and '] = "' in line:
             names |= {n: int(ids.get(ids[k], ids[k])) for k, n in re.findall(r'\[(THEME_PRESET_\w+)\] = "([^"]+)"', line)}

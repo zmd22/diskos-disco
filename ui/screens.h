@@ -431,7 +431,6 @@ int  ui_take_art_applied(void);           /* 1 once after art (re)applied -> re-
 int  ui_np_seek_press(int x, int y);
 int  ui_np_cover_hit(int x, int y);      /* 1 = (x,y) is on the visible NP cover */
 void ui_np_seek_line(lv_obj_t *bar);     /* theme: seek on this straight bar/slider instead of the ring */
-void ui_np_pp_filled(int on);            /* theme: the play key is filled with the accent (recolour its fill) */
 void ui_np_backdrop_enabled(int on);     /* theme: 0 = no blurred cover behind Now Playing */
 int  ui_np_seek_move(int x, int y);
 int  ui_np_seek_pending(void);              /* the press is, or may still become, a seek */
@@ -460,7 +459,6 @@ void ui_show_volume(int vol);      /* show the on-screen volume bar (auto-hides)
 void home_create(lv_obj_t *root);
 void home_shortcuts_create(lv_obj_t *root);
 void home_shortcuts_refresh(void);
-void home_set_backdrop_enabled(int on);   /* 0 = no blurred cover behind Home (the theme's own background) */
 /* weather.c */
 void weather_fetch_async(void);
 void weather_poll(lv_timer_t *t);

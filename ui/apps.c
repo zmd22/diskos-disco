@@ -96,7 +96,7 @@ static const scdef_t SC[] = {
     { "menu",     "Menu",       LV_SYMBOL_LIST, 0 },                                  /* the main menu, for themes without one */
 };
 #define NSCDEF ((int)(sizeof SC / sizeof SC[0]))
-/* Ring, Braun and Stone have no main menu of their own: Shortcuts offers it as two pages, with the entries,
+/* A theme on the shared Home (Braun, Stone) has no main menu of its own: Shortcuts offers it as two pages, with the entries,
  * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
 int apps_menu_entry(void) {
     return !(th_disco_family() || th_null() || th_zune() || themed()->column);

@@ -45,6 +45,6 @@ from what is a program (screens). A downloaded theme may only ever bring values.
 
 | Theme | |
 |---|---|
-| Tide, Blink, Peek, Ring, Graphite | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use. Menus as one column of rows, as in Graphite, are `column` in `theme_module.h`: the shared screens lay themselves out for it |
-| Stone, Zune, Braun, Null, Disco | next, each with its own screens and many small differences |
+| Tide, Blink, Peek, Ring, Graphite, Stone | in their folders. The pairs of colours Tide and Peek share are in `ui/two_tone.c`, which any theme can use. Menus as one column of rows, as in Graphite, are `column` in `theme_module.h`: the shared screens lay themselves out for it |
+| Zune, Braun, Null, Disco | next, each with its own screens and many small differences |
 | Squash, Dunkel | last: other themes are built on them, so what is shared has to be separated from what is theirs |

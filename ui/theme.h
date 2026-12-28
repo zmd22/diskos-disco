@@ -53,7 +53,6 @@ int theme_two_tone_changed(void);                /* its mix was set (two_tone.h)
 #define THEME_PRESET_BRAUN2 14   /* retired: became Braun (theme_init) */
 #define THEME_PRESET_ZUNE 13   /* Zune HD / Metro-inspired round theme */
 int th_zune(void);
-#define THEME_PRESET_STONE 6
 int theme_preset_available(int preset);
 #define THEME_PRESET_SQUASH 12
 #define THEME_PRESET_SIMPLE THEME_PRESET_SQUASH /* saved ID / internal compatibility */
@@ -104,7 +103,7 @@ typedef enum { THEME_CASE_KEEP, THEME_CASE_UPPER, THEME_CASE_LOWER } theme_case_
 enum { THEME_PLAIN_HOME = 1, THEME_PLAIN_LIBRARY = 2, THEME_PLAIN_NOWPLAYING = 4 };
 struct theme_kit;
 typedef struct theme_def {
-    const char *name;                         /* the preset name (theme_presets.inc) */
+    const char *name;                         /* the name Settings shows */
     const lv_font_t *font[THEME_FONT_COUNT];  /* per font role; NULL = Default's font for that role */
     unsigned traits;                          /* 1 << theme_trait_t */
     theme_texture_t texture;

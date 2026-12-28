@@ -12,7 +12,7 @@ ids = {n: int(re.search(r"\.id = (\d+)", t).group(1)) for n, t in themes.items()
 if len(set(ids.values())) != len(ids): bad.append(f"two themes with one number: {ids}")
 # its functions (from its header), its faces, its settings; the bare word can mean something else ("Ring" is also a screensaver)
 names = {n: re.compile("|".join([rf"\bth_{n}\b", rf"\bTHEME_PRESET_{n.upper()}\b", rf"\bfont_{n}_\w+", rf"\btheme_(own_)?{n}\b", rf"\"{n}_", rf"themes/{n}/"] +
-         [rf"\b{w}\b" for w in re.findall(rf"\b{n}_\w+", (ui / f"themes/{n}/{n}.h").read_text())])) for n in themes}
+         [rf"\b{w}\b" for w in re.findall(rf"\b{n}_\w+", "".join(h.read_text() for h in (ui / f"themes/{n}").glob("*.h")))])) for n in themes}
 sources = [f for g in ("*.c", "*.h", "discshelf/*.c", "discshelf/*.h", "songsphere/*.h", "themes/*/*.c", "themes/*/*.h") for f in ui.glob(g) if not f.name.startswith(("font_", "sqlite3"))]
 for f in sources:
     if f.name == "system.c": continue                    # its reset list also clears what a removed theme left behind

@@ -2391,7 +2391,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[3], "theme-retirement")) {
         int requested = atoi(argv[1]), expected = theme_preset_available(requested) ? requested : THEME_PRESET_DISCO;
         assert(theme_preset() == expected && cfg_get_int("theme_preset", -1) == expected);
-        assert(THEME_PRESET_BRAUN == 9 && THEME_PRESET_STONE == 6);
+        assert(THEME_PRESET_BRAUN == 9);
         assert(!theme_def_find("something") && !theme_def_find("hi-fi") && !theme_def_find("terminal") && !theme_def_find("bauhaus") && !theme_def_find("blueprint") && !theme_def_find("zine"));
         puts("PASS: retired theme IDs migrate safely to Disco; visible IDs and definitions retained");
         return 0;

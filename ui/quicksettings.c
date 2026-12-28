@@ -1372,6 +1372,7 @@ static void brqs_create(lv_obj_t *root) {
 /* ==== A theme with a column: the drawer as a settings list - name left, state right - and brightness as
  * a pill bar between a small and a large sun. Taps and holds act as in Zune. ==== */
 enum { CQ_ROW_H = 30 };
+#define QS_TILES_MAX 6
 static lv_obj_t *g_cq_row[QS_TILES_MAX + 2], *g_cq_val[QS_TILES_MAX + 2], *g_cq_list, *g_cq_bright;
 static const char *cq_name(int id) {
     static const char *const names[Q_COUNT] = {[T_WIFI] = "Wi-Fi", [T_BT] = "Bluetooth", [T_LIB] = "Library", [T_RESCAN] = "Rescan", [T_MODE] = "Modes", [T_SET] = "Settings", [Q_EQ] = "Equalizer", [Q_SEARCH] = "Search", [Q_QUEUE] = "Queue", [Q_UPNEXT] = "Up Next", [Q_SHORTCUTS] = "Shortcuts", [Q_WEATHER] = "Weather", [Q_LYRICS] = "Lyrics", [Q_INFO] = "Song Info", [Q_IMMERSIVE] = "Immersive", [Q_FOLDERS] = "Folders", [Q_FAVS] = "Favourites", [Q_PLAYBACK] = "Play Mode", [Q_SHUFFLE] = "Shuffle", [Q_SLEEP] = "Sleep"};

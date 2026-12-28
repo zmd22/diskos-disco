@@ -330,7 +330,6 @@ static const uint32_t DEFAULT_LIGHT[THEME_CLR_COUNT] = {
     [THEME_CLR_USAGE_BAND] = 0xD1D1D6,
 };
 
-#include "theme_presets.inc"   /* generated: tools/gen_theme_presets.py */
 
 typedef struct {
     const char *name;
@@ -339,7 +338,6 @@ typedef struct {
 static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_BRAUN[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_NULL[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT], FORK_ZUNE[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
-    THEME_PRESETS_GENERATED
     [THEME_PRESET_BRAUN] = { "Braun", FORK_BRAUN[0], FORK_BRAUN[1] },
     [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_NULL] = { "Null", FORK_NULL[0], FORK_NULL[1] },
@@ -349,7 +347,6 @@ static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
- THEME_PRESET_NAMES_GENERATED,
  [THEME_PRESET_BRAUN] = "Braun", [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_NULL] = "Null", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel", [THEME_PRESET_ZUNE] = "Zune" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
@@ -363,7 +360,7 @@ static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
     {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO}, {70, THEME_PRESET_NULL},
-    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}, {100, THEME_PRESET_BRAUN}, {110, THEME_PRESET_STONE}
+    {80, THEME_PRESET_SIMPLE}, {90, THEME_PRESET_ZUNE}, {100, THEME_PRESET_BRAUN}
 };
 static int g_nshown;
 static void theme_modules_init(void) {
@@ -381,7 +378,7 @@ static void theme_modules_init(void) {
         g_shown[at].place = m->place;
         g_shown[at].id = m->id;
     }
-    for (int i = 0; theme_modules[i]; i++) theme_modules[i]->palettes();
+    for (int i = 0; theme_modules[i]; i++) if (theme_modules[i]->palettes) theme_modules[i]->palettes();
 }
 int theme_shown_count(void) {
     return g_nshown;
@@ -1140,7 +1137,7 @@ char *theme_lower(char *dst, int cap, const char *src) {
 }
 /* A header title set after its header was laid out (a playlist's name) that is too wide for its box steps down the
  * theme's smaller faces rather than ending in "...", its last line staying where it was. Chosen before the text is
- * set: a dotted label edits its own copy. A title form may add a little (the terminal's "~/"): measured with it. */
+ * set: a dotted label edits its own copy. */
 #define TITLE_STEPPED THEME_TITLE_STEPPED
 const char theme_title_tag = 0;
 /* a title's next smaller face: a display-face theme steps inside its own face first (HEADER_SM), so titles don't
@@ -1158,7 +1155,7 @@ static void title_face(lv_obj_t *l, const char *text) {
     int room = lv_obj_get_content_width(l);
     if (room <= 0) return;
     char m[168];
-    lv_snprintf(m, sizeof m, "%s%s", theme_kit()->title ? "~/" : "", text);
+    lv_snprintf(m, sizeof m, "%s", text);
     const lv_font_t *f = hf;
     for (int k = 0; k < 4; k++) {
         lv_point_t sz;
@@ -1185,15 +1182,13 @@ void theme_title_text(lv_obj_t *label, const char *text) {
      * picks its dots against that box: a longer title wrapped, became "..." and then shrank to fit the dots. Set the
      * text at the title's widest instead, so it dots only past that, then let it take its content size again. */
     int fit = lv_obj_get_style_width(label, 0) == LV_SIZE_CONTENT && lv_label_get_long_mode(label) == LV_LABEL_LONG_SCROLL_CIRCULAR;
-    if (fit && theme_kit()->title_fit) theme_kit()->title_fit(label, buf);   /* the theme sizes it for this text */
-    else if (fit) {
+    if (fit) {
         int32_t mw = lv_obj_get_style_max_width(label, 0);
         if (mw <= 0 || mw >= LV_COORD_MAX || LV_COORD_IS_PCT(mw)) mw = lv_obj_get_content_width(lv_obj_get_parent(label));
         lv_obj_set_width(label, mw);
         lv_obj_update_layout(label);
     }
-    if (theme_kit()->title) theme_kit()->title(label, buf);   /* the theme's title form (e.g. "~/library") */
-    else lv_label_set_text(label, buf);
+    lv_label_set_text(label, buf);
     if (fit) lv_obj_set_width(label, LV_SIZE_CONTENT);
 }
 

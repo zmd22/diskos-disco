@@ -1949,7 +1949,6 @@ static int column_detail_list(const setting_t *s, int v) {
         int i = is_theme ? theme_shown(r) : (is_variant && n == 3) ? VARIANT_ORDER[r] : r;
         char nm[40];
         snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));
-        if (is_theme && nm[0] >= 'a' && nm[0] <= 'z' && !strchr(nm, '_')) nm[0] -= 'a' - 'A';   /* "stone" -> "Stone" */
         lv_obj_t *row = col->row(list, nm, 0);
         if (s->opts == i18n_lang_names) lv_obj_set_style_text_font(lv_obj_get_child(row, 0), TF(USER_16), 0);   /* native names: any script */
         ui_on(row, column_choice_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "settings.detail_choice", UI_CORE);
@@ -2423,13 +2422,7 @@ void setting_detail_refresh(void) {
                 x = 74;
             }
             lv_obj_t *lbl = lv_label_create(row);
-            if (is_theme) {
-                char nm[32];
-                snprintf(nm, sizeof nm, "%s", tr(s->opts[i]));      /* "stone" -> "Stone" */
-                if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 'a' - 'A';
-                lv_label_set_text(lbl, nm);
-            }
-            else lv_label_set_text(lbl, tr(s->opts[i]));
+            lv_label_set_text(lbl, tr(s->opts[i]));
             if (is_gif(s)) {
                 lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
                 lv_obj_set_size(lbl, 200, lv_font_get_line_height(TF(USER_16)));

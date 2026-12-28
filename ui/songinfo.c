@@ -567,7 +567,7 @@ void songinfo_create(lv_obj_t *root)
         kit_keep(g_title);
         kit_keep(g_artist);
     }
-    if (!th_disco_family() && !th_null()) {   /* Ring, Braun, Stone (Zune and Graphite left above) */
+    if (!th_disco_family() && !th_null()) {   /* Zune and Graphite left above */
         lv_obj_set_height(list, 308 - lv_obj_get_style_y(list, 0) - 4);
         autotag_button(root, 312);
     }

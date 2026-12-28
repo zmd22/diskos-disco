@@ -54,14 +54,14 @@ static lv_font_t g_wxfont, g_wxicons;
 int saver_style_get(void) {
     int v = cfg_get_int(SAVER_STYLE_KEY, SAVER_THEME);
     if (v <= SAVER_THEME || v >= SAVER_STYLES) v = SAVER_THEME;
-    /* Stone, a custom theme and Ring until it has its own: Ring is their screensaver */
+    /* a theme without one of its own: Ring is its screensaver */
     if (v == SAVER_THEME && !own_theme() && !th_disco_family() && !th_null() && !th_braun() && !th_zune() && !themed()->saver.create) return SAVER_RING;
     return v;
 }
 void saver_style_migrate(void) {
     if (cfg_get_int(SAVER_STYLE_KEY, -1) >= 0) return;
-    int old = cfg_get_int("saver_style", 5), used = theme_preset() == 8 || theme_preset() == THEME_PRESET_STONE || theme_custom_active();
-    /* everyone has the old key at 5 (Ring), but only these themes (8 is the one called Ring) ever showed it: elsewhere the theme's own stays */
+    int old = cfg_get_int("saver_style", 5), used = theme_preset() == 8 || theme_preset() == 6 || theme_custom_active();
+    /* everyone has the old key at 5 (Ring), but only these themes (8 was called Ring, 6 is Stone) ever showed it: elsewhere the theme's own stays */
     cfg_set_int(SAVER_STYLE_KEY, used && old >= 0 && old < 5 ? old + 1 : SAVER_THEME);
 }
 
@@ -82,7 +82,7 @@ static const lv_font_t *clock_face(void) {
     if (themed()->saver_clock) return themed()->saver_clock;
     return th_disco() ? &font_disco_76 :
            th_zune() ? &font_zune_light_96 : th_null() ? &null_pixel_70 :
-           th_squash() || theme_preset() == THEME_PRESET_STONE ? &diskos_stone_clk_64 : &font_saver_100;
+           th_squash() ? &diskos_stone_clk_64 : &font_saver_100;
 }
 /* for names and translated words: a theme without type of its own has no accents and no Japanese behind TF() */
 static const lv_font_t *names(const lv_font_t *f, int px) {

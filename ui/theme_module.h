@@ -31,7 +31,7 @@ typedef struct theme_module {
     const char *cfg, *cfg_app;                  /* its saved settings begin with these; also on the reset list (system.c) */
 
     /* colours */
-    uint32_t (*pal)[THEME_CLR_COUNT];           /* dark, light; palettes() fills them once at the start */
+    uint32_t (*pal)[THEME_CLR_COUNT];           /* dark, light; palettes(), if there, fills them once at the start */
     void (*palettes)(void);
     int (*cover_colour)(uint32_t rgb);          /* the cover's colour is another one: 1 if that changed something */
     struct two_tone *two_tone;                  /* the whole screen is two colours and the shades between them (two_tone.h), NULL = it isn't */
