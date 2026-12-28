@@ -866,11 +866,8 @@ void *ds_smb_worker(void *unused) {
         int ok;
         s->failure[0] = 0;
         s->operation = command == 2 ? "Download selection" : "Load SMB folder";
-        if (command == 2) {
-            int previous_pm = ds_wifi_copy_begin();
-            ok = download_selected(s, n, replace, resume);
-            ds_wifi_copy_end(previous_pm);
-        } else {
+        if (command == 2) ok = download_selected(s, n, replace, resume);
+        else {
             char path[PATHCAP];
             ok = resolve(s, req.id, path);
             if (ok && command != 3) ok = list_directory(s, path, 0);

@@ -12,6 +12,7 @@
 #include "lvgl/lvgl.h"
 #include "lvgl/src/draw/lv_image_decoder_private.h"   /* poster: decode the cover once into RAM */
 #include "art.h"
+#include "discfw.h"
 #include "ipc.h"
 #include "sdio.h"
 #include "musicdb.h"   /* persistent per-song accent cache */
@@ -2875,13 +2876,6 @@ static void ui_header_back_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) screen_back();
 }
 
-int ui_round_width(int y, int margin) {
-    int dy = y < 180 ? 180 - y : y - 180;
-    if (dy >= 180) return 0;
-    int w = 2 * (int)sqrtf((float)(180 * 180 - dy * dy)) - 2 * margin;
-    return w > 0 ? w : 0;
-}
-
 int ui_edge_nav(void) {   /* 1 = this theme puts Back on the screen's left edge (screens with their own headers follow) */
     return theme_kit()->header != theme_kit_default.header || theme_trait(THEME_TRAIT_DOT_TITLES);
 }
@@ -5639,31 +5633,11 @@ void ui_set_prewarm_mode(int m) {
     g_prewarm_mode = (m < 0) ? 0 : (m > 2 ? 2 : m);
 }   /* 0=off 1=idle 2=idle&charging */
 
-static int pw_temp_dc(void) {            /* battery temp, tenths-C; -1 on read failure */
-    /* asked once a song during a sweep; each reading goes over the battery chip's slow bus, so one serves for 5 s */
-    static int last = -1;                /* the worker thread's own */
-    static time_t at;
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    if (last >= 0 && now.tv_sec - at < 5) return last;
-    FILE *f = fopen("/sys/class/power_supply/cw221X-bat/temp", "r");
-    if (!f) return -1;
-    int t = -1;
-    if (fscanf(f, "%d", &t) != 1) t = -1;
-    fclose(f);
-    last = t;
-    at = now.tv_sec;
-    return t;
-}
-static int pw_charging(void) {
-    /* cw221X exposes NO `status` node - charging shows via current_now (1=charging, 0=battery on
-     * this driver). The old `status` read always failed -> prewarm mode "idle & charging" never ran. */
-    long cur = 0;
-    FILE *f = fopen("/sys/class/power_supply/cw221X-bat/current_now", "r");
-    if (!f) return 0;
-    if (fscanf(f, "%ld", &cur) != 1) cur = 0;
-    fclose(f);
-    return cur > 0;
+static int pw_battery(int *charging) {   /* its temperature in tenths of a degree, -1 = not known */
+    discfw_battery_t b;
+    int ok = discfw_battery(&b);
+    if (charging) *charging = ok && !strcmp(b.state, "charging");
+    return ok ? b.temp : -1;
 }
 /* 1 if the user-selected window currently allows background work. IDLE is mandatory
  * for every active mode: never decode while the user is actively looking at the screen
@@ -5672,8 +5646,9 @@ static int pw_window_open(void) {
     int m = g_prewarm_mode;
     if (m == 0) return 0;
     if (!ui_main_is_idle()) return 0;   /* screen dimmed/off required */
-    if (m == 2) return pw_charging();     /* idle & charging */
-    return 1;                          /* m==1: when idle */
+    int charging;
+    pw_battery(&charging);
+    return m == 1 || charging;
 }
 
 /* Block until heat + the live decode allow another ffmpeg. Shared by both prewarm phases. */
@@ -5683,7 +5658,7 @@ static void pw_wait_window(int *hot) {
             usleep(500000);
             continue;
         }
-        int t = pw_temp_dc();                       /* battery temp, tenths-C; fail-closed if unreadable */
+        int t = pw_battery(NULL);                       /* battery temp, tenths-C; fail-closed if unreadable */
         if (t < 0) {
             sleep(15);
             continue;
@@ -5774,7 +5749,7 @@ static void *art_prewarm_worker(void *arg)
         }   /* not allowed now -> wait (wake for queued covers) */
 
         /* temp throttle: fail-closed if unreadable; hysteresis pause >=42C, resume <40C. */
-        int t = pw_temp_dc();
+        int t = pw_battery(NULL);
         if (t < 0) {
             sleep(15);
             continue;

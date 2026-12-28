@@ -272,6 +272,7 @@ def act(words):
 def sim_stop():
     for name in ("mq_ui", "discsys", "mpd"):
         subprocess.run(["pkill", "-x", name])
+    subprocess.run(["pkill", "-f", "dev/fake_discd.py /run/"])
     for _ in range(40):
         if subprocess.run(["pgrep", "-x", "mq_ui|discsys|mpd"], stdout=subprocess.DEVNULL).returncode:
             return
@@ -288,6 +289,7 @@ def sim_services():
     run("sh", SIM / "bin/mpd.sh", SIM / "mpd.conf", cwd=SIM)
     subprocess.Popen([SIM / "bin/discsys", "--fake-hw"], env=env, cwd=SIM, stdout=open(SIM / "discsys.log", "w"), stderr=subprocess.STDOUT,
                      start_new_session=True)
+    subprocess.Popen([sys.executable, HERE / "fake_discd.py", "/run/discd.sock"], start_new_session=True)
     time.sleep(0.7)
     subprocess.run(["mpc", "-q", "pause"], env={**env, "MPD_HOST": "/run/mpd.sock"}, stderr=subprocess.DEVNULL)
     return env

@@ -7,10 +7,11 @@ import re, subprocess, tempfile
 app = Path(__file__).resolve().parents[1]
 src = (app/'power.c').read_text()
 # Keep production functions and state; replace only hardware/process interfaces.
-src = re.sub(r'^#include .*$', '', src, flags=re.M)
+src = re.sub(r'^#include .*$', '', src, flags=re.M).replace('discfw_send(', 'fake_send(')
 prefix = r'''
 #include "power.h"
 #include "sqlite3.h"
+#include "discfw.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -26,7 +27,8 @@ static unsigned lv_tick_get(void){return now;}
 static uint32_t ui_position_still_ms(void){return audio?0:now;}   /* audio playing: the position moves; otherwise still since start (main.c) */
 static unsigned ipc_generation(void){return gen;}
 static int cfg_get_int(const char*k,int d){return !strcmp(k,"idle_off_idx")?idle_idx:d;}
-static int discfw_send(const char*f,...){assert(!strcmp(f,"poweroff"));if(handoff_fail)return -1;sent++;return 0;}
+int discfw_battery(discfw_battery_t*b){memset(b,0,sizeof *b);return 0;}
+static int fake_send(const char*f,...){assert(!strcmp(f,"poweroff"));if(handoff_fail)return -1;sent++;return 0;}
 static void ui_shutdown_screen(int restart){(void)restart;shown++;}
 static void ui_shutdown_hide(void){}
 static void ui_toast(const char*m){(void)m;}

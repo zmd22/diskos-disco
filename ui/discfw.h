@@ -11,7 +11,10 @@ typedef struct {
     int volume_pct;            /* 0..100, -1 until discsys reports it */
     char mode[16];             /* "player", "storage", "usbdac", "btrx", "airplay", "rtp" */
     char out[8];               /* "dac", "bt", "usb" */
+    int  uac_rate;             /* USB DAC: the computer's sample rate, 0 = nothing plays */
     int shutting_down;         /* 1 = switching off, 2 = restarting */
+    int screen_off;            /* discsys has the screen off: panel and touch sleep, only a button or discfw_screen(1) wakes them */
+    unsigned screen_offs;      /* how often it went off: off and on again can both have happened since the last look */
     unsigned button_seq;       /* goes up with every button press and every change of the screen that discsys reports */
     int lowbat_s;              /* the battery is empty: seconds until discfw switches off, 0 = no */
     struct {                   /* update over Wi-Fi, as discsys reports it */
@@ -49,6 +52,8 @@ typedef struct {
     int temp;                  /* 0.1 degrees C */
     int limit;                 /* charging stops here, 100 = no limit (also while it is skipped once) */
     int skip;                  /* the limit is skipped until the cable comes out */
+    int cycles;                /* charge cycles as the gauge counts them, -1 = not known */
+    char health[16];           /* the gauge's word, "" = not known */
     char state[12];            /* "battery", "charging", "full", "held" (at the limit), "hot", "idle" */
     int powered;               /* on external power */
     uint32_t seq;              /* counts the readings */
@@ -74,6 +79,8 @@ void discfw_databases(void);                           /* creates Disco's librar
 void discfw_start(void);                               /* connects in the background and stays connected */
 int  discfw_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* one command line; 0 = sent, -1 = no service */
 int  discfw_set(const char *key, int value);           /* change a discfw setting */
+int  discfw_brightness(int level);                     /* 1..40, what discsys lights the screen with; sent again when the link comes back */
+int  discfw_screen(int on);                            /* 1: panel, touch and light on; 0: all off, as with the power button */
 void discfw_get_state(discfw_state_t *out);
 int  discfw_take_toast(char *out, int cap);            /* 1 if discsys has a message for the user */
 void discfw_on_volume(void (*cb)(int pct));            /* called on the link's thread; set before discfw_start */
@@ -87,6 +94,7 @@ int  discfw_bt_take_result(void);                      /* how the last request e
 int  discfw_take_wifi(void);                           /* Wi-Fi was switched, here or elsewhere: 1/0, -1 = nothing new */
 void discfw_keys_send(void);                           /* tell discsys what the volume keys do, from the settings table */
 void discfw_mpd_net(int on);                           /* open or close MPD's network port (it has no password) */
+int  discfw_volup_held(void);                           /* 1 held down, 0 not, -1 can't tell */
 const char *discfw_touch_dev(void);                    /* the touchscreen's /dev/input node, found by name */
 void discfw_log_open(void);                            /* messages go to /run/disco.log instead of the serial console */
 int  discfw_field(const char *line, const char *key, char *out, int cap);       /* key=value with %XX decoding; 1 = found */

@@ -24,26 +24,16 @@
 #include <string.h>
 #include <stdlib.h>
 
-/* Wi-Fi settings (SCR_WIFI) + a details screen (SCR_WIFI_INFO).
- * Radio on/off reuses the stock /usr/bin/wifi_up.sh / wifi_down.sh (rfkill +
- * wpa_supplicant + udhcpc).  Scan/connect drive the running supplicant via
- * `wpa_cli -i wlan0`.  Connecting writes the network in and `save_config`s it
- * to /usr/data/wpa_supplicant.conf (update_config=1), so it persists.
- * Round-screen-aware: the top corners stay clear (only back chevron + centred
- * title); the on/off switch + scan button share one row in the wide centre
- * band.  The list itself carries state (connected ✓ row / "Wi-Fi is off" /
- * "Scanning" / "No networks") so there is no redundant status line.
- * NB: connecting to a DIFFERENT AP drops the laptop deploy link - recover over
- * serial if needed. */
-
+/* Wi-Fi settings (SCR_WIFI) and the joined network's details (SCR_WIFI_INFO). discfw owns the radio (wifi.enabled) and keeps
+ * wpa_supplicant running. Scanning, joining and forgetting go to the supplicant's own socket, just as discfw's service does
+ * it; docs/WHY.md says why not through that service. */
 
 static lv_obj_t *g_sw, *g_list;
 static caps_t g_caps, g_info;                              /* the bands of the screen / of the details (caps.h) */
 static int g_cur_sig = -100;                               /* signal of the joined network (dBm), from the last scan */
 static lv_timer_t *g_scan_timer;
 static lv_timer_t *g_conn_timer;      /* non-NULL while a user connect is being polled */
-static uint32_t    g_wifi_last_start = 0;   /* last wifi_up.sh launch (shared: toggle + keepalive) */
-static int         g_sanitize_pending = 1;  /* sanitize saved nets once the supplicant is up (set on 1st run + each (re)launch) */
+static int         g_sanitize_pending = 1;  /* wifi_sanitize_savenets() still to run on this supplicant */
 static char g_pending_ssid[64];   /* SSID awaiting a password from the keyboard */
 static char g_cur_ssid[64];       /* currently-connected SSID (to mark the list) */
 static lv_obj_t *g_info_list;     /* details screen */
@@ -55,13 +45,9 @@ static void scan_stop(void) {
     caps_busy(&g_caps, 0);
 }
 
-/* ---- tiny local copies of settings.c's header helpers ------------------- */
-
-/* ---- shell helpers ------------------------------------------------------ */
-
 /* One wpa_cli command. Its answer goes to out (NULL: not wanted). Returns 0 if the supplicant didn't answer.
- * On discfw the command goes straight to the supplicant's socket: a shell and a wpa_cli for each one held the interface
- * up for tens of ms, and joining a network takes ten of them. */
+ * Straight to its socket: a shell and a wpa_cli for each one held the interface up for tens of ms, and joining a network
+ * takes ten of them. */
 #ifndef WPA_SOCK                   /* the test uses its own */
 #define WPA_SOCK "/run/wpa_supplicant/wlan0"
 #define WPA_ME   "/run/disco-wpa"
@@ -91,8 +77,7 @@ static int wcli(const char *args, char *out, int cap) {
     out[got > 0 ? got : 0] = 0;
     return got > 0;
 }
-static char *wcli_all(const char *args, size_t max) {
-    (void)max;                                             /* the supplicant answers in one packet of at most 4 KB */
+static char *wcli_all(const char *args) {
     char *b = malloc(16384);
     if (b && !wcli(args, b, 16384)) {
         free(b);
@@ -176,18 +161,14 @@ static int wifi_radio_on(void) {
     return access(WPA_SOCK, F_OK) == 0;                    /* the supplicant takes it away when it ends */
 }
 
-/* The radio as it really is (wpa_supplicant running), not the saved "wifi_on" intent: a /proc walk, no shell, cheap
- * enough for the Quick Settings tile's once-a-second paint. Both the tile and its tap use this. */
-static int g_live_cached = -1;
+/* The radio as it really is (wpa_supplicant running), not the saved "wifi_on". For the Quick Settings tile and its tap. */
 int wifi_radio_live(void) {
     return wifi_radio_on();
 }
 
 /* ---- persistence / auto-reconnect hardening ----------------------------- */
-/* Make the running supplicant's config writable, keep every saved network a candidate
- * for auto-join (not just the last-selected), and drop stale per-network channel pins
- * (a network locked to a frequency the AP has since left never associates). Run on each
- * supplicant bring-up and after a user connect. */
+/* Every saved network may be joined by itself again, not just the last one chosen (select_network switches the others off).
+ * Runs when a supplicant comes up and after a join. */
 /* wpa_cli only responds once the control interface is up - pidof can be true well before
  * that, so a ping (PONG) is the real "ready" signal. */
 static int wpa_ready(void) {
@@ -201,20 +182,6 @@ static int wifi_sanitize_savenets(void) {
     if (!wpa_ready()) return 0;                            /* supplicant not (yet) accepting wpa_cli */
     wcli("set update_config 1", NULL, 0);   /* else save_config silently fails */
     wcli("enable_network all", NULL, 0);    /* any known net can auto-join */
-    char buf[4096];
-    wcli("list_networks", buf, sizeof buf);
-    char *l = strchr(buf, '\n');
-    if (l) l++;               /* skip header row */
-    while (l && *l) {
-        int nid;
-        if (sscanf(l, "%d", &nid) == 1) {
-            char c[96];
-            snprintf(c, sizeof c, "set_network %d frequency 0", nid);
-            wcli(c, NULL, 0);                                   /* clear stale channel lock */
-        }
-        l = strchr(l, '\n');
-        if (l) l++;
-    }
     wcli("save_config", NULL, 0);
     return 1;
 }
@@ -226,34 +193,22 @@ static void radio_down(void) {
     discfw_set("wifi.enabled", 0);
 }
 
-/* Seed diskOS's own Wi-Fi on/off intent from stock SYSCONFIG.WIFI_STATUS the first time
- * only; thereafter diskOS owns "wifi_on" (the toggle persists every change), so the
- * keepalive can distinguish "supplicant died" from "user turned Wi-Fi off". */
+/* "wifi_on" is what the screens show; discfw's own setting is the one that counts. The first start takes it from there. */
 void wifi_init_intent(void) {
     if (cfg_get_int("wifi_on", -1) >= 0) return;           /* already owned */
-    /* first start: as discfw has it */
     cfg_set_int("wifi_on", access("/usr/data/discfw/wifi/enabled", F_OK) == 0);
-    return;
 }
 
-/* Keepalive: whenever Wi-Fi should be on but wpa_supplicant isn't running (died, never
- * started, radio glitch) (re)start it, so a known network returning in range auto-joins.
- * Sanitize saved nets once the supplicant is up after each (re)launch - driven by a pending
- * flag (set on first run + every launch we initiate, cleared after one run), so it's
- * deterministic and idempotent regardless of pid reuse or a transient pidof miss. Enforce a
- * deliberate OFF against a late in-flight wifi_up. Self-rate-limited: safe to call each loop. */
+/* Every 5 s from the main loop: follow discfw's setting, and see to a supplicant that has just come up. */
 void wifi_supervise(void) {
     static uint32_t last_check = 0;
     static int      first = 1;
-    if (!first && lv_tick_elaps(last_check) < 5000) return;   /* check ~every 5s */
+    if (!first && lv_tick_elaps(last_check) < 5000) return;
     first = 0;
     last_check = lv_tick_get();
-
-    int up   = wifi_radio_on();
-    /* discfw keeps the supplicant running by itself, and its setting is the one that counts: "wifi_on" follows it */
     int now = discfw_take_wifi();
     if (now >= 0) cfg_set_int("wifi_on", now);
-    if (up && g_sanitize_pending && !g_conn_timer && wifi_sanitize_savenets()) g_sanitize_pending = 0;
+    if (g_sanitize_pending && !g_conn_timer && wifi_radio_on() && wifi_sanitize_savenets()) g_sanitize_pending = 0;
 }
 
 /* centred grey placeholder shown in the list area for non-network states */
@@ -774,7 +729,7 @@ static void scan_fill(void) {
     snprintf(g_cur_ip, sizeof g_cur_ip, "%s", cs[0] ? cip : "");
     g_cur_sig = -100;
 
-    char *buf = wcli_all("scan_results", 1 << 20);
+    char *buf = wcli_all("scan_results");
     if (!buf) {
         list_msg("Couldn't scan Wi-Fi");
         return;
@@ -821,7 +776,7 @@ static void start_scan(void) {
 }
 
 /* ---- radio toggle ------------------------------------------------------- */
-/* wifi_up.sh runs async, so wpa_supplicant isn't up the instant the switch flips.
+/* discfw starts the radio in the background, so wpa_supplicant isn't up the instant the switch flips.
  * Show "Turning on Wi-Fi..." and poll until the radio is actually up before
  * scanning (otherwise start_scan() would immediately report "Wi-Fi is off"). */
 static lv_timer_t *g_radio_timer;
@@ -845,9 +800,8 @@ static void sw_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) return;
     int on = lv_obj_has_state(g_sw, LV_STATE_CHECKED);
     if (on) {
-        cfg_set_int("wifi_on", 1);               /* persist intent -> keepalive keeps it up */
+        cfg_set_int("wifi_on", 1);              
         radio_up();
-        g_wifi_last_start = lv_tick_get();       /* let the keepalive back off (no duplicate launch) */
         g_sanitize_pending = 1;                  /* sanitize this instance once it's up */
         list_msg("Please wait...");
         hdr_set(WS_TURNING, "");
@@ -855,7 +809,7 @@ static void sw_cb(lv_event_t *e) {
         if (g_radio_timer) lv_timer_del(g_radio_timer);
         g_radio_timer = lv_timer_create(radio_on_poll_cb, 700, NULL);
     } else {
-        cfg_set_int("wifi_on", 0);               /* set OFF before down so keepalive won't resurrect */
+        cfg_set_int("wifi_on", 0);              
         if (g_radio_timer) {
             lv_timer_del(g_radio_timer);
             g_radio_timer = NULL;
@@ -875,14 +829,12 @@ static void sw_cb(lv_event_t *e) {
 }
 
 /* Quick Settings tile short-press: flip the radio + persist intent, no screen-specific UI.
- * Mirrors sw_cb's radio actions (keepalive enforces the intent). Returns the new state. */
+ * Mirrors sw_cb's radio actions. Returns the new state. */
 int wifi_toggle(void) {
     int on = !wifi_radio_on();               /* flip what the radio IS (checked now), not what was last asked for */
-    g_live_cached = -1;                      /* the tile reads the radio afresh after a flip */
     cfg_set_int("wifi_on", on);
     if (on) {
         radio_up();
-        g_wifi_last_start = lv_tick_get();   /* let the keepalive back off (no duplicate launch) */
         g_sanitize_pending = 1;              /* sanitize this instance once it's up */
     } else {
         if (g_radio_timer) {

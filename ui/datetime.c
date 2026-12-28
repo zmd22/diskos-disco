@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 /* datetime.c - Settings > System > Set Date & Time (SCR_DATETIME): day / month / year and hour / minute rollers,
- * then Set: the system clock (settimeofday) and the battery-backed RTC (hwclock -w, off the UI thread). Parity with
- * stock, whose UI sets the time itself the same way. The time zone is chosen separately (Settings > Time Zone). */
+ * then Set. The time zone is chosen separately (Settings > Time Zone). */
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
 #include "config.h"
+#include "discfw.h"
 #include "zune_dial.h"
 #include <stdio.h>
 #include <string.h>
@@ -50,6 +50,21 @@ static lv_obj_t *roller(lv_obj_t *parent, const char *opts, int sel, int w, int 
     return r;
 }
 
+/* The clock is set here, so the screens show it at once; discfw sets it too and keeps it over a restart. */
+static void clock_apply(struct tm *tm, const char *done) {
+    time_t t = mktime(tm);
+    struct timeval tv = { .tv_sec = t, .tv_usec = 0 };
+    if (t == (time_t)-1 || settimeofday(&tv, NULL) != 0) {
+        ui_toast("Couldn't set the time");
+        return;
+    }
+    discfw_send("time set %ld", (long)t);
+    ui_clock_refresh();
+    char msg[64];
+    snprintf(msg, sizeof msg, "%s%s", done, !cfg_get_int("auto_time", 1) ? "" : done[0] == 'T' ? " - Wi-Fi may correct it" : " - wi-fi may correct it");
+    ui_toast(msg);
+    screen_back();
+}
 static void set_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     struct tm tm;
@@ -61,15 +76,7 @@ static void set_cb(lv_event_t *e) {
     tm.tm_hour = (int)lv_roller_get_selected(r_hour);
     tm.tm_min  = (int)lv_roller_get_selected(r_min);
     tm.tm_isdst = -1;                                  /* the zone's own rule for that date */
-    time_t t = mktime(&tm);
-    struct timeval tv = { .tv_sec = t, .tv_usec = 0 };
-    if (t == (time_t)-1 || settimeofday(&tv, NULL) != 0) {
-        ui_toast("Couldn't set the time");
-        return;
-    }
-    ui_clock_refresh();
-    ui_toast(cfg_get_int("auto_time", 1) ? "Time set - Wi-Fi may correct it" : "Time set");
-    screen_back();
+    clock_apply(&tm, "Time set");
 }
 
 static void back_cb(lv_event_t *e) {
@@ -255,15 +262,7 @@ static void zt_set(lv_event_t *e) {
     tm.tm_hour = zt_h;
     tm.tm_min = zt_m;
     tm.tm_isdst = -1;
-    time_t t = mktime(&tm);
-    struct timeval tv = { .tv_sec = t, .tv_usec = 0 };
-    if (t == (time_t)-1 || settimeofday(&tv, NULL) != 0) {
-        ui_toast("Couldn't set the time");
-        return;
-    }
-    ui_clock_refresh();
-    ui_toast(cfg_get_int("auto_time", 1) ? "time set - wi-fi may correct it" : "time set");
-    screen_back();
+    clock_apply(&tm, "time set");
 }
 static void ztime_page(void) {
     lv_obj_clean(g_root);

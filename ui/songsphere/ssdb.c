@@ -61,65 +61,6 @@ static const char *col(sqlite3_stmt *st, int i) {
 }
 
 #define OWNER "COALESCE(NULLIF(ALBUM_ARTIST,''),ARTIST,'')"
-int ssdb_items(int kind, ss_item_t **out) {
-    *out = NULL;
-    if (!g_lib) return -1;
-    char sql[1400];
-    const char *grp = kind == SS_ALBUM ? "ALBUM" : OWNER;
-    snprintf(sql, sizeof sql,
-        "WITH A AS (SELECT %s AS K, MIN(O) AS MN, MAX(O) AS MX, COUNT(*) AS N FROM (SELECT ALBUM, ARTIST, ALBUM_ARTIST, %s AS O "
-        "FROM SONG WHERE PATH NOT LIKE '%%.m4b') WHERE IFNULL(%s,'')<>'' GROUP BY 1)%s "
-        "SELECT A.K, A.MN, A.MX, A.N, %s, X.X, X.Y FROM A %s LEFT JOIN ss.PLACE X ON X.KIND=%d AND X.KEY=A.K "
-        "ORDER BY 5 DESC, A.K COLLATE NOCASE;",
-        grp, OWNER, grp,
-        g_has_stats ? (kind == SS_ALBUM ? ", P AS (SELECT S.ALBUM AS K, SUM(P.PLAYS) AS PL FROM PLAY_STATS P JOIN SONG S ON S.PATH=P.PATH GROUP BY 1)"
-                                        : ", P AS (SELECT " "COALESCE(NULLIF(S.ALBUM_ARTIST,''),S.ARTIST,'')" " AS K, SUM(P.PLAYS) AS PL FROM PLAY_STATS P JOIN SONG S ON S.PATH=P.PATH GROUP BY 1)")
-                    : "",
-        g_has_stats ? "IFNULL(P.PL,0)" : "0", g_has_stats ? "LEFT JOIN P ON P.K=A.K" : "", kind);
-    sqlite3_stmt *st;
-    if (sqlite3_prepare_v2(g_lib, sql, -1, &st, NULL) != SQLITE_OK) return -1;
-    int cap = 256, n = 0;
-    ss_item_t *v = malloc((size_t)cap * sizeof *v);
-    while (v && sqlite3_step(st) == SQLITE_ROW) {
-        if (n == cap) {
-            cap *= 2;
-            ss_item_t *nv = realloc(v, (size_t)cap * sizeof *v);
-            if (!nv) {
-                free(v);
-                v = NULL;
-                break;
-            }
-            v = nv;
-        }
-        ss_item_t *it = &v[n++];
-        memset(it, 0, sizeof *it);
-        snprintf(it->name, sizeof it->name, "%s", col(st, 0));
-        if (kind == SS_ALBUM) snprintf(it->sub, sizeof it->sub, "%s", strcmp(col(st, 1), col(st, 2)) ? "Various Artists" : col(st, 1));
-        it->songs = sqlite3_column_int(st, 3);
-        it->plays = sqlite3_column_int(st, 4);
-        it->placed = sqlite3_column_type(st, 5) != SQLITE_NULL;
-        it->x = (float)sqlite3_column_double(st, 5);
-        it->y = (float)sqlite3_column_double(st, 6);
-    }
-    sqlite3_finalize(st);
-    if (!v) return -1;
-    *out = v;
-    return n;
-}
-int ssdb_get(int kind, const char *key, float *x, float *y) {
-    sqlite3_stmt *st;
-    int ok = 0;
-    if (!g_ss || sqlite3_prepare_v2(g_ss, "SELECT X,Y FROM PLACE WHERE KIND=?1 AND KEY=?2;", -1, &st, NULL) != SQLITE_OK) return 0;
-    sqlite3_bind_int(st, 1, kind);
-    sqlite3_bind_text(st, 2, key, -1, SQLITE_STATIC);
-    if (sqlite3_step(st) == SQLITE_ROW) {
-        *x = (float)sqlite3_column_double(st, 0);
-        *y = (float)sqlite3_column_double(st, 1);
-        ok = 1;
-    }
-    sqlite3_finalize(st);
-    return ok;
-}
 int ssdb_top(int want, void (*cb)(const char *album, const char *owner, int id, void *ud), void *ud) {
     sqlite3_stmt *st;
     int n = 0;
@@ -158,19 +99,6 @@ int ssdb_del(int kind, const char *key) {
     ok = sqlite3_step(st) == SQLITE_DONE;
     sqlite3_finalize(st);
     return ok;
-}
-int ssdb_coverage(int *placed, int *albums) {
-    sqlite3_stmt *st;
-    *placed = *albums = 0;
-    if (!g_lib || sqlite3_prepare_v2(g_lib, "SELECT COUNT(DISTINCT S.ALBUM), COUNT(DISTINCT X.KEY) FROM SONG S LEFT JOIN ss.PLACE X "
-                                           "ON X.KIND=1 AND X.KEY=S.ALBUM WHERE IFNULL(S.ALBUM,'')<>'' AND S.PATH NOT LIKE '%.m4b';",
-                                    -1, &st, NULL) != SQLITE_OK) return 0;
-    if (sqlite3_step(st) == SQLITE_ROW) {
-        *albums = sqlite3_column_int(st, 0);
-        *placed = sqlite3_column_int(st, 1);
-    }
-    sqlite3_finalize(st);
-    return 1;
 }
 
 /* ---- the playlist ---- */

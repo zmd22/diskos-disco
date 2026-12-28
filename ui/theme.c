@@ -19,16 +19,6 @@ LV_FONT_DECLARE(font_inter_bold_18)
 LV_FONT_DECLARE(font_inter_bold_22)
 LV_FONT_DECLARE(font_icons_20)
 LV_FONT_DECLARE(font_icons_28)
-/* "something" faces (SIL OFL 1.1, texts in licenses/): IBM Plex Mono SemiBold/Bold converted as "diskos_mono"
- * (the licence reserves the name "Plex"), and Doto (weight 700, square dots) as "diskos_dot" */
-LV_FONT_DECLARE(diskos_mono_14)
-LV_FONT_DECLARE(diskos_mono_16)
-LV_FONT_DECLARE(diskos_mono_18)
-LV_FONT_DECLARE(diskos_mono_20)
-LV_FONT_DECLARE(diskos_mono_24)
-LV_FONT_DECLARE(diskos_mono_bold_12)
-LV_FONT_DECLARE(diskos_dot_18)
-LV_FONT_DECLARE(diskos_dot_28)
 
 static const uint32_t DEFAULT_DARK[THEME_CLR_COUNT] = {
     [THEME_CLR_CANVAS]                 = 0x000000,

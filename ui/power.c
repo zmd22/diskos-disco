@@ -287,15 +287,6 @@ int power_shutdown_request(void) {
     return result;
 }
 
-static int read_temp_tenths(int *out) {
-    FILE *f = fopen("/sys/class/power_supply/cw221X-bat/temp", "r");
-    if (!f) return -1;
-    int t = 0, ok = fscanf(f, "%d", &t) == 1;
-    fclose(f);
-    if (!ok) return -1;
-    *out = t;
-    return 0;
-}
 void power_tick(uint32_t last_input_ms, int playing) {
     static uint32_t last;
     static int have_last, temp_state;
@@ -326,9 +317,9 @@ void power_tick(uint32_t last_input_ms, int playing) {
     if (have_last && now - last < 5000u) return;
     last = now;
     have_last = 1;
-    int t;
-    if (read_temp_tenths(&t) != 0) return;
-    int s = power_temp_state(t);
+    discfw_battery_t b;
+    if (!discfw_battery(&b)) return;
+    int s = power_temp_state(b.temp);
     if (s != temp_state) {
         temp_state = s;
         const char *m = power_temp_msg(s);

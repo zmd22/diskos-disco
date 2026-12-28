@@ -167,7 +167,7 @@ static void rescan_show(int on);
 static void dq_paint(void);
 
 static void bright_change_cb(lv_event_t *e) {
-    ui_backlight(lv_arc_get_value(lv_event_get_target(e)));
+    ui_brightness_try(lv_arc_get_value(lv_event_get_target(e)));
 }
 static void bright_release_cb(lv_event_t *e) {
     ui_set_brightness(lv_arc_get_value(lv_event_get_target(e)));
@@ -1453,7 +1453,7 @@ static void cqs_items_build(void) {
     }
 }
 static void cq_bright_change(lv_event_t *e) {
-    ui_backlight(lv_slider_get_value(lv_event_get_target(e)));
+    ui_brightness_try(lv_slider_get_value(lv_event_get_target(e)));
 }
 static void cq_bright_release(lv_event_t *e) {
     ui_set_brightness(lv_slider_get_value(lv_event_get_target(e)));

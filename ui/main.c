@@ -20,14 +20,13 @@
 #include <ucontext.h>
 #include <fcntl.h>
 #include <errno.h>
-#include <sys/mman.h>   /* mmap /dev/mem: read the Vol-Up GPIO pin level directly at boot */
 #include <stdint.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <poll.h>          /* main loop rest: sleep until a touch, player news or the next timer */
 #include <sys/stat.h>
 #include <dirent.h>      /* mkdir() for the SD mount point */
-#include <linux/input.h>   /* EVIOCGKEY / KEY_MAX for the boot-time Vol-Up override */
+#include <linux/input.h>
 #include <net/if.h>
 #include "lvgl/lvgl.h"
 #include "theme.h"
@@ -185,21 +184,6 @@ static void go_settings(void) {
     screen_show(SCR_SETTINGS);
 }
 
-/* small sysfs int reader (backlight brightness/bl_power polling for the power-button rail fix). */
-static int read_int_file(const char *path) {
-    FILE *f = fopen(path, "r");
-    if (!f) return -1;
-    int v = -1;
-    if (fscanf(f, "%d", &v) != 1) v = -1;
-    fclose(f);
-    return v;
-}
-
-/* Lock on Timeout: what the power button does. It toggles, so it is only sent while the Disc is unlocked. */
-static int screen_button(void) {
-    return discfw_send("screen toggle");    /* discsys has the button, and its toggle does the same */
-}
-
 static void clock_tick(lv_timer_t *t) {
     if (t && g_screen_off) return; /* Explicit refresh still works; wake refreshes immediately. */
     time_t now = time(NULL);
@@ -221,37 +205,14 @@ void ui_clock_refresh(void) {
     clock_tick(NULL);
 }
 
-/* Status indicators: poll battery (cw221X fuel gauge), wifi (wlan0 has an IP),
- * and bt (any active HCI connection) from sysfs/tools, push to the home row.
- * One short popen on a slow timer - battery/link state changes slowly. */
-/* battery + wifi read directly (no shell spawn); only BT keeps a light call since the
- * device exposes no sysfs connection indicator and the HCI ioctl layout is fragile. */
+/* Status indicators, every 3 s: battery from discfw, Wi-Fi from the kernel, Bluetooth as discfw reports it. */
 static void status_poll_cb(lv_timer_t *t) {
     (void)t;
-    /* Runs on the fast (3s) timer so charging/battery/wifi track plug/unplug promptly. */
     int batt = -1, charging = 0, wifi = 0, bt;
-
-    FILE *bf = fopen("/sys/class/power_supply/cw221X-bat/capacity", "r");
-    if (bf) {
-        if (fscanf(bf, "%d", &batt) != 1) batt = -1;
-        fclose(bf);
-    }
-    /* This cw221X fuel gauge exposes NO `status` node - charging shows via `current_now`, which is a
-     * crude boolean on this driver: 1 while charging (USB/charger present), 0 on battery. (Live-probed
-     * 2026-08-11: plugged=1 @3.99V, unplugged=0 @3.72V.) */
-    long cur = 0;
-    FILE *cf = fopen("/sys/class/power_supply/cw221X-bat/current_now", "r");
-    if (cf) {
-        if (fscanf(cf, "%ld", &cur) != 1) cur = 0;
-        fclose(cf);
-    }
-    charging = (cur > 0);
-    {                       /* there current_now stays 0: the charger chip itself says it, through discfw */
-        discfw_battery_t b;
-        if (discfw_battery(&b)) {
-            batt = b.pct;
-            charging = !strcmp(b.state, "charging");
-        }
+    discfw_battery_t b;
+    if (discfw_battery(&b)) {
+        batt = b.pct;
+        charging = !strcmp(b.state, "charging");
     }
 
     int s = socket(AF_INET, SOCK_DGRAM, 0);
@@ -283,7 +244,6 @@ static void status_poll_cb(lv_timer_t *t) {
     atomic_store(&g_net_up, wifi);
     g_batt_pct = batt;
     g_batt_chg = charging;
-    usage_note_battery(batt, charging);
     home_set_status(batt, charging, wifi, bt);
     quicksettings_set_battery(batt, charging);
 }
@@ -1563,28 +1523,6 @@ void app_launch(const char *exec) {
     }
     app_launch_direct(exec);
 }
-/* Live Vol-Up pin level; 1 = held (x2000 pinctrl, GPB PxPIN,
- * bit 13, active low) - read here because the app that is running owns the screen and its events. */
-/* Mapped once and kept: re-opening and re-mapping /dev/mem five times a second is pure waste. NULL if
- * the mapping is unavailable, in which case the escape below is simply unavailable too (and says so). */
-static volatile uint32_t *gpio_gpb_pin(void) {
-    static volatile uint32_t *pin = NULL;
-    static int tried = 0;
-    if (!tried) {
-        tried = 1;
-        int mem = open("/dev/mem", O_RDONLY | O_SYNC);
-        if (mem >= 0) {
-            void *map = mmap(NULL, 4096, PROT_READ, MAP_SHARED, mem, 0x10010000);
-            if (map != MAP_FAILED) pin = (volatile uint32_t *)((char *)map + 0x100);
-            close(mem);
-        }
-    }
-    return pin;
-}
-static int volup_held(void) {
-    volatile uint32_t *pin = gpio_gpb_pin();
-    return pin ? (((*pin >> 13) & 1u) ? 0 : 1) : 0;
-}
 /* ---- add-on app API ----
  * Before an installed app starts, /tmp/diskos-app-env gets the look it should use (the theme's own colours, dark or
  * light, the text size and the screen rotation), so an app matches the theme without carrying the theme engine.
@@ -1682,7 +1620,7 @@ static void app_run(const char *exec) {
         ui_toast("Can't launch app");
         return;
     }
-    if (!gpio_gpb_pin()) ui_toast("Note: hold-to-close is unavailable");   /* no silent loss of the escape */
+    if (discfw_volup_held() < 0) ui_toast("Note: hold-to-close is unavailable");   /* no silent loss of the escape */
     unlink(APP_REQ_PATH);                            /* only what this run asks for */
     app_env_write();
     int failed = 0, killed = 0;
@@ -1714,7 +1652,7 @@ static void app_run(const char *exec) {
                 ipc_get_state(&st);
                 stats_tick(&st, st.have_track && st.state == 2);
             }
-            if (volup_held()) {
+            if (discfw_volup_held() > 0) {
                 struct timespec now;
                 clock_gettime(CLOCK_MONOTONIC, &now);
                 if (!holding) {
@@ -2700,12 +2638,6 @@ int main(int argc, char **argv) {
     boot_watchdog_arm(45);
     discfw_log_open();
     boot_warm_start();
-#ifdef DISKOS_DIAG_FBMARK
-    /* DIAGNOSTIC: paint the framebuffer magenta the instant our main() runs, so a hung boot can be
-     * told apart by eye: WHITE (rcS done) but no magenta => our binary never reached main(); magenta
-     * but no real UI => we reached main() and died during init. Never ship. */
-    system("/bin/sh /etc/diag_fb.sh magenta");
-#endif
     setenv("PATH", "/opt/diskos/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);   /* our wget comes before BusyBox's */
     {
         discfw_tz_load();
@@ -2801,13 +2733,11 @@ int main(int argc, char **argv) {
     int bl_state = 0;   /* 0 = normal, 1 = saver-dim, 2 = off */
     int touch_gate_on = 0;          /* LVGL touch switched off while the screen is dark */
     uint32_t touch_gate_wake = 0;   /* a waking touch still down: keep it off until the lift (tick | 1, 0 = none) */
-    uint32_t last_blpoll = 0;   /* PW-10 backlight-rail poll cadence */
-    int button_blanked = 0;     /* PW-10: we forced bl_power=4 because the player blanked via brightness=0 */
-    uint32_t lock_sent = 0;     /* Lock on Timeout: press sent, waiting for discfw to lock (tick | 1, 0 = none) */
+    int button_blanked = 0;     /* discfw has the screen off (power button, or Lock on Timeout): panel and touch sleep too */
     unsigned last_vol_seq = 0;
     int last_volume = -1; /* first player report establishes a baseline, not user input */
-    /* Start the boot splash here - after all the blocking startup init (hwclock, bt_boot_restore,
-     * IPC connect, etc.). Created earlier, its time-based animation would elapse during that
+    /* Start the boot splash here - after all the blocking startup init (the library, the player
+     * link and so on). Created earlier, its time-based animation would elapse during that
      * blocking init (the loop isn't ticking yet) and get skipped. Here it animates cleanly in the
      * loop from t=0. It's on lv_layer_top so it covers whatever's already drawn, then reveals it. */
     lv_timer_create(storage_tick, 100, NULL);
@@ -3056,7 +2986,7 @@ int main(int argc, char **argv) {
                 if (screen_current() == SCR_SAVER) {
                     /* any touch wakes the saver; restore backlight, swallow gesture */
                     if (bl_state) {
-                        ui_backlight(ui_effective_brightness());
+                        ui_screen_wake();
                         bl_state = 0;
                     }
                     screen_back();
@@ -3386,51 +3316,24 @@ int main(int argc, char **argv) {
             }
         }
 
-        /* The power button is discfw's: it writes brightness 0, puts panel and touch to sleep and says "!screen off".
-         * Disco's own Screen Off only cuts bl_power and keeps touch awake, so brightness 0 always means the button (or a
-         * lock). The file is read instead of the message because it also holds after a restart of either side; found again
-         * here, bl_state follows, and when discfw raises the brightness the panel gets Disco's own level back. */
-        if (lv_tick_elaps(last_blpoll) >= 250) {
-            last_blpoll = lv_tick_get();
-            int cbr = read_int_file("/sys/class/backlight/backlight/brightness");
-            int cbp = read_int_file("/sys/class/backlight/backlight/bl_power");
-            if (lock_sent) {
-                /* Lock on Timeout: discfw has locked once brightness reads 0. From then on it is a blank like any other,
-                 * so the branch below brings the screen back on the next power press. Woken first, or no lock
-                 * within 3 s: drop it (a late lock on a lit screen is caught by the branch below as a player blank). */
-                if (bl_state != 2) lock_sent = 0;
-                else if (cbr == 0) {
-                    button_blanked = 1;
-                    lock_sent = 0;
-                }
-                else if (lv_tick_elaps(lock_sent) > 3000) {
-                    fprintf(stderr, "lock: discfw did not lock\n");
-                    lock_sent = 0;
-                }
-            }
-            if (cbr == 0 && !button_blanked) {
-                /* blanked (brightness 0) -> cut the rail. Also when diskOS had already cut it itself: the
-                 * Screen Off timer leaves discfw believing the screen is lit, so a power press on that dark screen
-                 * makes it sleep panel and touch (touch can no longer wake it) while bl_power is already 4.
-                 * Checking bl_power == 0 here missed that press, the next one woke discfw but not the backlight,
-                 * and the screen stayed black until a reboot. The press was meant to wake: press once more so
-                 * discfw wakes panel and touch, and the branch below lights the screen. Not with Lock on Timeout, whose
-                 * own off already goes through discfw and whose lock may land late. Won't re-fire (button_blanked). */
-                int ui_was_off = cbp == 4 && bl_state == 2 && !simple_cfg_get_int("lock_on_timeout", 0);
-                ui_backlight(0);
-                bl_state = 2;
-                button_blanked = 1;
-                if (ui_was_off && screen_button() != 0)
-                    fprintf(stderr, "screen: could not wake discfw after its blank\n");
-            } else if (button_blanked && cbr > 0) {
-                /* a second power press raised the brightness -> restore the panel. */
-                /* discfw puts back its own ui.brightness; Outdoor wants full. */
-                ui_backlight(ui_effective_brightness());
-                bl_state = 0;
-                last_activity = lv_tick_get();
-                button_blanked = 0;
-            }
+        /* The power button is discfw's: it puts light, panel and touch to sleep. Disco's own Screen Off only cuts the light,
+         * and discfw goes on believing the screen is lit. So a press on that dark screen switches off what was meant to
+         * wake: then discfw is asked to switch it on. Not with Lock on Timeout, where the dark is discfw's own. */
+        static unsigned offs;
+        discfw_state_t dfw;
+        discfw_get_state(&dfw);
+        if (dfw.screen_off && !button_blanked) {
+            int was_dark = bl_state == 2 && !simple_cfg_get_int("lock_on_timeout", 0);
+            ui_backlight(0);                               /* a start with the screen off has lit it */
+            bl_state = 2;
+            button_blanked = 1;
+            if (was_dark) discfw_screen(1);
+        } else if (!dfw.screen_off && (button_blanked || dfw.screen_offs != offs)) {
+            bl_state = 0;                                  /* discfw has lit it, at Disco's level */
+            last_activity = lv_tick_get();
+            button_blanked = 0;
         }
+        offs = dfw.screen_offs;
 
         /* screensaver + backlight power saving (the screen is the biggest drain):
          * idle > saver_timeout       -> show saver, dim backlight
@@ -3457,12 +3360,11 @@ int main(int argc, char **argv) {
                 }
             }
             touched = any;
-            if (any && bl_state) {
+            if (any && bl_state && !dfw.screen_off) {      /* the last touches before the power button don't wake it again */
                 last_activity = lv_tick_get();
-                ui_backlight(ui_effective_brightness());
+                ui_screen_wake();
                 bl_state = 0;
                 if (g_touch) lv_evdev_forget(g_touch);   /* a whole tap may be waiting for LVGL: it only wakes */
-                button_blanked = 0;   /* touch woke it; don't let the poll above re-restore */
                 int saver = screen_current() == SCR_SAVER;   /* LVGL may still get this press: it would land on the screen below */
                 if (saver) screen_back();
                 if (touch_gate_on || saver) touch_gate_wake = lifted ? 0 : (lv_tick_get() - 1) | 1;   /* the waking touch never acts: wait for the lift (never 0, never ahead of now) */
@@ -3473,15 +3375,8 @@ int main(int argc, char **argv) {
         if (g_wake_req) {                                   /* something needs to be seen now (MA Sendspin pairing code) */
             g_wake_req = 0;
             last_activity = lv_tick_get();
-            /* Lock on Timeout: a lock leaves touch asleep, so a lit screen would ignore taps: unlock it too.
-             * button_blanked stays set, so the poll above puts diskOS's brightness back over discfw's own level. */
-            int unlocking = button_blanked && simple_cfg_get_int("lock_on_timeout", 0)
-                && read_int_file("/sys/class/backlight/backlight/brightness") == 0 && screen_button() == 0;
-            if (bl_state) {
-                ui_backlight(ui_effective_brightness());
-                bl_state = 0;
-                button_blanked = unlocking;
-            }
+            if (bl_state) ui_screen_wake();
+            if (!button_blanked) bl_state = 0;             /* else once discfw says it is on */
             if (screen_current() == SCR_SAVER) screen_back();
         }
         {   /* Idle power-off (issue #17): only "idle" when playing music locally and nothing is playing. A working mode
@@ -3527,11 +3422,7 @@ int main(int argc, char **argv) {
             if ((bl_state == 1 || straight_off) && (manual || screenoff_extra > 0) && idle > off_at) {
                 ui_backlight(0);
                 bl_state = 2;
-                /* Lock on Timeout: discfw locks (screen_button). Only while it is unlocked: diskOS's
-                 * own off leaves brightness alone, so brightness > 0 means unlocked; a press now would otherwise wake it. */
-                if (simple_cfg_get_int("lock_on_timeout", 0) && !button_blanked
-                   && read_int_file("/sys/class/backlight/backlight/brightness") > 0 && screen_button() == 0)
-                    lock_sent = lv_tick_get() | 1;
+                if (simple_cfg_get_int("lock_on_timeout", 0) && !dfw.screen_off) discfw_screen(0);   /* the pocket lock: touch off too */
                 /* screen fully off -> STOP the screensaver. Leaving SCR_SAVER: (a) satisfies "the
                  * saver stops when the screen turns off"; (b) pops back to the screen shown before
                  * the saver, so a later wake lands there, not on the saver; (c) makes saver_anim_cb
