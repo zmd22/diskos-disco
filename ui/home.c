@@ -266,57 +266,37 @@ static void play_show(lv_obj_t *l) {
     ui_pp_glyph(l, state_play()->icon);
 }
 
-/* The accent is another one (ui.c): Home shows the same as Now Playing. */
-void home_set_accent(lv_color_t accent)
-{
-    if (th_zune()) {
-        home_shortcuts_refresh();
-        return;
-    }
-    if (th_braun()) return;                                  /* Braun: orange only */
-    if (th_disco_family()) {
-        dhome_set_accent(accent);
-        return;
-    }
+static void accent_show(lv_obj_t *w) {
+    (void)w;
     accent_paint();
 }
-
-/* full-screen blurred backdrop (the 360px gblur'd cover), or NULL to clear -> black */
-static int g_art_on = 1, g_home_bg_on = 1;
-void home_set_backdrop_enabled(int on) {
-    g_home_bg_on = on;
-    if (!on) home_set_backdrop(NULL);
-}
-void home_set_backdrop(const void *src)
-{
-    if (th_braun() || th_zune() || th_disco_family() || th_null()) return;
-    if (!g_home_bg_on) src = NULL;
-    if (g_home_bg) lv_image_set_src(g_home_bg, NULL);   /* same RAM buffer, new pixels: force a redraw */
-    if (!g_home_bg || !g_home_scrim) return;
+/* The blurred cover behind Home (blank -> black) and the small one on the progress ring. */
+static int g_home_bg_on = 1;
+static void backdrop_show(lv_obj_t *bg) {
+    const void *src = g_home_bg_on ? ui_current_backdrop_img() : NULL;
+    lv_image_set_src(bg, NULL);                              /* same RAM buffer, new pixels: force a redraw */
     if (src) {
-        lv_image_set_src(g_home_bg, src);
-        lv_obj_clear_flag(g_home_bg, LV_OBJ_FLAG_HIDDEN);
+        lv_image_set_src(bg, src);
+        lv_obj_clear_flag(bg, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(g_home_scrim, LV_OBJ_FLAG_HIDDEN);
     } else {
-        lv_obj_add_flag(g_home_bg, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(bg, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_home_scrim, LV_OBJ_FLAG_HIDDEN);
     }
 }
-
-void home_set_art_src(const void *src)
-{
-    if (th_braun() || th_zune() || th_disco_family() || th_null()) return;
-    if (!g_np_art_img || !g_np_thumb_glyph) return;
-
-    if (src && g_art_on) {
-        /* src is a native-size 42px thumb (decoded by ui.c) - display 1:1, no
-         * runtime scaling. The 42px circular thumb clips it to a disc. */
-        lv_image_set_src(g_np_art_img, src);
-        lv_obj_center(g_np_art_img);                          /* 42px thumb, clipped to the 38px disc */
-        lv_obj_clear_flag(g_np_art_img, LV_OBJ_FLAG_HIDDEN);
+void home_set_backdrop_enabled(int on) {
+    g_home_bg_on = on;
+    if (g_home_bg) backdrop_show(g_home_bg);
+}
+static void thumb_show(lv_obj_t *img) {
+    const void *src = ui_current_thumb_src();
+    if (src) {
+        lv_image_set_src(img, src);                          /* a 42 px thumb (ui.c), clipped to the 38 px disc */
+        lv_obj_center(img);
+        lv_obj_clear_flag(img, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_np_thumb_glyph, LV_OBJ_FLAG_HIDDEN);
     } else {
-        lv_obj_add_flag(g_np_art_img, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(g_np_thumb_glyph, LV_OBJ_FLAG_HIDDEN);
     }
 }
@@ -516,6 +496,9 @@ void home_create(lv_obj_t *root)
     state_watch_weather(g_weather, weather_show);
     state_watch_song(g_np_title, song_show);
     state_watch_play(g_np_state, play_show);
+    state_watch_cover(g_home_bg, backdrop_show);
+    state_watch_cover(g_np_art_img, thumb_show);
+    state_watch_accent(g_np_title, accent_show);
     home_shortcuts_create(root);
     g_np_capsule = g_ring;                                   /* the progress tick below keys off this */
     lv_timer_create(np_progress_tick, 1000, NULL);

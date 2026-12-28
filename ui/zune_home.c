@@ -238,6 +238,10 @@ static void status_show(lv_obj_t *status) {
     zune_status_refresh();
 }
 
+static void accent_show(lv_obj_t *dial) {
+    (void)dial;
+    home_shortcuts_refresh();
+}
 void zhome_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -319,6 +323,7 @@ void zhome_create(lv_obj_t *root) {
     state_watch_clock(g_status, status_show);
     state_watch_weather(g_dial, weather_show);
     state_watch_song(g_dial, song_show);
+    state_watch_accent(g_dial, accent_show);
 }
 
 

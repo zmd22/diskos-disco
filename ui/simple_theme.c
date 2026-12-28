@@ -638,8 +638,9 @@ void simple_qs_refresh(void) {
         }
     }
 }
-void simple_qs_art(const void *src) {
-    if (!qs_cover_img) return;
+static void qs_art_show(lv_obj_t *img) {
+    (void)img;
+    const void *src = ui_current_cover_dsc();
     static unsigned revision;
     static const void *previous;
     static lv_obj_t *target;
@@ -767,7 +768,7 @@ void simple_qs_create(lv_obj_t *r) {
     lv_obj_center(qs_pp_icon);
     ui_on(qs_cover, qs_music, LV_EVENT_SHORT_CLICKED, NULL, "qs.music", UI_CORE);
     ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)PLAYER_TOGGLE, "qs.pp", UI_CORE);
-    simple_qs_art(ui_current_cover_dsc() ? ui_current_cover_dsc() : ui_current_sharp_img());
+    state_watch_cover(qs_cover_img, qs_art_show);
     state_watch_status(qs_batt, qs_batt_show);
     state_watch_play(badge, qs_play_show);
     simple_qs_refresh();

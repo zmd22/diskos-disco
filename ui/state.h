@@ -57,4 +57,12 @@ typedef struct {
 const disc_play_t *state_play(void);
 void state_set_play(int playing, int icon);
 void state_watch_play(lv_obj_t *widget, void (*show)(lv_obj_t *widget));
+
+/* The cover and the accent colour stay with ui.c, which decodes the one and works out the other. Here is only the word
+ * that they changed: the pictures from ui_current_thumb_src() to ui_current_backdrop_img(), and ui_current_accent().
+ * A new cover often lies in the same buffer, so every report counts, also one that names the same picture. */
+void state_cover_changed(void);
+void state_watch_cover(lv_obj_t *widget, void (*show)(lv_obj_t *widget));
+void state_accent_changed(void);
+void state_watch_accent(lv_obj_t *widget, void (*show)(lv_obj_t *widget));
 #endif

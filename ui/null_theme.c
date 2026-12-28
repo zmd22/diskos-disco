@@ -596,6 +596,11 @@ void null_clockinfo_apply(void)
 }
 static void song_show(lv_obj_t *l);
 static void play_show(lv_obj_t *screen);
+static void cover_show(lv_obj_t *r)
+{
+    (void)r;
+    null_art_changed();                              /* Quick Settings and the screensaver with it */
+}
 void null_home_create(lv_obj_t *r)
 {
     home = r;
@@ -674,6 +679,7 @@ void null_home_create(lv_obj_t *r)
     state_watch_weather(music_weather, music_weather_show);
     state_watch_song(title, song_show);
     state_watch_play(r, play_show);
+    state_watch_cover(r, cover_show);
 }
 /* Nothing playing: the size of the library under the title, and Shuffle all / Browse where the progress line was */
 static lv_obj_t *idle_row;
@@ -736,6 +742,11 @@ static void song_show(lv_obj_t *l)
         snprintf(last_artist, sizeof last_artist, "%s", b);
         text_set(artist, b);
         ui_music_scroll(artist);
+    }
+    if (strcmp(last_album, s->album)) {
+        snprintf(last_album, sizeof last_album, "%s", s->album);
+        text_set(album, last_album);
+        ui_music_scroll(album);
     }
 }
 static void play_show(lv_obj_t *screen)
@@ -1131,11 +1142,6 @@ static void heartbeat(lv_timer_t *t)
         ipc_get_state(&st);
     if (cur == SCR_HOME && home) {
         char b[192], a[32], z[32];
-        if (strcmp(last_album, st.have_track ? st.album : "")) {
-            snprintf(last_album, sizeof last_album, "%s", st.have_track ? st.album : "");
-            text_set(album, last_album);
-            ui_music_scroll(album);
-        }
         time_fmt(a, sizeof a, st.position_ms);
         time_fmt(z, sizeof z, st.duration_ms);
         char format[10] = "--";
