@@ -474,7 +474,6 @@ void weather_app_open(void);               /* refresh + show the weather app */
 void lyrics_create(lv_obj_t *root);
 void lyrics_open(void);                     /* fetch current track lyrics + show */
 void lyrics_poll(lv_timer_t *t);            /* apply a finished fetch (main thread) */
-void home_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing);
 void home_set_art_src(const void *src);
 void home_set_backdrop(const void *src);   /* full-screen blurred album backdrop on Home (path or RAM image) */
 typedef void (*home_settings_click_cb_t)(void);
@@ -503,8 +502,8 @@ int  disco_np_wanted(void);                       /* 1 while Disco itself opens 
 void disco_art_changed(void);                     /* new cover decoded (ui_publish_art_surfaces) */
 void disco_menu_open(void);                       /* Settings > Display > Menus & gestures > Menu items */
 void dhome_create(lv_obj_t *root);                /* the Disco Music/Home screen (disco_home.c) */
-void dhome_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing);
 void dhome_art_changed(void);
+void dhome_songs_changed(void);
 void dhome_set_accent(lv_color_t accent);
 void dhome_show_clock(int on);
 void disco_open_np_immersive(void);

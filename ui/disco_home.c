@@ -600,10 +600,12 @@ void dhome_times_apply(void) {
         }
     }
 }
+static void mode_paint(void);
 static void prog_tick(lv_timer_t *t) {
     (void)t;
     if (ui_display_is_off() || !g_ul_fill || g_scrub || screen_current() != SCR_HOME) return;
     dk_state_paint();
+    if (g_mode) mode_paint();                        /* changed elsewhere (Now Playing, Quick Settings, a list played in order) */
     track_state_t st;
     ipc_get_state(&st);
     int f = (st.have_track && st.duration_ms > 0) ? (int)((long long)st.position_ms * 1000 / st.duration_ms) : 0;
@@ -1303,9 +1305,11 @@ static void idle_row_apply(void) {
     lv_obj_align(g_idle_row, LV_ALIGN_TOP_MID, 0, th_dunkel() ? 236 : sq() ? 222 : 204);
     lv_obj_move_foreground(g_idle_row);                                 /* above the gesture field: the pills take their own taps */
 }
+static void song_show(lv_obj_t *w);
+static void play_show(lv_obj_t *w);
 static void idle_eval(void) {                                            /* switch idle on / off as the track state says */
     if (own_theme()) {
-        if (!g_have) dhome_set_now_playing(NULL, NULL, TC(ACCENT_PRIMARY), false);
+        if (!g_have) song_show(NULL);
         return;
     }
     int want = !g_have && (lv_tick_get() >= 10000 || simple_cfg_get_int("memory_play", 0) == 0);
@@ -1320,6 +1324,10 @@ static void idle_eval(void) {                                            /* swit
     if (sq()) simple_music_content(1);
     disco_art_changed();                                                /* the cover, the backdrops and the ink follow */
     disco_progress_apply();
+}
+/* the song list was read or a scan ended: with nothing playing, Tide, Blink, Peek and Ring show how many there are */
+void dhome_songs_changed(void) {
+    if (own_theme() && g_idle) song_show(NULL);
 }
 static void idle_timer_cb(lv_timer_t *t) {
     (void)t;
@@ -1419,6 +1427,8 @@ void dhome_create(lv_obj_t *root) {
         lv_timer_t *it = lv_timer_create(idle_timer_cb, 10200, NULL);
         if (it) lv_timer_set_repeat_count(it, 1);
         dhome_art_changed();
+        state_watch_song(root, song_show);
+        state_watch_play(root, play_show);
         return;
     }
     g_acc = ui_current_accent();
@@ -1532,6 +1542,8 @@ void dhome_create(lv_obj_t *root) {
     state_watch_status(g_pill, status_show);
     state_watch_clock(g_pill, clock_show);
     state_watch_weather(g_pill, weather_show);
+    state_watch_song(g_trk, song_show);
+    state_watch_play(g_btn[1], play_show);
 }
 
 /* ---- the pill, and setters (home.c forwards) ------------------------------------------------------ */
@@ -1591,14 +1603,21 @@ static void ease_in_place(lv_obj_t *o, lv_anim_exec_xcb_t cb, int ms, lv_anim_co
     lv_anim_set_completed_cb(&a, done);
     lv_anim_start(&a);
 }
-void dhome_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing) {
-    g_have = title != NULL;
+static int g_asked;                                                 /* the player has answered: there is a song, or none */
+/* the song, or playing or paused, is another; or idle_eval() found that nothing will start by itself any more */
+static void song_show(lv_obj_t *w) {
+    (void)w;
+    const disc_song_t *s = state_song();
+    const char *title = s->have ? s->title : NULL, *artist = s->artist;
+    int playing = state_play()->icon;
+    g_have = s->have;
+    g_asked = 1;
     if (own_theme()) {
         g_idle = !g_have && (lv_tick_get() >= 10000 || simple_cfg_get_int("memory_play", 0) == 0);
-        own_theme()->home_track(title ? title : g_idle ? "Nothing playing" : "Not Playing", title ? artist ? artist : "" : g_idle ? ui_idle_count_text() : "", g_have, g_idle, playing);
+        own_theme()->home_track(title ? title : g_idle ? "Nothing playing" : "Not Playing", title ? artist : g_idle ? ui_idle_count_text() : "", g_have, g_idle, playing);
         return;
     }
-    g_acc = ui_disco_fit_accent(accent);
+    g_acc = ui_disco_fit_accent(ui_current_accent());
     if (!sq() && title && strcmp(L_TITLE.cur, title) && L_ARTIST.fg) {
         ui_music_scroll(L_ARTIST.fg);
         ui_music_scroll(L_ARTIST.sh);
@@ -1606,11 +1625,10 @@ void dhome_set_now_playing(const char *title, const char *artist, lv_color_t acc
     if (th_disco() && title && L_TITLE.cur[0] && strcmp(L_TITLE.cur, title)) ease_in_place(g_trk, text_in_cb, 300, text_in_done);
     if (!(g_idle && !title)) {
         dl_text(&L_TITLE, title ? title : "Not Playing");
-        dl_text(&L_ARTIST, artist ? artist : "");
+        dl_text(&L_ARTIST, artist);
     }
-    if (g_mode) mode_paint();                                            /* changed elsewhere (Now Playing, Quick Settings) */
-    static int last_play = -1;                                          /* this runs on every position frame: touch only what changed */
-    if (g_btn_lbl[1] && last_play != (int)playing) {
+    static int last_play = -1;
+    if (g_btn_lbl[1] && last_play != playing) {
         last_play = playing;
         lv_label_set_text(g_btn_lbl[1], playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
         if (th_disco() && g_pp_at && lv_tick_elaps(g_pp_at) < 1500) ease_in_place(g_btn_lbl[1], glyph_in_cb, 180, NULL);
@@ -1632,6 +1650,9 @@ void dhome_set_now_playing(const char *title, const char *artist, lv_color_t acc
         last_acc = g_acc;
         acc_paint();
     }
+}
+static void play_show(lv_obj_t *w) {
+    if (g_asked) song_show(w);
 }
 void dhome_set_accent(lv_color_t accent) {
     g_acc = ui_disco_fit_accent(accent);
