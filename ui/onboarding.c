@@ -25,7 +25,7 @@ const char *onboarding_gesture_text(int id) {
     if (id < 0 || id >= HINT_COUNT) return "";
     const char *own = themed()->hint ? themed()->hint(id) : NULL;
     if (own) return own;
-    if (th_dunkel()) {   /* Dunkel: its own gestures and words */
+    if (th_dunkel_family()) {   /* Dunkel: its own gestures and words */
         if (id == HINT_MENU) return "Swipe up on Music for the menu.";
         if (id == HINT_NAV) return "Scroll the list; tap to open. Swipe down from the top of the sheet to close.";
         if (id == HINT_VOLUME) return "Drag the slider for volume. Tap beside it to close.";
@@ -35,9 +35,9 @@ const char *onboarding_gesture_text(int id) {
         if (id == HINT_MUSIC) return simple_cfg_get_int("disco_title_hold", 0) == 0 ? "Tap the title for track options. Hold it for full screen."
                                                                                        : "Tap the title for track options, shuffle and repeat.";
     }
-    if (th_simple() && !th_dunkel() && (id == HINT_MENU || id == HINT_NAV)) return "Tap D! for the launcher. Drag to rotate; tap the icon to open. Back closes it.";
-    if (th_simple() && !th_dunkel() && id == HINT_VOLUME) return "Drag the bottom arc for volume. Tap D! or outside to close; it auto-hides when idle.";
-    if (th_simple() && !th_dunkel() && id == HINT_MUSIC_GESTURES) return "Double-tap track text: play/pause. Swipe right: next; left: previous.";
+    if (th_wheel() && (id == HINT_MENU || id == HINT_NAV)) return "Tap D! for the launcher. Drag to rotate; tap the icon to open. Back closes it.";
+    if (th_wheel() && id == HINT_VOLUME) return "Drag the bottom arc for volume. Tap D! or outside to close; it auto-hides when idle.";
+    if (th_wheel() && id == HINT_MUSIC_GESTURES) return "Double-tap track text: play/pause. Swipe right: next; left: previous.";
     if (id == HINT_BACK) return disco_mirror() ? "Swipe left from the right edge to go back." : "Swipe right from the left edge to go back.";
     if (id == HINT_QUICK && simple_cfg_get_int("qs_style", 0) == 1) return "Pull down: what\'s playing.\nPull again for Quick Settings.";
     if (id == HINT_AZ && simple_cfg_get_int("library_seeking", 0) == 1) return "Tap the letter dot, then turn:\nclockwise on, counter-clockwise back.";
@@ -147,8 +147,8 @@ static void offer(lv_timer_t *t) {
                 int h = choices[i];
                 if ((h == HINT_MUSIC || h == HINT_SEEK || h == HINT_PRECISION) && !st.have_track) continue;
                 if (h == HINT_PRECISION && blocks()) continue;
-                if (h == HINT_MUSIC_GESTURES && !th_dunkel() && simple_cfg_get_int(theme_key("disco_controls"), 0) != 2) continue;
-                if (h == HINT_MUSIC_GESTURES && th_dunkel() && !st.have_track) continue;   /* Dunkel: the cover's gestures */
+                if (h == HINT_MUSIC_GESTURES && !th_dunkel_family() && simple_cfg_get_int(theme_key("disco_controls"), 0) != 2) continue;
+                if (h == HINT_MUSIC_GESTURES && th_dunkel_family() && !st.have_track) continue;   /* Dunkel: the cover's gestures */
                 if (eligible(h)) {
                     id = h;
                     break;
@@ -204,7 +204,7 @@ static void show_pill(int id) {
         message = disco_mirror() ? LV_SYMBOL_LEFT " Open drawer" : "Open drawer " LV_SYMBOL_RIGHT;
     }
     if (own_theme() && (id == HINT_VOLUME || id == HINT_BRIGHTNESS || id == HINT_MUSIC_GESTURES || id == HINT_SEEK || id == HINT_CLOCK)) message = onboarding_gesture_text(id);
-    if (th_dunkel() && id == HINT_MENU) message = "Swipe up from the bottom for the menu";   /* sized and centred like the rest */
+    if (th_dunkel_family() && id == HINT_MENU) message = "Swipe up from the bottom for the menu";   /* sized and centred like the rest */
     else if (th_simple() && id == HINT_MENU) {
         x = 90;
         y = 205;
@@ -212,9 +212,9 @@ static void show_pill(int id) {
         h = 50;
         message = "Tap D! below for menu";
     }
-    if (th_simple() && !th_dunkel() && id == HINT_NAV) message = "Drag wheel to browse.\nTap icon to open.";
-    if (th_dunkel() && (id == HINT_SHORTCUTS || id == HINT_MUSIC)) message = onboarding_gesture_text(id);
-    if (th_dunkel()) {   /* a flat dark tooltip in Inter: no outline */
+    if (th_wheel() && id == HINT_NAV) message = "Drag wheel to browse.\nTap icon to open.";
+    if (th_dunkel_family() && (id == HINT_SHORTCUTS || id == HINT_MUSIC)) message = onboarding_gesture_text(id);
+    if (th_dunkel_family()) {   /* a flat dark tooltip in Inter: no outline */
         lv_obj_set_style_radius(pill, 10, 0);
         lv_obj_set_style_bg_color(pill, TC(SURFACE_STRONG), 0);
         lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
@@ -225,16 +225,16 @@ static void show_pill(int id) {
         x = 60;
         w = 240;
     }
-    if (id == HINT_MENU && !th_dunkel()) {
+    if (id == HINT_MENU && !th_dunkel_family()) {
         lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(pill, menu_hint_cb, LV_EVENT_CLICKED, NULL);
     }
     lv_obj_t *label = lv_label_create(pill);
     lv_label_set_text(label, message);
-    lv_obj_set_style_text_font(label, th_dunkel() ? TF(UI_16) : TF(UI_18), 0);
-    lv_obj_set_style_text_color(label, blocks() || th_dunkel() ? TC(TEXT_PRIMARY) : TC(FIXED_MEDIA_WHITE), 0);
+    lv_obj_set_style_text_font(label, th_dunkel_family() ? TF(UI_16) : TF(UI_18), 0);
+    lv_obj_set_style_text_color(label, blocks() || th_dunkel_family() ? TC(TEXT_PRIMARY) : TC(FIXED_MEDIA_WHITE), 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-    if (id == HINT_MENU && !th_dunkel()) {
+    if (id == HINT_MENU && !th_dunkel_family()) {
         lv_obj_set_pos(pill, x, y);
         lv_obj_set_size(pill, w, h);
         lv_obj_set_width(label, w-12);

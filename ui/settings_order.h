@@ -6,7 +6,7 @@ static int settings_hidden(const setting_t *s) {
     const char *reason = display_disabled_reason(s);
     if (reason && strcmp(k, "imm_scrub_action") && strcmp(k, CTL_CFG_ROT)) return 1;
     if (!strcmp(k, "outdoor") && pivot()) return 1;                         /* theme.c: Zune never enters it */
-    if (!strcmp(k, "theme_variant") && th_dunkel()) return 1;                  /* always dark, or the cover's own colours */
+    if (!strcmp(k, "theme_variant") && th_dunkel_family()) return 1;                  /* always dark, or the cover's own colours */
     if (!strcmp(k, "disco_times") && !th_disco_family()) return 1;
     if ((!strcmp(k, "clock_weather") || !strcmp(k, "clock_batt_pct")) && !has_hints()) return 1;
     /* Up Next: a button on these themes' Home, and holding Queue on their Now Playing */

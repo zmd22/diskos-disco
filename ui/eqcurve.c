@@ -40,7 +40,7 @@ static void look(void) {
     K.acc = blocks() || themed()->one_ink ? K.fg : ui_current_accent();
     K.on = blocks() || themed()->one_ink ? K.bg : theme_on_color(K.acc);
     K.surf = TC(SURFACE);
-    if (abs(K.surf.green - K.bg.green) < 12 || th_disco()) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
+    if (abs(K.surf.green - K.bg.green) < 12 || themed()->on_cover) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
     K.line = theme_color_mix(K.fg, K.bg, pivot() ? 45 : themed()->eq == THEME_EQ_DITHER ? 90 : 55);
     K.fill = 56;
     K.lw = 4;
@@ -53,8 +53,8 @@ static void look(void) {
     } else if (themed()->eq == THEME_EQ_EYES) {
         K.eyes = 1;
         K.lw = 6;
-    } else if (th_squash()) K.lw = 5;
-    else if (th_disco()) K.rain = !simple_cfg_get_int("disco_eq", 0);   /* Display > Equalizer: Disco / Accent */
+    } else if (themed()->eq == THEME_EQ_BOLD) K.lw = 5;
+    else if (themed()->on_cover) K.rain = !simple_cfg_get_int("disco_eq", 0);   /* Display > Equalizer: Disco / Accent */
     else if (pivot()) {
         K.hair = 1;
         K.fill = 0;
@@ -667,7 +667,7 @@ static void segment(lv_obj_t *box, int x, int w, int y, int h, const char *t, in
 static void page_show(void) {
     if (loading(V_PAGE)) return;
     lv_obj_t *box = fresh(V_PAGE, "Equalizer", NULL);
-    int on = preset_on() != 0, sh = th_disco() ? (disco_mirror() ? 14 : -14) : 0;   /* Disco keeps its circle on the rim */
+    int on = preset_on() != 0, sh = themed()->on_cover ? (disco_mirror() ? 14 : -14) : 0;   /* Disco keeps its circle on the rim */
     float y[360];
     plot_t *p = &g_plot[V_PAGE];
     plot_make(p, box, 66 + sh, 78, 228, 96);

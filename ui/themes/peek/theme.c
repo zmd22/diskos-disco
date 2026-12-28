@@ -47,7 +47,7 @@ static const char *hint(int id) {
 static const lv_font_t *const NAMES[7] = { &font_peek_25, &font_peek_25, &font_peek_22, &font_peek_20, &font_peek_18, &font_peek_16, &font_peek_14 };
 static const uint8_t NAMES_ROOM[7] = { 1, 0, 0, 0, 1, 0, 2 };
 const theme_module_t theme_peek = {
-    .id = 19, .place = 40, .base = THEME_PRESET_DUNKEL, .cfg = "peek_", .cfg_app = "pk_app",
+    .id = 19, .place = 40, .base = THEME_BASE_DUNKEL, .cfg = "peek_", .cfg_app = "pk_app",
     .def = { .name = "Peek", .traits = 1u << THEME_TRAIT_FLAT_LISTS, .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_dunkel, .font = {
         F(UI_10) = &font_peek_14, F(UI_12) = &font_peek_14, F(UI_14) = &font_peek_16, F(UI_16) = &font_peek_18, F(UI_18) = &font_peek_18,
         F(UI_20) = &font_peek_22, F(UI_22) = &font_peek_22, F(UI_24) = &font_peek_25, F(UI_26) = &font_peek_25, F(UI_28) = &font_peek_29,

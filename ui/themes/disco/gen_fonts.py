@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Disco theme's faces: Outfit (OFL-1.1) Medium and SemiBold, Latin with the accented letters.
 
-Usage: gen_disco_fonts.py --converter path/to/lv_font_conv.js     (needs fontTools)
+Usage: gen_fonts.py --converter path/to/lv_font_conv.js     (needs fontTools)
 The small sizes and the scrubbing time use Outfit's own figures of equal width, so a running time doesn't shake.
 The standby clock's face carries digits only, the 52 px one (Music's clock, big numbers) plain letters."""
 from pathlib import Path
@@ -11,8 +11,8 @@ import tempfile
 
 from fontTools.ttLib import TTFont
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "fonts/disco"
+ROOT = Path(__file__).resolve().parent
+SRC = ROOT / "fonts"
 LATIN = "0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018-0x201D,0x2022,0x2026"
 EXTENDED = "0x100-0x17F,0x218-0x21B"
 PLAIN = "0x20-0x7E,0xB0"

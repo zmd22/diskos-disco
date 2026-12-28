@@ -231,17 +231,17 @@ static const char *display_disabled_reason(const setting_t *s) {
     if (s->apply == apply_sound_scan && !sonic_enabled()) return "Turn on Smart Playlists first.";
     if (!strcmp(k, "imm_scrub_action") && !simple_cfg_get_int("imm_scrub", 0)) return "Enable Circular control first.";
     if (s->apply == apply_open_colorpick && themed()->no_accent) return themed()->no_accent;
-    if (!strcmp(k, "theme_variant") && !th_dunkel() && themed()->no_light) return themed()->no_light;
+    if (!strcmp(k, "theme_variant") && !th_dunkel_family() && themed()->no_light) return themed()->no_light;
     if (!strcmp(k, "simple_background") && !th_simple()) return "This theme uses its own artwork background.";
     if (!strncmp(k, "simple_play_", 12) && !th_simple()) return "These indicators belong to the Squash music screen.";
     if (!strcmp(k, SAVER_STYLE_KEY) && gif_saver_chosen()) return "A screensaver GIF is on. Turn it off to use a style.";
     if ((!strcmp(k, "np_style") || !strcmp(k, "disc_colour")) && (th_disco_family() || blocks())) return "This theme uses its own Music and startup design.";
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         if (!strcmp(k, "disco_sheen")) return "Dunkel draws no borders.";
         if (!strcmp(k, "disco_side_pick")) return "Dunkel keeps its menu at the bottom and Next up at the right edge.";
         if (!strcmp(k, "disco_qs_style")) return "Dunkel uses its own Quick settings layout.";
     }
-    if (th_simple() && !th_dunkel()) {
+    if (th_wheel()) {
         if (!strcmp(k, "disco_controls")) return "Squash uses gesture controls on its Music screen.";
         if (!strcmp(k, "disco_sheen")) return "Squash uses its own border styling.";
         if (!strcmp(k, "disco_side_pick")) return "Squash keeps its navigation on the right.";
@@ -275,14 +275,11 @@ static const char *display_group_alias(const char *g) {
 
 static const char *settings_page_title(const char *page) {
     if (strcmp(page, "Theme settings")) return page;
-    if (th_disco()) return "Disco settings";
     if (theme_module()) {
         static char title[32];
         snprintf(title, sizeof title, "%s settings", theme_module()->def.name);
         return title;
     }
-    if (th_dunkel()) return "Dunkel settings";
-    if (th_simple()) return "Squash settings";
     return "Custom settings";
 }
 /* The page's name in the header line, where the round glass leaves room for about 14 letters. */

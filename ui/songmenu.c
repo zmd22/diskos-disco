@@ -283,11 +283,11 @@ static void open_menu(const char *title, const int *acts, int n) {
         pivot_menu(title, acts, n);
         return;
     }
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_menu(title, acts, n);
         return;
     }
-    if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco() || th_simple() || blocks())) {
+    if (!g_song_ring && !g_is_dir && !g_gcol[0] && (th_disco_family() || blocks())) {
         static const int order[] = {A_MIX, A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_ALBUM, A_ARTIST, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE};
         static const char *const names[] = {"Mix", "Play next", "Add to queue", "Add to playlist", "Favourite", "Mood", "Go to album", "Go to artist", "Song info", "Tags", "Rename", "Copy/Move", "Delete"};
         static const char *const icons[] = {"@mix", LV_SYMBOL_NEXT, LV_SYMBOL_LIST, LV_SYMBOL_PLUS, TH_IC_HEART, "@sphere", LV_SYMBOL_IMAGE, LV_SYMBOL_HOME, LV_SYMBOL_FILE, LV_SYMBOL_EDIT, LV_SYMBOL_EDIT, LV_SYMBOL_COPY, LV_SYMBOL_TRASH};
@@ -424,7 +424,7 @@ void songmenu_open_song(const char *path) {                   /* Library */
     for (int i = 0; i < 11; i++) if ((mood || M[i] != A_MOOD) && (pivot() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? first : M[i];
     R[4] = first;
     if (mood) R[!is_current(path) ? 1 : first == A_MIX ? 6 : 4] = A_MOOD;                                /* for the one that says nothing here: the playing song next or queued, or another song's lyrics */
-    g_song_ring = !pivot() && !th_dunkel();
+    g_song_ring = !pivot() && !th_dunkel_family();
     open_menu(g_have_song && g_song.title[0] ? g_song.title : g_name, g_song_ring ? R : A, g_song_ring ? 8 : n);
     g_song_ring = 0;
 }
@@ -439,7 +439,7 @@ void songmenu_open_file(const char *dir, const char *name, void (*done)(void)) {
     snprintf(g_name, sizeof g_name, "%s", name);
     static const int M[10] = { A_NEXT, A_QUEUE, A_PLAYLIST, A_FAV, A_MOOD, A_INFO, A_TAGS, A_RENAME, A_COPYMOVE, A_DELETE };
     int A[10], n = 0;
-    int list = pivot() || th_dunkel() || th_disco() || th_simple() || blocks();   /* a ring of eight has no room for Mood */
+    int list = pivot() || th_disco_family() || blocks();   /* a ring of eight has no room for Mood */
     for (int i = 0; i < 10; i++) if (((list && sphere_ui_enabled()) || M[i] != A_MOOD) && (pivot() || M[i] != A_TAGS)) A[n++] = M[i] == A_NEXT ? song_first() : M[i];
     open_menu(name, A, n);
 }

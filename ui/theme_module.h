@@ -11,7 +11,7 @@
 #include "settings.h"
 #include "theme_kit.h"
 
-typedef enum { THEME_EQ_PLAIN, THEME_EQ_EYES, THEME_EQ_WATER, THEME_EQ_DITHER } theme_eq_t;      /* what the equalizer's curve is drawn with (eqcurve.c) */
+typedef enum { THEME_EQ_PLAIN, THEME_EQ_EYES, THEME_EQ_WATER, THEME_EQ_DITHER, THEME_EQ_BOLD } theme_eq_t;      /* what the equalizer's curve is drawn with (eqcurve.c) */
 
 /* Its menus are one straight column of one-line rows, a value or a mark at their right end. Shared screens that find this lay
  * themselves out as such a column: Settings, Library, Queue, the song's menu, modes, Shortcuts, Quick Settings. */
@@ -98,11 +98,15 @@ typedef struct {
     void (*clock_info)(void);                                               /* Clock and info changed: battery percentage, weather */
 } theme_blocks_t;
 
+/* Squash's screens (simple_theme.c) and Dunkel's (dunkel_theme.c, dunkel_sheets.c, disco_home.c) are shared code, because other themes stand on
+ * them: Dunkel's on Squash's, and any theme on either. They work without the folder of the theme they are named after. */
+typedef enum { THEME_BASE_NONE, THEME_BASE_SQUASH, THEME_BASE_DUNKEL } theme_base_t;
+
 typedef struct theme_module {
     /* who it is */
     int id;                                     /* what theme_preset saves: never changed, never given to another theme (theme.h) */
     int place;                                  /* where Settings > Theme lists it, the smallest first */
-    int base;                                   /* THEME_PRESET_DUNKEL: a screen the theme doesn't draw is Dunkel's */
+    theme_base_t base;                          /* whose shared screens it uses where it draws none */
     theme_def_t def;                            /* name, fonts, component kit */
     const char *cfg, *cfg_app;                  /* its saved settings begin with these; also on the reset list (system.c) */
 
@@ -173,10 +177,15 @@ typedef struct theme_module {
     } menu;
     int plain_sheets;                           /* sheets come up as in Dunkel, though it draws screens of its own */
     int overlay_last;                           /* its overlay on a sheet has to stay the last child, above what is added later */
+    int on_cover;                               /* its screens lie on the song's cover, which shows through every page, with a round menu key at the rim: Music, Quick
+                                                 * Settings, screensaver are the shared ones (disco.c, disco_home.c, disco_saver.c) in their own dress */
+    int first;                                  /* a new Disc starts with it */
+    int stands_in;                              /* it runs when the chosen theme is gone */
     int ringlike;                               /* what is on wears the accent and covers have a ring (th_ringlike()) */
     int framed;                                 /* buttons and keys are frames with small corners; what is on is filled with ink */
     int pixels;                                 /* its type is made of pixels: so are the drawn pictures */
     int bare_type;                              /* its type lacks the magnifier and the apps' symbols: the shared icon faces stand behind it */
+    int inter_small;                            /* its small text is Inter: Immersive's too */
     int own_names;                              /* names from tags are set in the theme's own faces at every list size */
     const char *space_key;                      /* what the keyboard's space bar says, NULL = "space" */
     theme_font_role_t lyrics_font;              /* 0 = the shared 20 px face */
@@ -186,13 +195,14 @@ typedef struct theme_module {
     int round_covers;                           /* covers in lists are discs */
     int pill_keys;                              /* the two buttons above a list are round and raised */
     int song_row_opa;                           /* Next up: the playing song's row, 0 = full */
-    int qs_places;                              /* how many Quick Settings there are, 0 = 8; with fewer than 8 the first set leaves out Search and Shuffle */
+    int qs_places;                              /* how many Quick Settings there are, 0 = 8; with fewer than 7 the first set leaves out Search and Shuffle */
     int qs_one_free;                            /* of those four, Wi-Fi, Bluetooth and Settings are fixed and one is chosen */
     const char *qs_cfg;                         /* its own choice of them, NULL = shared with Disco */
     int search_text_w, search_glass_y;          /* Search before the first letter: 0 = 220 wide, glass at 196 */
     int thumb_accent;                           /* a list's position mark has the accent's colour */
     int title_low, page_top;                    /* Listening stats: the lowest a title ends, the first free row (0 = as in Dunkel) */
     theme_eq_t eq;
+    void (*type)(lv_font_t *out, int px, const lv_font_t *symbols);     /* one type at every size: the face that stands for px, with symbols behind it. NULL = def's */
     const lv_font_t *(*face)(int role, int px); /* another face for a role than def has, by a setting; px = its size. NULL = def's */
     const lv_font_t *saver_clock;               /* the shared screensaver styles' time */
     const lv_font_t *const *names;              /* faces for names from tags at 28, 24, 22, 20, 18, 16 and 14 px */
@@ -211,8 +221,8 @@ typedef struct theme_module {
     const char *howto_menu;                     /* Help > How to, the page about getting around */
 } theme_module_t;
 
-const theme_module_t *theme_module(void);       /* the running theme's, NULL when it has no folder yet */
-const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a theme without a folder is empty */
+const theme_module_t *theme_module(void);       /* the running theme's, NULL with a custom one */
+const theme_module_t *themed(void);                 /* the same, but never NULL: every field of a custom theme is empty */
 static inline const theme_plate_t *plate(void) {        /* the panel and keys of the running theme, NULL = it has none */
     return themed()->plate;
 }

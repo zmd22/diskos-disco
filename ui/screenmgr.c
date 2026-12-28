@@ -44,7 +44,7 @@ static int s_skip;       /* the next change shows at once: the caller animates i
 /* Disco: the screens come from the side opposite the navigation circle, and go back there */
 static int from_left(void)
 {
-    return th_disco() && !disco_mirror();
+    return themed()->on_cover && !disco_mirror();
 }
 
 static lv_obj_t *screen_make_root(lv_obj_t *parent)

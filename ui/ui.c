@@ -939,7 +939,7 @@ static const lv_font_t *imm_face(int max_height, const char *text, int width) {
         &font_inter_medium_16, &font_inter_medium_14};
     enum { NROLE = sizeof ROLE / sizeof ROLE[0], NINTER = sizeof INTER / sizeof INTER[0] };
     int own = theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc;
-    int inter = plate() || th_squash();                     /* their small text is Inter */
+    int inter = plate() || themed()->inter_small;                     /* their small text is Inter */
     if (!own && !inter) max_height -= 2;                              /* Montserrat's lines are tighter than the other faces' */
     const lv_font_t *best = NULL, *least = NULL;
     int best_slot = 0, least_slot = 0;
@@ -969,7 +969,7 @@ static const lv_font_t *imm_face(int max_height, const char *text, int width) {
 }
 /* Montserrat's own faces stop at ASCII, and the accented letters behind them at 20 px: 22 px is the largest that matches */
 static int imm_accent_cap(const char *text) {
-    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || plate() || th_squash()) return 0;
+    if (theme_font(THEME_FONT_UI_20)->dsc != theme_font_default(THEME_FONT_UI_20)->dsc || plate() || themed()->inter_small) return 0;
     for (const unsigned char *c = (const unsigned char *)text; c && *c; c++) if (*c >= 0xC3 && *c <= 0xC9) return 26;          /* height as imm_face() takes it */
     return 0;
 }
@@ -4975,7 +4975,7 @@ static void update_cover_for_path(const track_state_t *st)
     art_req_t job;
     memset(&job, 0, sizeof job);
     job.idx = nidx;
-    job.disco = th_disco();
+    job.disco = themed()->on_cover;
     job.canvas = theme_rgb(THEME_CLR_CANVAS);
     job.variant = theme_variant();
     copy_cstr(job.track, sizeof job.track, st->path);
@@ -5424,13 +5424,13 @@ static void ui_fonts_init(void)
     s_font16.fallback = &p16;
     s_font14 = *theme_font_original(14);
     s_font14.fallback = &p14;
-    if (th_disco()) {                /* likewise in Disco's */
+    if (themed()->type) {            /* likewise in the theme's own type */
         static lv_font_t chain[7];
         lv_font_t *const head[7] = {&s_font28, &s_font24, &s_font22, &s_font20, &s_font18, &s_font16, &s_font14};
         static const int px[7] = {28, 24, 22, 20, 18, 16, 14};
         for (int i = 0; i < 7; i++) {
             chain[i] = *head[i];
-            disco_font(head[i], px[i], &chain[i]);
+            themed()->type(head[i], px[i], &chain[i]);
         }
     }
     if (themed()->names) {   /* names in the theme's own face; symbols and the other alphabets come from the chains above */

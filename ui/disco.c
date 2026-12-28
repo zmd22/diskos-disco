@@ -291,7 +291,7 @@ void disco_menu_glass(orbit_t *o, lv_obj_t *ov) {
 /* ---- shading: Disco's buttons get a little depth - lighter at the top, a fine light edge along the top and a soft
  * shadow under them - so they stand off the artwork behind. Pressed, the shading flattens. */
 void disco_button_shade(lv_obj_t *b) {
-    if (!b || !th_disco()) return;
+    if (!b || !themed()->on_cover) return;
     lv_color_t bg = lv_obj_get_style_bg_color(b, 0);
     lv_obj_set_style_bg_grad_color(b, bg, 0);
     lv_obj_set_style_bg_color(b, theme_color_mix(TC(FIXED_MEDIA_WHITE), bg, 34), 0);     /* lighter at the top */
@@ -416,7 +416,7 @@ static void sheen_create(void) {
 }
 /* The next frame dissolves out of the one on screen. Not under a finger, a scrolling list or a screen that is sliding. */
 static void disco_dissolve(int ms) {
-    if (!th_disco() || !screen_get_anim() || ui_display_is_off()) return;
+    if (!themed()->on_cover || !screen_get_anim() || ui_display_is_off()) return;
     for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in))
         if (lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED || lv_indev_get_scroll_obj(in)) return;
     fbpan_glide(FBPAN_FADE, 0, 0, ms);
@@ -1210,7 +1210,7 @@ static void ed_act_cb(lv_event_t *e) {
     }
     else if (act == 4 && i < 0) {
         if (g_edit_n >= (g_edit_qs ? quicksettings_item_limit() : MAXM)) {
-            ui_toast(g_edit_qs ? (themed()->qs_one_free ? "Remove the other item first" : quicksettings_item_limit() == 8 ? "Remove an item first (eight maximum)" : th_disco() ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
+            ui_toast(g_edit_qs ? (themed()->qs_one_free ? "Remove the other item first" : quicksettings_item_limit() == 8 ? "Remove an item first (eight maximum)" : quicksettings_item_limit() == 7 ? "Remove an item first (seven maximum)" : "Remove an item first (six maximum)") : "The menu holds up to eleven");
             return;
         }
         g_edit[g_edit_n++] = id;
@@ -1319,11 +1319,11 @@ static void editor_open(int qs) {
     if (g_bd_ok && !th_simple()) lv_obj_set_style_bg_image_src(g_ed, &g_bd_dsc, 0);
     lv_obj_add_flag(g_ed, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(g_ed, LV_OBJ_FLAG_SCROLLABLE);
-    char own[32];
-    snprintf(own, sizeof own, "%s Menu", blocks() ? theme_def()->name : "Disco");
+    char own[32] = "";
+    if (!qs && !th_simple()) snprintf(own, sizeof own, "%s Menu", themed()->def.name);
     ui_header_cb(g_ed, qs ? "Quick Items" : th_simple() ? "Menu items" : own, ed_close_cb);
     lv_obj_t *hint = lv_label_create(g_ed);
-    lv_label_set_text(hint, qs ? (themed()->qs_one_free ? "One place is free: remove, then add" : quicksettings_item_limit() == 8 ? "Choose up to eight; arrows change order" : th_disco() ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
+    lv_label_set_text(hint, qs ? (themed()->qs_one_free ? "One place is free: remove, then add" : quicksettings_item_limit() == 8 ? "Choose up to eight; arrows change order" : quicksettings_item_limit() == 7 ? "Choose up to seven; arrows change order" : "Choose up to six; arrows change order") : "Now Playing, Apps and Settings stay");
     lv_obj_set_style_text_font(hint, TF(UI_12), 0);
     lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 64);
@@ -1426,7 +1426,7 @@ lv_obj_t *squash_menu_row_at(lv_obj_t *root, int y, int h, const char *glyph, co
         lv_obj_set_style_text_color(lv_obj_get_child(r, 0), TC(TEXT_SECONDARY), 0);
         kit_keep(label);
     } else simple_keep_label(label);
-    if (th_dunkel()) {   /* Dunkel: one straight column (glyphs centred in one slot, names on one line), a quiet press */
+    if (th_dunkel_family()) {   /* Dunkel: one straight column (glyphs centred in one slot, names on one line), a quiet press */
         int l2 = 40, w2 = 280;
         lv_obj_set_pos(r, l2, y);
         lv_obj_set_size(r, w2, h);
@@ -1458,7 +1458,7 @@ lv_obj_t *disco_title(lv_obj_t *root, const char *t) {
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_26) : blocks() ? TF(HEADER) : TF(UI_20), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, (blocks() ? 36 : 28) - library_lift());   /* on the raised header line */
-    if (th_simple() && !th_dunkel()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);   /* Squash titles are orange; Dunkel's white */
+    if (th_wheel()) lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);   /* Squash titles are orange; Dunkel's white */
     if (th_simple()) simple_keep_label(l);
     if (blocks()) {
         char upper[192];

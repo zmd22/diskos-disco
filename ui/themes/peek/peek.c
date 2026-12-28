@@ -7,7 +7,7 @@
  * passed are worked out, from the cover that is in memory anyway, and put on the panel (fbpan_direct). LVGL's own drawing of
  * the same place uses the same numbers, so it can repaint any part at any time.
  *
- * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. The two
+ * It is built on Dunkel (th_dunkel_family() is true): sheets, gestures and every screen not drawn here are Dunkel's. The two
  * colours come from the cover or from a fixed mix, as in Tide (two_tone.c). */
 #include "sendsign.h"
 #include "lvgl/src/misc/lv_area_private.h"

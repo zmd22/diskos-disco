@@ -79,14 +79,13 @@ promising that an exported JSON file can install a new interaction/layout.
 
 ## 2. Current implementation map
 
-**A new theme gets a folder of its own, `ui/themes/NAME/`:** see [docs/THEME_MODULES.md](docs/THEME_MODULES.md). The older themes move there one at a time; until
-then their parts are in these files:
+**A new theme gets a folder of its own, `ui/themes/NAME/`:** see [docs/THEME_MODULES.md](docs/THEME_MODULES.md). All twelve have one; what several
+of them share is in these files:
 
 | Source | Responsibility |
 | --- | --- |
 | [ui/theme.h](ui/theme.h) | Colour/font roles, preset identifiers, traits, `theme_def_t`, public theme accessors |
 | [ui/theme.c](ui/theme.c) | Palette selection, custom-theme loading, font fallback installation and active theme state |
-| [ui/theme_defs.c](ui/theme_defs.c) | Named definitions: fonts, traits, texture, title case and component kit |
 | [ui/theme_kit.h](ui/theme_kit.h) | Component hooks, part structures, action names and action tiers |
 | [ui/theme_kit.c](ui/theme_kit.c) | Kit resolution, widget classification, styling passes and action registration |
 | [ui/theme_kits.c](ui/theme_kits.c) | Existing component styles and layout overrides |

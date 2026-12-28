@@ -3014,7 +3014,7 @@ int main(int argc, char **argv) {
                    && !screen_back_leads_nowhere()                       /* no arrow where Back can't go anywhere */
                    && abs(p.x - sx) > 2 * abs(p.y - sy)) ui_back_hint(p.y, SIDE_DX(p.x - sx));   /* back-swipe feedback */
                 else ui_back_hint(0, 0);
-                if (!woke && !fsart_touch && !shade_touch && !sleep_touch && (!seek_touch || dhome_edge_yields()) && !dk_fired && th_dunkel() && screen_current() == SCR_HOME
+                if (!woke && !fsart_touch && !shade_touch && !sleep_touch && (!seek_touch || dhome_edge_yields()) && !dk_fired && th_dunkel_family() && screen_current() == SCR_HOME
                    && !dunkel_sheet_active() && sx >= 296 && sx - p.x >= g_swipe_thresh && sx - p.x > 2 * abs(p.y - sy) && lv_tick_elaps(sms) < 700) {
                     dk_fired = 1;                                 /* Dunkel: Next up as soon as the swipe counts, not on lift */
                     dhome_scrub_cancel();                         /* the ring under the edge never seeks for it */
@@ -3022,7 +3022,7 @@ int main(int argc, char **argv) {
                     dunkel_next_up_open();
                 }
                 /* Squash: the Shortcuts panel the same way */
-                if (th_squash() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && s_press_scr == SCR_HOME
+                if (th_wheel() && !dk_fired && !woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && s_press_scr == SCR_HOME
                    && SIDE_DX(p.x - sx) < 0 && abs(p.x - sx) >= g_swipe_thresh && abs(p.x - sx) > 2 * abs(p.y - sy) && lv_tick_elaps(sms) < 700) {
                     dk_fired = 1;
                     if (g_touch) lv_indev_wait_release(g_touch);
@@ -3038,13 +3038,13 @@ int main(int argc, char **argv) {
                     if (dunkel_sheet_active()) {
                         if (down && sy < dunkel_sheet_top_y() + 46) dunkel_sheet_pop();
                         else dk_fired = 0;
-                    } else if (down && sy < 40 && (cur == SCR_HOME || (th_squash() && cur != SCR_QUICK && cur != SCR_SAVER && cur != SCR_NOWPLAYING && !npshade_style()))) {
+                    } else if (down && sy < 40 && (cur == SCR_HOME || (th_wheel() && cur != SCR_QUICK && cur != SCR_SAVER && cur != SCR_NOWPLAYING && !npshade_style()))) {
                         onboarding_discovered(HINT_QUICK);
                         screen_show(SCR_QUICK);
                     } else if (!down && cur == SCR_QUICK && s_press_scr == SCR_QUICK) {
                         onboarding_discovered(HINT_QUICK);
                         screen_back();
-                    } else if (th_dunkel() && !down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
+                    } else if (th_dunkel_family() && !down && cur == SCR_HOME && sy > 120) dunkel_nav_sheet();
                     else dk_fired = 0;
                     if (dk_fired && g_touch) lv_indev_wait_release(g_touch);   /* the button the swipe began on isn't tapped too */
                 }
@@ -3082,7 +3082,7 @@ int main(int argc, char **argv) {
                     if (dk_fired && g_touch) lv_indev_wait_release(g_touch);
                 }
                 if (!woke && !fsart_touch && !shade_touch && !sleep_touch && !seek_touch && screen_current() == SCR_HOME && SIDE_DX(p.x-sx) < 0
-                   && !th_dunkel() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
+                   && !th_dunkel_family() && abs(p.x-sx) > 2*abs(p.y-sy)) ui_shortcuts_hint(p.y, -SIDE_DX(p.x-sx));
                 else ui_shortcuts_hint(0, 0);
                 if (!woke && !fsart_touch && !shade_touch && sy > 320 && screen_current() != SCR_HOME && screen_current() != SCR_QUICK && screen_current() != SCR_SAVER && (screen_current() != SCR_NOWPLAYING || pivot()) && !sleep_touch
                    && sy - p.y > 0 && abs(p.y - sy) > 2 * abs(p.x - sx)) ui_home_hint(p.x, sy - p.y);   /* home-swipe feedback */
@@ -3180,11 +3180,11 @@ int main(int argc, char **argv) {
                                     if (dx < 0) screen_show(SCR_NPHUB);
                                     else       screen_back();
                                 }
-                            } else if (cur == SCR_HOME && th_dunkel() && horiz && dx < 0 && sx >= 296 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                            } else if (cur == SCR_HOME && th_dunkel_family() && horiz && dx < 0 && sx >= 296 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
                                 dunkel_next_up_open();    /* Dunkel: from the right edge, what plays next */
-                            } else if (cur == SCR_HOME && th_dunkel() && vert && dy < 0 && sy > 120 && ady >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                            } else if (cur == SCR_HOME && th_dunkel_family() && vert && dy < 0 && sy > 120 && ady >= g_swipe_thresh && dt < 700 && !seek_touch) {
                                 dunkel_nav_sheet();       /* Dunkel: swipe up for the menu */
-                            } else if (cur == SCR_HOME && !th_dunkel() && horiz && SIDE_DX(dx) < 0 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
+                            } else if (cur == SCR_HOME && !th_dunkel_family() && horiz && SIDE_DX(dx) < 0 && adx >= g_swipe_thresh && dt < 700 && !seek_touch) {
                                 apps_reload();                                    /* (Dunkel: no Shortcuts panel) */
                                 onboarding_discovered(HINT_SHORTCUTS);
                                 screen_show(SCR_APPS);    /* slide in the Apps panel */

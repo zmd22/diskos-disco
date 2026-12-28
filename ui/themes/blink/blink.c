@@ -6,7 +6,7 @@
  *
  * Faces are drawn by hand into LVGL's buffer: one object paints skin, eyes, mouth and tongue, and only the part that
  * changed (one eye, a strip of tongue) is painted again. Everything inside a mouth is ordinary light on dark, so every
- * screen not drawn here is Dunkel's (th_dunkel() is true) in Blink's colours; lists get a strip of skin above them. */
+ * screen not drawn here is Dunkel's (th_dunkel_family() is true) in Blink's colours; lists get a strip of skin above them. */
 #include "ma.h"
 #include "sendsign.h"
 #include "themes/blink/blink.h"

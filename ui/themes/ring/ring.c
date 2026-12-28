@@ -7,7 +7,7 @@
  * The cover is laid on the ball once a song. The light is worked out on a grid of 8 px and only spread over the pixels in between, every
  * two seconds; the sun moves once a second and repaints the few pixels around it. Nothing runs while the music rests.
  *
- * It is built on Dunkel (th_dunkel() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
+ * It is built on Dunkel (th_dunkel_family() is true): sheets, gestures and every screen not drawn here are Dunkel's. */
 #include "themes/ring/ring.h"
 #include "sendsign.h"
 #include "own_theme.h"

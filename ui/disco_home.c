@@ -30,7 +30,7 @@
 /* Squash's own Music behaviour (gestures, the D! logo, its layout). Dunkel is in the Squash family but takes Disco's
  * Music behaviour (buttons, the track menu, title hold) with its own layout (dunkel_music_layout). */
 static int sq(void) {
-    return th_simple() && !th_dunkel();
+    return th_wheel();
 }
 extern const lv_font_t font_theme_20, font_theme_24;
 extern const lv_font_t font_weather16;
@@ -116,7 +116,7 @@ static void dl_ink(dlabel_t *d, int dark_text) {                     /* dark tex
 static lv_obj_t *g_cover, *g_wash, *g_pill, *g_time, *g_wx, *g_title, *g_artist, *g_trk, *g_btn[3], *g_btn_lbl[3];
 static lv_timer_t *g_tick;
 static lv_obj_t *g_tint;                                           /* the darkening over the full cover (not Dunkel) */
-#define TINT_OPA (th_dunkel() ? 30 : theme_variant() ? 110 : 95)                        /* over the sharp cover, for readable text */
+#define TINT_OPA (th_dunkel_family() ? 30 : theme_variant() ? 110 : 95)                        /* over the sharp cover, for readable text */
 static lv_color_t g_acc;
 static lv_font_t g_wfont;                                           /* small UI face + the weather icons as fallback */
 static int g_have;
@@ -203,7 +203,7 @@ static int ctl_mode(void) {
 }
 /* Dunkel with Controls = Gestures: no buttons; title, artist and album take their room and are the gesture field */
 static int dk_text_field(void) {
-    return th_dunkel() && !own_theme() && ctl_mode() == 2;
+    return th_dunkel_family() && !own_theme() && ctl_mode() == 2;
 }
 static int gz_text(void) {                                              /* the field lies on the text: a tap is the title's */
     return sq() || dk_text_field();
@@ -236,7 +236,7 @@ static void ctl_show(int on) {
     if (on == g_ctl_shown) return;
     g_ctl_shown = on;
     for (int k = 0; k < 3; k++) ctl_fade(g_btn[k], on);
-    if (!th_dunkel()) ctl_fade(g_mode, on);                            /* Dunkel: the play mode lives in the track menu */
+    if (!th_dunkel_family()) ctl_fade(g_mode, on);                            /* Dunkel: the play mode lives in the track menu */
 }
 static void ctl_tick(lv_timer_t *t) {
     (void)t;
@@ -330,7 +330,7 @@ static void gz_cb(lv_event_t *e) {
     int dx = p.x - g_gz_px, dy = p.y - g_gz_py, adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
     uint32_t now = lv_tick_get();
     if (adx >= 40 && adx > 2 * ady && now - g_gz_t0 < 700) {            /* a swipe: right = next, left = previous */
-        if (th_dunkel() && dx < 0 && g_gz_px >= 296) return;            /* in from the right edge: Next up (main.c) */
+        if (th_dunkel_family() && dx < 0 && g_gz_px >= 296) return;            /* in from the right edge: Next up (main.c) */
         g_gz_last = 0;
         if (simple_tap_timer) {
             lv_timer_delete(simple_tap_timer);
@@ -445,21 +445,21 @@ void dhome_controls_apply(void) {
         }
     }
     if (m == 1 && !g_ctl_tmr) g_ctl_tmr = lv_timer_create(ctl_tick, 250, NULL);
-    if (th_dunkel()) dunkel_controls_fix(m);
+    if (th_dunkel_family()) dunkel_controls_fix(m);
 }
 /* main.c asks: is a press here the gesture zone's? (a swipe there must not open Shortcuts) */
 static int gz_owns(int x, int y) {
     /* Dunkel: only the back strip is taken; from the rest of the text a swipe up still opens the menu */
-    if (th_dunkel() && x >= 64) return 0;
+    if (th_dunkel_family() && x >= 64) return 0;
     if (gz_text()) return g_gz && !lv_obj_has_flag(g_gz, LV_OBJ_FLAG_HIDDEN) && x >= lv_obj_get_x(g_gz) && x < lv_obj_get_x(g_gz)+lv_obj_get_width(g_gz) && y >= lv_obj_get_y(g_gz) && y < lv_obj_get_y(g_gz)+lv_obj_get_height(g_gz) && !gz_arc_point(x, y);
     return g_gz && ctl_mode() == 2 && !lv_obj_has_flag(g_gz, LV_OBJ_FLAG_HIDDEN)
                                          && x >= lv_obj_get_x(g_gz) && x < lv_obj_get_x(g_gz) + GZ_W && y >= GZ_Y && y < GZ_Y + GZ_H && !gz_arc_point(x, y);
 }
 /* ---- the progress underline: a rainbow (the CD's sheen) that fills from left to right; drag or tap it to seek ---- */
 /* wider now that a swipe can't press - from near the free edge to just short of the closed shard */
-#define UL_W (th_dunkel() ? 264 : 276)
-#define UL_X (th_dunkel() ? 48 : disco_mirror() ? 360 - 34 - UL_W : 34)
-#define UL_Y (th_dunkel() ? DK_SEEK_Y : sq() ? SIMPLE_SEEK_Y : 214)
+#define UL_W (th_dunkel_family() ? 264 : 276)
+#define UL_X (th_dunkel_family() ? 48 : disco_mirror() ? 360 - 34 - UL_W : 34)
+#define UL_Y (th_dunkel_family() ? DK_SEEK_Y : sq() ? SIMPLE_SEEK_Y : 214)
 static lv_obj_t *g_ul_fill, *g_ul_knob, *g_ul_tr, *g_ul_hit, *g_ul_solid;
 static int g_frac = -1, g_scrub;
 /* hold the line (or the arc) to scrub: a large time over the controls follows the finger, the head grows */
@@ -571,7 +571,7 @@ void dhome_times_apply(void) {
         }
         return;
     }
-    if (th_dunkel()) {   /* Dunkel: white-on-black, no shadow twins; under the line's ends, or at the arc's open ends */
+    if (th_dunkel_family()) {   /* Dunkel: white-on-black, no shadow twins; under the line's ends, or at the arc's open ends */
         int arc = simple_cfg_get_int("disco_prog_shape", 0) == 1, in = dk_text_field() ? 16 : 0;   /* lower down: in from the rim */
         for (int k = 0; k < 4; k++) {
             if (!(k & 1)) {
@@ -767,7 +767,7 @@ static int pa_frac_at(int x, int y) {
 static int g_pa_wait, g_pa_wx, g_pa_wy;
 static uint32_t g_pa_wt;
 int dhome_edge_yields(void) {                                          /* the ring gives the right edge to the swipe */
-    return th_dunkel() && pa_on();
+    return th_dunkel_family() && pa_on();
 }
 void dhome_scrub_cancel(void) {
     g_pa_wait = 0;
@@ -793,7 +793,7 @@ static void pa_cb(lv_event_t *e) {
     if (c == LV_EVENT_PRESSED) {
         g_pa_scrub = p.y >= 40;
         if (!g_pa_scrub) return;
-        if (th_dunkel() && p.x >= 296) {
+        if (th_dunkel_family() && p.x >= 296) {
             g_pa_wait = 1;
             g_pa_wx = p.x;
             g_pa_wy = p.y;
@@ -1103,11 +1103,11 @@ static void ov_mood_pill(lv_obj_t *p, int y) {
 }
 static void ov_open(void) {
     onboarding_discovered(HINT_MUSIC);
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_track_menu();
         return;
     }
-    if (th_disco() || sq() || blocks()) {
+    if (themed()->on_cover || sq() || blocks()) {
         screen_show(SCR_NPMENU);
         return;
     }
@@ -1204,7 +1204,7 @@ static void ov_open(void) {
 }
 /* Null shares the track popup without constructing or updating Disco's Home widgets. */
 void disco_track_overlay_open(void) {
-    if (th_disco() || sq() || blocks()) {
+    if (themed()->on_cover || sq() || blocks()) {
         onboarding_discovered(HINT_MUSIC);
         screen_show(SCR_NPMENU);
         return;
@@ -1303,7 +1303,7 @@ static void idle_row_apply(void) {
     ui_idle_actions_show(g_idle_row, g_idle);
     if (!g_idle) return;
     lv_obj_update_layout(g_idle_row);
-    lv_obj_align(g_idle_row, LV_ALIGN_TOP_MID, 0, th_dunkel() ? 236 : sq() ? 222 : 204);
+    lv_obj_align(g_idle_row, LV_ALIGN_TOP_MID, 0, th_dunkel_family() ? 236 : sq() ? 222 : 204);
     lv_obj_move_foreground(g_idle_row);                                 /* above the gesture field: the pills take their own taps */
 }
 static void song_show(lv_obj_t *w);
@@ -1354,7 +1354,7 @@ static void simple_music_art(void);
 static void simple_music_content(int);
 void dhome_title_apply(void) {
     if (own_theme()) return;
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_music_layout();
         return;
     }
@@ -1391,7 +1391,7 @@ static void wx_cb(lv_event_t *e) {
 
 static void mode_paint(void) {
     int wm = simple_cfg_get_int("work_mode", 0);
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dl_text(&L_MODE, LV_SYMBOL_SHUFFLE);
         return;
     }
@@ -1399,7 +1399,7 @@ static void mode_paint(void) {
     dl_text(&L_MODE, G[wm >= 0 && wm < 5 ? wm : 0]);
 }
 static void mode_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED && th_dunkel()) {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && th_dunkel_family()) {
         ui_np_mode_set(simple_cfg_get_int("work_mode", 0) == 1 ? 0 : 1);   /* Dunkel: this is Shuffle, on / off */
         dunkel_music_paint();
         return;
@@ -1474,7 +1474,7 @@ void dhome_create(lv_obj_t *root) {
     dl_make(g_pill, &L_STAT, TF(UI_16), -1, 0, LV_ALIGN_TOP_MID, 0, 2, 1);
     g_time = dl_make(g_pill, &L_TIME, TF(UI_48), -1, 0, LV_ALIGN_TOP_MID, 0, 20, 0);
     dl_text(&L_TIME, "--:--");
-    g_wfont = th_disco() ? *TF(UI_20) : *theme_font_original(20);
+    g_wfont = themed()->on_cover ? *TF(UI_20) : *theme_font_original(20);
     g_wfont.fallback = &font_weather20;
     g_wx = dl_make(g_pill, &L_WX, &g_wfont, -1, 0, LV_ALIGN_TOP_MID, 0, 80, 1);
     g_top_hit = lv_obj_create(root);
@@ -1520,7 +1520,7 @@ void dhome_create(lv_obj_t *root) {
         lv_obj_set_style_bg_opa(g_btn[k], 51, 0);                         /* 80% see-through */
         lv_obj_set_style_text_font(lv_obj_get_child(g_btn[k], 0), k == 1 ? TF(UI_24) : TF(UI_20), 0);
         g_btn_lbl[k] = lv_obj_get_child(g_btn[k], 0);
-        if (th_disco()) button_press_style(g_btn[k], g_btn_lbl[k]);
+        if (themed()->on_cover) button_press_style(g_btn[k], g_btn_lbl[k]);
         lv_obj_add_event_cb(g_btn[k], transport_cb, LV_EVENT_CLICKED, (void *)(intptr_t)CMD[k]);
     }
     /* the play mode: a small icon, no background, above play/pause; a tap cycles the modes (with a toast) */
@@ -1544,7 +1544,7 @@ void dhome_create(lv_obj_t *root) {
         if (it) lv_timer_set_repeat_count(it, 1);
     }   /* idle 10 s after start */
     dhome_art_changed();
-    if (th_dunkel()) dunkel_music_layout();
+    if (th_dunkel_family()) dunkel_music_layout();
     else if (sq()) simple_music_layout();
     state_watch_status(g_pill, status_show);
     state_watch_clock(g_pill, clock_show);
@@ -1597,7 +1597,7 @@ static void glyph_in_cb(void *o, int32_t v) {
 }
 static void ease_in_place(lv_obj_t *o, lv_anim_exec_xcb_t cb, int ms, lv_anim_completed_cb_t done) {
     lv_anim_delete(o, cb);
-    if (!th_disco() || !screen_get_anim() || screen_current() != SCR_HOME || ui_display_is_off()) {
+    if (!themed()->on_cover || !screen_get_anim() || screen_current() != SCR_HOME || ui_display_is_off()) {
         cb(o, 0);
         if (done) done(NULL);
         return;
@@ -1631,7 +1631,7 @@ static void song_show(lv_obj_t *w) {
         ui_music_scroll(L_ARTIST.fg);
         ui_music_scroll(L_ARTIST.sh);
     }
-    if (th_disco() && title && L_TITLE.cur[0] && strcmp(L_TITLE.cur, title)) ease_in_place(g_trk, text_in_cb, 300, text_in_done);
+    if (themed()->on_cover && title && L_TITLE.cur[0] && strcmp(L_TITLE.cur, title)) ease_in_place(g_trk, text_in_cb, 300, text_in_done);
     if (!(g_idle && !title)) {
         dl_text(&L_TITLE, title ? title : "Not Playing");
         dl_text(&L_ARTIST, artist);
@@ -1640,7 +1640,7 @@ static void song_show(lv_obj_t *w) {
     if (g_btn_lbl[1] && last_play != playing) {
         last_play = playing;
         lv_label_set_text(g_btn_lbl[1], playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-        if (th_disco() && g_pp_at && lv_tick_elaps(g_pp_at) < 1500) ease_in_place(g_btn_lbl[1], glyph_in_cb, 180, NULL);
+        if (themed()->on_cover && g_pp_at && lv_tick_elaps(g_pp_at) < 1500) ease_in_place(g_btn_lbl[1], glyph_in_cb, 180, NULL);
     }
     if (!title && g_ul_fill) {
         ul_set(0);
@@ -1705,7 +1705,7 @@ void disco_progress_apply(void) {
 }
 /* the accent (cover colour or a picked one) on the transport glyphs + a soft ring, the play-mode icon, the overlay */
 static void acc_paint(void) {
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_music_paint();
         return;
     }
@@ -1713,7 +1713,7 @@ static void acc_paint(void) {
         lv_obj_set_style_border_color(g_btn[k], g_acc, 0);
         lv_obj_set_style_border_opa(g_btn[k], 140, 0);
         if (g_btn_lbl[k]) lv_obj_set_style_text_color(g_btn_lbl[k], g_acc, 0);
-        if (th_disco()) lv_obj_set_style_bg_color(g_btn[k], g_acc, LV_STATE_PRESSED);
+        if (themed()->on_cover) lv_obj_set_style_bg_color(g_btn[k], g_acc, LV_STATE_PRESSED);
     }
     if (L_MODE.fg) lv_obj_set_style_text_color(L_MODE.fg, g_acc, 0);
     if (g_gz_fx) lv_obj_set_style_text_color(g_gz_fx, g_acc, 0);
@@ -1731,7 +1731,7 @@ void dhome_show_clock(int on) {
         if (on) lv_obj_remove_flag(g_pill, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_pill, LV_OBJ_FLAG_HIDDEN);
     }
-    if (th_dunkel()) dunkel_art();                                       /* Dunkel: the clock takes the cover's place */
+    if (th_dunkel_family()) dunkel_art();                                       /* Dunkel: the clock takes the cover's place */
 }
 /* how light the picture is behind a band of rows (0..255), the wash over it included */
 static int band_luma(const lv_image_dsc_t *d, int y0, int y1, int wash_opa, int wash_l) {
@@ -1792,7 +1792,7 @@ void dhome_art_changed(void) {
     if (!g_cover) return;
     const void *src = ui_current_sharp_img();
     if (g_idle) src = disco_idle_art();                                  /* nothing playing: the generated CD (not a stale cover) */
-    if (th_dunkel()) {                                                   /* the cover as a square of its own */
+    if (th_dunkel_family()) {                                                   /* the cover as a square of its own */
         dunkel_art();
         dunkel_music_paint();
         return;
@@ -2170,7 +2170,7 @@ static void dk_cover_hit_place(int visible, int x, int y, int sz) {
     else lv_obj_add_flag(g_dk_cover_hit, LV_OBJ_FLAG_HIDDEN);
 }
 int dhome_dunkel_cover_point(int x, int y) {
-    if (!th_dunkel() || !g_dk_cover_hit || lv_obj_has_flag(g_dk_cover_hit, LV_OBJ_FLAG_HIDDEN)) return 0;
+    if (!th_dunkel_family() || !g_dk_cover_hit || lv_obj_has_flag(g_dk_cover_hit, LV_OBJ_FLAG_HIDDEN)) return 0;
     lv_area_t a;
     lv_obj_get_coords(g_dk_cover_hit, &a);
     return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
@@ -2255,7 +2255,7 @@ static void dk_grad_paint(lv_color_t top, lv_color_t bot) {
     lv_obj_invalidate(g_dk_grad);
 }
 static void dunkel_music_paint(void) {
-    if (!th_dunkel()) return;
+    if (!th_dunkel_family()) return;
     lv_color_t acc = TC(ACCENT_PRIMARY);
     if (g_wash) {                                                      /* the cover's colour, deep enough for white text */
         lv_obj_set_style_bg_opa(g_wash, LV_OPA_TRANSP, 0);
@@ -2370,7 +2370,7 @@ static const lv_image_dsc_t *dk_art_scaled(const lv_image_dsc_t *d, int sz) {
     return &g_dk_dsc;
 }
 static void dunkel_art(void) {
-    if (!th_dunkel() || !g_cover) return;
+    if (!th_dunkel_family() || !g_cover) return;
     /* big enough to need the 364 px poster; the 148 px cover only stands in */
     const lv_image_dsc_t *d = g_idle ? disco_idle_art() : ui_current_sharp_img() ? ui_current_sharp_img() : ui_current_cover_dsc();
     int clock = g_pill && !lv_obj_has_flag(g_pill, LV_OBJ_FLAG_HIDDEN), sz = dk_art_size(), y = dk_art_bottom() - sz;
@@ -2473,7 +2473,7 @@ static int dt_lines(const lv_font_t *f, int w) {
 }
 static void title_refit(void) {                                         /* the sign for sending came or went */
     g_dt_cur[0] = 0;
-    if (th_dunkel() && dk_text_field()) dk_text_place();
+    if (th_dunkel_family() && dk_text_field()) dk_text_place();
 }
 static void dk_text_place(void) {
     if (!g_trk || !L_TITLE.fg) return;
@@ -2537,7 +2537,7 @@ static void dunkel_controls_fix(int m) {
     for (int k = 0; k < 4; k++) lv_obj_add_flag(g_gz_hint[k], LV_OBJ_FLAG_HIDDEN);
 }
 static void dunkel_music_layout(void) {
-    if (!th_dunkel() || !g_trk || !g_ul_hit) return;
+    if (!th_dunkel_family() || !g_trk || !g_ul_hit) return;
     lv_obj_t *root = lv_obj_get_parent(g_trk);
     int arc = pa_on();
     int left = simple_cfg_get_int("disco_title_al", 1) == 1;

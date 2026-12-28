@@ -804,7 +804,7 @@ static void build_menu(lv_obj_t *box) {
         pivot_sleep(box);
         return;
     }
-    int ring = !book && (th_disco() || th_simple() || blocks());   /* the round menu, as the Library's album menu */
+    int ring = !book && (th_disco_family() || blocks());   /* the round menu, as the Library's album menu */
     if (themed()->column) {
         column_actions(box, &st, book);
         return;

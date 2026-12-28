@@ -57,7 +57,7 @@ static void un_note(const char *msg) {
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
     lv_obj_set_style_text_font(l, th_simple() ? TF(UI_20) : TF(UI_14), 0);
-    if (th_simple() && (!th_dunkel() || !g_un_n)) lv_obj_set_style_margin_top(l, 70, 0);   /* alone on the screen: towards the middle */
+    if (th_simple() && (!th_dunkel_family() || !g_un_n)) lv_obj_set_style_margin_top(l, 70, 0);   /* alone on the screen: towards the middle */
 }
 
 /* The list must still describe what is playing: same track (identity epoch), same queue row (an unknown pos_id on
@@ -208,7 +208,7 @@ static void un_add_row(int i) {
         un_pivot_row(i);
         return;
     }
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         un_dunkel_row(i);
         return;
     }
@@ -286,7 +286,7 @@ static void un_fill_cb(lv_timer_t *t) {
 
 /* A caption for the play modes where "what plays next" is not simply the next row. */
 static void un_mode_caption(int mode) {
-    if (th_dunkel() && (mode == 1 || mode == 3)) return;         /* the bar below says it */
+    if (th_dunkel_family() && (mode == 1 || mode == 3)) return;         /* the bar below says it */
     const char *c = mode == 1 && pivot() ? "in shuffled order"
                   : mode == 1 ? "Shuffle is on - this is the shuffled order"
                   : mode == 2 ? "Repeat One - this song repeats"
@@ -295,7 +295,7 @@ static void un_mode_caption(int mode) {
                   : NULL;
     if (!c) return;
     un_note(c);
-    if (th_dunkel()) {                                            /* one line above the song */
+    if (th_dunkel_family()) {                                            /* one line above the song */
         lv_obj_t *l = lv_obj_get_child(g_un_list, -1);
         lv_obj_set_width(l, 290);
         lv_obj_set_style_text_font(l, TF(UI_14), 0);
@@ -304,7 +304,7 @@ static void un_mode_caption(int mode) {
 
 static void un_rebuild(void) {
     if (!g_un_list) return;
-    if (th_dunkel()) dunkel_next_up_bar_paint();
+    if (th_dunkel_family()) dunkel_next_up_bar_paint();
     un_fill_stop();
     lv_obj_clean(g_un_list);
     lv_obj_scroll_to_y(g_un_list, 0, LV_ANIM_OFF);
@@ -410,7 +410,7 @@ void upnext_create(lv_obj_t *root) {
         kit_keep(g_un_list);
         plate()->watch(g_un_list, 1);
     }
-    if (th_dunkel()) {                                              /* the whole width, and Shuffle, Browse, Repeat on the rim */
+    if (th_dunkel_family()) {                                              /* the whole width, and Shuffle, Browse, Repeat on the rim */
         lv_obj_set_pos(g_un_list, 0, 66);
         lv_obj_set_size(g_un_list, 360, UN_BAR_Y - 66);
         lv_obj_set_style_pad_bottom(g_un_list, 24, 0);
@@ -427,7 +427,7 @@ static void un_deferred_cb(lv_timer_t *t) {
 }
 void upnext_refresh(void) {
     g_un_retries = 0;
-    if (th_dunkel() && g_un_list) {                 /* Dunkel: slide in at once; read the queue once it has arrived */
+    if (th_dunkel_family() && g_un_list) {                 /* Dunkel: slide in at once; read the queue once it has arrived */
         un_fill_stop();
         lv_obj_clean(g_un_list);
         lv_timer_create(un_deferred_cb, 260, NULL);   /* one shot: the callback deletes it */

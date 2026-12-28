@@ -81,7 +81,7 @@ static void tappable(lv_obj_t *o, lv_event_cb_t cb, void *data, const char *acti
 /* ---- rows ---- */
 /* Disco's navigation circle and Null's menu arrow lie over the rim on one side, at the middle of the screen */
 static int nav_side(void) {
-    return blocks() ? 1 : !th_disco() ? 0 : disco_mirror() ? -1 : 1;
+    return blocks() ? 1 : !themed()->on_cover ? 0 : disco_mirror() ? -1 : 1;
 }
 static void place_row(caps_t *c, lv_obj_t *row) {
     lv_obj_t *in = lv_obj_get_child(row, 0), *name = lv_obj_get_child(in, 0);

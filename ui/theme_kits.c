@@ -45,18 +45,3 @@ void ring_button_style(lv_obj_t *b) {            /* one Ring button - accent rin
         ring_btn_ink(b, theme_on_color(bg));
     else ring_btn_ink(b, ui_media_accent());
 }
-static void ring_style(lv_obj_t *o, kit_role_t role) {
-    if (role == KIT_TITLE) {
-        lv_obj_set_style_border_width(o, 0, 0);
-        lv_obj_set_style_outline_width(o, 0, 0);
-    }
-    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
-    int w = lv_obj_get_width(o), h = lv_obj_get_height(o), floating = 0;
-    for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) if (lv_obj_has_flag(p, LV_OBJ_FLAG_USER_2)) floating = 1;
-    lv_obj_set_style_shadow_width(o, 0, 0);
-    if (!floating && (role == KIT_BUTTON || role == KIT_ICON_BUTTON) && w >= 28 && h >= 28 && w <= 120 && h <= 80) {
-        if (lv_obj_get_style_radius(o, 0) < w/4) lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-        ring_button_style(o);
-    }
-}
-const theme_kit_t theme_kit_ring = { .id = "ring", .style = ring_style };

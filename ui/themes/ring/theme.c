@@ -21,7 +21,7 @@ static uint32_t g_pal[2][THEME_CLR_COUNT];
 static void palettes(void) {
     for (int v = 0; v < 2; v++) {
         uint32_t *p = g_pal[v];
-        memcpy(p, theme_preset_palette(THEME_PRESET_DUNKEL, v), sizeof g_pal[v]);
+        theme_black_palette(p, IDLE);
         p[THEME_CLR_CANVAS] = p[THEME_CLR_SURFACE] = 0x08090D;
         p[THEME_CLR_SURFACE_RAISED] = p[THEME_CLR_ART_PLACEHOLDER] = p[THEME_CLR_TOAST_SURFACE] = p[THEME_CLR_TOAST_BORDER] = 0x1B1C24;
         p[THEME_CLR_SURFACE_STRONG] = p[THEME_CLR_RAISED_PRESSED] = p[THEME_CLR_KEY_SELECTED] = p[THEME_CLR_KEY_PRESSED] = 0x34353F;
@@ -59,7 +59,7 @@ static const char *hint(int id) {
 #define F(role) [THEME_FONT_##role]
 static const lv_font_t *const NAMES[7] = { &font_ring_27, &font_ring_27, &font_ring_23, &font_ring_21, &font_ring_19, &font_ring_17, &font_ring_15 };
 const theme_module_t theme_ring = {
-    .id = 8, .place = 50, .base = THEME_PRESET_DUNKEL, .cfg = "ring_", .cfg_app = "rg_app",
+    .id = 8, .place = 50, .base = THEME_BASE_DUNKEL, .cfg = "ring_", .cfg_app = "rg_app",
     .def = { .name = "Ring", .traits = 1u << THEME_TRAIT_FLAT_LISTS, .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .kit = &theme_kit_dunkel, .font = {
         F(UI_10) = &font_ring_15, F(UI_12) = &font_ring_15, F(UI_14) = &font_ring_17, F(UI_16) = &font_ring_19, F(UI_18) = &font_ring_19,
         F(UI_20) = &font_ring_23, F(UI_22) = &font_ring_23, F(UI_24) = &font_ring_27, F(UI_26) = &font_ring_27, F(UI_28) = &font_ring_31,

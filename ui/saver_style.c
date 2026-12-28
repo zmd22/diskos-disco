@@ -25,7 +25,6 @@
 
 LV_FONT_DECLARE(font_saver_100)
 
-LV_FONT_DECLARE(font_disco_76)
 
 
 LV_FONT_DECLARE(diskos_stone_clk_64)
@@ -79,9 +78,8 @@ static lv_color_t accent(void) {
 /* the theme's largest numerals */
 static const lv_font_t *clock_face(void) {
     if (themed()->saver_clock) return themed()->saver_clock;
-    return th_disco() ? &font_disco_76 :
-           pivot() ? pivot_face(PIVOT_LIGHT_96) :
-           th_squash() ? &diskos_stone_clk_64 : &font_saver_100;
+    return pivot() ? pivot_face(PIVOT_LIGHT_96) :
+           &font_saver_100;
 }
 /* for names and translated words: a theme without type of its own has no accents and no Japanese behind TF() */
 static const lv_font_t *names(const lv_font_t *f, int px) {

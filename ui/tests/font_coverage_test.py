@@ -28,12 +28,10 @@ uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t cf){
 }
 /* the theme: argv[1] */
 static int theme;
-static int th_disco(void){ return 0; }               /* its faces are checked in disco.c */
 /* the ones with a folder of their own: their faces come from their table (themes/NAME/theme.c) */
-typedef struct { const lv_font_t *const *names; const uint8_t *names_room; } theme_module_t;
+typedef struct { const lv_font_t *const *names; const uint8_t *names_room; void (*type)(lv_font_t *,int,const lv_font_t *); } theme_module_t;
 TABLES
 static const theme_module_t *themed(void){ return &MODULES[theme]; }
-static void disco_font(lv_font_t *out,int px,const lv_font_t *symbols){ (void)px; *out=*symbols; }
 /* ui.c takes its base Montserrat fonts from theme roles (TF(UI_n)); the real theme.c maps UI_n to Montserrat n. */
 #define TF(role) (&lv_font_montserrat_##role##_font)
 #define lv_font_montserrat_UI_14_font lv_font_montserrat_14
