@@ -335,16 +335,15 @@ typedef struct {
     const char *name;
     const uint32_t *dark, *light;
 } theme_preset_t;
-static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_DISCO[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT];
+static uint32_t FORK_RING[2][THEME_CLR_COUNT], FORK_SIMPLE[2][THEME_CLR_COUNT], FORK_DUNKEL[2][THEME_CLR_COUNT];
 /* Sparse slots preserve every shipped theme ID; retired IDs are unavailable. */
 static const theme_preset_t PRESETS[THEME_PRESET_COUNT] = {
-    [THEME_PRESET_DISCO] = { "Disco", FORK_DISCO[0], FORK_DISCO[1] },
     [THEME_PRESET_SIMPLE] = { "Squash", FORK_SIMPLE[0], FORK_SIMPLE[1] },
     [THEME_PRESET_DUNKEL] = { "Dunkel", FORK_DUNKEL[0], FORK_DUNKEL[1] },
 };
 _Static_assert(sizeof PRESETS / sizeof PRESETS[0] == THEME_PRESET_COUNT, "THEME_PRESET_COUNT (theme.h) is stale");
 const char *theme_preset_names[THEME_PRESET_COUNT] = {          /* theme_modules_init adds the themes with a folder */
- [THEME_PRESET_DISCO] = "Disco", [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel" };
+ [THEME_PRESET_SIMPLE] = "Squash", [THEME_PRESET_DUNKEL] = "Dunkel" };
 int theme_preset_available(int preset) {
     return preset >= 0 && preset < THEME_PRESET_COUNT && (PRESETS[preset].name || theme_module_id(preset));
 }
@@ -356,7 +355,7 @@ const uint32_t *theme_preset_palette(int preset, int variant) {
 static struct {
     int place, id;
 } g_shown[THEME_PRESET_COUNT] = {
-    {10, THEME_PRESET_DUNKEL}, {60, THEME_PRESET_DISCO},
+    {10, THEME_PRESET_DUNKEL},
     {80, THEME_PRESET_SIMPLE}
 };
 static int g_nshown;
@@ -382,6 +381,11 @@ int theme_shown_count(void) {
 }
 int theme_shown(int row) {
     return row >= 0 && row < g_nshown ? g_shown[row].id : -1;
+}
+/* the one that runs when the chosen theme is gone or can't be read */
+int theme_stand_in(void) {
+    for (int i = 0; theme_modules[i]; i++) if (theme_modules[i]->stands_in) return theme_modules[i]->id;
+    return g_shown[0].id;
 }
 static int g_preset;
 static const theme_module_t *g_module;               /* the active theme's folder; changes with g_preset (preset_set) */
@@ -425,8 +429,8 @@ static int role_px(int role) {
         [THEME_FONT_QS_BOLD_16] = 16, [THEME_FONT_QS_BOLD_18] = 18, [THEME_FONT_QS_BOLD_22] = 22 };
     return PX[role];
 }
-/* Disco: every text role in its own face at the size it had in Montserrat, which stays behind it for the symbols */
-static void disco_fonts_install(void) {
+/* a theme with one type at every size (type()): each text role in it at the size it had in Montserrat, which stays behind it for the symbols */
+static void type_install(void) {
     static const unsigned char PX[THEME_FONT_COUNT] = {
         [THEME_FONT_UI_8] = 8, [THEME_FONT_UI_10] = 10, [THEME_FONT_UI_12] = 12, [THEME_FONT_UI_14] = 14, [THEME_FONT_UI_16] = 16,
         [THEME_FONT_UI_18] = 18, [THEME_FONT_UI_20] = 20, [THEME_FONT_UI_22] = 22, [THEME_FONT_UI_24] = 24, [THEME_FONT_UI_26] = 26,
@@ -442,13 +446,13 @@ static void disco_fonts_install(void) {
         if (!PX[r]) continue;                                              /* icon faces */
         symbols[r] = *theme_font_original(PX[r]);
         symbols[r].fallback = ui_font_cjk(PX[r] > 20 ? 20 : PX[r]);
-        disco_font(&g_tf[r], PX[r], &symbols[r]);
+        themed()->type(&g_tf[r], PX[r], &symbols[r]);
         g_tfp[r] = &g_tf[r];
     }
 }
 static void theme_fonts_install(void) {
-    if (th_disco()) {
-        disco_fonts_install();
+    if (themed()->type) {
+        type_install();
         return;
     }
     for (int r = 0; r < THEME_FONT_COUNT; r++) {
@@ -530,7 +534,7 @@ const lv_font_t *theme_font_substitute(const lv_font_t *f) {
         if (f == ui_font_cjk(24)) return theme_font(THEME_FONT_UI_24);
         if (f == ui_font_cjk(28)) return theme_font(THEME_FONT_UI_28);
     }
-    if (th_disco()) {                                                      /* each size has its own face: nothing shrinks */
+    if (themed()->type) {                                                  /* each size has its own face: nothing shrinks */
         static const struct {
             const lv_font_t *m;
             theme_font_role_t r;
@@ -600,42 +604,6 @@ static void fork_palettes_init(void) {
         }
     }
 }
-/* Disco: the Ring palette re-tuned for text over the album cover (dark: white on a darkened cover; light: dark grey
- * on a lightened one). Surfaces are drawn translucent over the cover by disco.c; the accent defaults to cyan. */
-static void disco_palettes_init(void) {
-    for (int v = 0; v < 2; v++) {
-        memcpy(FORK_DISCO[v], FORK_RING[v], sizeof FORK_DISCO[v]);
-        uint32_t *p = FORK_DISCO[v];
-        if (!v) {
-            p[THEME_CLR_CANVAS] = 0x05070A;
-            p[THEME_CLR_SURFACE] = 0x10151B;
-            p[THEME_CLR_SURFACE_RAISED] = 0x1E252E;
-            p[THEME_CLR_CONTROL_TRACK] = 0x3A424C;
-            p[THEME_CLR_TEXT_PRIMARY] = 0xFFFFFF;
-            p[THEME_CLR_TEXT_SECONDARY] = 0xB8C2CC;
-            p[THEME_CLR_TEXT_MUTED] = 0x9AA3AD;
-            p[THEME_CLR_TEXT_LYRICS] = 0xC8D0D8;
-            p[THEME_CLR_TEXT_DISABLED] = 0x6B737D;
-            p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = 0x22D3EE;
-            p[THEME_CLR_ON_ACCENT] = 0x05070A;
-        } else {
-            p[THEME_CLR_CANVAS] = 0xF4F2EE;
-            p[THEME_CLR_SURFACE] = 0xFFFFFF;
-            p[THEME_CLR_SURFACE_RAISED] = 0xE6E8EB;
-            p[THEME_CLR_CONTROL_TRACK] = 0xC9CDD2;
-            p[THEME_CLR_TEXT_PRIMARY] = 0x1E2228;
-            p[THEME_CLR_TEXT_SECONDARY] = 0x4A515A;
-            p[THEME_CLR_TEXT_MUTED] = 0x5A616B;
-            p[THEME_CLR_TEXT_LYRICS] = 0x3A4048;
-            p[THEME_CLR_TEXT_DISABLED] = 0x9AA0A8;
-            p[THEME_CLR_SURFACE_SELECTED] = p[THEME_CLR_LIST_PRESSED] = 0xDDE1E6;
-            p[THEME_CLR_ACCENT_PRIMARY] = p[THEME_CLR_ACCENT_EMPHASIS] = p[THEME_CLR_ACCENT_IDLE] = 0x0B8FAA;   /* cyan, darkened to read on light */
-            p[THEME_CLR_ON_ACCENT] = 0xFFFFFF;
-        }
-    }
-}
-
-
 /* Squash following the Accent Colour: the live accent - fitted to read on Squash's surfaces - takes every orange role.
  * The orange stays as ACCENT_IDLE, what shows with no song in album mode. */
 int theme_squash_follows_accent(void) {
@@ -777,9 +745,12 @@ static void fork_config_migrate(void) {
     if (cfg_commit()) fprintf(stderr, "theme: migration save failed\n");
 }
 
+static void preset_look(void) {
+    g_pal = theme_preset_palette(g_preset, g_variant);
+    g_def = g_module ? &g_module->def : theme_def_find(PRESETS[g_preset].name);   /* NULL for Default */
+}
 void theme_init(void) {
     fork_palettes_init();
-    disco_palettes_init();
     simple_palettes_init();
     dunkel_palettes_init();
     theme_modules_init();
@@ -789,9 +760,9 @@ void theme_init(void) {
     if (cfg_get_int("theme_auto", 0)) {
         if (cfg_set_int("theme_variant", 2) == 0) cfg_set_int("theme_auto", 0);
     }
-    preset_set(cfg_get_int("theme_preset", THEME_PRESET_DISCO));
+    preset_set(cfg_get_int("theme_preset", theme_stand_in()));
     if (g_preset != THEME_PRESET_CUSTOM && !theme_preset_available(g_preset)) {
-        preset_set(THEME_PRESET_DISCO);
+        preset_set(theme_stand_in());
         cfg_set_int("theme_preset", g_preset);
     }
     /* A pivot theme hides the Outdoor toggle: a value saved under another theme must not lock it in Light */
@@ -811,23 +782,18 @@ void theme_init(void) {
         g_custom_on = 1;
         g_pal = g_custom[g_variant];
     } else if (g_preset == THEME_PRESET_CUSTOM) {
-        preset_set(THEME_PRESET_DISCO);  /* temporary fallback; KEEP the custom choice in configuration */
-        g_pal = g_variant ? FORK_DISCO[1] : FORK_DISCO[0];
-        g_def = theme_def_find("Disco");
-    } else {
-        g_pal = theme_preset_palette(g_preset, g_variant);
-        g_def = g_module ? &g_module->def : theme_def_find(PRESETS[g_preset].name);   /* NULL for Default */
-    }
+        preset_set(theme_stand_in());  /* temporary fallback; KEEP the custom choice in configuration */
+        preset_look();
+    } else preset_look();
     /* fixed identities (brand, QR, splash, debug) are the same in every palette; a palette that changes one is
      * refused as a whole rather than half-applied */
     for (int r = THEME_CLR_FIXED_LASTFM; r <= THEME_CLR_FIXED_MEDIA_ARTIST; r++)
         if (g_pal[r] != DEFAULT_DARK[r]) {
             fprintf(stderr, "theme: palette changes fixed role %d, using dark\n", r);
-            g_pal = FORK_DISCO[0];
             g_variant = 0;
-            preset_set(THEME_PRESET_DISCO);
+            preset_set(theme_stand_in());
             g_custom_on = 0;
-            g_def = theme_def_find("Disco");
+            preset_look();
             break;
         }
     g_traits = g_def ? g_def->traits : 0;
@@ -1321,13 +1287,10 @@ const theme_kit_t *theme_kit_for_active(void) {
 }
 
 int theme_ring_light(void) {
-    return g_preset == THEME_PRESET_DISCO && g_variant == 1;
+    return themed()->on_cover && g_variant == 1;
 }
 int theme_auto_supported(void) {
     return !th_dunkel() && !themed()->no_light;
-}
-int th_disco(void) {
-    return g_preset == THEME_PRESET_DISCO;
 }
 int th_simple(void) {
     return g_preset == THEME_PRESET_SIMPLE || th_dunkel();
@@ -1339,10 +1302,10 @@ int th_dunkel(void) {
     return g_preset == THEME_PRESET_DUNKEL || (g_module && g_module->base == THEME_PRESET_DUNKEL);
 }
 int th_disco_family(void) {
-    return th_disco() || th_simple();
+    return themed()->on_cover || th_simple();
 }
 int th_ringlike(void) {
-    return g_preset == THEME_PRESET_DISCO || (g_module && g_module->ringlike) || th_simple();
+    return themed()->ringlike || th_simple();
 }
 
 int th_night_now(void) {

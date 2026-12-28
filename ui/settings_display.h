@@ -275,7 +275,6 @@ static const char *display_group_alias(const char *g) {
 
 static const char *settings_page_title(const char *page) {
     if (strcmp(page, "Theme settings")) return page;
-    if (th_disco()) return "Disco settings";
     if (theme_module()) {
         static char title[32];
         snprintf(title, sizeof title, "%s settings", theme_module()->def.name);

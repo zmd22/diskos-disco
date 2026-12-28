@@ -1107,7 +1107,7 @@ static void ov_open(void) {
         dunkel_track_menu();
         return;
     }
-    if (th_disco() || sq() || blocks()) {
+    if (themed()->on_cover || sq() || blocks()) {
         screen_show(SCR_NPMENU);
         return;
     }
@@ -1204,7 +1204,7 @@ static void ov_open(void) {
 }
 /* Null shares the track popup without constructing or updating Disco's Home widgets. */
 void disco_track_overlay_open(void) {
-    if (th_disco() || sq() || blocks()) {
+    if (themed()->on_cover || sq() || blocks()) {
         onboarding_discovered(HINT_MUSIC);
         screen_show(SCR_NPMENU);
         return;
@@ -1474,7 +1474,7 @@ void dhome_create(lv_obj_t *root) {
     dl_make(g_pill, &L_STAT, TF(UI_16), -1, 0, LV_ALIGN_TOP_MID, 0, 2, 1);
     g_time = dl_make(g_pill, &L_TIME, TF(UI_48), -1, 0, LV_ALIGN_TOP_MID, 0, 20, 0);
     dl_text(&L_TIME, "--:--");
-    g_wfont = th_disco() ? *TF(UI_20) : *theme_font_original(20);
+    g_wfont = themed()->on_cover ? *TF(UI_20) : *theme_font_original(20);
     g_wfont.fallback = &font_weather20;
     g_wx = dl_make(g_pill, &L_WX, &g_wfont, -1, 0, LV_ALIGN_TOP_MID, 0, 80, 1);
     g_top_hit = lv_obj_create(root);
@@ -1520,7 +1520,7 @@ void dhome_create(lv_obj_t *root) {
         lv_obj_set_style_bg_opa(g_btn[k], 51, 0);                         /* 80% see-through */
         lv_obj_set_style_text_font(lv_obj_get_child(g_btn[k], 0), k == 1 ? TF(UI_24) : TF(UI_20), 0);
         g_btn_lbl[k] = lv_obj_get_child(g_btn[k], 0);
-        if (th_disco()) button_press_style(g_btn[k], g_btn_lbl[k]);
+        if (themed()->on_cover) button_press_style(g_btn[k], g_btn_lbl[k]);
         lv_obj_add_event_cb(g_btn[k], transport_cb, LV_EVENT_CLICKED, (void *)(intptr_t)CMD[k]);
     }
     /* the play mode: a small icon, no background, above play/pause; a tap cycles the modes (with a toast) */
@@ -1597,7 +1597,7 @@ static void glyph_in_cb(void *o, int32_t v) {
 }
 static void ease_in_place(lv_obj_t *o, lv_anim_exec_xcb_t cb, int ms, lv_anim_completed_cb_t done) {
     lv_anim_delete(o, cb);
-    if (!th_disco() || !screen_get_anim() || screen_current() != SCR_HOME || ui_display_is_off()) {
+    if (!themed()->on_cover || !screen_get_anim() || screen_current() != SCR_HOME || ui_display_is_off()) {
         cb(o, 0);
         if (done) done(NULL);
         return;
@@ -1631,7 +1631,7 @@ static void song_show(lv_obj_t *w) {
         ui_music_scroll(L_ARTIST.fg);
         ui_music_scroll(L_ARTIST.sh);
     }
-    if (th_disco() && title && L_TITLE.cur[0] && strcmp(L_TITLE.cur, title)) ease_in_place(g_trk, text_in_cb, 300, text_in_done);
+    if (themed()->on_cover && title && L_TITLE.cur[0] && strcmp(L_TITLE.cur, title)) ease_in_place(g_trk, text_in_cb, 300, text_in_done);
     if (!(g_idle && !title)) {
         dl_text(&L_TITLE, title ? title : "Not Playing");
         dl_text(&L_ARTIST, artist);
@@ -1640,7 +1640,7 @@ static void song_show(lv_obj_t *w) {
     if (g_btn_lbl[1] && last_play != playing) {
         last_play = playing;
         lv_label_set_text(g_btn_lbl[1], playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-        if (th_disco() && g_pp_at && lv_tick_elaps(g_pp_at) < 1500) ease_in_place(g_btn_lbl[1], glyph_in_cb, 180, NULL);
+        if (themed()->on_cover && g_pp_at && lv_tick_elaps(g_pp_at) < 1500) ease_in_place(g_btn_lbl[1], glyph_in_cb, 180, NULL);
     }
     if (!title && g_ul_fill) {
         ul_set(0);
@@ -1713,7 +1713,7 @@ static void acc_paint(void) {
         lv_obj_set_style_border_color(g_btn[k], g_acc, 0);
         lv_obj_set_style_border_opa(g_btn[k], 140, 0);
         if (g_btn_lbl[k]) lv_obj_set_style_text_color(g_btn_lbl[k], g_acc, 0);
-        if (th_disco()) lv_obj_set_style_bg_color(g_btn[k], g_acc, LV_STATE_PRESSED);
+        if (themed()->on_cover) lv_obj_set_style_bg_color(g_btn[k], g_acc, LV_STATE_PRESSED);
     }
     if (L_MODE.fg) lv_obj_set_style_text_color(L_MODE.fg, g_acc, 0);
     if (g_gz_fx) lv_obj_set_style_text_color(g_gz_fx, g_acc, 0);

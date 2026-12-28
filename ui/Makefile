@@ -36,7 +36,6 @@ APP_SRCS += $(APP)/own_theme.c $(APP)/theme_modules.c
 # `make WITHOUT=blink` leaves one out, as if its folder were gone.
 THEMES := $(filter-out $(WITHOUT),$(patsubst $(APP)/themes/%/theme.c,%,$(sort $(wildcard $(APP)/themes/*/theme.c))))
 APP_SRCS += $(foreach t,$(THEMES),$(sort $(wildcard $(APP)/themes/$(t)/*.c)))
-APP_SRCS += $(APP)/font_disco_13.c $(APP)/font_disco_15.c $(APP)/font_disco_17.c $(APP)/font_disco_19.c $(APP)/font_disco_21.c $(APP)/font_disco_23.c $(APP)/font_disco_25.c $(APP)/font_disco_30.c $(APP)/font_disco_35.c $(APP)/font_disco_40.c $(APP)/font_disco_52.c $(APP)/font_disco_76.c
 APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_bold_28.c $(APP)/font_dunkel_bold_32.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_12.c $(APP)/font_dunkel_text_14.c $(APP)/font_dunkel_text_16.c $(APP)/font_dunkel_text_18.c $(APP)/font_dunkel_text_20.c $(APP)/font_dunkel_text_24.c $(APP)/font_dunkel_semibold_22.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
 APP_SRCS += $(APP)/two_tone.c $(APP)/soundtap.c $(APP)/font_skip_icons_66.c     # for themes in folders of their own
 APP_SRCS += $(APP)/state.c

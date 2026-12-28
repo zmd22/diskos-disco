@@ -486,7 +486,7 @@ const lv_image_dsc_t *curvelist_fade_strip(int vertical, int len, int opaque_end
     return &dsc[i];
 }
 static void edge_fade_cb(lv_event_t *e) {
-    if (!(th_disco() || th_simple() || blocks())) return;
+    if (!(th_disco_family() || blocks())) return;
     lv_obj_t *list = lv_event_get_current_target(e);
     lv_area_t a;
     lv_obj_get_coords(list, &a);
@@ -579,7 +579,7 @@ static void edge_fade_cb(lv_event_t *e) {
 }
 void curvelist_edge_fade(lv_obj_t *list) {
     lv_obj_remove_event_cb(list, edge_fade_cb);
-    if (th_disco() || th_simple() || blocks())
+    if (th_disco_family() || blocks())
         lv_obj_add_event_cb(list, edge_fade_cb, LV_EVENT_DRAW_POST, NULL);
 }
 void curvelist_attach(curvelist_t *c, lv_obj_t *list, lv_obj_t *root, int full_w) {

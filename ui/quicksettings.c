@@ -72,7 +72,7 @@ int quicksettings_item_count(void) {
     return Q_COUNT;
 }
 int quicksettings_item_limit(void) {
-    return themed()->qs_places ? themed()->qs_places : (blocks() || th_simple()) ? 8 : th_disco() ? 7 : 6;
+    return themed()->qs_places ? themed()->qs_places : (blocks() || th_simple()) ? 8 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -117,7 +117,7 @@ int quicksettings_items_load(int *out) {
         /* One set in one order for every theme. Those with fewer places leave out Search, then Sleep. */
         static const int defaults[] = {T_WIFI, T_BT, Q_EQ, T_MODE, Q_SHUFFLE, Q_SLEEP, Q_SEARCH, T_SET};
         for (int i = 0; i < (int)(sizeof defaults/sizeof *defaults); i++) {
-            if (themed()->qs_places && limit < 8 ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
+            if (themed()->qs_places && limit < 7 ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
             out[n++] = defaults[i];
         }
         return n;
@@ -954,7 +954,7 @@ lv_obj_t *quicksettings_test_button(int slot) {
     if (themed()->column) {
         return cqs_test_button(slot);
     }
-    return slot >= 0 && slot < g_nitems ? (th_disco() ? g_dq_row[slot] : g_orb.btn[slot]) : NULL;
+    return slot >= 0 && slot < g_nitems ? (themed()->on_cover ? g_dq_row[slot] : g_orb.btn[slot]) : NULL;
 }
 lv_obj_t *quicksettings_test_disc(void) {
     return g_cover_clip;

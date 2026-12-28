@@ -1783,14 +1783,14 @@ static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
 /* Dunkel, Tide, Blink and Disco: menu rows follow Settings > Text size, close to the Library's spacing */
 static int menu_tight(void) {
-    return th_dunkel() || th_disco();
+    return th_dunkel() || themed()->on_cover;
 }
 static int menu_row_h(void) {
     return blocks() ? 64 : !menu_tight() ? TH_ROW_H : theme_font_size() == 0 ? 40 : 46;
 }
 /* a menu row's name: Disco's is one size up (18 / 20 / 22 px) */
 static const lv_font_t *menu_face(void) {
-    if (th_disco()) return theme_font_size() == 2 ? TF(UI_22) : TF(UI_20);
+    if (themed()->on_cover) return theme_font_size() == 2 ? TF(UI_22) : TF(UI_20);
     return th_dunkel() ? TF(UI_20) : th_simple() ? ui_font_cjk(20) : TH_F_LIST;
 }
 /* one-line rows: every label on the row's middle line, whatever its height */
@@ -2355,7 +2355,7 @@ void setting_detail_refresh(void) {
                 lv_obj_set_size(lbl, 200, lv_font_get_line_height(TF(USER_16)));
             }
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
-            lv_obj_set_style_text_font(lbl, is_gif(s) || s->opts == i18n_lang_names ? TF(USER_16) : th_disco() ? menu_face() : TF(UI_16), 0);   /* native names: any script */
+            lv_obj_set_style_text_font(lbl, is_gif(s) || s->opts == i18n_lang_names ? TF(USER_16) : themed()->on_cover ? menu_face() : TF(UI_16), 0);   /* native names: any script */
             lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
             if (cur) {
                 lv_obj_t *ck = lv_label_create(row);
@@ -2637,7 +2637,7 @@ static void settings_disco_list(lv_obj_t *root) {          /* styled like the su
         lv_obj_add_event_cb(r, disco_cat_cb, LV_EVENT_CLICKED, (void *)(intptr_t)g);
         lv_obj_t *ic = lv_label_create(r);
         lv_label_set_text(ic, GROUP_ICONS[g]);
-        lv_obj_set_style_text_font(ic, th_disco() ? TH_F_LIST : menu_face(), 0);   /* Disco: a wide icon stays clear of the name */
+        lv_obj_set_style_text_font(ic, themed()->on_cover ? TH_F_LIST : menu_face(), 0);   /* Disco: a wide icon stays clear of the name */
         lv_obj_set_style_text_color(ic, ui_current_accent(), 0);
         lv_obj_set_pos(ic, 18, 16);
         lv_obj_t *n = lv_label_create(r);

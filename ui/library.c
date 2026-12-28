@@ -230,7 +230,7 @@ void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
     if (category_modern()) {
         int x = pivot() ? 100 : th_simple() ? 124 : 116;
         if (library_lift() && g_arrow_edge > 0 && g_arrow_edge < 180) x = g_arrow_edge+4;   /* raised: just right of the back arrow */
-        const lv_font_t *f = pivot() ? ui_font_intl(pivot_face(PIVOT_LIGHT_50)) : th_disco() ? TF(UI_28) : plate() ? plate()->font(22, 1) : TF(HEADER);
+        const lv_font_t *f = pivot() ? ui_font_intl(pivot_face(PIVOT_LIGHT_50)) : themed()->on_cover ? TF(UI_28) : plate() ? plate()->font(22, 1) : TF(HEADER);
         int cy = 32-library_lift();
         if (plate()) {
             x = 150;

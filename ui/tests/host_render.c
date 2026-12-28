@@ -2320,7 +2320,7 @@ int main(int argc, char **argv) {
             if (variant >= 0) assert(!cfg_set_int_deferred("theme_variant", variant));
         }
         int retired = prior == 0 || prior == 2 || prior == 7;                          /* themes that are gone: Disco */
-        int want = retired ? THEME_PRESET_DISCO : prior == 14 ? 9 : prior >= 0 ? prior :
+        int want = retired ? theme_stand_in() : prior == 14 ? 9 : prior >= 0 ? prior :
                    prior == -2 ? (variant == 0 ? 8 : 9) : THEME_PRESET_DUNKEL;
         int light = prior >= 0 ? (variant >= 0 ? variant : 0) :
                   (prior == -2 && variant != 0 && variant != 2 ? 1 : 0);
@@ -2401,7 +2401,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (!strcmp(argv[3], "theme-retirement")) {
-        int requested = atoi(argv[1]), expected = theme_preset_available(requested) ? requested : THEME_PRESET_DISCO;
+        int requested = atoi(argv[1]), expected = theme_preset_available(requested) ? requested : theme_stand_in();
         assert(theme_preset() == expected && cfg_get_int("theme_preset", -1) == expected);
         assert(!theme_def_find("something") && !theme_def_find("hi-fi") && !theme_def_find("terminal") && !theme_def_find("bauhaus") && !theme_def_find("blueprint") && !theme_def_find("zine"));
         puts("PASS: retired theme IDs migrate safely to Disco; visible IDs and definitions retained");
@@ -3262,7 +3262,7 @@ int main(int argc, char **argv) {
         send_result = -1;
         lv_obj_send_event(ui_action_find("eq.next"), LV_EVENT_CLICKED, NULL);
         assert(cfg_get_int("eq_preset", -1) == 11);
-        if (theme_preset() == THEME_PRESET_DISCO) {       /* fork: Ring buttons - accent ring, album-colour glyph */
+        if (themed()->on_cover) {       /* fork: Ring buttons - accent ring, album-colour glyph */
             lv_obj_t *edit = ui_action_find("eq.edit"), *lbl = lv_obj_get_child(edit, 0);
             lv_obj_set_style_text_color(lbl, TC(STATUS_SUCCESS), 0);
             screen_home();
@@ -4003,7 +4003,7 @@ int main(int argc, char **argv) {
             puts("PASS Zune confirmation: title, body and buttons stay apart");
         }
         if (getenv("REVIEW_ZUNE")) {
-            assert(pivot() && theme_preset() == 13 && THEME_PRESET_DISCO == 10);
+            assert(pivot() && theme_preset() == 13 && theme_module_id(10));
             qs_wifi = qs_bt = 0;
             lv_indev_t *in = lv_indev_create();
             lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
@@ -4372,7 +4372,7 @@ int main(int argc, char **argv) {
             wifi_preview_null();
         }
         if (!strncmp(page, "immersive", 9)) {
-            if (th_disco() || blocks()) disco_open_np_immersive();
+            if (themed()->on_cover || blocks()) disco_open_np_immersive();
             else ui_np_fsart_open();
             if (getenv("SITE_CAPTURE")) nav_wait(800);
             assert(ui_np_fsart_active());
@@ -5102,7 +5102,7 @@ int main(int argc, char **argv) {
                 assert(settings_back_consumed());
                 char own[40];
                 snprintf(own, sizeof own, "%s settings", themed()->def.name ? themed()->def.name : "");
-                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (th_disco() ? "Disco settings" : blocks() ? "Null settings" : themed()->def.name ? own : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
+                assert(find_heading(screen_get_root(SCR_SETLIST), !strcmp(parent[i], "Theme settings") ? (themed()->def.name ? own : th_dunkel() ? "Dunkel settings" : th_simple() ? "Squash settings" : "Braun settings") : page_heading(parent[i])));
             }
             settings_open_group("Colours");
             if (blocks()) {
@@ -7218,14 +7218,14 @@ int main(int argc, char **argv) {
         assert(glyph);
         if (th_simple()) assert(lv_color_eq(lv_obj_get_style_bg_color(button, 0), TC(ACCENT_PRIMARY)));
         if (blocks()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_PRIMARY)));
-        if (th_disco()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), ui_current_accent()));
+        if (themed()->on_cover) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), ui_current_accent()));
         lv_obj_send_event(button, tap, NULL);
         nav_wait(150);
         assert(cfg_get_int("eq_preset", -1) == 0 && !quicksettings_item_active(eq) && cfg_get_int("eq_last", 0) == 11);
         assert(find_visible_text(lv_layer_top(), "EQ Off\nPreset: Warm analogue"));
         if (th_simple()) assert(!lv_color_eq(lv_obj_get_style_bg_color(button, 0), TC(ACCENT_PRIMARY)));
         if (blocks()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_SECONDARY)));
-        if (th_disco()) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_PRIMARY)));
+        if (themed()->on_cover) assert(lv_color_eq(lv_obj_get_style_text_color(glyph, 0), TC(TEXT_PRIMARY)));
         send_result = -1;
         lv_obj_send_event(button, tap, NULL);
         nav_wait(150);

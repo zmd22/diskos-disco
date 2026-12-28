@@ -44,13 +44,15 @@ void        theme_init(void);
 int         theme_variant(void);                    /* 0 dark, 1 light (the active one) */
 int         theme_outdoor(void);                    /* 1 = Outdoor mode (light variant + full backlight) this run */
 /* Built-in presets keep their shipped configuration IDs. Retired slots are unavailable. Taken by themes with a folder of their own
- * (ui/themes, theme_module.h), so not free either: 8 Ring, 15 Graphite, 17 Tide, 18 Blink, 19 Peek.
+ * (ui/themes, theme_module.h), so not free either: 6 Stone, 8 Ring, 9 Braun, 10 Disco, 11 Null, 13 Zune,
+ * 15 Graphite, 17 Tide, 18 Blink, 19 Peek.
  * Each active preset has dark/light palettes; Appearance / Outdoor selects the variant. */
 #define THEME_PRESET_COUNT 20 /* saved-ID capacity, including retired holes */
 #define THEME_PRESET_DUNKEL 16   /* near-black, art-led; a Squash-family presentation (th_simple() is true) */
 int th_dunkel(void);               /* Dunkel, or a theme built on it: Tide, Blink, Peek, Ring */
 int theme_two_tone_changed(void);                /* its mix was set (two_tone.h): 1 if the two colours are others now */
 int theme_preset_available(int preset);
+int theme_stand_in(void);          /* the preset that runs when the chosen one is gone */
 #define THEME_PRESET_SQUASH 12
 #define THEME_PRESET_SIMPLE THEME_PRESET_SQUASH /* saved ID / internal compatibility */
 int th_simple(void);        /* the Squash family: Squash or Dunkel */
@@ -62,12 +64,10 @@ int theme_squash_reset_palette(uint32_t *old_acc, uint32_t *old_sel);   /* back 
 uint32_t theme_squash_orange(void);                                      /* Squash's own orange on this variant */
 /* repaint Squash's accent roles with the live accent; 1 if they changed (old: the previous accent and selection shade) */
 int theme_squash_live_accent(lv_color_t c, uint32_t *old_acc, uint32_t *old_sel);
-int th_disco_family(void);
-int theme_ring_light(void);
+int th_disco_family(void);   /* Disco's screens (disco.c, disco_home.c, disco_saver.c), or Squash's or Dunkel's on the same ground */
+int theme_ring_light(void);  /* Disco's look in light: what lies over the cover is bright */
 int theme_auto_supported(void);
-#define THEME_PRESET_DISCO 10   /* Ring-family theme on the album cover (disco.c) */
-int th_disco(void);        /* the Disco theme is active */
-int th_ringlike(void);     /* Ring or Disco: the Ring interface (buttons, Now Playing ring, accent rules) */
+int th_ringlike(void);     /* the Ring interface (buttons, Now Playing ring, accent rules) */
 extern const char *theme_preset_names[THEME_PRESET_COUNT];
 int         theme_shown_count(void);                /* the themes Settings > Theme offers ... */
 int         theme_shown(int row);                   /* ... and the preset in each row, -1 = no such row */
