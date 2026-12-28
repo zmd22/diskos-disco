@@ -1,17 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* discfw.c: the link to discfw's system service (discsys), used only by the discfw build (make DISCFW=1).
+/* discfw.c: the link to discfw's system service (discsys).
  * discsys owns the buttons, the screen's power, the volume, the radios and power-off. */
 #ifndef DISCFW_H
 #define DISCFW_H
 
 #include <stdint.h>
-
-#ifdef DISKOS_DISCFW
-#define ON_DISCFW 1
-#else
-#define ON_DISCFW 0
-#endif
 
 typedef struct {
     int volume_pct;            /* 0..100, -1 until discsys reports it */
@@ -76,7 +70,6 @@ enum { DISCFW_KEY_PLAY = 1, DISCFW_KEY_NEXT, DISCFW_KEY_PREV };
 
 #define DISCFW_CFG_MPD_NET "mpd_net"                   /* Settings > Connectivity > MPD Remote Control */
 
-#ifdef DISKOS_DISCFW
 void discfw_databases(void);                           /* creates Disco's library and settings databases on a new system */
 void discfw_start(void);                               /* connects in the background and stays connected */
 int  discfw_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* one command line; 0 = sent, -1 = no service */
@@ -97,62 +90,5 @@ void discfw_mpd_net(int on);                           /* open or close MPD's ne
 const char *discfw_touch_dev(void);                    /* the touchscreen's /dev/input node, found by name */
 void discfw_log_open(void);                            /* messages go to /run/disco.log instead of the serial console */
 int  discfw_field(const char *line, const char *key, char *out, int cap);       /* key=value with %XX decoding; 1 = found */
-#else
-/* Stock firmware: nothing to talk to. `if (ON_DISCFW)` keeps the callers readable and the compiler drops the branch. */
-static inline void discfw_databases(void) {
-}
-static inline void discfw_start(void) {
-}
-static inline void discfw_mpd_net(int on) {
-    (void)on;
-}
-static inline int discfw_send(const char *fmt, ...) {
-    (void)fmt;
-    return -1;
-}
-static inline int discfw_set(const char *key, int value) {
-    (void)key;
-    (void)value;
-    return -1;
-}
-static inline void discfw_get_state(discfw_state_t *out) {
-    *out = (discfw_state_t){ .volume_pct = -1, .mode = "player" };
-}
-static inline int discfw_take_charge(discfw_charge_t *out) {
-    (void)out;
-    return 0;
-}
-static inline int discfw_charge_once(int on) {
-    (void)on;
-    return -1;
-}
-static inline int discfw_ota(const char *verb) {
-    (void)verb;
-    return -1;
-}
-static inline const char *discfw_touch_dev(void) {
-    return "/dev/input/event1";
-}
-static inline void discfw_bt_get(discfw_bt_t *out) {
-    *out = (discfw_bt_t){ .enabled = -1, .battery = -1 };
-}
-static inline int discfw_bt_take_result(void) {
-    return 0;
-}
-static inline void discfw_log_open(void) {
-}
-static inline int discfw_battery(discfw_battery_t *out) {
-    *out = (discfw_battery_t){ .pct = -1, .limit = 100 };
-    return 0;
-}
-static inline int discfw_take_key(void) {
-    return 0;
-}
-static inline int discfw_take_toast(char *out, int cap) {
-    (void)out;
-    (void)cap;
-    return 0;
-}
-#endif
 
 #endif

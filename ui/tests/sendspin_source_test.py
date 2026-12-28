@@ -8,7 +8,7 @@ Disc joins, and that it takes over the speakers' level before it changes it.
 
 Needs aiosendspin 14 or newer (pip install "aiosendspin[server]"). Usage:
   python3 ui/tests/sendspin_source_test.py path/to/sendspin_host_binary
-(the binary: make -C ui CROSS= DISCFW=1 sendspin-host)"""
+(the binary: make -C ui CROSS= sendspin-host)"""
 import array, asyncio, mmap, os, struct, subprocess, sys, tempfile, time
 
 try:
@@ -187,7 +187,7 @@ async def run():
     server = await serve()
     log = open(os.path.join(d, "log"), "w")
     env = dict(os.environ, SS_DIR=d, SS_KEYS=os.path.join(d, "keys"), SS_DEBUG="1", DISCO_MPD_SOCK=sock, SS_SEND_TAP=tap)
-    p = subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT}", "Disc", "x", "0", "500", "0", "1", "send"], env=env, stderr=log)
+    p = subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT}", "Disc", "0", "500", "1", "send"], env=env, stderr=log)
     status = lambda: open(os.path.join(d, "status")).read()
     text = lambda: open(os.path.join(d, "log")).read()
 
@@ -331,7 +331,7 @@ async def volume():
         os.makedirs(os.path.join(d, name))
         env = dict(os.environ, SS_DIR=os.path.join(d, name), SS_KEYS=os.path.join(d, name, "keys"), SS_DEBUG="1", SS_SEND_TAP=tap,
                    DISCO_MPD_SOCK=sock if more else os.path.join(d, "none"))
-        ps.append(subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT + 1}", name, "x", "0", "500", "0", "1", *more], env=env,
+        ps.append(subprocess.Popen([os.path.abspath(sys.argv[1]), f"127.0.0.1:{PORT + 1}", name, "0", "500", "1", *more], env=env,
                                    stderr=open(os.path.join(d, name, "log"), "w")))
         return wait_for(lambda: next((c for c in server.connected_clients if c.name == name), None))
 

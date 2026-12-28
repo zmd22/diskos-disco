@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as t:
     os.makedirs(card)
     os.symlink(card, music)                                # the two names of the card, as on the Disc
     exe = t + '/test'
-    flags = ['-g', '-O1', '-std=gnu11', '-D_GNU_SOURCE', '-DDISKOS_DISCFW', f'-DDISCFW_DATA="{t}"',
+    flags = ['-g', '-O1', '-std=gnu11', '-D_GNU_SOURCE', f'-DDISCFW_DATA="{t}"',
              '-I' + UI, '-I' + UI + '/lvgl', '-DLV_CONF_INCLUDE_SIMPLE', '-Wall', '-Wno-format-truncation']
     subprocess.run(['cc', '-O1', '-w', '-DSQLITE_OMIT_LOAD_EXTENSION', '-c', UI + '/sqlite3.c', '-o', t + '/sqlite3.o'], check=True)
     subprocess.run(['cc', *flags, '-fsanitize=address,undefined', UI + '/tests/ipc_mpd_test.c', UI + '/ipc_mpd.c', UI + '/discfw.c', UI + '/eqstore.c', f'-DEQ_FILE="{t}/eq.txt"',

@@ -6,7 +6,6 @@
 #include "ipc.h"
 void ui_create(lv_obj_t *root);
 void ui_update(const track_state_t *st);
-const char *ui_current_cover_src(void);
 void ui_set_np_style(int vinyl);
 void ui_vinyl_spin(int want);
 
@@ -26,6 +25,5 @@ int ui_np_gz_owns(int x, int y);   /* Braun's gesture zone: its swipes skip trac
 void ui_braun_np_apply(void);
 void ui_imm_style_apply(void);
 void kit_fork_np_zune(void);
-void ui_np_status_changed(void);   /* Now Playing repeats this status line */
 
 #endif

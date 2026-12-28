@@ -31,14 +31,14 @@ static pthread_mutex_t g_scan_mu = PTHREAD_MUTEX_INITIALIZER;
 static bt_scan_dev_t g_scan_res[40];
 static int g_scan_n, g_screen, g_switch, g_obj, g_hdr = -1;
 static lv_obj_t *g_sw = &g_obj, *g_list = &g_obj;
-static char g_sel_mac[20], g_bt_conn_mac[20], g_disc_mac[20], g_route[20], g_last[20], g_msg[64], g_announced[128];
+static char g_sel_mac[20], g_bt_conn_mac[20], g_disc_mac[20], g_route[20], g_last[20], g_msg[64];
 static uint32_t g_disc_until;
 static int g_on, g_codec, g_moved = 1;
 static uint32_t lv_tick_get(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint32_t)(t.tv_sec * 10000 + t.tv_nsec / 100000); }
 static uint32_t lv_tick_elaps(uint32_t t) { return lv_tick_get() - t; }
 static lv_timer_t *lv_timer_create(void (*cb)(lv_timer_t *), unsigned ms, void *u) { (void)cb; (void)ms; (void)u; static lv_timer_t t; return &t; }
 static int screen_current(void) { return g_screen; }
-static void ui_toast(const char *s) { printf("toast %s\n", s); }
+static void ui_toast(const char *s) { printf("toast "); for (; *s; s++) putchar(*s == '\n' ? ' ' : *s); putchar('\n'); }
 static int cfg_get_int(const char *k, int d) { return !strcmp(k, "bt_on") ? g_on : !strcmp(k, "bt_codec_dfw") ? g_codec : !strcmp(k, "bt_dfw") ? g_moved : d; }
 static void cfg_set_int(const char *k, int v) { if (!strcmp(k, "bt_on")) g_on = v; }
 static const char *cfg_get_str(const char *k, const char *d) { (void)k; (void)d; return g_last; }
@@ -55,8 +55,6 @@ static const char *ui_route_mac(void) { return g_route; }
 static int ui_route_bt(const char *m) { snprintf(g_route, sizeof g_route, "%s", m); return 0; }
 static void ui_route_forget(const char *w) { (void)w; g_route[0] = 0; }
 static void bt_remember_last(const char *m) { snprintf(g_last, sizeof g_last, "%s", m); }
-static void bt_announce_reset(void) { g_announced[0] = 0; }
-static void bt_announce(const char *m, const char *c) { snprintf(g_announced, sizeof g_announced, "%s %s", m, c); printf("announce %s\n", g_announced); }
 static const char *bt_codec_display(const char *c) { return c; }
 static void dfw_scan(void);
 static void start_scan(void) { list_msg("Scanning"); dfw_scan(); }
@@ -120,7 +118,7 @@ class Ui:
         self.p.stdin.write(c + "\n")
         out = []
         while (l := self.p.stdout.readline().rstrip("\n")) != ".":
-            (self.said if l.startswith(("toast", "announce")) else out).append(l)
+            (self.said if l.startswith("toast") else out).append(l)
         return out
 
     def state(self):
@@ -145,7 +143,7 @@ with tempfile.TemporaryDirectory() as t:
     exe = t + "/h"
     pathlib.Path(t, "h.c").write_text(HARNESS)
     pathlib.Path(t, "o.c").write_text("#include \"screens.h\"\n")
-    subprocess.run(["cc", "-std=gnu11", "-Wall", "-Wextra", "-Wno-unused-function", "-DDISKOS_DISCFW", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + str(UI), "-I" + str(UI / "lvgl"), t + "/h.c",
+    subprocess.run(["cc", "-std=gnu11", "-Wall", "-Wextra", "-Wno-unused-function", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + str(UI), "-I" + str(UI / "lvgl"), t + "/h.c",
                     str(UI / "discfw.c"), str(UI / "sqlite3.c"), "-o", exe, "-lpthread", "-ldl", "-lm"], check=True)
     d = fake.start(t + "/discsys.sock", t + "/ctl")
     ui = Ui(exe, t)
@@ -172,7 +170,7 @@ with tempfile.TemporaryDirectory() as t:
     st = ui.until(lambda s: s["route"] == B and s["rows"] and s["rows"][0].endswith("1 AAC"))
     check("pairs, connects, remembered and shown first", st and st["last"] == B, st)
     time.sleep(0.5)
-    check("announced once, with the final codec", [s for s in ui.said if s.startswith("announce")] == ["announce %s AAC" % B], ui.said)
+    check("announced once, with the final codec", [s for s in ui.said if "Connected" in s] == ["toast Connected: Kopfhörer Büro AAC"], ui.said)
     ui.do("codec 5")
     st = ui.until(lambda s: s["rows"][0].endswith("1 LDAC"))
     check("LDAC chosen: headphones that have it use it", bool(st), ui.state())

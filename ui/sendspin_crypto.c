@@ -46,12 +46,6 @@ int ssc_random(void *buf, size_t n) {
 void ssc_wipe(void *p, size_t n) {
     crypto_wipe(p, n);
 }
-int ssc_equal(const void *a, const void *b, size_t n) {
-    const uint8_t *x = a, *y = b;
-    uint8_t d = 0;
-    for (size_t i = 0; i < n; i++) d |= x[i] ^ y[i];
-    return d == 0;
-}
 
 static const uint32_t K256[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,

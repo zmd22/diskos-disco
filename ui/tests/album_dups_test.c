@@ -128,9 +128,6 @@ int main(int argc, char **argv) {
     mdb_plan_t p;
     assert(mdb_scope_album_plan(MDB_SCOPE_ARTIST, "X", "A", &p) && p.list_type == 5 && p.count == 7);
     mdb_plan_free(&p);
-    mdb_album_key_t k = { "", 0, "A" };
-    assert(mdb_album_plan(&k, &p) && p.count == 7);
-    mdb_plan_free(&p);
     /* everything else keeps every file */
     assert(mdb_song_count() == 26 && mdb_artist_songs("X", v, 100) == 25);
     long pid = mdb_playlist_create("t");

@@ -118,7 +118,3 @@ void send_sign_sync(void) {
         lv_obj_invalidate(g_t[i].l);
     }
 }
-void send_sign_test(int on) {
-    g_test = on;
-    send_sign_sync();
-}

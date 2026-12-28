@@ -1,4 +1,4 @@
-/* SHA-1, for the AirPlay sender (ss_crypto.h) and the WebSocket handshake (ss_net.h).
+/* SHA-1, for the WebSocket handshake (ss_net.h).
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef SS_SHA1_H
 #define SS_SHA1_H

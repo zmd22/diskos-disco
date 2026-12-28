@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-/* The ipc.h API on discfw (make DISCFW=1; ipc.c is the same API for FiiO's mq_player).
+/* The player side of the interface (ipc.h): playback, the queue and the sound settings, on MPD and discfw.
  *
  * Disco speaks FiiO's player commands everywhere. Here a worker thread translates them for MPD, which does the
  * decoding and output, and for discsys (discfw.c), which has the volume and the DAC settings.
@@ -13,7 +13,6 @@
  * list, its shuffle order and the place in it (g_cur) stay as they are meanwhile, so it simply goes on afterwards.
  */
 #include "ipc.h"
-#ifdef DISKOS_DISCFW
 #include "discfw.h"
 #include "eqstore.h"
 #include "ma.h"
@@ -1289,14 +1288,8 @@ void ipc_health_check(void) {
 int ipc_take_reconnected(void) {
     return atomic_exchange(&g_reconnected, 0);
 }
-unsigned ipc_rx_frames(void) {
-    return atomic_load(&g_rx_frames);
-}
 unsigned ipc_generation(void) {
     return atomic_load(&g_generation);
-}
-int ipc_player_mode(void) {
-    return 8;                                              /* local playback */
 }
 void ipc_set_rx_notify(void (*cb)(void)) {
     g_rx_notify = cb;
@@ -1372,4 +1365,3 @@ void ipc_get_state(track_state_t *out) {
     }
     pthread_mutex_unlock(&g_mu);
 }
-#endif

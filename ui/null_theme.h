@@ -3,7 +3,6 @@
 #define DISKOS_NULL_THEME_H
 #include "lvgl/lvgl.h"
 void null_init(lv_obj_t *parent);
-const lv_font_t *null_track_font(void);
 void null_home_create(lv_obj_t *root);
 void null_saver_create(lv_obj_t *root);
 void null_saver_clock(const char *clock, const char *date);

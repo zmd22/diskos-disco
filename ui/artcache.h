@@ -16,7 +16,6 @@ void artcache_put_sharp_if(const char *track, const char *fingerprint, const cha
 
 /* Store freshly-decoded BMPs into the cache for this track (atomic, best-effort).
  * No-op if the SD is nearly full. */
-void artcache_put(const char *track, const char *cover, const char *thumb, const char *bg);
 /* The cache key for the track as it is now (track + sidecar covers). Capture it before decoding and insert with
  * artcache_put_if, which stores nothing if the key changed meanwhile. 0 on success. */
 int  artcache_key(const char *track, char *out, int cap);

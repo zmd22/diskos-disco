@@ -39,7 +39,6 @@ LV_FONT_DECLARE(font_zune_regular_16)
 #include <limits.h>
 
 #define QMAX 400
-#define RMAX 4000
 #ifndef QUEUE_FILE
 #define QUEUE_FILE "/usr/data/diskos_queue.tsv"
 #endif
@@ -55,45 +54,9 @@ static qitem_t g_q[QMAX];                         /* what's still to come, in pl
 static int g_qn, g_loaded, g_uid;
 static unsigned g_rev;                            /* bumps when the queue changes (Up Next follows it) */
 unsigned queue_rev(void) {
-#ifdef DISKOS_DISCFW
     return g_rev + ipc_list_rev();
-#else
-    return g_rev;
-#endif
 }
 
-#ifndef DISKOS_DISCFW
-/* the session: our copy is what the player is playing */
-static int  g_active;
-
-static int *g_rest;
-static int g_nrest;   /* the rest of the original list, after the anchor */
-static int *g_ctx;
-static int g_nctx;    /* the original list, whole (for the hand-back position) */
-static int  g_ctx_type = -1;
-static char g_ctx_name[256];
-static long g_ctx_pid;
-static char g_ctx_label[120];                     /* "then back to ..." */
-static int *g_copy;
-static int g_ncopy;   /* the copy the player is playing (while active) */
-static int g_last_id;
-static int g_prev2;                        /* the song before the last one: going back to it = Previous */
-static uint32_t g_back_at;                       /* the Previous button was just pressed (the next change is a back) */
-void queue_note_prev(void) {
-    g_back_at = lv_tick_get() | 1;
-}
-static long g_last_pos, g_last_dur;               /* where the last song was, to tell a natural end */
-static int  g_skip_change;                        /* the user just started something: that start isn't ours */
-/* When the queue had to play on its own (the playing list couldn't be read), the list it interrupted - by its
- * name, not its rows - and the position after the interrupted song: it is restarted there when the queue ends. */
-static int  g_resume_type = -1;
-static char g_resume_name[256];
-static long g_resume_pid;
-static int g_resume_pos;
-static int  g_was_playing;
-static void link_send(void) {                     /* FiiO's player gets the queue when a song ends (queue_tick) */
-}
-#else
 void queue_note_prev(void) {
 }
 static void link_send(void) {
@@ -105,7 +68,6 @@ static void link_send(void) {
     }
     ipc_queue_set(out, g_qn);
 }
-#endif
 
 static void view_reload(void);
 /* ---------------------------------------------------------------- storage */
@@ -428,18 +390,6 @@ void queue_clear(void) {
     g_qn = 0;
     changed();
 }
-int  queue_remove_at(int i) {
-    load();
-    if (!g_loaded) {
-        ui_toast("Queue unavailable - try again");
-        return 0;
-    }
-    if (i < 0 || i >= g_qn) return 0;
-    memmove(&g_q[i], &g_q[i+1], (size_t)(g_qn - i - 1) * sizeof g_q[0]);
-    g_qn--;
-    changed();
-    return 1;
-}
 int  queue_move(int from, int to) {
     load();
     if (!g_loaded) {
@@ -464,9 +414,6 @@ void queue_shuffle(void) {
         g_q[j] = t;
     }
     if (g_qn > 1) changed();
-}
-void queue_touched(void) {
-    ui_queue_changed();
 }
 void queue_path_moved(const char *o, const char *n) {         /* file rename / move */
     load();
@@ -508,11 +455,10 @@ static void pop_through(int k) {
     ui_queue_changed();
     if (screen_current() == SCR_QUEUE) view_reload();
 }
-#ifdef DISKOS_DISCFW
 void queue_note_external_play(void) {                         /* the player link keeps the queue behind whatever plays */
 }
 void queue_jump(int i) {                                       /* play queued song i now (the ones before it are skipped) */
-    if (!ui_local_playback_allowed() || modes_output_busy()) return;
+    if (!ui_local_playback_allowed()) return;
     load();
     if (i < 0 || i >= g_qn) return;
     if (ipc_queue_play(g_q[i].uid) != 0) {
@@ -528,7 +474,7 @@ int queue_next(void) {
     load();
     ipc_get_state(&st);
     if (g_qn == 0 || st.have_track) return 0;
-    if (!ui_local_playback_allowed() || modes_output_busy()) return -1;
+    if (!ui_local_playback_allowed()) return -1;
     queue_jump(0);
     return 1;
 }
@@ -548,297 +494,6 @@ void queue_tick(const track_state_t *st, int playing) {
         break;
     }
 }
-#else
-/* the user started something else: the queue stays, and re-anchors after the new song */
-void queue_note_external_play(void) {
-    g_active = 0;
-    g_resume_type = -1;                         /* it plays after the song you just started */
-    g_skip_change = 1;
-}
-long queue_pid(int create) {
-    (void)create;
-    return 0;
-}        /* the queue is no longer a playlist */
-/* ---------------------------------------------------------------- the player's copy */
-static int idx_of(const int *rows, int n, int id) {
-    for (int i = 0; i < n; i++) if (rows[i] == id) return i;
-    return -1;
-}
-/* capture what the player is playing (its live list), with the rest starting at `from` (inclusive) */
-static int capture_context(int from, int inclusive) {
-    if (!g_ctx) g_ctx = malloc(sizeof(*g_ctx) * RMAX);
-    if (!g_rest) g_rest = malloc(sizeof(*g_rest) * RMAX);
-    if (!g_copy) g_copy = malloc(sizeof(*g_copy) * (QMAX + RMAX));
-    g_nctx = g_ctx ? mdb_queue_live_ids(g_ctx, RMAX) : 0;
-    if (g_nctx < 0 || !g_ctx || !g_rest || !g_copy) return 0;
-    ui_play_context(&g_ctx_type, g_ctx_name, sizeof g_ctx_name, &g_ctx_pid);
-    int at = idx_of(g_ctx, g_nctx, from);
-    if (g_ctx_type >= 0 && at < 0) return 0;
-    g_nrest = 0;
-    if (at >= 0 && g_rest) for (int i = inclusive ? at : at + 1; i < g_nctx; i++) g_rest[g_nrest++] = g_ctx[i];
-    if (g_ctx_type < 0) g_nrest = 0;                           /* a single song / book: nothing to continue into */
-    g_ctx_label[0] = 0;
-    if (g_nrest > 0) {
-        mdb_song_t s;
-        char path[TRACK_PATH];
-        if (mdb_queue_song(g_rest[0], path, sizeof path, &s)) snprintf(g_ctx_label, sizeof g_ctx_label, "%.110s", s.title);
-    }
-    return 1;
-}
-/* hand the player [queued songs from `first`] + [the rest], and start the first one from its beginning */
-static int play_copy(int first) {
-    if (!g_copy) return 0;
-    int candidate[QMAX+RMAX], n = 0;
-    for (int i = first; i < g_qn; i++) {
-        mdb_song_t song;
-        char path[TRACK_PATH];
-        if (g_q[i].have_key) g_q[i].id = mdb_queue_resolve(g_q[i].path, g_q[i].track, g_q[i].cue, g_q[i].iso);
-        else g_q[i].id = mdb_queue_current_id(g_q[i].path, 0, "");
-        if (!g_q[i].id || !mdb_queue_song(g_q[i].id, path, sizeof path, &song) || strcmp(path, g_q[i].path)) {
-            ui_toast("Queue song unavailable - choose it again");
-            return 0;
-        }
-        if (!g_q[i].have_key) {
-            g_q[i].track = song.track;
-            g_q[i].cue = song.is_cue;
-            g_q[i].iso = song.is_iso;
-            g_q[i].have_key = 1;
-        }
-        if (idx_of(candidate, n, g_q[i].id) < 0) candidate[n++] = g_q[i].id;
-    }
-    for (int i = 0; i < g_nrest; i++) if (idx_of(candidate, n, g_rest[i]) < 0) candidate[n++] = g_rest[i];
-    int pos = mdb_queue_slot_set(candidate, n, g_q[first].id);
-    if (!pos) {
-        fprintf(stderr, "queue: writing the queue to the library failed (%d songs)\n", n);
-        return 0;
-    }
-    if (!ui_play_slot(pos)) {
-        fprintf(stderr, "queue: the player refused the queue (slot %d)\n", pos);
-        return 0;
-    }
-    memcpy(g_copy, candidate, (size_t)n*sizeof *g_copy);
-    g_ncopy = n;
-    g_active = 1;
-    return 1;
-}
-static void hand_back(int song) {                   /* the queue is done: back to your list, at `song` */
-    int at = idx_of(g_ctx, g_nctx, song);
-    int sent;
-    if (g_ctx_type >= 0 && at >= 0) sent = ui_play_restore(g_ctx_type, g_ctx_name, g_ctx_pid, at + 1);
-    else sent = ui_play_restore(-1, "", 0, 0);
-    if (sent) g_active = 0;                       /* nothing to return to: just the play mode back */
-}
-/* Nothing to come back to (nothing loaded, or nothing playing whose song we can identify): the queue is the whole
- * list. Song `first` starts now and the rest follow in order; in the Shuffle play mode the queue is shuffled first.
- * When the queue is done, playback stops - unless remember_resume() kept the list it interrupted (queue_tick). */
-static void remember_resume(const track_state_t *st) {
-    if (g_active && g_resume_type >= 0) return;                    /* a running queue keeps its way back */
-    g_resume_type = -1;
-    if (!st->have_track || st->pos_id <= 0) return;
-    int type = ui_play_context(&g_resume_type, g_resume_name, sizeof g_resume_name, &g_resume_pid);
-    if (type < 0 || (type == 5 && g_resume_pid <= 0)) {
-        g_resume_type = -1;
-        return;
-    }   /* a single song, or the queue's own copy */
-    g_resume_pos = st->pos_id + 1;
-}
-static int start_fresh(int first) {
-    if (first < 0 || first >= g_qn) return 0;
-    if (!g_copy) g_copy = malloc(sizeof(*g_copy) * (QMAX + RMAX));
-    if (!g_copy) return -1;
-    /* The new order is tried first and kept only if playback starts: a failed start leaves the queue as it was. */
-    static qitem_t before[QMAX];
-    int nbefore = g_qn;
-    memcpy(before, g_q, sizeof g_q[0] * (size_t)g_qn);
-    if (first > 0) {
-        memmove(&g_q[0], &g_q[first], (size_t)(g_qn - first) * sizeof g_q[0]);
-        g_qn -= first;
-    }
-    if (g_qn > 1 && simple_cfg_get_int("work_mode", 0) == 1)        /* Shuffle play mode: a random order */
-        for (int i = g_qn - 1; i > 0; i--) {
-            int j = rand() % (i + 1);
-            qitem_t t = g_q[i];
-            g_q[i] = g_q[j];
-            g_q[j] = t;
-        }
-    g_nctx = 0;
-    g_nrest = 0;
-    g_ctx_type = -1;
-    g_ctx_name[0] = 0;
-    g_ctx_pid = 0;
-    g_ctx_label[0] = 0;
-    if (!play_copy(0)) {
-        memcpy(g_q, before, sizeof g_q[0] * (size_t)nbefore);
-        g_qn = nbefore;
-        return -1;
-    }
-    save();
-    g_prev2 = 0;
-    g_last_id = g_q[0].id;
-    g_skip_change = 0;
-    pop_through(0);
-    return 1;
-}
-/* the Next button with songs queued: straight to the first one (the player never picks its own next) */
-int queue_next(void) {
-    load();
-    if (g_qn == 0) return 0;
-    if (!ui_local_playback_allowed() || modes_output_busy()) return -1;
-    track_state_t st;
-    ipc_get_state(&st);
-    if (!g_active) g_resume_type = -1;                            /* a running queue keeps its way back */
-    if (!st.have_track) return start_fresh(0);                                /* nothing loaded: the queue is the list */
-    if (mdb_is_book_path(st.path)) return 0;
-    int current = mdb_queue_current_id(st.path, st.pos_id, st.title);
-    if (!current) {
-        fprintf(stderr, "queue next: playing song not identified - the queue plays on its own\n");
-        remember_resume(&st);
-        return start_fresh(0);
-    }
-    if (!g_active && !capture_context(current, 0)) {
-        fprintf(stderr, "queue next: list unreadable - the queue plays on its own\n");
-        remember_resume(&st);
-        return start_fresh(0);
-    }
-    if (!play_copy(0)) return -1;
-    g_prev2 = current;
-    g_last_id = g_q[0].id;
-    pop_through(0);
-    return 1;
-}
-void queue_jump(int i) {                                       /* play queued song i now (the ones before it are skipped) */
-    if (!ui_local_playback_allowed() || modes_output_busy()) return;
-    load();
-    if (i < 0 || i >= g_qn) return;
-    track_state_t st;
-    ipc_get_state(&st);
-    int current = st.have_track ? mdb_queue_current_id(st.path, st.pos_id, st.title) : 0;
-    /* The queued song always starts. If the playing song can't be found in the library, or the list it plays from
-     * can't be read, the queue plays on its own; that list is then restarted after the interrupted song when the
-     * queue ends (by name and position, see queue_tick). The log says which, so the cause can be found. */
-    if (!g_active) g_resume_type = -1;                            /* a running queue keeps its way back */
-    if (!current) {
-        if (st.have_track) fprintf(stderr, "queue: playing song not identified (%s, pos %d) - starting the queue on its own\n", st.path, st.pos_id);
-        remember_resume(&st);
-        if (start_fresh(i) < 0) {
-            fprintf(stderr, "queue: start_fresh failed\n");
-            ui_toast("Couldn't start queued song - try again");
-        }
-        return;
-    }
-    if (!g_active && !capture_context(current, 0)) {
-        fprintf(stderr, "queue: the playing list couldn't be read (song %d, type %d, %d rows) - starting the queue on its own\n", current, g_ctx_type, g_nctx);
-        remember_resume(&st);
-        if (start_fresh(i) < 0) {
-            fprintf(stderr, "queue: start_fresh failed\n");
-            ui_toast("Couldn't start queued song - try again");
-        }
-        return;
-    }
-    if (play_copy(i)) {
-        g_prev2 = current;
-        g_last_id = g_q[i].id;
-        pop_through(i);
-    }
-    else fprintf(stderr, "queue: handing the queue to the player failed\n");
-}
-void queue_tick(const track_state_t *st, int playing) {
-    int was_playing = g_was_playing;
-    g_was_playing = playing;
-    if (!st || !st->have_track || !ui_local_playback_allowed() || modes_output_busy()) return;
-    load();
-    /* The song's ID only changes with the track: look it up once per (path, list position, title), not every frame.
-     * A busy database is retried at most twice a second and never waited on for long (it froze the UI in scans). */
-    static char k_path[sizeof st->path], k_title[sizeof st->title];
-    static int k_pos = -1, k_id;
-    static uint32_t k_retry, k_at;
-    int same = k_pos == st->pos_id && !strcmp(k_path, st->path) && !strcmp(k_title, st->title);
-    if (!same || (!k_id && lv_tick_elaps(k_at) >= 1000)) {   /* not resolved yet (the player may still be writing its list) */
-        if (k_retry && lv_tick_elaps(k_retry) < 500) return;
-        int id = mdb_queue_current_id_quick(st->path, st->pos_id, st->title);
-        k_at = lv_tick_get();
-        if (id < 0) {
-            k_retry = k_at | 1;
-            return;
-        }
-        k_retry = 0;
-        k_id = id;
-        k_pos = st->pos_id;
-        snprintf(k_path, sizeof k_path, "%s", st->path);
-        snprintf(k_title, sizeof k_title, "%s", st->title);
-    }
-    int current = k_id;
-    if (!current) return;  /* unverified subtrack metadata never advances the editable queue */
-    if (current != g_last_id) {                        /* a new song began */
-        int prev = g_last_id;
-        int before = g_prev2;
-        long prev_pos = g_last_pos, prev_dur = g_last_dur;
-        g_prev2 = prev;
-        g_last_id = current;
-        g_last_pos = st->position_ms;
-        g_last_dur = st->duration_ms;
-        if (!prev) return;                                  /* the first song we see: nothing to do */
-        if (g_skip_change) {
-            g_skip_change = 0;
-            return;
-        }       /* the user just started this one: the queue waits for it to end */
-        if (mdb_is_book_path(st->path)) return;                /* a book plays alone */
-        if (!g_active && g_qn == 0) {
-            g_back_at = 0;
-            return;
-        }   /* no queue at all: no need to work out the direction */
-        int natural = prev_dur > 0 && prev_pos >= prev_dur - 4000;
-        /* forward or back? Works in any play mode (list order means nothing in Shuffle): going back = returning
-         * to the song heard before the last one */
-        int back = 0;
-        if (g_back_at && lv_tick_elaps(g_back_at) < 4000) back = 1;          /* the on-screen Previous */
-        g_back_at = 0;
-        if (!natural && before && current == before) back = 1;     /* returned to the song heard before */
-        if (!natural && !back && simple_cfg_get_int("work_mode", 0) != 1) {           /* not Shuffle: the list order says it */
-            if (g_active) back = idx_of(g_copy, g_ncopy, current) >= 0 && idx_of(g_copy, g_ncopy, current) < idx_of(g_copy, g_ncopy, prev);
-            else {
-                int *rows = malloc(sizeof(*rows) * RMAX);
-                int nr = rows ? mdb_queue_live_ids(rows, RMAX) : 0;
-                int a = idx_of(rows, nr, current), b = idx_of(rows, nr, prev);
-                back = a >= 0 && b >= 0 && a < b;
-                free(rows);
-            }
-        }
-        int forward = !back;
-        if (!g_active) {
-            if (g_qn == 0) return;
-            if (!forward) return;                              /* Previous: left alone */
-            if (!capture_context(current, 1)) return;                     /* the song the player moved to plays after the queue */
-            play_copy(0);                                     /* the first queued song starts now */
-            return;
-        }
-        /* our copy is playing */
-        if (g_qn > 0 && current == g_q[0].id) {
-            pop_through(0);
-            return;
-        }   /* the next queued song, as planned */
-        if (!forward) return;                                  /* Previous: left alone */
-        if (g_qn > 0) {
-            play_copy(0);
-            return;
-        }                 /* the copy is out of date (reordered / added / a repeat): the head now */
-        hand_back(idx_of(g_rest, g_nrest, current) >= 0 ? current : (g_nrest ? g_rest[0] : current));   /* queue done */
-        return;
-    }
-    /* A queue that played on its own has nothing after it: the player stops at the end of its last song. Back to
-     * the list it interrupted, after the interrupted song. */
-    if (g_active && g_resume_type >= 0 && g_qn == 0 && g_ncopy > 0 && current == g_copy[g_ncopy - 1]
-       && was_playing && !playing && g_last_dur > 0 && g_last_pos >= g_last_dur - 2500) {
-        int type = g_resume_type;
-        g_resume_type = -1;
-        if (ui_play_restore(type, g_resume_name, g_resume_pid, g_resume_pos)) g_active = 0;
-        else fprintf(stderr, "queue: returning to the interrupted list failed (type %d, pos %d)\n", type, g_resume_pos);
-        return;
-    }
-    g_last_pos = st->position_ms;
-    g_last_dur = st->duration_ms;
-}
-#endif
 /* ================================================================ the Queue screen */
 #define QW 288
 static lv_obj_t *g_root, *g_list, *g_sub, *g_clear_btn, *g_play_btn, *g_shuffle_btn;

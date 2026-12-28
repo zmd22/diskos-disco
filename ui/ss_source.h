@@ -151,7 +151,7 @@ static long long tf_to_server(const tfilt_t *f, long long t) {
 
 /* ---------------------------------------------------------------- MPD */
 static int src_mpd(cl_t *c, const char *cmd, char *r, size_t cap) {
-    airplay_t *a = &c->ap;
+    ss_out_t *a = &c->ap;
     if (a->mpd >= 0 && a->mpd_idle) {
         a->mpd_idle = 0;
         S.dirty = 1;
@@ -182,7 +182,7 @@ static void src_play_from(cl_t *c, double from, int pause) {
 /* follow MPD: what it plays, which output, how loud */
 static void src_watch(cl_t *c, long long now) {
     static const char IDLE[] = "idle player mixer output\n";
-    airplay_t *a = &c->ap;
+    ss_out_t *a = &c->ap;
     char r[4096];
     if (a->mpd < 0) {
         if (now < S.mpd_retry) return;

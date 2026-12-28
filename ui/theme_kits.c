@@ -11,7 +11,6 @@
 #include "zune_dial.h"
 #include "zune_home.h"
 
-lv_obj_t *kit_edge_header(lv_obj_t *root, const char *title, lv_event_cb_t back_cb);   /* ui.c */
 
 
 /* big words and numbers set in Default's large faces (the volume readout, the album-wall letter): the theme's own

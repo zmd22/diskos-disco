@@ -6,7 +6,7 @@
 #     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR release    a release, known by DISCO_VERSION (and DISCO_TEST_LABEL)
 #
 # Needs squashfs-tools with LZO, patch, python3, and the three programs built for the Disc from a committed tree:
-#     make -C ui clean && make -C ui CROSS=... DISCFW=1 mq_ui && make -C ui CROSS=... diskos-artdec
+#     make -C ui clean && make -C ui CROSS=... mq_ui && make -C ui CROSS=... diskos-artdec
 #     sonic/build-disc.sh ...                               (the cross compiler's prefix, as in CROSS)
 # Must run as root, so that the files in the image keep their owners. It contains none of FiiO's files: discfw takes those from the
 # player's own recovery partition at startup.
@@ -30,7 +30,7 @@ done
 tap=$here/soundtap/libdisco-soundtap.so                     # made together with mq_ui
 readelf -h "$tap" 2>/dev/null | grep -q 'Machine:.*MIPS' || die "discfw/soundtap/libdisco-soundtap.so isn't built for the Disc"
 readelf -h "$top/sonic/diskos-sonic" 2>/dev/null | grep -q 'Machine:.*MIPS' || die "sonic/diskos-sonic isn't built for the Disc"
-grep -aq 'discsys: connection lost' "$top/ui/mq_ui" || die "ui/mq_ui is the build for FiiO's firmware; build it with DISCFW=1"
+grep -aq 'discsys: connection lost' "$top/ui/mq_ui" || die "ui/mq_ui isn't built from today's source: make -C ui clean, then build it again"
 
 built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 commit=$(git -C "$top" rev-parse --short=7 HEAD)

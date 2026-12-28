@@ -28,7 +28,6 @@ static long g_seek_target_ms,requested_seek;
 static uint32_t g_seek_hold_until;
 static char *btn_pp="";
 static char toast[100],glyph[20];
-static void ui_note_transport_sent(void){}
 static int modes_output_busy(void){ return 0; }   /* no output switch in flight: the transport path is under test */
 static int queue_reply,prev_notes;
 static int queue_next(void){ return queue_reply; }

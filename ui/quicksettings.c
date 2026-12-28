@@ -7,7 +7,6 @@
 #include "battery.h"
 #include "quicksettings.h"
 #include "folderbrowser.h"
-#include "fwcaps.h"
 LV_FONT_DECLARE(font_weather20)                            /* has the moon (Sleep) */
 #include "theme.h"
 #include "theme_kit.h"
@@ -46,29 +45,34 @@ LV_FONT_DECLARE(font_icons_28)          /* FontAwesome 28px */
 #define QS_ARC_W     TH_ARC_CTL         /* brightness: a control arc, rounded ends */
 
 enum { T_WIFI, T_BT, T_LIB, T_RESCAN, T_MODE, T_SET, T_N };
-enum { Q_EQ = T_N, Q_SEARCH, Q_QUEUE, Q_UPNEXT, Q_SHORTCUTS, Q_WEATHER, Q_LYRICS, Q_INFO, Q_IMMERSIVE, Q_FOLDERS, Q_FAVS, Q_PLAYBACK, Q_GAIN, Q_SHUFFLE, Q_SLEEP, Q_COUNT };
+enum { Q_EQ = T_N, Q_SEARCH, Q_QUEUE, Q_UPNEXT, Q_SHORTCUTS, Q_WEATHER, Q_LYRICS, Q_INFO, Q_IMMERSIVE, Q_FOLDERS, Q_FAVS, Q_PLAYBACK, Q_SHUFFLE, Q_SLEEP, Q_COUNT };
 static const qs_item_t CATALOG[Q_COUNT] = {
-    {"w", "Wi-Fi", LV_SYMBOL_WIFI}, {"b", "Bluetooth", LV_SYMBOL_BLUETOOTH},
-    {"l", "Library", LV_SYMBOL_DIRECTORY}, {"r", "Rescan", LV_SYMBOL_REFRESH},
-    {"m", "Modes", LV_SYMBOL_SD_CARD}, {"s", "Settings", LV_SYMBOL_SETTINGS},
-    {"e", "Equalizer", "EQ"}, {"f", "Search", TH_IC_SEARCH},
-    {"q", "Queue", LV_SYMBOL_LIST}, {"u", "Up Next", LV_SYMBOL_NEXT},
-    {"c", "Shortcuts", LV_SYMBOL_BARS}, {"h", "Weather", WI_SUN},
-    {"y", "Lyrics", LV_SYMBOL_AUDIO}, {"i", "Song Info", LV_SYMBOL_FILE},
-    {"v", "Immersive", LV_SYMBOL_IMAGE}, {"d", "Folders", LV_SYMBOL_DIRECTORY},
-    {"a", "Favourites", "\xEF\x80\x84"},
-    {"p", "Play mode", LV_SYMBOL_LOOP},
-    {"g", "Gain", LV_SYMBOL_CHARGE}, {"j", "Shuffle", LV_SYMBOL_SHUFFLE}, {"t", "Sleep", "\xEF\x86\x86"}
+    [T_WIFI] = {"w", "Wi-Fi", LV_SYMBOL_WIFI, "WIFI"},
+    [T_BT] = {"b", "Bluetooth", LV_SYMBOL_BLUETOOTH, "BT"},
+    [T_LIB] = {"l", "Library", LV_SYMBOL_DIRECTORY, "LIBRY"},
+    [T_RESCAN] = {"r", "Rescan", LV_SYMBOL_REFRESH, "SCAN"},
+    [T_MODE] = {"m", "Modes", LV_SYMBOL_SD_CARD, "MODES"},
+    [T_SET] = {"s", "Settings", LV_SYMBOL_SETTINGS, "STNGS"},
+    [Q_EQ] = {"e", "Equalizer", "EQ", "EQ"},
+    [Q_SEARCH] = {"f", "Search", TH_IC_SEARCH, "SRCH"},
+    [Q_QUEUE] = {"q", "Queue", LV_SYMBOL_LIST, "QUEUE"},
+    [Q_UPNEXT] = {"u", "Up Next", LV_SYMBOL_NEXT, "UP NXT"},
+    [Q_SHORTCUTS] = {"c", "Shortcuts", LV_SYMBOL_BARS, "SHRTS"},
+    [Q_WEATHER] = {"h", "Weather", WI_SUN, "WTHR"},
+    [Q_LYRICS] = {"y", "Lyrics", LV_SYMBOL_AUDIO, "LYRCS"},
+    [Q_INFO] = {"i", "Song Info", LV_SYMBOL_FILE, "INFO"},
+    [Q_IMMERSIVE] = {"v", "Immersive", LV_SYMBOL_IMAGE, "IMMRS"},
+    [Q_FOLDERS] = {"d", "Folders", LV_SYMBOL_DIRECTORY, "FLDRS"},
+    [Q_FAVS] = {"a", "Favourites", "\xEF\x80\x84", "FAVS"},
+    [Q_PLAYBACK] = {"p", "Play mode", LV_SYMBOL_LOOP, "PLY MD"},
+    [Q_SHUFFLE] = {"j", "Shuffle", LV_SYMBOL_SHUFFLE, "SHFFL"},
+    [Q_SLEEP] = {"t", "Sleep", "\xEF\x86\x86", "SLEEP"},
 };
 static const char *qs_config_key(void) {
     return th_peek() ? "peek_qs_items" : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
-}
-/* Gain needs a player command; without one (discfw, unknown firmware) it is neither shown nor offered */
-int quicksettings_item_available(int id) {
-    return id != Q_GAIN || fw_gain_tag() != NULL;
 }
 int quicksettings_item_limit(void) {
     return th_peek() ? 4 : th_tide() || th_ring() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
@@ -81,7 +85,7 @@ int quicksettings_equalizer_item(void) {
 }
 int quicksettings_item_active(int id) {
     int p = simple_cfg_get_int("eq_preset", 0);
-    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
+    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
 }
 static const char *playback_glyph(void) {
     static const char *const g[] = {LV_SYMBOL_RIGHT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP "1", LV_SYMBOL_LOOP, LV_SYMBOL_RIGHT "1"};
@@ -94,7 +98,7 @@ const qs_item_t *quicksettings_item(int id) {
 int quicksettings_items_load(int *out) {
     const char *code = simple_cfg_get_str(qs_config_key(), NULL);
     int n = 0, all[Q_COUNT], limit = quicksettings_item_limit();
-    if (code) for (const char *p = code; *p && n < Q_COUNT; p++) for (int id = 0; id < Q_COUNT; id++) if (*p == CATALOG[id].code[0] && quicksettings_item_available(id)) {
+    if (code) for (const char *p = code; *p && n < Q_COUNT; p++) for (int id = 0; id < Q_COUNT; id++) if (*p == CATALOG[id].code[0]) {
         int duplicate = 0;
         for (int k = 0; k < n; k++) if (all[k] == id) duplicate = 1;
         if (!duplicate) all[n++] = id;
@@ -323,13 +327,6 @@ static void pick_cb(int i) {                                       /* short taps
             break;
         case Q_PLAYBACK:
             ui_np_mode_next();
-            break;
-        case Q_GAIN:{
-            int high = !simple_cfg_get_int("audio_gain", 0);
-            ui_set_gain(high);
-            simple_cfg_set_int("audio_gain", high);
-            ui_toast(high ? "High gain" : "Low gain");
-        }
             break;
         case Q_SHUFFLE:
             ui_np_set_playmode(simple_cfg_get_int("work_mode", 0) == 1 ? 0 : 1);
@@ -897,9 +894,6 @@ void quicksettings_set_now_playing(const char *title, const char *artist, int pl
     if (g_pp_glyph) lv_label_set_text(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     if (g_prog) lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
 }
-void quicksettings_set_volume(int vol) {
-    (void)vol;
-}       /* the volume arc gave way to the battery */
 void quicksettings_refresh(int playing)
 {
     if (!screen_built(SCR_QUICK)) return;
@@ -1007,13 +1001,13 @@ void qsconfig_create(lv_obj_t *root) {
 void qsconfig_refresh(void) {
 }
 
+lv_obj_t *cqs_test_button(int slot);
 /* Host regression seams; no hardware commands are issued by these helpers. */
 lv_obj_t *quicksettings_test_button(int slot) {
     if (th_simple()) return simple_test_qs_button(slot);
     if (th_null()) return null_test_qs_field(slot);
     if (th_zune()) return zqs_test_button(slot);
     if (th_classic()) {
-        extern lv_obj_t *cqs_test_button(int);
         return cqs_test_button(slot);
     }
     if (th_braun()) return slot >= 0 && slot < g_nitems ? g_brqs_btn[slot] : NULL;
@@ -1139,7 +1133,6 @@ static void zqs_paint(void) {
         if (!g_zq_btn[i]) continue;
         int id = g_items[i], on = quicksettings_item_active(id);
         const char *sub = "";
-        if (id == Q_GAIN) sub = on ? "high" : "low";
         if (id == Q_SHUFFLE || id == Q_SLEEP) sub = on ? "on" : "off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) sub = id == T_BT && bt_state() == BT_TURNING_ON ? "starting" : on ? "on" : "off";
         if (id == Q_EQ && on) sub = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
@@ -1164,7 +1157,6 @@ static void zq_hold(lv_event_t *e) {
     if (i < 0 || i >= g_nitems) return;
     int id = g_items[i];
     if (id == T_WIFI || id == T_BT || id == Q_EQ) quicksettings_null_action(id, 1);
-    else if (id == Q_GAIN) setlist_open("Audio");
     else if (id == Q_PLAYBACK || id == Q_SHUFFLE) setlist_open("Playback");
     else quicksettings_null_action(id, 0);
 }
@@ -1194,7 +1186,7 @@ static void zqs_items_build(void) {
     lv_obj_clean(g_zq_items);
     memset(g_zq_btn, 0, sizeof g_zq_btn);
     memset(g_zq_hit, 0, sizeof g_zq_hit);
-    static const char *names[] = {"wi-fi", "bluetooth", "library", "rescan", "modes", "settings", "equalizer", "search", "queue", "up next", "shortcuts", "weather", "lyrics", "song info", "immersive", "folders", "favourites", "play mode", "gain", "shuffle", "sleep"};
+    static const char *const names[Q_COUNT] = {[T_WIFI] = "wi-fi", [T_BT] = "bluetooth", [T_LIB] = "library", [T_RESCAN] = "rescan", [T_MODE] = "modes", [T_SET] = "settings", [Q_EQ] = "equalizer", [Q_SEARCH] = "search", [Q_QUEUE] = "queue", [Q_UPNEXT] = "up next", [Q_SHORTCUTS] = "shortcuts", [Q_WEATHER] = "weather", [Q_LYRICS] = "lyrics", [Q_INFO] = "song info", [Q_IMMERSIVE] = "immersive", [Q_FOLDERS] = "folders", [Q_FAVS] = "favourites", [Q_PLAYBACK] = "play mode", [Q_SHUFFLE] = "shuffle", [Q_SLEEP] = "sleep"};
     g_nitems = quicksettings_items_load(g_items);
     lv_obj_t *divider = zq_plain(g_zq_items, 179, 116, 1, 166);
     lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, 0);
@@ -1410,7 +1402,7 @@ static void brqs_create(lv_obj_t *root) {
 enum { CQ_ROW_H = 30, CQ_TOP = 78 };
 static lv_obj_t *g_cq_row[QS_TILES_MAX + 2], *g_cq_val[QS_TILES_MAX + 2], *g_cq_list, *g_cq_bright;
 static const char *cq_name(int id) {
-    static const char *names[] = {"Wi-Fi", "Bluetooth", "Library", "Rescan", "Modes", "Settings", "Equalizer", "Search", "Queue", "Up Next", "Shortcuts", "Weather", "Lyrics", "Song Info", "Immersive", "Folders", "Favourites", "Play Mode", "Gain", "Shuffle", "Sleep"};
+    static const char *const names[Q_COUNT] = {[T_WIFI] = "Wi-Fi", [T_BT] = "Bluetooth", [T_LIB] = "Library", [T_RESCAN] = "Rescan", [T_MODE] = "Modes", [T_SET] = "Settings", [Q_EQ] = "Equalizer", [Q_SEARCH] = "Search", [Q_QUEUE] = "Queue", [Q_UPNEXT] = "Up Next", [Q_SHORTCUTS] = "Shortcuts", [Q_WEATHER] = "Weather", [Q_LYRICS] = "Lyrics", [Q_INFO] = "Song Info", [Q_IMMERSIVE] = "Immersive", [Q_FOLDERS] = "Folders", [Q_FAVS] = "Favourites", [Q_PLAYBACK] = "Play Mode", [Q_SHUFFLE] = "Shuffle", [Q_SLEEP] = "Sleep"};
     return id >= 0 && id < (int)(sizeof names / sizeof names[0]) ? names[id] : "";
 }
 static void cqs_paint(void) {
@@ -1418,7 +1410,6 @@ static void cqs_paint(void) {
         if (!g_cq_val[i]) continue;
         int id = g_items[i], on = quicksettings_item_active(id);
         const char *v = "";
-        if (id == Q_GAIN) v = on ? "High" : "Low";
         if (id == Q_SHUFFLE || id == Q_SLEEP) v = on ? "On" : "Off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) v = id == T_BT && bt_state() == BT_TURNING_ON ? "..." : on ? "On" : "Off";
         if (id == Q_EQ && on) v = ui_eq_name(simple_cfg_get_int("eq_preset", 0));

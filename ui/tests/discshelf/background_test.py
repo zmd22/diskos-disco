@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 
 ui = Path(__file__).resolve().parents[2]
-subprocess.run(["make", "-C", str(ui), "CROSS=", "DISCFW=1", "-j4", "host-render"], check=True)
+subprocess.run(["make", "-C", str(ui), "CROSS=", "-j4", "host-render"], check=True)
 for preset, variants in ((10, (0, 1)), (11, (0, 1, 2)), (12, (0, 1)), (13, (0,))):
     for variant in variants:
         (ui / "tests/host_build/diskos.conf").unlink(missing_ok=True)

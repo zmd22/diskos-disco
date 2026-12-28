@@ -24,7 +24,6 @@
 
 /* FontAwesome 4 weather glyphs (UTF-8), rendered via font_weather16 fallback. */
 #define WI_SUN   "\xEF\x86\x85"   /* f185 sun-o      */
-#define WI_MOON  "\xEF\x86\x86"   /* f186 moon-o     */
 #define WI_CLOUD "\xEF\x83\x82"   /* f0c2 cloud      */
 #define WI_RAIN  "\xEF\x83\xA9"   /* f0e9 umbrella   */
 #define WI_BOLT  "\xEF\x83\xA7"   /* f0e7 bolt       */

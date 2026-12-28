@@ -69,8 +69,8 @@ void saver_vinyl_spin(int want) {
 
 int saver_mode_active(void) {
     int m = ui_get_source_mode();
-    return (m >= 1 && m <= 3) || m == 5;
-}   /* USB DAC, BT DAC, USB storage, AirPlay */
+    return m >= 1 && m <= 3;                             /* USB DAC, BT DAC, USB storage */
+}
 int saver_song(long *pos_ms, long *dur_ms, int *playing) {
     int m = ui_get_source_mode();
     if (m == 2) {

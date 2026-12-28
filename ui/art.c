@@ -32,9 +32,6 @@ int artdec_inproc(const char *mode, const char *input, const char *out);   /* ar
  * process - forking the large UI process for every cover stopped working after a few quick skips on the device.
  * Its own size/pixel/memory limits still bound every decode; a skip or SD revocation is honoured before a decode
  * starts and before its result is published. See tools/diskos_artdec.c for its limits and exit statuses. */
-#ifndef ARTDEC_PATH
-#define ARTDEC_PATH "/opt/diskos/bin/diskos-artdec"
-#endif
 /* The exact artwork layout the readers (LVGL BMP decoder, cover/accent/Album Wall readers) assume: 14-byte file
  * header + 40-byte BITMAPINFOHEADER, pixel offset 54, n x n (positive height = bottom-up), 1 plane, 24 bpp,
  * BI_RGB, rows padded to 4 bytes, and a file of exactly that length. Every field is checked in full. Used for
@@ -459,23 +456,6 @@ int art_make_poster(const char *track, const char *out_raw, unsigned gen0) {
     if (r == 0) r = art_upscale_364(tmp, out_raw) == 0 ? 0 : -1;
     unlink(tmp);
     return r;
-}
-
-/* Snapshotting wrapper: captures the cancel generation internally (fine for callers that don't need to
- * couple it to an external request identity - non-cancellable ones ignore gen0 entirely). */
-int art_make_all_ex(const char *track, const char *cover_bmp,
-                    const char *thumb_bmp, const char *backdrop_bmp, int cancellable) {
-    unsigned gen0;
-    pthread_mutex_lock(&g_pid_mu);
-    gen0 = g_cancel_gen;
-    pthread_mutex_unlock(&g_pid_mu);
-    return art_make_all_ex_gen(track, cover_bmp, thumb_bmp, backdrop_bmp, cancellable, gen0);
-}
-
-/* Non-cancellable convenience wrapper (prewarm + synchronous fallback). */
-int art_make_all(const char *track, const char *cover_bmp,
-                 const char *thumb_bmp, const char *backdrop_bmp) {
-    return art_make_all_ex(track, cover_bmp, thumb_bmp, backdrop_bmp, 0);   /* NOLINT */
 }
 
 int art_make_all_ex_gen(const char *track, const char *cover_bmp, const char *thumb_bmp, const char *backdrop_bmp, int cancellable, unsigned gen0) {

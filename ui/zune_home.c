@@ -107,7 +107,6 @@ int zhome_battery_pct(void) {
     return g_batt_pct;
 }   /* the lock screen shows it as "82%" */
 
-
 /* scroll-time setters that do nothing when the value is already set: every LVGL style write re-resolves the object's
  * styles and repaints it, and these run for every row on every scroll step */
 static inline void zg_hide(lv_obj_t *o, int h) {
@@ -355,9 +354,6 @@ void zhome_status_parts(char *t, size_t n, int *pct, int *chg) {
     snprintf(t, n, "%s", g_time);
     *pct = g_batt_pct;
     *chg = g_batt_chg;
-}
-void zhome_status_text(char *b, size_t n) {
-    snprintf(b, n, "%s%s%s", g_time, g_time[0] && g_batt[0] ? "  " : "", g_batt);
 }
 lv_obj_t *zhome_test_subtext(void) {
     return g_sub[ZN+NP_IDX];

@@ -3,7 +3,6 @@
 /* The volume overlay: the arc (or each theme's own control) shown over any screen on a volume change. */
 #include "simple_theme.h"
 #include "null_theme.h"
-#include "fwcaps.h"
 #include "screens.h"
 #include "braun.h"
 
@@ -37,53 +36,6 @@ static void vol_hide_cb(lv_timer_t *t) {
 /* Throttle volume commits to <=1 per 120ms while dragging (the arc fires
  * VALUE_CHANGED every step - sending each one hammers the player). The on-screen
  * number tracks live; the final value is always committed on RELEASED. */
-#define VOL2_CX 193   /* Braun: the gain switch, centred under the number box */
-static lv_obj_t *g_vol2_seg[2], *g_vol2_led;
-static void vol2_gain_paint(void) {
-    if (!g_vol2_led) return;
-    int high = simple_cfg_get_int("audio_gain", 0) != 0;
-    for (int k = 0; k < 2; k++) {
-        int on = k == high;
-        lv_obj_set_style_bg_color(g_vol2_seg[k], on ? TC(CONTROL_FILL) : TC(CONTROL_KNOB), 0);
-        lv_obj_set_style_text_color(lv_obj_get_child(g_vol2_seg[k], 0), on ? TC(CANVAS) : TC(TEXT_SECONDARY), 0);
-    }
-    lv_obj_set_style_bg_opa(g_vol2_led, high ? LV_OPA_COVER : 80, 0);   /* dull orange on low, bright on high */
-    lv_obj_set_style_shadow_opa(g_vol2_led, high ? 200 : 0, 0);
-}
-static void vol2_gain_cb(lv_event_t *e) {
-    int high = (int)(intptr_t)lv_event_get_user_data(e);
-    if (high != (simple_cfg_get_int("audio_gain", 0) != 0)) {
-        ui_set_gain(high);
-        simple_cfg_set_int("audio_gain", high);
-    }
-    vol2_gain_paint();
-    if (g_vol_timer) lv_timer_reset(g_vol_timer);
-}
-static void vol2_gain_build(lv_obj_t *panel) {
-    static const char *const L[2] = { "LO", "HI" };
-    for (int k = 0; k < 2; k++) {
-        lv_obj_t *b = g_vol2_seg[k] = lv_button_create(panel);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, 56, 36);
-        lv_obj_set_pos(b, VOL2_CX - 59 + k * 62, 236);
-        lv_obj_set_style_radius(b, 14, 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        br_emboss(b, 1);
-        lv_obj_t *l = br_label(b, L[k], br_font(16, 1), BR_TXT);
-        lv_obj_center(l);
-        lv_obj_add_event_cb(b, vol2_gain_cb, LV_EVENT_CLICKED, (void *)(intptr_t)k);
-    }
-    g_vol2_led = lv_obj_create(panel);
-    lv_obj_remove_style_all(g_vol2_led);   /* the LED strip under the switch */
-    lv_obj_set_size(g_vol2_led, 64, 6);
-    lv_obj_set_pos(g_vol2_led, VOL2_CX - 32, 282);
-    lv_obj_set_style_radius(g_vol2_led, 3, 0);
-    lv_obj_set_style_bg_color(g_vol2_led, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_shadow_color(g_vol2_led, TC(ACCENT_PRIMARY), 0);
-    lv_obj_set_style_shadow_width(g_vol2_led, 12, 0);
-    vol2_gain_paint();
-}
 static lv_obj_t *g_vol_needle;
 static lv_point_precise_t g_vol_np[2];
 static void vol_needle(int v) {                               /* Braun: an orange line across the band at the level */
@@ -171,7 +123,7 @@ static void dvol_paint(int v) {
 /* Zune volume A: thin rim, large Light number, quiet labels and a square accent marker.
  * The arc stays interactive without a visible knob; a configured maximum still has its tick and label. */
 LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_semibold_11)
-static lv_obj_t *g_zvol_cap, *g_zvol_max, *g_zvol_out, *g_zvol_mark;
+static lv_obj_t *g_zvol_cap, *g_zvol_max, *g_zvol_mark;
 static lv_point_precise_t g_zvol_cp[2];
 static void vol_tap_close_cb(lv_event_t *e);
 static void zvol_build(void) {
@@ -203,17 +155,12 @@ static void zvol_build(void) {
     lv_obj_set_style_text_font(cap, zune_font(&font_zune_regular_17), 0);
     lv_obj_set_style_text_color(cap, TC(TEXT_MUTED), 0);
     lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 52);
-    g_zvol_out = lv_label_create(g_vol_panel);
-    lv_obj_set_style_text_font(g_zvol_out, zune_font(&font_zune_regular_16), 0);
-    lv_obj_set_style_text_color(g_zvol_out, TC(TEXT_MUTED), 0);
-    lv_obj_align(g_zvol_out, LV_ALIGN_TOP_MID, 0, 244);
     g_zvol_mark = lv_obj_create(g_vol_panel);
     lv_obj_remove_style_all(g_zvol_mark);
     lv_obj_set_size(g_zvol_mark, 36, 4);
     lv_obj_align(g_zvol_mark, LV_ALIGN_TOP_MID, 0, 289);
     lv_obj_set_style_bg_opa(g_zvol_mark, LV_OPA_COVER, 0);
     lv_obj_clear_flag(g_zvol_mark, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(g_zvol_out, LV_OBJ_FLAG_CLICKABLE);
     g_zvol_cap = lv_line_create(g_vol_panel);
     lv_obj_set_style_line_width(g_zvol_cap, 3, 0);
     lv_obj_set_style_line_rounded(g_zvol_cap, true, 0);
@@ -227,7 +174,6 @@ static void zvol_build(void) {
 }
 static void zvol_paint(void) {
     if (!g_zvol_cap) return;
-    lv_label_set_text(g_zvol_out, !fw_gain_tag() ? "" : simple_cfg_get_int("audio_gain", 0) ? "high gain" : "low gain");
     int mx = simple_cfg_get_int("max_vol", VOL_MAX);
     if (mx < 1) mx = 1;
     if (mx > VOL_MAX) mx = VOL_MAX;
@@ -417,10 +363,6 @@ void ui_show_volume(int vol)
             lv_obj_set_style_line_color(g_vol_needle, TC(ACCENT_PRIMARY), 0);
             lv_obj_clear_flag(g_vol_needle, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_move_foreground(g_vol_needle);                      /* over the band and its marks (the number box is clear of it) */
-            if (fw_gain_tag()) {
-                vol2_gain_build(g_vol_panel);
-                lv_timer_set_period(g_vol_timer, 2500);
-            }   /* Braun: + gain, under the box */
             br_keep_tree(g_vol_panel);
         }
         if (th_disco_family()) {
@@ -543,7 +485,6 @@ void ui_show_volume(int vol)
             kit_keep(g_cvol_bar);
         }
     }
-    if (th_braun()) vol2_gain_paint();             /* gain may have changed in Settings or QS */
     if (th_zune() && !g_zvol_cap) zvol_build();
     int zvol_opening = th_zune() && lv_obj_has_flag(g_vol_panel, LV_OBJ_FLAG_HIDDEN);
     if (th_zune()) {

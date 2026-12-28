@@ -36,7 +36,6 @@ LV_FONT_DECLARE(font_dunkel_icons_22)   /* every sheet glyph: FontAwesome, Monts
 #define DK_MAX   3          /* sheets open at once */
 #define ROW_H    42
 #define ROW_X    96         /* rows' text column: clear of the rim down to the last row */
-#define IC_MIC   "\xEF\x84\xB0"
 #define IC_HEART "\xEF\x80\x84"
 #define IC_HEART_O "\xEF\x82\x8A"
 

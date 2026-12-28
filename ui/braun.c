@@ -92,10 +92,6 @@ int th_night_now(void) {
     localtime_r(&now, &tm);
     return tm.tm_hour >= 19 || tm.tm_hour < 7;
 }
-/* the variant the settings and the clock ask for */
-int th_want_dark(void) {
-    return th_braun() && !theme_variant();
-}
 int br_dark(void) {
     return !theme_variant();
 }

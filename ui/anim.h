@@ -14,13 +14,8 @@
 
 /* spring-ish easing paths (no custom bezier tables, cheap O(1) callbacks) */
 int32_t anim_path_spring(const lv_anim_t *a);        /* smooth, settles, no overshoot */
-int32_t anim_path_spring_bouncy(const lv_anim_t *a); /* slight overshoot */
 
-void anim_slide_x(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done);
-void anim_slide_y(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done);
 void anim_fade(lv_obj_t *o, lv_opa_t from, lv_opa_t to, uint32_t ms, lv_anim_completed_cb_t done);
-void anim_scale(lv_obj_t *o, int from_pct, int to_pct, uint32_t ms); /* 256 = 1.0 (LVGL zoom) */
-void anim_press(lv_obj_t *o);
 void anim_pop_in(lv_obj_t *o);    /* pop-ups: a quick fade-and-rise (Disco, Squash, Null) */
 void anim_toast_in(lv_obj_t *o);  /* notices: ease down into place (Disco, Squash, Null) */  /* quick 100%->94%->100% tactile feedback */
 
@@ -32,9 +27,7 @@ void anim_page_slide(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_complet
 /* Fade the depth scrim in (over the covered screen) on push / out on back. */
 void anim_scrim_fade(lv_obj_t *scrim, int in, uint32_t ms);
 /* Zoom (scale+fade) transition - no moving edge, no seam. in=1 appear, in=0 recede. */
-void anim_zoom(lv_obj_t *o, int in, uint32_t ms, lv_anim_completed_cb_t done);
 /* Sweep an lv_arc's value from->to (expo-out) - the boot splash's ring drawing itself in. */
-void anim_arc_value(lv_obj_t *o, int from, int to, uint32_t ms, lv_anim_completed_cb_t done);
 /* lv_anim exec callbacks shared by the spinners */
 void anim_arc_rotation_exec(void *arc, int32_t v);   /* an arc's rotation, v in degrees (wraps at 360) */
 void anim_obj_rotation_exec(void *obj, int32_t v);   /* an object's transform rotation, v in 0.1 degrees */

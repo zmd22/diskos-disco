@@ -467,17 +467,3 @@ void mp_attach(mp_host_t *h) {
     disco_vec_icon(lv_obj_get_child(h->btn[2], 0), "@sphere", 22);
     h->more = bar_btn(h, 180, 40, LV_SYMBOL_LIST, more_open_cb);
 }
-void mp_demo(mp_host_t *h, const char *csv) {
-    if (!h) return;
-    int n = h->count ? h->count() : 0;
-    for (const char *p = csv; p && *p; ) {
-        if (*p >= '0' && *p <= '9') {
-            int i = atoi(p);
-            if (i >= 0 && i < n && (!h->on || !h->sel[i])) toggle(h, NULL, i);
-        }
-        p = strchr(p, ',');
-        if (p) p++;
-    }
-    restyle_all(h);
-    if (csv && strstr(csv, "more") && h->more) lv_obj_send_event(h->more, LV_EVENT_CLICKED, NULL);
-}

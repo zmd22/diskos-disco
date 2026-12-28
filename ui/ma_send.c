@@ -56,11 +56,11 @@ static int tap_open(void) {
 int ma_send_supported(void) {
     static int have = -1;
     if (g_test >= 0) return 1;
-    if (have < 0) have = ON_DISCFW && access(SOUNDTAP_LIB, R_OK) == 0;
+    if (have < 0) have = access(SOUNDTAP_LIB, R_OK) == 0;
     return have;
 }
 int ma_send_is_on(void) {
-    return g_test >= 0 ? g_test > 0 : ON_DISCFW && cfg_get_int("ma_send", 0);
+    return g_test >= 0 ? g_test > 0 : cfg_get_int("ma_send", 0);
 }
 int ma_send_unlimited(void) {                              /* the player's thread asks: Max Volume is for the headphones */
     return g_tap && g_tap->on == 2;
@@ -215,7 +215,6 @@ void ma_send_set_on(int on) {
     }
 }
 void ma_send_boot(void) {                                  /* before anything can play; the ticks do the rest once the output is known */
-    if (!ON_DISCFW) return;
     owed_load();
     if (ma_send_is_on() && (!ma_send_supported() || !tap_open())) cfg_set_int("ma_send", 0);
     if (ma_send_is_on()) {

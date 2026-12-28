@@ -12,7 +12,7 @@ with aiosendspin's server, the library Music Assistant uses, at 10.9.0.155 and t
   gone      the network dies without a word: the Disc notices and comes back
 
 Usage (needs "aiosendspin[server]" 14 or newer, iproute2): sudo python3 ui/tests/sendspin_connect_test.py HELPER [case ...]
-HELPER: make -C ui sendspin-host DISCFW=1; may be a command line, such as "qemu-mipsel-static mq_ui --sendspin"."""
+HELPER: make -C ui sendspin-host; may be a command line, such as "qemu-mipsel-static mq_ui --sendspin"."""
 import asyncio, logging, os, shlex, signal, subprocess, sys, tempfile, time
 
 HELPER = shlex.split(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -52,7 +52,7 @@ class Disc:
 
     def start(self):
         self.log = open(self.d + "/log", "a")
-        self.p = subprocess.Popen(["ip", "netns", "exec", self.net.disc, *HELPER, self.server, "Test Disc", "x", "0", "500", "5999", "1"],
+        self.p = subprocess.Popen(["ip", "netns", "exec", self.net.disc, *HELPER, self.server, "Test Disc", "0", "500", "1"],
                                   env=dict(os.environ, SS_DIR=self.d, SS_KEYS=self.d + "/keys"), stderr=self.log, stdout=subprocess.DEVNULL)
 
     def stop(self):

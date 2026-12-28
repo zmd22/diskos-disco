@@ -35,7 +35,6 @@
  *  - SCR_NPMENU  (right "3-dot" icon): context - Song Info / Go to Album / Artist
  *  - SCR_TUNE    (left "tuning" icon): quick playback - Play Mode / Equalizer    */
 
-#define ACC UI_RED
 
 
 /* ---- shared current-track context (set from main.c) --------------------- */
@@ -350,16 +349,6 @@ static void zune_pm_pick(int i) {
     ui_np_set_playmode(ZPM_MODE[i]);
     screen_back();
 }
-static void zune_fj_cb(lv_event_t *e) {
-    lv_obj_t *sw = lv_event_get_target(e);
-    int v = lv_obj_has_state(sw, LV_STATE_CHECKED) ? 1 : 0;
-    if (ui_set_folder_jump(v) == 0) simple_cfg_set_int("folder_jump", v);
-    else {
-        if (v) lv_obj_remove_state(sw, LV_STATE_CHECKED);
-        else lv_obj_add_state(sw, LV_STATE_CHECKED);
-        ui_toast("Couldn't change it - try again");
-    }
-}
 static void zune_playmode(lv_obj_t *box) {
     lv_obj_clean(box);
     int cur = simple_cfg_get_int("work_mode", 0), focus = 0;
@@ -374,20 +363,6 @@ static void zune_playmode(lv_obj_t *box) {
     zdial_set_icon(4, "\xEF\x85\xB8", "1");
     zdial_set_color(focus, TC(ACCENT_PRIMARY));         /* the mode that's on */
     zdial_set_bottom(268);
-    /* play through folders (the player's FOLDER_JUMP), as on Settings > Playback; discfw's player has nothing like it */
-    if (!ON_DISCFW) {
-        lv_obj_t *fl = lv_label_create(box);
-        kit_keep(fl);
-        lv_label_set_text(fl, "play through folders");
-        lv_obj_set_style_text_font(fl, TF(UI_14), 0);
-        lv_obj_set_style_text_color(fl, TC(TEXT_PRIMARY), 0);
-        lv_obj_align(fl, LV_ALIGN_TOP_MID, -26, 298);
-        lv_obj_t *sw = lv_switch_create(box);
-        lv_obj_set_size(sw, 40, 22);
-        lv_obj_align(sw, LV_ALIGN_TOP_MID, 88, 295);
-        if (simple_cfg_get_int("folder_jump", 0)) lv_obj_add_state(sw, LV_STATE_CHECKED);
-        ui_on(sw, zune_fj_cb, LV_EVENT_VALUE_CHANGED, NULL, "npmenu.zune.folders", UI_REACHABLE);
-    }
     lv_obj_t *h = lv_label_create(box);
     kit_keep(h);
     lv_label_set_text(h, "play mode");

@@ -154,7 +154,6 @@ static void dfw_link(const discfw_bt_t *b) {
         D.link_at = lv_tick_get();
         D.announced = 0;
         D.first_codec[0] = 0;
-        bt_announce_reset();
         dfw_list_soon();
     }
     if (!b->mac[0] || !b->on_air) {
@@ -167,7 +166,9 @@ static void dfw_link(const discfw_bt_t *b) {
     if (!D.first_codec[0]) snprintf(D.first_codec, sizeof D.first_codec, "%s", b->codec);
     if (strcmp(D.first_codec, b->codec) || lv_tick_elaps(D.link_at) > 5000) {   /* they start on one codec and change to the best */
         D.announced = 1;
-        bt_announce(b->mac, bt_codec_display(b->codec));
+        char msg[160];
+        snprintf(msg, sizeof msg, b->name[0] ? "Connected: %s\n%s" : "Connected%s\n%s", b->name, bt_codec_display(b->codec));
+        ui_toast(msg);
     }
 }
 /* discfw calls the paired headphones once when Bluetooth starts. They are often switched on a moment later. */

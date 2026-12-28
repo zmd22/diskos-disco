@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "discfw.h"
-#ifdef DISKOS_DISCFW
 #include "screens.h"
 #include "sqlite3.h"
 #include <errno.h>
@@ -605,4 +604,3 @@ void discfw_databases(void) {
     }
     sqlite3_close(c);
 }
-#endif

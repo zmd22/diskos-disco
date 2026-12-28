@@ -218,7 +218,6 @@ static void wheel_paint(lv_obj_t *o, lv_color_t c) {
  * under the header) and runs down to the bottom edge; rows snap so one always rests exactly in the middle. */
 #define WHEEL_FADE_TOP 26   /* Wheel: the soft top edge, taken from the header's space above the row above */
 #define WHEEL_FADE_BOT 52   /* Wheel: the soft bottom edge, the footer's space at the foot of the screen */
-#define WHEEL_ABOVE 46      /* room for the one row shown above the current one */
 /* Lists that stay as they are in Wheel mode (the Queue: its rows are handles to drag, its current song a pill). */
 static lv_obj_t *g_wheel_off[4];
 void curvelist_wheel_exclude(lv_obj_t *list) {

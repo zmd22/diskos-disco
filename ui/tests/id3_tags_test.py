@@ -11,7 +11,7 @@ if len(sys.argv) == 1:
 T = tempfile.mkdtemp(prefix="id3_tags_")
 CARD, DB, BIN = T + "/card", T + "/song.db", T + "/scan"
 os.mkdir(CARD)
-subprocess.check_call(["gcc", "-O1", "-g", "-w", "-fsanitize=address,undefined", "-I" + UI, "-DDISCFW=1", "-DSCANNER_TEST", "-DSQLITE_THREADSAFE=1",
+subprocess.check_call(["gcc", "-O1", "-g", "-w", "-fsanitize=address,undefined", "-I" + UI, "-DSCANNER_TEST", "-DSQLITE_THREADSAFE=1",
     f'-DDB_PATH="{DB}"', f'-DSCAN_ROOT="{CARD}"', "-Wl,--wrap=lstat", UI + "/scanner.c", UI + "/sqlite3.c",
     UI + "/tests/scan_prune_test.c", "-o", BIN, "-lpthread", "-lm", "-ldl"])
 subprocess.check_call(["mount", "-t", "tmpfs", "card", CARD])

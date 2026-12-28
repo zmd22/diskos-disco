@@ -20,7 +20,6 @@
 #include "art_pixels.h"
 #include "artcache.h"   /* persistent decoded-cover cache on SD */
 #include "config.h"
-#include "fwcaps.h"
 #include "screens.h"
 #include "shufhist.h"
 #include "ma.h"
@@ -53,19 +52,12 @@
 #include <unistd.h>
 #include <ctype.h>
 
-#define C_BLACK      0x000000
-#define C_LINE       0x1C1C1E
-#define C_LINE_SOFT  0x2C2C2E
-#define C_WHITE      0xFFFFFF
-#define C_SECONDARY  0xC7C7CC
-#define C_TERTIARY   0x8E8E93
 
 LV_FONT_DECLARE(font_icons_28)
 #define HEART_FILLED  "\xEF\x80\x84"   /* FA f004 solid heart */
 #define HEART_OUTLINE "\xEF\x82\x8A"   /* FA f08a outline heart */
 #define MOON_ICON     "\xEF\x86\x86"   /* FA f186 moon (audiobook sleep timer) */
 #define MODE_ARROW    "\xEF\x85\xB8"   /* FA f178 long-arrow-right (sequential) */
-#define C_ACCENT     UI_RED
 
 #define ARC_D        332
 #define ARC_SWEEP    286
@@ -236,8 +228,6 @@ static char     g_scrub_path[520];       /* the track the drag STARTED on - if t
 static int g_seek_sx, g_seek_sy;   /* seek gesture press origin */
 static int g_seek_cand;            /* press landed on the ring band (seek candidate) */
 static int g_seek_on;              /* seek confirmed & actively scrubbing */
-
-
 
 static void mmss(long ms, char *buf, size_t len)
 {
@@ -651,25 +641,11 @@ static int transport_now(const char *cmd)
         ma_send(is_toggle ? "toggle" : is_next ? "next" : "previous");
         return 0;
     }   /* MA Sendspin */
-    if (modes_output_busy()) {
-        ui_toast("Switching output - try again");
-        return -1;
-    }
     if (!ui_local_playback_allowed()) {
         ui_toast("Return to local playback first");
         return -1;
     }
     ui_defer_sleep();
-    /* any on-screen transport is the user's call: cancel the Bluetooth codec hold and the resume guard before
-     * the queue or a book can take the press (those paths return early, and used to skip this) */
-    {
-        ui_resume_guard_cancel();
-        if (is_next || is_prev) ui_route_hold_follow();   /* a skip during the codec-switch hold: it follows to the new song */
-        else ui_route_hold_cancel();                     /* Play/Pause: the user's call */
-    }
-    {   /* headphones just connected: Play waits for the codec switch (a second Play starts at once) */
-        if (ui_play_defer_transport(!strcmp(cmd, "0201000C0000"))) return 0;
-    }
     if (is_next || is_prev) {
         track_state_t st;
         ipc_get_state(&st);
@@ -739,7 +715,6 @@ static int transport_now(const char *cmd)
             }
         }                                                      /* nothing to go back to: the player's own */
     }
-    ui_note_transport_sent();
     /* (the hold and guard were already handled at the top: Play/Pause ends the hold, a skip makes it follow) */
     if (ipc_send_cmd(cmd) < 0) {
         ui_toast("Player busy - try again");
@@ -2902,14 +2877,6 @@ static void ui_header_home_cb(lv_event_t *e) {
 static void ui_header_back_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) screen_back();
 }
-/* full form: custom back handler (e.g. Library pops its view stack before leaving the screen). */
-static void header_back_raise(void *o) {
-    lv_obj_move_foreground((lv_obj_t *)o);
-}
-
-static void header_back_deleted(lv_event_t *e) {
-    lv_async_call_cancel(header_back_raise, lv_event_get_target(e));
-}
 
 int ui_round_width(int y, int margin) {
     int dy = y < 180 ? 180 - y : y - 180;
@@ -2918,67 +2885,8 @@ int ui_round_width(int y, int margin) {
     return w > 0 ? w : 0;
 }
 
-static void title_fit(lv_obj_t *t, const char *text, const lv_font_t *f, int cy, int pad_top,
-                      const lv_font_t *(*next)(const lv_font_t *)) {
-    for (int k = 0; k < 3; k++) {
-        int h = lv_font_get_line_height(f) + pad_top, w = ui_round_width(cy - h / 2 + pad_top + 2, 10);
-        if (w > 250) w = 250;
-        lv_point_t sz;
-        lv_text_get_size(&sz, text, f, lv_obj_get_style_text_letter_space(t, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        const lv_font_t *sm = next ? next(f) : NULL;
-        if (sz.x <= w || !sm || k == 2) {
-            lv_obj_set_style_text_font(t, f, 0);
-            lv_obj_set_user_data(t, (void *)&theme_title_tag);   /* a title to the theme kit, whatever face it fits in */
-            lv_obj_set_pos(t, 180 - w / 2, cy - h / 2);
-            lv_obj_set_size(t, w, h);
-            lv_obj_set_style_pad_top(t, pad_top, 0);
-            return;
-        }
-        f = sm;
-    }
-}
-
-void ui_back_glyph(lv_obj_t *label) {   /* the edge Back's face: the theme's text, else the arrow icon */
-    const char *t = theme_kit()->back_text;
-    lv_label_set_text(label, t ? t : "\xEF\x81\xA0");     /* f060 arrow-left */
-    lv_obj_set_style_text_font(label, t ? TF(UI_20) : TF(ICON_20), 0);
-    lv_obj_set_style_text_color(label, TC(TEXT_PRIMARY), 0);
-}
-
 int ui_edge_nav(void) {   /* 1 = this theme puts Back on the screen's left edge (screens with their own headers follow) */
     return theme_kit()->header != theme_kit_default.header || theme_trait(THEME_TRAIT_DOT_TITLES);
-}
-
-lv_obj_t *kit_edge_header(lv_obj_t *root, const char *title, lv_event_cb_t back_cb)
-{
-    lv_obj_t *back = lv_button_create(root);
-    lv_obj_remove_style_all(back);
-    /* 30 px wide with no extra reach: it stops where the screen's rows and sliders start (x 31), so a tap on a row's
-     * left edge never goes Back; 80 px tall keeps the target easy to hit along the rim */
-    lv_obj_set_pos(back, 0, 140);
-    lv_obj_set_size(back, 30, 80);
-    lv_obj_set_style_radius(back, 20, 0);
-    lv_obj_set_style_bg_color(back, TC(LIST_PRESSED), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(back, LV_OPA_70, LV_STATE_PRESSED);
-    ui_on(back, back_cb ? back_cb : ui_header_back_cb, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
-    lv_obj_add_event_cb(back, ui_header_home_cb, LV_EVENT_CLICKED, NULL);
-    lv_async_call(header_back_raise, back);
-    lv_obj_add_event_cb(back, header_back_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *ic = lv_label_create(back);
-    ui_back_glyph(ic);
-    lv_obj_align(ic, LV_ALIGN_CENTER, 0, -2);
-    lv_obj_t *t = lv_label_create(root);
-    lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(t, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    theme_title_text(t, title);                       /* the theme's form first: that is the text that must fit */
-    char shown[160];
-    lv_snprintf(shown, sizeof shown, "%s", lv_label_get_text(t));
-    /* the box is as wide as the glass at the title's height (never past the round edge); a long title steps down
-     * to the theme's smaller faces; the height follows the face, so its caps never clip */
-    title_fit(t, shown, TF(HEADER), 46, 0, theme_title_smaller);
-    theme_title_text(t, title);                       /* laid out again at the final size */
-    return t;
 }
 
 lv_obj_t *kit_default_header(lv_obj_t *root, const char *title, lv_event_cb_t back_cb)
@@ -3767,9 +3675,6 @@ static int g_zidle;                                       /* nothing-playing sta
 static lv_obj_t *g_zshuf, *g_zbrowse;
 static lv_obj_t *g_zfmt;                                 /* format / bitrate / sample rate */
 static lv_obj_t *g_zstat;                                /* time + battery */
-void ui_np_status_changed(void) {
-    zune_status_refresh();
-}   /* zune_home.c: the clock or battery changed */
 static int zune_col_width(int y, int h);
 static void zune_fmt_update(const track_state_t *st) {
     if (!g_zfmt) return;
@@ -5963,13 +5868,6 @@ void ui_start_art_prewarm(void)
     if (pthread_create(&th, NULL, art_prewarm_worker, NULL) == 0) pthread_detach(th);
 }
 
-/* Expose the current decoded cover to other surfaces (e.g. the Home pill).
- * Returns the "A:/tmp/coverN.bmp" path, or NULL when there's no usable art. */
-const char *ui_current_cover_src(void)
-{
-    return cover_valid ? cover_src : NULL;
-}
-
 /* Rotatable RAM cover (ARGB8888 dsc) for the vinyl screensaver - the file-BMP
  * renders black when rotated, this one transforms fine. NULL if no art. */
 const void *ui_current_cover_dsc(void)
@@ -6715,7 +6613,6 @@ void ui_create(lv_obj_t *root)
     lv_obj_clear_flag(imm_hint, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(imm_hint, LV_OBJ_FLAG_HIDDEN);
     ui_imm_control_apply();
-
 
     imm_controls_build(fsart);                  /* shared tap controls, above the artwork */
     fsart_title = lv_label_create(fsart);

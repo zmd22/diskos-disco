@@ -987,9 +987,6 @@ static int sliver_edge(int y1, int y2) {                                 /* the 
     }
     return best < 360 ? best - 8 : 0;
 }
-int disco_nav_right(void) {
-    return PK_X + PK_D;
-}                       /* the circle's right edge (screen layouts) */
 /* ---- the screen manager's hooks --------------------------------------------------------------------- */
 static int g_np_want;
 int disco_np_wanted(void) {
@@ -1293,7 +1290,7 @@ static void ed_build(void) {
     lv_label_set_text(h, g_edit_qs ? "Available items" : "Add to the menu");
     lv_obj_set_style_text_font(h, TF(UI_14), 0);
     lv_obj_set_style_text_color(h, TC(TEXT_MUTED), 0);
-    for (int id = 0; id < ed_catalog_count(); id++) if (ed_in(id) < 0 && (!g_edit_qs || quicksettings_item_available(id))) ed_row(id, -1);
+    for (int id = 0; id < ed_catalog_count(); id++) if (ed_in(id) < 0) ed_row(id, -1);
     lv_obj_t *pad = lv_obj_create(g_ed_list);
     lv_obj_remove_style_all(pad);
     lv_obj_set_size(pad, 10, 40);
