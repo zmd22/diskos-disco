@@ -2,6 +2,14 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Next version
+
+In test versions so far.
+
+- **A pause made elsewhere shows at once,** for example from an MPD app. Before, the button changed after 1.6 seconds.
+- **Fixed:** a queued song from a CUE sheet showed the length of the whole file instead of its own.
+- **Fixed:** Reset Disco Settings left Ring's settings behind.
+
 ## 5.4.1
 
 **Disc Shelf with new screens, downloads that run in the background, and network share downloads that continue where they stopped.**
