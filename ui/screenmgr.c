@@ -188,6 +188,9 @@ static void transition_core(int from, int to, int dir)
     npmenu_close_transients();
     songmenu_close();
     fileops_close();
+    playlistview_close_popups();
+    library_fav_modal_close();
+    settings_boot_modal_dismiss();
     eqcustom_pad_close();   /* hold menu, its confirms and the EQ number pad too */
     ui_np_close_overlays();   /* dismiss the sleep-timer popover so it can't float onto another screen */
 

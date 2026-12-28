@@ -740,6 +740,9 @@ static void boot_modal_close(void) {
     }
 }
 static lv_timer_t *g_rst_timer;
+void settings_boot_modal_dismiss(void) {
+    if (!g_rst_timer) boot_modal_close();
+}
 static void boot_cancel_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED && !g_rst_timer) boot_modal_close();
 }   /* no cancel once a restart is under way */

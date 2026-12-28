@@ -2760,8 +2760,7 @@ static void make_clickable(lv_obj_t *o, player_key_t cmd)
 {
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(o, 18);
-    char name[40];
-    ui_on(o, transport_cb, LV_EVENT_CLICKED, (void *)(intptr_t)cmd, ui_transport_action(cmd, "np", name, sizeof name), UI_CORE);
+    ui_on(o, transport_cb, LV_EVENT_CLICKED, (void *)(intptr_t)cmd, ui_transport_action(cmd), UI_CORE);
 }
 
 /* The Poster style paints its controls in the ALBUM's colour even when the global accent is fixed.

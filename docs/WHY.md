@@ -10,7 +10,6 @@ Last looked through on 2026-12-28. **Nothing under "Worth changing" is ordered w
 | **The DRE switch in Audio does nothing.** DRE is always on. | FiiO's kernel driver writes the wrong register, and discfw 1.0.2 used it. discfw fixed that on 2026-12-27 (`333540e`), after its last release. Read in both sources, not measured on a Disc. | Take discfw's next release (1.0.3) as the base. discfw then turns DRE off by default; Disco sends "on" (`audio_dre`, 1), because FiiO's player had it on. Decide which it should be. |
 | **`fix-dac-filter.py` changes machine code** inside discfw's finished program. | The filter fix existed only in discfw's source. | Goes with the same step. `rootfs.patch` and `slim-image.py` already work on the nightly image of 2026-12-27; nothing was started or published from it. |
 | **The simulator's programs have no recipe.** MPD and discsys come out of an archive in the project files, built by hand once. | Quickest way at the time. | Build them with discfw's own `scripts/host-build`, from the version in our image. |
-| **No test looks at every screen by itself.** | Disco's screens can only be touched by position. | discfw's interface has a socket for tests: "tap the row called X", "what is on screen", and a crawler that opens everything. The strongest idea to take over. |
 
 ## Odd, but right
 

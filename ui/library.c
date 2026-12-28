@@ -1019,19 +1019,19 @@ static void reload_async(void *p) {
  * accident, so removal needs an explicit confirm). ------------------------ */
 static lv_obj_t *g_fav_modal;
 static int       g_fav_pending_id;
-static void fav_modal_close(void) {
+void library_fav_modal_close(void) {
     if (g_fav_modal) {
         lv_obj_delete_async(g_fav_modal);
         g_fav_modal = NULL;
     }
 }
 static void fav_cancel_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) fav_modal_close();
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) library_fav_modal_close();
 }
 static void fav_confirm_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     mdb_unfavorite(g_fav_pending_id);
-    fav_modal_close();
+    library_fav_modal_close();
     lv_async_call(reload_async, NULL);
 }
 static void fav_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_t col, lv_event_cb_t cb) {
@@ -1052,7 +1052,7 @@ static void fav_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_r
 static void fav_confirm(int i) {   /* i = the row's index into g_favs */
     g_fav_pending_id = g_favs[i].love_id;   /* MY_LOVE.ID: removes exactly this row, even if its song left SONG */
     const char *title = g_favs[i].title[0] ? g_favs[i].title : "this song";
-    fav_modal_close();
+    library_fav_modal_close();
     g_fav_modal = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(g_fav_modal);
     lv_obj_set_size(g_fav_modal, 360, 360);
@@ -1270,6 +1270,7 @@ int library_back(void) {                    /* the back SWIPE (and any caller th
         sel_exit();
         return 1;
     }   /* picking: Back just stops picking */
+    library_fav_modal_close();
     int jump = g_np_jump;
     focus_clear();
     if (jump) {                                   /* came from Now Playing's title: straight back there */

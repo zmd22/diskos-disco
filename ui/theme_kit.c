@@ -121,10 +121,9 @@ void ui_on(lv_obj_t *obj, lv_event_cb_t cb, lv_event_code_t code, void *user_dat
 #endif
 }
 
-const char *ui_transport_action(player_key_t key, const char *prefix, char *buf, int cap) {
-    const char *what = key == PLAYER_PREV ? "prev" : key == PLAYER_TOGGLE ? "pp" : key == PLAYER_NEXT ? "next" : "cmd";
-    lv_snprintf(buf, cap, "%s.%s", prefix, what);
-    return buf;
+/* The name stays with the button (where_cb), so it can't be put together in a caller's buffer. */
+const char *ui_transport_action(player_key_t key) {
+    return key == PLAYER_PREV ? "np.prev" : key == PLAYER_TOGGLE ? "np.pp" : key == PLAYER_NEXT ? "np.next" : "np.cmd";
 }
 
 /* ---- the styling pass ---- */
