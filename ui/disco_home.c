@@ -1403,6 +1403,14 @@ static void mode_cb(lv_event_t *e) {
 }   /* toasts the new mode */
 /* ---- build ---------------------------------------------------------------------------------------- */
 static void status_show(lv_obj_t *pill);
+static void clock_show(lv_obj_t *pill) {
+    (void)pill;
+    dl_text(&L_TIME, state_clock()->time);
+}
+static void weather_show(lv_obj_t *pill) {
+    (void)pill;
+    dl_text(&L_WX, state_weather()->brief);
+}
 void dhome_create(lv_obj_t *root) {
     if (own_theme()) {                                                   /* its own Music screen (tide.c) */
         lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -1522,30 +1530,11 @@ void dhome_create(lv_obj_t *root) {
     if (th_dunkel()) dunkel_music_layout();
     else if (sq()) simple_music_layout();
     state_watch_status(g_pill, status_show);
+    state_watch_clock(g_pill, clock_show);
+    state_watch_weather(g_pill, weather_show);
 }
 
-/* ---- setters (home.c forwards) ------------------------------------------------------------------- */
-void dhome_set_clock(const char *t, const char *sub) {
-    (void)sub;
-    if (own_theme()) own_theme()->home_clock(t);
-    dl_text(&L_TIME, t);
-}
-/* "<icon>  14°C  Partly cloudy" -> "<icon> 14°" */
-void dhome_set_weather(const char *s) {
-    if (!g_wx && !own_theme()) return;
-    char o[48] = "";
-    int n = 0;
-    while (s && *s == ' ') s++;
-    for (int i = 0; s && s[i] && n < (int)sizeof o - 1; i++) {
-        if (s[i] == ' ' && s[i + 1] == ' ' && n > 0 && strchr(o, 0xB0)) break;          /* stop before the condition */
-        if (s[i] == ' ' && n > 0 && o[n - 1] == ' ') continue;
-        if ((s[i] == 'C' || s[i] == 'F') && n > 1 && (unsigned char)o[n - 1] == 0xB0) continue;
-        o[n++] = s[i];
-        o[n] = 0;
-    }
-    if (own_theme()) own_theme()->home_weather(o);
-    dl_text(&L_WX, o);
-}
+/* ---- the pill, and setters (home.c forwards) ------------------------------------------------------ */
 static void status_show(lv_obj_t *pill) {
     (void)pill;
     int batt = state_status()->batt;

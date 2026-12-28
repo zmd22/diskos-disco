@@ -16,5 +16,5 @@ int  gif_saver_chosen(void);                         /* a GIF is set in Settings
 void gif_saver_show(lv_obj_t *root);                 /* the screensaver opens on this screen */
 void gif_saver_hide(void);                           /* it closed */
 int  gif_saver_on(void);                             /* 1 while a GIF is showing */
-void gif_saver_clock(const char *t);                 /* the time, as the screensavers get it */
+int  gif_saver_broken(void);                          /* damaged further in: it is gone now, the theme's screensaver takes over */
 #endif

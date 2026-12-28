@@ -6,7 +6,7 @@
 #include "lvgl/lvgl.h"
 
 void zsaver_create(lv_obj_t *root);
-void zsaver_set_clock(const char *t);
+void zsaver_tick(void);              /* the time, and the lock screen's own settings if they changed */
 void zsaver_set_track(const char *title, const char *artist);
 void zsaver_progress_tick(void);
 

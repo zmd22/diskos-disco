@@ -26,7 +26,6 @@ static const void *saver_art(void) {
 #define NSEG 6
 static lv_obj_t *g_img, *g_t[2], *g_wx[2], *g_ti[2], *g_ar[2], *g_status[2], *g_seg[NSEG], *g_tr;
 static lv_font_t g_wf, g_title_font, g_artist_font;
-static char g_last[16];
 
 static void pair(lv_obj_t *root, lv_obj_t **p, const lv_font_t *f, int w, int y, int dim) {
     for (int k = 0; k < 2; k++) {                                   /* [0] a shadow 1 px down-right, [1] the text */
@@ -116,6 +115,15 @@ static void status_show(lv_obj_t *l) {
         s->batt < 0 ? "" : s->charging ? LV_SYMBOL_CHARGE : s->batt < 15 ? LV_SYMBOL_BATTERY_EMPTY : s->batt < 40 ? LV_SYMBOL_BATTERY_1 : s->batt < 70 ? LV_SYMBOL_BATTERY_2 : LV_SYMBOL_BATTERY_FULL);
     lv_label_set_text(l, text);
 }
+static void clock_show(lv_obj_t *l) {
+    (void)l;
+    ptext(g_t, state_clock()->time);
+    progress();
+}
+static void weather_show(lv_obj_t *l) {
+    (void)l;
+    ptext(g_wx, state_weather()->brief);
+}
 void dsaver_create(lv_obj_t *root) {
     memset(g_cur, 0, sizeof g_cur);
     static const uint32_t IRI[NSEG] = { 0xFF5AA0, 0xFFB45A, 0xFFF06A, 0x62F28C, 0x4AD8FF, 0xB36BFF };
@@ -163,27 +171,8 @@ void dsaver_create(lv_obj_t *root) {
         lv_obj_set_style_transform_pivot_x(g_t[k], lv_pct(50), 0);
         lv_obj_set_style_transform_pivot_y(g_t[k], lv_pct(50), 0);
     }
-    g_last[0] = 0;
-    progress();
-}
-void dsaver_set_clock(const char *t) {
-    if (!g_t[1] || !t || !strcmp(t, g_last)) return;
-    strncpy(g_last, t, sizeof g_last - 1);
-    ptext(g_t, t);
-    progress();
-}
-void dsaver_set_weather(const char *s) {                           /* "<icon>  14°C  Partly cloudy" -> "<icon> 14°" */
-    char o[48] = "";
-    int n = 0;
-    while (s && *s == ' ') s++;
-    for (int i = 0; s && s[i] && n < (int)sizeof o - 1; i++) {
-        if (s[i] == ' ' && s[i + 1] == ' ' && n > 0 && strchr(o, 0xB0)) break;
-        if (s[i] == ' ' && n > 0 && o[n - 1] == ' ') continue;
-        if ((s[i] == 'C' || s[i] == 'F') && n > 1 && (unsigned char)o[n - 1] == 0xB0) continue;
-        o[n++] = s[i];
-        o[n] = 0;
-    }
-    ptext(g_wx, o);
+    state_watch_clock(g_t[1], clock_show);
+    state_watch_weather(g_wx[1], weather_show);
 }
 void dsaver_set_track(const char *title, const char *artist) {
     ptext(g_ti, title ? title : "");

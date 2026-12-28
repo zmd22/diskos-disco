@@ -6,8 +6,6 @@
 #include "lvgl/lvgl.h"
 
 void dsaver_create(lv_obj_t *root);
-void dsaver_set_clock(const char *t);
-void dsaver_set_weather(const char *s);
 void dsaver_set_track(const char *title, const char *artist);
 
 #endif

@@ -249,7 +249,7 @@ static lv_obj_t *h_root, *h_title, *h_artist, *h_clock, *h_water, *h_art, *h_img
 static water_t h_w = { SEA_LOW * 256, 0, 0, NULL };
 static lv_timer_t *h_wave, *h_tick;
 static int h_target = SEA_LOW * 256, h_have, h_isidle, h_playing, h_drag;
-static char h_t[16] = "--:--", h_wx[24], h_ttl[256], h_who[256];
+static char h_ttl[256], h_who[256];
 static int h_low;                                   /* title and artist stand lower: no buttons under them */
 static uint8_t *h_px;                               /* the cover at its drawn size, corners cut: ART^2 ARGB8888 */
 static lv_image_dsc_t h_dsc;
@@ -423,16 +423,7 @@ static void title_fit(void) {
     artist_fit();
 }
 static void clock_paint(void) {
-    ot_music_clock(h_clock, h_t, h_wx);
-}
-static void tide_home_clock(const char *t) {
-    if (!t) return;
-    snprintf(h_t, sizeof h_t, "%s", t);
-    if (h_clock) clock_paint();
-}
-static void tide_home_weather(const char *s) {             /* "<icon> 14°", already short */
-    snprintf(h_wx, sizeof h_wx, "%s", s ? s : "");
-    if (h_clock) clock_paint();
+    ot_music_clock(h_clock, 1);
 }
 static void status_show(lv_obj_t *clock) {
     (void)clock;
@@ -769,6 +760,8 @@ static void tide_home_create(lv_obj_t *root) {
     snprintf(h_ttl, sizeof h_ttl, "%s", "Not Playing");
     title_fit();
     state_watch_status(h_clock, status_show);
+    state_watch_clock(h_clock, status_show);
+    state_watch_weather(h_clock, status_show);
     art_float();
     h_wave = lv_timer_create(wave_tick, WAVE_MS, NULL);
     lv_timer_pause(h_wave);
@@ -1137,7 +1130,7 @@ static lv_obj_t *tide_volume_build(lv_obj_t *sheet, void (*close)(void)) {
 }
 
 /* ---- standby ------------------------------------------------------------------------------------------------------ */
-static lv_obj_t *s_clock, *s_date, *s_batt, *s_track, *s_water;
+static lv_obj_t *s_batt, *s_track, *s_water;
 static water_t s_w = { 180 * 256, 6 * 256, 0, NULL };
 static void saver_batt_show(lv_obj_t *water) {
     int pct = state_status()->batt, p = pct < 0 ? 50 : pct;
@@ -1145,11 +1138,6 @@ static void saver_batt_show(lv_obj_t *water) {
     snprintf(b, sizeof b, pct < 0 ? " " : state_status()->charging ? "Charging %d%%" : "Battery %d%%", p);
     ot_put(s_batt, b);
     water_move(water, &s_w, (340 - 320 * p / 100) * 256, s_w.amp, p * 7 % 720);
-}
-static void tide_saver_clock(const char *t, const char *date) {
-    if (!s_clock) return;
-    ot_put(s_clock, t && t[0] ? t : "--:--");
-    ot_put(s_date, date ? date : "");
 }
 static void tide_saver_track(const char *title, const char *artist) {
     if (!s_track) return;
@@ -1161,10 +1149,12 @@ static void tide_saver_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_image_src(root, NULL, 0);
-    s_date = ot_text(root, "", TF(UI_22));
-    lv_obj_align(s_date, LV_ALIGN_TOP_MID, 0, 64);
-    s_clock = ot_text(root, "--:--", &font_tide_112);
-    lv_obj_align(s_clock, LV_ALIGN_TOP_MID, 0, 118);
+    lv_obj_t *date = ot_text(root, "", TF(UI_22));
+    lv_obj_align(date, LV_ALIGN_TOP_MID, 0, 64);
+    lv_obj_t *clock = ot_text(root, "--:--", &font_tide_112);
+    lv_obj_align(clock, LV_ALIGN_TOP_MID, 0, 118);
+    ot_watch_time(clock);
+    ot_watch_date(date);
     s_batt = ot_text(root, " ", TF(UI_22));
     lv_obj_align(s_batt, LV_ALIGN_TOP_MID, 0, 270);
     s_track = ot_text(root, "", TF(UI_18));
@@ -1180,9 +1170,9 @@ static int sheet_edge(int top) {
     return top - TIDE_CREST;
 }
 const own_theme_t theme_own_tide = {
-    tide_home_create, tide_home_clock, tide_home_weather, tide_home_track, tide_home_art, tide_home_apply, tide_home_owns, tide_screen,
+    tide_home_create, tide_home_track, tide_home_art, tide_home_apply, tide_home_owns, tide_screen,
     tide_pair_changed, tide_list, tide_crest, sheet_edge,
     tide_qs_create, tide_qs_build, tide_qs_refresh, tide_qs_owns,
     tide_volume_build, tide_volume_get, tide_volume_set,
-    tide_saver_create, tide_saver_clock, tide_saver_track
+    tide_saver_create, tide_saver_track
 };

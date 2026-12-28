@@ -15,8 +15,6 @@ void saver_style_show(lv_obj_t *root);               /* the screensaver opens on
 void saver_style_hide(void);                         /* it closed */
 int  saver_style_on(void);                           /* 1 while one is showing */
 int  saver_style_bright(void);                       /* 1 = keep the user's brightness */
-void saver_style_clock(const char *t, const char *date);   /* these four keep what they are told, shown or not */
-void saver_style_weather(const char *text);
 void saver_style_track(const char *title, const char *artist);
 void saver_style_accent(void);                       /* the accent is another */
 void saver_style_spin(int playing);

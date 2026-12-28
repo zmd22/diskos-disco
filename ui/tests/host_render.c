@@ -3613,8 +3613,8 @@ int main(int argc, char **argv) {
         }
         ui_publish_art_surfaces(&st, 1);
         home_set_now_playing(st.title, st.artist, ui_current_accent(), true);
-        home_set_clock("10:09", "Saturday, 3 October");
-        home_set_weather("\xEF\x86\x85  18\xC2\xB0" "C  Clear");
+        state_set_clock("10:09", "Saturday, 3 October");
+        state_set_weather("\xEF\x86\x85  18\xC2\xB0" "C  Clear");
         test_status(getenv("QS_BATT") ? atoi(getenv("QS_BATT")) : 67, getenv("QS_CHARGE") ? atoi(getenv("QS_CHARGE")) : 0);
         quicksettings_set_now_playing(st.title, st.artist, 1);
         const char *page = argv[3]+(art_race ? 17 : (long_names ? 13 : 8));
@@ -3744,8 +3744,8 @@ int main(int argc, char **argv) {
         else if (!strncmp(page, "saver", 5)) {
             cfg_set_int_deferred("saver_look", getenv("SAVER_STYLE") ? atoi(getenv("SAVER_STYLE")) : 6);
             saver_set_track(st.title, st.artist);
-            saver_set_clock("10:09", "Saturday, 3 October");
-            saver_set_weather("\xEF\x86\x85  18°C Clear");
+            state_set_clock("10:09", "Saturday, 3 October");
+            state_set_weather("\xEF\x86\x85  18°C Clear");
             scr = SCR_SAVER;
         }
         if (th_null() && !strcmp(page, "scr43")) appshelf_open();
@@ -4055,8 +4055,7 @@ int main(int argc, char **argv) {
         }
         if (getenv("ZHFOCUS")) {
             void zhome_test_focus(int);
-            void home_set_weather(const char *);
-            home_set_weather("\xEF\x86\x85  18\xC2\xB0" "C Clear");
+            state_set_weather("\xEF\x86\x85  18\xC2\xB0" "C Clear");
             zhome_test_focus(atoi(getenv("ZHFOCUS")));
             nav_wait(100);
         }
@@ -4064,7 +4063,7 @@ int main(int argc, char **argv) {
             saver_set_track(NULL, NULL);
         }
         if (getenv("ZSAVER_T")) {
-            saver_set_clock(getenv("ZSAVER_T"), "");
+            state_set_clock(getenv("ZSAVER_T"), "");
             nav_wait(50);
         }
         if (getenv("ZKB")) {
@@ -4539,7 +4538,7 @@ int main(int argc, char **argv) {
         if (getenv("REVIEW_239_POLISH")) {
             extern void settings_open_group(const char *);
             assert(th_null());
-            null_home_weather("18\xC2\xB0" "C");
+            state_set_weather("18\xC2\xB0" "C");
             assert(find_text(screen_get_root(SCR_HOME), "18C"));
             if (scr == SCR_SAVER && !getenv("ZSAVER_IDLE")) {
                 lv_obj_t *sb = lv_obj_get_child(screen_get_root(SCR_SAVER), 0);
@@ -5372,12 +5371,12 @@ int main(int argc, char **argv) {
         }
         if (getenv("REVIEW_ZUNE_STANDBY_WORK")) {
             void zsaver_set_track(const char *, const char *);
-            void zsaver_set_clock(const char *);
+            void zsaver_tick(void);
             assert(th_zune());
             screen_show(SCR_SAVER);
             nav_wait(200);
             zsaver_set_track(st.title, st.artist);
-            zsaver_set_clock("10:09");
+            zsaver_tick();
             nav_wait(100);
             lv_obj_t *r = screen_get_root(SCR_SAVER);
             watch_styles(r);
@@ -5385,7 +5384,7 @@ int main(int argc, char **argv) {
             int state_reads = test_state_reads;
             for (int i = 0; i < 20; i++) {
                 zsaver_set_track(st.title, st.artist);
-                zsaver_set_clock("10:09");
+                zsaver_tick();
             }
             assert(test_style_events == 0 && test_state_reads == state_reads);
             lv_obj_t *t = find_text(r, st.title), *a = find_text(r, st.artist);
@@ -5400,10 +5399,10 @@ int main(int argc, char **argv) {
             assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_CLIP);
             zsaver_set_visible(1);
             cfg_set_int_deferred("zlock_src", 1);
-            zsaver_set_clock("10:09");
+            zsaver_tick();
             assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_CLIP);
             cfg_set_int_deferred("zlock_src", 0);
-            zsaver_set_clock("10:09");
+            zsaver_tick();
             assert(lv_label_get_long_mode(t) == LV_LABEL_LONG_SCROLL_CIRCULAR);
             puts("PASS Zune standby: unchanged clock/track avoid style writes, hidden text animation stops and resumes");
         }
@@ -6547,7 +6546,7 @@ int main(int argc, char **argv) {
     lv_obj_set_style_clip_corner(root, true, 0);
     if (!strcmp(argv[3], "home")) {
         home_create(root);
-        home_set_clock("10:09", "Saturday, 3 October");
+        state_set_clock("10:09", "Saturday, 3 October");
         home_set_now_playing("Long title to check the round panel", "Artist", TC(ACCENT_PRIMARY), false);
         test_status(67, 0);
         lv_obj_update_layout(root);

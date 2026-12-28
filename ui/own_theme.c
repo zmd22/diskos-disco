@@ -53,6 +53,18 @@ lv_obj_t *ot_text(lv_obj_t *p, const char *s, const lv_font_t *f) {
 void ot_put(lv_obj_t *l, const char *s) {       /* a label's text, only when it is another */
     if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s);
 }
+static void time_show(lv_obj_t *l) {
+    ot_put(l, state_clock()->time);
+}
+static void date_show(lv_obj_t *l) {
+    ot_put(l, state_clock()->date);
+}
+void ot_watch_time(lv_obj_t *l) {
+    state_watch_clock(l, time_show);
+}
+void ot_watch_date(lv_obj_t *l) {
+    state_watch_clock(l, date_show);
+}
 lv_obj_t *ot_plain(lv_obj_t *p, int x, int y, int w, int h) {
     lv_obj_t *o = lv_obj_create(p);
     lv_obj_remove_style_all(o);
@@ -153,10 +165,10 @@ int ot_break_lines(const char *s, const lv_font_t *f, int width, int lines, char
     }
     return 1;
 }
-void ot_music_clock(lv_obj_t *l, const char *t, const char *weather) {
+void ot_music_clock(lv_obj_t *l, int weather) {
     int batt = state_status()->batt < 0 ? 100 : state_status()->batt, charging = state_status()->charging;
     char b[80], pct[8] = "";
-    const char *wx = simple_cfg_get_int("clock_weather", 1) ? weather : "";
+    const char *t = state_clock()->time, *wx = weather && simple_cfg_get_int("clock_weather", 1) ? state_weather()->brief : "";
     int num = simple_cfg_get_int("clock_batt_pct", 0), icon = num || charging || batt < 15;   /* the battery when it matters, or always as a number */
     if (num) snprintf(pct, sizeof pct, " %d%%", batt);
     snprintf(b, sizeof b, "%s%s%s%s%s%s", t, wx[0] ? "   " : "", wx, icon ? "   " : "", icon ? ot_batt_glyph(batt, charging) : "", pct);

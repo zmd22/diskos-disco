@@ -194,8 +194,8 @@ static void clock_tick(lv_timer_t *t) {
         if (hm[0] == '0') memmove(hm, hm+1, strlen(hm)); /* drop leading zero */
     }
     strftime(date, sizeof date, "%a %d %b", &lt);
-    home_set_clock(hm, date);
-    saver_set_clock(hm, date);
+    state_set_clock(hm, date);
+    saver_tick();
 }
 void ui_clock_refresh(void) {
     clock_tick(NULL);
@@ -2119,7 +2119,6 @@ void ui_screen_built(int which) {
         ui_clock_refresh();
         saver_set_track(title, artist);
         saver_set_accent(ui_current_accent());
-        weather_republish();
     }
     else if (which == SCR_NPMENU) npmenu_set(st.have_track ? &st : NULL, g_playing, ui_current_thumb_src());
     else if (which == SCR_SONGINFO && st.have_track) songinfo_set(&st);

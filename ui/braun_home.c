@@ -82,6 +82,19 @@ static void radio_show(lv_obj_t *l) {
     snprintf(r, sizeof r, "%s%s%s", wifi ? LV_SYMBOL_WIFI : "", wifi && bt ? " " : "", bt ? LV_SYMBOL_BLUETOOTH : "");
     if (strcmp(lv_label_get_text(l), r)) lv_label_set_text(l, r);
 }
+/* "Thu 17 Sep" -> "THU 17" */
+static void date_show(lv_obj_t *l) {
+    const char *date = state_clock()->date, *d = date + strcspn(date, "0123456789");
+    char out[16] = "";
+    int n = 0;
+    for (; n < 3 && isalpha((unsigned char)date[n]); n++) out[n] = (char)toupper((unsigned char)date[n]);
+    out[n] = 0;
+    if (*d) snprintf(out + n, sizeof out - n, " %d", atoi(d));
+    if (strcmp(lv_label_get_text(l), out)) lv_label_set_text(l, out);
+}
+static void weather_show(lv_obj_t *l) {
+    br_weather_text(l, state_weather()->temp);
+}
 void bhome_create(lv_obj_t *root) {
     br_grille(root);
     br_clock_face(root, CX, CY, RD, 1);
@@ -123,24 +136,10 @@ void bhome_create(lv_obj_t *root) {
     br_keep_tree(root);
     state_watch_status(g_batt, batt_show);
     state_watch_status(g_radio, radio_show);
+    state_watch_clock(g_date, date_show);
+    state_watch_weather(g_wx, weather_show);
     lv_timer_create(tick_cb, 1000, NULL);
     hands();                                                             /* first paint even before Home shows */
-}
-/* "Thursday, 17 September" -> "THU 17" */
-void bhome_set_clock(const char *t, const char *sub) {
-    (void)t;
-    if (!g_date) return;
-    char out[16] = "";
-    int n = 0;
-    if (sub) for (int i = 0; sub[i] && n < 3 && isalpha((unsigned char)sub[i]); i++) out[n++] = (char)toupper((unsigned char)sub[i]);
-    out[n] = 0;
-    const char *d = sub;
-    while (d && *d && !isdigit((unsigned char)*d)) d++;
-    if (d && *d) snprintf(out + n, sizeof out - n, " %d", atoi(d));
-    if (strcmp(lv_label_get_text(g_date), out)) lv_label_set_text(g_date, out);
-}
-void bhome_set_weather(const char *s) {
-    br_weather_text(g_wx, s);
 }
 void bhome_set_now_playing(const char *title, const char *artist, bool playing) {
     static char last[2][160];                    /* labels in "..." mode rewrite their text, so compare with what was set */

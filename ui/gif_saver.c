@@ -11,6 +11,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "lvgl/src/libs/gif/lv_gif.h"
+#include "own_theme.h"
 #include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -49,7 +50,6 @@ static int g_count = OWN;
 static lv_obj_t *g_box, *g_gif, *g_time;
 static uint8_t *g_data;
 static lv_image_dsc_t g_src;
-static char g_now[16];
 
 static const char *chosen(void) {
     return cfg_get_str("saver_gif", "");
@@ -180,15 +180,11 @@ void gif_saver_hide(void) {
     free(g_data);
     g_data = NULL;
 }
-void gif_saver_clock(const char *t) {
-    snprintf(g_now, sizeof g_now, "%s", t ? t : "");
-    if (!g_box) return;
-    if (lv_gif_get_status(g_gif) < 0) {              /* damaged further in: the theme's screensaver takes over */
-        not_shown("damaged");
-        gif_saver_hide();
-        return;
-    }
-    if (g_time && strcmp(lv_label_get_text(g_time), g_now)) lv_label_set_text(g_time, g_now);
+int gif_saver_broken(void) {
+    if (!g_box || lv_gif_get_status(g_gif) >= 0) return 0;
+    not_shown("damaged");
+    gif_saver_hide();
+    return 1;
 }
 void gif_saver_show(lv_obj_t *root) {
     gif_saver_hide();
@@ -222,7 +218,6 @@ void gif_saver_show(lv_obj_t *root) {
     lv_obj_center(g_gif);
     if (cfg_get_int("saver_gif_clock", 1)) {
         g_time = lv_label_create(g_box);
-        lv_label_set_text(g_time, g_now);
         lv_obj_set_style_text_font(g_time, TF(UI_28), 0);
         lv_obj_set_style_text_color(g_time, TC(FIXED_MEDIA_WHITE), 0);
         lv_obj_set_style_bg_color(g_time, TC(FIXED_MEDIA_BLACK), 0);   /* readable on any picture */
@@ -231,5 +226,6 @@ void gif_saver_show(lv_obj_t *root) {
         lv_obj_set_style_pad_hor(g_time, 14, 0);
         lv_obj_set_style_pad_ver(g_time, 4, 0);
         lv_obj_align(g_time, LV_ALIGN_BOTTOM_MID, 0, -26);
+        ot_watch_time(g_time);
     }
 }
