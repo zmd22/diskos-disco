@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 28 December 2026, for 5.4.1.
+Last updated 29 December 2026, for 5.5.0. The story behind that version: [What improved in 5.5, and how](IMPROVEMENTS_5.5.md).
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -46,6 +46,13 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Ring: 1.2 % of one core for the interface on Now Playing (54 seconds, 24-bit FLAC, screen on), 25 % on average and 67 % at the most in 90 seconds of busy use, 15.5 to 21 MB of memory, no crash. "Might be our best work yet" | `42d4e562` (About) |
 | Sendspin Out: the Disc's music plays on a Sendspin speaker, and the volume buttons set it | `7a5a107` |
 | Disc Shelf: downloads from SMB at up to 2.3 MB/s, from Navidrome at almost 4 MB/s | a 5.4.0 test of 28 December |
+| Disc Shelf after the work on speed: SMB at about 3.3 MB/s (2.3 before), Navidrome unchanged. Music through a cable plays on during an SMB download | `e635d8e` |
+| Navidrome downloads stop and continue properly | 5.4.1 |
+| Playback and quick skips after the cleanup, with song and play state from the shared state | `e635d8e` |
+| **Fault:** a MOMENTUM True Wireless 4 that connects by itself gets no sound. The Bluetooth messages, recorded on the Disc, show why ([WHY.md](WHY.md)) | `f8e6d3b` |
+| Fix for that fault: 4 connections, some made by the headphones and some from the Disc, each with sound after 5 to 10 seconds. No playback error since the update, 20 in the log before | `77287e3` |
+| The interface takes 1.4 to 1.6 % of one core while a song plays with the screen on, 24 % on average and 44 % at most while scrolling, and 13 to 15 MB of memory. 50 MB are available. No crash | `77287e3` |
+| **Fault:** paused with the screen off, the check of all album covers takes 4.7 % of one core and reads 1.5 MB/s from the card, over several minutes. Fixed in `26af0fb`, so far seen in the simulator only | `77287e3` |
 | Weather over an encrypted connection, quick taps, covers, Peek's volume bars, Browse Files asking after deleting | `c9f312d` |
 | **Fault:** one seek failed and MPD logged "Decoder failed to seek". MPD does that at the very end of a FLAC, in 5.2.0 too. Fixed in `d0f869a`, in the test version after it | `cd9889b` |
 | **Fault:** "Couldn't save settings". There was room for 512 settings, and a Disc that had tried many themes had used them all. Fixed in `38469e4` (2048), not yet confirmed on the Disc | `b994aed` |
@@ -54,10 +61,11 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 
 | What | State |
 |---|---|
-| Disc Shelf: Continue after a stop, music and memory during a download, power loss while saving (5.4.1) | Tests, a real Samba server and the simulator only. |
+| Disc Shelf: Continue after stopping an SMB download, power loss while saving (5.4.1) | Tests, a real Samba server and the simulator only. |
 | Longer rests with the screen off, and the buttons then (5.4.1) | Simulator only. Any effect on the battery is an estimate: too small to measure. |
-| Playback, volume, sound settings and buttons after the cleanup (5.4.1 test) | Tests and the simulator only. |
-| SMB and Navidrome download speed, music during a download; every theme following skips, pauses, cable and radios from the shared state (5.4.1 test) | Tests and the simulator only. |
+| Volume, sound settings and buttons after the cleanup (5.5.0) | The test versions with it ran on a real Disc, without a word on these yet. |
+| Battery, cable, Wi-Fi and Bluetooth icons from the shared state, in every theme (5.5.0) | The test versions with it ran on a real Disc, without a word on these yet. |
+| Artist albums by year; prepared covers that are remembered; the protected stack's effect on speed (5.5.0) | Tests and the simulator only, or not measured. |
 | Less work for the volume in Ring (5.4.0) | Processor emulator only: 54 instead of 140 million instructions a second while it changes, with the same pixels as before. |
 | Screensaver styles, Weather, Zune's new type, the equalizer's Reset, Follow Recent Songs (5.4.0) | The test versions with them ran on a real Disc, without a word on these yet. |
 | Sendspin Out to Bluetooth or USB headphones' levels, and its processor load (5.4.0) | Not tried on a real Disc. |
@@ -79,8 +87,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Building most screens after startup (`774c3c2`) | Little tested: the finished version started in 9 themes and 12 screens were opened in Dunkel. How much time it saves isn't known. |
 | Zune's speed and crash fix, letter picker, Dunkel's volume popup (`0674e0b`) | Simulator only. |
 | MPD Remote Control (`1ed34e5`) | Simulator only. Whether the port really opens and closes on a Disc hasn't been checked. |
-| Which codec headphones get, and how it sounds | Not confirmed. |
-| Headphones that connect by themselves while a song plays: the sound moves over after a few seconds and goes on | Against stand-ins for discfw and a real MPD only. |
+| Which codec headphones get, and how it sounds | One pair that connects by itself chooses aptX. Nothing else confirmed. |
+| Headphones that connect by themselves, other than the one pair above | Not tried. |
 | Finding Music Assistant without typing its address | Works on a virtual network, not confirmed on a real one. |
 | Sound through a USB DAC; Working mode as USB DAC, Bluetooth DAC or USB storage | No results from a real Disc recorded. |
 | Power button, battery life | No results. Battery life with Disco hasn't been measured. |
@@ -136,6 +144,7 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.4.1 test | 28 Dec | yes | `f8e6d3b`: the one before plus songs that wait for Bluetooth headphones and go on in them by themselves (PR 201), and every theme in a folder of its own (PR 200, 202 to 207). All tests pass, and 23 of 24 robot runs; the 24th gave up on Screen Rotation's question before it closed itself, and passed when repeated. The Disc's own program ran in the simulator. Runs on a real Disc; headphones that connect by themselves get no sound (fixed in the next one). |
 | 5.4.1 test | 28 Dec | yes | `77287e3`: the one before plus Bluetooth headphones that connect by themselves and can play (PR 210), and Disc Shelf's "Downloading in background" (PR 209). All tests pass; the robots were left out, nothing visible changed but that message. The Disc's own program was only started in the simulator. The changed Bluetooth service had run on a Disc before, from memory, with MPD at 44.1 kHz: 2 of 2 connections played. BlueALSA held to 44.1 kHz: not on a real Disc yet. |
 | 5.5.0 test | 28 Dec | yes | `63e82ad`: the one before plus covers that are checked once instead of after every start, Disc Shelf's title and switch lower, Graphite's own player screen (PR 212), damaged files tested for 14 readers and a guard for the stack (PR 211). All tests pass; the robots were left out. The Disc's own program was only started in the simulator, in Tide and Braun, with play and skip. Not on a real Disc yet; whether the guard costs speed isn't measured. |
+| **5.5.0** | 29 Dec | release | `63e82ad` with the release number, nothing else changed in the program. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.
@@ -259,7 +268,7 @@ MPD right behind the current one (`1a94067`). They play in order, then the album
 - MPD sometimes notices a skip, seek or pause late, by up to 1.5 seconds. That needs a change in MPD.
 - Time Zone "Automatic" does nothing on discfw. Choose the zone yourself.
 - Adding a queued track of a CUE file to a playlist from Now Playing may add the whole file.
-- Every test passes on unmodified code since 2026-12-28 (60 scripts).
+- Every test passes on unmodified code since 2026-12-28 (63 scripts).
 - The DRE switch has no effect: discfw 1.0.2 writes to the wrong register. Fixed in its source, not in a release yet ([more](WHY.md)).
 
 **Not decided:** signing the images. They only carry a checksum today.

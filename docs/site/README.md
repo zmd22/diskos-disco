@@ -39,7 +39,7 @@ and `site.js`. Link to a release by its tag: Disco 4 and 5 install differently.
 - `tide/` and `blink/` are cut from renders of the real interface (test versions `f5fb452` and `b994aed`), not from the concept drawings.
 - `big/` holds four pictures from `screens/` and `smart/`, enlarged to 720 pixels.
 - `share.jpg` is the preview picture for links: the hero of 5.4.0, at 1600 × 900.
-- `screens/disc-shelf.webp` is from 5.4.1 (`host-render`, page `shelf-smb-home`, Squash).
+- `screens/disc-shelf.webp` is from 5.5.0 (`host-render`, page `shelf-smb-home`, Squash).
 - Library captures are from 3.2.2, `zune/` is from 5.4.0; their settings and revision are in `captures.json`. Graphite is from 3.6.1. `dunkel5-*` and `eq-*` are from 5.0.4, `disco51-*` from 5.1.0, `disco52-*`,
   `tide52-*`, `braun-*` and `dunkel5-settings` from 5.2.0 (`disco52-charging` is the Disc's own program in the simulator);
   the older `dunkel-*` pictures belong to the 4.0.0 release notes, so leave them.
