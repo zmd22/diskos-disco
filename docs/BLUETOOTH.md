@@ -12,6 +12,20 @@ on through the headphone jack. A song that plays while headphones connect waits 
 
 discfw does the Bluetooth work, with BlueZ and BlueALSA. Every codec is built in; there's nothing to switch on.
 
+## One volume
+
+The Disc and the headphones share one volume: the buttons, the slider and the headphones' own buttons all move the same level, and the headphones do the
+turning down, so the music reaches them at full resolution. The first time, they start at 30 % at most, because the same number is louder this way.
+It begins about 3 seconds after they connect. The Disc keeps a level for each pair and sets it when they connect.
+
+Headphones that can't do this keep a volume of their own. The headphones' details in the Bluetooth screen say **Shared** or **Separate**. To have two
+separate volumes, switch off **Settings › Connectivity › Shared BT Volume**; the headphones are then set to full and the Disc does the turning down.
+
+While Sendspin sends the music to speakers, the volume buttons set the speakers, and connected headphones are set to the same level. They get their own level back before
+music plays in them again.
+
+discfw does the work (Bluetooth absolute volume, AVRCP). Tested in the simulator with discfw's own service and pretend headphones, not yet on a Disc.
+
 ## Codecs
 
 Choose in **Settings › Connectivity › Bluetooth Codec**.

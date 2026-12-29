@@ -279,7 +279,8 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_align(c->title, LV_ALIGN_TOP_MID, 0, 57 - lv_font_get_line_height(head_font()) / 2);
 
     c->list = plain(p, 0, LIST_Y, 360, LIST_H);
-    lv_obj_add_flag(c->list, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_ELASTIC);
+    lv_obj_add_flag(c->list, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_ELASTIC |
+                             LV_OBJ_FLAG_CLICKABLE);       /* without it a list whose rows can't be tapped, the details, never scrolled */
     lv_obj_set_scroll_dir(c->list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(c->list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_pad_row(c->list, plate() ? 0 : 3, 0);

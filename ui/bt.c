@@ -12,6 +12,7 @@
 #include "config.h"       /* cfg_get_int/cfg_set_int: persist the BT on/off intent */
 #include "discfw.h"
 #include "ipc.h"
+#include "ma.h"
 #include "textutil.h"
 #include "main.h"
 #include "anim.h"

@@ -34,15 +34,20 @@ static int g_scan_n, g_screen, g_switch, g_obj, g_hdr = -1;
 static lv_obj_t *g_sw = &g_obj, *g_list = &g_obj;
 static char g_sel_mac[20], g_bt_conn_mac[20], g_disc_mac[20], g_route[20], g_last[20], g_msg[64];
 static uint32_t g_disc_until;
-static int g_on, g_codec, g_moved = 1;
+static int g_on, g_codec, g_moved = 1, g_shared = 1, g_sending;
+static char g_quiet[4][28];
+static int ma_send_is_on(void) { return g_sending; }
 static uint32_t lv_tick_get(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint32_t)(t.tv_sec * 10000 + t.tv_nsec / 100000); }
 static uint32_t lv_tick_elaps(uint32_t t) { return lv_tick_get() - t; }
 static lv_timer_t *lv_timer_create(void (*cb)(lv_timer_t *), unsigned ms, void *u) { (void)cb; (void)ms; (void)u; static lv_timer_t t; return &t; }
 static int screen_current(void) { return g_screen; }
 static void ui_toast(const char *s) { printf("toast "); for (; *s; s++) putchar(*s == '\n' ? ' ' : *s); putchar('\n'); }
-static int cfg_get_int(const char *k, int d) { return !strcmp(k, "bt_on") ? g_on : !strcmp(k, "bt_codec_dfw") ? g_codec : !strcmp(k, "bt_dfw") ? g_moved : d; }
-static void cfg_set_int(const char *k, int v) { if (!strcmp(k, "bt_on")) g_on = v; }
+static int quiet(const char *k);
+static int cfg_get_int(const char *k, int d) { return !strcmp(k, "bt_on") ? g_on : !strcmp(k, "bt_codec_dfw") ? g_codec : !strcmp(k, "bt_dfw") ? g_moved : !strcmp(k, "bt_volume") ? g_shared : !strncmp(k, "bt_vol_", 7) ? quiet(k) >= 0 : d; }
+static int quiet(const char *k) { for (int i = 0; i < 4; i++) if (!strcmp(g_quiet[i], k)) return i; return -1; }
+static void cfg_set_int(const char *k, int v) { if (!strncmp(k, "bt_vol_", 7)) snprintf(g_quiet[quiet("")], 28, "%s", k); if (!strcmp(k, "bt_on")) g_on = v; }
 static const char *cfg_get_str(const char *k, const char *d) { (void)k; (void)d; return g_last; }
+static int cfg_remove_if(int (*match)(const char *)) { for (int i = 0; i < 4; i++) if (match(g_quiet[i])) g_quiet[i][0] = 0; return 0; }
 static void lv_obj_add_state(lv_obj_t *o, int s) { (void)o; (void)s; g_switch = 1; }
 static void lv_obj_clear_state(lv_obj_t *o, int s) { (void)o; (void)s; g_switch = 0; }
 static int32_t lv_obj_get_scroll_y(lv_obj_t *o) { (void)o; return 0; }
@@ -77,6 +82,8 @@ static void cmd(char *l) {
     else if (!strcmp(a, "disconnect")) { snprintf(g_disc_mac, sizeof g_disc_mac, "%s", b); g_disc_until = lv_tick_get() + 8000; discfw_send("bt disconnect %s", b); }
     else if (!strcmp(a, "forget")) discfw_send("bt forget %s", b);
     else if (!strcmp(a, "codec")) { g_codec = atoi(b); bt_dfw_codec_changed(); }
+    else if (!strcmp(a, "shared")) { g_shared = atoi(b); bt_dfw_volume_changed(); }
+    else if (!strcmp(a, "sending")) g_sending = atoi(b);
     else if (!strcmp(a, "music")) { g_music = atoi(b); g_held = 0; }
     else if (!strcmp(a, "error")) { g_music = 0; g_held_at = lv_tick_get(); g_held = IPC_HELD_ERROR; }
     else if (!strcmp(a, "first")) { g_moved = 0; g_on = 1; }
@@ -180,13 +187,25 @@ with tempfile.TemporaryDirectory() as t:
     check("pairs, connects, remembered and shown first", st and st["last"] == B, st)
     time.sleep(0.5)
     check("announced once, with the final codec", [s for s in ui.said if "Connected" in s] == ["toast Connected: Kopfhörer Büro AAC"], ui.said)
+    check("one volume: the first time they start quietly, and only then", d.volume == ["shared 1", "vol 30"], d.volume)
+    d.volume.clear()
+    ui.do("shared 0")
+    time.sleep(0.2)
+    ui.do("sending 1")                           # Sendspin's level isn't theirs
+    ui.do("shared 1")
+    time.sleep(0.2)
+    check("switched off, and not on again while Sendspin sends", d.volume == ["shared 0"], d.volume)
+    ui.do("sending 0")
+    time.sleep(0.2)
+    check("on again: quietly once more", d.volume == ["shared 0", "vol 30", "shared 1"], d.volume)
+    d.volume.clear()
     ui.do("codec 5")
     st = ui.until(lambda s: s["rows"][0].endswith("1 LDAC"))
     check("LDAC chosen: headphones that have it use it", bool(st), ui.state())
     check("the setting goes to every paired headphone", d.dev[A]["pref"] == "LDAC", d.dev[A])
     ui.do("codec 0")
     ui.until(lambda s: s["rows"][0].endswith("1 AAC"))
-    check("details", {"info Connected=Yes", "info Codec=AAC", "info Battery=70%"} <= set(ui.do("info " + B)))
+    check("details", {"info Connected=Yes", "info Codec=AAC", "info Battery=70%", "info Volume=Shared"} <= set(ui.do("info " + B)))
     d.log.clear()
     ui.do("disconnect " + B)
     st = ui.until(lambda s: not s["route"] and s["rows"][0].endswith("0 "))
@@ -278,6 +297,8 @@ with tempfile.TemporaryDirectory() as t:
     ui.do("screen bt")
     time.sleep(0.5)
     check("no search while they play", not any("scan 60" in l for l in d.log), d.log)
+    check("headphones that had their quiet start keep their level", d.volume.count("vol 30") == 1, d.volume)
+    d.event("!toast text=" + fake.enc("HD 350BT: no absolute volume"))
     ui.do("forget " + A)
     ui.until(lambda s: not s["route"])
     time.sleep(0.2)
