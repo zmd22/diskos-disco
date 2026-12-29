@@ -75,7 +75,10 @@ Unicode is kept. Files you downloaded earlier keep their names. From SMB3, files
 
 ## Good to know
 
-- Downloads keep the Disc from powering off when idle, and turn off Wi-Fi power saving while they run.
+- **Speed:** on our Disc about 3.3 MB/s from an SMB share and almost 4 MB/s from Navidrome. Yours depends on your Wi-Fi and server.
+- **Music while downloading:** the download gives way to the player. Through headphones on a cable, music played on without a problem. Bluetooth can skip, because
+  Wi-Fi and Bluetooth share one radio; Disc Shelf says so while your sound goes to Bluetooth.
+- Downloads keep the Disc from powering off when idle.
 - Apart from a running download, nothing happens while Disc Shelf is closed: no searching, syncing or checking in the background.
 - Disc Shelf keeps track of its downloads in a `.shelf` folder inside your download folder. Don't change it while the
   app is open.

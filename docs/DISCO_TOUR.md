@@ -51,7 +51,7 @@ Tap it for the controls; small arrows at the edges then open the Queue, Search a
 Browse songs, artists, albums, genres, favourites, history, playlists and folders. Show albums as a list, a wall of
 covers or Coverflow, and let lists scroll as a **Wheel** that curves around the centre row. Jump through long lists
 with the A–Z keys or the letter wheel.
-An artist's albums run from the oldest to the newest by their year tag; those without one come last.
+An artist's albums run from the oldest to the newest by their year tag; those without one come last. After updating from 5.4.1 or older, run **Rescan Library** once for this.
 
 **Search** ignores accents and punctuation: "beyonce" finds Beyoncé, "acdc" finds AC/DC. The words can be spread over title, artist and album. The
 songs that fit best come first, artists are in order of most songs, and Search remembers what you looked for.

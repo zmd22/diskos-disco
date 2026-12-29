@@ -9,7 +9,8 @@ These docs describe Disco 5. For Disco 4 on FiiO's firmware, read the
 |---|---|
 | [Install and update](INSTALL.md) | What you need, the steps, updating over Wi-Fi, going back, and what to do when something goes wrong. |
 | [Why Disco runs on discfw](SWITCH_TO_DISCFW.md) | What changes underneath, what you lose and gain, moving from Disco 4. |
-| [5.4.1](releases/v5.4.1.md), [5.4.0](releases/v5.4.0.md), [5.3.1](releases/v5.3.1.md), [5.3.0](releases/v5.3.0.md), [5.2.0](releases/v5.2.0.md), [5.1.0](releases/v5.1.0.md), [5.0.5](releases/v5.0.5.md), [5.0.4](releases/v5.0.4.md), [5.0.3](releases/v5.0.3.md), [5.0.2](releases/v5.0.2.md), [5.0.1](releases/v5.0.1.md) and [5.0.0](releases/v5.0.0.md) release notes | What's new. |
+| [5.5.0](releases/v5.5.0.md), [5.4.1](releases/v5.4.1.md), [5.4.0](releases/v5.4.0.md), [5.3.1](releases/v5.3.1.md), [5.3.0](releases/v5.3.0.md), [5.2.0](releases/v5.2.0.md), [5.1.0](releases/v5.1.0.md), [5.0.5](releases/v5.0.5.md), [5.0.4](releases/v5.0.4.md), [5.0.3](releases/v5.0.3.md), [5.0.2](releases/v5.0.2.md), [5.0.1](releases/v5.0.1.md) and [5.0.0](releases/v5.0.0.md) release notes | What's new. |
+| [What improved in 5.5, and how](IMPROVEMENTS_5.5.md) | Bluetooth, downloads, the cleanup: what was wrong, what we changed, what was measured. |
 
 ## Using Disco
 
@@ -51,6 +52,6 @@ Its source, installer and pages are kept in the [tag `v4.0.0`](https://github.co
 
 ## Releases and legal
 
-- [5.4.1 release notes](releases/v5.4.1.md) · [5.4.0 release notes](releases/v5.4.0.md) · [5.3.1 release notes](releases/v5.3.1.md) · [5.3.0 release notes](releases/v5.3.0.md) · [5.2.0 release notes](releases/v5.2.0.md) · [5.1.0 release notes](releases/v5.1.0.md) · [5.0.5 release notes](releases/v5.0.5.md) · [5.0.4 release notes](releases/v5.0.4.md) · [5.0.3 release notes](releases/v5.0.3.md) · [5.0.2 release notes](releases/v5.0.2.md) · [5.0.1 release notes](releases/v5.0.1.md) · [5.0.0 release notes](releases/v5.0.0.md) · [4.0.0 release notes](releases/v4.0.0.md) · [4.0.0 binary record](https://github.com/zmd22/diskos-disco/blob/v4.0.0/docs/RELEASE_4.0.0.md) · [Changelog](../CHANGELOG.md).
+- [5.5.0 release notes](releases/v5.5.0.md) · [5.4.1 release notes](releases/v5.4.1.md) · [5.4.0 release notes](releases/v5.4.0.md) · [5.3.1 release notes](releases/v5.3.1.md) · [5.3.0 release notes](releases/v5.3.0.md) · [5.2.0 release notes](releases/v5.2.0.md) · [5.1.0 release notes](releases/v5.1.0.md) · [5.0.5 release notes](releases/v5.0.5.md) · [5.0.4 release notes](releases/v5.0.4.md) · [5.0.3 release notes](releases/v5.0.3.md) · [5.0.2 release notes](releases/v5.0.2.md) · [5.0.1 release notes](releases/v5.0.1.md) · [5.0.0 release notes](releases/v5.0.0.md) · [4.0.0 release notes](releases/v4.0.0.md) · [4.0.0 binary record](https://github.com/zmd22/diskos-disco/blob/v4.0.0/docs/RELEASE_4.0.0.md) · [Changelog](../CHANGELOG.md).
   Older release notes are kept as written; they describe their own version, not the current one.
 - [Licenses](../licenses/README.md) · [NOTICE](../NOTICE.md) · [Security](../SECURITY.md)
