@@ -9,5 +9,4 @@ int command_spawn(pid_t *pid, char *const argv[]);
 int command_spawn_io(pid_t *pid, char *const argv[], int out_fd, int pass_fd);
 /* Worker-thread only: never call from LVGL. Kills timed-out commands and reaps
  * the direct child before returning; stuck kernel I/O keeps this worker busy. */
-int command_wait(char *const argv[], int timeout_ms);
 #endif

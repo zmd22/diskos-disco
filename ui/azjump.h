@@ -25,5 +25,5 @@ int azjump_owns_point(int x, int y);
 int azjump_close_active(void);
 void azjump_letter(azjump_t *a, char letter);
 void azjump_open(azjump_t *a);   /* open the letter picker (wheel or keypad, per the setting) */
-void azjump_index(azjump_t *a, const char *first, int n, char at);   /* the list's first letters (kept, not copied) and its current one */   /* Zune: the letter in the jump dot */
+void azjump_index(azjump_t *a, const char *first, int n, char at);   /* the list's first letters (kept, not copied) and its current one */   /* Pivot: the letter in the jump dot */
 #endif

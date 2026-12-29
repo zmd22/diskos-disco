@@ -12,7 +12,9 @@
  * Opening, closing and pulling further are glides (fb_pan.h): drawn once, then moved as finished pictures. */
 #include "npshade.h"
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "ipc.h"
 #include "simple_theme.h"
@@ -49,7 +51,7 @@ int npshade_active(void) {
 }
 
 static void text_for_theme(char *out, int cap, const char *s) {
-    if (th_null()) theme_upper(out, cap, s);
+    if (blocks()) theme_upper(out, cap, s);
     else snprintf(out, (size_t)cap, "%s", s);
 }
 static char g_cover_path[TRACK_PATH];   /* the song the cover was set for: the cover buffer is reused, so a new song (or a
@@ -110,12 +112,12 @@ static void refresh(void) {
     if (simple_cfg_get_int("time_24h", 1)) snprintf(c, sizeof c, "%d:%02d", lt.tm_hour, lt.tm_min);   /* the clock setting, as everywhere */
     else snprintf(c, sizeof c, "%d:%02d %s", lt.tm_hour % 12 ? lt.tm_hour % 12 : 12, lt.tm_min, lt.tm_hour < 12 ? "AM" : "PM");
     set_text(g_clock, c);
-    int chg = 0, pct = ui_battery(&chg);   /* the battery beside the clock */
+    int chg = state_status()->charging, pct = state_status()->batt;   /* the battery beside the clock */
     const char *bg = chg ? LV_SYMBOL_CHARGE : pct < 0 ? LV_SYMBOL_BATTERY_3 : pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
                    : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 12 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
     if (pct >= 0) {
         char bb[24];
-        snprintf(bb, sizeof bb, "%s %d%%", chg ? LV_SYMBOL_CHARGE : bg, pct > 100 ? 100 : pct);
+        snprintf(bb, sizeof bb, "%s %d%%", bg, pct);
         set_text(g_batt, bb);
     }
     else set_text(g_batt, bg);
@@ -147,7 +149,6 @@ void npshade_grow(void) {
     if (anim_was) fbpan_glide(FBPAN_SHADE_ON, SHADE_H, 0, GROW_MS);
     screen_set_anim(0);
     screen_show(SCR_QUICK);
-    quicksettings_refresh(ui_is_playing());
     screen_set_anim(anim_was);
     destroy();
 }
@@ -191,7 +192,7 @@ static void scrim_ev(lv_event_t *e) {
 }
 static void transport_ev(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED || was_swipe()) return;
-    ui_transport_command((const char *)lv_event_get_user_data(e));
+    ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e));
     refresh();
 }
 
@@ -217,7 +218,7 @@ static lv_obj_t *text(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char 
     return l;
 }
 /* one of the three buttons; gx: where the glyph sits from the button's middle (the outer two lean inwards, off the rim) */
-static lv_obj_t *key(int x, int w, int gx, const char *glyph, const char *cmd, lv_color_t bg, lv_color_t ink) {
+static lv_obj_t *key(int x, int w, int gx, const char *glyph, player_key_t cmd, lv_color_t bg, lv_color_t ink) {
     lv_obj_t *b = box(g_ov, x, KEYS_Y + 6, w, SHADE_H - KEYS_Y - 6, bg);
     lv_obj_set_style_bg_color(b, theme_color_mix(ink, bg, 50), LV_STATE_PRESSED);
     lv_obj_add_event_cb(b, transport_ev, LV_EVENT_SHORT_CLICKED, (void *)cmd);
@@ -232,7 +233,7 @@ static void nudge(void *o, int32_t v) {
 static void tab(lv_color_t ink) {
     lv_obj_t *b = box(g_ov, 180 - TAB_W / 2, SHADE_H - TAB_H / 2, TAB_W, TAB_H + TAB_H / 2, TC(SURFACE_RAISED));
     lv_obj_move_to_index(b, 1);   /* behind the buttons: only its lower part shows */
-    lv_obj_set_style_radius(b, th_null() ? 0 : TAB_H / 2, 0);
+    lv_obj_set_style_radius(b, blocks() ? 0 : TAB_H / 2, 0);
     lv_obj_set_ext_click_area(b, 24);
     lv_obj_add_event_cb(b, tab_ev, LV_EVENT_SHORT_CLICKED, NULL);
     g_tab = lv_obj_create(b);
@@ -248,7 +249,7 @@ static void tab(lv_color_t ink) {
         lv_line_set_points(l, v, 3);
         lv_obj_set_pos(l, 7, 5 + i * 11);
         lv_obj_set_style_line_width(l, 4, 0);
-        lv_obj_set_style_line_rounded(l, !th_null(), 0);
+        lv_obj_set_style_line_rounded(l, !blocks(), 0);
         lv_obj_set_style_line_color(l, i ? ink : theme_color_mix(ink, TC(SURFACE_RAISED), 130), 0);
     }
     lv_anim_t a;
@@ -293,8 +294,8 @@ void npshade_open(void) {
     lv_obj_align(g_batt, LV_ALIGN_LEFT_MID, 184, 4);
 
     lv_obj_t *fr = box(g_ov, COVER_X, COVER_Y, COVER, COVER, TC(SURFACE_RAISED));   /* an image's own radius does not clip it */
-    lv_obj_set_style_radius(fr, th_null() ? 0 : 10, 0);
-    lv_obj_set_style_clip_corner(fr, !th_null(), 0);
+    lv_obj_set_style_radius(fr, blocks() ? 0 : 10, 0);
+    lv_obj_set_style_clip_corner(fr, !blocks(), 0);
     lv_obj_remove_flag(fr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_center(text(fr, theme_font_default(THEME_FONT_UI_36), TC(TEXT_DISABLED), LV_SYMBOL_AUDIO));   /* no cover: a note */
     g_cover = lv_image_create(fr);
@@ -308,7 +309,7 @@ void npshade_open(void) {
     const lv_font_t *ft = TF(UI_24), *fa = TF(UI_18);
     if (ft->dsc == theme_font_default(THEME_FONT_UI_24)->dsc) ft = ui_font_cjk(24);
     if (fa->dsc == theme_font_default(THEME_FONT_UI_18)->dsc) fa = ui_font_cjk(18);
-    g_title = text(g_ov, th_null() ? TF(UI_20) : ft, tx, "");
+    g_title = text(g_ov, blocks() ? TF(UI_20) : ft, tx, "");
     g_artist = text(g_ov, fa, TC(TEXT_SECONDARY), "");
     place_text();
 
@@ -323,9 +324,9 @@ void npshade_open(void) {
     lv_obj_set_style_bg_opa(g_bar, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(g_bar, acc, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(g_bar, LV_OPA_COVER, LV_PART_INDICATOR);
-    key(0, 116, 10, LV_SYMBOL_PREV, "0201000C0002", TC(SURFACE_RAISED), tx);
-    g_play = key(119, 122, 0, LV_SYMBOL_PLAY, "0201000C0000", acc, theme_on_color(acc));
-    key(244, 116, -10, LV_SYMBOL_NEXT, "0201000C0001", TC(SURFACE_RAISED), tx);
+    key(0, 116, 10, LV_SYMBOL_PREV, PLAYER_PREV, TC(SURFACE_RAISED), tx);
+    g_play = key(119, 122, 0, LV_SYMBOL_PLAY, PLAYER_TOGGLE, acc, theme_on_color(acc));
+    key(244, 116, -10, LV_SYMBOL_NEXT, PLAYER_NEXT, TC(SURFACE_RAISED), tx);
 
     char q[32];
     text_for_theme(q, sizeof q, "Quick Settings");

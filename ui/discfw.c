@@ -1,27 +1,26 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "discfw.h"
-#ifdef DISKOS_DISCFW
+#include "sysconfig.h"
 #include "screens.h"
 #include "sqlite3.h"
 #include <errno.h>
+#include <fcntl.h>
+#include <linux/input.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 
-#ifndef DISCFW_DATA                /* the tests use their own folder */
-#define DISCFW_DATA  "/usr/data"
-#endif
 #define SONG_DB      DISCFW_DATA "/fiio/db/song.db"
-#define SYSCONFIG_DB DISCFW_DATA "/fiio/db/sysconfig.db"
 
 /* Disco times the screen, locks it and powers off by itself, and orders the queue, so the matching discfw functions
  * are turned off. The rest of discfw's settings stay as the user has them. */
@@ -47,6 +46,7 @@ static discfw_bt_t g_bt = { .enabled = -1, .battery = -1 }, g_btl;   /* what is 
 static int g_bt_result;
 static int g_wifi = -1;                                    /* wifi.enabled as last reported and not taken yet */
 static _Atomic int g_mpd_net;                              /* MPD Remote Control, for the link thread */
+static _Atomic int g_level;                                /* the screen's brightness, for the link thread */
 static char g_toast[160];
 static discfw_charge_t g_charge = { .limit = -1, .gentle = -1, .temp_max = -1 };   /* -1 = not reported yet */
 static int g_charge_new;
@@ -97,6 +97,13 @@ int discfw_send(const char *fmt, ...) {
 int discfw_set(const char *key, int value) {
     return discfw_send("set %s %d", key, value);
 }
+int discfw_brightness(int level) {
+    g_level = level;
+    return discfw_set("ui.brightness", level);
+}
+int discfw_screen(int on) {
+    return discfw_send("screen %s", on ? "on" : "off");
+}
 void discfw_get_state(discfw_state_t *out) {
     pthread_mutex_lock(&g_mu);
     *out = g_st;
@@ -132,6 +139,10 @@ int discfw_take_key(void) {
     if (k) memmove(g_keys, g_keys + 1, (size_t)--g_key_n * sizeof *g_keys);
     pthread_mutex_unlock(&g_mu);
     return k;
+}
+static void (*g_headphones_cb)(void);
+void discfw_on_headphones(void (*cb)(void)) {
+    g_headphones_cb = cb;
 }
 void discfw_on_volume(void (*cb)(int pct)) {
     g_vol_cb = cb;
@@ -211,7 +222,7 @@ static void bt_line(const char *tag, const char *line) {   /* caller holds g_mu 
         g_btl.lists = 0;
     }
 }
-/* discsys words the end of a Bluetooth request as a message. Disco has its own, so those become a result. */
+/* discsys words the end of a request as a message. Disco has its own, so those are dropped or become a result. */
 static int bt_toast(const char *text) {                    /* caller holds g_mu; 1 = not for the user */
     static const struct {
         const char *starts;
@@ -219,7 +230,7 @@ static int bt_toast(const char *text) {                    /* caller holds g_mu;
     } M[] = {
         { "Connect: done", 0 }, { "Disconnect: done", 0 }, { "Paired, connecting", 0 }, { "Bluetooth codec: ", 0 },
         { "Disconnect failed", 0 }, { "Connect failed", DISCFW_BT_CONNECT_FAILED }, { "Pairing failed", DISCFW_BT_PAIR_FAILED },
-        { "Forget: done", DISCFW_BT_FORGOTTEN }, { "Forget failed", DISCFW_BT_FORGET_FAILED },
+        { "Clock set", 0 }, { "Forget: done", DISCFW_BT_FORGOTTEN }, { "Forget failed", DISCFW_BT_FORGET_FAILED },
     };
     for (size_t i = 0; i < sizeof M / sizeof *M; i++) if (!strncmp(text, M[i].starts, strlen(M[i].starts))) {
         if (M[i].result) g_bt_result = M[i].result;
@@ -259,9 +270,9 @@ static void on_line(const char *line) {
         return;
     }
     int is_state = !strcmp(tag, "!state"), is_vol = !strcmp(tag, "!vol");
-    if ((is_state && discfw_field(line, "screen", v, sizeof v) && strcmp(v, "off")) ||
-        (!strcmp(tag, "!screen") && discfw_field(line, "state", v, sizeof v) && strcmp(v, "off")))
-        discfw_send("drawn");                              /* discsys holds the backlight back until the picture is ready */
+    int screen = -1;                                       /* off or not, if this line says it */
+    if (discfw_field(line, is_state ? "screen" : "state", v, sizeof v) && (is_state || !strcmp(tag, "!screen"))) screen = !strcmp(v, "off");
+    if (screen == 0) discfw_send("drawn");                 /* discsys holds the backlight back until the picture is ready */
     int vol = -1, key = 0;
     if (!strcmp(tag, "!key") && discfw_field(line, "action", v, sizeof v) && !strcmp(v, "none")) {   /* one that discsys leaves to us */
         char press[8];
@@ -272,19 +283,27 @@ static void on_line(const char *line) {
     }
     pthread_mutex_lock(&g_mu);
     if (!strcmp(tag, "!screen") || !strcmp(tag, "!key")) g_st.button_seq++;
+    if (screen >= 0) {
+        if (screen && !g_st.screen_off) g_st.screen_offs++;
+        g_st.screen_off = screen;
+    }
     if (key && g_key_n < (int)(sizeof g_keys / sizeof *g_keys)) g_keys[g_key_n++] = key;
     if (is_state || is_vol) {
         if (discfw_field(line, is_vol ? "pct" : "vol", v, sizeof v)) vol = g_st.volume_pct = atoi(v);
         if (discfw_field(line, "out", v, sizeof v)) snprintf(g_st.out, sizeof g_st.out, "%.7s", v);
     }
     if (is_state && discfw_field(line, "mode", v, sizeof v)) snprintf(g_st.mode, sizeof g_st.mode, "%.15s", v);
+    if (is_state || !strcmp(tag, "!uac")) g_st.uac_rate = field_int(line, is_state ? "uacrate" : "rate", 0);
     if (is_state || !strcmp(tag, "!ota")) ota_line(line);
+    char mac[sizeof g_bt.mac];
+    snprintf(mac, sizeof mac, "%s", g_bt.mac);
     bt_line(tag, line);
+    int headphones = !strcmp(tag, "!bt") && g_bt.mac[0] && strcmp(mac, g_bt.mac) && !g_bt.codec[0] && !strcmp(g_st.mode, "player") && !strcmp(g_st.out, "dac");
     if ((!strcmp(tag, "!set") || !strcmp(tag, "ok")) && discfw_field(line, "key", v, sizeof v) && !strcmp(v, "wifi.enabled"))
         g_wifi = field_int(line, "val", -1);
     if (!strcmp(tag, "!set") || !strcmp(tag, "ok")) charge_line(line);
     if (!strcmp(tag, "!power")) g_st.lowbat_s = field_int(line, "lowbat", 0);
-    if (!strcmp(tag, "!shutdown")) g_st.shutting_down = 1;
+    if (!strcmp(tag, "!shutdown")) g_st.shutting_down = field_int(line, "reboot", 0) ? 2 : 1;
     if (!strcmp(tag, "!toast") && discfw_field(line, "text", v, sizeof v) && !bt_toast(v)) snprintf(g_toast, sizeof g_toast, "%s", v);
     if (!strcmp(tag, "err") && discfw_field(line, "msg", v, sizeof v)) {
         fprintf(stderr, "discsys: %s\n", v);
@@ -295,49 +314,62 @@ static void on_line(const char *line) {
     }
     pthread_mutex_unlock(&g_mu);
     if (vol >= 0 && g_vol_cb) g_vol_cb(vol);
+    if (headphones && g_headphones_cb) g_headphones_cb();
     ui_loop_wake();
 }
 
 static void ntp_send(void) {                               /* Automatic Time: Disco's own setting wins */
-    sqlite3 *c = NULL;
-    sqlite3_stmt *st = NULL;
-    int on = -1;
-    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && sqlite3_busy_timeout(c, 1000) == SQLITE_OK &&
-        sqlite3_prepare_v2(c, "SELECT AUTO_TIME FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW)
-        on = sqlite3_column_int(st, 0) != 0;
-    sqlite3_finalize(st);
-    sqlite3_close(c);
-    if (on >= 0) discfw_set("time.ntp", on);
+    int on = sysconfig_get("AUTO_TIME");
+    if (on >= 0) discfw_set("time.ntp", on != 0);
 }
 void discfw_keys_send(void) {
     static const char *const PRESS[3] = { "short", "double", "long" };
-    int act[3] = { 1, 1, 1 };                              /* 1 volume, 0 track, as FiiO stores it */
-    sqlite3 *c = NULL;
-    sqlite3_stmt *st = NULL;
-    if (sqlite3_open_v2(SYSCONFIG_DB, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && sqlite3_busy_timeout(c, 1000) == SQLITE_OK &&
-        sqlite3_prepare_v2(c, "SELECT KEY_SINGLE_CLICK_SLE,KEY_DOUBLE_CLICK_SLE,KEY_LONG_PRESS_SLE FROM SYSCONFIG WHERE ID=1;", -1, &st, NULL) == SQLITE_OK &&
-        sqlite3_step(st) == SQLITE_ROW)
-        for (int i = 0; i < 3; i++) act[i] = sqlite3_column_int(st, i);
-    sqlite3_finalize(st);
-    sqlite3_close(c);
-    for (int i = 0; i < 3; i++) for (int off = 0; off < 2; off++) {
-        discfw_send("set keys.volup.%s.%s %s", PRESS[i], off ? "off" : "on", act[i] == 1 ? "vol_up" : "none");
-        discfw_send("set keys.voldown.%s.%s %s", PRESS[i], off ? "off" : "on", act[i] == 1 ? "vol_down" : "none");
+    static const char *const COLUMN[3] = { "KEY_SINGLE_CLICK_SLE", "KEY_DOUBLE_CLICK_SLE", "KEY_LONG_PRESS_SLE" };
+    for (int i = 0; i < 3; i++) {
+        int act = sysconfig_get(COLUMN[i]), vol = act == 1 || act < 0;   /* 1 volume, 0 track, as FiiO stores it; unreadable: volume */
+        for (int off = 0; off < 2; off++) {
+            discfw_send("set keys.volup.%s.%s %s", PRESS[i], off ? "off" : "on", vol ? "vol_up" : "none");
+            discfw_send("set keys.voldown.%s.%s %s", PRESS[i], off ? "off" : "on", vol ? "vol_down" : "none");
+        }
     }
 }
 
-const char *discfw_touch_dev(void) {
-    static char dev[32] = "";
-    for (int i = 0; !dev[0] && i < 8; i++) {
+/* An input device by the start of its name; -1 = not there. */
+static int input_find(const char *want) {
+    for (int i = 0; i < 8; i++) {
         char p[64], name[64] = "";
         snprintf(p, sizeof p, "/sys/class/input/event%d/device/name", i);
         FILE *f = fopen(p, "r");
         if (!f) continue;
-        if (fgets(name, sizeof name, f) && !strncmp(name, "cst816t", 7)) snprintf(dev, sizeof dev, "/dev/input/event%d", i);
+        int hit = fgets(name, sizeof name, f) && !strncmp(name, want, strlen(want));
         fclose(f);
+        if (hit) return i;
     }
-    if (!dev[0]) snprintf(dev, sizeof dev, "/dev/input/event1");   /* where it is on FiiO's kernel */
+    return -1;
+}
+const char *discfw_touch_dev(void) {
+    static char dev[32] = "";
+    if (!dev[0]) {
+        int i = input_find("cst816t");
+        snprintf(dev, sizeof dev, "/dev/input/event%d", i < 0 ? 1 : i);   /* 1: where it is on FiiO's kernel */
+    }
     return dev;
+}
+/* discsys tells about a long press when it starts, never when it ends, so the kernel is asked, as discsys itself does for
+ * the power button. FiiO's kernel sends 263 from the moment it sees a hold until the button is let go (discfw,
+ * docs/STOCK_KERNEL.md). */
+int discfw_volup_held(void) {
+    static int fd = -2;
+    if (fd == -2) {
+        char p[32];
+        int i = input_find("x2000_key");
+        snprintf(p, sizeof p, "/dev/input/event%d", i);
+        fd = i < 0 ? -1 : open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    }
+    enum { HOLD = 263, BITS = 8 * sizeof(long) };
+    unsigned long down[KEY_MAX / BITS + 1] = { 0 };
+    if (fd < 0 || ioctl(fd, EVIOCGKEY(sizeof down), down) < 0) return -1;
+    return (int)(down[HOLD / BITS] >> (HOLD % BITS)) & 1;
 }
 void discfw_log_open(void) {
     struct stat st;
@@ -374,6 +406,7 @@ static void *link_thread(void *arg) {
         for (unsigned i = 0; i < sizeof OWNED / sizeof *OWNED; i++) discfw_send("%s", OWNED[i]);
         discfw_keys_send();
         ntp_send();
+        if (g_level) discfw_brightness(g_level);
         discfw_set("net.mpd", g_mpd_net);                  /* discfw has it on; only a change restarts MPD */
         discfw_send("hello ui");
         discfw_send("get wifi.enabled");
@@ -417,7 +450,7 @@ void discfw_mpd_net(int on) {
 #define BATTERY_EVERY_MS 15000
 #endif
 #define BATTERY_STALE_MS 60000
-static discfw_battery_t g_bat = { .pct = -1, .limit = 100 };
+static discfw_battery_t g_bat = { .pct = -1, .limit = 100, .cycles = -1 };
 static uint32_t mono_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -440,6 +473,8 @@ static int battery_line(const char *line) {
     b.powered = strcmp(b.state, "battery") != 0;
     b.ms = mono_ms();
     pthread_mutex_lock(&g_mu);
+    b.cycles = field_int(line, "cycles", g_bat.cycles);    /* only in answers, not in announcements */
+    if (!discfw_field(line, "health", b.health, sizeof b.health)) memcpy(b.health, g_bat.health, sizeof b.health);
     int changed = b.pct != g_bat.pct || strcmp(b.state, g_bat.state);
     b.seq = g_bat.seq + 1;
     g_bat = b;
@@ -605,4 +640,3 @@ void discfw_databases(void) {
     }
     sqlite3_close(c);
 }
-#endif

@@ -20,10 +20,12 @@ REPRO_FLAGS := -ffile-prefix-map=$(APP)/= -ffile-prefix-map=$(LVGL)/=lvgl/
 # Implicit declarations are errors (-Werror=implicit-function-declaration): an undeclared call compiles against a guessed
 # int-returning prototype and can crash at run time.
 FP_FLAGS := -ffp-contract=off
+# Notice a write past the end of an array on the stack and stop there (it lands in the crash log) instead of running on. Not in
+# LVGL and SQLite, which are called most and read nothing from outside by themselves. Left out on purpose: docs/WHY.md.
+GUARD := -fstack-protector-strong
 CFLAGS := -Os -pipe -std=gnu11 -static -pthread -D_GNU_SOURCE -DLV_CONF_INCLUDE_SIMPLE \
   -ffunction-sections -fdata-sections \
-  -I$(APP) -I$(NUI) -I$(APP)/vendor/libsmb2/include -Wall -Werror=implicit-function-declaration -MMD -MP $(REPRO_FLAGS) $(FP_FLAGS)
-# Device-test builds only: make clean && make EXTRA_CFLAGS=-DDISKOS_TEST_OUTPUTS (shows SPDIF Output + USB Audio)
+  -I$(APP) -I$(NUI) -I$(APP)/vendor/libsmb2/include -Wall -Werror=implicit-function-declaration -Werror=format-security $(GUARD) -MMD -MP $(REPRO_FLAGS) $(FP_FLAGS)
 CFLAGS += $(EXTRA_CFLAGS)
 # --gc-sections drops every provably-unreferenced function/data section at link (unused LVGL fonts,
 # widgets, draw backends, sqlite fns) with NO behavior change - only unreachable symbols are removed.
@@ -31,13 +33,15 @@ LDFLAGS := -static -pthread -Wl,--gc-sections
 LDLIBS  := -lm -lrt
 
 LVGL_SRCS := $(sort $(shell find $(LVGL)/src -name "*.c"))   # sorted: find order depends on the disk, link order must not
-APP_SRCS  := $(APP)/font_simple_nunito_28.c $(APP)/font_simple_nunito_32.c $(APP)/font_simple_nunito_38.c  $(APP)/font_simple_icons_36.c  $(APP)/font_simple_icons_80.c  $(APP)/font_simple_nunito_26.c $(APP)/font_simple_nunito_36.c  $(APP)/simple_theme.c  $(APP)/null_theme.c $(APP)/null_menu.c $(APP)/null_transport_icons.c $(APP)/font_null.c $(APP)/font_null_music.c $(APP)/font_null_jersey.c $(APP)/battery.c $(APP)/eqpreset.c $(APP)/eqprofile.c $(APP)/eqstore.c $(APP)/eqcurve.c $(APP)/main.c $(APP)/sdio.c $(APP)/font_ja_16.c $(APP)/font_ja_20.c $(APP)/font_ja_28.c $(APP)/playstate.c $(APP)/fb_pan.c $(APP)/ipc.c $(APP)/ui.c $(APP)/art.c $(APP)/screenmgr.c $(APP)/home.c $(APP)/home_shortcuts.c $(APP)/library.c $(APP)/musicdb.c $(APP)/settings.c $(APP)/power.c $(APP)/controls.c $(APP)/config.c $(APP)/anim.c $(APP)/search.c $(APP)/saver.c $(APP)/quicksettings.c $(APP)/songinfo.c $(APP)/npmenus.c $(APP)/eqcustom.c $(APP)/apps.c $(APP)/menu_apps.c $(APP)/appshelf.c $(APP)/sphere_ui.c $(APP)/songsphere/mood.c $(APP)/moodtag.c $(APP)/mood_draw.c $(APP)/songsphere/ssdb.c $(APP)/stats.c $(APP)/kbinput.c $(APP)/playlistview.c $(APP)/folderbrowser.c $(APP)/multipick.c $(APP)/crashlog.c $(APP)/books.c $(APP)/upnext.c $(APP)/shufhist.c $(APP)/datetime.c $(APP)/i18n.c $(APP)/i18n_tables.c $(APP)/theme.c $(APP)/theme_kit.c $(APP)/theme_defs.c $(APP)/font_hifi_ui_24.c $(APP)/theme_kits.c $(APP)/theme_validate.c $(APP)/theme_store.c $(APP)/artcache.c $(APP)/colorpick.c $(APP)/albumwall.c $(APP)/debug_ui.c $(APP)/modes.c $(APP)/ma.c $(APP)/ma_send.c $(APP)/ma_screen.c $(APP)/sendsign.c $(APP)/applanding.c $(APP)/applist.c $(APP)/appicon.c $(APP)/roulette_spin.c $(APP)/roulette_table.c $(APP)/roulette_backend.c $(APP)/azjump.c $(APP)/npshade.c $(APP)/caps.c $(APP)/sendspin.c $(APP)/sendspin_crypto.c $(APP)/sendspin_flac.c $(APP)/font_airplay_glyph.c $(APP)/wifi.c $(APP)/bt.c $(APP)/weather.c $(APP)/lyrics.c $(APP)/netart.c $(APP)/toast.c $(APP)/lastfm.c $(APP)/lastfm_ui.c $(APP)/splash.c $(APP)/md5.c $(APP)/scanner.c $(APP)/system.c $(APP)/ota.c $(APP)/fwcaps.c $(APP)/eqrate.c $(APP)/command_spawn.c $(APP)/ui_instance.c $(APP)/font_icons_28.c $(APP)/font_icons_20.c $(APP)/font_weather16.c $(APP)/font_weather20.c $(APP)/font_intl_14.c $(APP)/font_intl_16.c $(APP)/font_intl_18.c $(APP)/font_intl_20.c $(APP)/font_thai_14.c $(APP)/font_thai_16.c $(APP)/font_thai_18.c $(APP)/font_thai_20.c $(APP)/font_viet_14.c $(APP)/font_viet_16.c $(APP)/font_viet_18.c $(APP)/font_viet_20.c $(APP)/font_kr_16.c $(APP)/font_mono_14.c $(APP)/font_mono_16.c $(APP)/font_mono_18.c $(APP)/font_mono_20.c $(APP)/font_mono_24.c $(APP)/font_mono_bold_12.c $(APP)/font_dot_18.c $(APP)/font_dot_28.c $(APP)/font_stone_clk_64.c $(APP)/font_stone_ui_12.c $(APP)/font_stone_ui_14.c $(APP)/font_stone_ui_16.c $(APP)/font_stone_ui_18.c $(APP)/font_stone_ui_20.c $(APP)/font_stone_ui_24.c $(APP)/font_splash_light_26.c $(APP)/font_splash_bold_26.c $(APP)/font_splash_disco_72.c $(APP)/orbit.c $(APP)/tagfix.c $(APP)/vlist.c $(APP)/fileops.c $(APP)/usage.c $(APP)/battcycle.c $(APP)/battmodel.c $(APP)/queue.c $(APP)/braun.c $(APP)/braun_home.c $(APP)/braun_saver.c $(APP)/disco_saver.c $(APP)/disco.c $(APP)/onboarding.c $(APP)/disco_home.c $(APP)/font_inter_medium_12.c $(APP)/font_inter_medium_14.c $(APP)/font_inter_medium_16.c $(APP)/font_inter_bold_16.c $(APP)/font_inter_bold_18.c $(APP)/font_inter_bold_22.c $(APP)/font_inter_bold_44.c $(APP)/font_inter_bold_44_colon.c $(APP)/font_inter_medium_20.c $(APP)/songmenu.c $(APP)/curvelist.c $(APP)/imm_record.c $(APP)/artdec_inproc.c $(APP)/font_theme_20.c $(APP)/font_theme_24.c $(APP)/npfont.c $(APP)/font_squash_inter_28.c $(APP)/font_squash_inter_32.c $(APP)/font_squash_inter_36.c $(APP)/font_np_inter_30.c $(APP)/font_np_inter_22.c $(APP)/font_np_nunito_30.c $(APP)/font_np_nunito_22.c
-APP_SRCS += $(APP)/own_theme.c $(APP)/blink.c $(APP)/font_blink_15.c $(APP)/font_blink_16.c $(APP)/font_blink_17.c $(APP)/font_blink_19.c $(APP)/font_blink_21.c $(APP)/font_blink_23.c $(APP)/font_blink_28.c $(APP)/font_blink_33.c $(APP)/font_blink_40.c $(APP)/font_blink_84.c $(APP)/font_blink_92.c
-APP_SRCS += $(APP)/font_disco_13.c $(APP)/font_disco_15.c $(APP)/font_disco_17.c $(APP)/font_disco_19.c $(APP)/font_disco_21.c $(APP)/font_disco_23.c $(APP)/font_disco_25.c $(APP)/font_disco_30.c $(APP)/font_disco_35.c $(APP)/font_disco_40.c $(APP)/font_disco_52.c $(APP)/font_disco_76.c
-APP_SRCS += $(APP)/tide.c $(APP)/font_tide_14.c $(APP)/font_tide_16.c $(APP)/font_tide_18.c $(APP)/font_tide_20.c $(APP)/font_tide_22.c $(APP)/font_tide_27.c $(APP)/font_tide_30.c $(APP)/font_tide_40.c $(APP)/font_tide_52.c $(APP)/font_tide_112.c $(APP)/font_tide_170.c $(APP)/font_tide_icons_66.c
-APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_bold_28.c $(APP)/font_dunkel_bold_32.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_12.c $(APP)/font_dunkel_text_14.c $(APP)/font_dunkel_text_16.c $(APP)/font_dunkel_text_18.c $(APP)/font_dunkel_text_20.c $(APP)/font_dunkel_text_24.c $(APP)/font_dunkel_semibold_22.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
-APP_SRCS += $(APP)/peek.c $(APP)/soundtap.c $(APP)/font_peek_14.c $(APP)/font_peek_16.c $(APP)/font_peek_18.c $(APP)/font_peek_20.c $(APP)/font_peek_22.c $(APP)/font_peek_25.c $(APP)/font_peek_29.c $(APP)/font_peek_38.c $(APP)/font_peek_96.c
-APP_SRCS += $(APP)/ring.c $(APP)/font_ring_15.c $(APP)/font_ring_17.c $(APP)/font_ring_19.c $(APP)/font_ring_21.c $(APP)/font_ring_23.c $(APP)/font_ring_27.c $(APP)/font_ring_31.c $(APP)/font_ring_36.c $(APP)/font_ring_104.c $(APP)/font_ring_152.c
+APP_SRCS  := $(APP)/font_simple_nunito_38.c   $(APP)/font_simple_icons_80.c   $(APP)/simple_theme.c  $(APP)/battery.c $(APP)/eqstore.c $(APP)/eqcurve.c $(APP)/main.c $(APP)/sdio.c $(APP)/font_ja_16.c $(APP)/font_ja_20.c $(APP)/font_ja_28.c $(APP)/fb_pan.c $(APP)/ui.c $(APP)/art.c $(APP)/screenmgr.c $(APP)/home.c $(APP)/home_shortcuts.c $(APP)/library.c $(APP)/musicdb.c $(APP)/settings.c $(APP)/power.c $(APP)/controls.c $(APP)/config.c $(APP)/anim.c $(APP)/search.c $(APP)/saver.c $(APP)/quicksettings.c $(APP)/songinfo.c $(APP)/npmenus.c $(APP)/apps.c $(APP)/menu_apps.c $(APP)/appshelf.c $(APP)/sphere_ui.c $(APP)/songsphere/mood.c $(APP)/moodtag.c $(APP)/mood_draw.c $(APP)/songsphere/ssdb.c $(APP)/stats.c $(APP)/kbinput.c $(APP)/playlistview.c $(APP)/folderbrowser.c $(APP)/multipick.c $(APP)/crashlog.c $(APP)/books.c $(APP)/upnext.c $(APP)/shufhist.c $(APP)/datetime.c $(APP)/i18n.c $(APP)/i18n_tables.c $(APP)/theme.c $(APP)/theme_kit.c $(APP)/theme_kits.c $(APP)/theme_validate.c $(APP)/theme_store.c $(APP)/artcache.c $(APP)/colorpick.c $(APP)/albumwall.c $(APP)/debug_ui.c $(APP)/modes.c $(APP)/ma.c $(APP)/ma_send.c $(APP)/ma_screen.c $(APP)/sendsign.c $(APP)/applanding.c $(APP)/applist.c $(APP)/appicon.c $(APP)/roulette_spin.c $(APP)/roulette_table.c $(APP)/roulette_backend.c $(APP)/azjump.c $(APP)/npshade.c $(APP)/caps.c $(APP)/sendspin.c $(APP)/sendspin_crypto.c $(APP)/sendspin_flac.c $(APP)/wifi.c $(APP)/bt.c $(APP)/weather.c $(APP)/lyrics.c $(APP)/netart.c $(APP)/toast.c $(APP)/lastfm.c $(APP)/lastfm_ui.c $(APP)/splash.c $(APP)/md5.c $(APP)/scanner.c $(APP)/system.c $(APP)/command_spawn.c $(APP)/ui_instance.c $(APP)/font_icons_28.c $(APP)/font_icons_20.c $(APP)/font_weather16.c $(APP)/font_weather20.c $(APP)/font_intl_14.c $(APP)/font_intl_16.c $(APP)/font_intl_18.c $(APP)/font_intl_20.c $(APP)/font_thai_14.c $(APP)/font_thai_16.c $(APP)/font_thai_18.c $(APP)/font_thai_20.c $(APP)/font_viet_14.c $(APP)/font_viet_16.c $(APP)/font_viet_18.c $(APP)/font_viet_20.c $(APP)/font_kr_16.c $(APP)/font_stone_clk_64.c $(APP)/font_splash_disco_72.c $(APP)/orbit.c $(APP)/tagfix.c $(APP)/vlist.c $(APP)/fileops.c $(APP)/usage.c $(APP)/battcycle.c $(APP)/battmodel.c $(APP)/queue.c $(APP)/disco_saver.c $(APP)/disco.c $(APP)/onboarding.c $(APP)/disco_home.c $(APP)/font_inter_medium_12.c $(APP)/font_inter_medium_14.c $(APP)/font_inter_medium_16.c $(APP)/font_inter_bold_16.c $(APP)/font_inter_bold_18.c $(APP)/font_inter_bold_22.c $(APP)/font_inter_bold_44.c $(APP)/font_inter_bold_44_colon.c $(APP)/font_inter_medium_20.c $(APP)/songmenu.c $(APP)/curvelist.c $(APP)/imm_record.c $(APP)/artdec_inproc.c $(APP)/font_theme_20.c $(APP)/font_theme_24.c $(APP)/npfont.c $(APP)/font_squash_inter_28.c $(APP)/font_squash_inter_32.c $(APP)/font_squash_inter_36.c $(APP)/font_np_inter_30.c $(APP)/font_np_inter_22.c $(APP)/font_np_nunito_30.c $(APP)/font_np_nunito_22.c
+APP_SRCS += $(APP)/own_theme.c $(APP)/theme_modules.c
+# Themes with a folder of their own (theme_module.h): every ui/themes/NAME with a theme.c is built in, and nothing else names it.
+# `make WITHOUT=blink` leaves one out, as if its folder were gone.
+THEMES := $(filter-out $(WITHOUT),$(patsubst $(APP)/themes/%/theme.c,%,$(sort $(wildcard $(APP)/themes/*/theme.c))))
+APP_SRCS += $(foreach t,$(THEMES),$(sort $(wildcard $(APP)/themes/$(t)/*.c)))
+APP_SRCS += $(APP)/dunkel_theme.c $(APP)/dunkel_sheets.c $(APP)/font_dunkel_bold_24.c $(APP)/font_dunkel_semibold_18.c $(APP)/font_dunkel_text_24.c $(APP)/font_dunkel_icons_22.c $(APP)/font_dunkel_icons_52.c $(APP)/font_dunkel_icons_26.c $(APP)/font_dunkel_icons_40.c
+APP_SRCS += $(APP)/two_tone.c $(APP)/soundtap.c $(APP)/font_skip_icons_66.c     # for themes in folders of their own
+APP_SRCS += $(APP)/state.c
 APP_SRCS += $(APP)/runner.c
 APP_SRCS += $(APP)/sonic.c $(APP)/instantmix.c
 APP_SRCS += $(APP)/gif_saver.c $(APP)/saver_style.c $(APP)/font_saver_100.c
@@ -46,17 +50,8 @@ APP_SRCS += $(APP)/discshelf/ui.c $(APP)/discshelf/stage.c $(APP)/discshelf/styl
 # Monocypher (BSD-2-Clause / CC0, vendor/monocypher/README.md): X25519, ChaCha20-Poly1305 and SHA-512 for MA Sendspin
 APP_SRCS += $(APP)/vendor/monocypher/monocypher.c $(APP)/vendor/monocypher/monocypher-ed25519.c
 APP_SRCS += $(APP)/lyrics_fx.c
-# the aptX BlueALSA files carried inside mq_ui (vendor/aptx/README.md); rebuilt when they change
-APP_SRCS += $(APP)/aptx_blob.c
-$(APP)/aptx_blob.o: CFLAGS += -DAPTX_DIR='"$(APP)/vendor/aptx"'
-$(APP)/aptx_blob.o: $(APP)/vendor/aptx/bluealsa $(APP)/vendor/aptx/libfreeaptx.so.0 $(APP)/vendor/aptx/LICENSE-bluez-alsa.txt $(APP)/vendor/aptx/LICENSE-libfreeaptx.txt
-APP_SRCS += $(APP)/classic.c $(APP)/img_classic_logo.c $(APP)/font_classic_12.c $(APP)/font_classic_14.c $(APP)/font_classic_16.c $(APP)/font_classic_18.c $(APP)/font_classic_20.c $(APP)/font_classic_22.c $(APP)/font_classic_24.c $(APP)/font_classic_28.c $(APP)/font_classic_32.c $(APP)/font_classic_64.c
-APP_SRCS += $(APP)/zune_home.c $(APP)/zune_dial.c $(APP)/zune_thumbs.c $(APP)/zune_saver.c $(APP)/font_zune_light_150.c $(APP)/font_zune_light_18.c $(APP)/font_zune_light_21.c $(APP)/font_zune_light_24.c $(APP)/font_zune_light_28.c $(APP)/font_zune_light_32.c $(APP)/font_zune_light_40.c $(APP)/font_zune_light_46.c $(APP)/font_zune_light_50.c $(APP)/font_zune_light_64.c $(APP)/font_zune_light_72.c $(APP)/font_zune_light_88.c $(APP)/font_zune_light_96.c $(APP)/font_zune_regular_12.c $(APP)/font_zune_regular_13.c $(APP)/font_zune_regular_14.c $(APP)/font_zune_regular_15.c $(APP)/font_zune_regular_16.c $(APP)/font_zune_regular_17.c $(APP)/font_zune_regular_19.c $(APP)/font_zune_semibold_10.c $(APP)/font_zune_semibold_11.c $(APP)/font_zune_semibold_12.c $(APP)/font_zune_semibold_22.c $(APP)/font_zune_semibold_24.c $(APP)/font_zune_medium_39.c $(APP)/font_zune_bold_14.c
-# Disco on discfw (docs/DISCFW.md): MPD and discfw's system service instead of FiiO's player. Run make clean when switching.
-ifdef DISCFW
-CFLAGS += -DDISKOS_DISCFW
-APP_SRCS := $(filter-out $(APP)/ipc.c $(APP)/aptx_blob.c,$(APP_SRCS)) $(APP)/ipc_mpd.c $(APP)/discfw.c
-endif
+APP_SRCS += $(APP)/thumbs.c
+APP_SRCS += $(APP)/ipc_mpd.c $(APP)/discfw.c $(APP)/sysconfig.c     # the player (MPD) and discfw's system service
 # bundled SQLite amalgamation (compiled in-process; replaces popen sqlite3 CLI)
 SQLITE_FLAGS := -Os -pipe -static -ffunction-sections -fdata-sections -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION \
   -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DQS=0 -DSQLITE_OMIT_DEPRECATED $(REPRO_FLAGS) $(FP_FLAGS)
@@ -74,7 +69,7 @@ OBJS := $(LVGL_SRCS:.c=.o) $(APP_SRCS:.c=.o) $(APP)/sqlite3.o $(BOOM_OBJS) $(APP
 # (address or copy; LV_FONT_DECLARE lines are fine). Known limits: a colour laundered through a macro, a decimal or
 # computed-index pixel write, or an unrelated struct field named red/green/blue are not told apart.
 .DEFAULT_GOAL := mq_ui   # plain `make` builds the UI (check-theme runs inside it)
-THEME_SRCS := $(filter-out $(APP)/theme.c $(APP)/font_% $(APP)/vendor/%,$(APP_SRCS))
+THEME_SRCS := $(filter-out $(APP)/theme.c $(APP)/font_% $(APP)/vendor/% $(wildcard $(APP)/themes/*/font_*.c),$(APP_SRCS))
 THEME_HDRS  = $(filter-out $(APP)/theme.h $(APP)/sqlite3%,$(shell find $(APP) -name '*.h' -not -path '$(APP)/lvgl/*' -not -path '$(APP)/vendor/*' -not -name 'stb_image.h'))   # stb_image.h: vendored decoder, not UI
 THEME_COLOUR_RE := lv_color(32|16)?_(hex|hex3|make|white|black|mix|mix32|16_16_mix|lighten|darken|hsv_to_rgb|from_int|to_hsv|premultiply)[[:space:]]*\(|lv_color(32|16)_t[[:space:]]+[A-Za-z_0-9]+[[:space:]]*=[[:space:]]*\{|\(lv_color(32|16)_t\)[[:space:]]*\{|lv_palette_[a-z]+[[:space:]]*\(|LV_COLOR_MAKE[[:space:]]*\(|theme_(color|accent)_from_(rgb|hsv)[[:space:]]*\([[:space:]]*(0x|[0-9])|\(lv_color_t\)[[:space:]]*\{|lv_color_t[[:space:]]+[A-Za-z_0-9]+[[:space:]]*=[[:space:]]*\{|(\.|->)(red|green|blue)[[:space:]]*=[^=]|\[[0-2]\][[:space:]]*=[[:space:]]*0x[0-9A-Fa-f]{2}
 check-theme:
@@ -85,9 +80,7 @@ check-theme:
 
 # the small library that lets a theme see the music (discfw/soundtap); it goes into the image next to mq_ui
 TAP_DIR := $(APP)/../discfw/soundtap
-ifdef DISCFW
 mq_ui: | $(TAP_DIR)/libdisco-soundtap.so
-endif
 $(TAP_DIR)/libdisco-soundtap.so: $(TAP_DIR)/soundtap.c $(TAP_DIR)/Makefile
 	$(MAKE) --no-print-directory -C $(TAP_DIR) CROSS=$(CROSS)
 
@@ -102,20 +95,14 @@ mq_ui: $(OBJS)
 	   echo "size: $$(stat -c%s $@)"; \
 	   echo "built: $$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
 	   echo "cc: $$($(CC) --version | head -1)"; \
-	   echo "src_md5: $$(cat $(APP_SRCS) $(APP)/*.h $(APP)/vendor/aptx/bluealsa $(APP)/vendor/aptx/libfreeaptx.so.0 2>/dev/null | md5sum | cut -d' ' -f1)"; \
+	   echo "src_md5: $$(cat $(APP_SRCS) $(APP)/*.h | md5sum | cut -d' ' -f1)"; \
 	 } > $@.manifest
 	@cat $@.manifest
 
-# Boot-selector probe (installed read-only at /opt/diskos/bin/diskos-bootprobe by the installer).
-diskos-bootprobe: $(APP)/tools/diskos_bootprobe.c
-	$(CC) -Os -static -Wall -Wextra -Werror $(FP_FLAGS) -o $@ $<
-	$(CROSS)strip $@ || true
-	@md5sum $@
-
-# Artwork helper (installed read-only at /opt/diskos/bin/diskos-artdec): extracts + decodes covers in its own
-# process so no stock ffmpeg is needed (stock V2.57's ffmpeg has no image decoders). stb_image.h is vendored.
+# Artwork helper (installed at /opt/diskos/bin/diskos-artdec): extracts and decodes covers in its own process, so a broken
+# picture or a very large one can't take the interface down. stb_image.h is vendored.
 diskos-artdec: $(APP)/tools/diskos_artdec.c $(APP)/tools/stb_image.h
-	$(CC) -O2 -static -Wall -Wextra -Werror $(REPRO_FLAGS) $(FP_FLAGS) -o $@ $< -lm
+	$(CC) -O2 -static -Wall -Wextra -Werror $(GUARD) $(REPRO_FLAGS) $(FP_FLAGS) -o $@ $< -lm
 	$(CROSS)strip $@ || true
 	@md5sum $@
 
@@ -128,10 +115,10 @@ sendspin-crypto-test: $(APP)/tests/sendspin_crypto_test.c $(SS_HOST_SRCS) $(APP)
 	$(APP)/tests/host_build/sendspin_crypto_test
 sendspin-host: $(APP)/sendspin.c $(SS_HOST_SRCS) $(APP)/sendspin_crypto.h
 	@mkdir -p $(APP)/tests/host_build
-	$(CC) -O2 -Wall -std=gnu11 -D_GNU_SOURCE -DSS_STANDALONE $(if $(DISCFW),-DDISKOS_DISCFW) -I$(APP) -o $(APP)/tests/host_build/sendspin $(APP)/sendspin.c $(SS_HOST_SRCS) -lm
+	$(CC) -O2 -Wall -std=gnu11 -D_GNU_SOURCE -DSS_STANDALONE -I$(APP) -o $(APP)/tests/host_build/sendspin $(APP)/sendspin.c $(SS_HOST_SRCS) -lm
 .PHONY: checkpunct
 checkpunct:   # app text only; generated font sources intentionally describe Unicode glyphs
-	@if grep -rnP '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}]' $(filter-out $(APP)/font_%,$(APP_SRCS)) $(APP)/*.h; then \
+	@if grep -rnP '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}]' $(filter-out $(APP)/font_% $(wildcard $(APP)/themes/*/font_*.c),$(APP_SRCS)) $(APP)/*.h; then \
 	  echo "checkpunct: FAIL (AI-tell/tofu punctuation above)"; exit 1; else echo "checkpunct: clean"; fi
 
 $(APP)/sqlite3.o: $(APP)/sqlite3.c
@@ -139,21 +126,29 @@ $(APP)/sqlite3.o: $(APP)/sqlite3.c
 $(APP)/boomshine/%.o: $(APP)/boomshine/%.c $(APP)/boomshine/game.h $(APP)/boomshine/fonts.h
 	$(CC) $(BOOM_FLAGS) -c $< -o $@
 
+$(LVGL)/src/%.o: CFLAGS += -fno-stack-protector
 # the loops that touch every pixel: speed before size
 $(LVGL)/src/draw/sw/%.o: CFLAGS += -O2
 $(LVGL)/src/libs/gif/%.o: CFLAGS += -O2
 $(APP)/gif_saver.o: CFLAGS += -DSAVER_DIR='"$(APP)/assets/saver"'
 $(APP)/gif_saver.o: $(APP)/assets/saver/disco-ball.gif
 $(APP)/fb_pan.o: CFLAGS += -O2
-$(APP)/tide.o $(APP)/blink.o $(APP)/own_theme.o $(APP)/roulette_table.o: CFLAGS += -O2
+$(APP)/tide.o $(APP)/themes/blink/blink.o $(APP)/own_theme.o $(APP)/roulette_table.o: CFLAGS += -O2
 $(APP)/artdec_inproc.o: CFLAGS += -O2
+
+# written only when the themes are others than last time, so that a build without changes compiles nothing
+$(APP)/themes/list.inc: FORCE
+	@echo '$(foreach t,$(THEMES),THEME($(t)))' | cmp -s - $@ || echo '$(foreach t,$(THEMES),THEME($(t)))' > $@
+$(APP)/theme_modules.o: $(APP)/themes/list.inc
+FORCE:
+.PHONY: FORCE
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
 	rm -f $(TAP_DIR)/libdisco-soundtap.so
-	rm -f $(OBJS) $(OBJS:.o=.d) mq_ui mq_ui.debug mq_ui.manifest ipodos-ui diskos-bootprobe diskos-artdec
+	rm -f $(OBJS) $(OBJS:.o=.d) $(APP)/themes/list.inc mq_ui mq_ui.debug mq_ui.manifest diskos-artdec
 -include $(patsubst %.o,%.d,$(filter %.o,$(OBJS)))
 
 # Native render/action diagnostics. Explicitly separate from the production theme/cross-build gates.
@@ -182,9 +177,17 @@ $(HOST_DIR)/host_render.o: $(APP)/tests/host_render.c | $(HOST_DIR)
 HOST_OBJS := $(filter-out $(APP)/main.o $(APP)/theme_kit.o $(APP)/config.o $(APP)/art.o $(APP)/queue.o $(APP)/eqstore.o,$(OBJS)) \
              $(HOST_DIR)/main.o $(HOST_DIR)/theme_kit.o $(HOST_DIR)/config.o $(HOST_DIR)/art.o $(HOST_DIR)/queue.o $(HOST_DIR)/eqstore.o $(HOST_DIR)/host_render.o
 host-render: $(HOST_OBJS)
-	$(CC) $(LDFLAGS) -o $(HOST_DIR)/host-render $(HOST_OBJS) $(LDLIBS) -lcrypt -Wl,--wrap=lv_obj_set_local_style_prop,--wrap=ssdb_open,--wrap=ui_play_list,--wrap=mdb_song_count,--wrap=ui_seek_to,--wrap=ui_set_volume,--wrap=ui_display_is_off,--wrap=ipc_get_state,--wrap=ui_is_playing,--wrap=ui_transport_command,--wrap=ipc_send_cmd,--wrap=fw_custom_peq_writable,--wrap=fw_custom_peq_curve_writable,--wrap=mdb_get_peq_ex,--wrap=mdb_get_peq_readonly,--wrap=mdb_song_accent,--wrap=art_make_all_ex_gen,--wrap=art_make_all_sharp,--wrap=wifi_radio_live,--wrap=bt_state,--wrap=wifi_toggle,--wrap=bt_toggle,--wrap=artcache_get_thumb,--wrap=artcache_get_cover,--wrap=ui_local_playback_allowed,--wrap=mdb_song_rates
+	$(CC) $(LDFLAGS) -o $(HOST_DIR)/host-render $(HOST_OBJS) $(LDLIBS) -lcrypt -Wl,--wrap=lv_obj_set_local_style_prop,--wrap=ssdb_open,--wrap=ui_play_list,--wrap=mdb_song_count,--wrap=ui_seek_to,--wrap=ui_set_volume,--wrap=ui_display_is_off,--wrap=ipc_get_state,--wrap=ui_is_playing,--wrap=ui_transport_command,--wrap=ipc_transport,--wrap=mdb_get_peq_readonly,--wrap=mdb_song_accent,--wrap=art_make_all_ex_gen,--wrap=art_make_all_sharp,--wrap=wifi_radio_live,--wrap=bt_state,--wrap=wifi_toggle,--wrap=bt_toggle,--wrap=artcache_get_thumb,--wrap=artcache_get_cover,--wrap=ui_local_playback_allowed,--wrap=mdb_song_rates
 .PHONY: host-render
+# The interface as it is, with a way in for tests/robot.py. Never for a Disc: `make robot` refuses its compiler.
+$(HOST_DIR)/robot.o: $(APP)/tests/robot.c | $(HOST_DIR)
+	$(CC) $(CFLAGS) -DDISKOS_HOST -Werror -c $< -o $@
+ROBOT_OBJS := $(filter-out $(APP)/theme_kit.o,$(OBJS)) $(HOST_DIR)/theme_kit.o $(HOST_DIR)/robot.o
+robot: $(ROBOT_OBJS)
+	@[ -z "$(CROSS)" ] || { echo "robot: only for this computer (CROSS=)"; exit 1; }
+	$(CC) $(LDFLAGS) -Wl,--wrap=lv_timer_handler,--wrap=ui_set_source_mode -o $(HOST_DIR)/robot $(ROBOT_OBJS) $(LDLIBS)
+.PHONY: robot
 -include $(HOST_DIR)/*.d
 
 $(APP)/vendor/smb-build/libsmb2.a: $(wildcard $(APP)/vendor/libsmb2/lib/*.c) $(wildcard $(APP)/vendor/libsmb2/include/smb2/*.h) $(APP)/tools/build_smb.py
-	python3 $(APP)/tools/build_smb.py --cc '$(CC)' --flags '$(REPRO_FLAGS) $(FP_FLAGS)' --out $(APP)/vendor/smb-build
+	python3 $(APP)/tools/build_smb.py --cc '$(CC)' --flags '$(GUARD) $(REPRO_FLAGS) $(FP_FLAGS)' --out $(APP)/vendor/smb-build

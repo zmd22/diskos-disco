@@ -1,0 +1,34 @@
+# Tests every pull request and everything that reaches dev-discfw. It only tests: it can't write to the repository, and it builds no
+# image and publishes nothing (that is publish.yml, started by hand).
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [dev-discfw]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: What the tests need
+        run: sudo env "PATH=$PATH" python3 tools/disco setup tests
+      - name: All tests
+        run: sudo env "PATH=$PATH" python3 tools/disco test
+      - name: What the failed ones said
+        if: failure()
+        run: sudo tail -n 40 /var/tmp/disco/failed/*.log /var/tmp/disco/build-*.log 2> /dev/null || true

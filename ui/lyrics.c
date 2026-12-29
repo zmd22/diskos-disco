@@ -3,18 +3,17 @@
 #include "screenmgr.h"
 #include "screens.h"
 #include "theme.h"
+#include "theme_module.h"
 #include "sdio.h"
 #include "ipc.h"
 #include "musicdb.h"
 #include "config.h"
 #include "lrc.h"
 #include "lyrics_fx.h"
-#include "braun.h"
-#include "zune_dial.h"
 #include "theme_kit.h"
-LV_FONT_DECLARE(font_zune_light_40)
-LV_FONT_DECLARE(font_zune_light_32)
-LV_FONT_DECLARE(font_zune_light_18)
+
+
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -489,7 +488,7 @@ static void z_plain(const char *txt) {                             /* untimed: t
     z_top("LYRICS \xC2\xB7 NOT SYNCED", 1);
 }
 /* block-text mode: one label (status messages, untimed lyrics) */
-static int g_zplain_next;                                          /* Zune: the next show_text is lyrics, not a message */
+static int g_zplain_next;                                          /* Pivot: the next show_text is lyrics, not a message */
 static void show_text(const char *txt)
 {
     lyrics_fx_unbind(&g_word_fx);
@@ -505,7 +504,7 @@ static void show_text(const char *txt)
         g_lcur = -2;
         return;
     }
-    if (th_zune()) {
+    if (pivot()) {
         int plain = g_zplain_next;
         g_zplain_next = 0;
         g_nll = 0;
@@ -541,7 +540,7 @@ static int show_timed(const char *lrc)
         show_text(g_lplain[0] ? g_lplain : "No lyrics found.");
         return 0;
     }
-    if (th_zune()) {
+    if (pivot()) {
         /* The same continuous lyric list, in Zune's large typography. Keeping
          * rows alive makes both forward and backward line taps predictable. */
         z_show(g_scroll, 1);
@@ -557,8 +556,8 @@ static int show_timed(const char *lrc)
         lv_obj_set_width(l, 280);
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(l, th_zune() ? zune_font(&font_zune_light_32) :
-                                  th_braun() ? br_font(20, 0) : th_classic() ? TF(UI_24) : ui_font_cjk(20), 0);
+        lv_obj_set_style_text_font(l, pivot() ? ui_font_intl(pivot_face(PIVOT_LIGHT_32)) :
+                                  plate() ? plate()->font(20, 0) : themed()->lyrics_font ? theme_font(themed()->lyrics_font) : ui_font_cjk(20), 0);
         lv_obj_set_style_text_line_space(l, 6, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
         lv_obj_set_style_text_opa(l, 170, 0);
@@ -901,7 +900,7 @@ void lyrics_poll(lv_timer_t *t)
     pthread_mutex_unlock(&g_ly_mu);
     if (!ready) {
         /* still fetching: reflect the phase so the wait isn't a silent "Checking SD card..." */
-        if (inflight && th_zune() && g_scroll) z_message_for(phase ? "Searching online..." : "Checking SD card...");
+        if (inflight && pivot() && g_scroll) z_message_for(phase ? "Searching online..." : "Checking SD card...");
         else if (inflight && g_text) lv_label_set_text(g_text, phase ? "Searching online..." : "Checking SD card...");
         return;
     }
@@ -934,7 +933,7 @@ void lyrics_create(lv_obj_t *root)
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
-    if (!th_zune()) ui_header(root, "Lyrics");   /* shared standard header (Zune: none - the lyrics own the screen) */
+    if (!pivot()) ui_header(root, "Lyrics");   /* shared standard header (Pivot: none - the lyrics own the screen) */
 
     g_scroll = lv_obj_create(root);
     lv_obj_remove_style_all(g_scroll);
@@ -949,15 +948,15 @@ void lyrics_create(lv_obj_t *root)
     lv_obj_set_width(g_text, 280);
     lv_label_set_long_mode(g_text, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(g_text, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(g_text, th_classic() ? TF(UI_24) : ui_font_cjk(20), 0);   /* larger; CJK lyrics render via Source Han Sans fallback */
+    lv_obj_set_style_text_font(g_text, themed()->lyrics_font ? theme_font(themed()->lyrics_font) : ui_font_cjk(20), 0);   /* larger; CJK lyrics render via Source Han Sans fallback */
     lv_obj_set_style_text_color(g_text, TC(TEXT_LYRICS), 0);
     lv_obj_set_style_text_line_space(g_text, 6, 0);
     lv_label_set_text(g_text, "");
-    if (th_braun()) {                                              /* Braun: the lyrics on the off-white segment, dark Inter */
-        br_face(root);
+    if (plate()) {                                              /* Plate: the lyrics on the off-white segment, dark Inter */
+        plate()->face(root);
         kit_keep(g_scroll);                                        /* text on the panel, no box round it */
-        lv_obj_move_to_index(br_segment(root, 72), 0);
-        lv_obj_set_style_text_font(g_text, br_font(20, 0), 0);
+        lv_obj_move_to_index(plate()->segment(root, 72), 0);
+        lv_obj_set_style_text_font(g_text, plate()->font(20, 0), 0);
         lv_obj_set_style_text_color(g_text, TC(TEXT_PRIMARY), 0);
         lv_obj_set_style_text_line_space(g_text, 8, 0);
     }
@@ -966,7 +965,7 @@ void lyrics_create(lv_obj_t *root)
     lv_obj_set_width(g_lines_box, 280);
     lv_obj_set_height(g_lines_box, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(g_lines_box, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(g_lines_box, th_zune() ? 20 : 16, 0);
+    lv_obj_set_style_pad_row(g_lines_box, pivot() ? 20 : 16, 0);
     lv_obj_set_style_pad_top(g_lines_box, 100, 0);
     lv_obj_set_style_pad_bottom(g_lines_box, 110, 0);
     lv_obj_remove_flag(g_lines_box, LV_OBJ_FLAG_CLICKABLE);
@@ -976,14 +975,14 @@ void lyrics_create(lv_obj_t *root)
     lv_obj_add_event_cb(g_scroll, scroll_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(g_scroll, scroll_cb, LV_EVENT_PRESS_LOST, NULL);
     lv_obj_add_event_cb(g_scroll, scroll_cb, LV_EVENT_SCROLL_END, NULL);
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_set_pos(g_scroll, 30, 56);
         lv_obj_set_size(g_scroll, 300, 270);       /* the untimed list */
         lv_obj_set_x(g_lines_box, 10);
         lv_obj_set_style_pad_top(g_scroll, 22, 0);
         lv_obj_set_style_pad_bottom(g_scroll, 80, 0);
         lv_obj_set_width(g_text, 300);
-        lv_obj_set_style_text_font(g_text, zune_font(&font_zune_light_18), 0);
+        lv_obj_set_style_text_font(g_text, ui_font_intl(pivot_face(PIVOT_LIGHT_18)), 0);
         lv_obj_set_style_text_color(g_text, TC(TEXT_PRIMARY), 0);
         lv_obj_set_style_text_line_space(g_text, 12, 0);
         for (int k = 0; k < 2; k++) {                                                  /* fades over the list's ends */
@@ -1000,7 +999,7 @@ void lyrics_create(lv_obj_t *root)
             lv_obj_set_style_bg_grad_opa(f, k ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
             lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE);
         }
-        zune_rim(root, SCR_LYRICS, 1);                                               /* above the fades */
+        pivot()->rim(root, SCR_LYRICS, 1);                                               /* above the fades */
         g_ztop = lv_label_create(root);
         lv_label_set_text(g_ztop, "");
         lv_obj_set_width(g_ztop, 220);
@@ -1020,11 +1019,11 @@ void lyrics_create(lv_obj_t *root)
         lv_obj_set_width(g_znext, 280);
         lv_label_set_long_mode(g_znext, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(g_znext, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(g_znext, zune_font(TF(UI_14)), 0);
+        lv_obj_set_style_text_font(g_znext, ui_font_intl(TF(UI_14)), 0);
         lv_obj_set_style_text_color(g_znext, TC(TEXT_MUTED), 0);
         g_zbig = lv_label_create(root);
         lv_label_set_text(g_zbig, "");
-        lv_obj_set_style_text_font(g_zbig, zune_font(&font_zune_light_32), 0);
+        lv_obj_set_style_text_font(g_zbig, ui_font_intl(pivot_face(PIVOT_LIGHT_32)), 0);
         lv_obj_set_style_text_color(g_zbig, TC(TEXT_PRIMARY), 0);
         lv_obj_align(g_zbig, LV_ALIGN_TOP_MID, 0, 138);
         g_zhint = lv_label_create(root);

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "theme_module.h"
 #include "screenmgr.h"
 #include "simple_theme.h"
 /* Listening Stats (built in, opened from its landing page like Boomshine).
@@ -19,7 +20,6 @@
 #include "musicdb.h"
 #include "artcache.h"
 #include "curvelist.h"
-#include "zune_dial.h"
 #include "art.h"
 #include "sqlite3.h"
 #include "textutil.h"
@@ -34,7 +34,6 @@
 #include <unistd.h>
 #include "monotime.h"
 #include "theme_kit.h"
-#include "classic.h"
 #include "disco.h"
 
 #ifndef STATS_DB_PATH
@@ -131,7 +130,7 @@ void stats_flush(void) {
 /* Stats keeps its Disco typography and component geometry under Null; only
  * semantic colours follow the selected Null palette. */
 static const lv_font_t *stats_font(theme_font_role_t role) {
-    return th_null() ? theme_font_default(role) : theme_font(role);
+    return blocks() ? theme_font_default(role) : theme_font(role);
 }
 #undef TF
 #define TF(role) stats_font(THEME_FONT_##role)
@@ -510,15 +509,15 @@ static lv_obj_t *box(lv_obj_t *p, int x, int y, int w, int h, int r, lv_color_t 
 /* This screen looks after itself in every theme (kit_bare on its lists): the faces are resolved here, so what is measured
  * is what is drawn, and the theme's styling pass doesn't take its blocks for headers, rows and cards. */
 static const lv_font_t *face(const lv_font_t *f) {
-    const lv_font_t *t = th_null() ? NULL : theme_font_substitute(f);
+    const lv_font_t *t = blocks() ? NULL : theme_font_substitute(f);
     return t ? t : f;
 }
 static const lv_font_t *name_font(int px) {                                   /* titles and names: any script */
-    if (th_dunkel()) return px >= 28 ? TF(UI_28) : px >= 24 ? TF(UI_24) : px >= 20 ? TF(USER_20) : TF(UI_16);
+    if (th_dunkel_family()) return px >= 28 ? TF(UI_28) : px >= 24 ? TF(UI_24) : px >= 20 ? TF(USER_20) : TF(UI_16);
     return face(ui_font_cjk(px));
 }
 static int flat(void) {                                                         /* Dunkel, Tide, Blink: text without boxes */
-    return th_dunkel();
+    return th_dunkel_family();
 }
 /* a name that is too long passes by three times and then rests as "...", so nothing keeps the processor busy */
 static void name_rest(lv_anim_t *a) {
@@ -666,7 +665,7 @@ static const lv_image_dsc_t *cover_image(const char *path, int size) {
 }
 /* the cover's colour, for the Wrapped dots: the thumb's most colourful pixels, lifted so a dot reads on the canvas */
 static lv_color_t cover_colour(const char *path) {
-    if (th_classic()) return TC(TEXT_PRIMARY);   /* Graphite: one ink, never the cover's colour */
+    if (themed()->one_ink) return TC(TEXT_PRIMARY);
     const lv_image_dsc_t *img = cover_image(path, 42);
     if (!img) return TC(ACCENT_PRIMARY);
     long acc[3] = { 0, 0, 0 }, wsum = 0;
@@ -752,14 +751,14 @@ static lv_obj_t *row(lv_obj_t *list) {
     lv_obj_set_size(r, ROW_W, ROW_H);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                                     /* rows_fit() places it */
     lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    if (th_classic()) {
-        classic_row_style(r);
+    if (themed()->column) {
+        themed()->column->row_style(r);
         return r;
     }
     lv_obj_set_style_radius(r, 14, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(r, LV_OPA_70, LV_STATE_PRESSED);
-    if (th_braun()) {                                                          /* Braun's thin rule */
+    if (plate()) {                                                          /* Braun's thin rule */
         lv_obj_set_style_radius(r, 0, 0);
         lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(r, 1, 0);
@@ -800,10 +799,10 @@ static void rank(lv_obj_t *r, int n) {
 static void row_span(int y1, int y2, int *l, int *r) {
     int up = abs(y1 + 10 - 180), dn = abs(y2 - 10 - 180), far = up > dn ? up : dn;
     int half = far < 176 ? curvelist_circle_half(180, far) - 8 : 0;             /* the glass at the row's outer corner */
-    int straight = th_braun() || th_classic(), mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
+    int straight = plate() || themed()->column, mode = straight ? 1 : curvelist_disco_scroll(), w, shift;
     if (half < 112) half = 112;                                                  /* on its way out: never narrower */
     if (mode == 1) {
-        *l = 180 - ROW_W / 2 + (straight || th_dunkel() ? 0 : 6);               /* room for the position dots */
+        *l = 180 - ROW_W / 2 + (straight || th_dunkel_family() ? 0 : 6);               /* room for the position dots */
         *r = 180 + (half < ROW_W / 2 ? half : ROW_W / 2);                       /* the names keep their edge, the counts stay in view */
     } else if (mode == 2 && curvelist_disco_geom(2, y1, y2, ROW_W, &w, &shift)) {
         *l = 180 + shift - w / 2;
@@ -820,7 +819,7 @@ static void row_span(int y1, int y2, int *l, int *r) {
         if (R && *r > R) *r = R;
         if (L && *l < L) *l = L;
     }
-    if (th_null() && y1 < 200 && y2 > 160 && *r > 316) *r = 316;                 /* and of Null's arrow */
+    if (blocks() && y1 < 200 && y2 > 160 && *r > 316) *r = 316;                 /* and of Null's arrow */
     *l = (*l + 2) / 4 * 4;                                                       /* small steps: not every pixel is a new layout */
     *r = *r / 4 * 4;
 }
@@ -1090,8 +1089,8 @@ static void heading(int k) {
     const lv_font_t *f = TF(UI_20);
     lv_obj_t *p = box(b, 0, 12, 0, 38, 19, TC(SURFACE), flat() ? LV_OPA_TRANSP : LV_OPA_COVER);
     lv_obj_t *l = text(p, t, 16, 0, 0, f, TC(ACCENT_PRIMARY), LV_TEXT_ALIGN_LEFT);
-    if (th_zune()) {                                         /* Zune swaps in its own face on entry: measure that one */
-        zune_retype(l);
+    if (pivot()) {                                         /* Zune swaps in its own face on entry: measure that one */
+        pivot()->retype(l);
         f = lv_obj_get_style_text_font(l, 0);
     }
     int tw = text_w(t, f), cw = text_w(LV_SYMBOL_RIGHT, TF(UI_16)), pw = tw + cw + 40;
@@ -1191,12 +1190,12 @@ static void sub_open(int k) {
     g_sub = panel();
     char t[48];
     snprintf(t, sizeof t, "%s", KIND_TITLE[k]);
-    if (th_null()) {
+    if (blocks()) {
         extern lv_obj_t *kit_default_header(lv_obj_t *, const char *, lv_event_cb_t);
         kit_default_header(g_sub, t, sub_back_cb);
     } else ui_header_cb(g_sub, t, sub_back_cb);
     lv_obj_update_layout(g_sub);                                                 /* the rows start below this theme's title */
-    int top = th_blink() ? 90 : th_tide() ? 88 : th_peek() || th_ring() ? 84 : 64;
+    int top = themed()->title_low ? themed()->title_low : 64;
     for (uint32_t i = 0; i < lv_obj_get_child_count(g_sub); i++) {
         lv_obj_t *c = lv_obj_get_child(g_sub, (int32_t)i);
         int low = lv_obj_get_y(c) + lv_obj_get_height(c);
@@ -1216,7 +1215,7 @@ static void sub_open(int k) {
     kit_bare(g_subl);
     curvelist_attach(&g_cl2, g_subl, g_sub, ROW_W);
     curvelist_own_rows(&g_cl2);
-    g_cl2.disco_style = th_null();
+    g_cl2.disco_style = blocks() != NULL;
     lv_obj_add_event_cb(g_subl, fit_cb, LV_EVENT_SCROLL, NULL);
     for (int i = 0; i < kind_n(k); i++) item_row(g_subl, k, i);
     curvelist_update(&g_cl2);
@@ -1298,7 +1297,7 @@ static void wrap_open(int k) {
     for (int i = np - 1; i >= 0; i--) {                                            /* the biggest on top */
         int s = np == 1 ? 150 : B[i].s, x = np == 1 ? 105 : B[i].x, y = np == 1 ? 58 : B[i].y;
         if (np == 2 && i == 0) x = 96;
-        if (th_blink()) {                                                        /* below Blink's skin */
+        if (themed()->page_top) {                         /* below what the theme draws up there */
             x = 180 + (x - 180) * 85 / 100;
             y = 94 + (y - 58) * 85 / 100;
             s = s * 85 / 100;
@@ -1330,7 +1329,7 @@ static void wrap_open(int k) {
     char t2[48];
     snprintf(t2, sizeof t2, "TOP %d %s", n < 5 ? n : 5, k == K_ART ? "ARTISTS" : k == K_ALB ? "ALBUMS" : "SONGS");
     centre(p2, t2, 30, 200, TF(UI_12), TC(ACCENT_PRIMARY));
-    int m5 = n < 5 ? n : 5, top = th_blink() ? 92 : 50, step = (330 - top) / m5, y0;
+    int m5 = n < 5 ? n : 5, top = themed()->page_top ? themed()->page_top : 50, step = (330 - top) / m5, y0;
     if (step > 56) step = 56;
     y0 = top + (330 - top - m5 * step) / 2;
     for (int i = 0; i < m5; i++) {
@@ -1453,7 +1452,7 @@ void stats_create(lv_obj_t *root) {
     kit_bare(g_list);
     curvelist_attach(&g_cl, g_list, root, ROW_W);
     curvelist_own_rows(&g_cl);
-    g_cl.disco_style = th_null();
+    g_cl.disco_style = blocks() != NULL;
     lv_obj_add_event_cb(g_list, fit_cb, LV_EVENT_SCROLL, NULL);   /* after the curve's own handler */
 }
 lv_obj_t *stats_scroller(void) {

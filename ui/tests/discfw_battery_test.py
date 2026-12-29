@@ -42,9 +42,9 @@ class Discd:
                 elif l.startswith("charge "): self.charge.append(l.split()[1]); self.hw = {**self.hw, "skip": int("full" in l)}; self.tick(); self.announce(); c.sendall(f"ok {self.line()}\n".encode())
 with tempfile.TemporaryDirectory(prefix="discfw-bat-") as tmp:
     (pathlib.Path(tmp) / "m.c").write_text(MAIN)
-    subprocess.run(["gcc", "-g", "-w", "-fsanitize=address,undefined", "-DDISKOS_DISCFW", f'-DDISCFW_DATA="{tmp}"', "-DBATTERY_EVERY_MS=200", f"-I{UI}", f"{tmp}/m.c", str(UI / "discfw.c"),
+    subprocess.run(["gcc", "-g", "-w", "-fsanitize=address,undefined", f'-DDISCFW_DATA="{tmp}"', "-DBATTERY_EVERY_MS=200", f"-I{UI}", f"{tmp}/m.c", str(UI / "discfw.c"), str(UI / "sysconfig.c"),
                     "-o", f"{tmp}/run", "-lsqlite3", "-lpthread"] if os.path.exists("/usr/include/sqlite3.h") else
-                   ["gcc", "-g", "-w", "-DDISKOS_DISCFW", f'-DDISCFW_DATA="{tmp}"', "-DBATTERY_EVERY_MS=200", "-DSQLITE_THREADSAFE=1", f"-I{UI}", f"{tmp}/m.c", str(UI / "discfw.c"), str(UI / "sqlite3.c"),
+                   ["gcc", "-g", "-w", f'-DDISCFW_DATA="{tmp}"', "-DBATTERY_EVERY_MS=200", "-DSQLITE_THREADSAFE=1", f"-I{UI}", f"{tmp}/m.c", str(UI / "discfw.c"), str(UI / "sysconfig.c"), str(UI / "sqlite3.c"),
                     "-o", f"{tmp}/run", "-lpthread", "-lm", "-ldl"], check=True)
     d = Discd(f"{tmp}/discd.sock")
     p = subprocess.Popen([f"{tmp}/run"], stdout=open(f"{tmp}/out", "w"), stderr=subprocess.DEVNULL, env={**os.environ, "DISC_RUN_DIR": tmp})

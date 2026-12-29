@@ -25,15 +25,14 @@ harness = r'''
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-static int supported=1, order, shown, saves, hidden, reopened, sync_fail, sends;
+static int order, shown, saves, hidden, reopened, sync_fail, sends;
 static unsigned now;
 static int g_idle_launch;
 static int idle_allow_shutdown(void *c, int handoff){(void)c;(void)handoff;return 1;}
 void stats_flush(void){}
 void eqstore_flush(void){}
 static char message[128];
-int power_supported(void){return supported;}
-void ui_shutdown_screen(void){assert(order==0);order=1;shown++;}
+void ui_shutdown_screen(int restart){assert(!restart);assert(order==0);order=1;shown++;}
 void usage_save(void){assert(order==1);order=2;saves++;}
 void ui_shutdown_hide(void){hidden++;}
 void ui_toast(const char *m){snprintf(message,sizeof message,"%s",m);}
@@ -43,7 +42,7 @@ static void real_quiesce_end(void *c){(void)c;reopened++;}
 static int real_sync_start(void *c){(void)c;assert(order==3);return sync_fail?-1:0;}
 static int real_sync_poll(void *c){(void)c;return 1;}
 static void real_sync_kill(void *c){(void)c;}
-static int real_send(void *c,const char *f){(void)c;(void)f;sends++;return 0;}
+static int real_poweroff(void *c){(void)c;sends++;return 0;}
 static uint32_t real_now(void *c){(void)c;return now;}
 '''
 harness += '\n' + function(power, 'static void real_toast(')
@@ -51,8 +50,7 @@ harness += '\n' + function(power, 'int power_shutdown_request(')
 harness += '\n' + function(main, 'void ui_power_off(')
 harness += r'''
 int main(void){
-    supported=0;ui_power_off();assert(shown==0 && saves==0 && power_shutdown_phase()==PW_OFF);
-    supported=1;message[0]=0;sync_fail=1;ui_power_off();
+    message[0]=0;sync_fail=1;ui_power_off();
     assert(order==3 && shown==1 && saves==1 && message[0]==0);
     assert(power_shutdown_request()<0 && shown==1 && saves==1);
     power_shutdown_tick();assert(power_shutdown_phase()==PW_OFF && hidden==1 && reopened==1);

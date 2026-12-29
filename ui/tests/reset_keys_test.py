@@ -13,7 +13,7 @@ KEEP = {                                                   # whole keys, as regu
     "what was done, not how it looks": r"search_r\d*|runner_best|songs_seen",
 }
 keys = set()
-for f in glob.glob(UI + "/*.c") + glob.glob(UI + "/*.h"):
+for f in glob.glob(UI + "/*.c") + glob.glob(UI + "/*.h") + glob.glob(UI + "/themes/*/*.c"):
     if f.endswith("sqlite3.c"): continue
     t = open(f, errors="replace").read()
     keys |= set(re.findall(r'cfg_(?:get|set)_(?:int|str)(?:_deferred)?\(\s*"(\w+)"', t))
@@ -21,12 +21,12 @@ for f in glob.glob(UI + "/*.c") + glob.glob(UI + "/*.h"):
     keys |= set(re.findall(r'#define \w+_CFG_\w+\s+"(\w+)"', t))
 assert len(keys) > 150, len(keys)
 # names put together while running (theme prefixes, numbered slots)
-MADE = ["dunkel_title_al", "tide_app1", "blink_hint_menu", "peek_mnu", "sm_app3", "dk_app1", "nm_app2", "dm_app1", "sc1", "sc12", "apps_p5", "simple_accent_color"]
+MADE = ["dunkel_title_al", "tide_app1", "blink_hint_menu", "peek_mnu", "ring_hint_menu", "rg_app2", "sm_app3", "dk_app1", "nm_app2", "dm_app1", "sc1", "sc12", "apps_p5", "simple_accent_color"]
 MADE_KEEP = ["eq_name3", "eq0_t4", "eq1_f2", "search_r2", "bt_codecs_001122334455", "scan", "sco", "theme"]
 with tempfile.TemporaryDirectory() as t:
     open(t + "/m.c", "w").write('#include <stdio.h>\nint sys_reset_match(const char *k);\n'
                                 'int main(int c, char **v) { for (int i = 1; i < c; i++) printf("%d\\n", sys_reset_match(v[i])); }')
-    subprocess.run(["cc", "-w", "-std=gnu11", "-D_GNU_SOURCE", "-DSYSTEM_CORE_ONLY", "-DDISKOS_DISCFW", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + UI,
+    subprocess.run(["cc", "-w", "-std=gnu11", "-D_GNU_SOURCE", "-DSYSTEM_CORE_ONLY", "-DLV_CONF_INCLUDE_SIMPLE", "-I" + UI,
                     "-I" + UI + "/lvgl", "-ffunction-sections", "-Wl,--gc-sections", UI + "/system.c", t + "/m.c", "-o", t + "/m"], check=True)
     ask = lambda ks: dict(zip(ks, (l == "1" for l in subprocess.check_output([t + "/m", *ks], text=True).split())))
     got = ask(sorted(keys))

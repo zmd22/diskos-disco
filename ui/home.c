@@ -1,15 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
-#include "null_theme.h"
 #include "battery.h"
 #include "screens.h"
+#include "state.h"
 #include "fork_theme.h"
 #include "theme_kit.h"
-#include "braun.h"
-/* the Zune theme's Home (zune_home.c) */
+#include "theme_module.h"
 #include "own_theme.h"
 #include "theme.h"
-#include "classic.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -17,22 +15,14 @@
 #include <math.h>
 #include <stdlib.h>
 #include "ipc.h"
-#include "braun_home.h"
 #include "disco_saver.h"
-#include "zune_home.h"
 
 LV_FONT_DECLARE(font_weather16)
 static lv_font_t s_wfont;   /* montserrat_14 with the weather-icon font as fallback */
 
-
-
-
-
 static lv_obj_t *g_clock;
-static lv_obj_t *g_clock_sub;
 static lv_obj_t *g_home_bg;      /* full-screen blurred album backdrop (matches Now Playing) */
-static lv_obj_t *g_batt_arc;     /* fine battery arc across the top rim (red + pulsing when low) */
-static battery_arc_t g_battery;
+static battery_arc_t g_battery;  /* fine battery arc across the top rim, red when low */
 static int       g_np_frac = -1; /* now-playing progress 0..1000 drawn round the capsule, -1 = none */
 static lv_obj_t *g_home_scrim;   /* dark overlay over the backdrop so text stays readable */
 static lv_obj_t *g_status;       /* top status row: wifi / bt / battery */
@@ -48,123 +38,6 @@ static lv_obj_t *g_np_state;
 static home_settings_click_cb_t g_settings_cb;
 static lv_color_t g_accent;
 
-/* "something" theme (THEME_TRAIT_MATRIX_CLOCK): a block-matrix clock drawn into one canvas. Two can exist: Home's
- * (handle 0) and the screensaver's (handle 1); each has its own canvas, buffer and AM/PM label. */
-typedef struct {
-    lv_obj_t *canvas, *ampm;
-    uint8_t *buf;
-    int y;
-} mclock_t;
-static mclock_t g_mc[2];
-#define g_mclock (g_mc[0].canvas)
-#define MC_CELL 9      /* 7 px block + 2 px gap */
-#define MC_W   360     /* the full screen width, so the time is centred on the screen itself */
-#define MC_H   63      /* 7 rows */
-static const uint8_t MC_DIGIT[10][7] = {   /* 5x7, bit 4 = leftmost column */
-    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}, {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},
-    {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}, {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
-    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}, {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},
-    {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C} };
-static void mc_block(uint8_t *buf, int px, int cy, uint32_t rgb) {   /* a block at pixel column px, cell row cy */
-    for (int y = 0; y < MC_CELL - 2; y++) for (int x = 0; x < MC_CELL - 2; x++) {
-        uint8_t *p = buf + ((cy * MC_CELL + y) * MC_W + px + x) * 4;
-        p[0] = rgb & 255;
-        p[1] = rgb >> 8 & 255;
-        p[2] = rgb >> 16 & 255;
-        p[3] = 255;
-    }
-}
-/* draw "H:MM" / "HH:MM" centred on the screen. With AM/PM (ampm_w > 0: the label's width) the digits and the label
- * are centred together, and the label's x is returned through *ampm_x. */
-static void mc_draw(mclock_t *m, const char *t, int ampm_w, int *ampm_x) {
-    if (!m->canvas || !m->buf) return;
-    uint8_t *buf = m->buf;
-    int d[4], n = 0;
-    for (const char *c = t; *c && n < 4; c++) if (*c >= '0' && *c <= '9') d[n++] = *c - '0';
-    memset(buf, 0, MC_W * MC_H * 4);
-    if (n >= 3) {
-        int hd = n - 2;
-        /* each digit is 5 blocks + 1 gap, the colon 3 blocks + 1 gap; the last digit has no trailing gap */
-        int width = (hd * 6 + 4 + 2 * 6 - 1) * MC_CELL - 2;
-        /* centre what is LIT, not the cell box: a "1" leaves its outer columns empty, which would push the time
-         * off centre. lead/trail = empty columns at the far left of the first digit / far right of the last. */
-        int lead = 5, trail = 5;
-        for (int r = 0; r < 7; r++) for (int col = 0; col < 5; col++) {
-            if (MC_DIGIT[d[0]][r] >> (4 - col) & 1) {
-                if (col < lead) lead = col;
-            }
-            if (MC_DIGIT[d[n - 1]][r] >> (4 - col) & 1) {
-                if (4 - col < trail) trail = 4 - col;
-            }
-        }
-        int ink = width - (lead + trail) * MC_CELL;
-        int group = ink + (ampm_w > 0 ? 6 + ampm_w : 0);
-        int x = (MC_W - group) / 2 - lead * MC_CELL;
-        if (ampm_x) *ampm_x = x + width - trail * MC_CELL + 6;
-        uint32_t fg = theme_rgb(THEME_CLR_TEXT_PRIMARY), acc = theme_rgb(THEME_CLR_ACCENT_PRIMARY);
-        for (int i = 0; i < n; i++) {
-            if (i == hd) {                               /* the colon: two accent plus signs, one row apart */
-                for (int k = 0; k < 2; k++) {
-                    int cy = k ? 4 : 0;
-                    mc_block(buf, x + MC_CELL, cy, acc);
-                    mc_block(buf, x, cy + 1, acc);
-                    mc_block(buf, x + MC_CELL, cy + 1, acc);
-                    mc_block(buf, x + 2 * MC_CELL, cy + 1, acc);
-                    mc_block(buf, x + MC_CELL, cy + 2, acc);
-                }
-                x += 4 * MC_CELL;
-            }
-            for (int r = 0; r < 7; r++) for (int col = 0; col < 5; col++)
-                if (MC_DIGIT[d[i]][r] >> (4 - col) & 1) mc_block(buf, x + col * MC_CELL, r, fg);
-            x += 6 * MC_CELL;
-        }
-    }
-    lv_obj_invalidate(m->canvas);
-}
-/* a matrix clock on parent at y (handle 0 = Home, 1 = screensaver); 0 on success */
-int mclock_new(int h, lv_obj_t *parent, int y) {
-    if (h < 0 || h > 1) return -1;
-    if (g_mc[h].canvas) return 0;
-    mclock_t *m = &g_mc[h];
-    m->buf = calloc(1, MC_W * MC_H * 4);
-    if (!m->buf) return -1;
-    m->canvas = lv_canvas_create(parent);
-    lv_canvas_set_buffer(m->canvas, m->buf, MC_W, MC_H, LV_COLOR_FORMAT_ARGB8888);
-    lv_obj_set_pos(m->canvas, 0, y);
-    m->y = y;
-    m->ampm = lv_label_create(parent);
-    lv_label_set_text(m->ampm, "");
-    lv_obj_set_style_text_font(m->ampm, TF(UI_12), 0);
-    lv_obj_set_style_text_color(m->ampm, TC(TEXT_SECONDARY), 0);
-    return 0;
-}
-/* draw the time ("H:MM", "HH:MM", with " AM"/" PM" shown beside the digits) */
-void mclock_set(int h, const char *time_text) {
-    if (h < 0 || h > 1 || !g_mc[h].canvas) return;
-    mclock_t *m = &g_mc[h];
-    const char *a = time_text ? strpbrk(time_text, "AaPp") : NULL;
-    const char *mer = (a && (a[1] == 'M' || a[1] == 'm')) ? (a[0] == 'A' || a[0] == 'a' ? "AM" : "PM") : "";
-    int ax = 0;
-    lv_label_set_text(m->ampm, mer);
-    lv_obj_update_layout(m->ampm);
-    mc_draw(m, time_text ? time_text : "", mer[0] ? lv_obj_get_width(m->ampm) : 0, &ax);
-    lv_obj_set_pos(m->ampm, ax, m->y + MC_H - lv_obj_get_height(m->ampm) - 2);   /* on the clock's baseline */
-}
-void mclock_place(int h, int y, int shown) {
-    if (h < 0 || h > 1 || !g_mc[h].canvas) return;
-    mclock_t *m = &g_mc[h];
-    m->y = y;
-    lv_obj_set_y(m->canvas, y);
-    lv_obj_set_y(m->ampm, y + MC_H - lv_obj_get_height(m->ampm) - 2);
-    if (shown) {
-        lv_obj_remove_flag(m->canvas, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(m->ampm, LV_OBJ_FLAG_HIDDEN);
-    }
-    else     {
-        lv_obj_add_flag(m->canvas, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(m->ampm, LV_OBJ_FLAG_HIDDEN);
-    }
-}
 
 static void nav_event_cb(lv_event_t *e)
 {
@@ -196,7 +69,7 @@ __attribute__((unused)) static void settings_event_cb(lv_event_t *e)
 static void pp_event_cb(lv_event_t *e)
 {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-        if (ui_transport_command("0201000C0000") == 0) ui_pp_glyph(g_np_state, ui_pp_icon_playing(ui_is_playing()));
+        if (ui_transport_command(PLAYER_TOGGLE) == 0) ui_pp_glyph(g_np_state, ui_pp_icon_playing(ui_is_playing()));
     }
 }
 
@@ -281,84 +154,6 @@ void home_set_settings_click_cb(home_settings_click_cb_t cb)
     g_settings_cb = cb;
 }
 
-/* the last status the Home screens were given, for anything else that shows it (Dunkel's menu) */
-static char g_st_time[24], g_st_wx[96];
-static int g_st_batt = -1, g_st_chg;
-void home_status_now(char *t, size_t tn, int *batt, int *chg, char *wx, size_t wn) {
-    if (t) snprintf(t, tn, "%s", g_st_time);
-    if (batt) *batt = g_st_batt;
-    if (chg) *chg = g_st_chg;
-    if (wx) snprintf(wx, wn, "%s", g_st_wx);
-}
-void home_set_clock(const char *time_text, const char *sub_text)
-{
-    snprintf(g_st_time, sizeof g_st_time, "%s", time_text ? time_text : "");
-    if (th_braun()) {
-        bhome_set_clock(time_text, sub_text);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_clock(time_text, sub_text);
-        return;
-    }
-    if (th_classic()) {
-        chome_set_clock(time_text);
-        return;
-    }
-    if (th_null()) {
-        null_home_clock(time_text);
-        return;
-    }
-    if (th_disco_family()) {
-        dhome_set_clock(time_text, sub_text);
-        return;
-    }
-    if (g_clock) lv_label_set_text(g_clock, time_text ? time_text : "--:--");
-    if (g_clock_sub) lv_label_set_text(g_clock_sub, sub_text ? sub_text : "");
-}
-
-/* "<icon>  14°C  Partly cloudy" -> "<icon>  14°C": the icon and temperature only (the condition dropped) */
-static void wx_short(const char *in, char *out, size_t cap) {
-    if (!in) {
-        out[0] = 0;
-        return;
-    }
-    const char *a = strstr(in, "  ");
-    const char *b = a ? strstr(a + 2, "  ") : NULL;
-    size_t n = b ? (size_t)(b - in) : strlen(in);
-    if (n >= cap) n = cap - 1;
-    memcpy(out, in, n);
-    out[n] = 0;
-}
-void home_set_weather(const char *text)
-{
-    char s[96];
-    wx_short(text, s, sizeof s);
-    snprintf(g_st_wx, sizeof g_st_wx, "%s", s);
-    if (th_braun()) {
-        const char *p = s;
-        while (*p == ' ') p++;
-        bhome_set_weather(p);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_weather(s);
-        return;
-    }
-    if (th_classic()) return;
-    if (th_null()) {
-        null_home_weather(s);
-        return;
-    }
-    if (th_disco_family()) {
-        dhome_set_weather(s);
-        return;
-    }
-    if (g_weather) lv_label_set_text(g_weather, s);          /* icon + temperature, above the clock */
-}
-
-/* Update the top status row. batt 0-100, charging/wifi/bt are booleans. */
-
 /* ---- battery arc: glow when low -------------------------------------------------------------------- */
 /* ---- now-playing progress traced round the capsule --------------------------------------------------
  * Starts at the art circle (left end, mid-height), runs right along the top, round the right end, back
@@ -421,166 +216,77 @@ static void np_progress_tick(lv_timer_t *t) {
     }
 }
 
-void home_set_status(int batt, int charging, int wifi, int bt)
-{
-    g_st_batt = batt;
-    g_st_chg = charging;
-    if (th_braun()) {
-        bhome_set_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (th_classic()) {
-        chome_set_status(batt, charging);
-        return;
-    }
-    if (th_null()) {
-        null_home_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (th_disco_family()) {
-        dsaver_set_status(batt, charging, wifi, bt);
-        if (own_theme()) own_theme()->saver_battery(batt, charging);
-        dhome_set_status(batt, charging, wifi, bt);
-        return;
-    }
-    if (!g_status) return;
+static void status_show(lv_obj_t *l) {
+    const disc_status_t *s = state_status();
+    const char *bs = s->batt >= 90 ? LV_SYMBOL_BATTERY_FULL :
+                     s->batt >= 65 ? LV_SYMBOL_BATTERY_3 :
+                     s->batt >= 40 ? LV_SYMBOL_BATTERY_2 :
+                     s->batt >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
     char buf[80];
-    char *p = buf;
-    *p = 0;
-    if (wifi) {
-        p += sprintf(p, LV_SYMBOL_WIFI "  ");
-    }
-    if (bt)   {
-        p += sprintf(p, LV_SYMBOL_BLUETOOTH "  ");
-    }
-    const char *bs = batt >= 90 ? LV_SYMBOL_BATTERY_FULL :
-                     batt >= 65 ? LV_SYMBOL_BATTERY_3 :
-                     batt >= 40 ? LV_SYMBOL_BATTERY_2 :
-                     batt >= 15 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-    /* while charging show just the bolt + % (the % gives the level); a bolt jammed against the
+    /* while charging show just the bolt (the arc gives the level); a bolt jammed against the
      * battery glyph looked mashed. Not charging -> the battery-level glyph. */
-    if (batt >= 0) p += sprintf(p, "%s", charging ? LV_SYMBOL_CHARGE : bs);   /* the arc shows the level */
-    if (strcmp(lv_label_get_text(g_status), buf)) lv_label_set_text(g_status, buf);
-    if (g_batt_arc && batt >= 0) {
-        battery_arc_set(&g_battery, batt, charging);
-    }
+    snprintf(buf, sizeof buf, "%s%s%s", s->wifi ? LV_SYMBOL_WIFI "  " : "", s->bt ? LV_SYMBOL_BLUETOOTH "  " : "",
+             s->batt < 0 ? "" : s->charging ? LV_SYMBOL_CHARGE : bs);
+    if (strcmp(lv_label_get_text(l), buf)) lv_label_set_text(l, buf);
+    battery_arc_set(&g_battery, s->batt, s->charging);
 }
 
 static lv_obj_t *g_hb_lib, *g_hb_srch;   /* Library / Search, recoloured with the album */
-void home_set_now_playing(const char *title, const char *artist,
-                          lv_color_t accent, bool playing)
-{
-    if (th_braun()) {
-        bhome_set_now_playing(title, artist, playing);
-        return;
-    }
-    if (th_zune()) {
-        zhome_set_now_playing(title, artist, playing);
-        return;
-    }
-    if (th_classic()) {
-        chome_set_now_playing(title, artist, playing);
-        return;
-    }
-    if (th_null()) {
-        null_home_update(title, artist, playing);
-        return;
-    }
-    if (th_disco_family()) {
-        dhome_set_now_playing(title, artist, accent, playing);
-        return;
-    }
-    g_accent = accent;
+static void accent_paint(void) {
+    if (!g_np_title) return;
+    g_accent = ui_current_accent();
     ring_button_style(g_hb_lib);
-    ring_button_style(g_hb_srch);   /* the buttons follow the album colour */
-
-    if (g_np_title) {
-        const char *nt = title ? title : "Not Playing";
-        if (strcmp(lv_label_get_text(g_np_title), nt)) {
-            lv_label_set_text(g_np_title, nt);
-            ui_music_scroll(g_np_title);
-            ui_music_scroll(g_np_artist);
-
-        }
-        lv_obj_set_style_text_color(g_np_title, title ? accent : TC(TEXT_DISABLED), 0);   /* idle: quiet grey */
+    ring_button_style(g_hb_srch);
+    lv_obj_set_style_text_color(g_np_title, state_song()->have ? g_accent : TC(TEXT_DISABLED), 0);   /* idle: quiet grey */
+    lv_obj_set_style_arc_color(g_ring, g_accent, LV_PART_INDICATOR);
+    lv_obj_set_style_text_color(g_np_state, g_accent, 0);
+    lv_obj_set_style_bg_color(g_np_thumb, g_accent, 0);
+    if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, g_accent, LV_PART_INDICATOR);
+}
+static void song_show(lv_obj_t *l) {
+    const disc_song_t *s = state_song();
+    const char *title = s->have ? s->title : "Not Playing";
+    int another = strcmp(lv_label_get_text(l), title);
+    if (another) {
+        lv_label_set_text(l, title);
+        ui_music_scroll(l);
     }
-    if (g_ring) lv_obj_set_style_arc_color(g_ring, accent, LV_PART_INDICATOR);
-    if (g_np_state) lv_obj_set_style_text_color(g_np_state, accent, 0);
-    if (g_np_artist && strcmp(lv_label_get_text(g_np_artist), artist ? artist : "")) {
-        lv_label_set_text(g_np_artist, artist ? artist : "");
+    if (another || strcmp(lv_label_get_text(g_np_artist), s->artist)) {
+        lv_label_set_text(g_np_artist, s->artist);
         ui_music_scroll(g_np_artist);
     }
-    if (g_np_state) lv_label_set_text(g_np_state, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-
-    if (g_np_thumb) lv_obj_set_style_bg_color(g_np_thumb, accent, 0);
-    if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, accent, LV_PART_INDICATOR);
+    accent_paint();
+}
+static void play_show(lv_obj_t *l) {
+    ui_pp_glyph(l, state_play()->icon);
 }
 
-/* repaint the now-playing capsule with the live accent (called from ui.c apply_accent so
- * Home tracks the same colour as Now Playing - static or album-dynamic). */
-void home_set_accent(lv_color_t accent)
-{
-    if (th_zune()) {
-        home_shortcuts_refresh();
-        return;
-    }
-    if (th_braun()) return;                                  /* Braun: orange only */
-    if (th_disco_family()) {
-        dhome_set_accent(accent);
-        return;
-    }
-    g_accent = accent;
-    if (g_ring) lv_obj_set_style_arc_color(g_ring, accent, LV_PART_INDICATOR);
-    if (g_np_title) lv_obj_set_style_text_color(g_np_title, accent, 0);
-    if (g_np_state) lv_obj_set_style_text_color(g_np_state, accent, 0);
-    if (g_np_thumb) lv_obj_set_style_bg_color(g_np_thumb, accent, 0);
-    if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, accent, LV_PART_INDICATOR);
+static void accent_show(lv_obj_t *w) {
+    (void)w;
+    accent_paint();
 }
-
-/* full-screen blurred backdrop (the 360px gblur'd cover), or NULL to clear -> black */
-static int g_art_on = 1, g_home_bg_on = 1;
-void home_set_art_enabled(int on) {
-    g_art_on = on;
-    if (!on && g_np_art_img) lv_obj_add_flag(g_np_art_img, LV_OBJ_FLAG_HIDDEN);
-}
-void home_set_backdrop_enabled(int on) {
-    g_home_bg_on = on;
-    if (!on) home_set_backdrop(NULL);
-}
-void home_set_backdrop(const void *src)
-{
-    if (th_braun() || th_zune() || th_disco_family() || th_null()) return;
-    if (!g_home_bg_on) src = NULL;
-    if (g_home_bg) lv_image_set_src(g_home_bg, NULL);   /* same RAM buffer, new pixels: force a redraw */
-    if (!g_home_bg || !g_home_scrim) return;
+/* The blurred cover behind Home (blank -> black) and the small one on the progress ring. */
+static void backdrop_show(lv_obj_t *bg) {
+    const void *src = ui_current_backdrop_img();
+    lv_image_set_src(bg, NULL);                              /* same RAM buffer, new pixels: force a redraw */
     if (src) {
-        lv_image_set_src(g_home_bg, src);
-        lv_obj_clear_flag(g_home_bg, LV_OBJ_FLAG_HIDDEN);
+        lv_image_set_src(bg, src);
+        lv_obj_clear_flag(bg, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(g_home_scrim, LV_OBJ_FLAG_HIDDEN);
     } else {
-        lv_obj_add_flag(g_home_bg, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(bg, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_home_scrim, LV_OBJ_FLAG_HIDDEN);
     }
 }
-
-void home_set_art_src(const void *src)
-{
-    if (th_braun() || th_zune() || th_disco_family() || th_null()) return;
-    if (!g_np_art_img || !g_np_thumb_glyph) return;
-
-    if (src && g_art_on) {
-        /* src is a native-size 42px thumb (decoded by ui.c) - display 1:1, no
-         * runtime scaling. The 42px circular thumb clips it to a disc. */
-        lv_image_set_src(g_np_art_img, src);
-        lv_obj_center(g_np_art_img);                          /* 42px thumb, clipped to the 38px disc */
-        lv_obj_clear_flag(g_np_art_img, LV_OBJ_FLAG_HIDDEN);
+static void thumb_show(lv_obj_t *img) {
+    const void *src = ui_current_thumb_src();
+    if (src) {
+        lv_image_set_src(img, src);                          /* a 42 px thumb (ui.c), clipped to the 38 px disc */
+        lv_obj_center(img);
+        lv_obj_clear_flag(img, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_np_thumb_glyph, LV_OBJ_FLAG_HIDDEN);
     } else {
-        lv_obj_add_flag(g_np_art_img, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(g_np_thumb_glyph, LV_OBJ_FLAG_HIDDEN);
     }
 }
@@ -622,11 +328,17 @@ static lv_obj_t *round_btn(lv_obj_t *root, const char *sym, int dx) {
     ring_button_style(b);
     return b;
 }
+static void clock_show(lv_obj_t *l) {
+    lv_label_set_text(l, state_clock()->time);
+}
+static void weather_show(lv_obj_t *l) {
+    lv_label_set_text(l, state_weather()->temp);
+}
 
 void home_create(lv_obj_t *root)
 {
-    if (th_null()) {
-        null_home_create(root);
+    if (blocks()) {
+        blocks()->home(root);
         return;
     }
     if (th_disco_family()) {
@@ -663,9 +375,8 @@ void home_create(lv_obj_t *root)
 
     g_status_arc = NULL;   /* decorative status arc removed (read as a stray progress line) */
 
-    /* fine battery arc across the top rim; level via home_set_status(), red at 15% and below, green while charging */
+    /* fine battery arc across the top rim; level via status_show(), red at 15% and below, green while charging */
     battery_arc_create(&g_battery, root, 328, 3, 236, 304, 0);
-    g_batt_arc = g_battery.arc;
 
     /* status glyphs in one row under the arc: Wi-Fi / Bluetooth when on, battery (no percentage) */
     g_status = make_label(root, "", TF(UI_14), TC(TEXT_MUTED));
@@ -695,30 +406,16 @@ void home_create(lv_obj_t *root)
     lv_obj_set_width(g_clock, 360);
     lv_obj_align(g_clock, LV_ALIGN_TOP_MID, 0, 116);
 
-    /* date and weather on one centred row: "Mon 28 Sep  [icon] 14°" */
-    lv_obj_t *row = lv_obj_create(root);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, 260, 26);
-    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 176);
-    lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);              /* no date line any more: weather sits above the clock */
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 10, 0);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    g_clock_sub = lv_label_create(row);
-    lv_label_set_text(g_clock_sub, "");
-    lv_obj_set_style_text_font(g_clock_sub, TH_F_LIST, 0);
-    lv_obj_set_style_text_color(g_clock_sub, TC(TEXT_SECONDARY), 0);
+    /* the weather, above the clock */
     s_wfont = *theme_font_original(18);                        /* weather icon glyphs via the fallback */
     s_wfont.fallback = &font_weather16;
-    g_weather = lv_label_create(row);
+    g_weather = lv_label_create(root);
     lv_label_set_text(g_weather, "");
     lv_obj_set_style_text_font(g_weather, &s_wfont, 0);
     lv_obj_set_style_text_color(g_weather, TC(TEXT_SECONDARY), 0);
     lv_obj_add_flag(g_weather, LV_OBJ_FLAG_CLICKABLE);     /* glance -> tap opens the weather app */
     lv_obj_set_ext_click_area(g_weather, 12);
     lv_obj_add_event_cb(g_weather, weather_event_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_set_parent(g_weather, root);                    /* out of the (hidden) date row: above the clock */
     lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, 90);
 
     /* the playing track: title in the album colour, artist under it; tap -> Now Playing */
@@ -784,6 +481,14 @@ void home_create(lv_obj_t *root)
     lv_obj_set_style_text_color(g_np_state, g_accent, 0);
     lv_obj_center(g_np_state);
 
+    state_watch_status(g_status, status_show);
+    state_watch_clock(g_clock, clock_show);
+    state_watch_weather(g_weather, weather_show);
+    state_watch_song(g_np_title, song_show);
+    state_watch_play(g_np_state, play_show);
+    state_watch_cover(g_home_bg, backdrop_show);
+    state_watch_cover(g_np_art_img, thumb_show);
+    state_watch_accent(g_np_title, accent_show);
     home_shortcuts_create(root);
     g_np_capsule = g_ring;                                   /* the progress tick below keys off this */
     lv_timer_create(np_progress_tick, 1000, NULL);

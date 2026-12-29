@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
+#include "theme_module.h"
 #include "simple_theme.h"
 /* The standby screen in the Disco theme: the Music screen at rest. The sharp cover stays, dimmed under a dark veil;
  * the status icons, a large clock and the weather sit in the middle, the track below, and the progress runs round
  * the rim as a thin arc (rainbow, accent or none, like Settings > Display > Progress Bar). Nothing moves between
  * minutes: it redraws once a minute. saver.c forwards here when th_disco_family(). */
 #include "screens.h"
+#include "state.h"
 #include "theme.h"
 #include "config.h"
 #include "ipc.h"
@@ -15,7 +17,7 @@
 #include <string.h>
 #include <stdio.h>
 
-extern const lv_font_t font_weather16, font_weather20, font_disco_76;
+extern const lv_font_t font_weather16, font_weather20;
 static const void *saver_art(void) {
     if (!th_simple()) return ui_current_sharp_img();
     int bg = simple_cfg_get_int("simple_background", 0);
@@ -25,8 +27,6 @@ static const void *saver_art(void) {
 #define NSEG 6
 static lv_obj_t *g_img, *g_t[2], *g_wx[2], *g_ti[2], *g_ar[2], *g_status[2], *g_seg[NSEG], *g_tr;
 static lv_font_t g_wf, g_title_font, g_artist_font;
-static char g_last[16];
-static int g_batt = -1, g_charging, g_wifi, g_bt;
 
 static void pair(lv_obj_t *root, lv_obj_t **p, const lv_font_t *f, int w, int y, int dim) {
     for (int k = 0; k < 2; k++) {                                   /* [0] a shadow 1 px down-right, [1] the text */
@@ -109,6 +109,22 @@ static void progress(void) {                                       /* once a min
         }
     }
 }
+static void status_show(lv_obj_t *l) {
+    const disc_status_t *s = state_status();
+    char text[96] = "";
+    snprintf(text, sizeof text, "%s%s%s", s->wifi ? LV_SYMBOL_WIFI "  " : "", s->bt ? LV_SYMBOL_BLUETOOTH "  " : "",
+        s->batt < 0 ? "" : s->charging ? LV_SYMBOL_CHARGE : s->batt < 15 ? LV_SYMBOL_BATTERY_EMPTY : s->batt < 40 ? LV_SYMBOL_BATTERY_1 : s->batt < 70 ? LV_SYMBOL_BATTERY_2 : LV_SYMBOL_BATTERY_FULL);
+    lv_label_set_text(l, text);
+}
+static void clock_show(lv_obj_t *l) {
+    (void)l;
+    ptext(g_t, state_clock()->time);
+    progress();
+}
+static void weather_show(lv_obj_t *l) {
+    (void)l;
+    ptext(g_wx, state_weather()->brief);
+}
 void dsaver_create(lv_obj_t *root) {
     memset(g_cur, 0, sizeof g_cur);
     static const uint32_t IRI[NSEG] = { 0xFF5AA0, 0xFFB45A, 0xFFF06A, 0x62F28C, 0x4AD8FF, 0xB36BFF };
@@ -132,13 +148,13 @@ void dsaver_create(lv_obj_t *root) {
     lv_arc_set_angles(g_tr, 0, 360);
     for (int i = 0; i < NSEG; i++) g_seg[i] = rim_arc(root, theme_color_from_rgb(IRI[i]), 3, 200);
     LV_FONT_DECLARE(font_simple_nunito_38)
-    pair(root, g_t, th_simple() ? &font_simple_nunito_38 : th_disco() ? &font_disco_76 : TF(UI_48), -1, 68, 0);   /* Squash: its own bold face, */
-    if (!th_disco()) for (int k = 0; k < 2; k++) lv_obj_set_style_transform_scale(g_t[k], th_simple() ? 377 : 380, 0);   /* twice its old 28 px; Disco: a face of that size */
+    pair(root, g_t, th_simple() ? &font_simple_nunito_38 : themed()->on_cover ? themed()->saver_clock : TF(UI_48), -1, 68, 0);   /* Squash: its own bold face, */
+    if (!themed()->on_cover) for (int k = 0; k < 2; k++) lv_obj_set_style_transform_scale(g_t[k], th_simple() ? 377 : 380, 0);   /* twice its old 28 px; Disco: a face of that size */
     ptext(g_t, "--:--");
-    g_wf = th_disco() ? *TF(UI_28) : *theme_font_original(th_simple() ? 18 : 24);
-    g_wf.fallback = th_disco() ? &font_weather20 : &font_weather16;
+    g_wf = themed()->on_cover ? *TF(UI_28) : *theme_font_original(th_simple() ? 18 : 24);
+    g_wf.fallback = themed()->on_cover ? &font_weather20 : &font_weather16;
     pair(root, g_wx, &g_wf, -1, 142, 0);
-    if (!th_disco()) for (int k = 0; k < 2; k++) {
+    if (!themed()->on_cover) for (int k = 0; k < 2; k++) {
         lv_obj_set_style_transform_scale(g_wx[k], th_simple() ? 256 : 300, 0);
         lv_obj_set_style_transform_pivot_x(g_wx[k], lv_pct(50), 0);
         lv_obj_set_style_transform_pivot_y(g_wx[k], lv_pct(50), 0);
@@ -150,44 +166,14 @@ void dsaver_create(lv_obj_t *root) {
     pair(root, g_ti, &g_title_font, 296, 194, 0);
     pair(root, g_ar, &g_artist_font, 280, th_simple() ? 250 : 244, 1);
     pair(root, g_status, th_simple() ? TF(UI_14) : TF(UI_20), 160, 20, 1);
-    dsaver_set_status(g_batt, g_charging, g_wifi, g_bt);
+    for (int k = 0; k < 2; k++) state_watch_status(g_status[k], status_show);
     for (int k = 0; k < 2; k++) {                                   /* the scaled clock grows from its middle */
         lv_obj_update_layout(g_t[k]);
         lv_obj_set_style_transform_pivot_x(g_t[k], lv_pct(50), 0);
         lv_obj_set_style_transform_pivot_y(g_t[k], lv_pct(50), 0);
     }
-    g_last[0] = 0;
-    progress();
-}
-void dsaver_set_status(int batt, int charging, int wifi, int bt) {
-    g_batt = batt;
-    g_charging = charging;
-    g_wifi = wifi;
-    g_bt = bt;
-    if (!g_status[0]) return;
-    char text[96] = "";
-    snprintf(text, sizeof text, "%s%s%s", wifi ? LV_SYMBOL_WIFI "  " : "", bt ? LV_SYMBOL_BLUETOOTH "  " : "",
-        batt < 0 ? "" : charging ? LV_SYMBOL_CHARGE : batt < 15 ? LV_SYMBOL_BATTERY_EMPTY : batt < 40 ? LV_SYMBOL_BATTERY_1 : batt < 70 ? LV_SYMBOL_BATTERY_2 : LV_SYMBOL_BATTERY_FULL);
-    for (int k = 0; k < 2; k++) lv_label_set_text(g_status[k], text);
-}
-void dsaver_set_clock(const char *t) {
-    if (!g_t[1] || !t || !strcmp(t, g_last)) return;
-    strncpy(g_last, t, sizeof g_last - 1);
-    ptext(g_t, t);
-    progress();
-}
-void dsaver_set_weather(const char *s) {                           /* "<icon>  14°C  Partly cloudy" -> "<icon> 14°" */
-    char o[48] = "";
-    int n = 0;
-    while (s && *s == ' ') s++;
-    for (int i = 0; s && s[i] && n < (int)sizeof o - 1; i++) {
-        if (s[i] == ' ' && s[i + 1] == ' ' && n > 0 && strchr(o, 0xB0)) break;
-        if (s[i] == ' ' && n > 0 && o[n - 1] == ' ') continue;
-        if ((s[i] == 'C' || s[i] == 'F') && n > 1 && (unsigned char)o[n - 1] == 0xB0) continue;
-        o[n++] = s[i];
-        o[n] = 0;
-    }
-    ptext(g_wx, o);
+    state_watch_clock(g_t[1], clock_show);
+    state_watch_weather(g_wx[1], weather_show);
 }
 void dsaver_set_track(const char *title, const char *artist) {
     ptext(g_ti, title ? title : "");

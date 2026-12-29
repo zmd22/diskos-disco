@@ -4,10 +4,9 @@
 #include "simple_theme.h"
 #include "onboarding.h"
 #include "screens.h"
-#include "classic.h"
 #include "own_theme.h"
 #include "theme.h"
-#include "braun.h"
+#include "theme_module.h"
 
 #include "curvelist.h"
 #include "theme_kit.h"
@@ -16,14 +15,11 @@
 #include "folderbrowser.h"
 #include "books.h"
 #include "musicdb.h"
-#include "fwcaps.h"
 #include "artcache.h"
 #include "azjump.h"
-#include "null_theme.h"
 #include "dunkel.h"
 #include "ipc.h"
-#include "zune_dial.h"
-#include "zune_thumbs.h"
+#include "thumbs.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <math.h>
@@ -44,7 +40,7 @@ enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FA
 #define CAT_BOOKS   1001   /* menu sentinel: opens the Books (audiobook) screen */
 
 static int lib_row_h(void);
-#define ROW_H lib_row_h()                           /* 52, packed tighter, with larger text (see lib_font); Zune: per view */
+#define ROW_H lib_row_h()                           /* 52, packed tighter, with larger text (see lib_font); Pivot: per view */
 #define LIST_Y_BASE 70
 #define LIST_H_BASE 252
 /* Disco, Squash and Null: the Library's headers sit LIB_LIFT px higher than the shared header, and the lists start
@@ -52,13 +48,13 @@ static int lib_row_h(void);
  * the same lift so its header lines up. Ring, Braun and Zune keep their layouts. */
 #define LIB_LIFT 12
 #define LIB_GROW 12   /* extra list length at the bottom */
-#define LIB_LIFT_NULL 6   /* Null's wide pixel title needs a longer line than the top 12 px leave beside the arrow */
+#define LIB_LIFT_WIDE 6   /* Null's wide pixel title needs a longer line than the top 12 px leave beside the arrow */
 int library_lift(void) {
-    if (th_zune() || !(th_disco_family() || th_null())) return 0;
-    return th_null() ? LIB_LIFT_NULL : LIB_LIFT;
+    if (pivot() || !(th_disco_family() || blocks())) return 0;
+    return blocks() ? LIB_LIFT_WIDE : LIB_LIFT;
 }
 static int lib_grow(void) {
-    return library_lift() ? LIB_GROW : th_braun() ? 38 : 0;   /* Braun: its white panel reaches the lower edge */
+    return library_lift() ? LIB_GROW : plate() ? 38 : 0;   /* Plate: its white panel reaches the lower edge */
 }
 #define LIST_Y (LIST_Y_BASE - library_lift())
 #define LIST_H (LIST_H_BASE + library_lift() + lib_grow())
@@ -78,14 +74,14 @@ static int hdr_half(int y1, int y2) {   /* half the screen's width across rows y
 static const lv_font_t *g_title_font0;   /* the Library title's own size, for refitting when its text changes */
 static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, int w);
 static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, int w) {   /* text: the full title (a "..." label reads back shortened) */
-    const lv_font_t *steps[8] = { f0, th_simple() ? TF(UI_28) : th_null() ? TF(HEADER_SM) : f0, th_simple() ? TF(UI_26) : f0, TF(UI_22), TF(UI_20), TF(UI_18), TF(UI_16), TF(UI_14) };
+    const lv_font_t *steps[8] = { f0, th_simple() ? TF(UI_28) : blocks() ? TF(HEADER_SM) : f0, th_simple() ? TF(UI_26) : f0, TF(UI_22), TF(UI_20), TF(UI_18), TF(UI_16), TF(UI_14) };
     const lv_font_t *f = f0, *best = f0;
     int best_w = 1 << 30;
     for (int k = 0; k < 8; k++) {   /* the first size (largest first) that fits; failing that, the narrowest */
         lv_point_t ts;
         lv_text_get_size(&ts, text, steps[k], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (k && lv_font_get_line_height(steps[k]) > lv_font_get_line_height(f0)) continue;   /* never larger than the theme's own */
-        if (ts.x <= w - (th_null() ? 0 : 6)) {
+        if (ts.x <= w - (blocks() ? 0 : 6)) {
             f = steps[k];
             best = NULL;
             break;
@@ -107,7 +103,7 @@ static void title_fit(lv_obj_t *title, const char *text, const lv_font_t *f0, in
         f = best;
     }
     lv_obj_set_style_text_font(title, f, 0);
-    if (th_null() && f != f0) lv_obj_add_flag(title, THEME_TITLE_STEPPED);   /* or the theme pass puts its big face back */
+    if (blocks() && f != f0) lv_obj_add_flag(title, THEME_TITLE_STEPPED);   /* or the theme pass puts its big face back */
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);              /* one line, always (a theme may have set wrapping) */
     lv_obj_set_height(title, lv_font_get_line_height(f));
     lv_obj_set_style_translate_y(title, -library_lift() + (lv_font_get_line_height(f0) - lv_font_get_line_height(f)) / 2, 0);   /* stays centred on the line */
@@ -122,7 +118,7 @@ void library_title_refit(lv_obj_t *title, const char *text) {
         lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
     }
     char up[160];
-    if (th_null()) {
+    if (blocks()) {
         theme_upper(up, sizeof up, text);
         text = up;
     }   /* Null: titles in capitals */
@@ -177,7 +173,7 @@ void library_header_lift(lv_obj_t *root, uint32_t from, lv_obj_t *title) {
         int edge = header_align(lv_obj_get_child(root, from), title);
         if (title == g_title) {
             g_arrow_edge = edge;
-            g_title_font0 = (th_simple() || th_null()) ? TF(HEADER) : TF(UI_20);
+            g_title_font0 = (th_simple() || blocks()) ? TF(HEADER) : TF(UI_20);
             g_title_x0 = g_hdr_x;
             g_title_w0 = g_hdr_w;
         }
@@ -210,10 +206,10 @@ static int  g_from_artist = 0;   /* the current VIEW_GROUP drill was opened from
 static library_song_click_cb_t g_song_cb;
 
 /* ---- Zune (Figma, Library page): state ---- */
-LV_FONT_DECLARE(font_zune_light_18) LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_light_24)
-LV_FONT_DECLARE(font_zune_light_50) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_regular_14)
-LV_FONT_DECLARE(font_zune_regular_15) LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_semibold_11)
-LV_FONT_DECLARE(font_zune_semibold_22)
+
+
+
+
 static lv_obj_t *g_zpiv, *g_zmusic, *g_zmenu, *g_zfade[2], *g_zarc;
 static int g_znow_id;                  /* the playing song (its row in the accent) */
 static int g_zmenu_focus = 1; /* last Music category */
@@ -224,7 +220,7 @@ static void zpiv_attach(void);
 static mp_host_t g_mp;
 static lv_obj_t *g_category_strip, *g_category_next;
 static int category_modern(void) {
-    return th_zune() || th_disco_family() || th_null() || th_braun();
+    return pivot() || th_disco_family() || blocks() || plate();
 }
 static void category_click(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) lv_async_call(zpiv_go, lv_event_get_user_data(e));
@@ -232,14 +228,14 @@ static void category_click(lv_event_t *e) {
 void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
     static const char *const cats[] = {"Songs", "Albums", "Artists", "Genres"};
     if (category_modern()) {
-        int x = th_zune() ? 100 : th_simple() ? 124 : 116;
+        int x = pivot() ? 100 : th_simple() ? 124 : 116;
         if (library_lift() && g_arrow_edge > 0 && g_arrow_edge < 180) x = g_arrow_edge+4;   /* raised: just right of the back arrow */
-        const lv_font_t *f = th_zune() ? zune_font(&font_zune_light_50) : th_disco() ? TF(UI_28) : th_braun() ? br_font(22, 1) : TF(HEADER);
+        const lv_font_t *f = pivot() ? ui_font_intl(pivot_face(PIVOT_LIGHT_50)) : themed()->on_cover ? TF(UI_28) : plate() ? plate()->font(22, 1) : TF(HEADER);
         int cy = 32-library_lift();
-        if (th_braun()) {
+        if (plate()) {
             x = 150;
             cy = 46-lv_font_get_line_height(f)/2-2;
-        }   /* Braun: on the header's own line, after the back knob */
+        }   /* Plate: on the header's own line, after the back knob */
         lv_obj_t *clip = lv_obj_create(root);
         lv_obj_remove_style_all(clip);
         kit_keep(clip);
@@ -251,19 +247,19 @@ void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
         theme_title_text(active, cats[index]);
         lv_obj_set_style_text_font(active, f, 0);
         lv_obj_set_style_text_color(active, TC(TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_letter_space(active, th_zune() ? -2 : 0, 0);
+        lv_obj_set_style_text_letter_space(active, pivot() ? -2 : 0, 0);
         lv_point_t size;
-        lv_text_get_size(&size, lv_label_get_text(active), f, th_zune() ? -2 : 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_text_get_size(&size, lv_label_get_text(active), f, pivot() ? -2 : 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         lv_obj_t *next = lv_label_create(clip);
         kit_keep(next);
         theme_title_text(next, cats[(index+1)%4]);
         lv_obj_set_style_text_font(next, f, 0);
         lv_obj_set_style_text_color(next, TC(TEXT_PRIMARY), 0);
         lv_obj_set_style_text_opa(next, LV_OPA_50, 0);
-        lv_obj_set_style_text_letter_space(next, th_zune() ? -2 : 0, 0);
+        lv_obj_set_style_text_letter_space(next, pivot() ? -2 : 0, 0);
         lv_obj_set_pos(next, size.x+24, 0);
-        if (th_braun()) {                                       /* the next one smaller: whole inside the round edge */
-            const lv_font_t *nf = br_font(16, 0);
+        if (plate()) {                                       /* the next one smaller: whole inside the round edge */
+            const lv_font_t *nf = plate()->font(16, 0);
             lv_obj_set_style_text_font(next, nf, 0);
             lv_obj_set_style_text_color(next, TC(TEXT_SECONDARY), 0);
             lv_obj_set_style_text_opa(next, LV_OPA_COVER, 0);
@@ -286,9 +282,10 @@ void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
     kit_keep(row);
     lv_obj_set_pos(row, 24, 76);
     lv_obj_set_size(row, 312, 26);
-    if (th_classic()) {
-        lv_obj_set_pos(row, 40, CLASSIC_LIST_Y+(CLASSIC_ROW_H-28)/2);
-        lv_obj_set_size(row, 280, 28);   /* the menu box's first row */
+    const theme_column_t *col = themed()->column;
+    if (col) {
+        lv_obj_set_pos(row, 40, col->y+(col->row_h-28)/2);
+        lv_obj_set_size(row, 280, 28);   /* the column's first row */
         lv_obj_add_flag(row, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     }
     lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
@@ -297,14 +294,14 @@ void library_category_nav(lv_obj_t *root, int index, lv_obj_t *original) {
         kit_keep(l);
         char b[64];
         snprintf(b, sizeof b, d < 0 ? LV_SYMBOL_LEFT " %s" : "%s " LV_SYMBOL_RIGHT, tr(names[(index+d+4)%4]));
-        lv_label_set_text(l, th_zune() ? zlow(b) : b);
+        lv_label_set_text(l, pivot() ? zlow(b) : b);
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_font(l, TF(UI_14), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
         lv_obj_set_style_text_align(l, d < 0 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_size(l, 130, 24);
         lv_obj_set_pos(l, d < 0 ? 0 : 182, 0);
-        if (th_classic()) {   /* Graphite: finger-sized targets under the title bar */
+        if (col) {   /* finger-sized targets under the title bar */
             lv_obj_set_style_text_font(l, TF(UI_18), 0);
             lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
             lv_obj_set_size(l, 130, lv_font_get_line_height(TF(UI_18)));
@@ -327,8 +324,8 @@ static void category_refresh(void) {
     g_mp.title = g_title;
     if (g_title) lv_obj_remove_flag(g_title, LV_OBJ_FLAG_HIDDEN);
     if (k >= 0) library_category_nav(lv_obj_get_parent(g_list), k, g_title);
-    if (th_braun()) k = -1;                       /* one list position: the category peek sits on the header line */
-    if (!th_zune()) {
+    if (plate()) k = -1;                       /* one list position: the category peek sits on the header line */
+    if (!pivot()) {
         lv_obj_set_pos(g_list, library_wall_active() ? 0 : 22, k >= 0 ? (category_modern() ? 96-library_lift()-2 : 106) : LIST_Y);
         lv_obj_set_size(g_list, library_wall_active() ? 360 : 316, k >= 0 ? (category_modern() ? 226+library_lift()+2+lib_grow() : 216) : LIST_H);
         lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_START, library_wall_active() ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -337,10 +334,11 @@ static void category_refresh(void) {
         lv_obj_set_width(g_list, 360);
         lv_obj_set_x(g_list, 0);
     }
-    else if (th_classic()) {   /* Graphite: the menu box - whole rows, ending where every other menu ends */
-        int y = k >= 0 ? CLASSIC_LIST_Y+CLASSIC_ROW_H : CLASSIC_LIST_Y;   /* under the category row */
+    else if (themed()->column) {   /* whole rows, ending where every other menu ends */
+        const theme_column_t *col = themed()->column;
+        int y = k >= 0 ? col->y+col->row_h : col->y;   /* under the category row */
         lv_obj_set_y(g_list, y);
-        lv_obj_set_height(g_list, CLASSIC_LIST_END-y);
+        lv_obj_set_height(g_list, col->end-y);
     }
 }
 
@@ -353,10 +351,10 @@ int library_wall_active(void) {
     return g_view == VIEW_ALBUMS && simple_cfg_get_int("album_view", 0) == 1;
 }
 static int lib_row_h(void) {
-    if (th_braun()) return 56;
+    if (plate()) return 56;
     if (library_wall_active()) return 98;
-    if (th_classic()) return 30;                       /* Graphite: + the 4 px gap = its 34 px menu pitch */
-    if (!th_zune()) return th_null() ? 60 : 52;
+    if (themed()->column) return themed()->column->row_h - 4;      /* + the 4 px gap = the column's pitch */
+    if (!pivot()) return blocks() ? 60 : 52;
     if (lib_zalbum()) return theme_font_size() == 2 ? 36 : 30;                             /* compact track rows under the album header */
     return theme_font_size() == 2 ? 66 : 58;
 }
@@ -428,7 +426,7 @@ static void pos_header(int pill_on) {
     }
 }
 static void position_tick(void) {
-    if (g_restoring || !g_position || g_count < 12 || th_zune() || th_braun()) return;   /* Braun: no "12 / 340" readout while scrolling */
+    if (g_restoring || !g_position || g_count < 12 || pivot() || plate()) return;   /* Plate: no "12 / 340" readout while scrolling */
     int idx = (lv_obj_get_scroll_y(g_list)-g_hdr_extra_px)/(ROW_H+4)-g_has_header;
     if (library_wall_active()) idx *= 3;
     if (idx < 0) idx = 0;
@@ -483,7 +481,7 @@ static void curve_apply(lv_obj_t *r, int w, int shift) {
             lv_obj_set_user_data(c, (void *)orig);
         }
         int ox = (int)(orig >> 16), ow = (int)(orig & 0xFFFF);
-        if (th_ring() && lv_label_get_long_mode(c) == LV_LABEL_LONG_SCROLL_CIRCULAR) lv_label_set_long_mode(c, LV_LABEL_LONG_DOT);
+        if (themed()->rows_on_rim && lv_label_get_long_mode(c) == LV_LABEL_LONG_SCROLL_CIRCULAR) lv_label_set_long_mode(c, LV_LABEL_LONG_DOT);
         if (ox >= 150) lv_obj_set_x(c, ox - d);                       /* right-hand value: slide in */
         else          lv_obj_set_width(c, ow - d > 40 ? ow - d : 40);/* title / subtitle: narrow */
     }
@@ -555,12 +553,12 @@ static void wheel_settle_rows(lv_timer_t *t) {
 static void curve_rows(void) {
     if (!g_list) return;
     if (library_wall_active()) return;
-    if (th_classic()) return;                          /* Graphite: straight rows, like its menus */
-    if (th_zune()) {
+    if (themed()->column) return;                      /* straight rows, like the theme's menus */
+    if (pivot()) {
         zcurve_rows();
         return;
     }
-    if (th_braun()) {                                                  /* Braun: straight rows, restyled */
+    if (plate()) {                                                  /* Plate: straight rows, restyled */
         for (uint32_t i = 0; i < lv_obj_get_child_count(g_list); i++) {
             lv_obj_t *r = lv_obj_get_child(g_list, i);
             if (lv_obj_check_type(r, &lv_label_class) || lv_obj_has_flag(r, LV_OBJ_FLAG_IGNORE_LAYOUT)) continue;   /* every row (Ring curves only some) */
@@ -568,7 +566,7 @@ static void curve_rows(void) {
             lv_obj_get_coords(r, &a);
             if (a.y2 < -40 || a.y1 > 400) continue;
             if (lv_obj_has_flag(r, LV_OBJ_FLAG_USER_1) && lv_obj_get_width(r) != ROW_W_FULL) lv_obj_set_width(r, ROW_W_FULL);
-            curvelist_braun_row(r);
+            plate()->row(r);
         }
         return;
     }
@@ -633,11 +631,11 @@ static void curve_rows(void) {
 static lv_obj_t *g_pdot[N_PDOTS];
 static int g_pdot_cur = -2;
 static void pdots_update(void) {
-    if (th_braun()) return;                                           /* Braun: no position dots */
-    if (th_zune()) {
+    if (plate()) return;                                           /* Plate: no position dots */
+    if (pivot()) {
         zscroll_update();
         return;
-    }                       /* Zune: a short arc on the rim + the letter dot */
+    }                       /* Pivot: a short arc on the rim + the letter dot */
     if (!g_pdot[0] || !g_list) return;
     lv_obj_update_layout(g_list);
     int32_t sy = lv_obj_get_scroll_y(g_list), sb = lv_obj_get_scroll_bottom(g_list), tot = sy + sb;
@@ -650,18 +648,18 @@ static void pdots_update(void) {
         if (fraction < 0) fraction = 0;
         if (fraction > 1) fraction = 1;
         float angle = (212-64*fraction)*3.14159265f/180;
-        int straight = th_null() || th_classic();   /* Null, Graphite: a straight rail instead of the rim */
+        int straight = blocks() || themed()->column;   /* Null, a column: a straight rail instead of the rim */
         int x = straight ? 30 : disco_mx((int)(180+153*cosf(angle))-14, 28)+14;
         int y = straight ? 108+(int)(140*fraction) : (int)(180+153*sinf(angle));
         int at = row;   /* the selected row: the top one, or in Wheel the one in the middle (its padding makes scroll 0 = row 0 centred) */
         azjump_index(&g_az, g_first, g_count, g_first[at]);   /* the pickers: which letters exist, and the selected row's letter */
         azjump_position(&g_az, g_first[at], x, y);
     }
-    if (th_null() || th_classic()) {
-        null_scroll_line(g_pdot, N_PDOTS, sy, tot);
+    if (blocks() || themed()->column) {
+        scroll_line(g_pdot, N_PDOTS, sy, tot);
         return;
     }
-    if (th_dunkel()) {
+    if (th_dunkel_family()) {
         dunkel_scroll_thumb(g_pdot, N_PDOTS, sy, tot);
         return;
     }
@@ -706,7 +704,7 @@ static void curve_scroll_cb(lv_event_t *e) {
 static lv_obj_t *base_row(void) {
     lv_obj_t *r = lv_obj_create(g_list);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, th_zune() ? 300 : th_classic() ? 260 : 268, ROW_H);
+    lv_obj_set_size(r, pivot() ? 300 : themed()->column ? themed()->column->w : 268, ROW_H);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1);                         /* eligible for the curve */
     lv_obj_set_style_radius(r, 10, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE), LV_STATE_PRESSED);
@@ -718,10 +716,10 @@ static lv_obj_t *base_row(void) {
 /* Library text by Settings > Display > Font Size: titles 18 / 20 / 22 px, second lines 16 / 18 / 20 (one step up from
  * 1.4.0 at every size). Montserrat -> Inter -> international -> CJK, like all user text. */
 static const lv_font_t *lib_font(int small_px) {
-    return th_null() ? theme_font(small_px >= 18 ? THEME_FONT_USER_20 : THEME_FONT_USER_18) : ui_font_cjk(small_px + 2 * theme_font_size());
+    return blocks() ? theme_font(small_px >= 18 ? THEME_FONT_USER_20 : THEME_FONT_USER_18) : ui_font_cjk(small_px + 2 * theme_font_size());
 }
 static int *g_arep, g_arep_cap;   /* Artist -> Albums: one song id per album row, for its cover */
-/* Graphite: one line like its menus (title, value on the right); the row inverts while pressed */
+/* a row of a column: one line like the menus (title, value on the right) */
 static void crow_one(lv_obj_t *r, const char *top, const char *right) {
     int vw = 0;
     if (right && right[0]) {
@@ -738,21 +736,21 @@ static void crow_one(lv_obj_t *r, const char *top, const char *right) {
     lv_label_set_text(t, top);
     lv_obj_set_style_text_font(t, TF(UI_20), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_size(t, 260 - 20 - vw, lv_font_get_line_height(TF(UI_20)));
+    lv_obj_set_size(t, themed()->column->w - 20 - vw, lv_font_get_line_height(TF(UI_20)));
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);   /* one line, ends in ... */
     lv_obj_align(t, LV_ALIGN_LEFT_MID, 10, 0);
-    classic_row_style(r);
+    themed()->column->row_style(r);
 }
 static void row_two(lv_obj_t *r, const char *top, const char *sub, const char *right) {
-    if (th_zune()) {
+    if (pivot()) {
         zrow_two(r, top, sub, right, 0);
         return;
     }
-    if (th_classic()) {
+    if (themed()->column) {
         crow_one(r, top, right);
         return;
     }
-    const lv_font_t *ft = th_dunkel() ? TF(USER_20) : lib_font(18), *fs = th_dunkel() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
+    const lv_font_t *ft = th_dunkel_family() ? TF(USER_20) : lib_font(18), *fs = th_dunkel_family() ? TF(UI_16) : lib_font(16);   /* Dunkel: Inter, CJK by fallback */
     int h1 = lv_font_get_line_height(ft), h2 = lv_font_get_line_height(fs), two = sub && sub[0];
     int y1 = (ROW_H - (two ? h1 + h2 : h1)) / 2;
     if (y1 < 0) y1 = 0;
@@ -896,18 +894,18 @@ static void smart_row(int i) {                      /* writes a row's text, when
         int id = smart_seed(title, sizeof title, album, sizeof album);
         snprintf(top, sizeof top, "%s", tr(NAME[i]));
         snprintf(sub, sizeof sub, "%s", p->busy == i ? tr("Finding...") : !id ? tr("Play a song first") : i == 2 && album[0] ? album : title);
-        if (th_classic() && p->busy == i) snprintf(right, sizeof right, "...");
+        if (themed()->column && p->busy == i) snprintf(right, sizeof right, "...");
     } else {
         sonic_status_t s;
         sonic_status_text(top, sizeof top, sub, sizeof sub);
         sonic_status(&s);
-        if (th_classic() && s.total > 0 && s.done < s.total) snprintf(right, sizeof right, "%d%%", (int)((long long)s.done * 100 / s.total));
+        if (themed()->column && s.total > 0 && s.done < s.total) snprintf(right, sizeof right, "%d%%", (int)((long long)s.done * 100 / s.total));
     }
     snprintf(key, sizeof key, "%.60s|%.80s|%s", top, sub, right);
     if (!strcmp(key, p->said[i])) return;
     int first = !p->said[i][0];
     strcpy(p->said[i], key);
-    if (!first && !th_classic()) {                  /* the same labels: a long line keeps its place while it scrolls */
+    if (!first && !themed()->column) {              /* the same labels: a long line keeps its place while it scrolls */
         lv_obj_t *a = NULL, *b = NULL;
         for (uint32_t k = 0; k < lv_obj_get_child_count(p->row[i]) && !b; k++) {    /* a theme may have put its own things in the row */
             lv_obj_t *c = lv_obj_get_child(p->row[i], k);
@@ -917,14 +915,14 @@ static void smart_row(int i) {                      /* writes a row's text, when
         }
         char low[160];
         if (a && b && sub[0]) {
-            if (th_zune()) snprintf(low, sizeof low, "%s", zlow(top));
-            if (strcmp(lv_label_get_text(a), th_zune() ? low : top)) lv_label_set_text(a, th_zune() ? low : top);
+            if (pivot()) snprintf(low, sizeof low, "%s", zlow(top));
+            if (strcmp(lv_label_get_text(a), pivot() ? low : top)) lv_label_set_text(a, pivot() ? low : top);
             if (strcmp(lv_label_get_text(b), sub)) lv_label_set_text(b, sub);
             return;
         }
     }
     lv_obj_clean(p->row[i]);
-    row_two(p->row[i], th_zune() ? zlow(top) : top, sub, right);
+    row_two(p->row[i], pivot() ? zlow(top) : top, sub, right);
     theme_list_row(p->row[i]);
 }
 static void smart_done(void) {                      /* the list is there, or it can't be made */
@@ -947,7 +945,7 @@ static void smart_done(void) {                      /* the list is there, or it 
         const mdb_row_t *so = mdb_song_by_id(g_smart_ids[0]);
         g_view = VIEW_GROUP;
         g_drill_kind = DRILL_SMART;
-        snprintf(g_drill, MDB_STR, g_smart_kind == SONIC_LIKE ? th_zune() ? "like %s" : "Like %s" : th_zune() ? "from %s" : "From %s", so && so->title[0] ? so->title : "this song");
+        snprintf(g_drill, MDB_STR, g_smart_kind == SONIC_LIKE ? pivot() ? "like %s" : "Like %s" : pivot() ? "from %s" : "From %s", so && so->title[0] ? so->title : "this song");
     }
     lv_async_call(reload_async, NULL);
 }
@@ -1006,7 +1004,7 @@ static void smart_menu(void) {
         smart_row(i);
     }
     lv_obj_add_event_cb(g_smart_page->row[0], smart_gone_cb, LV_EVENT_DELETE, NULL);
-    if (th_braun() || th_zune() || curvelist_wheel()) {
+    if (plate() || pivot() || curvelist_wheel()) {
         lv_obj_update_layout(g_list);
         curve_rows();
     }
@@ -1020,19 +1018,19 @@ static void reload_async(void *p) {
  * accident, so removal needs an explicit confirm). ------------------------ */
 static lv_obj_t *g_fav_modal;
 static int       g_fav_pending_id;
-static void fav_modal_close(void) {
+void library_fav_modal_close(void) {
     if (g_fav_modal) {
         lv_obj_delete_async(g_fav_modal);
         g_fav_modal = NULL;
     }
 }
 static void fav_cancel_cb(lv_event_t *e) {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) fav_modal_close();
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) library_fav_modal_close();
 }
 static void fav_confirm_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     mdb_unfavorite(g_fav_pending_id);
-    fav_modal_close();
+    library_fav_modal_close();
     lv_async_call(reload_async, NULL);
 }
 static void fav_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_role_t col, lv_event_cb_t cb) {
@@ -1053,7 +1051,7 @@ static void fav_modal_pill(lv_obj_t *card, int x, const char *txt, theme_color_r
 static void fav_confirm(int i) {   /* i = the row's index into g_favs */
     g_fav_pending_id = g_favs[i].love_id;   /* MY_LOVE.ID: removes exactly this row, even if its song left SONG */
     const char *title = g_favs[i].title[0] ? g_favs[i].title : "this song";
-    fav_modal_close();
+    library_fav_modal_close();
     g_fav_modal = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(g_fav_modal);
     lv_obj_set_size(g_fav_modal, 360, 360);
@@ -1090,15 +1088,13 @@ static void fav_confirm(int i) {   /* i = the row's index into g_favs */
 
 /* Favourites rows: short tap plays, long-press asks to remove. (SHORT_CLICKED
  * so a long-press doesn't also fire a play on release.) */
-/* Rows carry their index into g_favs: the MY_LOVE.ID removes it and (with the row) starts the V2.57 favourites
- * queue; the SONG.ID plays it on firmware without the stock favourites queue. */
+/* Rows carry their index into g_favs: the MY_LOVE.ID removes it and (with the row) starts the favourites queue. */
 static void fav_row_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     int i = (int)(uintptr_t)lv_event_get_user_data(e);
     if (g_view != VIEW_FAVS || i < 0 || i >= g_count) return;
     if (c == LV_EVENT_SHORT_CLICKED) {
-        int ok = fw_fav_play_by_love_id() ? ui_play_favorite(g_favs[i].love_id, i + 1)
-                                          : (g_song_cb && g_song_cb(g_favs[i].id));
+        int ok = ui_play_favorite(g_favs[i].love_id, i + 1);
         if (ok) screen_show(SCR_NOWPLAYING);   /* refused / not sent: already toasted, stay on the list */
     } else if (c == LV_EVENT_LONG_PRESSED) {
         fav_confirm(i);
@@ -1227,7 +1223,7 @@ static void group_play_cb(lv_event_t *e) {
     group_menu_open(gi, 0);
 }
 static void menu_go(int v) {
-    if (th_zune() && v == VIEW_HISTORY) v = VIEW_RECENT;    /* Zune (Figma 30): history is the recently played list itself */
+    if (pivot() && v == VIEW_HISTORY) v = VIEW_RECENT;    /* Zune (Figma 30): history is the recently played list itself */
     if (v == CAT_FOLDERS) {
         folderbrowser_open();
         return;
@@ -1273,6 +1269,7 @@ int library_back(void) {                    /* the back SWIPE (and any caller th
         sel_exit();
         return 1;
     }   /* picking: Back just stops picking */
+    library_fav_modal_close();
     int jump = g_np_jump;
     focus_clear();
     if (jump) {                                   /* came from Now Playing's title: straight back there */
@@ -1322,12 +1319,12 @@ int library_back(void) {                    /* the back SWIPE (and any caller th
         back_to_artists();
         return 1;
     }
-    if (th_zune() && g_view == VIEW_MOSTPLAYED) {
+    if (pivot() && g_view == VIEW_MOSTPLAYED) {
         g_view = VIEW_RECENT;
         library_reload();
         return 1;
-    }   /* Zune: most played -> history */
-    if (th_zune() && g_view == VIEW_RECENT) {
+    }   /* Pivot: most played -> history */
+    if (pivot() && g_view == VIEW_RECENT) {
         g_view = VIEW_MENU;
         library_reload();
         return 1;
@@ -1514,8 +1511,8 @@ static void focus_scroll_begin(lv_event_t *e) {
     /* Keep g_np_jump: the back gesture must still return to Music. */
 }
 static void focus_mark(lv_obj_t *r) {   /* lifted row + accent title: "you are here" */
-    if (th_zune()) {
-        lv_obj_t *t = lv_obj_get_child(r, 0);            /* Zune: the title in the accent, nothing lifted */
+    if (pivot()) {
+        lv_obj_t *t = lv_obj_get_child(r, 0);            /* Pivot: the title in the accent, nothing lifted */
         if (t && lv_obj_check_type(t, &lv_label_class)) lv_obj_set_style_text_color(t, TC(ACCENT_PRIMARY), 0);
         g_focus_row = r;
         return;
@@ -1537,7 +1534,7 @@ static int lib_pick_ok(void) {
         case VIEW_ARTISTS:
             return 1;
         case VIEW_ALBUMS:
-            return !library_wall_active();                         /* Zune: tiles, three to a row */
+            return !library_wall_active();                         /* Pivot: tiles, three to a row */
         case VIEW_GROUP:
             return !(g_drill_kind != 1 && g_scope_lvl == 1);   /* an album's / artist's songs, not a scope's albums */
         default:
@@ -1627,7 +1624,7 @@ static int lib_pick_groups(const uint8_t *sel, int cap, char ***out) {      /* a
     *out = k;
     return kind;
 }
-/* SongSphere: an album's or artist's own mood as a dot before its name (covers: on their corner; Zune: on the right) */
+/* SongSphere: an album's or artist's own mood as a dot before its name (covers: on their corner; Pivot: on the right) */
 static void mood_dot(lv_obj_t *r, int i) {
     float x, y;
     int kind = g_view == VIEW_ARTISTS ? 2 : 1, cover = (g_view == VIEW_ALBUMS || g_view == VIEW_SMART_ALBUMS) && own_theme() != NULL;
@@ -1636,7 +1633,7 @@ static void mood_dot(lv_obj_t *r, int i) {
     lv_obj_remove_style_all(d);
     kit_keep(d);
     lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    int px = cover ? 12 : th_classic() ? 6 : 7;
+    int px = cover ? 12 : themed()->column ? 6 : 7;
     lv_obj_set_size(d, px, px);
     lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(d, sphere_ui_mood_colour(x, y), 0);
@@ -1645,8 +1642,8 @@ static void mood_dot(lv_obj_t *r, int i) {
         lv_obj_set_style_border_width(d, 2, 0);
         lv_obj_set_style_border_color(d, TC(CANVAS), 0);
         lv_obj_set_pos(d, 43, (ROW_H + 48) / 2 - 9);
-    } else if (th_zune()) lv_obj_align(d, LV_ALIGN_RIGHT_MID, -1, kind == 1 ? 16 : 0);   /* its names start at the row's very edge: under the number */
-    else lv_obj_align(d, LV_ALIGN_LEFT_MID, th_classic() ? 0 : 1, 0);
+    } else if (pivot()) lv_obj_align(d, LV_ALIGN_RIGHT_MID, -1, kind == 1 ? 16 : 0);   /* its names start at the row's very edge: under the number */
+    else lv_obj_align(d, LV_ALIGN_LEFT_MID, themed()->column ? 0 : 1, 0);
 }
 static void lib_pick_az(int show) {
     az_show(show ? g_count >= 20 : 0);
@@ -1661,9 +1658,6 @@ static void sel_exit(void) {
 int library_picking(void) {
     return mp_active(&g_mp);
 }
-void library_pick_demo(const char *csv) {
-    mp_demo(&g_mp, csv);
-}
 static lv_obj_t *base_row(void);
 static void zadd_row(lv_obj_t *r, int i);
 static void zalbum_row(lv_obj_t *r, int i);
@@ -1676,7 +1670,7 @@ static void row_cover(lv_obj_t *r, int i) {
     lv_obj_set_pos(img, 4, (ROW_H - 48) / 2);
     lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
-    if (th_ring()) lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);   /* small planets */
+    if (themed()->round_covers) lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
     if (g_zrep) zthumb_bind(img, g_zrep[i], 48);
     row_two(r, g_gnames[i], g_gartists[i], NULL);
     for (uint32_t k = 1; k < lv_obj_get_child_count(r); k++) {
@@ -1694,7 +1688,7 @@ static void add_row(int i) {
         zalbum_row(r, i);
         return;
     }
-    if (th_zune() && zrow_special(i)) {
+    if (pivot() && zrow_special(i)) {
         zadd_row(r, i);
         if (focus_me) focus_mark(r);
         return;
@@ -1761,8 +1755,8 @@ static void add_row(int i) {
                 lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
                 lv_obj_set_size(img, 40, 40);
                 lv_obj_set_pos(img, 8, (ROW_H - 40) / 2);
-                lv_obj_set_style_radius(img, th_ring() ? LV_RADIUS_CIRCLE : th_null() ? 0 : 6, 0);
-                lv_obj_set_style_clip_corner(img, !th_null() && !th_ring(), 0);
+                lv_obj_set_style_radius(img, themed()->round_covers ? LV_RADIUS_CIRCLE : blocks() ? 0 : 6, 0);
+                lv_obj_set_style_clip_corner(img, !blocks() && !themed()->round_covers, 0);
                 lv_obj_set_style_bg_color(img, TC(SURFACE_RAISED), 0);
                 lv_obj_set_style_bg_opa(img, LV_OPA_COVER, 0);
                 zthumb_force(1);
@@ -1995,7 +1989,7 @@ static void jump_to_letter(char L) {
 static void az_show(int on) {
     azjump_show(&g_az, on);
     if (on) pdots_update();
-    if (th_zune() || library_wall_active()) {
+    if (pivot() || library_wall_active()) {
         if (g_list) {
             lv_obj_update_layout(g_list);
             curve_rows();
@@ -2012,11 +2006,11 @@ static void az_show(int on) {
 
 /* ---- populate ----------------------------------------------------------- */
 static lv_obj_t *empty_label(const char *txt) {
-    if (th_zune()) {                                              /* Figma 35: one big statement, a line of help */
+    if (pivot()) {                                              /* Figma 35: one big statement, a line of help */
         const char *help = NULL;
         if (strstr(txt, "avourite")) help = "hold any song and choose favourite.";
         else if (strstr(txt, "played")) help = "songs you play show up here, newest first.";
-        zune_empty(g_list, strstr(txt, "found") ? "nothing here yet" : txt, help);
+        pivot()->empty(g_list, strstr(txt, "found") ? "nothing here yet" : txt, help);
         return NULL;
     }
     lv_obj_t *l = lv_label_create(g_list);
@@ -2033,13 +2027,13 @@ static void scan_action_cb(lv_event_t *e) {
     ui_rescan_library();
 }
 static void empty_scan(const char *txt) {
-    if (th_zune()) {
-        zune_empty(g_list, "nothing here yet", "the library fills from your card. scan it to look for music.");
-        LV_FONT_DECLARE(font_zune_regular_17)
+    if (pivot()) {
+        pivot()->empty(g_list, "nothing here yet", "the library fills from your card. scan it to look for music.");
+        
         lv_obj_t *l = lv_label_create(g_list);
         kit_keep(l);
         lv_label_set_text(l, "scan library");
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_17), 0);
+        lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
         lv_obj_set_style_text_color(l, TC(ACCENT_PRIMARY), 0);
         lv_obj_set_style_margin_top(l, 14, 0);
         lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
@@ -2096,7 +2090,7 @@ static int current_list_context(int *lt, char *name, int cap) {
     return 0;
 }
 /* Play the current list, setting the play-mode first (0=Sequential, 1=Shuffle).
- * Play-mode = 0102 (ground-truth captured 2026-06-25); ui_set_workmode applies it. */
+ * ui_set_workmode applies it. */
 /* Shared by Library > Songs and the menu shortcut: the stock all-songs list,
  * not whichever artist/album/favourites view was last opened. */
 static int play_all_songs(int mode) {
@@ -2141,8 +2135,8 @@ static void play_list_mode(int mode) {
     /* shuffle: start on a random track (not always the first). Skip artist lists (lt==2):
      * the UI's split-artist count can exceed the player's exact ARTIST=? list -> out-of-range pos. */
     if (mode == 1 && g_count > 1 && lt != 2) pos = 1 + (rand() % g_count);
-    /* V2.57 favourites start from a MY_LOVE.ID, not a position (index 0 is refused) */
-    if (lt == 6 && fw_fav_play_by_love_id()) {
+    /* favourites start from a MY_LOVE.ID, not a position (index 0 is refused) */
+    if (lt == 6) {
         if (pos > g_count || !ui_play_favorite(g_favs[pos-1].love_id, pos)) return;
     }
     else if (lt == 2) {                              /* an artist: through the artist plan (exactly what the view shows), or nothing */
@@ -2192,11 +2186,11 @@ static void cpill_btn(lv_obj_t *row, int x, int w, const char *txt, int fill, lv
 static void hdr_btn(lv_obj_t *row, int x, const char *txt, lv_event_cb_t cb) {
     lv_obj_t *b = lv_button_create(row);
     lv_obj_remove_style_all(b);
-    lv_obj_set_size(b, th_braun() ? 112 : 128, 44);
-    lv_obj_set_pos(b, x, 4);   /* Braun: a pair that fits inside the circle */
-    lv_obj_set_style_radius(b, th_braun() || th_ring() ? 22 : 12, 0);
-    int br = th_braun();                                            /* Braun: flat off-white keys, dark type */
-    lv_obj_set_style_bg_color(b, th_ring() ? TC(SURFACE_RAISED) : TC(SURFACE), 0);
+    lv_obj_set_size(b, plate() ? 112 : 128, 44);
+    lv_obj_set_pos(b, x, 4);   /* Plate: a pair that fits inside the circle */
+    lv_obj_set_style_radius(b, plate() || themed()->pill_keys ? 22 : 12, 0);
+    int br = plate() != NULL;                                            /* Plate: flat off-white keys, dark type */
+    lv_obj_set_style_bg_color(b, themed()->pill_keys ? TC(SURFACE_RAISED) : TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(b, br ? TC(SURFACE_PRESSED) : TC(SURFACE_RAISED), LV_STATE_PRESSED);
     lv_obj_add_flag(b, LV_OBJ_FLAG_USER_4);                         /* Braun's row pass leaves this key's colours alone */
@@ -2206,7 +2200,7 @@ static void hdr_btn(lv_obj_t *row, int x, const char *txt, lv_event_cb_t cb) {
     lv_obj_set_style_text_font(l, TF(UI_14), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
-    if (th_braun()) {
+    if (plate()) {
         lv_obj_set_style_shadow_color(b, TC(ACCENT_PRIMARY), 0);
         lv_obj_set_style_shadow_width(b, 14, 0);
         lv_obj_set_style_shadow_opa(b, 46, 0);
@@ -2265,8 +2259,8 @@ static void add_album_wheel_header(const char *album, const char *artist) {
     lv_obj_align(ph, LV_ALIGN_TOP_MID, CX - 58, 4);   /* cover left, the buttons in a column on its right */
     lv_obj_set_style_bg_color(ph, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(ph, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(ph, th_ring() ? LV_RADIUS_CIRCLE : 10, 0);
-    lv_obj_set_style_clip_corner(ph, !th_ring(), 0);
+    lv_obj_set_style_radius(ph, themed()->round_covers ? LV_RADIUS_CIRCLE : 10, 0);
+    lv_obj_set_style_clip_corner(ph, !themed()->round_covers, 0);
     lv_obj_t *in = lv_label_create(ph);
     char init[8] = { album && album[0] ? album[0] : '?', 0 };
     lv_label_set_text(in, init);
@@ -2276,7 +2270,7 @@ static void add_album_wheel_header(const char *album, const char *artist) {
     if (n > 0) {
         lv_obj_t *img = lv_image_create(ph);
         lv_obj_center(img);
-        if (th_ring()) lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
+        if (themed()->round_covers) lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
         zthumb_force(1);
         zthumb_bind(img, ids[0], 96);
     }   /* covers the letter once loaded */
@@ -2329,7 +2323,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
             break;
         }
     }
-    if (src[0] && th_ring()) {                              /* a planet, as on Now Playing */
+    if (src[0] && themed()->round_covers) {                     /* as on Now Playing */
         lv_obj_t *img = lv_image_create(r);
         lv_obj_set_size(img, 148, 148);
         lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
@@ -2347,8 +2341,8 @@ static void add_album_cover_header(const char *album, const char *artist) {
         lv_obj_align(ph, LV_ALIGN_TOP_MID, CX, 10);
         lv_obj_set_style_bg_color(ph, TC(SURFACE_RAISED), 0);
         lv_obj_set_style_bg_opa(ph, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(ph, th_ring() ? LV_RADIUS_CIRCLE : 12, 0);
-        if (th_braun()) kit_keep(ph);                       /* the tile shows on the white panel */
+        lv_obj_set_style_radius(ph, themed()->round_covers ? LV_RADIUS_CIRCLE : 12, 0);
+        if (plate()) kit_keep(ph);                       /* the tile shows on the white panel */
         lv_obj_t *in = lv_label_create(ph);
         char init[8] = {0};   /* one WHOLE UTF-8 code point (a bare first byte tofus Cyrillic/CJK) */
         if (album && album[0]) {
@@ -2370,7 +2364,7 @@ static void add_album_cover_header(const char *album, const char *artist) {
         lv_obj_set_width(a, 240);
         lv_obj_set_style_text_align(a, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(a, artist);
-        lv_obj_set_style_text_font(a, th_dunkel() ? TF(UI_16) : th_braun() ? br_font(16, 0) : ui_text_font(15), 0);
+        lv_obj_set_style_text_font(a, th_dunkel_family() ? TF(UI_16) : plate() ? plate()->font(16, 0) : ui_text_font(15), 0);
         lv_obj_set_style_text_color(a, TC(TEXT_MUTED), 0);
         lv_obj_align(a, LV_ALIGN_TOP_MID, CX, 166 + (has_title ? 26 : 0));
     }
@@ -2383,19 +2377,19 @@ static void add_album_cover_header(const char *album, const char *artist) {
         }   /* a few passes, then still */
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(t, album);
-        lv_obj_set_style_text_font(t, th_dunkel() ? TF(USER_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
+        lv_obj_set_style_text_font(t, th_dunkel_family() ? TF(USER_20) : ui_font_cjk(18 + 2 * theme_font_size()), 0);
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
         lv_obj_align(t, LV_ALIGN_TOP_MID, CX, 164);
     }
 }
 
 static void add_plist_cb(lv_event_t *e);
-/* Braun: a round key, its centre at cx in the row (no text: the icons say it) */
+/* Plate: a round key, its centre at cx in the row (no text: the icons say it) */
 static void br_row_key(lv_obj_t *row, int cx, const char *glyph, lv_event_cb_t cb) {
-    lv_obj_t *b = br_button(row, cx, 28, 26, glyph, TF(UI_22), 0);
-    br_key(b);
+    lv_obj_t *b = plate()->button(row, cx, 28, 26, glyph, TF(UI_22), 0);
+    plate()->key(b);
     lv_obj_add_flag(b, LV_OBJ_FLAG_USER_4);
-    br_keep_tree(b);
+    plate()->keep_tree(b);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
 }
 /* the first row of a song list: [ Play All ] [ Shuffle ]. centered=1 screen-centres the pair (used under
@@ -2416,15 +2410,15 @@ static void add_play_header(int centered) {
         g_has_header = 1;
         return;
     }
-    if (th_classic()) {                             /* Graphite: the pair fills one menu row */
-        lv_obj_set_width(r, 260);
+    if (themed()->column) {                         /* the pair fills one menu row */
+        lv_obj_set_width(r, themed()->column->w);
         cpill_btn(r, 0, 128, tr_sym(LV_SYMBOL_PLAY, "Play All"), 1, play_all_cb);
         cpill_btn(r, 136, 124, tr_sym(LV_SYMBOL_SHUFFLE, "Shuffle"), 0, shuffle_all_cb);
         g_has_header = 1;
         return;
     }
     int base = centered ? 16 : 0;                 /* r-local 16 => screen-centre (list is at x30/w286) */
-    if (th_braun()) {                              /* Braun: separate square keys on no background, centred on the screen */
+    if (plate()) {                              /* Plate: separate square keys on no background, centred on the screen */
         lv_obj_update_layout(g_list);
         lv_area_t la;
         lv_obj_get_coords(r, &la);
@@ -2444,7 +2438,7 @@ static void add_play_header(int centered) {
 static const char *VIEW_TITLE[] = { "Library", "Songs", "Albums", "Artists", "Playlists", "Favourites", "Genres", "", "Most Played", "Recently Played", "History", "", "Smart Playlists", "Albums Like This" };
 
 /* Rows for VIEW_ARTIST_ALBUMS: row 0 "All Songs" (every track by the artist), then each distinct
- * non-empty album among those tracks (case-insensitive, like mdb_albums), alphabetically. Tracks with
+ * non-empty album among those tracks (case-insensitive, like mdb_albums), by year. Tracks with
  * no album tag appear only under All Songs. Returns the row count (0 = no tracks). */
 static int artist_albums(const char *artist) {
     if (g_arep_cap < g_grp_cap) {
@@ -2460,27 +2454,7 @@ static int artist_albums(const char *artist) {
     snprintf(g_gnames[0], MDB_STR, "All Songs");
     g_gcounts[0] = ns;
     g_first[0] = '#';
-    int n = 1;
-    for (int i = 0; i < ns; i++) {
-        const char *al = g_buf[i]->album;
-        if (!al[0] || mdb_artist_album_hides(g_buf[i], artist)) continue;
-        int j = 1;
-        while (j < n && strcasecmp(g_gnames[j], al) < 0) j++;
-        if (j < n && !strcasecmp(g_gnames[j], al)) {
-            g_gcounts[j]++;
-            continue;
-        }
-        if (n >= g_grp_cap) break;
-        memmove(g_gnames+j+1, g_gnames+j, (size_t)(n-j)*MDB_STR);
-        memmove(g_gcounts+j+1, g_gcounts+j, (size_t)(n-j)*sizeof *g_gcounts);
-        if (g_arep && g_arep_cap >= g_grp_cap) {
-            memmove(g_arep+j+1, g_arep+j, (size_t)(n-j)*sizeof *g_arep);
-            g_arep[j] = g_buf[i]->id;
-        }
-        snprintf(g_gnames[j], MDB_STR, "%s", al);
-        g_gcounts[j] = 1;
-        n++;
-    }
+    int n = 1 + mdb_artist_albums(artist, g_buf, ns, g_gnames + 1, g_gcounts + 1, g_arep && g_arep_cap >= g_grp_cap ? g_arep + 1 : NULL, g_grp_cap - 1);
     for (int i = 1; i < n; i++) g_first[i] = first_letter(g_gnames[i]);
     return n;
 }
@@ -2505,7 +2479,7 @@ static void add_plist_cb(lv_event_t *e) {
 }
 
 static void add_plist_row(int centered) {
-    if (th_braun()) return;                      /* Braun: + Playlist sits beside Play / Shuffle */
+    if (plate()) return;                      /* Plate: + Playlist sits beside Play / Shuffle */
     lv_obj_t *r = lv_obj_create(g_list);
     lv_obj_remove_style_all(r);
     lv_obj_set_size(r, centered ? 286 : 268, ROW_H);
@@ -2540,13 +2514,13 @@ static lv_obj_t *zlabel(lv_obj_t *p, const char *t, const lv_font_t *f, lv_color
 }
 /* title (Light 21; the playing song Regular 19 in the accent), a grey line under it, an optional grey value at the right */
 /* Preserve Medium's original list sizes. Small and Large change both lines. */
-LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_16)
-LV_FONT_DECLARE(font_zune_light_28)
+
+
 static const lv_font_t *zlist_font(int kind) {
     int sz = theme_font_size();
-    if (kind == 1) return zune_font(sz == 0 ? &font_zune_regular_13 : sz == 2 ? &font_zune_regular_17 : &font_zune_regular_15);
-    if (kind == 2) return zune_font(sz == 0 ? &font_zune_regular_17 : sz == 2 ? &font_zune_light_21 : &font_zune_light_18);
-    return zune_font(sz == 0 ? &font_zune_light_21 : sz == 2 ? &font_zune_light_28 : &font_zune_light_24);
+    if (kind == 1) return ui_font_intl(sz == 0 ? pivot_face(PIVOT_REGULAR_13) : sz == 2 ? pivot_face(PIVOT_REGULAR_17) : pivot_face(PIVOT_REGULAR_15));
+    if (kind == 2) return ui_font_intl(sz == 0 ? pivot_face(PIVOT_REGULAR_17) : sz == 2 ? pivot_face(PIVOT_LIGHT_21) : pivot_face(PIVOT_LIGHT_18));
+    return ui_font_intl(sz == 0 ? pivot_face(PIVOT_LIGHT_21) : sz == 2 ? pivot_face(PIVOT_LIGHT_28) : pivot_face(PIVOT_LIGHT_24));
 }
 static void zrow_two(lv_obj_t *r, const char *top, const char *sub, const char *right, int now) {
     const lv_font_t *ft = zlist_font(now ? 3 : 0), *fs = zlist_font(1);
@@ -2587,7 +2561,7 @@ static void zcurve_rows(void) {
         if (a.y2 < -40 || a.y1 > 400) continue;
         int d = abs((a.y1 + a.y2) / 2 - 180);
         if (d > 178) d = 178;
-        int in = zune_curve_inset(d, 0);
+        int in = pivot()->inset(d, 0);
         int x = in + 34, right = 360 - in - (lib_zalbum() ? 26 : 16);
         if (azon && right > 300 && a.y2 > 158 && a.y1 < 202) right = 300;            /* only the rows beside the letter dot make room for it */
         int w = right - x;
@@ -2661,7 +2635,7 @@ static void zlinks_fit(lv_obj_t *r, const char *const *lb, const lv_event_cb_t *
         lv_obj_t *l = lv_label_create(o);
         lv_label_set_text(l, lb[k]);
         int quiet = lb[k][0] == '+';                          /* "+ playlist": the quieter extra */
-        lv_obj_set_style_text_font(l, quiet ? zune_font(&font_zune_regular_16) : zune_font(&font_zune_regular_19), 0);
+        lv_obj_set_style_text_font(l, quiet ? ui_font_intl(pivot_face(PIVOT_REGULAR_16)) : ui_font_intl(pivot_face(PIVOT_REGULAR_19)), 0);
         lv_obj_set_style_text_color(l, quiet ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
         ui_on(o, cb[k], LV_EVENT_CLICKED, NULL, act[k], UI_CORE);
     }
@@ -2697,15 +2671,15 @@ static void zcover(lv_obj_t *parent, int x, int y, int size, int song_id, const 
             int len = c0 < 0x80 ? 1 : (c0 >> 5) == 6 ? 2 : (c0 >> 4) == 14 ? 3 : (c0 >> 3) == 30 ? 4 : 1;
             for (int k = 0; k < len && name[k]; k++) in[k] = name[k];
             lv_label_set_text(l, zlow(in));
-            lv_obj_set_style_text_font(l, zune_font(&font_zune_light_50), 0);
+            lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_LIGHT_50)), 0);
             lv_obj_align(l, LV_ALIGN_CENTER, x < 0 ? -x / 2 : 0, 0);
         }
         else {
             lv_label_set_text(l, name);
             lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
             lv_obj_set_width(l, size - 14);
-            lv_obj_set_style_max_height(l, 2 * lv_font_get_line_height((th_zune() ? zune_font(&font_zune_regular_13) : TF(UI_14))), 0);
-            lv_obj_set_style_text_font(l, th_zune() ? zune_font(&font_zune_regular_13) : TF(UI_14), 0);
+            lv_obj_set_style_max_height(l, 2 * lv_font_get_line_height((pivot() ? ui_font_intl(pivot_face(PIVOT_REGULAR_13)) : TF(UI_14))), 0);
+            lv_obj_set_style_text_font(l, pivot() ? ui_font_intl(pivot_face(PIVOT_REGULAR_13)) : TF(UI_14), 0);
             lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, 7, -6);
         }
         lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
@@ -2726,7 +2700,7 @@ static void zalbum_header(const char *album, int n) {
     lv_obj_set_size(h, 360, 246);
     lv_obj_remove_flag(h, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     zcover(h, -46, 48, 192, n > 0 ? g_buf[0]->id : 0, album, 1);
-    const lv_font_t *ft = zune_font(&font_zune_semibold_22), *fa = zune_font(&font_zune_regular_17), *fm = zune_font(&font_zune_regular_15);
+    const lv_font_t *ft = ui_font_intl(pivot_face(PIVOT_SEMIBOLD_22)), *fa = ui_font_intl(pivot_face(PIVOT_REGULAR_17)), *fm = ui_font_intl(pivot_face(PIVOT_REGULAR_15));
     lv_point_t sz;
     lv_text_get_size(&sz, album, ft, 0, 0, 158, LV_TEXT_FLAG_NONE);
     int lh = lv_font_get_line_height(ft), th = sz.y > lh ? 2 * lh : lh, y = 56;
@@ -2951,7 +2925,7 @@ static void zstrip_page(const char *meta, char (*names)[MDB_STR], const int *rep
     lv_obj_remove_flag(h, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *m = lv_label_create(h);
     lv_label_set_text(m, meta);
-    lv_obj_set_style_text_font(m, zune_font(&font_zune_regular_17), 0);
+    lv_obj_set_style_text_font(m, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
     lv_obj_set_style_text_color(m, TC(TEXT_MUTED), 0);
     lv_obj_set_pos(m, 48, 0);
     static const char *const LB[] = { "play all", "shuffle" }, *const AC[] = { "library.play_all", "library.shuffle" };
@@ -2987,9 +2961,9 @@ static void zstrip_page(const char *meta, char (*names)[MDB_STR], const int *rep
         lv_obj_t *l = lv_label_create(t);
         lv_label_set_text(l, names[k]);
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(l, 100, lv_font_get_line_height(zune_font(&font_zune_regular_13)));
+        lv_obj_set_size(l, 100, lv_font_get_line_height(ui_font_intl(pivot_face(PIVOT_REGULAR_13))));
         lv_obj_set_pos(l, 0, 104);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_13), 0);
+        lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         ui_on(t, tile_cb, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)(k + ud_off), "library.group", UI_CORE);
         ui_on(t, long_cb, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)(k + ud_off), "library.group_play.long", UI_CORE);
@@ -3004,7 +2978,7 @@ static void zstrip_page(const char *meta, char (*names)[MDB_STR], const int *rep
     lv_obj_set_style_opa(al, LV_OPA_50, LV_STATE_PRESSED);
     lv_obj_t *l = lv_label_create(al);
     lv_label_set_text(l, "all songs");
-    lv_obj_set_style_text_font(l, zune_font(&font_zune_light_24), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_LIGHT_24)), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     ui_on(al, all_cb, LV_EVENT_SHORT_CLICKED, (void *)all_ud, "library.scope_all", UI_CORE);
 }
@@ -3053,7 +3027,7 @@ static void zplaylist_new_row(lv_obj_t *r) {
     lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *p = lv_label_create(ring);
     lv_label_set_text(p, "+");
-    lv_obj_set_style_text_font(p, zune_font(&font_zune_light_24), 0);
+    lv_obj_set_style_text_font(p, ui_font_intl(pivot_face(PIVOT_LIGHT_24)), 0);
     lv_obj_set_style_text_color(p, TC(ACCENT_PRIMARY), 0);
     lv_obj_align(p, LV_ALIGN_CENTER, 0, -2);
     const lv_font_t *ft = zlist_font(0);
@@ -3120,7 +3094,7 @@ static void zhistory_row(lv_obj_t *r, int i) {
         lv_obj_remove_flag(h, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
         char d[24];
         zday_label(d, sizeof d, so->played_at);
-        lv_obj_t *l = zlabel(h, d, &font_zune_semibold_11, TC(TEXT_MUTED), 10, 8, 0);
+        lv_obj_t *l = zlabel(h, d, pivot_face(PIVOT_SEMIBOLD_11), TC(TEXT_MUTED), 10, 8, 0);
         lv_obj_set_style_text_letter_space(l, 2, 0);
         lv_obj_move_to_index(h, lv_obj_get_index(r));
     }
@@ -3286,7 +3260,7 @@ static void zmenu_build(void) {
         lb[g_zmap_n++] = ZCATS[k];
     }
     if (g_zmenu_focus >= g_zmap_n) g_zmenu_focus = 0;
-    zdial_build(g_zmenu, lb, g_zmap_n, g_zmenu_focus, zmenu_pick, 80, "library.zmenu");
+    pivot()->dial.build(g_zmenu, lb, g_zmap_n, g_zmenu_focus, zmenu_pick, 80, "library.zmenu");
     for (int i = 0; i < g_zmap_n; i++) {
         char b[40];
         int v = ZCATV[g_zmap[i]], c = -1;
@@ -3317,7 +3291,7 @@ static void zmenu_build(void) {
         }
         if (w) {
             zcount(b, sizeof b, c, w);
-            zdial_set_sub(i, b);
+            pivot()->dial.sub(i, b);
         }
     }
 }
@@ -3361,20 +3335,20 @@ static void zlib_layout(void) {
     g_zac = g_zsc = NULL;
 }
 static void zlib_title(const char *t) {
-    LV_FONT_DECLARE(font_zune_light_40) LV_FONT_DECLARE(font_zune_light_32)
-    const lv_font_t *const F[] = { &font_zune_light_50, &font_zune_light_40, &font_zune_light_32 };
+    
+    const lv_font_t *const F[] = { pivot_face(PIVOT_LIGHT_50), pivot_face(PIVOT_LIGHT_40), pivot_face(PIVOT_LIGHT_32) };
     int k = 0;
     lv_point_t sz;
     for (; k < 3; k++) {                                        /* a long name (an artist, a playlist) steps down to stay on the glass */
-        lv_text_get_size(&sz, t, zune_font(F[k]), -2, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_text_get_size(&sz, t, ui_font_intl(F[k]), -2, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (sz.x <= (k ? 226 : 214)) break;
     }
     int last = k > 2;
     if (last) k = 2;
     lv_label_set_long_mode(g_title, last ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_CLIP);
-    lv_obj_set_style_text_font(g_title, zune_font(F[k]), 0);
-    lv_obj_set_size(g_title, last ? 226 : LV_SIZE_CONTENT, last ? lv_font_get_line_height(zune_font(F[2])) : LV_SIZE_CONTENT);
-    lv_obj_set_y(g_title, 32 + (lv_font_get_line_height(zune_font(F[0])) - lv_font_get_line_height(zune_font(F[k]))) / 2);
+    lv_obj_set_style_text_font(g_title, ui_font_intl(F[k]), 0);
+    lv_obj_set_size(g_title, last ? 226 : LV_SIZE_CONTENT, last ? lv_font_get_line_height(ui_font_intl(F[2])) : LV_SIZE_CONTENT);
+    lv_obj_set_y(g_title, 32 + (lv_font_get_line_height(ui_font_intl(F[0])) - lv_font_get_line_height(ui_font_intl(F[k]))) / 2);
     lv_label_set_text(g_title, t);
 }
 static void zlib_chrome(lv_obj_t *root) {
@@ -3411,19 +3385,19 @@ static void zlib_chrome(lv_obj_t *root) {
     kit_keep(g_zpiv);
     lv_obj_set_size(g_zpiv, 360, 100);
     lv_obj_remove_flag(g_zpiv, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    g_title = zune_pivot(g_zpiv, "", back_cb);
-    lv_obj_set_style_text_font(g_title, zune_font(&font_zune_light_50), 0);
+    g_title = pivot()->title(g_zpiv, "", back_cb);
+    lv_obj_set_style_text_font(g_title, ui_font_intl(pivot_face(PIVOT_LIGHT_50)), 0);
     lv_obj_set_style_text_letter_space(g_title, -2, 0);
     lv_obj_set_width(g_title, LV_SIZE_CONTENT);
     lv_obj_set_y(g_title, 32);
     g_zmusic = lv_label_create(root);
     kit_keep(g_zmusic);
     lv_label_set_text(g_zmusic, "MUSIC");
-    lv_obj_set_style_text_font(g_zmusic, &font_zune_semibold_11, 0);
+    lv_obj_set_style_text_font(g_zmusic, pivot_face(PIVOT_SEMIBOLD_11), 0);
     lv_obj_set_style_text_letter_space(g_zmusic, 2, 0);
     lv_obj_set_style_text_color(g_zmusic, TC(TEXT_MUTED), 0);
     lv_obj_align(g_zmusic, LV_ALIGN_TOP_MID, 0, 38);
-    zune_status(root, SCR_LIBRARY);
+    pivot()->status(root, SCR_LIBRARY);
     zpiv_attach();
 }
 
@@ -3469,8 +3443,8 @@ static void library_reload_inner(void) {
     g_album_wheel_hdr = 0;
     lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
 
-    const char *ttl = (g_view == VIEW_GROUP) ? g_drill : (g_view == VIEW_ARTIST_ALBUMS) ? g_artist : g_view == VIEW_SMART && th_null() ? "Smart Lists" : VIEW_TITLE[g_view];
-    if (th_zune()) {
+    const char *ttl = (g_view == VIEW_GROUP) ? g_drill : (g_view == VIEW_ARTIST_ALBUMS) ? g_artist : g_view == VIEW_SMART && blocks() ? "Smart Lists" : VIEW_TITLE[g_view];
+    if (pivot()) {
         zpiv_attach();
         zlib_layout();
         zlib_title((g_view == VIEW_GROUP && g_scope_lvl == 2 && g_drill_kind != 1) ? g_scope_album
@@ -3491,7 +3465,7 @@ static void library_reload_inner(void) {
 
     char dur[12];
 
-    if (g_view == VIEW_MENU && th_zune()) {
+    if (g_view == VIEW_MENU && pivot()) {
         zmenu_build();
         return;
     }
@@ -3510,8 +3484,8 @@ static void library_reload_inner(void) {
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-            if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
-            if (th_classic()) {
+            if (th_dunkel_family()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
+            if (themed()->column) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
                 lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
@@ -3529,14 +3503,14 @@ static void library_reload_inner(void) {
         for (int i = 0; i < 2; i++) {
             lv_obj_t *r = base_row();
             ui_on(r, menu_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HCATV[i], "library.menu", UI_CORE);
-            row_two(r, th_zune() ? zlow(tr(HCATS[i])) : tr(HCATS[i]), NULL, NULL);
-            if (th_zune()) continue;
+            row_two(r, pivot() ? zlow(tr(HCATS[i])) : tr(HCATS[i]), NULL, NULL);
+            if (pivot()) continue;
             lv_obj_t *ch = lv_label_create(r);
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, (ROW_H - 18) / 2);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
-            if (th_dunkel()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
-            if (th_classic()) {
+            if (th_dunkel_family()) lv_obj_align(ch, LV_ALIGN_LEFT_MID, 240, 0);   /* on the name's centre line */
+            if (themed()->column) {
                 lv_obj_set_style_text_font(ch, TF(UI_14), 0);
                 lv_obj_set_style_text_color(ch, TC(TEXT_PRIMARY), 0);
                 lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -10, 0);
@@ -3554,7 +3528,7 @@ static void library_reload_inner(void) {
             g_scope_total = (g_drill_kind == 3) ? mdb_genre_songs(g_drill, g_buf, g_alloc_n) : mdb_artist_songs(g_drill, g_buf, g_alloc_n);
             g_first[0] = '#';
             for (int i = 0; i < n; i++) g_first[i+1] = first_letter(g_gnames[i]);
-            if (th_zune()) {
+            if (pivot()) {
                 g_count = n + 1;
                 zscope_page(n);
                 return;
@@ -3585,7 +3559,7 @@ static void library_reload_inner(void) {
             return;
         }
         int is_album = (g_view == VIEW_GROUP && (g_drill_kind == 1 || g_scope_lvl == 2));
-        if (th_zune()) {
+        if (pivot()) {
             if (is_album) zalbum_header(g_scope_lvl == 2 && g_drill_kind != 1 ? g_scope_album : g_drill, n);
             else if (g_view == VIEW_SONGS) {
                 static const char *const L[] = { "shuffle all" }, *const A[] = { "library.shuffle" };
@@ -3648,7 +3622,7 @@ static void library_reload_inner(void) {
             empty_scan("No songs found");
             return;
         }
-        if (th_zune()) {
+        if (pivot()) {
             g_count = n;
             zartist_page(n);
             return;
@@ -3663,7 +3637,7 @@ static void library_reload_inner(void) {
             empty_scan(tr("No artists found"));
             return;
         }
-        if (th_zune()) {
+        if (pivot()) {
             g_zac = malloc((size_t)n * sizeof *g_zac);
             g_zsc = malloc((size_t)n * sizeof *g_zsc);
             if (g_zac && g_zsc) for (int i = 0; i < n; i++) g_zac[i] = g_zsc[i] = -1;
@@ -3683,7 +3657,7 @@ static void library_reload_inner(void) {
             empty_scan(tr("No genres found"));
             return;
         }
-        if (th_zune()) {
+        if (pivot()) {
             g_zac = malloc((size_t)n * sizeof *g_zac);
             if (g_zac) for (int i = 0; i < n; i++) g_zac[i] = -1;
         }
@@ -3695,12 +3669,12 @@ static void library_reload_inner(void) {
         /* favourites can outnumber SONG (a favourite whose song left the library stays in MY_LOVE - and in the V2.57
          * queue), so the song-sized buffers must grow to show every one. The rows were cleaned above. */
         lib_ensure_fav_cap(mdb_favorite_count());
-        int n = mdb_favorites(g_favs, g_fav_cap < g_grp_cap ? g_fav_cap : g_grp_cap, fw_fav_play_by_love_id());
+        int n = mdb_favorites(g_favs, g_fav_cap < g_grp_cap ? g_fav_cap : g_grp_cap, 1);
         if (n <= 0) {
             empty_label(tr("No Favourites yet"));
             return;
         }
-        if (th_zune()) {
+        if (pivot()) {
             static const char *const L[] = { "play", "shuffle" }, *const A[] = { "library.play_all", "library.shuffle" };
             static const lv_event_cb_t C[] = { play_all_cb, shuffle_all_cb };
             zlinks(L, C, A, 2);
@@ -3708,7 +3682,7 @@ static void library_reload_inner(void) {
             char b[24];
             snprintf(b, sizeof b, "%d song%s", n, n == 1 ? "" : "s");
             lv_label_set_text(c, b);
-            lv_obj_set_style_text_font(c, zune_font(&font_zune_regular_13), 0);
+            lv_obj_set_style_text_font(c, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
             lv_obj_set_style_text_color(c, TC(TEXT_MUTED), 0);
         }
         else add_play_header(0);
@@ -3731,7 +3705,7 @@ static void library_reload_inner(void) {
             empty_label(tr("Nothing played yet"));
             return;
         }
-        if (th_zune() && g_view == VIEW_RECENT) {
+        if (pivot() && g_view == VIEW_RECENT) {
             static const char *const L[] = { "most played" }, *const A[] = { "library.mostplayed" };
             static const lv_event_cb_t C[] = { zmost_cb };
             zlinks(L, C, A, 1);
@@ -3755,14 +3729,14 @@ static void library_reload_inner(void) {
         /* "New Playlist" is always first so an empty library can still create one */
         lv_obj_t *nr = base_row();
         ui_on(nr, pl_new_cb, LV_EVENT_CLICKED, NULL, "library.pl_new", UI_CORE);
-        if (th_zune()) zplaylist_new_row(nr);
+        if (pivot()) zplaylist_new_row(nr);
         else
             row_two(nr, tr_sym(LV_SYMBOL_PLUS, "New Playlist"), NULL, NULL);
         theme_list_row(nr);
         for (int i = 0; i < n; i++) {
             lv_obj_t *r = base_row();
             lv_obj_add_event_cb(r, playlist_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-            if (th_zune()) {
+            if (pivot()) {
                 zplaylist_row(r, i);
                 continue;
             }
@@ -3773,10 +3747,10 @@ static void library_reload_inner(void) {
             row_two(r, g_plnames[i], sub, NULL);                         /* the name, and how many songs under it */
         }
     }
-    if (th_braun() || th_zune() || curvelist_wheel()) {
+    if (plate() || pivot() || curvelist_wheel()) {
         lv_obj_update_layout(g_list);
         curve_rows();
-    }   /* Braun: every view's rows get the Braun styling; Zune: the curve */
+    }   /* Plate: every view's rows get the Braun styling; Pivot: the curve */
 }
 
 /* Twelve session-local views, no flash writes on scrolling. Restore after rebuilding
@@ -4076,6 +4050,7 @@ static void lib_ensure_fav_cap(int need) {
 static void songs_ready_tick(lv_timer_t *t) {
     if (splash_active() || mdb_load_busy()) return;
     library_ensure_capacity();
+    dhome_songs_changed();
     if (sd_io_allowed()) albumwall_prewarm_seed();
     lv_timer_delete(t);
 }
@@ -4083,7 +4058,7 @@ void library_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
-    if (!th_zune()) {
+    if (!pivot()) {
         uint32_t n0 = lv_obj_get_child_count(root);
         g_title = ui_header_cb(root, "Library", back_cb);   /* shared header; back_cb pops the internal view stack */
         library_header_lift(root, n0, g_title);
@@ -4103,7 +4078,7 @@ void library_create(lv_obj_t *root) {
     lv_obj_add_event_cb(g_list, focus_scroll_begin, LV_EVENT_SCROLL_BEGIN, NULL);
     ui_library_list_watch(g_list);
     pdots_create(root);                          /* after the list, so they draw on top of it */
-    if (th_zune()) zlib_chrome(root);             /* pivot title, fades, rim arc, status (Figma, Library page) */
+    if (pivot()) zlib_chrome(root);             /* pivot title, fades, rim arc, status (Figma, Library page) */
     lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
@@ -4132,7 +4107,7 @@ void library_create(lv_obj_t *root) {
     g_position = lv_obj_create(root);
     lv_obj_remove_style_all(g_position);
     lv_obj_set_size(g_position, 108, 24);
-    lv_obj_align(g_position, LV_ALIGN_TOP_MID, 0, library_lift() ? (th_null() ? 24 : 18) : th_null() ? 70 : 42);
+    lv_obj_align(g_position, LV_ALIGN_TOP_MID, 0, library_lift() ? (blocks() ? 24 : 18) : blocks() ? 70 : 42);
     lv_obj_set_style_bg_color(g_position, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(g_position, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(g_position, LV_RADIUS_CIRCLE, 0);
@@ -4157,12 +4132,12 @@ void library_create(lv_obj_t *root) {
     }
     /* the song list is still being read (mdb_load_start); the rows are built on every entry to the screen */
     lv_timer_create(songs_ready_tick, 100, NULL);
-    if (th_braun() && g_list) {                                        /* Braun: the list on the white panel */
-        br_face(root);
+    if (plate() && g_list) {                                        /* Plate: the list on the white panel */
+        plate()->face(root);
         lv_obj_update_layout(g_list);
         int y = lv_obj_get_y(g_list) - 6;
         if (y < 40) y = 40;
-        lv_obj_move_to_index(br_segment(root, y), 0);
-        curvelist_braun_watch(g_list);
+        lv_obj_move_to_index(plate()->segment(root, y), 0);
+        plate()->watch(g_list, 1);
     }
 }

@@ -240,7 +240,6 @@ static int lfm_body_fd(const void *body, size_t len) {
     return fd;
 }
 
-
 /* POST body to Last.fm, capture response. Body + session key never touch argv. */
 static lfm_http_err_t lfm_http_post(const void *body, size_t body_len, lfm_http_result_t *res) {
     res->body = NULL;
@@ -1266,9 +1265,6 @@ void lastfm_setup_stop(void) {
 }
 const char *lastfm_setup_url(void) {
     return g_setup_th_live ? g_setup_url : "";
-}
-int lastfm_setup_received(void) {
-    return g_setup_received;
 }
 /* consume creds handed over by the server thread (main thread) */
 static void lfm_setup_consume(void) {

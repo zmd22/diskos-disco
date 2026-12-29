@@ -3,10 +3,10 @@
 #include "screens.h"
 #include "theme_kit.h"
 #include "theme.h"
+#include "theme_module.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include "zune_dial.h"
 #include "lvgl/src/core/lv_obj_event_private.h"
 
 /* Text entry (Wi-Fi password, MA Sendspin server and name, playlist names): a full-screen modal with Search's
@@ -54,7 +54,7 @@ static void bk_paint(void) {
             lv_obj_t *l = g_bk.lbl[r][c];
             char t[2] = { ch, 0 };
             if (ch == ' ') {
-                lv_label_set_text(l, th_classic() ? "SPC" : "space");
+                lv_label_set_text(l, themed()->space_key ? themed()->space_key : "space");
                 lv_obj_set_style_text_font(l, TF(UI_12), 0);
                 lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
             }
@@ -73,7 +73,7 @@ static void bk_paint(void) {
     int sym = g_bk.page >= 2;
     lv_label_set_text(g_bk.shift_lbl, sym ? (g_bk.page == 2 ? "#+=" : "123") : "Aa");
     lv_label_set_text(g_bk.mode_lbl, sym ? "abc" : "123");
-    lv_obj_set_style_bg_color(g_bk.shift_btn, g_bk.page == 1 ? ui_current_accent() : th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(g_bk.shift_btn, g_bk.page == 1 ? ui_current_accent() : th_dunkel_family() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
     lv_obj_set_style_text_color(g_bk.shift_lbl, g_bk.page == 1 ? TC(ON_ACCENT) : TC(TEXT_SECONDARY), 0);
 }
 static void bk_key_cb(lv_event_t *e) {
@@ -113,8 +113,8 @@ static void bk_mode_cb(lv_event_t *e) {
 static void bk_style(lv_obj_t *k, int radius) {
     lv_obj_remove_style_all(k);
     lv_obj_set_style_radius(k, radius, 0);
-    lv_obj_set_style_bg_color(k, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
-    if (th_dunkel()) kit_keep(k);
+    lv_obj_set_style_bg_color(k, th_dunkel_family() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    if (th_dunkel_family()) kit_keep(k);
     lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(k, TC(SURFACE_RAISED), LV_STATE_PRESSED);
 }
@@ -199,8 +199,8 @@ static void pill(lv_obj_t *parent, int x, int y, const char *sym, lv_color_t col
     lv_obj_align(b, LV_ALIGN_TOP_MID, x, y);
     lv_obj_set_ext_click_area(b, 8);   /* Save/Cancel sit in open space - generous hit area */
     lv_obj_set_style_radius(b, 20, 0);
-    lv_obj_set_style_bg_color(b, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
-    if (th_dunkel()) kit_keep(b);
+    lv_obj_set_style_bg_color(b, th_dunkel_family() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    if (th_dunkel_family()) kit_keep(b);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(b, TC(CONTROL_TRACK), LV_STATE_PRESSED);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
@@ -252,7 +252,7 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb) 
     lv_obj_set_style_radius(g_ta, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_pad_left(g_ta, 18, 0);
     lv_obj_set_style_pad_right(g_ta, 18, 0);
-    lv_obj_set_style_bg_color(g_ta, th_dunkel() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
+    lv_obj_set_style_bg_color(g_ta, th_dunkel_family() ? TC(KEY_SURFACE) : TC(SURFACE), 0);
     lv_obj_set_style_text_color(g_ta, TC(TEXT_PRIMARY), 0);
     /* typed text and the placeholder ("Password for <SSID>", a playlist name on Rename) are user
      * data: route both parts through the chain so Cyrillic/CJK don't tofu (issue #3). */
@@ -271,7 +271,7 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb) 
         }
     }
 
-    if (th_zune()) {
+    if (pivot()) {
         void zkb_build(lv_obj_t *modal, lv_obj_t *ta, const char *title, int password);
         zkb_build(g_modal, g_ta, title, g_keep_spaces);
         return;
@@ -300,8 +300,8 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb) 
 
 /* ==== Zune (Figma 08): the letters round the rim - tap one, it lights in the accent; the field in the middle on a
  * hairline, what it's for above it; Aa, 123, backspace and done as four discs; cancel (and show, for a password) ==== */
-LV_FONT_DECLARE(font_zune_light_28) LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_regular_12) LV_FONT_DECLARE(font_zune_regular_13)
-LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_19)
+
+
 #define ZK_MAX 32
 static const char *const ZK_SET[4] = {
     "abcdefghijklmnopqrstuvwxyz-._",
@@ -341,7 +341,7 @@ static void zk_paint(void) {
         lv_obj_set_pos(ZK.hit[i], cx - 22, cy - 22);
         char ch = ZK.spaces && set[i] == '_' ? ' ' : set[i], t[2] = { ch, 0 };
         lv_label_set_text(ZK.lbl[i], ch == ' ' ? "sp" : t);              /* space: "sp", small */
-        lv_obj_set_style_text_font(ZK.lbl[i], zune_font(ch == ' ' ? &font_zune_regular_14 : &font_zune_regular_19), 0);
+        lv_obj_set_style_text_font(ZK.lbl[i], ui_font_intl(ch == ' ' ? pivot_face(PIVOT_REGULAR_14) : pivot_face(PIVOT_REGULAR_19)), 0);
         lv_obj_center(ZK.lbl[i]);
         lv_obj_set_user_data(ZK.hit[i], (void *)(uintptr_t)(unsigned char)ch);
         lv_obj_remove_flag(ZK.key[i], LV_OBJ_FLAG_HIDDEN);
@@ -408,7 +408,7 @@ static lv_obj_t *zk_disc(lv_obj_t *m, int cx, int cy, lv_color_t bg, lv_event_cb
         lv_obj_t *l = lv_label_create(d);
         kit_keep(l);
         lv_label_set_text(l, txt);
-        lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_16), 0);
+        lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_16)), 0);
         lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
         lv_obj_center(l);
         if (lbl) *lbl = l;
@@ -437,7 +437,7 @@ static lv_obj_t *zk_text(lv_obj_t *m, const char *t, lv_color_t c, int cx, int y
     lv_obj_t *l = lv_label_create(o);
     kit_keep(l);
     lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, zune_font(&font_zune_regular_19), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(pivot_face(PIVOT_REGULAR_19)), 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_update_layout(l);
     lv_obj_set_size(o, lv_obj_get_width(l)+16, 40);
@@ -455,7 +455,7 @@ void zkb_build(lv_obj_t *m, lv_obj_t *ta, const char *title, int password) {
     lv_obj_align(ta, LV_ALIGN_TOP_MID, 0, 116);
     lv_obj_set_style_bg_opa(ta, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(ta, 0, 0);
-    lv_obj_set_style_text_font(ta, zune_font(&font_zune_light_32), 0);
+    lv_obj_set_style_text_font(ta, ui_font_intl(pivot_face(PIVOT_LIGHT_32)), 0);
     lv_obj_set_style_text_align(ta, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_bg_color(ta, TC(ACCENT_PRIMARY), LV_PART_CURSOR);
     {
@@ -480,7 +480,7 @@ void zkb_build(lv_obj_t *m, lv_obj_t *ta, const char *title, int password) {
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
     lv_obj_set_width(t, 200);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(t, zune_font(&font_zune_regular_19), 0);
+    lv_obj_set_style_text_font(t, ui_font_intl(pivot_face(PIVOT_REGULAR_19)), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_MUTED), 0);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 89);
     for (int i = 0; i < ZK_MAX; i++) {

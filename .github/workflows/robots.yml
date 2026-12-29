@@ -1,0 +1,47 @@
+# Both robots in every theme (tools/disco robot), with discfw's service and player. Not for every change: before a test version they run with
+# tools/disco, or here by hand. By itself this only runs when the robots or their simulator change. It builds no image and publishes nothing.
+name: Robots
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds for each theme
+        default: "90"
+  pull_request:
+    paths: [tools/dev/robot.py, tools/dev/sim/**, ui/tests/robot.c, .github/workflows/robots.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: robots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  robots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SECONDS_EACH: ${{ inputs.seconds || '90' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: /var/tmp/disco/simulator
+          key: simulator-${{ hashFiles('tools/dev/sim/**', 'discfw/build-image.sh', 'discfw/overlay/usr/**') }}
+      - name: The simulator
+        run: sudo env "PATH=$PATH" python3 tools/disco setup sim
+      - name: Every screen in every theme
+        run: sudo env "PATH=$PATH" python3 tools/disco robot crawl --seconds "$SECONDS_EACH"
+      - name: Random touches in every theme
+        if: success() || failure()
+        run: sudo env "PATH=$PATH" python3 tools/disco robot monkey --seconds "$SECONDS_EACH" --seed ${{ github.run_number }}
+      - name: What went wrong while building
+        if: failure()
+        run: sudo tail -n 40 /var/tmp/disco/build-*.log 2> /dev/null || true

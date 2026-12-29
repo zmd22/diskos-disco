@@ -5,13 +5,15 @@
 #include "screenmgr.h"
 #include "app_theme.h"
 #include "theme_kit.h"
+#include "../theme_module.h"
 #include "azjump.h"
 #include "discshelf.h"
 #include "multipick.h"
 #include "curvelist.h"
 #include "sdio.h"
 #include "onboarding.h"
-#include "null_theme.h"
+#include "theme_module.h"
+#include "own_theme.h"
 #include "simple_theme.h"
 #include "fonts_intl.h"
 #include "screens.h"
@@ -38,11 +40,11 @@ static azjump_t alphabet;
 static unsigned modal_hidden;
 static int modal_saved;
 static item_t *rows;
-#define ROW_STEP (th_null()?64:56)
+#define ROW_STEP (blocks()?64:56)
 static lv_obj_t *host_root, *choice;
 static curvelist_t list_curve;
 static uint32_t away;                /* since when another screen shows; 0 = this one does */
-static int closing, preview_mode, hint_requested;
+static int closing, preview_mode, preview_bt, hint_requested;
 static uint32_t last_tick;
 /* Four one-second samples, computed only while the download screen is visible. */
 static struct {
@@ -383,7 +385,7 @@ static void download_cb(lv_event_t *e) {
     lv_obj_center(p);
     lv_obj_set_style_bg_color(p, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(p, th_null() ? 0 : 24, 0);
+    lv_obj_set_style_radius(p, blocks() ? 0 : 24, 0);
     kit_keep(p);
     lv_obj_t *l = label(p, "Download selection", 12, 12, 260, TF(UI_22));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
@@ -459,8 +461,8 @@ static void positions(void) {
         c = k >= 'a' && k <= 'z' ? k-32 : k >= 'A' && k <= 'Z' ? k : '#';
     }
     float a = (212-64*f)*3.14159265f/180;
-    int x = th_null() ? 30 : disco_mx((int)(180+153*cosf(a))-14, 28)+14;
-    azjump_position(&alphabet, c, x, th_null() ? 108+(int)(140*f) : (int)(180+153*sinf(a)));
+    int x = blocks() ? 30 : disco_mx((int)(180+153*cosf(a))-14, 28)+14;
+    azjump_position(&alphabet, c, x, blocks() ? 108+(int)(140*f) : (int)(180+153*sinf(a)));
 }
 static void update_title(void) {
     if (!heading) return;
@@ -496,7 +498,7 @@ static void download_text(void) {
         font = next;
     }
     lv_obj_set_style_text_font(lv_obj_get_child(download, 0), font, 0);
-    lv_obj_set_width(heading, nselected && !th_zune() ? th_classic() ? 94 : 118 : title_width);
+    lv_obj_set_width(heading, nselected && !pivot() ? themed()->column ? 94 : 118 : title_width);
     if ((selecting || nselected) && view != HOME && !busy)
         lv_obj_remove_flag(clearbtn, LV_OBJ_FLAG_HIDDEN);
     else
@@ -563,7 +565,7 @@ static void row_create(int i) {
     lv_obj_set_style_bg_opa(row, 255, LV_STATE_PRESSED);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    const lv_font_t *row_font = th_null() ? TF(USER_18) : ui_font_cjk(16+2*theme_font_size());
+    const lv_font_t *row_font = blocks() ? TF(USER_18) : ui_font_cjk(16+2*theme_font_size());
     int text_h = lv_font_get_line_height(row_font);
     lv_obj_t *name = label(row, "", 12, (ROW_STEP-4-text_h)/2, 222, row_font);
     lv_obj_set_height(name, text_h);
@@ -582,7 +584,7 @@ static void row_create(int i) {
     lv_obj_remove_style_all(circle);
     lv_obj_set_size(circle, 30, 30);
     lv_obj_center(circle);
-    lv_obj_set_style_radius(circle, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(circle, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
     kit_keep(circle);
     lv_obj_set_style_border_width(circle, 2, 0);
     lv_obj_remove_flag(circle, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
@@ -639,6 +641,24 @@ static void lines(const char *text, char out[3][160]) {
 static int offline(const char *text) {
     return !strncmp(text, "Cannot", 6);
 }
+/* Wi-Fi and Bluetooth share one 2.4 GHz radio, and a download keeps it busy. Only said when it matters. */
+static int bluetooth_sound(void) {
+    return preview_mode ? preview_bt : ui_route_mac()[0] != 0;
+}
+/* Braun's panel and Tide's water begin below the switch, or their edge would cross it */
+static int switch_shows;
+static void stage_ground(int sources) {
+    if (sources == switch_shows) return;
+    switch_shows = sources;
+    if (plate()) {                                            /* its panel is the lowest child: curvelist_attach() */
+        int y = sources ? 76 : lv_obj_get_style_y(content, 0)-6;
+        lv_obj_set_y(lv_obj_get_child(root, 0), y);
+    }
+    if (own_theme() && own_theme()->list) own_theme()->list(root, 0, 0);
+}
+int discshelf_switch_shows(void) {
+    return switch_shows;
+}
 static void stage_update(void) {
     char text[256], part[3][160], amount[96], percent[16];
     int64_t bytes, total;
@@ -657,6 +677,7 @@ static void stage_update(void) {
         f.line[0] = !strncmp(part[0], "Downloading ", 12) ? part[0]+12 : part[0];
         f.line[1] = "";
         f.line[2] = part[1];
+        if (bluetooth_sound()) f.top = "Bluetooth may skip";
         f.lit = f.moving = 1;
         f.done = 0;
         f.button = atomic_load(&ds_abort_job) ? "Stopping..." : "Stop";
@@ -701,11 +722,13 @@ static void stage_update(void) {
                 snprintf(amount, sizeof amount, "%.40s on %.40s", about.share, about.server);
                 f.line[1] = amount;
             }
+            if (bluetooth_sound()) f.line[1] = "May disturb Bluetooth";
             f.lit = 1;
             f.button = "Browse";
         }
     }
     shelf_stage_show(&f);
+    stage_ground(f.sources);
 }
 static void report_close(void) {
     reporting = 0;
@@ -764,6 +787,7 @@ static void render(void) {
         return;
     }
     shelf_stage_visible(0);
+    stage_ground(0);
     for (int i = 0; i < 8 && header_more[i]; i++) lv_obj_remove_flag(header_more[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(content, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(heading, LV_OBJ_FLAG_HIDDEN);
@@ -862,6 +886,7 @@ static void tick(lv_timer_t *timer) {
 
 static void build(void) {
     root = host_root;
+    switch_shows = 0;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     static const shelf_stage_cb_t CB = {stage_button, stage_foot, stage_source};
@@ -912,8 +937,8 @@ static void build(void) {
     title_width = hw;
     content = lv_obj_create(root);
     lv_obj_remove_style_all(content);
-    lv_obj_set_pos(content, 8, th_zune() ? 92 : 70);            /* below Zune's taller title */
-    lv_obj_set_size(content, 344, th_zune() ? 230 : 252);
+    lv_obj_set_pos(content, 8, pivot() ? 92 : 70);            /* below Zune's taller title */
+    lv_obj_set_size(content, 344, pivot() ? 230 : 252);
     lv_obj_set_style_pad_bottom(content, 44, 0);
     curvelist_attach(&list_curve, content, root, 276);
     lv_obj_set_layout(content, LV_LAYOUT_NONE);
@@ -932,7 +957,7 @@ static void build(void) {
     azjump_create(&alphabet, root, jump_to_letter, "shelf");
     az = alphabet.btn;
     letters = alphabet.grid;
-    clearbtn = button(root, LV_SYMBOL_CLOSE, th_classic() ? 234 : 258, 22, 32, 32, clear_cb, NULL);
+    clearbtn = button(root, LV_SYMBOL_CLOSE, themed()->column ? 234 : 258, 22, 32, 32, clear_cb, NULL);
     render();
 
 }
@@ -1046,7 +1071,7 @@ void discshelf_tick(void) {
         if (now == SCR_SHELF) away = 0;
         else if (now != SCR_SAVER && now != SCR_QUICK && !away) {
             away = lv_tick_get() | 1;
-            if (busy && copying) ui_toast("The download goes on");
+            if (busy && copying) ui_toast("Downloading in background");
         }
         if (!sd_io_allowed()) {
             if (away && busy && copying) ui_toast("Download stopped");
@@ -1088,6 +1113,7 @@ void discshelf_preview(const char *scene) {
     if (ds_context || rows) return;
     screen_need(SCR_SHELF);
     preview_mode = 1;
+    preview_bt = strstr(scene, "-bt") != NULL;
     ds_context = calloc(1, sizeof *ds_context);
     rows = calloc(PAGE, sizeof *rows);
     if (!ds_context || !rows) return;
@@ -1168,7 +1194,7 @@ void discshelf_preview(const char *scene) {
             lv_timer_handler();
         }
     }
-    if (!strcmp(scene, "download") || !strcmp(scene, "smb-download")) {
+    if (!strcmp(scene, "download") || !strncmp(scene, "smb-download", 12)) {
         view = TRACKS;
         busy = copying = 1;
         download_speed.active = 0;

@@ -3,19 +3,19 @@
 #include "screenmgr.h"
 #include "simple_theme.h"
 #include "onboarding.h"
-#include "null_theme.h"
 #include "battery.h"
 #include "quicksettings.h"
 #include "folderbrowser.h"
-#include "fwcaps.h"
 LV_FONT_DECLARE(font_weather20)                            /* has the moon (Sleep) */
 #include "theme.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "screens.h"
+#include "state.h"
 #include "modes.h"
-#include "braun.h"
 
 #include "orbit.h"
+#include "own_theme.h"
 #include "ipc.h"
 #include "config.h"
 #include <math.h>
@@ -28,9 +28,7 @@ LV_FONT_DECLARE(font_weather20)                            /* has the moon (Slee
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
-#include "zune_dial.h"
 #include "discshelf.h"
-#include "classic.h"
 
 /* Quick Settings, "orbit on rails": six round toggles orbit a hub showing the playing cover inside its
  * progress ring (the Ring Now Playing motif). Brightness is a control arc on the top rim; the battery is
@@ -45,33 +43,36 @@ LV_FONT_DECLARE(font_icons_28)          /* FontAwesome 28px */
 #define QS_ARC_D     348                /* rim arcs */
 #define QS_ARC_W     TH_ARC_CTL         /* brightness: a control arc, rounded ends */
 
-enum { T_WIFI, T_BT, T_LIB, T_RESCAN, T_MODE, T_SET, T_N };
-enum { Q_EQ = T_N, Q_SEARCH, Q_QUEUE, Q_UPNEXT, Q_SHORTCUTS, Q_WEATHER, Q_LYRICS, Q_INFO, Q_IMMERSIVE, Q_FOLDERS, Q_FAVS, Q_PLAYBACK, Q_GAIN, Q_SHUFFLE, Q_SLEEP, Q_COUNT };
 static const qs_item_t CATALOG[Q_COUNT] = {
-    {"w", "Wi-Fi", LV_SYMBOL_WIFI}, {"b", "Bluetooth", LV_SYMBOL_BLUETOOTH},
-    {"l", "Library", LV_SYMBOL_DIRECTORY}, {"r", "Rescan", LV_SYMBOL_REFRESH},
-    {"m", "Modes", LV_SYMBOL_SD_CARD}, {"s", "Settings", LV_SYMBOL_SETTINGS},
-    {"e", "Equalizer", "EQ"}, {"f", "Search", TH_IC_SEARCH},
-    {"q", "Queue", LV_SYMBOL_LIST}, {"u", "Up Next", LV_SYMBOL_NEXT},
-    {"c", "Shortcuts", LV_SYMBOL_BARS}, {"h", "Weather", WI_SUN},
-    {"y", "Lyrics", LV_SYMBOL_AUDIO}, {"i", "Song Info", LV_SYMBOL_FILE},
-    {"v", "Immersive", LV_SYMBOL_IMAGE}, {"d", "Folders", LV_SYMBOL_DIRECTORY},
-    {"a", "Favourites", "\xEF\x80\x84"},
-    {"p", "Play mode", LV_SYMBOL_LOOP},
-    {"g", "Gain", LV_SYMBOL_CHARGE}, {"j", "Shuffle", LV_SYMBOL_SHUFFLE}, {"t", "Sleep", "\xEF\x86\x86"}
+    [T_WIFI] = {"w", "Wi-Fi", LV_SYMBOL_WIFI, "WIFI"},
+    [T_BT] = {"b", "Bluetooth", LV_SYMBOL_BLUETOOTH, "BT"},
+    [T_LIB] = {"l", "Library", LV_SYMBOL_DIRECTORY, "LIBRY"},
+    [T_RESCAN] = {"r", "Rescan", LV_SYMBOL_REFRESH, "SCAN"},
+    [T_MODE] = {"m", "Modes", LV_SYMBOL_SD_CARD, "MODES"},
+    [T_SET] = {"s", "Settings", LV_SYMBOL_SETTINGS, "STNGS"},
+    [Q_EQ] = {"e", "Equalizer", "EQ", "EQ"},
+    [Q_SEARCH] = {"f", "Search", TH_IC_SEARCH, "SRCH"},
+    [Q_QUEUE] = {"q", "Queue", LV_SYMBOL_LIST, "QUEUE"},
+    [Q_UPNEXT] = {"u", "Up Next", LV_SYMBOL_NEXT, "UP NXT"},
+    [Q_SHORTCUTS] = {"c", "Shortcuts", LV_SYMBOL_BARS, "SHRTS"},
+    [Q_WEATHER] = {"h", "Weather", WI_SUN, "WTHR"},
+    [Q_LYRICS] = {"y", "Lyrics", LV_SYMBOL_AUDIO, "LYRCS"},
+    [Q_INFO] = {"i", "Song Info", LV_SYMBOL_FILE, "INFO"},
+    [Q_IMMERSIVE] = {"v", "Immersive", LV_SYMBOL_IMAGE, "IMMRS"},
+    [Q_FOLDERS] = {"d", "Folders", LV_SYMBOL_DIRECTORY, "FLDRS"},
+    [Q_FAVS] = {"a", "Favourites", "\xEF\x80\x84", "FAVS"},
+    [Q_PLAYBACK] = {"p", "Play mode", LV_SYMBOL_LOOP, "PLY MD"},
+    [Q_SHUFFLE] = {"j", "Shuffle", LV_SYMBOL_SHUFFLE, "SHFFL"},
+    [Q_SLEEP] = {"t", "Sleep", "\xEF\x86\x86", "SLEEP"},
 };
 static const char *qs_config_key(void) {
-    return th_peek() ? "peek_qs_items" : th_braun() ? "braun2_qs_items" : th_zune() ? "zune_qs_items" : th_classic() ? "classic_qs_items" : th_null() ? "null_qs_items" : th_disco_family() ? "disco_qs_items" : "qs_items";
+    return themed()->qs_cfg ? themed()->qs_cfg : th_disco_family() ? "disco_qs_items" : "qs_items";
 }
 int quicksettings_item_count(void) {
     return Q_COUNT;
 }
-/* Gain needs a player command; without one (discfw, unknown firmware) it is neither shown nor offered */
-int quicksettings_item_available(int id) {
-    return id != Q_GAIN || fw_gain_tag() != NULL;
-}
 int quicksettings_item_limit(void) {
-    return th_peek() ? 4 : th_tide() || th_ring() ? 6 : (th_null() || th_simple() || th_braun()) ? 8 : th_disco() ? 7 : 6;
+    return themed()->qs_places ? themed()->qs_places : (blocks() || th_simple()) ? 8 : 6;
 }
 int quicksettings_playback_item(void) {
     return Q_PLAYBACK;
@@ -81,7 +82,7 @@ int quicksettings_equalizer_item(void) {
 }
 int quicksettings_item_active(int id) {
     int p = simple_cfg_get_int("eq_preset", 0);
-    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_GAIN ? simple_cfg_get_int("audio_gain", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
+    return id == T_WIFI ? wifi_radio_live() > 0 : id == T_BT ? bt_state() == BT_ON : id == T_RESCAN ? scanner_active() : id == T_MODE ? modes_current() != 0 : id == Q_EQ ? p > 0 && p <= 20 : id == Q_PLAYBACK ? simple_cfg_get_int("work_mode", 0) != 0 : id == Q_SHUFFLE ? simple_cfg_get_int("work_mode", 0) == 1 : id == Q_SLEEP ? ui_sleep_state(NULL) == 1 : 0;
 }
 static const char *playback_glyph(void) {
     static const char *const g[] = {LV_SYMBOL_RIGHT, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LOOP "1", LV_SYMBOL_LOOP, LV_SYMBOL_RIGHT "1"};
@@ -94,13 +95,13 @@ const qs_item_t *quicksettings_item(int id) {
 int quicksettings_items_load(int *out) {
     const char *code = simple_cfg_get_str(qs_config_key(), NULL);
     int n = 0, all[Q_COUNT], limit = quicksettings_item_limit();
-    if (code) for (const char *p = code; *p && n < Q_COUNT; p++) for (int id = 0; id < Q_COUNT; id++) if (*p == CATALOG[id].code[0] && quicksettings_item_available(id)) {
+    if (code) for (const char *p = code; *p && n < Q_COUNT; p++) for (int id = 0; id < Q_COUNT; id++) if (*p == CATALOG[id].code[0]) {
         int duplicate = 0;
         for (int k = 0; k < n; k++) if (all[k] == id) duplicate = 1;
         if (!duplicate) all[n++] = id;
         break;
     }
-    if (th_peek()) {                                             /* three stay, and one is chosen */
+    if (themed()->qs_one_free) {                                             /* three stay, and one is chosen */
         int own = Q_EQ;
         for (int k = 0; k < n; k++) if (all[k] != T_WIFI && all[k] != T_BT && all[k] != T_SET) {
             own = all[k];
@@ -116,7 +117,7 @@ int quicksettings_items_load(int *out) {
         /* One set in one order for every theme. Those with fewer places leave out Search, then Sleep. */
         static const int defaults[] = {T_WIFI, T_BT, Q_EQ, T_MODE, Q_SHUFFLE, Q_SLEEP, Q_SEARCH, T_SET};
         for (int i = 0; i < (int)(sizeof defaults/sizeof *defaults); i++) {
-            if (th_tide() || th_ring() ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
+            if (themed()->qs_places && limit < 7 ? defaults[i] == Q_SEARCH || defaults[i] == Q_SHUFFLE : (defaults[i] == Q_SEARCH && limit < 8) || (defaults[i] == Q_SLEEP && limit < 7)) continue;
             out[n++] = defaults[i];
         }
         return n;
@@ -153,9 +154,8 @@ static int g_items[QS_MAX_ITEMS], g_nitems, g_style = -1, g_style_raw = -1;
 static char g_codes[48];
 static lv_obj_t *g_controls, *g_root;
 static orbit_t g_orb;
-static lv_obj_t *g_bright, *g_batt, *g_bg, *g_dim;
+static lv_obj_t *g_bright, *g_bg, *g_dim;
 static lv_obj_t *g_cover_clip, *g_cover_img, *g_cover_note, *g_prog, *g_pp, *g_pp_glyph;
-static lv_timer_t *g_prog_timer;
 static battery_arc_t g_battery;
 static lv_obj_t *g_batt_icon, *g_sun;
 static int g_scanning = -1;
@@ -163,14 +163,20 @@ static void rescan_show(int on);
 static void dq_paint(void);
 
 static void bright_change_cb(lv_event_t *e) {
-    ui_backlight(lv_arc_get_value(lv_event_get_target(e)));
+    ui_brightness_try(lv_arc_get_value(lv_event_get_target(e)));
 }
 static void bright_release_cb(lv_event_t *e) {
     ui_set_brightness(lv_arc_get_value(lv_event_get_target(e)));
 }
+static void set_text_if(lv_obj_t *l, const char *t) {
+    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
+}
+static void pp_show(lv_obj_t *l) {
+    set_text_if(l, state_play()->icon ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+}
 static void pp_cb(lv_event_t *e) {
     (void)e;
-    if (ui_transport_command("0201000C0000") == 0) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(ui_is_playing()));
+    if (ui_transport_command(PLAYER_TOGGLE) == 0) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(ui_is_playing()));
 }
 static void home_cb(lv_event_t *e) {
     (void)e;
@@ -185,26 +191,15 @@ const char *quicksettings_item_glyph(int id) {
     const qs_item_t *item = quicksettings_item(id);
     return id == Q_PLAYBACK ? playback_glyph() : id == T_MODE ? mode_glyph() : item ? item->icon : LV_SYMBOL_SETTINGS;
 }
-static void brqs_paint(void);
-static void brqs_build(void);
-static void brqs_create(lv_obj_t *);
-static lv_obj_t *g_brqs_btn[QS_MAX_ITEMS], *g_brqs_status;
-static int g_brqs_pct = -1, g_brqs_chg;
-static void zqs_paint(void);
-static void zqs_track(const char *, const char *, int);
 static void cqs_paint(void);
 static void cqs_items_build(void);
 static void cqs_create(lv_obj_t *root);
 static void paint_radios(void) {
-    if (th_braun()) {
-        brqs_paint();
+    if (themed()->qs.paint) {
+        themed()->qs.paint();
         return;
     }
-    if (th_zune()) {
-        zqs_paint();
-        return;
-    }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_paint();
         return;
     }
@@ -241,7 +236,7 @@ static void eq_toggle(void) {
     char message[160];
     snprintf(message, sizeof message, "EQ %s\nPreset: %s", preset ? "On" : "Off", ui_eq_name(remembered));
     ui_toast(message);
-    quicksettings_refresh(ui_is_playing());
+    quicksettings_refresh();
 }
 static int slot_of(int id) {
     for (int i = 0; i < g_nitems; i++) if (g_items[i] == id) return i;
@@ -324,13 +319,6 @@ static void pick_cb(int i) {                                       /* short taps
         case Q_PLAYBACK:
             ui_np_mode_next();
             break;
-        case Q_GAIN:{
-            int high = !simple_cfg_get_int("audio_gain", 0);
-            ui_set_gain(high);
-            simple_cfg_set_int("audio_gain", high);
-            ui_toast(high ? "High gain" : "Low gain");
-        }
-            break;
         case Q_SHUFFLE:
             ui_np_set_playmode(simple_cfg_get_int("work_mode", 0) == 1 ? 0 : 1);
             break;
@@ -342,7 +330,7 @@ static void pick_cb(int i) {                                       /* short taps
 static void base_pick(int slot) {
     if (slot >= 0 && slot < g_nitems) {
         pick_cb(g_items[slot]);
-        quicksettings_refresh(ui_is_playing());
+        quicksettings_refresh();
     }
 }
 static void base_hold(lv_event_t *e) {
@@ -369,21 +357,37 @@ static void base_build(void) {
     paint_radios();
 }
 
-/* the hub's progress ring follows the track (1 s poll; only redraws on a visible change) */
-static void prog_tick(lv_timer_t *t) {
+/* What is on, the brightness and the mode have no event of their own, and other screens and discfw change them too. So one
+ * timer looks after them, only while Quick Settings are open and the screen is lit. Null has its own (heartbeat). */
+static lv_timer_t *g_look;
+static void look_tick(lv_timer_t *t) {
     (void)t;
-    if (!g_prog || screen_current() != SCR_QUICK) return;
+    quicksettings_refresh();
+    if (th_simple()) simple_qs_pulse();
+    if (!g_prog) return;
     rescan_show(scanner_active() ? 1 : 0);                     /* also picks up a scan started elsewhere */
-    paint_radios();                                             /* BT comes up in the background: follow it */
-    dq_paint();
     track_state_t st;
     ipc_get_state(&st);
     int v = (st.have_track && st.duration_ms > 0) ? (int)((long long)st.position_ms * 1000 / st.duration_ms) : 0;
     if (abs(v - lv_arc_get_value(g_prog)) >= 3) lv_arc_set_value(g_prog, v);
 }
+void quicksettings_visible(int on) {
+    if (!screen_built(SCR_QUICK) || blocks()) return;
+    if (themed()->qs.shown) themed()->qs.shown(on);
+    if (!g_look && on) g_look = lv_timer_create(look_tick, own_theme() ? 500 : th_simple() ? 100 : 1000, NULL);   /* 100: the charging arc breathes */
+    if (!g_look) return;
+    if (on) {
+        if (th_simple()) simple_qs_entering();
+        lv_timer_resume(g_look);
+        lv_timer_ready(g_look);
+    } else lv_timer_pause(g_look);
+}
+int quicksettings_test_looking(void) {
+    return g_look && !lv_timer_get_paused(g_look);
+}
 /* rescan: while the library scan runs, the Rescan icon turns red and spins (1 turn/s) */
 static void rescan_show(int on) {
-    if (th_disco_family() || th_null() || th_zune() || th_braun()) {
+    if (th_disco_family() || themed()->qs.create) {
         g_scanning = on;
         return;
     }
@@ -423,9 +427,6 @@ static void rescan_show(int on) {
 #define DQ_OX (disco_mirror() ? 180 - DQ_CX : DQ_CX - 180)               /* the field's middle as an offset (Disco Left: on the left) */
 static int g_hub_d = ORBIT_HUB;                                    /* the cover disc (Disco: bigger) */
 static lv_obj_t *g_dq_row[QS_MAX_ITEMS], *g_dq_ico[QS_MAX_ITEMS], *g_dq_val[QS_MAX_ITEMS], *g_dq_name[QS_MAX_ITEMS], *g_dq_badge[QS_MAX_ITEMS];
-static void set_text_if(lv_obj_t *l, const char *t) {
-    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
-}
 static void set_col_if(lv_obj_t *l, lv_color_t c) {
     if (l && !lv_color_eq(lv_obj_get_style_text_color(l, 0), c)) lv_obj_set_style_text_color(l, c, 0);
 }
@@ -671,30 +672,32 @@ static void disco_layout(lv_obj_t *root) {
     controls_build(root);
 }
 /* Battery fill: normal text colour, low red, charging green; no pulse or glow. */
-static void zqs_create(lv_obj_t *root);
-static void zqs_items_build(void);
-static lv_obj_t *zqs_test_button(int slot);
-void quicksettings_create(lv_obj_t *root)
+static void batt_show(lv_obj_t *icon) {
+    int pct = state_status()->batt, charging = state_status()->charging;
+    if (pct < 0) return;                                        /* not known just now: the last level stays */
+    battery_arc_set(&g_battery, pct, charging);
+    lv_label_set_text(icon, charging ? LV_SYMBOL_CHARGE : pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
+                      : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY);
+    lv_obj_set_style_text_color(icon, charging ? TC(STATUS_SUCCESS) : pct <= 15 ? TC(STATUS_DANGER) : TC(TEXT_SECONDARY), 0);
+}
+static void accent_show(lv_obj_t *root) {
+    (void)root;
+    quicksettings_refresh();
+}
+static void art_show(lv_obj_t *img);
+static void theme_create(lv_obj_t *root)
 {
     g_root = root;
-    if (th_braun()) {
-        brqs_create(root);
+    if (themed()->qs.create) {
+        themed()->qs.create(root);
         return;
     }
-    if (th_zune()) {
-        zqs_create(root);
-        return;
-    }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_create(root);
         return;
     }
     if (th_simple()) {
         simple_qs_create(root);
-        return;
-    }
-    if (th_null()) {
-        null_qs_create(root);
         return;
     }
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
@@ -743,7 +746,6 @@ void quicksettings_create(lv_obj_t *root)
 
     /* battery: an indicator arc on the bottom rim, filling left to right; display only */
     battery_arc_create(&g_battery, root, QS_ARC_D, QS_ARC_W, 48, 132, 1);
-    g_batt = g_battery.arc;
     g_batt_icon = lv_label_create(root);                        /* battery glyph above the arc, the sun's mirror */
     lv_obj_clear_flag(g_batt_icon, LV_OBJ_FLAG_CLICKABLE);
     lv_label_set_text(g_batt_icon, LV_SYMBOL_BATTERY_FULL);
@@ -818,19 +820,23 @@ void quicksettings_create(lv_obj_t *root)
     lv_obj_set_style_text_color(g_pp_glyph, TC(TEXT_PRIMARY), 0);
     lv_obj_center(g_pp_glyph);
 
-    if (!g_prog_timer) g_prog_timer = lv_timer_create(prog_tick, 1000, NULL);
+    state_watch_status(g_batt_icon, batt_show);
+    state_watch_play(g_pp_glyph, pp_show);
     if (th_disco_family()) disco_layout(root);
+    state_watch_cover(g_cover_img, art_show);
 }
 
-/* the cover (RAM decode, scaled into the hub) and the blurred backdrop; called on track / art changes */
-void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
+void quicksettings_create(lv_obj_t *root) {
+    theme_create(root);
+    state_watch_accent(root, accent_show);
+    quicksettings_visible(screen_current() == SCR_QUICK && !ui_display_is_off());
+}
+
+/* the cover (RAM decode, scaled into the hub) and the blurred backdrop */
+static void art_show(lv_obj_t *img)
 {
-    if (!screen_built(SCR_QUICK)) return;
-    if (th_simple()) {
-        simple_qs_art(cover_dsc);
-        return;
-    }
-    if (!g_cover_img) return;
+    (void)img;
+    const void *cover_dsc = ui_current_cover_dsc(), *backdrop_src = ui_current_backdrop_img();
     lv_image_set_src(g_cover_img, NULL);
     if (cover_dsc) {
         const lv_image_dsc_t *d = cover_dsc;
@@ -852,80 +858,22 @@ void quicksettings_set_art(const void *cover_dsc, const void *backdrop_src)
     lv_obj_set_style_bg_color(g_cover_clip, ui_media_accent(), 0);
     lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
 }
-void quicksettings_set_battery(int pct, int charging)
+void quicksettings_refresh(void)
 {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun()) {
-        if (pct >= 0) g_brqs_pct = pct > 100 ? 100 : pct;
-        g_brqs_chg = charging;
-        brqs_paint();
+    if (themed()->qs.paint) {
+        themed()->qs.paint();
         return;
     }
     if (th_simple()) {
-        simple_qs_battery(pct, charging);
+        simple_qs_refresh();
         return;
     }
-    if (th_null()) {
-        null_qs_battery(pct, charging);
-        return;
-    }
-    if (!g_batt) return;
-    if (pct < 0) return;
-    if (pct > 100) pct = 100;
-    battery_arc_set(&g_battery, pct, charging);
-    if (g_batt_icon) {
-        const char *g = charging ? LV_SYMBOL_CHARGE : pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
-                      : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
-        if (strcmp(lv_label_get_text(g_batt_icon), g)) lv_label_set_text(g_batt_icon, g);
-        lv_obj_set_style_text_color(g_batt_icon, charging ? TC(STATUS_SUCCESS) : pct <= 15 ? TC(STATUS_DANGER) : TC(TEXT_SECONDARY), 0);
-    }
-    quicksettings_refresh(ui_is_playing());
-}
-void quicksettings_set_now_playing(const char *title, const char *artist, int playing)
-{
-    if (!screen_built(SCR_QUICK)) return;
-    if (th_simple()) {
-        simple_qs_track(title, artist, playing);
-        return;
-    }
-    if (th_zune()) {
-        zqs_track(title ? title : "", artist ? artist : "", playing);
-        return;
-    }
-    (void)title;
-    (void)artist;
-    if (g_pp_glyph) lv_label_set_text(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    if (g_prog) lv_obj_set_style_arc_color(g_prog, ui_media_accent(), LV_PART_INDICATOR);
-}
-void quicksettings_set_volume(int vol) {
-    (void)vol;
-}       /* the volume arc gave way to the battery */
-void quicksettings_refresh(int playing)
-{
-    if (!screen_built(SCR_QUICK)) return;
-    if (th_braun()) {
-        brqs_paint();
-        return;
-    }
-    if (th_simple()) {
-        simple_qs_refresh(playing);
-        return;
-    }
-    if (th_null()) {
-        null_qs_refresh();
-        return;
-    }
-    if (th_zune()) {
-        zqs_track(NULL, NULL, playing);
-        zqs_paint();
-        return;
-    }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_paint();
         return;
     }
     if (!g_prog) return;
-    if (g_pp_glyph) lv_label_set_text(g_pp_glyph, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED))   /* don't fight an active drag */
         lv_arc_set_value(g_bright, ui_get_brightness());
     if (th_disco_family()) orbit_set_glyph(&g_orb, T_MODE, mode_glyph());
@@ -938,25 +886,16 @@ void quicksettings_refresh(int playing)
  * and the manager rebuilds the panel when that changes. Disco rebuilds only its configurable controls; other themes retain the fixed panel. */
 void quicksettings_build(void) {
     if (!screen_built(SCR_QUICK)) return;
-    if (th_braun()) {
-        brqs_build();
+    if (themed()->qs.build) {
+        themed()->qs.build();
         return;
     }
     if (th_simple()) {
         simple_qs_build();
         return;
     }
-    if (th_null()) {
-        null_qs_build();
-        return;
-    }
     if (!g_root) return;
-    if (th_zune()) {
-        zqs_items_build();
-        zqs_paint();
-        return;
-    }
-    if (th_classic()) {
+    if (themed()->column) {
         cqs_items_build();
         cqs_paint();
         return;
@@ -980,7 +919,7 @@ void qsconfig_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     ui_header(root, "Quick Settings");
-    if (!th_disco_family() && !th_null()) {
+    if (!th_disco_family() && !blocks()) {
         lv_obj_t *b = lv_button_create(root);
         lv_obj_set_size(b, 200, 52);
         lv_obj_center(b);
@@ -988,7 +927,7 @@ void qsconfig_create(lv_obj_t *root) {
         lv_obj_t *l = lv_label_create(b);
         lv_label_set_text(l, "Edit quick items");
         lv_obj_center(l);
-        if (th_zune()) {
+        if (pivot()) {
             lv_obj_set_style_bg_color(b, ui_current_accent(), 0);
             lv_obj_set_style_text_color(l, theme_on_color(ui_current_accent()), 0);
         }
@@ -1007,17 +946,15 @@ void qsconfig_create(lv_obj_t *root) {
 void qsconfig_refresh(void) {
 }
 
+lv_obj_t *cqs_test_button(int slot);
 /* Host regression seams; no hardware commands are issued by these helpers. */
 lv_obj_t *quicksettings_test_button(int slot) {
+    if (themed()->qs.button) return themed()->qs.button(slot);
     if (th_simple()) return simple_test_qs_button(slot);
-    if (th_null()) return null_test_qs_field(slot);
-    if (th_zune()) return zqs_test_button(slot);
-    if (th_classic()) {
-        extern lv_obj_t *cqs_test_button(int);
+    if (themed()->column) {
         return cqs_test_button(slot);
     }
-    if (th_braun()) return slot >= 0 && slot < g_nitems ? g_brqs_btn[slot] : NULL;
-    return slot >= 0 && slot < g_nitems ? (th_disco() ? g_dq_row[slot] : g_orb.btn[slot]) : NULL;
+    return slot >= 0 && slot < g_nitems ? (themed()->on_cover ? g_dq_row[slot] : g_orb.btn[slot]) : NULL;
 }
 lv_obj_t *quicksettings_test_disc(void) {
     return g_cover_clip;
@@ -1032,385 +969,11 @@ void quicksettings_null_action(int id, int hold) {
     else if (!hold) pick_cb(id);
 }
 
-/* ==== Zune (Figma 04): six round toggles in two rows - wi-fi, bluetooth, gain, shuffle, sleep, mode - each with its
- * name and state under it (on: the accent); brightness as an arc round the bottom of the glass with the sun above ====
- * Taps act as before (a radio toggles, its hold opens its page); gain and shuffle toggle; sleep and mode open theirs. */
-LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_light_24)
-LV_FONT_DECLARE(font_zune_light_32) LV_FONT_DECLARE(font_zune_regular_16)
-enum { ZQ_N = 6 };
-static lv_obj_t *g_zq_btn[ZQ_N], *g_zq_ic[ZQ_N], *g_zq_sub[ZQ_N], *g_zq_hit[ZQ_N], *g_zq_mark[ZQ_N], *g_zq_bright, *g_zq_items;
-static lv_obj_t *g_zq_banner, *g_zq_row, *g_zq_title, *g_zq_artist, *g_zq_title_copy, *g_zq_artist_copy;
-static int g_zq_cycle;
-static char g_zq_title_text[160], g_zq_artist_text[160];
-static int g_zq_playing = -1, g_zq_visible, g_zq_scroll;
-static void zq_move(void *o, int32_t x) {
-    lv_obj_set_x(o, x);
-}
-static void zq_scroll_update(void) {
-    if (!g_zq_row) return;
-    int want = g_zq_visible && g_zq_playing && *g_zq_title_text && g_zq_cycle > 0;
-    if (want == g_zq_scroll) return;
-    g_zq_scroll = want;
-    lv_anim_delete(g_zq_row, zq_move);
-    if (!want) {
-        lv_obj_set_x(g_zq_row, g_zq_playing ? 0 : (272-lv_obj_get_width(g_zq_row))/2);
-        return;
-    }
-    lv_obj_set_x(g_zq_row, 0);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, g_zq_row);
-    lv_anim_set_exec_cb(&a, zq_move);
-    lv_anim_set_values(&a, 0, -g_zq_cycle);
-    lv_anim_set_duration(&a, g_zq_cycle*18);
-    lv_anim_set_path_cb(&a, lv_anim_path_linear);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_start(&a);
-}
-void quicksettings_zune_visible(int on) {
-    if (!screen_built(SCR_QUICK)) return;
-    g_zq_visible = on;
-    zq_scroll_update();
-}
-static void zqs_track(const char *title, const char *artist, int playing) {
-    if (!title) title = g_zq_title_text;
-    if (!artist) artist = g_zq_artist_text;
-    int changed = strcmp(g_zq_title_text, title) || strcmp(g_zq_artist_text, artist) || g_zq_playing != !!playing;
-    if (title != g_zq_title_text) snprintf(g_zq_title_text, sizeof g_zq_title_text, "%s", title);
-    if (artist != g_zq_artist_text) snprintf(g_zq_artist_text, sizeof g_zq_artist_text, "%s", artist);
-    g_zq_playing = !!playing;
-    if (!g_zq_title || !changed) return;
-    lv_anim_delete(g_zq_row, zq_move);
-    g_zq_scroll = 0;
-    char a[180], b[180];
-    if (!*title) {
-        snprintf(a, sizeof a, "no music");
-        b[0] = 0;
-    }
-    else if (playing) {
-        snprintf(a, sizeof a, "%s ", title);
-        snprintf(b, sizeof b, "%s%s", *artist ? "by " : "", artist);
-    }
-    else {
-        snprintf(a, sizeof a, "paused / ");
-        snprintf(b, sizeof b, "resume");
-    }
-    lv_label_set_text(g_zq_title, a);
-    lv_label_set_text(g_zq_artist, b);
-    lv_obj_set_style_text_color(g_zq_title, playing ? TC(TEXT_PRIMARY) : TC(TEXT_MUTED), 0);
-    lv_obj_set_style_text_color(g_zq_artist, playing ? TC(TEXT_MUTED) : TC(TEXT_PRIMARY), 0);
-    lv_obj_update_layout(g_zq_title);
-    int w = lv_obj_get_width(g_zq_title);
-    lv_obj_set_pos(g_zq_artist, w, 0);
-    lv_obj_update_layout(g_zq_artist);
-    int content = w+lv_obj_get_width(g_zq_artist);
-    g_zq_cycle = content+48;
-    if (g_zq_cycle < 272) g_zq_cycle = 272;
-    lv_label_set_text(g_zq_title_copy, a);
-    lv_label_set_text(g_zq_artist_copy, b);
-    lv_obj_set_pos(g_zq_title_copy, g_zq_cycle, 0);
-    lv_obj_set_pos(g_zq_artist_copy, g_zq_cycle+w, 0);
-    if (playing && *title) {
-        lv_obj_remove_flag(g_zq_title_copy, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(g_zq_artist_copy, LV_OBJ_FLAG_HIDDEN);
-    }
-    else {
-        lv_obj_add_flag(g_zq_title_copy, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g_zq_artist_copy, LV_OBJ_FLAG_HIDDEN);
-    }
-    lv_obj_set_width(g_zq_row, playing && *title ? g_zq_cycle+content : content);
-    /* Position explicitly even when both the old and new states are stationary. */
-    lv_obj_set_x(g_zq_row, playing && *title ? 0 : (272-content)/2);
-    zq_scroll_update();
-}
-static void zq_banner_tap(lv_event_t *e) {
-    (void)e;
-    track_state_t st;
-    ipc_get_state(&st);
-    if (!st.have_track) {
-        ui_toast("No track playing");
-        return;
-    }
-    int next = !ui_is_playing();
-    if (ui_transport_command("0201000C0000") == 0) zqs_track(st.title, st.artist, next);
-}
-static void zqs_paint(void) {
-    for (int i = 0; i < g_nitems; i++) {
-        if (!g_zq_btn[i]) continue;
-        int id = g_items[i], on = quicksettings_item_active(id);
-        const char *sub = "";
-        if (id == Q_GAIN) sub = on ? "high" : "low";
-        if (id == Q_SHUFFLE || id == Q_SLEEP) sub = on ? "on" : "off";
-        if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) sub = id == T_BT && bt_state() == BT_TURNING_ON ? "starting" : on ? "on" : "off";
-        if (id == Q_EQ && on) sub = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
-        if (id == T_MODE && ui_get_source_mode() == 0) sub = modes_current() == 6 ? "sendspin in" : modes_current() ? "sendspin out" : "player";
-        lv_opa_t opacity = LV_OPA_COVER;
-        if (lv_obj_get_style_opa(g_zq_btn[i], 0) != opacity) lv_obj_set_style_opa(g_zq_btn[i], opacity, 0);
-        lv_color_t ink = on ? ui_current_accent() : TC(TEXT_PRIMARY), mark = on ? ui_current_accent() : TC(CONTROL_TRACK);
-        if (!lv_color_eq(lv_obj_get_style_text_color(g_zq_ic[i], 0), ink)) lv_obj_set_style_text_color(g_zq_ic[i], ink, 0);
-        if (!lv_color_eq(lv_obj_get_style_bg_color(g_zq_mark[i], 0), mark)) lv_obj_set_style_bg_color(g_zq_mark[i], mark, 0);
-        set_text_if(g_zq_sub[i], sub);
-    }
-    if (g_zq_bright && !lv_obj_has_state(g_zq_bright, LV_STATE_PRESSED) && lv_arc_get_value(g_zq_bright) != ui_get_brightness()) lv_arc_set_value(g_zq_bright, ui_get_brightness());
-}
-static void zq_tap(lv_event_t *e) {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i < 0 || i >= g_nitems) return;
-    quicksettings_null_action(g_items[i], 0);
-    zqs_paint();
-}
-static void zq_hold(lv_event_t *e) {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i < 0 || i >= g_nitems) return;
-    int id = g_items[i];
-    if (id == T_WIFI || id == T_BT || id == Q_EQ) quicksettings_null_action(id, 1);
-    else if (id == Q_GAIN) setlist_open("Audio");
-    else if (id == Q_PLAYBACK || id == Q_SHUFFLE) setlist_open("Playback");
-    else quicksettings_null_action(id, 0);
-}
-static lv_obj_t *zq_plain(lv_obj_t *p, int x, int y, int w, int h) {
-    lv_obj_t *o = lv_obj_create(p);
-    lv_obj_remove_style_all(o);
-    kit_keep(o);
-    lv_obj_set_pos(o, x, y);
-    lv_obj_set_size(o, w, h);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_CLICKABLE);
-    return o;
-}
-static lv_obj_t *zq_label(lv_obj_t *p, const char *t, int x, int y, int w, const lv_font_t *f, lv_color_t color) {
-    lv_obj_t *l = lv_label_create(p);
-    kit_keep(l);
-    lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, zune_font(f), 0);
-    lv_obj_set_style_text_color(l, color, 0);
-    lv_obj_set_pos(l, x, y);
-    if (w) lv_obj_set_width(l, w);
-    lv_obj_set_height(l, lv_font_get_line_height(zune_font(f)));
-    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    return l;
-}
-static void zqs_items_build(void) {
-    if (!g_zq_items) return;
-    lv_obj_clean(g_zq_items);
-    memset(g_zq_btn, 0, sizeof g_zq_btn);
-    memset(g_zq_hit, 0, sizeof g_zq_hit);
-    static const char *names[] = {"wi-fi", "bluetooth", "library", "rescan", "modes", "settings", "equalizer", "search", "queue", "up next", "shortcuts", "weather", "lyrics", "song info", "immersive", "folders", "favourites", "play mode", "gain", "shuffle", "sleep"};
-    g_nitems = quicksettings_items_load(g_items);
-    lv_obj_t *divider = zq_plain(g_zq_items, 179, 116, 1, 166);
-    lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(divider, TC(CONTROL_TRACK), 0);
-    for (int i = 0; i < g_nitems; i++) {
-        int x = i%2 ? 190 : 38, y = 113+i/2*60, id = g_items[i];
-        lv_obj_t *b = zq_plain(g_zq_items, x, y, 144, 56);
-        g_zq_btn[i] = g_zq_hit[i] = b;
-        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        ui_on(b, zq_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.zune.item", UI_CORE);
-        lv_obj_add_event_cb(b, zq_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
-        g_zq_mark[i] = zq_plain(b, 0, 7, 3, 42);
-        lv_obj_set_style_bg_opa(g_zq_mark[i], LV_OPA_COVER, 0);
-        g_zq_ic[i] = zq_label(b, names[id], 11, 0, 130, &font_zune_light_24, TC(TEXT_PRIMARY));
-        g_zq_sub[i] = zq_label(b, "", 12, 31, 128, &font_zune_regular_16, TC(TEXT_MUTED));
-    }
-}
-static void zqs_create(lv_obj_t *root) {
-    g_root = root;
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    /* Add the arc first: its large transparent object must not intercept rows/banner. */
-    lv_obj_t *br = lv_arc_create(root);
-    kit_keep(br);
-    lv_obj_set_size(br, 340, 340);
-    lv_obj_center(br);
-    lv_obj_add_flag(br, LV_OBJ_FLAG_ADV_HITTEST);
-    lv_arc_set_bg_angles(br, 45, 135);
-    lv_arc_set_mode(br, LV_ARC_MODE_REVERSE);
-    lv_arc_set_range(br, 4, 40);
-    lv_arc_set_value(br, ui_get_brightness());
-    lv_obj_set_style_arc_width(br, 4, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(br, TC(CONTROL_TRACK), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(br, 5, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(br, TC(TEXT_PRIMARY), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(br, true, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(br, TC(TEXT_PRIMARY), LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(br, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(br, 5, LV_PART_KNOB);
-    lv_obj_set_style_radius(br, LV_RADIUS_CIRCLE, LV_PART_KNOB);
-    lv_obj_add_event_cb(br, bright_change_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    lv_obj_add_event_cb(br, bright_release_cb, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(br, bright_release_cb, LV_EVENT_PRESS_LOST, NULL);
-    g_zq_bright = br;
-    g_zq_items = zq_plain(root, 0, 0, 360, 292);
-    zqs_items_build();
-    g_zq_banner = zq_plain(root, 44, 53, 272, 52);
-    lv_obj_add_flag(g_zq_banner, LV_OBJ_FLAG_CLICKABLE);
-    ui_on(g_zq_banner, zq_banner_tap, LV_EVENT_CLICKED, NULL, "qs.zune.track", UI_CORE);
-    g_zq_row = zq_plain(g_zq_banner, 0, 0, 600, 52);
-    g_zq_title = zq_label(g_zq_row, "", 0, 0, 0, &font_zune_light_32, TC(TEXT_PRIMARY));
-    g_zq_artist = zq_label(g_zq_row, "", 0, 0, 0, &font_zune_light_32, TC(TEXT_MUTED));
-    g_zq_title_copy = zq_label(g_zq_row, "", 0, 0, 0, &font_zune_light_32, TC(TEXT_PRIMARY));
-    g_zq_artist_copy = zq_label(g_zq_row, "", 0, 0, 0, &font_zune_light_32, TC(TEXT_MUTED));
-    lv_obj_t *l = zq_label(root, "brightness", 110, 304, 140, &font_zune_regular_16, TC(TEXT_MUTED));
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    zune_status(root, SCR_QUICK);
-    track_state_t st;
-    ipc_get_state(&st);
-    g_zq_playing = -1;
-    zqs_track(st.have_track ? st.title : "", st.artist, ui_is_playing());
-    zqs_paint();
-}
-static lv_obj_t *zqs_test_button(int slot) {
-    return slot >= 0 && slot < g_nitems ? g_zq_hit[slot] : NULL;
-}
-
-/* Braun: eight round keys with their names, two rows of four either side of the centre line; a key that is on turns dark
- * (light in the dark variant) and lights its lamp. The battery is a printed scale on the top rim, brightness the same
- * scale on the bottom rim with a needle to drag. Selection and actions are the shared QS catalogue's. */
-static lv_obj_t *g_brqs_items, *g_brqs_lamp[QS_MAX_ITEMS], *g_brqs_ic[QS_MAX_ITEMS], *g_brqs_cap[QS_MAX_ITEMS];
-static lv_obj_t *g_brqs_clock, *g_brqs_bscale, *g_brqs_lscale, *g_brqs_num;
-static int g_brqs_on[QS_MAX_ITEMS];
-static void brqs_text(lv_obj_t *l, const char *t) {
-    if (l && strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
-}
-static void brqs_brightness_label(void) {
-    if (!g_brqs_num || !g_bright) return;
-    int v = lv_arc_get_value(g_bright);
-    char b[24];
-    snprintf(b, sizeof b, "%d%%", (v - 4) * 100 / 36);
-    brqs_text(g_brqs_num, b);
-    br_scale_set(g_brqs_lscale, (v - 4) * 1000 / 36, 0);
-}
-static void brqs_brightness(lv_event_t *e) {
-    bright_change_cb(e);
-    brqs_brightness_label();
-}
-static void brqs_tap(lv_event_t *e) {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i >= 0 && i < g_nitems) {
-        quicksettings_null_action(g_items[i], 0);
-        brqs_paint();
-    }
-}
-static void brqs_hold(lv_event_t *e) {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i >= 0 && i < g_nitems) quicksettings_null_action(g_items[i], 1);
-}
-static void brqs_paint(void) {
-    if (!g_brqs_items) return;
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    char b[24];
-    snprintf(b, sizeof b, "%02d:%02d", tm.tm_hour, tm.tm_min);
-    brqs_text(g_brqs_clock, b);
-    if (g_brqs_pct >= 0) snprintf(b, sizeof b, "%s%d%%", g_brqs_chg ? LV_SYMBOL_CHARGE " " : "", g_brqs_pct);
-    else snprintf(b, sizeof b, "--%%");
-    brqs_text(g_brqs_status, b);
-    br_scale_set(g_brqs_bscale, g_brqs_pct < 0 ? -1 : g_brqs_pct * 10, g_brqs_chg || (g_brqs_pct >= 0 && g_brqs_pct <= 15));
-    for (int i = 0; i < g_nitems; i++) {
-        int on = quicksettings_item_active(g_items[i]) != 0;
-        brqs_text(g_brqs_ic[i], quicksettings_item_glyph(g_items[i]));
-        if (on == g_brqs_on[i]) continue;
-        g_brqs_on[i] = on;
-        br_key_on(g_brqs_btn[i], g_brqs_ic[i], g_brqs_lamp[i], on);
-        lv_obj_set_style_text_color(g_brqs_cap[i], on ? TC(TEXT_PRIMARY) : TC(TEXT_SECONDARY), 0);
-    }
-    if (g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED)) lv_arc_set_value(g_bright, ui_get_brightness());
-    brqs_brightness_label();
-}
-static void brqs_timer(lv_timer_t *t) {
-    (void)t;
-    if (screen_current() == SCR_QUICK) brqs_paint();
-}
-static const lv_font_t *brqs_font(int id) {   /* the face that has this item's glyph */
-    return id == Q_SEARCH ? &font_theme_20 : id == Q_SLEEP ? &font_weather20 : id == Q_WEATHER || id == Q_FAVS ? TF(ICON_20) : id == Q_EQ ? br_font(16, 1) : TF(UI_20);
-}
-static void brqs_build(void) {
-    if (!g_brqs_items) return;
-    lv_obj_clean(g_brqs_items);
-    memset(g_brqs_btn, 0, sizeof g_brqs_btn);
-    g_nitems = quicksettings_items_load(g_items);
-    int rows = g_nitems > 4 ? 2 : 1;
-    const lv_font_t *cf = br_font(12, 0);
-    for (int i = 0; i < g_nitems; i++) {
-        int row = i / 4, n = row ? g_nitems - 4 : g_nitems < 4 ? g_nitems : 4;      /* a short row is centred */
-        int cx = 180 + (2 * (i % 4) - (n - 1)) * 37, cy = rows == 1 ? 170 : row ? 212 : 130;
-        lv_obj_t *b = g_brqs_btn[i] = lv_button_create(g_brqs_items);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_pos(b, cx - 27, cy - 27);
-        lv_obj_set_size(b, 54, 54);
-        lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_ext_click_area(b, 8);
-        br_key(b);
-        g_brqs_ic[i] = br_label(b, quicksettings_item_glyph(g_items[i]), brqs_font(g_items[i]), BR_TXT);
-        lv_obj_center(g_brqs_ic[i]);
-        g_brqs_lamp[i] = br_lamp(b, 8);
-        g_brqs_cap[i] = br_label(g_brqs_items, CATALOG[g_items[i]].name, cf, BR_TXT2);
-        lv_obj_set_size(g_brqs_cap[i], 72, lv_font_get_line_height(cf));
-        lv_label_set_long_mode(g_brqs_cap[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_align(g_brqs_cap[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(g_brqs_cap[i], cx - 36, cy + 30);
-        g_brqs_on[i] = -1;
-        ui_on(b, brqs_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.item", UI_CORE);
-        ui_on(b, brqs_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i, "qs.detail", UI_REACHABLE);
-        br_keep_tree(b);
-        kit_keep(g_brqs_cap[i]);
-    }
-    brqs_paint();
-}
-static void brqs_create(lv_obj_t *root) {
-    br_face(root);
-    g_brqs_bscale = br_scale_rim(root, 225, 315, 31, 5, 0);
-    g_brqs_status = br_label(root, "", br_font(14, 0), BR_TXT2);
-    lv_obj_align(g_brqs_status, LV_ALIGN_TOP_MID, 0, 27);
-    kit_keep(g_brqs_status);
-    g_brqs_clock = br_label(root, "", TF(UI_32), BR_TXT);
-    lv_obj_align(g_brqs_clock, LV_ALIGN_TOP_MID, 0, 46);
-    kit_keep(g_brqs_clock);
-    g_brqs_items = lv_obj_create(root);
-    lv_obj_remove_style_all(g_brqs_items);
-    lv_obj_set_size(g_brqs_items, 360, 274);
-    lv_obj_remove_flag(g_brqs_items, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    kit_keep(g_brqs_items);
-    g_bright = lv_arc_create(root);                /* invisible: takes the drag, the scale shows the level */
-    lv_obj_set_size(g_bright, 344, 344);
-    lv_obj_center(g_bright);
-    lv_arc_set_rotation(g_bright, 0);
-    lv_arc_set_bg_angles(g_bright, 45, 135);
-    lv_arc_set_mode(g_bright, LV_ARC_MODE_REVERSE);
-    lv_arc_set_range(g_bright, 4, 40);
-    lv_obj_set_style_arc_opa(g_bright, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(g_bright, LV_OPA_TRANSP, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_width(g_bright, 44, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(g_bright, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(g_bright, -5, LV_PART_KNOB);
-    lv_obj_add_flag(g_bright, LV_OBJ_FLAG_ADV_HITTEST);
-    ui_on(g_bright, brqs_brightness, LV_EVENT_VALUE_CHANGED, NULL, "qs.brightness", UI_CORE);
-    lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(g_bright, bright_release_cb, LV_EVENT_PRESS_LOST, NULL);
-    kit_keep(g_bright);
-    g_brqs_lscale = br_scale_rim(root, 135, 45, 31, 5, 1);
-    lv_obj_t *row = lv_obj_create(root);           /* sun + level, centred over the scale */
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, 28);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 6, 0);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 291);
-    kit_keep(row);
-    kit_keep(br_label(row, WI_SUN, TF(ICON_20), BR_TXT2));
-    g_brqs_num = br_label(row, "", br_font(16, 1), BR_TXT);
-    kit_keep(g_brqs_num);
-    brqs_build();
-    lv_timer_create(brqs_timer, 1000, NULL);
-}
-
-/* ==== Classic: the drawer as a settings list - name left, state right, the pressed row inverted - and brightness as
- * the theme's pill bar between a small and a large sun. Taps and holds act as in Zune. ==== */
-enum { CQ_ROW_H = 30, CQ_TOP = 78 };
+enum { CQ_ROW_H = 30 };
+#define QS_TILES_MAX 6
 static lv_obj_t *g_cq_row[QS_TILES_MAX + 2], *g_cq_val[QS_TILES_MAX + 2], *g_cq_list, *g_cq_bright;
 static const char *cq_name(int id) {
-    static const char *names[] = {"Wi-Fi", "Bluetooth", "Library", "Rescan", "Modes", "Settings", "Equalizer", "Search", "Queue", "Up Next", "Shortcuts", "Weather", "Lyrics", "Song Info", "Immersive", "Folders", "Favourites", "Play Mode", "Gain", "Shuffle", "Sleep"};
+    static const char *const names[Q_COUNT] = {[T_WIFI] = "Wi-Fi", [T_BT] = "Bluetooth", [T_LIB] = "Library", [T_RESCAN] = "Rescan", [T_MODE] = "Modes", [T_SET] = "Settings", [Q_EQ] = "Equalizer", [Q_SEARCH] = "Search", [Q_QUEUE] = "Queue", [Q_UPNEXT] = "Up Next", [Q_SHORTCUTS] = "Shortcuts", [Q_WEATHER] = "Weather", [Q_LYRICS] = "Lyrics", [Q_INFO] = "Song Info", [Q_IMMERSIVE] = "Immersive", [Q_FOLDERS] = "Folders", [Q_FAVS] = "Favourites", [Q_PLAYBACK] = "Play Mode", [Q_SHUFFLE] = "Shuffle", [Q_SLEEP] = "Sleep"};
     return id >= 0 && id < (int)(sizeof names / sizeof names[0]) ? names[id] : "";
 }
 static void cqs_paint(void) {
@@ -1418,7 +981,6 @@ static void cqs_paint(void) {
         if (!g_cq_val[i]) continue;
         int id = g_items[i], on = quicksettings_item_active(id);
         const char *v = "";
-        if (id == Q_GAIN) v = on ? "High" : "Low";
         if (id == Q_SHUFFLE || id == Q_SLEEP) v = on ? "On" : "Off";
         if (id == T_WIFI || id == T_BT || id == Q_EQ || id == T_RESCAN) v = id == T_BT && bt_state() == BT_TURNING_ON ? "..." : on ? "On" : "Off";
         if (id == Q_EQ && on) v = ui_eq_name(simple_cfg_get_int("eq_preset", 0));
@@ -1428,6 +990,35 @@ static void cqs_paint(void) {
     }
     if (g_cq_bright && !lv_obj_has_state(g_cq_bright, LV_STATE_PRESSED) && lv_slider_get_value(g_cq_bright) != ui_get_brightness())
         lv_slider_set_value(g_cq_bright, ui_get_brightness(), LV_ANIM_OFF);
+}
+static void cq_hold(lv_event_t *e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i < 0 || i >= g_nitems) return;
+    int id = g_items[i];
+    if (id == T_WIFI || id == T_BT || id == Q_EQ) quicksettings_null_action(id, 1);
+    else if (id == Q_PLAYBACK || id == Q_SHUFFLE) setlist_open("Playback");
+    else quicksettings_null_action(id, 0);
+}
+static lv_obj_t *cq_plain(lv_obj_t *p, int x, int y, int w, int h) {
+    lv_obj_t *o = lv_obj_create(p);
+    lv_obj_remove_style_all(o);
+    kit_keep(o);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_size(o, w, h);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_CLICKABLE);
+    return o;
+}
+static lv_obj_t *cq_label(lv_obj_t *p, const char *t, int x, int y, int w, const lv_font_t *f, lv_color_t color) {
+    lv_obj_t *l = lv_label_create(p);
+    kit_keep(l);
+    lv_label_set_text(l, t);
+    lv_obj_set_style_text_font(l, ui_font_intl(f), 0);
+    lv_obj_set_style_text_color(l, color, 0);
+    lv_obj_set_pos(l, x, y);
+    if (w) lv_obj_set_width(l, w);
+    lv_obj_set_height(l, lv_font_get_line_height(ui_font_intl(f)));
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    return l;
 }
 static void cq_tap(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -1442,10 +1033,10 @@ static void cqs_items_build(void) {
     memset(g_cq_val, 0, sizeof g_cq_val);
     g_nitems = quicksettings_items_load(g_items);
     for (int i = 0; i < g_nitems && i < QS_TILES_MAX + 2; i++) {
-        lv_obj_t *r = classic_row(g_cq_list, cq_name(g_items[i]), 0);
+        lv_obj_t *r = themed()->column->row(g_cq_list, cq_name(g_items[i]), 0);
         lv_obj_set_height(r, CQ_ROW_H);
-        ui_on(r, cq_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.classic.item", UI_CORE);
-        lv_obj_add_event_cb(r, zq_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
+        ui_on(r, cq_tap, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i, "qs.column.item", UI_CORE);
+        lv_obj_add_event_cb(r, cq_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
         lv_obj_t *v = lv_label_create(r);
         kit_keep(v);
         lv_label_set_text(v, "");
@@ -1462,13 +1053,13 @@ static void cqs_items_build(void) {
     }
 }
 static void cq_bright_change(lv_event_t *e) {
-    ui_backlight(lv_slider_get_value(lv_event_get_target(e)));
+    ui_brightness_try(lv_slider_get_value(lv_event_get_target(e)));
 }
 static void cq_bright_release(lv_event_t *e) {
     ui_set_brightness(lv_slider_get_value(lv_event_get_target(e)));
 }
 static lv_obj_t *cq_sun(lv_obj_t *root, int cx, int cy, int r) {
-    lv_obj_t *o = zq_plain(root, cx - r, cy - r, 2 * r, 2 * r);
+    lv_obj_t *o = cq_plain(root, cx - r, cy - r, 2 * r, 2 * r);
     lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(o, 2, 0);
     lv_obj_set_style_border_color(o, TC(TEXT_PRIMARY), 0);
@@ -1478,12 +1069,13 @@ static void cqs_create(lv_obj_t *root) {
     g_root = root;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_t *t = classic_header(root, "Quick Settings", NULL);
+    const int top = themed()->column->y;
+    lv_obj_t *t = ui_header(root, "Quick Settings");
     if (t && lv_obj_get_index(t) > 0) lv_obj_add_flag(lv_obj_get_child(root, lv_obj_get_index(t) - 1), LV_OBJ_FLAG_HIDDEN);   /* a drawer: no back */
-    g_cq_list = classic_list(root, CQ_TOP, CQ_ROW_H * 6);
+    g_cq_list = themed()->column->list(root, top, CQ_ROW_H * 6);
     lv_obj_set_style_pad_bottom(g_cq_list, 0, 0);
     cqs_items_build();
-    int y = CQ_TOP + CQ_ROW_H * 6 + 14;
+    int y = top + CQ_ROW_H * 6 + 14;
     cq_sun(root, 70, y + 7, 4);
     cq_sun(root, 290, y + 7, 7);
     lv_obj_t *s = lv_slider_create(root);
@@ -1502,11 +1094,11 @@ static void cqs_create(lv_obj_t *root) {
     lv_obj_set_style_radius(s, 4, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_ext_click_area(s, 16);
-    ui_on(s, cq_bright_change, LV_EVENT_VALUE_CHANGED, NULL, "qs.classic.brightness", UI_CORE);
+    ui_on(s, cq_bright_change, LV_EVENT_VALUE_CHANGED, NULL, "qs.column.brightness", UI_CORE);
     lv_obj_add_event_cb(s, cq_bright_release, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s, cq_bright_release, LV_EVENT_PRESS_LOST, NULL);
     g_cq_bright = s;
-    lv_obj_t *l = zq_label(root, "Brightness", 110, y + 22, 140, TF(UI_14), TC(TEXT_MUTED));
+    lv_obj_t *l = cq_label(root, "Brightness", 110, y + 22, 140, TF(UI_14), TC(TEXT_MUTED));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     cqs_paint();
 }

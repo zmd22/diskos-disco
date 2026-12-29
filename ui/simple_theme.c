@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Squash: presentation over Disco's action catalogue, configuration editor and Music behaviour. */
+#include "theme_module.h"
+#include "two_tone.h"
 #include "simple_theme.h"
 #include "dunkel.h"
 #include "own_theme.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
+#include "state.h"
 #include "config.h"
 #include "quicksettings.h"
 #include "ipc.h"
@@ -23,7 +26,8 @@ LV_FONT_DECLARE(diskos_splash_disco_72)
 /* Squash's keys are simple_*, Dunkel's dunkel_* (its own Music screen, hints and app shelf). */
 static const char *scope(const char *key, char *buf, size_t n) {
     if (!th_simple() || !key) return key;
-    const char *ns = th_blink() ? "blink_" : th_tide() ? "tide_" : th_peek() ? "peek_" : th_ring() ? "ring_" : th_dunkel() ? "dunkel_" : "simple_";
+    const theme_module_t *m = theme_module();
+    const char *ns = m->cfg;
     /* Squash's own colour unless it follows the shared Accent Colour (Colours > Accent) */
     if ((!strcmp(key, "accent_color") || !strcmp(key, "accent_mode")) && !theme_squash_follows_accent()) {
         snprintf(buf, n, "%s%s", ns, key);
@@ -38,19 +42,19 @@ static const char *scope(const char *key, char *buf, size_t n) {
         return buf;
     }
     if (!strncmp(key, "dm_app", 6)) {
-        snprintf(buf, n, "%s%s", th_blink() ? "bk_app" : th_tide() ? "td_app" : th_peek() ? "pk_app" : th_ring() ? "rg_app" : th_dunkel() ? "dk_app" : "sm_app", key+6);
+        snprintf(buf, n, "%s%s", m->cfg_app, key+6);
         return buf;
     }
     return key;
 }
 int simple_cfg_get_int(const char *k, int d) {
     char b[64];
-    if (own_theme()) {   /* Tide's water and Blink's tongue are the progress; the clock is there unless it is switched off */
+    if (own_theme()) {   /* Tide's water or Blink's tongue is the progress; the clock is there unless it is switched off */
         if (!strcmp(k, "disco_prog_shape")) return 0;
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol") || !strcmp(k, "disco_scroll")) return 1;
-        if (!strcmp(k, "disco_clock")) return cfg_get_int(th_tide() ? "tide_clock" : th_peek() ? "peek_clock" : th_ring() ? "ring_clock" : "blink_clock", 1);
+        if (!strcmp(k, "disco_clock")) return cfg_get_int(scope(k, b, sizeof b), 1);
     }
-    if (th_dunkel()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
+    if (th_dunkel_family()) {   /* Dunkel: buttons by default, the accent on progress, EQ and volume, no Disco decoration */
         if (!strcmp(k, "disco_progress") || !strcmp(k, "disco_eq") || !strcmp(k, "disco_vol")) d = 1;
         if (!strcmp(k, "disco_sheen") || !strcmp(k, "disco_side")) return 0;
         if (!strcmp(k, "disco_title_al")) d = 1;   /* titles from the left */
@@ -127,7 +131,7 @@ static lv_obj_t *circle(lv_obj_t *p, int cx, int cy, int size) {
     lv_obj_set_style_bg_opa(b, 24, 0);
     lv_obj_set_style_bg_opa(b, 90, LV_STATE_PRESSED);
     simple_shade(b);
-    if (th_dunkel()) {                                  /* Dunkel: no pills - the glyph on black, a dark press */
+    if (th_dunkel_family()) {                                  /* Dunkel: no pills - the glyph on black, a dark press */
         lv_obj_set_style_border_width(b, 0, 0);
         lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_NONE, 0);
         lv_obj_set_style_bg_opa(b, 0, 0);
@@ -277,7 +281,7 @@ static void nav_closed(lv_anim_t *a) {
     if (!nav_on && nav_root) lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
 }
 void simple_nav_open(int open) {
-    if (th_dunkel()) {                      /* Dunkel: the menu is a sheet from the bottom */
+    if (th_dunkel_family()) {                      /* Dunkel: the menu is a sheet from the bottom */
         if (open) dunkel_nav_sheet();
         else dunkel_sheet_pop();                /* Back: the top sheet only */
         return;
@@ -308,7 +312,7 @@ void simple_nav_open(int open) {
     onboarding_screen(SCR_HOME, nav_on);
 }
 int simple_nav_is_open(void) {
-    if (th_dunkel()) return dunkel_sheet_active();
+    if (th_dunkel_family()) return dunkel_sheet_active();
     return nav_on;
 }
 /* Both launcher icons and the D! hub use the same saved shortcut settings. */
@@ -461,7 +465,7 @@ void simple_nav_init(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(nav_hub, 26, 0);
     simple_logo(nav_hub);
     ui_on(nav_hub, hub_event, LV_EVENT_ALL, NULL, "simple.nav.toggle.shortcuts", UI_CORE);
-    if (th_dunkel()) lv_obj_add_flag(nav_hub, LV_OBJ_FLAG_HIDDEN);   /* Dunkel: swipe up for the menu instead */
+    if (th_dunkel_family()) lv_obj_add_flag(nav_hub, LV_OBJ_FLAG_HIDDEN);   /* Dunkel: swipe up for the menu instead */
     simple_nav_refresh();
     lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
 }
@@ -479,10 +483,9 @@ void simple_nav_screen(int scr) {
         nav_on = 0;
         lv_obj_add_flag(nav_root, LV_OBJ_FLAG_HIDDEN);
     }
-    simple_qs_visible(scr == SCR_QUICK);
     if (own_theme()) own_theme()->screen(scr);
     if (!nav_hub) return;
-    int show = scr == SCR_HOME && !th_dunkel();   /* Dunkel: no D! hub; swipe up for the menu */
+    int show = scr == SCR_HOME && !th_dunkel_family();   /* Dunkel: no D! hub; swipe up for the menu */
     if (show) {
         lv_obj_remove_flag(nav_hub, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(nav_hub);
@@ -491,19 +494,12 @@ void simple_nav_screen(int scr) {
 /* ---- Eight controls around circular artwork; rim arcs retain shared brightness/battery behaviour. ---- */
 static lv_obj_t *qs_root, *qs_grid, *qs_bright, *qs_batt, *qs_batt_icon, *qs_pp_icon, *qs_pp_badge, *qs_cover, *qs_cover_img, *qs_progress;
 static lv_obj_t *qs_tiles[8], *qs_glyphs[8], *qs_names[8], *qs_dots[8];
-static int qs_ids[8], qs_n, qs_percent = -1, qs_charging;
-static lv_timer_t *qs_timer;
+static int qs_ids[8], qs_n;
 static int qs_last_playing = -1, qs_last_progress = -1, qs_last_mode = -1, qs_active[8];
 static uint32_t qs_radio_tick;
 static int qs_radio_valid;
-void simple_qs_visible(int visible) {
-    if (qs_timer) {
-        if (visible) {
-            lv_timer_resume(qs_timer);
-            lv_timer_ready(qs_timer);
-        } else lv_timer_pause(qs_timer);
-    }
-    if (visible) qs_radio_valid = 0;
+void simple_qs_entering(void) {
+    qs_radio_valid = 0;
 }
 static void qs_tile(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -519,14 +515,14 @@ static void qs_tile(lv_event_t *e) {
 static void qs_transport(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
     const char *g = ui_is_playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY;
-    if (ui_transport_command(lv_event_get_user_data(e)) == 0) simple_playback_feedback(g);
+    if (ui_transport_command((player_key_t)(intptr_t)lv_event_get_user_data(e)) == 0) simple_playback_feedback(g);
 }
 static void qs_music(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) screen_home();
 }
 static void qs_brightness(lv_event_t *e) {
     int value = lv_arc_get_value(qs_bright);
-    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) ui_backlight(value);
+    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) ui_brightness_try(value);
     else ui_set_brightness(value);
 }
 static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
@@ -536,8 +532,8 @@ static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
     lv_arc_set_bg_angles(a, start, end);
     lv_arc_set_range(a, 0, 100);
     lv_arc_set_rotation(a, 0);
-    lv_obj_set_style_arc_width(a, th_dunkel() ? 4 : 7, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(a, th_dunkel() ? 4 : 7, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(a, th_dunkel_family() ? 4 : 7, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(a, th_dunkel_family() ? 4 : 7, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(a, TC(CONTROL_TRACK), LV_PART_MAIN);
     lv_obj_set_style_arc_color(a, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(a, TC(ACCENT_PRIMARY), LV_PART_KNOB);
@@ -550,14 +546,13 @@ static lv_obj_t *arc(lv_obj_t *p, int start, int end, int input) {
     kit_keep(a);
     return a;
 }
-void simple_qs_battery(int pct, int charging) {
-    pct = pct < 0 ? -1 : pct > 100 ? 100 : pct;
-    charging = !!charging;
-    if (qs_percent == pct && qs_charging == charging && qs_batt) return;
-    qs_percent = pct;
-    qs_charging = charging;
-    if (own_theme()) own_theme()->qs_battery(pct, charging);
-    if (!qs_batt) return;
+static void qs_play_show(lv_obj_t *badge) {
+    (void)badge;
+    simple_qs_refresh();
+}
+static void qs_batt_show(lv_obj_t *l) {
+    (void)l;
+    int pct = state_status()->batt, charging = state_status()->charging;
     lv_arc_set_value(qs_batt, pct < 0 ? 0 : pct);
     lv_obj_set_style_arc_opa(qs_batt, 255, LV_PART_INDICATOR);
     lv_color_t c = charging ? TC(STATUS_SUCCESS) : pct < 0 ? TC(TEXT_DISABLED) : pct < 15 ? TC(STATUS_DANGER) : TC(ACCENT_PRIMARY);
@@ -565,21 +560,22 @@ void simple_qs_battery(int pct, int charging) {
     lv_obj_set_style_text_color(qs_batt_icon, c, 0);
     lv_label_set_text(qs_batt_icon, charging ? LV_SYMBOL_CHARGE : pct < 0 ? "?" : pct < 15 ? LV_SYMBOL_BATTERY_EMPTY : LV_SYMBOL_BATTERY_FULL);
 }
-void simple_qs_refresh(int playing) {
+void simple_qs_refresh(void) {
     if (!qs_root || screen_current() != SCR_QUICK) return;
+    int playing = state_play()->icon;
     if (own_theme()) {
         own_theme()->qs_refresh();
         return;
     }
-    if (qs_pp_icon && qs_last_playing != !!playing) {
-        qs_last_playing = !!playing;
+    if (qs_pp_icon && qs_last_playing != playing) {
+        qs_last_playing = playing;
         lv_label_set_text(qs_pp_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
         if (qs_pp_badge) {
             lv_obj_set_style_bg_grad_dir(qs_pp_badge, LV_GRAD_DIR_NONE, 0);
-            int filled = playing && !th_dunkel();         /* Dunkel: a white glyph on the dimmed cover, no disc */
+            int filled = playing && !th_dunkel_family();         /* Dunkel: a white glyph on the dimmed cover, no disc */
             lv_obj_set_style_bg_color(qs_pp_badge, filled ? TC(ACCENT_PRIMARY) : TC(CANVAS), 0);
-            lv_obj_set_style_bg_opa(qs_pp_badge, th_dunkel() ? 150 : 255, 0);
-            lv_obj_set_style_text_color(qs_pp_icon, filled ? theme_on_color(TC(ACCENT_PRIMARY)) : th_dunkel() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY), 0);
+            lv_obj_set_style_bg_opa(qs_pp_badge, th_dunkel_family() ? 150 : 255, 0);
+            lv_obj_set_style_text_color(qs_pp_icon, filled ? theme_on_color(TC(ACCENT_PRIMARY)) : th_dunkel_family() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY), 0);
         }
     }
     if (qs_bright && !lv_obj_has_state(qs_bright, LV_STATE_PRESSED)) lv_arc_set_value(qs_bright, ui_get_brightness());
@@ -591,7 +587,7 @@ void simple_qs_refresh(int playing) {
         int wifi = wifi_radio_live() > 0, bt = bt_state();
         for (int i = 0; i < qs_n; i++) {
             int active = qs_ids[i] == 0 ? wifi : qs_ids[i] == 1 ? bt : quicksettings_item_active(qs_ids[i]);
-            if (active != qs_active[i] && th_dunkel()) {
+            if (active != qs_active[i] && th_dunkel_family()) {
                 qs_active[i] = active;
                 lv_color_t c = active == 1 ? TC(ACCENT_PRIMARY) : active == BT_TURNING_ON ? TC(TEXT_SECONDARY) : TC(TEXT_PRIMARY);
                 lv_obj_set_style_text_color(qs_glyphs[i], c, 0);
@@ -613,7 +609,7 @@ void simple_qs_refresh(int playing) {
         const char *g = quicksettings_item_glyph(qs_ids[i]);
         if (strcmp(lv_label_get_text(qs_glyphs[i]), g)) {
             lv_label_set_text(qs_glyphs[i], g);
-            lv_obj_align(qs_glyphs[i], LV_ALIGN_CENTER, 0, th_dunkel() ? -9 : 0);
+            lv_obj_align(qs_glyphs[i], LV_ALIGN_CENTER, 0, th_dunkel_family() ? -9 : 0);
         }
     }
     int mode = ui_get_source_mode();
@@ -622,7 +618,7 @@ void simple_qs_refresh(int playing) {
         for (int i = 0; i < qs_n; i++) if (qs_ids[i] == 4) {
             const char *g = mode == 0 ? "\xEF\x83\xAC" : quicksettings_item_glyph(4);
             lv_label_set_text(qs_glyphs[i], g);
-            lv_obj_align(qs_glyphs[i], LV_ALIGN_CENTER, 0, th_dunkel() ? -9 : 0);
+            lv_obj_align(qs_glyphs[i], LV_ALIGN_CENTER, 0, th_dunkel_family() ? -9 : 0);
         }
     }
     if (qs_progress) {
@@ -637,8 +633,9 @@ void simple_qs_refresh(int playing) {
         }
     }
 }
-void simple_qs_art(const void *src) {
-    if (!qs_cover_img) return;
+static void qs_art_show(lv_obj_t *img) {
+    (void)img;
+    const void *src = ui_current_cover_dsc();
     static unsigned revision;
     static const void *previous;
     static lv_obj_t *target;
@@ -660,16 +657,8 @@ void simple_qs_art(const void *src) {
     lv_obj_center(qs_cover_img);
     lv_obj_remove_flag(qs_cover_img, LV_OBJ_FLAG_HIDDEN);
 }
-void simple_qs_track(const char *t, const char *a, int p) {
-    (void)t;
-    (void)a;
-    simple_qs_refresh(p);
-}
-static void qs_tick(lv_timer_t *t) {
-    (void)t;
-    if (ui_display_is_off() || screen_current() != SCR_QUICK) return;
-    simple_qs_refresh(ui_is_playing());
-    if (qs_batt && qs_charging && qs_percent >= 0) {
+void simple_qs_pulse(void) {
+    if (qs_batt && state_status()->charging && state_status()->batt >= 0) {
         int phase = lv_tick_get()%1600;
         lv_obj_set_style_arc_opa(qs_batt, 140+115*(phase < 800 ? phase : 1600-phase)/800, LV_PART_INDICATOR);
     }
@@ -697,7 +686,7 @@ void simple_qs_build(void) {
         lv_obj_t *l = qs_glyphs[i] = label(qs_tiles[i], g, 0, 0, 68, (unsigned char)g[0] < 128 ? TF(UI_26) : TF(QS_ICON_36), TC(ACCENT_PRIMARY));
         lv_obj_center(l);
         qs_names[i] = qs_dots[i] = NULL;
-        if (th_dunkel()) {                              /* the glyph in white, its name under it; on: the accent + a dot */
+        if (th_dunkel_family()) {                              /* the glyph in white, its name under it; on: the accent + a dot */
             lv_obj_set_style_text_font(l, (unsigned char)g[0] < 128 ? TF(UI_20) : TF(QS_ICON_28), 0);
             lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
             lv_obj_align(l, LV_ALIGN_CENTER, 0, -9);
@@ -719,16 +708,13 @@ void simple_qs_build(void) {
     }
     qs_last_mode = -1;
     qs_radio_valid = 0;
-    simple_qs_refresh(ui_is_playing());
+    simple_qs_refresh();
 }
 void simple_qs_create(lv_obj_t *r) {
     qs_last_playing = qs_last_progress = -1;
     qs_root = r;
     if (own_theme()) {
         own_theme()->qs_create(r);
-        own_theme()->qs_battery(qs_percent, qs_charging);
-        if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 500, NULL);
-        simple_qs_visible(screen_current() == SCR_QUICK);
         return;
     }
     lv_obj_set_style_bg_color(r, TC(CANVAS), 0);
@@ -771,16 +757,11 @@ void simple_qs_create(lv_obj_t *r) {
     qs_pp_icon = label(badge, LV_SYMBOL_PLAY, 0, 0, 40, TF(QS_ICON_28), TC(ACCENT_PRIMARY));
     lv_obj_center(qs_pp_icon);
     ui_on(qs_cover, qs_music, LV_EVENT_SHORT_CLICKED, NULL, "qs.music", UI_CORE);
-    ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, "0201000C0000", "qs.pp", UI_CORE);
-    simple_qs_art(ui_current_cover_dsc() ? ui_current_cover_dsc() : ui_current_sharp_img());
-    {
-        int pct = qs_percent, charging = qs_charging;
-        qs_percent = -2;
-        simple_qs_battery(pct, charging);
-    }
-    simple_qs_refresh(ui_is_playing());
-    if (!qs_timer) qs_timer = lv_timer_create(qs_tick, 100, NULL);
-    simple_qs_visible(screen_current() == SCR_QUICK);
+    ui_on(badge, qs_transport, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)PLAYER_TOGGLE, "qs.pp", UI_CORE);
+    state_watch_cover(qs_cover_img, qs_art_show);
+    state_watch_status(qs_batt, qs_batt_show);
+    state_watch_play(badge, qs_play_show);
+    simple_qs_refresh();
 }
 /* Scoped component styler: keep inherited Disco geometry; change only this theme's surfaces. */
 /* 1 = the Squash family's own code styled o (its labels, controls, Music and the nav orbit): a styler leaves it */
@@ -870,7 +851,7 @@ static void simple_back(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) screen_back();
 }
 static lv_obj_t *simple_header(lv_obj_t *r, const char *t, lv_event_cb_t cb) {
-    const char *shown = !strcmp(t, "Disco Options") ? "Squash" : !strcmp(t, "Disco Colours") ? "Colours" : !strcmp(t, "Disco Layout") ? "Layout" : t;
+    const char *shown = !strcmp(t, "Disco Options") ? theme_def()->name : !strcmp(t, "Disco Colours") ? "Colours" : !strcmp(t, "Disco Layout") ? "Layout" : t;
     lv_obj_t *b = circle(r, 96, 44, 36);
     lv_obj_set_ext_click_area(b, 6);
     lv_obj_t *back_icon = label(b, LV_SYMBOL_LEFT, 0, 0, 36, TF(UI_20), TC(ACCENT_PRIMARY));
@@ -906,15 +887,13 @@ int simple_test_nav_bindings(void) {
 int simple_test_nav_y(void) {
     return nav_panel ? lv_obj_get_y(nav_panel) : 360;
 }
-int simple_test_qs_paused(void) {
-    return !qs_timer || lv_timer_get_paused(qs_timer);
-}
 int simple_test_selection(void) {
     return nav_selected;
 }
 int simple_test_qs_count(void) {
     return qs_n;
 }
+
 lv_obj_t *simple_test_qs_button(int slot) {
     return slot >= 0 && slot < qs_n ? qs_tiles[slot] : NULL;
 }
@@ -977,11 +956,11 @@ static uint32_t sv_sent;
 /* Squash's volume is an arc; Dunkel's a straight slider in the pill */
 static int sv_get(void) {
     if (own_theme()) return own_theme()->volume_get();
-    return th_dunkel() ? lv_slider_get_value(sv_arc) : lv_arc_get_value(sv_arc);
+    return th_dunkel_family() ? lv_slider_get_value(sv_arc) : lv_arc_get_value(sv_arc);
 }
 static void sv_set(int v) {
     if (own_theme()) own_theme()->volume_set(v);
-    else if (th_dunkel()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
+    else if (th_dunkel_family()) lv_slider_set_value(sv_arc, v, LV_ANIM_OFF);
     else lv_arc_set_value(sv_arc, v);
 }
 static void sv_dunkel_build(void);
@@ -989,7 +968,7 @@ static void sv_dunkel_build(void);
 #define SV_DH 72
 #define SV_DY 76                                              /* over the cover on Music, clear of the title */
 /* The sheet starts here: just above Squash's cap, or Dunkel's pill itself. Moving it redraws that much, not all of it */
-#define SV_TOP (own_theme() ? 0 : th_dunkel() ? SV_DY : 212)
+#define SV_TOP (own_theme() ? 0 : th_dunkel_family() ? SV_DY : 212)
 static void sv_frame(void *o, int32_t y) {
     sv_offset = y;
     lv_obj_set_y(o, SV_TOP+y);
@@ -1126,7 +1105,7 @@ void simple_volume_show(int value) {
             sv_arc = own_theme()->volume_build(sv_sheet, sv_close);
             lv_obj_set_user_data(sv_arc, &simple_control_tag);
             lv_obj_add_event_cb(sv_arc, sv_event, LV_EVENT_ALL, NULL);
-        } else if (th_dunkel()) sv_dunkel_build();
+        } else if (th_dunkel_family()) sv_dunkel_build();
         else {
         lv_obj_t *cap = circle(sv_sheet, 180, 468-SV_TOP, 500);
         lv_obj_set_style_bg_color(cap, TC(SURFACE), 0);
@@ -1254,8 +1233,8 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
         lv_style_value_t v;
         if (lv_obj_get_local_style_prop(o, props[p], &v, sels[s]) != LV_STYLE_RES_FOUND) continue;
         uint32_t c = lv_color_to_u32(v.color)&0xFFFFFFu;
-        if (th_pairs()) {                                    /* the whole screen follows the pair, every shade of it */
-            uint32_t n = theme_tide_map(c);
+        if (themed()->two_tone) {                                    /* the whole screen follows the pair, every shade of it */
+            uint32_t n = two_tone_map(themed()->two_tone, c);
             if (n != c) lv_obj_set_local_style_prop(o, props[p], (lv_style_value_t){.color = theme_color_from_rgb(n)}, sels[s]);
             continue;
         }
@@ -1269,7 +1248,7 @@ static void recolour(lv_obj_t *o, const uint32_t *from, const lv_color_t *to) {
 }
 void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
     if (!th_simple()) return;
-    if (th_blink()) {                                        /* only its skin changes, and it paints that itself */
+    if (themed()->repaints) {
         own_theme()->colours_changed();
         return;
     }
@@ -1281,7 +1260,7 @@ void simple_accent_changed(uint32_t old_acc, uint32_t old_sel) {
         if (r) recolour(r, from, to);
     }
     lv_obj_t *kept[] = {nav_root, nav_hub, qs_root, sv_root, action_arrow};
-    if (th_pairs()) {                                        /* its map is no second pass: a colour may be both old and new */
+    if (themed()->two_tone) {                                        /* its map is no second pass: a colour may be both old and new */
         recolour(lv_layer_top(), from, to);
         lv_obj_report_style_change(NULL);
         own_theme()->colours_changed();

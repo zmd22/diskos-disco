@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 diskOS contributors */
 #ifndef ARTCACHE_H
 #define ARTCACHE_H
+#include <stdint.h>
 /* Persistent decoded-art cache on the SD card, keyed by a file fingerprint
  * (path + size + mtime). Lets covers survive reboots and re-decode (ffmpeg) only
  * once per file, ever - so song-switching is instant once a song has been seen.
@@ -16,7 +17,6 @@ void artcache_put_sharp_if(const char *track, const char *fingerprint, const cha
 
 /* Store freshly-decoded BMPs into the cache for this track (atomic, best-effort).
  * No-op if the SD is nearly full. */
-void artcache_put(const char *track, const char *cover, const char *thumb, const char *bg);
 /* The cache key for the track as it is now (track + sidecar covers). Capture it before decoding and insert with
  * artcache_put_if, which stores nothing if the key changed meanwhile. 0 on success. */
 int  artcache_key(const char *track, char *out, int cap);
@@ -24,6 +24,14 @@ void artcache_put_if(const char *track, const char *fp_before, const char *cover
 
 /* 1 if this track already has a complete cache entry (cover+thumb+backdrop). */
 int  artcache_has(const char *track);
+
+/* Which albums the background job is done with (cover cached, or none to be had), kept in the cache so that a start looks only at
+ * new ones: with 4,000 albums, checking each anew read the card for minutes after every start. The key names an album; a cover
+ * that changes later is found when it is shown. artcache_album_flush() writes what is new to the card. */
+uint64_t artcache_album_key(const char *name, int song);
+int  artcache_album_done(uint64_t key, int albums);   /* albums: how many there are, so that a list full of old ones is dropped */
+void artcache_album_add(uint64_t key);
+void artcache_album_flush(void);
 
 /* Copy JUST the cached 42px thumb to thumb_out (fast, no ffmpeg). Used by the Books
  * list, which only needs the small cover. Returns 0 on hit, -1 if the thumb isn't cached. */

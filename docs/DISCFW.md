@@ -45,7 +45,7 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
 ## Build
 
     make -C ui clean
-    make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- DISCFW=1 mq_ui
+    make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- mq_ui
     make -C ui CROSS=/opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl- diskos-artdec
     sonic/build-disc.sh /opt/mipsel-n2008-musl-cross/bin/mipsel-linux-musl-
     sudo discfw/build-image.sh discfw-1.0.2.squashfs OUTDIR
@@ -53,7 +53,7 @@ protected by HTTPS and the SHA-256 in the release; the images are not signed.
 `discfw/slim-image.py` takes out what only discfw's own interface and AirPlay used (fonts, picture libraries, shairport-sync). To update over Wi-Fi a Disc
 needs room for the whole image plus 2 MB on its own storage, so `build-image.sh` refuses an image larger than 5.2.0's.
 
-`make clean` is needed when switching between this and the normal build. `build-image.sh` starts from discfw's released image (its
+`make clean` is needed after a build for the simulator. `build-image.sh` starts from discfw's released image (its
 checksum is in the script), applies `discfw/rootfs.patch`, adds `discfw/overlay/` and the three programs, and writes the image and a
 `.txt` file beside it. `sonic/build-disc.sh` needs [rustup](https://rustup.rs) and fetches the Rust version it wants.
 
@@ -70,9 +70,9 @@ into `dev-discfw` first. Start the job from `dev-discfw`: it has the newest vers
 1. **`test`:** give the version, the full commit and the SHA-256 of the `ui/mq_ui` you built from that commit and checked. The job builds it
    again, stops if the result differs, and offers the image in the pre-release `discfw-dev`, to Discs that take test versions.
    Until the version is released, a later commit can go in under the same number: it replaces the earlier test build.
-   Test builds don't get a number of their own. With `DISCO_TEST_LABEL` in `ui/version.h` set to `"test"` the build keeps the number of the
-   last release: About shows "5.4.1 test" and the image is `discfw-disco-5.4.1-test.squashfs`. For a version for everyone, set the new number,
-   empty the label, check that build and offer it here once more; the `release` step refuses a build with a label.
+   With `DISCO_TEST_LABEL` in `ui/version.h` set to `"test"` the build keeps the number of the last release, or takes the next one when the
+   maintainer names it: About shows "5.4.1 test" and the image is `discfw-disco-5.4.1-test.squashfs`. For a version for everyone, set the
+   new number, empty the label, check that build and offer it here once more; the `release` step refuses a build with a label.
 2. **`release`:** give the same version and commit, and the SHA-256 of the image from the first step (in its `.txt` file). The job makes that
    same image the release `vX.Y.Z`, marked "latest": every Disc on Disco 5 is offered it.
 
@@ -83,7 +83,7 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 
 | Part | File |
 |---|---|
-| Player: Disco's player commands, translated to MPD | `ui/ipc_mpd.c` |
+| Player: Disco's queue and order of songs, played through MPD | `ui/ipc_mpd.c` |
 | Buttons, screen, volume, radios, power-off, updates, through discfw's service `discsys` | `ui/discfw.c` |
 | Queue: kept in `ui/queue.c`, lined up behind the current song in MPD | `ui/ipc_mpd.c`, `ipc_queue_set` |
 | Equalizer: presets in `/usr/data/diskos_eq.txt`, sent to discfw as one preset named Disco; its screens | `ui/eqstore.c`; `ui/eqcurve.c` |
@@ -113,6 +113,10 @@ Discs look for `ota.txt` in the latest release, so each one needs both files. Ne
 
 ## Tests
 
+`tools/disco test` runs all of them, `tools/disco test NAME` one. The larger ones:
+
+- `tools/disco robot` ([`tools/dev/robot.py`](../tools/dev/robot.py), [`ui/tests/robot.c`](../ui/tests/robot.c)): a crawler and random touches in the real interface, in every theme. `tools/disco setup sim` builds the simulator for it
+  from source ([`tools/dev/sim/`](../tools/dev/sim/), 2 minutes) and keeps it until its recipe changes. On GitHub it is the workflow Robots, started by hand.
 - `ui/tests/ipc_mpd_test.py`: the player link and the queue against a real MPD 0.24.
 - `ui/tests/eqstore_test.py`: the equalizer's presets; with `DISCFW_SRC=<discfw>/src` also that discfw sounds as the graph shows.
 - `ui/tests/touch_queue_test.c`: quick taps while the screen is busy; how to build it stands at its top.

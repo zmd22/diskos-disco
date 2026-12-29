@@ -11,13 +11,11 @@ app=Path(__file__).resolve().parents[1]
 roles=re.findall(r'^\s*THEME_CLR_(\w+)\s*,', (app/'theme_roles.h').read_text(),re.M)
 keys=dict(re.findall(r'\[THEME_CLR_(\w+)\]\s*=\s*"([a-z_0-9]+)"',(app/'theme_validate.c').read_text()))
 optional=dict(re.findall(r'case THEME_CLR_(\w+): return THEME_CLR_(\w+);',(app/'theme_validate.c').read_text()))
-def palette(name):
-    src=(app/'theme_presets.inc').read_text(); block=src[src.index('static const uint32_t '+name):];block=block[:block.index('};')]
-    return dict(re.findall(r'\[THEME_CLR_(\w+)\]\s*=\s*0x([A-Fa-f0-9]{6})',block))
+palettes=json.loads((app/'tests/custom_palette.json').read_text())      # a custom theme that passes the contrast rules
 base={'schema':1,'revision':1,'id':'custom','name':'Compatibility','accent_policy':'allow_album',
       'traits':{'background':'solid','now_playing':'standard','quick_settings':'fill'}}
 for variant in ('dark','light'):
-    pal=palette('PRESET_STONE_'+variant.upper())
+    pal=palettes[variant]
     base[variant]={key:pal[role] for role,key in keys.items() if role not in optional}
 source=r'''
 #include "theme_model.h"

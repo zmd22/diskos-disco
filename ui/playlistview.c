@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 #include "screens.h"
-#include "braun.h"
+#include "theme_module.h"
 #include "curvelist.h"
 #include "ipc.h"
 #include "theme.h"
@@ -9,8 +9,7 @@
 #include "i18n.h"
 #include "theme_kit.h"
 #include "musicdb.h"
-#include "zune_dial.h"
-#include "zune_thumbs.h"
+#include "thumbs.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -39,6 +38,10 @@ static void close_pop(lv_obj_t **p) {
         lv_obj_delete_async(*p);
         *p = NULL;
     }
+}
+void playlistview_close_popups(void) {
+    close_pop(&g_menu);
+    close_pop(&g_dialog);
 }
 
 /* Enable/disable the transport buttons for an empty playlist: at 0 songs Play/Shuffle would only
@@ -89,7 +92,7 @@ static void plv_remove_cb(lv_event_t *e);
 static void zplv_row(int i);
 static void plv_add_row(int i) {
     if (i < 0 || i >= g_pl_n) return;
-    if (th_zune()) {
+    if (pivot()) {
         zplv_row(i);
         return;
     }
@@ -123,7 +126,7 @@ void zplv_curve(void);
 static void plv_scroll_cb(lv_event_t *e) {
     (void)e;
     vlist_follow(&g_plv);
-    if (th_zune()) zplv_curve();
+    if (pivot()) zplv_curve();
 }
 static void plv_reload(void);   /* fwd */
 /* Long-press a song row -> remove it from the playlist (L32). Uses the 1-based display ordinal
@@ -165,7 +168,7 @@ static void plv_reload(void) {
     if (!g_song_list) return;
     vlist_end(&g_plv);
     lv_obj_clean(g_song_list);
-    if (th_zune()) {
+    if (pivot()) {
         void zplv_header(void);
         zplv_header();
     }
@@ -184,10 +187,10 @@ static void plv_reload(void) {
      * simply shows its first 8192. (Playback still uses the full playlist via id+position replay.) */
     if (n > PLV_MAX_ROWS) n = PLV_MAX_ROWS;
     pl_set_transport_enabled(n > 0);
-    if (n <= 0 && th_zune()) {
+    if (n <= 0 && pivot()) {
         free(songs);
         return;
-    }                 /* Zune: the header says "empty" */
+    }                 /* Pivot: the header says "empty" */
     if (n <= 0) {
         free(songs);   /* NULL-safe */
         lv_obj_t *l = lv_label_create(g_song_list);
@@ -199,7 +202,7 @@ static void plv_reload(void) {
     }
     g_pl_songs = songs;
     g_pl_n = n;                  /* kept: rows are created as they scroll into view */
-    if (th_zune()) {                                             /* Zune: compact rows under the header (kept scroll in edit) */
+    if (pivot()) {                                             /* Pivot: compact rows under the header (kept scroll in edit) */
         extern int g_zplv_keep_y;
         int ky = g_zplv_keep_y;
         g_zplv_keep_y = 0;
@@ -338,8 +341,8 @@ static void zplv_delete(void) {
 }
 static void show_delete_confirm(void) {
     close_pop(&g_menu);
-    if (th_zune()) {
-        zune_confirm("delete playlist?", "the songs stay on the card.", "cancel", "delete", zplv_delete);
+    if (pivot()) {
+        pivot()->confirm("delete playlist?", "the songs stay on the card.", "cancel", "delete", zplv_delete);
         return;
     }
     lv_obj_t *dc = card(264, 200);   /* card() sets g_dialog = the full-screen backdrop; content goes on dc */
@@ -363,7 +366,7 @@ static void rename_done(const char *name) {
     if (mdb_playlist_rename(g_pid, name)) {
         snprintf(g_name, sizeof g_name, "%s", name);
         if (g_title_lbl) theme_title_text(g_title_lbl, g_name);
-        if (th_zune()) plv_reload();                       /* Zune: the name is in the header */
+        if (pivot()) plv_reload();                       /* Pivot: the name is in the header */
         library_refresh();   /* rebuild the Playlists list so its row shows the new name (delete already does this) */
         ui_toast("Renamed");
     } else {
@@ -448,7 +451,7 @@ static void zplv_create(lv_obj_t *root);
 void plview_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    if (th_zune()) {
+    if (pivot()) {
         zplv_create(root);
         return;
     }
@@ -506,13 +509,13 @@ void plview_create(lv_obj_t *root) {
     lv_obj_add_flag(g_song_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
     ui_library_list_watch(g_song_list);
     lv_obj_add_event_cb(g_song_list, plv_scroll_cb, LV_EVENT_SCROLL, NULL);
-    if (th_braun() && g_song_list) {                                  /* Braun: the list on the white panel, styled rows */
-        br_face(root);
+    if (plate() && g_song_list) {                                  /* Plate: the list on the white panel, styled rows */
+        plate()->face(root);
         lv_obj_update_layout(g_song_list);
         int y = lv_obj_get_y(g_song_list) - 6;
         if (y < 40) y = 40;
-        lv_obj_move_to_index(br_segment(root, y), 0);
-        curvelist_braun_watch(g_song_list);
+        lv_obj_move_to_index(plate()->segment(root, y), 0);
+        plate()->watch(g_song_list, 1);
     }
 }
 
@@ -522,8 +525,8 @@ lv_obj_t *playlistview_scroller(void) {
 
 /* ==== Zune (Figma 26 "Playlist detail / edit"): the album-detail layout with a 2 x 2 mosaic; "edit" turns the
  * info column into rename / delete / done and puts an accent minus on every song (tap it to remove the song) ==== */
-LV_FONT_DECLARE(font_zune_light_18) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_regular_14)
-LV_FONT_DECLARE(font_zune_regular_15) LV_FONT_DECLARE(font_zune_semibold_22)
+
+
 int g_zplv_keep_y;
 static int g_zedit;
 static char g_znow_t[160], g_znow_a[160];                          /* the playing song (playlist rows carry no song id) */
@@ -540,7 +543,7 @@ static void zplv_link(lv_obj_t *p, int x, int y, const char *t, int quiet, lv_ev
     lv_obj_t *l = lv_label_create(o);
     kit_keep(l);
     lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, zune_font(quiet ? &font_zune_regular_14 : &font_zune_regular_15), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(quiet ? pivot_face(PIVOT_REGULAR_14) : pivot_face(PIVOT_REGULAR_15)), 0);
     lv_obj_set_style_text_color(l, quiet ? TC(TEXT_MUTED) : TC(ACCENT_PRIMARY), 0);
     ui_on(o, cb, LV_EVENT_CLICKED, NULL, act, UI_CORE);
 }
@@ -583,7 +586,7 @@ void zplv_header(void) {
     long ms = 0;
     int cnt = zthumb_playlist(g_pid, ids, &ni, &ms);
     zthumb_mosaic(h, -46, 48, 192, ids, ni);
-    const lv_font_t *ft = zune_font(&font_zune_semibold_22), *fm = zune_font(&font_zune_regular_13);
+    const lv_font_t *ft = ui_font_intl(pivot_face(PIVOT_SEMIBOLD_22)), *fm = ui_font_intl(pivot_face(PIVOT_REGULAR_13));
     lv_point_t sz;
     lv_text_get_size(&sz, g_name, ft, 0, 0, 158, LV_TEXT_FLAG_NONE);
     int lh = lv_font_get_line_height(ft), th = sz.y > lh ? 2 * lh : lh, y = 62;
@@ -667,7 +670,7 @@ static void zplv_row(int i) {
         lv_obj_add_event_cb(r, plv_song_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)(i+1));
         lv_obj_add_event_cb(r, plv_remove_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)(i+1));   /* hold to remove, as before */
     }
-    const lv_font_t *f = zune_font(&font_zune_light_18);
+    const lv_font_t *f = ui_font_intl(pivot_face(PIVOT_LIGHT_18));
     lv_obj_t *t = lv_label_create(r);
     lv_label_set_text(t, g_pl_songs[i].title);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
@@ -733,7 +736,7 @@ static void zplv_create(lv_obj_t *root) {
     lv_obj_set_style_bg_grad_opa(f, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_grad_stop(f, 230, 0);
     lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    zune_status(root, SCR_PLVIEW);
+    pivot()->status(root, SCR_PLVIEW);
 }
 void zplv_reset(void) {
     g_zedit = 0;

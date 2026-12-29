@@ -17,18 +17,16 @@
  * being played stays as it is. This file then only keeps the queue, hands it over (link_send) and drops what started. */
 #include "screens.h"
 #include "modes.h"
-#include "braun.h"
-#include "classic.h"
+#include "theme_module.h"
 #include "theme.h"
 #include "curvelist.h"
 #include "musicdb.h"
 #include "ipc.h"
 #include "config.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
-LV_FONT_DECLARE(font_zune_light_21)
-LV_FONT_DECLARE(font_zune_regular_19)
-LV_FONT_DECLARE(font_zune_regular_16)
+
+
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,7 +37,6 @@ LV_FONT_DECLARE(font_zune_regular_16)
 #include <limits.h>
 
 #define QMAX 400
-#define RMAX 4000
 #ifndef QUEUE_FILE
 #define QUEUE_FILE "/usr/data/diskos_queue.tsv"
 #endif
@@ -55,45 +52,9 @@ static qitem_t g_q[QMAX];                         /* what's still to come, in pl
 static int g_qn, g_loaded, g_uid;
 static unsigned g_rev;                            /* bumps when the queue changes (Up Next follows it) */
 unsigned queue_rev(void) {
-#ifdef DISKOS_DISCFW
     return g_rev + ipc_list_rev();
-#else
-    return g_rev;
-#endif
 }
 
-#ifndef DISKOS_DISCFW
-/* the session: our copy is what the player is playing */
-static int  g_active;
-
-static int *g_rest;
-static int g_nrest;   /* the rest of the original list, after the anchor */
-static int *g_ctx;
-static int g_nctx;    /* the original list, whole (for the hand-back position) */
-static int  g_ctx_type = -1;
-static char g_ctx_name[256];
-static long g_ctx_pid;
-static char g_ctx_label[120];                     /* "then back to ..." */
-static int *g_copy;
-static int g_ncopy;   /* the copy the player is playing (while active) */
-static int g_last_id;
-static int g_prev2;                        /* the song before the last one: going back to it = Previous */
-static uint32_t g_back_at;                       /* the Previous button was just pressed (the next change is a back) */
-void queue_note_prev(void) {
-    g_back_at = lv_tick_get() | 1;
-}
-static long g_last_pos, g_last_dur;               /* where the last song was, to tell a natural end */
-static int  g_skip_change;                        /* the user just started something: that start isn't ours */
-/* When the queue had to play on its own (the playing list couldn't be read), the list it interrupted - by its
- * name, not its rows - and the position after the interrupted song: it is restarted there when the queue ends. */
-static int  g_resume_type = -1;
-static char g_resume_name[256];
-static long g_resume_pid;
-static int g_resume_pos;
-static int  g_was_playing;
-static void link_send(void) {                     /* FiiO's player gets the queue when a song ends (queue_tick) */
-}
-#else
 void queue_note_prev(void) {
 }
 static void link_send(void) {
@@ -105,7 +66,6 @@ static void link_send(void) {
     }
     ipc_queue_set(out, g_qn);
 }
-#endif
 
 static void view_reload(void);
 /* ---------------------------------------------------------------- storage */
@@ -428,18 +388,6 @@ void queue_clear(void) {
     g_qn = 0;
     changed();
 }
-int  queue_remove_at(int i) {
-    load();
-    if (!g_loaded) {
-        ui_toast("Queue unavailable - try again");
-        return 0;
-    }
-    if (i < 0 || i >= g_qn) return 0;
-    memmove(&g_q[i], &g_q[i+1], (size_t)(g_qn - i - 1) * sizeof g_q[0]);
-    g_qn--;
-    changed();
-    return 1;
-}
 int  queue_move(int from, int to) {
     load();
     if (!g_loaded) {
@@ -464,9 +412,6 @@ void queue_shuffle(void) {
         g_q[j] = t;
     }
     if (g_qn > 1) changed();
-}
-void queue_touched(void) {
-    ui_queue_changed();
 }
 void queue_path_moved(const char *o, const char *n) {         /* file rename / move */
     load();
@@ -508,11 +453,10 @@ static void pop_through(int k) {
     ui_queue_changed();
     if (screen_current() == SCR_QUEUE) view_reload();
 }
-#ifdef DISKOS_DISCFW
 void queue_note_external_play(void) {                         /* the player link keeps the queue behind whatever plays */
 }
 void queue_jump(int i) {                                       /* play queued song i now (the ones before it are skipped) */
-    if (!ui_local_playback_allowed() || modes_output_busy()) return;
+    if (!ui_local_playback_allowed()) return;
     load();
     if (i < 0 || i >= g_qn) return;
     if (ipc_queue_play(g_q[i].uid) != 0) {
@@ -528,7 +472,7 @@ int queue_next(void) {
     load();
     ipc_get_state(&st);
     if (g_qn == 0 || st.have_track) return 0;
-    if (!ui_local_playback_allowed() || modes_output_busy()) return -1;
+    if (!ui_local_playback_allowed()) return -1;
     queue_jump(0);
     return 1;
 }
@@ -548,297 +492,6 @@ void queue_tick(const track_state_t *st, int playing) {
         break;
     }
 }
-#else
-/* the user started something else: the queue stays, and re-anchors after the new song */
-void queue_note_external_play(void) {
-    g_active = 0;
-    g_resume_type = -1;                         /* it plays after the song you just started */
-    g_skip_change = 1;
-}
-long queue_pid(int create) {
-    (void)create;
-    return 0;
-}        /* the queue is no longer a playlist */
-/* ---------------------------------------------------------------- the player's copy */
-static int idx_of(const int *rows, int n, int id) {
-    for (int i = 0; i < n; i++) if (rows[i] == id) return i;
-    return -1;
-}
-/* capture what the player is playing (its live list), with the rest starting at `from` (inclusive) */
-static int capture_context(int from, int inclusive) {
-    if (!g_ctx) g_ctx = malloc(sizeof(*g_ctx) * RMAX);
-    if (!g_rest) g_rest = malloc(sizeof(*g_rest) * RMAX);
-    if (!g_copy) g_copy = malloc(sizeof(*g_copy) * (QMAX + RMAX));
-    g_nctx = g_ctx ? mdb_queue_live_ids(g_ctx, RMAX) : 0;
-    if (g_nctx < 0 || !g_ctx || !g_rest || !g_copy) return 0;
-    ui_play_context(&g_ctx_type, g_ctx_name, sizeof g_ctx_name, &g_ctx_pid);
-    int at = idx_of(g_ctx, g_nctx, from);
-    if (g_ctx_type >= 0 && at < 0) return 0;
-    g_nrest = 0;
-    if (at >= 0 && g_rest) for (int i = inclusive ? at : at + 1; i < g_nctx; i++) g_rest[g_nrest++] = g_ctx[i];
-    if (g_ctx_type < 0) g_nrest = 0;                           /* a single song / book: nothing to continue into */
-    g_ctx_label[0] = 0;
-    if (g_nrest > 0) {
-        mdb_song_t s;
-        char path[TRACK_PATH];
-        if (mdb_queue_song(g_rest[0], path, sizeof path, &s)) snprintf(g_ctx_label, sizeof g_ctx_label, "%.110s", s.title);
-    }
-    return 1;
-}
-/* hand the player [queued songs from `first`] + [the rest], and start the first one from its beginning */
-static int play_copy(int first) {
-    if (!g_copy) return 0;
-    int candidate[QMAX+RMAX], n = 0;
-    for (int i = first; i < g_qn; i++) {
-        mdb_song_t song;
-        char path[TRACK_PATH];
-        if (g_q[i].have_key) g_q[i].id = mdb_queue_resolve(g_q[i].path, g_q[i].track, g_q[i].cue, g_q[i].iso);
-        else g_q[i].id = mdb_queue_current_id(g_q[i].path, 0, "");
-        if (!g_q[i].id || !mdb_queue_song(g_q[i].id, path, sizeof path, &song) || strcmp(path, g_q[i].path)) {
-            ui_toast("Queue song unavailable - choose it again");
-            return 0;
-        }
-        if (!g_q[i].have_key) {
-            g_q[i].track = song.track;
-            g_q[i].cue = song.is_cue;
-            g_q[i].iso = song.is_iso;
-            g_q[i].have_key = 1;
-        }
-        if (idx_of(candidate, n, g_q[i].id) < 0) candidate[n++] = g_q[i].id;
-    }
-    for (int i = 0; i < g_nrest; i++) if (idx_of(candidate, n, g_rest[i]) < 0) candidate[n++] = g_rest[i];
-    int pos = mdb_queue_slot_set(candidate, n, g_q[first].id);
-    if (!pos) {
-        fprintf(stderr, "queue: writing the queue to the library failed (%d songs)\n", n);
-        return 0;
-    }
-    if (!ui_play_slot(pos)) {
-        fprintf(stderr, "queue: the player refused the queue (slot %d)\n", pos);
-        return 0;
-    }
-    memcpy(g_copy, candidate, (size_t)n*sizeof *g_copy);
-    g_ncopy = n;
-    g_active = 1;
-    return 1;
-}
-static void hand_back(int song) {                   /* the queue is done: back to your list, at `song` */
-    int at = idx_of(g_ctx, g_nctx, song);
-    int sent;
-    if (g_ctx_type >= 0 && at >= 0) sent = ui_play_restore(g_ctx_type, g_ctx_name, g_ctx_pid, at + 1);
-    else sent = ui_play_restore(-1, "", 0, 0);
-    if (sent) g_active = 0;                       /* nothing to return to: just the play mode back */
-}
-/* Nothing to come back to (nothing loaded, or nothing playing whose song we can identify): the queue is the whole
- * list. Song `first` starts now and the rest follow in order; in the Shuffle play mode the queue is shuffled first.
- * When the queue is done, playback stops - unless remember_resume() kept the list it interrupted (queue_tick). */
-static void remember_resume(const track_state_t *st) {
-    if (g_active && g_resume_type >= 0) return;                    /* a running queue keeps its way back */
-    g_resume_type = -1;
-    if (!st->have_track || st->pos_id <= 0) return;
-    int type = ui_play_context(&g_resume_type, g_resume_name, sizeof g_resume_name, &g_resume_pid);
-    if (type < 0 || (type == 5 && g_resume_pid <= 0)) {
-        g_resume_type = -1;
-        return;
-    }   /* a single song, or the queue's own copy */
-    g_resume_pos = st->pos_id + 1;
-}
-static int start_fresh(int first) {
-    if (first < 0 || first >= g_qn) return 0;
-    if (!g_copy) g_copy = malloc(sizeof(*g_copy) * (QMAX + RMAX));
-    if (!g_copy) return -1;
-    /* The new order is tried first and kept only if playback starts: a failed start leaves the queue as it was. */
-    static qitem_t before[QMAX];
-    int nbefore = g_qn;
-    memcpy(before, g_q, sizeof g_q[0] * (size_t)g_qn);
-    if (first > 0) {
-        memmove(&g_q[0], &g_q[first], (size_t)(g_qn - first) * sizeof g_q[0]);
-        g_qn -= first;
-    }
-    if (g_qn > 1 && simple_cfg_get_int("work_mode", 0) == 1)        /* Shuffle play mode: a random order */
-        for (int i = g_qn - 1; i > 0; i--) {
-            int j = rand() % (i + 1);
-            qitem_t t = g_q[i];
-            g_q[i] = g_q[j];
-            g_q[j] = t;
-        }
-    g_nctx = 0;
-    g_nrest = 0;
-    g_ctx_type = -1;
-    g_ctx_name[0] = 0;
-    g_ctx_pid = 0;
-    g_ctx_label[0] = 0;
-    if (!play_copy(0)) {
-        memcpy(g_q, before, sizeof g_q[0] * (size_t)nbefore);
-        g_qn = nbefore;
-        return -1;
-    }
-    save();
-    g_prev2 = 0;
-    g_last_id = g_q[0].id;
-    g_skip_change = 0;
-    pop_through(0);
-    return 1;
-}
-/* the Next button with songs queued: straight to the first one (the player never picks its own next) */
-int queue_next(void) {
-    load();
-    if (g_qn == 0) return 0;
-    if (!ui_local_playback_allowed() || modes_output_busy()) return -1;
-    track_state_t st;
-    ipc_get_state(&st);
-    if (!g_active) g_resume_type = -1;                            /* a running queue keeps its way back */
-    if (!st.have_track) return start_fresh(0);                                /* nothing loaded: the queue is the list */
-    if (mdb_is_book_path(st.path)) return 0;
-    int current = mdb_queue_current_id(st.path, st.pos_id, st.title);
-    if (!current) {
-        fprintf(stderr, "queue next: playing song not identified - the queue plays on its own\n");
-        remember_resume(&st);
-        return start_fresh(0);
-    }
-    if (!g_active && !capture_context(current, 0)) {
-        fprintf(stderr, "queue next: list unreadable - the queue plays on its own\n");
-        remember_resume(&st);
-        return start_fresh(0);
-    }
-    if (!play_copy(0)) return -1;
-    g_prev2 = current;
-    g_last_id = g_q[0].id;
-    pop_through(0);
-    return 1;
-}
-void queue_jump(int i) {                                       /* play queued song i now (the ones before it are skipped) */
-    if (!ui_local_playback_allowed() || modes_output_busy()) return;
-    load();
-    if (i < 0 || i >= g_qn) return;
-    track_state_t st;
-    ipc_get_state(&st);
-    int current = st.have_track ? mdb_queue_current_id(st.path, st.pos_id, st.title) : 0;
-    /* The queued song always starts. If the playing song can't be found in the library, or the list it plays from
-     * can't be read, the queue plays on its own; that list is then restarted after the interrupted song when the
-     * queue ends (by name and position, see queue_tick). The log says which, so the cause can be found. */
-    if (!g_active) g_resume_type = -1;                            /* a running queue keeps its way back */
-    if (!current) {
-        if (st.have_track) fprintf(stderr, "queue: playing song not identified (%s, pos %d) - starting the queue on its own\n", st.path, st.pos_id);
-        remember_resume(&st);
-        if (start_fresh(i) < 0) {
-            fprintf(stderr, "queue: start_fresh failed\n");
-            ui_toast("Couldn't start queued song - try again");
-        }
-        return;
-    }
-    if (!g_active && !capture_context(current, 0)) {
-        fprintf(stderr, "queue: the playing list couldn't be read (song %d, type %d, %d rows) - starting the queue on its own\n", current, g_ctx_type, g_nctx);
-        remember_resume(&st);
-        if (start_fresh(i) < 0) {
-            fprintf(stderr, "queue: start_fresh failed\n");
-            ui_toast("Couldn't start queued song - try again");
-        }
-        return;
-    }
-    if (play_copy(i)) {
-        g_prev2 = current;
-        g_last_id = g_q[i].id;
-        pop_through(i);
-    }
-    else fprintf(stderr, "queue: handing the queue to the player failed\n");
-}
-void queue_tick(const track_state_t *st, int playing) {
-    int was_playing = g_was_playing;
-    g_was_playing = playing;
-    if (!st || !st->have_track || !ui_local_playback_allowed() || modes_output_busy()) return;
-    load();
-    /* The song's ID only changes with the track: look it up once per (path, list position, title), not every frame.
-     * A busy database is retried at most twice a second and never waited on for long (it froze the UI in scans). */
-    static char k_path[sizeof st->path], k_title[sizeof st->title];
-    static int k_pos = -1, k_id;
-    static uint32_t k_retry, k_at;
-    int same = k_pos == st->pos_id && !strcmp(k_path, st->path) && !strcmp(k_title, st->title);
-    if (!same || (!k_id && lv_tick_elaps(k_at) >= 1000)) {   /* not resolved yet (the player may still be writing its list) */
-        if (k_retry && lv_tick_elaps(k_retry) < 500) return;
-        int id = mdb_queue_current_id_quick(st->path, st->pos_id, st->title);
-        k_at = lv_tick_get();
-        if (id < 0) {
-            k_retry = k_at | 1;
-            return;
-        }
-        k_retry = 0;
-        k_id = id;
-        k_pos = st->pos_id;
-        snprintf(k_path, sizeof k_path, "%s", st->path);
-        snprintf(k_title, sizeof k_title, "%s", st->title);
-    }
-    int current = k_id;
-    if (!current) return;  /* unverified subtrack metadata never advances the editable queue */
-    if (current != g_last_id) {                        /* a new song began */
-        int prev = g_last_id;
-        int before = g_prev2;
-        long prev_pos = g_last_pos, prev_dur = g_last_dur;
-        g_prev2 = prev;
-        g_last_id = current;
-        g_last_pos = st->position_ms;
-        g_last_dur = st->duration_ms;
-        if (!prev) return;                                  /* the first song we see: nothing to do */
-        if (g_skip_change) {
-            g_skip_change = 0;
-            return;
-        }       /* the user just started this one: the queue waits for it to end */
-        if (mdb_is_book_path(st->path)) return;                /* a book plays alone */
-        if (!g_active && g_qn == 0) {
-            g_back_at = 0;
-            return;
-        }   /* no queue at all: no need to work out the direction */
-        int natural = prev_dur > 0 && prev_pos >= prev_dur - 4000;
-        /* forward or back? Works in any play mode (list order means nothing in Shuffle): going back = returning
-         * to the song heard before the last one */
-        int back = 0;
-        if (g_back_at && lv_tick_elaps(g_back_at) < 4000) back = 1;          /* the on-screen Previous */
-        g_back_at = 0;
-        if (!natural && before && current == before) back = 1;     /* returned to the song heard before */
-        if (!natural && !back && simple_cfg_get_int("work_mode", 0) != 1) {           /* not Shuffle: the list order says it */
-            if (g_active) back = idx_of(g_copy, g_ncopy, current) >= 0 && idx_of(g_copy, g_ncopy, current) < idx_of(g_copy, g_ncopy, prev);
-            else {
-                int *rows = malloc(sizeof(*rows) * RMAX);
-                int nr = rows ? mdb_queue_live_ids(rows, RMAX) : 0;
-                int a = idx_of(rows, nr, current), b = idx_of(rows, nr, prev);
-                back = a >= 0 && b >= 0 && a < b;
-                free(rows);
-            }
-        }
-        int forward = !back;
-        if (!g_active) {
-            if (g_qn == 0) return;
-            if (!forward) return;                              /* Previous: left alone */
-            if (!capture_context(current, 1)) return;                     /* the song the player moved to plays after the queue */
-            play_copy(0);                                     /* the first queued song starts now */
-            return;
-        }
-        /* our copy is playing */
-        if (g_qn > 0 && current == g_q[0].id) {
-            pop_through(0);
-            return;
-        }   /* the next queued song, as planned */
-        if (!forward) return;                                  /* Previous: left alone */
-        if (g_qn > 0) {
-            play_copy(0);
-            return;
-        }                 /* the copy is out of date (reordered / added / a repeat): the head now */
-        hand_back(idx_of(g_rest, g_nrest, current) >= 0 ? current : (g_nrest ? g_rest[0] : current));   /* queue done */
-        return;
-    }
-    /* A queue that played on its own has nothing after it: the player stops at the end of its last song. Back to
-     * the list it interrupted, after the interrupted song. */
-    if (g_active && g_resume_type >= 0 && g_qn == 0 && g_ncopy > 0 && current == g_copy[g_ncopy - 1]
-       && was_playing && !playing && g_last_dur > 0 && g_last_pos >= g_last_dur - 2500) {
-        int type = g_resume_type;
-        g_resume_type = -1;
-        if (ui_play_restore(type, g_resume_name, g_resume_pid, g_resume_pos)) g_active = 0;
-        else fprintf(stderr, "queue: returning to the interrupted list failed (type %d, pos %d)\n", type, g_resume_pos);
-        return;
-    }
-    g_last_pos = st->position_ms;
-    g_last_dur = st->duration_ms;
-}
-#endif
 /* ================================================================ the Queue screen */
 #define QW 288
 static lv_obj_t *g_root, *g_list, *g_sub, *g_clear_btn, *g_play_btn, *g_shuffle_btn;
@@ -901,8 +554,8 @@ static void handle_cb(lv_event_t *e) {
         g_drag = (int)lv_obj_get_index(row) - row_child0;
         g_drag_row0 = g_drag;
         lv_obj_remove_flag(g_list, LV_OBJ_FLAG_SCROLLABLE);       /* the drag moves the row, not the list */
-        lv_obj_set_style_bg_color(row, th_classic() ? TC(SURFACE_STRONG) : TC(QUEUE_DRAG), 0);
-        if (th_classic()) lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(row, themed()->column ? TC(SURFACE_STRONG) : TC(QUEUE_DRAG), 0);
+        if (themed()->column) lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
     } else if (c == LV_EVENT_PRESSING && g_drag >= 0) {
         lv_indev_t *in = lv_indev_active();
         if (!in) return;
@@ -940,17 +593,17 @@ static lv_obj_t *section(const char *t) {
     lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
     return l;
 }
-LV_FONT_DECLARE(font_zune_light_24) LV_FONT_DECLARE(font_zune_regular_17)
+
 static void row_size_cb(lv_event_t *e) {
     lv_obj_t *r = lv_event_get_target(e);
-    int now = (int)(intptr_t)lv_event_get_user_data(e), ic = now && !th_braun(), x = (now && !th_zune()) ? (ic ? 48 : 22) : 22;
-    int w = lv_obj_get_width(r) - x - (now ? (th_zune() ? 44 : 22) : 64);
+    int now = (int)(intptr_t)lv_event_get_user_data(e), ic = now && !plate(), x = (now && !pivot()) ? (ic ? 48 : 22) : 22;
+    int w = lv_obj_get_width(r) - x - (now ? (pivot() ? 44 : 22) : 64);
     if (w < 32) w = 32;
     lv_obj_set_width(lv_obj_get_child(r, ic ? 1 : 0), w);
     lv_obj_set_width(lv_obj_get_child(r, ic ? 2 : 1), w);
 }
 static void separator(void) {
-    if (th_zune() || th_braun()) return;                         /* Zune: the colour sets the playing song apart; Braun: every row has its line */
+    if (pivot() || plate()) return;                         /* Pivot: the colour sets the playing song apart; Plate: every row has its line */
     lv_obj_t *r = lv_obj_create(g_list);
     lv_obj_remove_style_all(r);
     lv_obj_set_size(r, QW - 32, 1);
@@ -988,7 +641,7 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
     }
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     int x = 22;
-    if (now && !th_braun()) {                                   /* Braun: the orange dot of its lists */
+    if (now && !plate()) {                                   /* Plate: the orange dot of its lists */
         lv_obj_t *ic = lv_label_create(r);
         lv_label_set_text(ic, LV_SYMBOL_VOLUME_MAX);
         lv_obj_set_pos(ic, 20, 25);
@@ -1020,15 +673,15 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
         lv_obj_add_flag(h, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(h, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(h, handle_cb, LV_EVENT_ALL, NULL);
-        if (th_braun()) kit_keep(h);                            /* a grip, not a key */
+        if (plate()) kit_keep(h);                            /* a grip, not a key */
         lv_obj_t *g = lv_label_create(h);
         lv_label_set_text(g, LV_SYMBOL_BARS);
         lv_obj_set_style_text_color(g, TC(QUEUE_HANDLE), 0);
         lv_obj_center(g);
     }
-    if (th_braun()) lv_obj_set_height(r, 62);
+    if (plate()) lv_obj_set_height(r, 62);
     lv_obj_add_event_cb(r, row_size_cb, LV_EVENT_SIZE_CHANGED, (void *)(intptr_t)now);
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_set_height(r, 62);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(r, 0, 0);
@@ -1051,14 +704,14 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
             lv_obj_set_pos(tl, 22, 1);
             lv_obj_set_height(tl, 34);
             lv_label_set_long_mode(tl, LV_LABEL_LONG_DOT);
-            lv_obj_set_style_text_font(tl, zune_font(&font_zune_light_24), 0);
+            lv_obj_set_style_text_font(tl, ui_font_intl(pivot_face(PIVOT_LIGHT_24)), 0);
             lv_obj_set_style_text_color(tl, now ? TC(ACCENT_PRIMARY) : TC(TEXT_PRIMARY), 0);
         }
         if (al) {
             lv_obj_set_pos(al, 22, 33);
             lv_obj_set_height(al, 24);
             lv_label_set_long_mode(al, LV_LABEL_LONG_DOT);
-            lv_obj_set_style_text_font(al, zune_font(&font_zune_regular_17), 0);
+            lv_obj_set_style_text_font(al, ui_font_intl(pivot_face(PIVOT_REGULAR_17)), 0);
             lv_obj_set_style_text_color(al, TC(TEXT_MUTED), 0);
         }
         if (now) zrow_bars(r);
@@ -1074,8 +727,8 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
         }
         lv_obj_set_user_data(r, NULL);                       /* let the curve size it afresh */
     }
-    if (th_classic()) {   /* Graphite: a 34 px menu row - the title (a play mark on the current song), the handle */
-        lv_obj_set_size(r, 260, 34);
+    if (themed()->column) {   /* a menu row: the title (a play mark on the current song), the handle */
+        lv_obj_set_size(r, themed()->column->w, themed()->column->row_h);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(r, 0, 0);
         lv_obj_remove_flag(r, LV_OBJ_FLAG_USER_1);
@@ -1093,16 +746,16 @@ static lv_obj_t *qrow(const char *t, const char *a, int now, int idx) {
         lv_obj_set_style_text_font(tl, ui_font_user(20), 0);
         lv_obj_set_style_text_color(tl, TC(TEXT_PRIMARY), 0);
         lv_label_set_long_mode(tl, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(tl, 260 - x - (now ? 10 : 44), lv_font_get_line_height(ui_font_user(20)));
+        lv_obj_set_size(tl, themed()->column->w - x - (now ? 10 : 44), lv_font_get_line_height(ui_font_user(20)));
         lv_obj_align(tl, LV_ALIGN_LEFT_MID, x, 0);
         if (!now) {
             lv_obj_t *h = lv_obj_get_child(r, -1);
-            lv_obj_set_size(h, 40, 34);
+            lv_obj_set_size(h, 40, themed()->column->row_h);
             lv_obj_align(h, LV_ALIGN_RIGHT_MID, 0, 0);
             lv_obj_t *g = lv_obj_get_child(h, 0);
             if (g) lv_obj_set_style_text_color(g, TC(TEXT_PRIMARY), 0);
         }
-        classic_row_style(r);
+        themed()->column->row_style(r);
     }
     return r;
 }
@@ -1124,7 +777,7 @@ static void queue_position_cb(lv_event_t *e) {
     }
     if (row_child0 >= (int)lv_obj_get_child_count(g_list)) return;
     lv_obj_t *first = lv_obj_get_child(g_list, row_child0);
-    int idx = (lv_obj_get_scroll_y(g_list)-lv_obj_get_y(first))/(th_classic() ? 34 : 78);
+    int idx = (lv_obj_get_scroll_y(g_list)-lv_obj_get_y(first))/(themed()->column ? themed()->column->row_h : 78);
     if (idx < 0) idx = 0;
     if (idx >= g_qn) idx = g_qn-1;
     char b[48];
@@ -1168,7 +821,7 @@ void queue_refresh(void) {
     g_clear_armed = 0;
     if (g_clear_btn) {
         lv_obj_t *l = lv_obj_get_child(g_clear_btn, 1);
-        if (l) lv_label_set_text(l, th_zune() ? "clear" : "Clear");
+        if (l) lv_label_set_text(l, pivot() ? "clear" : "Clear");
     }
     view_reload();
 }
@@ -1178,7 +831,7 @@ static lv_obj_t *pill(const char *icon, const char *t, int x, int w, lv_event_cb
     lv_obj_set_size(b, w, 44);
     lv_obj_set_pos(b, x, 68);
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-    lv_color_t bg = accent ? (th_braun() ? TC(ACCENT_PRIMARY) : ui_current_accent()) : TC(SURFACE);
+    lv_color_t bg = accent ? (plate() ? TC(ACCENT_PRIMARY) : ui_current_accent()) : TC(SURFACE);
     if (accent) lv_obj_add_flag(b, LV_OBJ_FLAG_USER_2); /* keep contrast ink on the filled Play button */
     lv_obj_set_style_bg_color(b, bg, 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
@@ -1209,7 +862,7 @@ void queue_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    int modern = library_lift() > 0 || th_braun();              /* Disco, Squash, Null: the shared header line; Braun: its own */
+    int modern = library_lift() > 0 || plate();              /* Disco, Squash, Null: the shared header line; Plate: its own */
     lv_obj_t *hb = lv_button_create(root);                      /* "< Queue": the back arrow and title */
     lv_obj_remove_style_all(hb);
     lv_obj_set_size(hb, 120, 30);
@@ -1222,11 +875,11 @@ void queue_create(lv_obj_t *root) {
     lv_obj_align(ar, LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_t *tt = lv_label_create(hb);
     lv_label_set_text(tt, "Queue");
-    lv_obj_set_style_text_font(tt, th_braun() ? br_font(18, 1) : TH_F_TITLE, 0);
+    lv_obj_set_style_text_font(tt, plate() ? plate()->font(18, 1) : TH_F_TITLE, 0);
     lv_obj_set_style_text_color(tt, TC(TEXT_PRIMARY), 0);
     lv_obj_align(tt, LV_ALIGN_LEFT_MID, 34, 0);
     g_sub = lv_label_create(root);
-    lv_obj_set_style_text_font(g_sub, th_braun() ? br_font(14, 0) : ui_font_cjk(16), 0);
+    lv_obj_set_style_text_font(g_sub, plate() ? plate()->font(14, 0) : ui_font_cjk(16), 0);
     /* has the middle dot */ lv_obj_set_style_text_color(g_sub, TC(TEXT_SECONDARY), 0);
     lv_obj_align(g_sub, LV_ALIGN_TOP_MID, 0, 44);
     g_play_btn = pill(LV_SYMBOL_PLAY, "Play", 44, 104, play_cb, 1);
@@ -1235,17 +888,17 @@ void queue_create(lv_obj_t *root) {
     if (modern) {   /* the theme's own header; the sub-line under it; the three buttons narrower, centred, clear of the rim */
         lv_obj_add_flag(hb, LV_OBJ_FLAG_HIDDEN);
         ui_header_cb(root, "Queue", back_cb);
-        lv_obj_align(g_sub, LV_ALIGN_TOP_MID, 0, th_braun() ? 62 : th_simple() ? 50 : 46);
+        lv_obj_align(g_sub, LV_ALIGN_TOP_MID, 0, plate() ? 62 : th_simple() ? 50 : 46);
         if (th_simple()) lv_obj_set_style_text_font(g_sub, ui_font_cjk(18), 0);
         lv_obj_t *b3[3] = { g_play_btn, g_shuffle_btn, g_clear_btn };
-        int w3[3] = { th_simple() ? 94 : th_null() ? 100 : 92, th_simple() ? 46 : 44, th_simple() ? 100 : th_null() ? 104 : 92 }, x = 180 - (w3[0] + w3[1] + w3[2] + 2 * 8) / 2;   /* Null: its wide face */
+        int w3[3] = { th_simple() ? 94 : blocks() ? 100 : 92, th_simple() ? 46 : 44, th_simple() ? 100 : blocks() ? 104 : 92 }, x = 180 - (w3[0] + w3[1] + w3[2] + 2 * 8) / 2;   /* Null: its wide face */
         for (int k = 0; k < 3; k++) {
             lv_obj_set_size(b3[k], w3[k], th_simple() ? 46 : 40);
-            lv_obj_set_pos(b3[k], x, th_braun() ? 84 : th_simple() ? 78 : 74);
+            lv_obj_set_pos(b3[k], x, plate() ? 84 : th_simple() ? 78 : 74);
             x += w3[k] + 8;
             ui_pill_style(b3[k], k == 0);
             if (th_simple()) for (uint32_t c = 0; c < lv_obj_get_child_count(b3[k]); c++) lv_obj_set_style_text_font(lv_obj_get_child(b3[k], c), TF(UI_20), 0);
-            if (th_braun() && lv_obj_get_child_count(b3[k]) > 1) lv_obj_set_style_text_font(lv_obj_get_child(b3[k], 1), br_font(16, 1), 0);
+            if (plate() && lv_obj_get_child_count(b3[k]) > 1) lv_obj_set_style_text_font(lv_obj_get_child(b3[k], 1), plate()->font(16, 1), 0);
         }   /* the shared Play / Shuffle pills */
     }
     g_list = lv_obj_create(root);
@@ -1253,8 +906,8 @@ void queue_create(lv_obj_t *root) {
     lv_obj_set_pos(g_list, (360 - QW) / 2, 122);
     lv_obj_set_size(g_list, QW, 238);
     if (modern) {
-        lv_obj_set_y(g_list, th_simple() || th_braun() ? 132 : 124);
-        lv_obj_set_height(g_list, th_simple() || th_braun() ? 228 : 236);
+        lv_obj_set_y(g_list, th_simple() || plate() ? 132 : 124);
+        lv_obj_set_height(g_list, th_simple() || plate() ? 228 : 236);
     }
     lv_obj_set_style_pad_bottom(g_list, 40, 0);
     lv_obj_set_style_pad_row(g_list, 8, 0);
@@ -1263,7 +916,7 @@ void queue_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    if (th_classic()) {   /* Graphite: its header, the summary under the rule, framed buttons, a menu list */
+    if (themed()->column) {   /* the theme's header, the summary under the rule, framed buttons, a menu list */
         lv_obj_add_flag(hb, LV_OBJ_FLAG_HIDDEN);
         ui_header_cb(root, "Queue", back_cb);
         lv_obj_set_style_text_font(g_sub, TF(UI_14), 0);
@@ -1293,13 +946,14 @@ void queue_create(lv_obj_t *root) {
             else lv_obj_center(lv_obj_get_child(b, 0));
             kit_keep(b);
         }
-        int ly = CLASSIC_LIST_END - 5 * CLASSIC_ROW_H;   /* the menu box: whole rows to its end */
-        lv_obj_set_pos(g_list, 50, ly);
-        lv_obj_set_size(g_list, 260, CLASSIC_LIST_END - ly);
+        const theme_column_t *col = themed()->column;
+        int ly = col->end - 5 * col->row_h;              /* whole rows to its end */
+        lv_obj_set_pos(g_list, 180 - col->w / 2, ly);
+        lv_obj_set_size(g_list, col->w, col->end - ly);
         lv_obj_set_style_pad_row(g_list, 0, 0);
-        lv_obj_set_style_pad_bottom(g_list, CLASSIC_ROW_H, 0);
+        lv_obj_set_style_pad_bottom(g_list, col->row_h, 0);
     }
-    if (th_zune()) {
+    if (pivot()) {
         lv_obj_add_flag(hb, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_sub, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(g_play_btn, LV_OBJ_FLAG_HIDDEN);
@@ -1326,8 +980,8 @@ void queue_create(lv_obj_t *root) {
             lv_obj_set_style_bg_grad_stop(f, k ? 150 : 255, 0);
             lv_obj_remove_flag(f, LV_OBJ_FLAG_CLICKABLE);
         }
-        zune_pivot(root, "up next", NULL);
-        zune_status(root, SCR_QUEUE);
+        pivot()->title(root, "up next", NULL);
+        pivot()->status(root, SCR_QUEUE);
         /* shuffle + clear as two quiet links at the bottom (clear asks "sure?" first, as before) */
         const char *lt[2] = { "shuffle", "clear" };
         lv_event_cb_t lc[2] = { shuffle_cb, clear_cb };
@@ -1356,7 +1010,7 @@ void queue_create(lv_obj_t *root) {
         g_play_btn = NULL;
         curvelist_wheel_exclude(g_list);
         curvelist_attach(&g_cl, g_list, root, 340);
-        for (int k = 0; k < 11; k++) if (g_cl.dot[k]) lv_obj_add_flag(g_cl.dot[k], LV_OBJ_FLAG_HIDDEN);   /* Zune: no position dots */
+        for (int k = 0; k < 11; k++) if (g_cl.dot[k]) lv_obj_add_flag(g_cl.dot[k], LV_OBJ_FLAG_HIDDEN);   /* Pivot: no position dots */
     } else
         curvelist_wheel_exclude(g_list);   /* the Queue keeps its own rows in Wheel mode */
     curvelist_attach(&g_cl, g_list, root, QW);

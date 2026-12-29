@@ -7,12 +7,19 @@
 #include <signal.h>
 #include <unistd.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 shared_t *ds_context;
 static atomic_int finished;
 static char config_path[1024];
 static void *run(void *unused) {
     (void)unused;
     char error[256] = "";
+    /* The music goes first, on the processor and on the card. What this thread starts takes that over: the one that saves,
+     * and the program that fetches from Navidrome. */
+    long tid = syscall(SYS_gettid);
+    setpriority(PRIO_PROCESS, (id_t)tid, 10);
+    syscall(SYS_ioprio_set, 1 /* this thread */, tid, 2 << 13 | 7 /* best effort, the last in line */);
     int lease = sd_io_begin();
     if (!lease || !shelf_init(config_path, error, sizeof error)) {
         ds_status_text("%s", lease ? error : "SD card is busy or unavailable");

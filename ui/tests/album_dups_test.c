@@ -7,6 +7,7 @@
 static const char *test_db;
 #define DB_PATH test_db
 #include "../musicdb.c"
+#include "../sysconfig.c"
 /* the tables as ui/discfw.c makes them */
 #define COLS "PATH TEXT, NAME TEXT, TITLE TEXT, ALBUM TEXT, ARTIST TEXT, GENRE TEXT, DISC INT, TRACK INT, IS_CUE INT, " \
              "IS_ISO INT,IS_DSD INT, OFFSET BIGINT, DURATION BIGINT, NAME_CODE INT, TITLE_CODE INT, ALBUM_CODE INT, " \
@@ -119,17 +120,28 @@ int main(int argc, char **argv) {
     assert(mdb_scope_album_songs(MDB_SCOPE_ARTIST, "X", "A", v, 100) == 7 && v[0]->track == 1 && v[6]->track == 7);
     assert(mdb_scope_albums(MDB_SCOPE_GENRE, "rock", nm, NULL, ct, 10) == 4 && ct[3] == 1);
     n = mdb_artist_songs("X", v, 100);
-    int hid = 0;
-    for (int i = 0; i < n; i++) hid += mdb_artist_album_hides(v[i], "X");
-    assert(hid == 7);
+    int rep[10];
+    assert(mdb_artist_albums("X", v, n, nm, ct, rep, 10) == 4 && !strcmp(nm[0], "A") && ct[0] == 7 && ct[1] == 2 && ct[2] == 7 && ct[3] == 2);
+    /* the artist's albums by year: most songs decide, then the latest; no year or nonsense last, by name; one spelling */
+    run("INSERT INTO SONG(PATH,TITLE,ARTIST,ALBUM,TRACK,GENRE,SONG_PRODUCTION_YEAR) VALUES"
+        "('/y/1','1','Q','Zulu',1,'y','1971'),('/y/2','2','Q','zulu',2,'y','1971-03-02'),('/y/3','3','Q','Zulu',3,'y','1999'),"
+        "('/y/4','4','Q','Mike',1,'y','1984'),('/y/5','5','Q','Lima',1,'y','1984'),"
+        "('/y/6','6','Q','Best Of',1,'y','1969'),('/y/7','7','Q','Best Of',2,'y','2005'),"
+        "('/y/8','8','Q','Kilo',1,'y',''),('/y/9','9','Q','Alpha',1,'y',NULL),('/y/10','10','Q','Bravo',1,'y','84'),('/y/11','11','Q','',1,'y','1950');");
+    assert(mdb_load() == 37);
+    n = mdb_artist_songs("Q", v, 100);
+    assert(n == 11 && mdb_artist_albums("Q", v, n, nm, ct, rep, 10) == 7);
+    static const char *const want[] = { "zulu", "Lima", "Mike", "Best Of", "Alpha", "Bravo", "Kilo" };
+    for (int i = 0; i < 7; i++) assert(!strcasecmp(nm[i], want[i]) && mdb_song_by_id(rep[i]) && !strcasecmp(mdb_song_by_id(rep[i])->album, want[i]));
+    assert(ct[0] == 3 && ct[3] == 2 && ct[6] == 1);
+    assert(mdb_artist_albums("Q", v, n, nm, ct, NULL, 2) == 2);
+    run("DELETE FROM SONG WHERE PATH LIKE '/y/%'");
+    assert(mdb_load() == 26);
     mdb_set_artist_mode(1);
     assert(mdb_scope_album_songs(MDB_SCOPE_ARTIST, "X", "D", v, 100) == 1 && mdb_scope_album_songs(MDB_SCOPE_ARTIST, "Band", "D", v, 100) == 2);
     mdb_set_artist_mode(0);
     mdb_plan_t p;
     assert(mdb_scope_album_plan(MDB_SCOPE_ARTIST, "X", "A", &p) && p.list_type == 5 && p.count == 7);
-    mdb_plan_free(&p);
-    mdb_album_key_t k = { "", 0, "A" };
-    assert(mdb_album_plan(&k, &p) && p.count == 7);
     mdb_plan_free(&p);
     /* everything else keeps every file */
     assert(mdb_song_count() == 26 && mdb_artist_songs("X", v, 100) == 25);

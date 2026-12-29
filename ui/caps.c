@@ -4,19 +4,19 @@
 #include "curvelist.h"
 #include "disco.h"
 #include "disco_home.h"
-#include "braun.h"
+#include "theme_module.h"
 #include "main.h"
 #include "screens.h"
 #include "theme.h"
 #include "theme_kit.h"
 #include <string.h>
 
-/* Braun: caps in the body colour, rows and the switched-off page on its white panel; on, the cap turns dark like its keys */
+/* Plate: caps in the body colour, rows and the switched-off page on its white panel; on, the cap turns dark like its keys */
 static lv_color_t cap_col(void) {
-    return th_braun() ? TC(CANVAS) : TC(SURFACE_RAISED);
+    return plate() ? TC(CANVAS) : TC(SURFACE_RAISED);
 }
 static lv_color_t row_col(void) {
-    return th_braun() ? TC(SURFACE_STRONG) : TC(SURFACE);
+    return plate() ? TC(SURFACE_STRONG) : TC(SURFACE);
 }
 
 #define TOP_H    77
@@ -56,17 +56,17 @@ static void one_line(lv_obj_t *l, int w) {
     lv_obj_set_size(l, w, lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
 }
 static const lv_font_t *head_font(void) {
-    return th_null() ? TF(UI_20) : TF(UI_22);
+    return blocks() ? TF(UI_20) : TF(UI_22);
 }
 /* names are user data, in every script: the theme's own faces carry that behind them, the default ones as a chain */
 static const lv_font_t *name_font(int down) {
-    if (th_null()) return down ? TF(UI_16) : TF(UI_18);
+    if (blocks()) return down ? TF(UI_16) : TF(UI_18);
     static const uint8_t OWN[] = { THEME_FONT_UI_18, THEME_FONT_UI_20, THEME_FONT_UI_22, THEME_FONT_UI_24 };
     int k = theme_font_size() + 1 - down;                  /* Settings > Display > Font Size */
     return TF(UI_22)->dsc != theme_font_default(THEME_FONT_UI_22)->dsc ? theme_font((theme_font_role_t)OWN[k]) : ui_font_cjk(16 + 2 * k);
 }
 static const lv_font_t *small_font(void) {
-    return th_null() ? TF(UI_16) : TF(UI_18);
+    return blocks() ? TF(UI_16) : TF(UI_18);
 }
 /* a swipe that began on a cap (Quick settings from the top, Home from the bottom) is no tap */
 static void only_taps(lv_event_t *e) {
@@ -81,7 +81,7 @@ static void tappable(lv_obj_t *o, lv_event_cb_t cb, void *data, const char *acti
 /* ---- rows ---- */
 /* Disco's navigation circle and Null's menu arrow lie over the rim on one side, at the middle of the screen */
 static int nav_side(void) {
-    return th_null() ? 1 : !th_disco() ? 0 : disco_mirror() ? -1 : 1;
+    return blocks() ? 1 : !themed()->on_cover ? 0 : disco_mirror() ? -1 : 1;
 }
 static void place_row(caps_t *c, lv_obj_t *row) {
     lv_obj_t *in = lv_obj_get_child(row, 0), *name = lv_obj_get_child(in, 0);
@@ -142,7 +142,7 @@ lv_obj_t *caps_row(caps_t *c, const char *glyph, const char *name, const char *s
     lv_obj_t *r = band(c->list, 0, 0, 360, h, bg);
     lv_obj_set_style_bg_color(r, theme_color_mix(tx, bg, 40), LV_STATE_PRESSED);
     lv_obj_add_flag(r, LV_OBJ_FLAG_USER_1 | LV_OBJ_FLAG_CLICKABLE);
-    if (th_braun()) {                                      /* its lists have a hairline between the rows */
+    if (plate()) {                                      /* its lists have a hairline between the rows */
         lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(r, 1, 0);
         lv_obj_set_style_border_color(r, TC(BORDER), 0);
@@ -226,11 +226,11 @@ void caps_busy(caps_t *c, int on) {
 }
 void caps_colours(caps_t *c) {
     if (!c->root) return;
-    lv_color_t acc = ui_current_accent(), bg = c->state == CAPS_ON ? (th_braun() ? TC(CONTROL_FILL) : acc) : cap_col();
-    lv_color_t ink = c->state == CAPS_ON ? (th_braun() ? TC(CANVAS) : theme_on_color(acc)) : TC(TEXT_PRIMARY);
+    lv_color_t acc = ui_current_accent(), bg = c->state == CAPS_ON ? (plate() ? TC(CONTROL_FILL) : acc) : cap_col();
+    lv_color_t ink = c->state == CAPS_ON ? (plate() ? TC(CANVAS) : theme_on_color(acc)) : TC(TEXT_PRIMARY);
     lv_obj_set_style_bg_color(c->top, bg, 0);
     lv_obj_set_style_bg_color(c->top, theme_color_mix(ink, bg, 50), LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(c->icon, c->state == CAPS_ON ? (th_braun() ? acc : ink) : TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_color(c->icon, c->state == CAPS_ON ? (plate() ? acc : ink) : TC(TEXT_SECONDARY), 0);
     lv_obj_set_style_text_color(c->title, ink, 0);
     lv_obj_set_style_bg_color(c->line, acc, 0);
     lv_obj_set_style_bg_color(c->off_disc, acc, 0);
@@ -267,7 +267,7 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *p = c->root = band(root, 0, 0, 360, 360, th_braun() ? row_col() : TC(CANVAS));   /* over a theme's backdrop: names read better */
+    lv_obj_t *p = c->root = band(root, 0, 0, 360, 360, plate() ? row_col() : TC(CANVAS));   /* over a theme's backdrop: names read better */
     kit_bare(p);                                           /* hand-coloured: the theme's styling pass leaves it alone */
     c->top = band(p, 0, 0, 360, TOP_H, cap_col());
     tappable(c->top, cb, NULL, action);
@@ -282,7 +282,7 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_add_flag(c->list, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_set_scroll_dir(c->list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(c->list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_style_pad_row(c->list, th_braun() ? 0 : 3, 0);
+    lv_obj_set_style_pad_row(c->list, plate() ? 0 : 3, 0);
     lv_obj_set_flex_flow(c->list, LV_FLEX_FLOW_COLUMN);
     lv_obj_add_event_cb(c->list, scrolled, LV_EVENT_SCROLL, c);
 
@@ -293,7 +293,7 @@ void caps_create(caps_t *c, lv_obj_t *root, const char *glyph, const char *title
     lv_obj_add_flag(c->off, LV_OBJ_FLAG_HIDDEN);
     if (power) tappable(c->off, cb, NULL, "caps.turn_on");
     c->off_disc = band(c->off, 122, 32, 116, 116, TC(ACCENT_PRIMARY));
-    lv_obj_set_style_radius(c->off_disc, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(c->off_disc, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
     c->off_icon = text(c->off_disc, theme_font_default(THEME_FONT_UI_48), TC(ON_ACCENT), LV_SYMBOL_POWER);
     lv_obj_center(c->off_icon);
     lv_obj_align(text(c->off, TF(UI_24), TC(TEXT_PRIMARY), "Turn on"), LV_ALIGN_TOP_MID, 0, 162);

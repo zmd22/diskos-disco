@@ -9,21 +9,20 @@
  * minute, playing at any point), kept in RAM for a little over a day (all the screen uses) and saved to
  * /usr/data/usage.bin every 10 minutes
  * (and before an auto power-off). Nothing is recorded while the clock isn't set.
- * On discfw the current is recorded too, and the time left comes from it (battmodel.h); elsewhere from the level.
+ * discfw measures the battery and reads the charger; Disco asks it (discfw_battery) and never the chips themselves.
+ * The current is recorded too, and the time left comes from it (battmodel.h); from the level when it isn't known.
  * Since the last full charge: two running totals (minutes playing, minutes with the screen on), restarted when the
- * Disc is unplugged after a full charge. What counts as a charger session and a full charge on this hardware is in
+ * Disc is unplugged after a full charge. What counts as a charger session and a full charge is in
  * battcycle.h. A few bytes in /usr/data/usage.bin_charge, saved with the rest. */
 #include "screens.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "config.h"
 #include "theme.h"
-#include "braun.h"
 #include "battcycle.h"
 #include "battmodel.h"
 #include "discfw.h"
 #include <math.h>
 #include <stdint.h>
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,7 +65,6 @@ static int g_rep_ok;
 static long g_ma_sum;                      /* the minute being accumulated: current x ms, and the milliseconds */
 static uint32_t g_ma_ms, g_play_ms, g_scr_ms;
 static uint32_t g_played_at;               /* last time something played (0 = not since the start) */
-static uint32_t g_rise_at;                 /* last time the level rose on power (RAM only: "charging" on the screen) */
 
 static usmp_t *at(int i) {
     return &g_s[(g_head + i) % US_CAP];
@@ -123,34 +121,13 @@ void usage_save(void) {
         save_small(USAGE_MODEL_FILE, &g_bm.s, sizeof g_bm.s);
     }
 }
-/* First start after an update from firmware that kept no charge sessions: replay the recorded history (the last
- * 25 h) through the same rules, so a full charge made just before the update still restarts the totals - now if it
- * already ended, or when it ends (a charge still on, or unplugged at the top, carries on as the live session). */
-/* The Charging Limit in percent, 0 = none. FiiO's player only knows 80 %. */
-static int limit_saved(void) {
-    if (!ON_DISCFW) return simple_cfg_get_int("charge_protect", 0) ? 80 : 0;
-    int v = simple_cfg_get_int("charge_limit", 100);
+/* The Charging Limit in percent, 0 = none, also while it is skipped once */
+static int limit_now(void) {
+    int v = g_rep_ok ? g_rep.limit : simple_cfg_get_int("charge_limit", 100);
     return v < 100 ? v : 0;
-}
-static int limit_now(void) {                               /* 0 also while it is skipped once */
-    return !g_rep_ok ? limit_saved() : g_rep.limit < 100 ? g_rep.limit : 0;
 }
 static void restart_totals_at(uint32_t from);
 static void draw(void);
-static void rebuild_sessions(void) {
-    int lim = limit_saved();
-    uint32_t prev_t = 0;
-    int prev_pct = -1;
-    for (int i = 0; i < g_n; i++) {
-        const usmp_t *s = at(i);
-        bc_reading_t r = { s->t, s->pct, (s->fl & FL_CHG) != 0, s->mv, lim };
-        int ev = bc_feed(&g_cy, &r, prev_t, prev_pct);
-        if ((ev & BC_EV_END_FULL) && g_cy.power_at > g_cy.full_at) restart_totals_at(g_cy.power_at - g_cy.power_at % 60u);
-        prev_t = s->t;
-        prev_pct = s->pct;
-    }
-    usage_save();                                          /* the full record from now on: this runs once */
-}
 static void load(void) {
     bc_init(&g_cy);
     bm_init(&g_bm);
@@ -162,11 +139,10 @@ static void load(void) {
         fclose(c);
     }
     c = fopen(USAGE_CHG_FILE, "rb");
-    int kind = 0;
     if (c) {
         unsigned char b[sizeof(bcycle_t)];
         size_t n = fread(b, 1, sizeof b, c);
-        kind = bc_load(&g_cy, b, (unsigned)n);
+        bc_load(&g_cy, b, (unsigned)n);
         fclose(c);
     }
     FILE *f = fopen(USAGE_FILE, "rb");
@@ -191,121 +167,20 @@ static void load(void) {
         }
     }
     fclose(f);
-    if (kind == 2) rebuild_sessions();
-}
-/* from the 3 s status poll */
-void usage_note_battery(int pct, int charging) {
-    if (pct >= 0 && pct <= 100) {
-        g_batt = pct;
-        g_chg = charging;
-    }
 }
 int usage_charging(void) {
     return g_chg;
-}   /* the battery is being charged (positive charge current) */
-/* Plugged in: any power source other than the battery reports online=1 (USB, a charger: whatever the kernel calls it,
- * so no name is assumed). Catches a full battery on the charger, which draws no charge current. Read at most every
- * 5 s; -1 when the Disc lists no such source (callers then rely on usage_charging()). */
-#ifndef POWER_SUPPLY_DIR
-#define POWER_SUPPLY_DIR "/sys/class/power_supply"
-#endif
-static int usb_to_computer(void) {   /* read at most every 5 s */
-    static uint32_t at;
-    static int have, on;
-    if (have && lv_tick_get() - at < 5000u) return on;
-    have = 1;
-    at = lv_tick_get();
-    char v[24] = "";
-    FILE *f = fopen("/sys/class/android_usb/android0/state", "r");
-    if (f) {
-        if (!fgets(v, sizeof v, f)) v[0] = 0;
-        fclose(f);
-    }
-    on = !strncmp(v, "CONFIGURED", 10);
-    return on;
 }
-static int plugged_listed(void);
 int usage_plugged_in(void) {
-    if (g_rep_ok) return g_rep.powered;
-    int r = plugged_listed();
-    if (r == 1) return 1;
-    /* on a charger right now (battcycle.h), or on a computer's USB */
-    if (bc_on_power(&g_cy, (uint32_t)time(NULL), limit_saved()) || usb_to_computer()) return 1;
-    return r;
+    return g_rep_ok ? g_rep.powered : -1;
 }
-static int plugged_listed(void) {
-    static uint32_t at;
-    static int have, cached = -1;
-    uint32_t now = lv_tick_get();
-    if (have && now - at < 5000u) return cached;
-    have = 1;
-    at = now;
-    cached = -1;
-    DIR *d = opendir(POWER_SUPPLY_DIR);
-    if (!d) return cached;
-    struct dirent *e;
-    while ((e = readdir(d))) {
-        if (e->d_name[0] == '.') continue;
-        char p[320], v[32] = "";
-        FILE *f;
-        snprintf(p, sizeof p, POWER_SUPPLY_DIR "/%s/type", e->d_name);
-        if ((f = fopen(p, "r"))) {
-            if (!fgets(v, sizeof v, f)) v[0] = 0;
-            fclose(f);
-        }
-        if (!strncmp(v, "Battery", 7)) continue;                    /* the battery itself doesn't count */
-        snprintf(p, sizeof p, POWER_SUPPLY_DIR "/%s/online", e->d_name);
-        if (!(f = fopen(p, "r"))) continue;
-        int on = 0;
-        if (fscanf(f, "%d", &on) != 1) on = -1;
-        fclose(f);
-        if (on < 0) continue;
-        if (cached < 0) cached = 0;                                 /* at least one source tells us */
-        if (on == 1) {
-            cached = 1;
-            break;
-        }
-    }
-    closedir(d);
-    return cached;
-}
-/* The status poll that feeds usage_note_battery stops while the screen is off, so on its own the level and the
- * charger state froze there: a charge made with the screen off was never seen (the since-full totals never reset)
- * and screen-off minutes were logged at a stale level. So the recorder reads the gauge itself, once a minute. */
 static void report_apply(void) {
     g_batt = g_rep.pct;
     g_chg = !strcmp(g_rep.state, "charging");
     if (g_rep.mv > 0) g_mv = g_rep.mv;
 }
-static void read_gauge(void) {
-#ifndef USAGE_NO_SYSFS
-    int pct = -1;
-    long cur = 0, uv = 0;
-    FILE *f = fopen("/sys/class/power_supply/cw221X-bat/capacity", "r");
-    if (f) {
-        if (fscanf(f, "%d", &pct) != 1) pct = -1;
-        fclose(f);
-    }
-    f = fopen("/sys/class/power_supply/cw221X-bat/current_now", "r");
-    if (f) {
-        if (fscanf(f, "%ld", &cur) != 1) cur = 0;
-        fclose(f);
-    }
-    f = fopen("/sys/class/power_supply/cw221X-bat/voltage_now", "r");   /* microvolts */
-    if (f) {
-        if (fscanf(f, "%ld", &uv) != 1) uv = 0;
-        fclose(f);
-    }
-    if (pct >= 0 && pct <= 100) {
-        g_batt = pct;
-        g_chg = cur > 0;
-    }
-    g_mv = uv > 0 ? (int)(uv / 1000) : 0;
-#endif
-    if (g_rep_ok) report_apply();                          /* the charger chip's word, not a guess from the level */
-}
 /* A full charge ended (unplugged): the totals start again at the unplug - the last minute with power - counted
- * from the minutes recorded since, because the unplug is only noticed once the level falls. */
+ * from the minutes recorded since. */
 static void totals_zero(void) {
     g_cy.play_min = g_cy.scr_min = g_cy.play_s = g_cy.scr_s = 0;
 }
@@ -328,16 +203,9 @@ static void cycle_events(int ev) {
     usage_save();                                          /* every change of session is kept at once: a restart of */
 }                                                          /* the interface in between must not forget it */
 static void cycle_step(uint32_t now, int resume) {
-    if (g_batt < 0) return;
-    bc_reading_t r = { now, g_batt, g_chg, g_mv, limit_saved() };
-    int was = g_cy.last_pct == BC_NONE ? -1 : (int)g_cy.last_pct, ev;
-    if (g_rep_ok) {
-        r.limit = limit_now();
-        ev = bc_step_known(&g_cy, &r, g_rep.powered, !strcmp(g_rep.state, "full") || !strcmp(g_rep.state, "held"),
-                           resume, g_n ? at(g_n - 1)->pct : -1);
-    } else if (resume) ev = bc_resume(&g_cy, &r, g_n ? at(g_n - 1)->pct : -1, g_n ? (at(g_n - 1)->fl & (FL_CHG | FL_PWR)) != 0 : 0);
-    else ev = bc_step(&g_cy, &r);
-    if (g_cy.pwr && (g_chg || (was >= 0 && g_batt > was))) g_rise_at = now;
+    if (!g_rep_ok) return;
+    bc_reading_t r = { now, g_rep.pct, limit_now(), g_rep.powered, !strcmp(g_rep.state, "full") || !strcmp(g_rep.state, "held") };
+    int ev = bc_step(&g_cy, &r, resume, g_n ? at(g_n - 1)->pct : -1);
     if (g_cy.pwr && g_cy.power_at == now) g_acc |= FL_PWR;   /* this reading showed external power */
     cycle_events(ev);
 }
@@ -371,6 +239,7 @@ static int report_take(void) {
     }
     report_apply();
     int news = !had || strcmp(was.state, g_rep.state) != 0;
+    if (news) ui_status_refresh();                         /* the icons needn't wait for their next look */
     if ((news || was.pct != g_rep.pct) && screen_current() == SCR_USAGE) draw();
     return had && news;
 }
@@ -381,12 +250,11 @@ static uint8_t secs(uint32_t ms) {
 /* from every main-loop pass: cheap unless the minute just turned over */
 void usage_tick(int screen_on, int playing) {
     static int loaded, resumed;
-    static uint32_t tick_at, start_at;
+    static uint32_t tick_at;
     if (!loaded) {
         loaded = 1;
         load();
-        read_gauge();
-        tick_at = start_at = lv_tick_get();
+        tick_at = lv_tick_get();
     }
     uint32_t dt = lv_tick_elaps(tick_at);
     tick_at = lv_tick_get();
@@ -403,8 +271,7 @@ void usage_tick(int screen_on, int playing) {
     was_play = play;
     uint32_t m = (uint32_t)(now / 60);
     if (!g_cur_min) g_cur_min = m;
-    if (ON_DISCFW && !resumed && !g_rep_ok && lv_tick_elaps(start_at) < 20000u) return;   /* discfw's first reading is on its way */
-    if (m != g_cur_min) read_gauge();                       /* a fresh level for the minute being closed */
+    if (!resumed && !g_rep_ok) return;                      /* discfw's first reading is on its way */
     if (!resumed || m != g_cur_min || news) {               /* once a minute, with the fresh reading; the first one */
         cycle_step((uint32_t)now, !resumed);
         resumed = 1;  /* after a start says the Disc was off */
@@ -415,7 +282,7 @@ void usage_tick(int screen_on, int playing) {
         g_ma_sum = 0;
         g_ma_ms = g_play_ms = g_scr_ms = 0;
         totals_add(&x);
-        if (g_batt >= 0) push(g_cur_min * 60u, g_batt, g_acc, g_mv, x);
+        if (g_rep_ok) push(g_cur_min * 60u, g_batt, g_acc, g_mv, x);
         g_cur_min = m;
         g_acc = 0;
         if (++g_unsaved >= 10) usage_save();
@@ -527,16 +394,12 @@ static void place_tip(int pct, lv_color_t c) {
 }
 static int g_zu;
 static void zu_draw(void);
-/* What the Disc is doing with power, for the words on the screen (battcycle.h has the evidence behind it). */
+/* What the Disc is doing with power, for the words on the screen. */
 enum { PS_BATTERY, PS_CHARGING, PS_CHARGED, PS_HELD, PS_PLUGGED, PS_HOT };
 static int power_state(void) {
     if (g_rep_ok) return !g_rep.powered ? PS_BATTERY : !strcmp(g_rep.state, "charging") ? PS_CHARGING : !strcmp(g_rep.state, "full") ? PS_CHARGED :
                          !strcmp(g_rep.state, "held") ? PS_HELD : !strcmp(g_rep.state, "hot") ? PS_HOT : PS_PLUGGED;
-    uint32_t now = (uint32_t)time(NULL);
-    if (!bc_on_power(&g_cy, now, limit_saved())) return g_chg ? PS_CHARGING : PS_BATTERY;
-    int rising = g_chg || (g_rise_at && now - g_rise_at < 10 * 60);
-    if (g_cy.full_seen) return limit_saved() ? PS_HELD : PS_CHARGED;
-    return rising ? PS_CHARGING : PS_PLUGGED;
+    return g_chg ? PS_CHARGING : PS_BATTERY;               /* the last that was known */
 }
 /* the last 24 hours as 48 half-hour bars: the level at the end of each half hour, green where it was on power,
  * nothing where the Disc was off */
@@ -608,8 +471,8 @@ static void draw(void) {
     lv_label_set_text(g_pct, b);
     lv_arc_set_value(g_ring, pct >= 0 ? pct : 0);
     int on_power = ps != PS_BATTERY;
-    lv_color_t acc = th_braun() ? TC(ACCENT_PRIMARY) : ui_current_accent();
-    lv_color_t c = on_power ? (th_braun() ? acc : TC(STATUS_SUCCESS)) : (pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : acc;
+    lv_color_t acc = plate() ? TC(ACCENT_PRIMARY) : ui_current_accent();
+    lv_color_t c = on_power ? (plate() ? acc : TC(STATUS_SUCCESS)) : (pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : plate() ? TC(TEXT_PRIMARY) : acc;
     lv_obj_set_style_arc_color(g_ring, c, LV_PART_INDICATOR);
     if (on_power) lv_obj_remove_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(g_chg_ic, LV_OBJ_FLAG_HIDDEN);
@@ -630,7 +493,7 @@ static void draw(void) {
         }
     } else if (ps == PS_CHARGED) {
         snprintf(b, sizeof b, "Charged");
-        snprintf(b2, sizeof b2, !g_rep_ok && g_rise_at && time(NULL) - g_rise_at < 600 ? "Topping up" : "On the charger");
+        snprintf(b2, sizeof b2, "On the charger");
     } else if (ps == PS_HELD) {
         held_text(b, sizeof b, "Held", pct, lim);
         snprintf(b2, sizeof b2, "Charging Limit is %d%%", lim);
@@ -731,8 +594,8 @@ static void us_tick_cb(lv_timer_t *t) {
     (void)t;
     if (screen_current() == SCR_USAGE) draw();
 }
-LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_regular_16) LV_FONT_DECLARE(font_zune_light_96) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_12)
-LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_semibold_11)
+
+
 static lv_obj_t *g_zu_cap, *g_zu_l1, *g_zu_l2, *g_zu_l3, *g_zu_lim, *g_zu_tick;
 static void zdur(char *b, size_t n, int m) {
     if (m < 60) snprintf(b, n, "%dm", m);
@@ -745,7 +608,7 @@ static lv_obj_t *zu_lab(lv_obj_t *root, const lv_font_t *f, lv_color_t c, int y)
     lv_obj_set_width(l, 260);
     lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(l, zune_font(f), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(f), 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
     return l;
@@ -763,7 +626,7 @@ static void zu_draw(void) {
     else snprintf(b, sizeof b, "-");
     lv_label_set_text(g_pct, b);
     lv_arc_set_value(g_ring, pct >= 0 ? pct : 0);
-    lv_color_t c = (power_state() == PS_BATTERY && pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : th_braun() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY);
+    lv_color_t c = (power_state() == PS_BATTERY && pct >= 0 && pct <= 15) ? TC(STATUS_DANGER) : plate() ? TC(TEXT_PRIMARY) : TC(ACCENT_PRIMARY);
     lv_obj_set_style_arc_color(g_ring, c, LV_PART_INDICATOR);
     if (lim) {
         zu_limit(lim);
@@ -781,7 +644,7 @@ static void zu_draw(void) {
         int target = lim ? lim : 100, m = full_minutes(target);
         if (ps == PS_HELD) held_text(b, sizeof b, "plugged in · held", pct, lim);
         else if (ps == PS_HOT) snprintf(b, sizeof b, "too warm to charge");
-        else if (ps == PS_CHARGED) snprintf(b, sizeof b, !g_rep_ok && g_rise_at && time(NULL) - g_rise_at < 600 ? "charged · topping up" : "plugged in · charged");
+        else if (ps == PS_CHARGED) snprintf(b, sizeof b, "plugged in · charged");
         else if (ps == PS_PLUGGED) snprintf(b, sizeof b, "plugged in · not charging");
         else if (m < 0) snprintf(b, sizeof b, "charging · estimating");
         else {
@@ -862,7 +725,7 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(g_zu_tick, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g_zu_tick, TC(TEXT_PRIMARY), 0);
     lv_obj_clear_flag(g_zu_tick, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    g_zu_cap = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 56);
+    g_zu_cap = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_MUTED), 56);
     lv_label_set_text(g_zu_cap, "BATTERY");
     lv_obj_set_style_text_letter_space(g_zu_cap, 2, 0);
     g_chg_ic = lv_label_create(root);
@@ -871,15 +734,15 @@ static void zusage_create(lv_obj_t *root) {
     lv_obj_set_style_text_color(g_chg_ic, TC(ACCENT_PRIMARY), 0);
     lv_obj_align(g_chg_ic, LV_ALIGN_TOP_MID, 0, 64);
     g_pct = lv_label_create(root);
-    lv_obj_set_style_text_font(g_pct, zune_font(&font_zune_light_96), 0);
+    lv_obj_set_style_text_font(g_pct, ui_font_intl(pivot_face(PIVOT_LIGHT_96)), 0);
     lv_obj_set_style_text_color(g_pct, TC(TEXT_PRIMARY), 0);
-    g_zu_l1 = zu_lab(root, &font_zune_regular_17, TC(TEXT_SECONDARY), 184);
-    g_zu_l2 = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 218);
+    g_zu_l1 = zu_lab(root, pivot_face(PIVOT_REGULAR_17), TC(TEXT_SECONDARY), 184);
+    g_zu_l2 = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_MUTED), 218);
     lv_obj_add_flag(g_zu_l2, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_zu_l2, 12);   /* hold: restart the totals */
     lv_obj_add_event_cb(g_zu_l2, zu_cap_hold_cb, LV_EVENT_LONG_PRESSED, NULL);
-    g_zu_l3 = zu_lab(root, &font_zune_regular_16, TC(TEXT_PRIMARY), 244);
-    g_zu_lim = zu_lab(root, &font_zune_regular_16, TC(TEXT_MUTED), 276);
+    g_zu_l3 = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_PRIMARY), 244);
+    g_zu_lim = zu_lab(root, pivot_face(PIVOT_REGULAR_16), TC(TEXT_MUTED), 276);
     /* keep the stock statics non-NULL so shared code paths stay safe */
     g_sub = g_sub2 = g_zu_l1;
     g_cap = g_zu_l2;
@@ -903,15 +766,15 @@ static lv_obj_t *centre_label(lv_obj_t *root, const lv_font_t *f, lv_color_t col
     return l;
 }
 void usage_create(lv_obj_t *root) {
-    if (th_zune()) {
+    if (pivot()) {
         zusage_create(root);
         return;
     }
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun()) br_face(root);
-    int centered = th_simple() || th_null();
+    if (plate()) plate()->face(root);
+    int centered = th_simple() || blocks();
     int left = centered ? 0 : disco_mirror(), dx = centered ? 0 : (left ? 30 : -30);
     g_start = centered ? 130 : (left ? 220 : 40);
     g_ring = lv_arc_create(root);
@@ -989,6 +852,10 @@ void usage_create(lv_obj_t *root) {
 void usage_refresh(void) {
     draw();
 }
+void usage_test_battery(int pct, int charging) {              /* host renders only */
+    g_batt = pct;
+    g_chg = charging;
+}
 /* host renders only: a made-up day (never called on the Disc). USAGE_STATE: battery (default), charging, charged,
  * held, plugged. A charge to full 17 h ago, a night switched off, a day of listening. */
 void usage_demo(int charging) {
@@ -1021,12 +888,10 @@ void usage_demo(int charging) {
         push(t, pct, fl, 0, (uext_t){ fl & FL_CHG ? 0 : fl & FL_PLAY ? -105 : -75, fl & FL_PLAY ? 60 : 0, fl & FL_SCR ? 20 : 0 });
     }
     bc_init(&g_cy);
-    g_rise_at = 0;
     g_batt = chg_now ? 67 : 61;
     g_chg = chg_now;
     if (chg_now) {
         g_cy.pwr = 1;
-        g_rise_at = now;
     }
     if (!strcmp(st, "charged")) {
         g_batt = 100;
@@ -1037,13 +902,16 @@ void usage_demo(int charging) {
         g_batt = 80;
         g_cy.pwr = 1;
         g_cy.full_seen = 1;
-        simple_cfg_set_int(ON_DISCFW ? "charge_limit" : "charge_protect", ON_DISCFW ? 80 : 1);
+        simple_cfg_set_int("charge_limit", 80);
     }
     if (!strcmp(st, "plugged")) {
         g_batt = 74;
         g_cy.pwr = 1;
     }
     if (g_cy.pwr) g_cy.power_at = (uint32_t)now;
+    g_rep = (discfw_battery_t){ .pct = g_batt, .limit = simple_cfg_get_int("charge_limit", 100), .powered = (int)g_cy.pwr };
+    snprintf(g_rep.state, sizeof g_rep.state, "%s", !strcmp(st, "charged") ? "full" : !strcmp(st, "plugged") ? "idle" : st);
+    g_rep_ok = 1;
     g_cy.full_at = now - 17u * 3600u;
     g_cy.play_min = 412;
     g_cy.scr_min = 75;

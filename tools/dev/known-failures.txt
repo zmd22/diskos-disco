@@ -1,0 +1,2 @@
+# Tests that fail on unmodified code, with the reason. `tools/disco test` counts them apart. One line each: name, space, why.
+# A name leaves this list when the test passes again or is deleted. Nothing is added to hide a new failure.

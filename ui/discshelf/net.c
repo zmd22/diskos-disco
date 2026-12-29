@@ -88,99 +88,6 @@ static uint64_t mono_ms(void) {
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
-/* wl runs only at copy boundaries, never on the UI thread or an idle timer.
- * Fixed executable/arguments; no shell, network request or persistent setting. */
-#ifndef DS_WL_PATH
-#define DS_WL_PATH "/usr/bin/wl"
-#endif
-static int wifi_pm_command(const char *value, int *mode) {
-    int pipes[2];
-    if (pipe2(pipes, O_CLOEXEC|O_NONBLOCK)) return 0;
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_adddup2(&fa, pipes[1], STDOUT_FILENO);
-    posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-    posix_spawn_file_actions_addclose(&fa, pipes[0]);
-    posix_spawn_file_actions_addclose(&fa, pipes[1]);
-    posix_spawnattr_t attr;
-    posix_spawnattr_init(&attr);
-    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
-    posix_spawnattr_setpgroup(&attr, 0);
-    char *argv[] = {"wl", "-i", "wlan0", "PM", (char *)value, NULL};
-    pid_t child;
-    int rc = posix_spawn(&child, DS_WL_PATH, &fa, &attr, argv, environ);
-    posix_spawn_file_actions_destroy(&fa);
-    posix_spawnattr_destroy(&attr);
-    close(pipes[1]);
-    if (rc) {
-        close(pipes[0]);
-        return 0;
-    }
-    uint64_t began = mono_ms();
-    int status = 0, reaped = 0, valid = 1;
-    size_t used = 0;
-    char output[64];
-    while (mono_ms()-began < 1000) {
-        ssize_t n = read(pipes[0], output+used, sizeof output-1-used);
-        if (n > 0) {
-            used += (size_t)n;
-            if (used == sizeof output-1) {
-                valid = 0;
-                break;
-            }
-        }
-        else if (n < 0 && errno != EAGAIN && errno != EINTR) {
-            valid = 0;
-            break;
-        }
-        pid_t r = waitpid(child, &status, WNOHANG);
-        if (r == child) {
-            reaped = 1;
-            break;
-        }
-        if (r < 0 && errno != EINTR) {
-            valid = 0;
-            break;
-        }
-        /* Do not spin on POLLHUP if the helper closes stdout before exiting. */
-        poll(NULL, 0, 20);
-    }
-    if (reaped && used < sizeof output-1) {
-        ssize_t n = read(pipes[0], output+used, sizeof output-1-used);
-        if (n > 0) used += (size_t)n;
-    }
-    close(pipes[0]);
-    if (!reaped) {
-        kill(-child, SIGKILL);
-        kill(child, SIGKILL);
-        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
-        }
-        return 0;
-    }
-    if (!valid || !WIFEXITED(status) || WEXITSTATUS(status)) return 0;
-    if (mode) {
-        output[used] = 0;
-        char *end;
-        long v = strtol(output, &end, 10);
-        if (end == output || v < 0 || v > 2) return 0;
-        while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') end++;
-        if (*end) return 0;
-        *mode = (int)v;
-    }
-    return 1;
-}
-int ds_wifi_copy_begin(void) {
-    int previous;
-    if (net_test || access(DS_WL_PATH, X_OK) || !wifi_pm_command(NULL, &previous) || previous == 0) return -1;
-    /* Keep the restore token even if setting times out: the ioctl may have run. */
-    if (!wifi_pm_command("0", NULL)) fprintf(stderr, "Disc Shelf: Wi-Fi power-save override unavailable\n");
-    return previous;
-}
-void ds_wifi_copy_end(int previous) {
-    if (previous < 1 || previous > 2) return;
-    if (!wifi_pm_command(previous == 1 ? "1" : "2", NULL))
-        fprintf(stderr, "Disc Shelf: could not restore Wi-Fi power saving to %d\n", previous);
-}
 static int transfer_write(int fd, const unsigned char *data, size_t count) {
     while (count) {
         if (atomic_load(&ds_stopping) || atomic_load(&ds_abort_job)) return 0;
@@ -191,6 +98,19 @@ static int transfer_write(int fd, const unsigned char *data, size_t count) {
         count -= (size_t)n;
     }
     return 1;
+}
+/* Starts writing what is new every 2 MB and waits for the 2 MB before that, so the card is never far behind: unwritten
+ * data fills the Disc's little memory, and a song that is only flushed at its end keeps the network waiting there. */
+void ds_card_flush(int fd, uint64_t *flushed, uint64_t pos) {
+#ifdef SYNC_FILE_RANGE_WRITE
+    if (pos-*flushed < 2*1024*1024) return;
+    sync_file_range(fd, 0, *flushed, SYNC_FILE_RANGE_WAIT_BEFORE|SYNC_FILE_RANGE_WRITE|SYNC_FILE_RANGE_WAIT_AFTER);
+    posix_fadvise(fd, 0, *flushed, POSIX_FADV_DONTNEED);   /* nobody reads it now; the memory keeps the playing song instead */
+    sync_file_range(fd, *flushed, pos-*flushed, SYNC_FILE_RANGE_WRITE);
+    *flushed = pos;
+#else
+    (void)fd; (void)flushed; (void)pos;
+#endif
 }
 static int magic_ok(const unsigned char *b, size_t n) {
     return n >= 12 &&
@@ -251,6 +171,7 @@ int ds_api_fetch(const char *endpoint, const char *args, const char *path,
         unlink(path);
         return 0;
     }
+    fcntl(pipes[0], F_SETPIPE_SZ, 512*1024);   /* receiving goes on while the card is busy; the usual 64 KB last 10 ms */
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_adddup2(&actions, pipes[1], 1);
@@ -278,7 +199,7 @@ int ds_api_fetch(const char *endpoint, const char *args, const char *path,
     }
     unsigned char head[16];
     size_t hn = 0, pending = 0;
-    uint64_t flushed = mono_ms(), reported = flushed;
+    uint64_t flushed = mono_ms(), reported = flushed, on_card = 0;
     int64_t total = 0, checked = 0;
     pthread_mutex_lock(&ds_shared.mu);
     ds_shared.transfer_serial++;
@@ -343,6 +264,7 @@ int ds_api_fetch(const char *endpoint, const char *args, const char *path,
             }
             pending = 0;
             flushed = now;
+            ds_card_flush(fd, &on_card, total);
             if (eof || total == expected || now - reported >= 200) {
                 pthread_mutex_lock(&ds_shared.mu);
                 ds_shared.byte_done = total;

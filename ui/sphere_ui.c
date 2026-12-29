@@ -18,7 +18,7 @@
 #include "ipc.h"
 #include "mood_draw.h"
 #include "moodtag.h"
-#include "zune_thumbs.h"
+#include "thumbs.h"
 #include "songsphere/mood.h"
 #include "songsphere/ssdb.h"
 #include "sqlite3.h"

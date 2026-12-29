@@ -7,7 +7,7 @@
  * (appicon.c). The five choices are kept by the app's id (its folder), as apps_p1..apps_p5; until you choose,
  * the first five apps are shown. "Choose apps" (the pill under the list) opens the picker: tap to add or remove,
  * the number says the order. */
-#include "ring.h"
+#include "theme_module.h"
 #include "screens.h"
 #include "applist.h"
 #include "own_theme.h"
@@ -18,7 +18,6 @@
 #include "menu_apps.h"
 #include "md5.h"
 #include "disco.h"
-#include "classic.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -330,8 +329,8 @@ void appshelf_pick_create(lv_obj_t *root) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     g_pick_list = list_make(root, &g_pcl, 84);
-    lv_obj_t *hd = th_ring() ? ring_veil(root, 0, 84, 1) : lv_obj_create(root);
-    if (!th_ring()) {
+    lv_obj_t *hd = themed()->veil ? themed()->veil(root, 0, 84, 1) : lv_obj_create(root);
+    if (!themed()->veil) {
         lv_obj_remove_style_all(hd);              /* the header sits over the list */
         lv_obj_set_size(hd, 360, 84);
         lv_obj_set_style_bg_color(hd, TC(CANVAS), 0);
@@ -347,7 +346,7 @@ void appshelf_pick_create(lv_obj_t *root) {
     lv_obj_t *title = ui_header_cb(root, "Choose apps", pick_back_cb);
     lv_obj_update_layout(root);
     int y = lv_obj_get_y(title) + lv_obj_get_height(title) + 2;   /* under the title, wherever this theme's header puts it */
-    if (th_classic()) y = CLASSIC_LIST_Y;                           /* ... and under Graphite's rule */
+    if (themed()->column) y = themed()->column->y;                  /* ... and under the line below it */
     if (y < 52) y = 52;
     g_pick_sub = label(root, "", 80, y, 200, TF(UI_14), TC(ACCENT_PRIMARY), LV_TEXT_ALIGN_CENTER);
     int top = y + lv_font_get_line_height(TF(UI_14)) + 8;

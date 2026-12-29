@@ -5,19 +5,14 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
-#include "sqlite3.h"
+#include "sysconfig.h"
 #include "config.h"
-#include "fwcaps.h"
-#include "ipc.h"
+#include "discfw.h"
 #include "fb_pan.h"
 #include "i18n.h"
 #include "theme_kit.h"
 #include "screens.h"
 #include "theme.h"
-
-int ctl_supported_ver(int os_ver) {
-    return os_ver == 257 || os_ver == FW_DISCFW;
-}
 
 /* ---- rotation ---------------------------------------------------------------------------------------------------- */
 /* Stock value -> clockwise degrees (mq_ui 0x420e24: value 0,1,2,3 -> lv rotation 2,3,0,1). */
@@ -32,30 +27,6 @@ int ctl_rot_get(void) {
 }
 void ctl_rot_set(int v) {
     if (v >= 0 && v < CTL_ROT_N) g_rot = v;
-}
-
-/* A frame turned d degrees clockwise: logical (x,y) lands on raw (rx,ry). */
-void ctl_rot_map(int v, int w, int h, int x, int y, int *rx, int *ry) {
-    int d = ctl_rot_deg(v);
-    if (w != h && (d == 90 || d == 270)) d = 180;
-    switch (d) {
-        case 0:
-            *rx = x;
-            *ry = y;
-            break;
-        case 90:
-            *rx = h - 1 - y;
-            *ry = x;
-            break;
-        case 270:
-            *rx = y;
-            *ry = w - 1 - x;
-            break;
-        default:
-            *rx = w - 1 - x;
-            *ry = h - 1 - y;
-            break;
-    }
 }
 
 /* The inverse of ctl_rot_map, expressed as evdev swap + calibration (raw range 0..size-1 -> logical 0..size-1). */
@@ -159,101 +130,28 @@ int ctl_rb_revert(ctl_rb_t *r, int *value) {
     return 1;
 }
 
-/* ---- keys -------------------------------------------------------------------------------------------------------- */
-static const char *const KEY_TAG[CTL_KEY_N] = { "0820", "0821", "0822" };
-static const char *const KEY_COL[CTL_KEY_N] = { "KEY_SINGLE_CLICK_SLE", "KEY_DOUBLE_CLICK_SLE", "KEY_LONG_PRESS_SLE" };
-const char *ctl_key_tag(int key) {
-    return (key >= 0 && key < CTL_KEY_N) ? KEY_TAG[key] : NULL;
-}
-const char *ctl_key_column(int key) {
-    return (key >= 0 && key < CTL_KEY_N) ? KEY_COL[key] : NULL;
-}
-ctl_effect_t ctl_key_effect(int action) {
-    return action == CTL_ACT_VOLUME ? CTL_DO_VOLUME : CTL_DO_TRACK;
-}
-
-/* ---- frames and writes ------------------------------------------------------------------------------------------- */
-int ctl_frame_rot(char *buf, size_t n, int v) {
-    if (v < 0 || v >= CTL_ROT_N) return -1;
-    return snprintf(buf, n, "0646000C%04X", (unsigned)v) > 0 ? 0 : -1;
-}
-int ctl_frame_key(char *buf, size_t n, int key, int act) {
-    const char *tag = ctl_key_tag(key);
-    if (!tag || (act != CTL_ACT_TRACK && act != CTL_ACT_VOLUME)) return -1;
-    return snprintf(buf, n, "%s000C%04X", tag, (unsigned)act) > 0 ? 0 : -1;
-}
-int ctl_apply_rot_via(int (*send)(const char *), int v) {
-    char f[24];
-    if (!send || ctl_frame_rot(f, sizeof f, v) != 0) return -1;
-    return send(f) == 0 ? 0 : -1;
-}
-int ctl_apply_key_via(int (*send)(const char *), int key, int act) {
-    char f[24];
-    if (!send || ctl_frame_key(f, sizeof f, key, act) != 0) return -1;
-    return send(f) == 0 ? 0 : -1;
-}
-
-/* ---- the player's stored values ---------------------------------------------------------------------------------- */
-int ctl_read_state(const char *db_path, ctl_state_t *st) {
-    if (!st) return -1;
-    st->rot = -1;
-    for (int i = 0; i < CTL_KEY_N; i++) st->key[i] = -1;
-    if (!db_path) return -1;
-    sqlite3 *c = NULL;
-    int got = -1;
-    if (sqlite3_open_v2(db_path, &c, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_busy_timeout(c, 200);
-        sqlite3_stmt *s = NULL;
-        if (sqlite3_prepare_v2(c, "SELECT SCREEN_ROT,KEY_SINGLE_CLICK_SLE,KEY_DOUBLE_CLICK_SLE,KEY_LONG_PRESS_SLE "
-                                 "FROM SYSCONFIG WHERE ID=1;", -1, &s, NULL) == SQLITE_OK) {
-            if (sqlite3_step(s) == SQLITE_ROW) {
-                int *dst[4] = { &st->rot, &st->key[0], &st->key[1], &st->key[2] };
-                for (int i = 0; i < 4; i++)
-                    if (sqlite3_column_type(s, i) == SQLITE_INTEGER) {
-                        int x = sqlite3_column_int(s, i);
-                        if (x >= 0) {
-                            *dst[i] = x;
-                            got = 0;
-                        }
-                    }
-            }
-            sqlite3_finalize(s);
-        }
-    }
-    if (c) sqlite3_close(c);
-    return got;
-}
-
-void ctl_mirror_via(const ctl_state_t *st, void (*set_int)(const char *key, int v)) {
-    static const char *const CFG[CTL_KEY_N] = { "key_single", "key_double", "key_long" };
-    if (!st || !set_int) return;
-    set_int(CTL_CFG_ROT, g_rot);   /* what is applied (the stored value, or the default when it could not be read) */
-    for (int i = 0; i < CTL_KEY_N; i++)   /* the player treats exactly 1 as volume: any other stored value is not shown as a choice */
-        if (st->key[i] == CTL_ACT_TRACK || st->key[i] == CTL_ACT_VOLUME) set_int(CFG[i], st->key[i]);
-}
+/* ---- the stored values ------------------------------------------------------------------------------------------- */
+static const char *const KEY_COLUMN[CTL_KEY_N] = { "KEY_SINGLE_CLICK_SLE", "KEY_DOUBLE_CLICK_SLE", "KEY_LONG_PRESS_SLE" };
 
 #ifndef CTL_CORE_ONLY
-int ctl_supported(void) {
-    return ctl_supported_ver(fw_os_ver());
-}
-
 void controls_boot_rotation(void) {
-    ctl_state_t st;
-    if (ctl_supported() && ctl_read_state(CTL_SYSCONFIG, &st) == 0 && st.rot >= 0) ctl_rot_set(st.rot);
+    ctl_rot_set(sysconfig_get("SCREEN_ROT"));
 }
 static void cfg_put(const char *key, int v) {
     if (cfg_get_int(key, -1) != v) cfg_set_int(key, v);
 }
 void controls_startup_mirror(void) {
-    if (!ctl_supported()) return;
-    ctl_state_t st;
-    ctl_read_state(CTL_SYSCONFIG, &st);   /* unreadable values stay -1: the rotation shown is the one applied */
-    ctl_mirror_via(&st, cfg_put);
+    static const char *const CFG[CTL_KEY_N] = { "key_single", "key_double", "key_long" };
+    cfg_put(CTL_CFG_ROT, g_rot);                           /* what is applied: the stored value, or the default when it could not be read */
+    for (int i = 0; i < CTL_KEY_N; i++) {
+        int act = sysconfig_get(KEY_COLUMN[i]);
+        if (act == CTL_ACT_TRACK || act == CTL_ACT_VOLUME) cfg_put(CFG[i], act);
+    }
 }
 
 /* Screen Rotation: the picture and touch turn at once, but nothing is stored until the user taps Keep. A prompt drawn in
- * the new orientation counts down; on timeout or Revert the old rotation comes back. The player's
- * stored value (0646) is only written on Keep, so a crash or reboot while the prompt is up also lands on the old one. */
+ * the new orientation counts down; on timeout or Revert the old rotation comes back. The stored
+ * value (SCREEN_ROT) is only written on Keep, so a crash or reboot while the prompt is up also lands on the old one. */
 static void ctl_prompt_show(void);
 static void ctl_prompt_hide(void);
 static uint32_t ctl_now(void);
@@ -270,7 +168,7 @@ void ctl_prompt_keep(void) {
     int v;
     if (!ctl_rb_keep(&g_rb, &v)) return;
     ctl_prompt_hide();
-    if (ctl_apply_rot_via(ipc_send_cmd, v) != 0) {      /* the player refused: don't leave a picture it won't remember */
+    if (sysconfig_set("SCREEN_ROT", v) != 0) {      /* don't leave a picture that is gone after a restart */
         fbpan_set_rotation(g_rb.prev);
         cfg_set_int(CTL_CFG_ROT, g_rb.prev);
         return;
@@ -293,10 +191,6 @@ int ctl_rotation_pending(void) {
 }
 
 int ui_set_screen_rot(int v) {
-    if (!ctl_supported()) {
-        fprintf(stderr, "screen rotation: unverified firmware (MAIN_OS_VER=%d)\n", fw_os_ver());
-        return -1;
-    }
     if (v < 0 || v >= CTL_ROT_N) return -1;
     if (v == ctl_rot_get()) return 0;
     ctl_rb_begin(&g_rb, ctl_rot_get(), v, ctl_now());
@@ -305,11 +199,9 @@ int ui_set_screen_rot(int v) {
     return 0;
 }
 int ui_set_volume_key(int key, int act) {
-    if (!ctl_supported()) {
-        fprintf(stderr, "volume keys: unverified firmware (MAIN_OS_VER=%d)\n", fw_os_ver());
-        return -1;
-    }
-    return ctl_apply_key_via(ipc_send_cmd, key, act);
+    if (key < 0 || key >= CTL_KEY_N || (act != CTL_ACT_TRACK && act != CTL_ACT_VOLUME) || sysconfig_set(KEY_COLUMN[key], act) != 0) return -1;
+    discfw_keys_send();
+    return 0;
 }
 #endif
 

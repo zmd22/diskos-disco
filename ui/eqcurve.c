@@ -7,9 +7,8 @@
  *   SCR_EQ_BAND    one PEQ band exactly: a scale to slide, - and +, or typed on a number pad
  * Changes are heard while the finger moves. Built-in presets are never changed: the first change makes an own copy.
  * The presets themselves are eqstore.c's. The normal Disco build keeps eqpreset.c and eqcustom.c. */
-#ifdef DISKOS_DISCFW
+#include "theme_module.h"
 #include "screens.h"
-#include "braun.h"
 #include "config.h"
 #include "disco.h"
 #include "eqcurve.h"
@@ -18,7 +17,6 @@
 #include "textutil.h"
 #include "theme.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -39,35 +37,35 @@ static void look(void) {
     K.bg = TC(CANVAS);
     K.fg = TC(TEXT_PRIMARY);
     K.mut = TC(TEXT_SECONDARY);
-    K.acc = th_null() || th_classic() ? K.fg : th_ring() ? TC(ACCENT_PRIMARY) : ui_current_accent();
-    K.on = th_null() || th_classic() ? K.bg : theme_on_color(K.acc);
+    K.acc = blocks() || themed()->one_ink ? K.fg : ui_current_accent();
+    K.on = blocks() || themed()->one_ink ? K.bg : theme_on_color(K.acc);
     K.surf = TC(SURFACE);
-    if (abs(K.surf.green - K.bg.green) < 12 || th_disco()) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
-    K.line = theme_color_mix(K.fg, K.bg, th_zune() ? 45 : th_classic() ? 90 : 55);
+    if (abs(K.surf.green - K.bg.green) < 12 || themed()->on_cover) K.surf = theme_color_mix(K.fg, K.bg, 28);   /* a theme without cards */
+    K.line = theme_color_mix(K.fg, K.bg, pivot() ? 45 : themed()->eq == THEME_EQ_DITHER ? 90 : 55);
     K.fill = 56;
     K.lw = 4;
-    if (th_tide()) {
+    if (themed()->eq == THEME_EQ_WATER) {
         K.water = 1;
         K.acc = K.fg = TC(ACCENT_PRIMARY);
         K.mut = K.fg;
         K.on = K.bg;
         K.line = theme_color_mix(K.fg, K.bg, 60);
-    } else if (th_blink()) {
+    } else if (themed()->eq == THEME_EQ_EYES) {
         K.eyes = 1;
         K.lw = 6;
-    } else if (th_squash()) K.lw = 5;
-    else if (th_disco()) K.rain = !simple_cfg_get_int("disco_eq", 0);   /* Display > Equalizer: Disco / Accent */
-    else if (th_zune()) {
+    } else if (themed()->eq == THEME_EQ_BOLD) K.lw = 5;
+    else if (themed()->on_cover) K.rain = !simple_cfg_get_int("disco_eq", 0);   /* Display > Equalizer: Disco / Accent */
+    else if (pivot()) {
         K.hair = 1;
         K.fill = 0;
         K.lw = 2;
-    } else if (th_classic()) {
+    } else if (themed()->eq == THEME_EQ_DITHER) {
         K.dither = K.sq = 1;
         K.lw = 3;
-    } else if (th_null()) {
+    } else if (blocks()) {
         K.pix = K.sq = 1;
         K.fill = 0;
-    } else if (th_braun()) {
+    } else if (plate()) {
         K.knob = 1;
         K.fill = 30;
         K.lw = 4;
@@ -197,7 +195,7 @@ static void plot_draw(plot_t *p, const float *in, const brush_t *b) {
     }
 }
 static brush_t brush(float zero) {
-    return (brush_t){ K.fill, K.water, zero, K.lw, K.hair || th_braun() ? K.fg : K.acc, K.rain };
+    return (brush_t){ K.fill, K.water, zero, K.lw, K.hair || plate() ? K.fg : K.acc, K.rain };
 }
 
 /* ================================ the curve ================================ */
@@ -263,8 +261,8 @@ static const lv_font_t *face(int px) {
 }
 static void say(lv_obj_t *l, const char *text) {           /* in the theme's own case */
     char b[96];
-    if (th_zune()) text_lower(b, sizeof b, text);
-    else if (th_null()) theme_upper(b, sizeof b, text);
+    if (pivot()) text_lower(b, sizeof b, text);
+    else if (blocks()) theme_upper(b, sizeof b, text);
     else snprintf(b, sizeof b, "%s", text);
     if (strcmp(lv_label_get_text(l), b)) lv_label_set_text(l, b);
 }
@@ -320,7 +318,7 @@ static void handle(lv_layer_t *layer, float x, float y, float r, int sel, int of
         if (num && sel) ink_text(layer, x, y, num, face(16), K.bg);
         return;
     }
-    if (K.knob && r > 12 && !num) {                        /* Braun: a fader's cap with its line */
+    if (K.knob && r > 12 && !num) {                        /* Plate: a fader's cap with its line */
         ink_rect(layer, x - 16, y - 12, x + 16, y + 12, sel ? K.acc : TC(CONTROL_KNOB), 4, 0, K.bg);
         ink_rect(layer, x - 11, y - 1, x + 11, y + 1, sel ? K.on : TC(ON_CONTROL), 0, 0, K.bg);
         return;
@@ -444,9 +442,7 @@ static int preset_shown(void) {                            /* the one in use, or
 }
 static void live_now(void) {
     g_live_more = 0;
-    char f[16];
-    snprintf(f, sizeof f, "0689000C%04X", 0x100 | E.p);
-    ipc_send_cmd(f);
+    ui_eq_apply(E.p, 1);
 }
 static void live_tick(lv_timer_t *t) {
     if (g_live_more) live_now();
@@ -521,10 +517,10 @@ static int load(void) {                                    /* E from the store; 
     return 0;
 }
 static void retitle(int v, const char *t) {
-    if (g_title[v] && th_zune()) say(g_title[v], t);
+    if (g_title[v] && pivot()) say(g_title[v], t);
     else if (g_title[v]) theme_title_text(g_title[v], t);
 }
-static void zune_back(lv_event_t *e) {
+static void pivot_back(lv_event_t *e) {
     (void)e;
     screen_back();
 }
@@ -537,13 +533,13 @@ static lv_obj_t *fresh(int v, const char *title, lv_event_cb_t back) {
     if (v == V_LIST) for (int i = 0; i < ROWS; i++) plot_free(&g_mini[i]);
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun()) br_face(root);
+    if (plate()) plate()->face(root);
     lv_obj_t *box = g_box[v] = lv_obj_create(root);
     lv_obj_remove_style_all(box);
     kit_bare(box);
     lv_obj_set_size(box, 360, 360);
     lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    if (th_zune()) {                                       /* its big header would cover the graph */
+    if (pivot()) {                                       /* its big header would cover the graph */
         g_title[v] = text(root, title, 188, 42, face(24), K.fg);
         kit_keep(g_title[v]);
         lv_point_t sz;
@@ -552,7 +548,7 @@ static lv_obj_t *fresh(int v, const char *title, lv_event_cb_t back) {
         lv_label_set_long_mode(g_title[v], LV_LABEL_LONG_DOT);
         lv_obj_set_size(g_title[v], sz.x > 176 ? 176 : sz.x + 2, lv_font_get_line_height(face(sz.x > 176 ? 18 : 24)));
         lv_obj_update_layout(g_title[v]);
-        lv_obj_t *b = touch(root, 180 - lv_obj_get_width(g_title[v]) / 2 - 12, 42, 44, 44, zune_back, LV_EVENT_CLICKED, 0, "nav.back");
+        lv_obj_t *b = touch(root, 180 - lv_obj_get_width(g_title[v]) / 2 - 12, 42, 44, 44, pivot_back, LV_EVENT_CLICKED, 0, "nav.back");
         lv_obj_set_style_text_color(b, K.fg, 0);
         lv_obj_add_event_cb(b, sign_draw, LV_EVENT_DRAW_MAIN, (void *)(intptr_t)'<');
         kit_keep(b);
@@ -671,7 +667,7 @@ static void segment(lv_obj_t *box, int x, int w, int y, int h, const char *t, in
 static void page_show(void) {
     if (loading(V_PAGE)) return;
     lv_obj_t *box = fresh(V_PAGE, "Equalizer", NULL);
-    int on = preset_on() != 0, sh = th_disco() ? (disco_mirror() ? 14 : -14) : 0;   /* Disco keeps its circle on the rim */
+    int on = preset_on() != 0, sh = themed()->on_cover ? (disco_mirror() ? 14 : -14) : 0;   /* Disco keeps its circle on the rim */
     float y[360];
     plot_t *p = &g_plot[V_PAGE];
     plot_make(p, box, 66 + sh, 78, 228, 96);
@@ -716,7 +712,7 @@ static void page_show(void) {
             lv_obj_set_style_border_color(t, K.mut, 0);
         } else {
             lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-            lv_obj_set_style_bg_color(t, th_braun() ? TC(SURFACE_STRONG) : K.surf, 0);
+            lv_obj_set_style_bg_color(t, plate() ? TC(SURFACE_STRONG) : K.surf, 0);
         }
     }
     segment(box, 127 + sh, 106, 238, 44, "Simple", !E.s.peq, 0);
@@ -1253,7 +1249,7 @@ static void pad_btn(int cx, int cy, int w, int h, const char *s, int strong, lv_
     lv_obj_set_style_radius(o, K.pix ? 0 : K.sq ? 6 : 14, 0);
     if (strong || !(K.hair || K.sq || K.water)) {
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(o, strong ? K.acc : th_braun() ? TC(SURFACE_STRONG) : K.surf, 0);
+        lv_obj_set_style_bg_color(o, strong ? K.acc : plate() ? TC(SURFACE_STRONG) : K.surf, 0);
     }
     lv_obj_set_style_opa(o, LV_OPA_60, LV_STATE_PRESSED);
     lv_obj_t *l = lv_label_create(o);
@@ -1427,7 +1423,7 @@ static void list_show(void) {
     snprintf(t, sizeof t, "Band %d", E.sel + 1);
     if (g_list_types && (!E.s.peq || E.sel >= E.s.nb)) g_list_types = 0;
     lv_obj_t *box = fresh(V_LIST, g_list_types ? t : "Presets", NULL);
-    int top = K.dither ? 78 : K.eyes || th_braun() ? 68 : 62;
+    int top = K.dither ? 78 : K.eyes || plate() ? 68 : 62;
     g_list = lv_obj_create(box);
     lv_obj_remove_style_all(g_list);
     lv_obj_set_size(g_list, 360, 360 - top);
@@ -1524,4 +1520,3 @@ void eqcustom_test_select(int b) {                         /* host renders only 
     E.sel = b;
     if (screen_current() == SCR_EQ_EDITOR) editor_show();
 }
-#endif

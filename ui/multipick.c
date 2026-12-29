@@ -5,7 +5,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "disco.h"
-#include "null_theme.h"
+#include "theme_module.h"
 #include "musicdb.h"
 #include "onboarding.h"
 #include "i18n.h"
@@ -100,7 +100,7 @@ static void set_title(mp_host_t *h) {
         return;
     }
     char b[48];
-    snprintf(b, sizeof b, th_null() ? "%d picked" : h->cnt == 1 ? "1 selected" : "%d selected", h->cnt);   /* Null's pixel title is narrow */
+    snprintf(b, sizeof b, blocks() ? "%d picked" : h->cnt == 1 ? "1 selected" : "%d selected", h->cnt);   /* Null's pixel title is narrow */
     lv_label_set_text(h->title, b);
 }
 static void bar_layout(mp_host_t *h);
@@ -118,7 +118,7 @@ static void bar_show(mp_host_t *h, int on) {
             bg = lv_obj_get_style_bg_color(o, 0);
             break;
         }
-        if (th_null()) bg = TC(FIXED_MEDIA_BLACK);                           /* Null: always on black */
+        if (blocks()) bg = TC(FIXED_MEDIA_BLACK);                           /* Null: always on black */
         lv_obj_set_style_bg_color(h->bar, bg, 0);
         lv_obj_set_style_bg_grad_color(h->bar, bg, 0);
         lv_obj_set_style_bg_opa(h->bar, LV_OPA_COVER, 0);                   /* a theme pass may have cleared it */
@@ -466,18 +466,4 @@ void mp_attach(mp_host_t *h) {
     h->btn[2] = bar_btn(h, 144, 40, "", mood_cb);
     disco_vec_icon(lv_obj_get_child(h->btn[2], 0), "@sphere", 22);
     h->more = bar_btn(h, 180, 40, LV_SYMBOL_LIST, more_open_cb);
-}
-void mp_demo(mp_host_t *h, const char *csv) {
-    if (!h) return;
-    int n = h->count ? h->count() : 0;
-    for (const char *p = csv; p && *p; ) {
-        if (*p >= '0' && *p <= '9') {
-            int i = atoi(p);
-            if (i >= 0 && i < n && (!h->on || !h->sel[i])) toggle(h, NULL, i);
-        }
-        p = strchr(p, ',');
-        if (p) p++;
-    }
-    restyle_all(h);
-    if (csv && strstr(csv, "more") && h->more) lv_obj_send_event(h->more, LV_EVENT_CLICKED, NULL);
 }

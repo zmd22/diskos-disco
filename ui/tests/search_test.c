@@ -7,6 +7,7 @@
 static const char *test_db;
 #define DB_PATH test_db
 #include "../musicdb.c"
+#include "../sysconfig.c"
 static sqlite3 *x;
 static void run(const char *sql) {
     char *e = NULL;

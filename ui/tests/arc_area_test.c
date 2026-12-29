@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 /* lv_draw_sw_arc.c only visits the part of the circle an arc can touch. The pixels must be those of the whole circle.
- * After `make CROSS= DISCFW=1 mq_ui`:
+ * After `make CROSS= mq_ui`:
  * cd ui && gcc -O2 -Wall -DLV_CONF_INCLUDE_SIMPLE -I. -o /tmp/arc_area_test tests/arc_area_test.c $(find lvgl/src -name '*.o') -lm -lpthread && /tmp/arc_area_test */
 #include "lvgl/lvgl.h"
 #include "lvgl/src/lvgl_private.h"

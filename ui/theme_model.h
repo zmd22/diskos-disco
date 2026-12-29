@@ -38,7 +38,6 @@ int  theme_model_serialize(const theme_model_t *m, char *out, int cap);         
  * Refused (file untouched): invalid document, stale/unexpected revision, a current file that is present but unusable
  * (damaged, unreadable, a symlink or not a regular file) unless THEME_REV_REPLACE_DAMAGED, or any I/O failure before
  * the rename. Thread- and process-safe: load, revision check and replace run under one lock. */
-int  theme_validate_and_save(const char *json, int len, int expect_revision, const char *path, char *err, int errcap);
 int  theme_model_load(const char *path, theme_model_t *m, char *err, int errcap);   /* OK / ABSENT / IO / INVALID */
 
 #endif

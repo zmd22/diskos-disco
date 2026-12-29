@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="disco-import-") as td:
     card, db = T / "card", T / "song.db"
     (T / "m.c").write_text(r'''
 #include "musicdb.c"
+#include "sysconfig.c"
 #include <time.h>
 int sd_io_begin(void){return 1;} void sd_io_end(void){} void ui_loop_wake(void){}
 static double ms(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec*1e3+t.tv_nsec/1e6;}
@@ -22,7 +23,7 @@ int main(int c,char**v){double worst=0;int n=0;
  if(mdb_import_start(v[1])) return 1;
  for(;;){double a=ms();int more=mdb_import_step(&n);if(ms()-a>worst)worst=ms()-a;if(!more)break;usleep(1000);}
  printf("%d %.0f\n",n,worst);return 0;}''')
-    subprocess.run(["cc", "-w", "-g", "-O1", "-std=gnu11", "-D_GNU_SOURCE", "-DDISKOS_DISCFW", "-DLV_CONF_INCLUDE_SIMPLE", f"-I{app}", f"-I{app}/lvgl",
+    subprocess.run(["cc", "-w", "-g", "-O1", "-std=gnu11", "-D_GNU_SOURCE", "-DLV_CONF_INCLUDE_SIMPLE", f"-I{app}", f"-I{app}/lvgl",
                     f'-DDB_PATH="{db}"', "-fsanitize=address,undefined", "-ffunction-sections", "-Wl,--gc-sections", str(T / "m.c"), str(app / "sqlite3.c"),
                     "-o", str(T / "m"), "-lpthread", "-lm", "-ldl"], check=True)
     d = sqlite3.connect(db)

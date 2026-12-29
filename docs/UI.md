@@ -1,21 +1,14 @@
 # UI source and build
 
-`mq_ui` is the native LVGL 9.2.2 interface. It drives the stock `mq_player` over POSIX message queues and doesn't
-replace the audio engine. Built with `DISCFW=1` it talks to MPD and discfw's `discsys` instead ([How Disco 5 is built](DISCFW.md)). Target: 360×360 framebuffer, Ingenic X2000, static little-endian MIPS32r2/o32, FP64,
-NaN2008.
+`mq_ui` is Disco's interface: C with LVGL 9.2.2, for the Disc's 360×360 screen. It draws, reads the library and the settings, and tells MPD and discfw's
+`discsys` what to do ([how the parts fit together](DISCFW.md)). The program is static, little-endian MIPS32r2/o32 with FP64 and NaN2008.
 
-Use the vendored LVGL and the pinned toolchain recipe in `ui/toolchain/mcm-config.mak`, not a generic mipsel
-compiler or stock LVGL. Build, preview and deploy per [DEV_WORKFLOW.md](DEV_WORKFLOW.md). A clean build and ABI check
-don't guarantee byte-identical output.
+Build and test it with [`tools/disco`](../CLAUDE.md#tools). By hand: `make -C ui CROSS=/path/to/bin/mipsel-linux-musl- mq_ui`, with the
+[ready-built compiler](https://github.com/zmd22/diskos-disco/releases/tag/toolchain-gcc11.2) or the recipe in `ui/toolchain/mcm-config.mak`. Use the LVGL in
+`ui/lvgl`, which has changes of its own.
 
-Components: [source map](SOURCE_MAP.md). Presentation rules: [theme contract](../themes.md). UI code is
-GPL-3.0-or-later; keep the notices in `ui/licenses/` and the repo's licensing records.
-
-## Frozen release files
-
-The payload manifest hashes every tracked file under `ui/`, including `ui/README.md` and old dev notes, so those stay
-unchanged to keep release binaries verifiable. `ui/README.md`'s version and deployment notes are historical; this
-guide supersedes them. Never rewrite the recorded source hash to make a changed tree look like it built an old payload.
+Where things are: [source map](SOURCE_MAP.md). How they should look: [theme contract](../themes.md). `ui/` is GPL-3.0-or-later; keep the notices in
+`ui/licenses/`.
 
 ## Progressive lyrics
 

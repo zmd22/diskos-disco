@@ -3,6 +3,7 @@
 static char test_db_path[1024];
 #define DB_PATH test_db_path
 #include "../musicdb.c"
+#include "../sysconfig.c"
 
 static long long millis(void) {
     struct timespec t;

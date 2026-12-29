@@ -2,6 +2,38 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## 5.5.0
+
+**Bluetooth headphones that connect by themselves get sound, faster downloads from a network share, an artist's albums by year, and a thorough cleanup.**
+[Release notes](docs/releases/v5.5.0.md) · [What improved, and how](docs/IMPROVEMENTS_5.5.md)
+
+- **An artist's albums run from the oldest to the newest,** by the year in their tags. Those without a year come last, by name. This needs one **Rescan Library**
+  after the update; Rescan When Charging does it by itself.
+- **Bluetooth headphones that connect by themselves:** some got no sound, and Play did nothing, until you disconnected and reconnected them:
+  the Disc asked them for their codecs while they were still setting up the sound. It no longer does, so they keep the codec they chose
+  themselves; your choice in Bluetooth Codec counts when you connect them from the Disc. Bluetooth now runs at 44.1 kHz throughout. A song that plays while they
+  connect waits a few seconds, then goes on in them. A song you paused stays paused, and one that loses its headphones doesn't go on out loud.
+- **Faster downloads from a network share (SMB):** about 3.3 instead of 2.3 MB/s, measured on one Disc. Receiving and saving happen at the same time, and decryption
+  uses the processor's vector unit. Navidrome stays at almost 4 MB/s.
+- **Music goes first during a download:** Disc Shelf gives way to the player on the processor and on the card.
+- **Disc Shelf says when it can disturb Bluetooth:** a short note while your sound goes to Bluetooth, because Wi-Fi and Bluetooth share one radio. When you
+  leave it during a download, it says "Downloading in background".
+- **Disc Shelf:** the title and the Navidrome | SMB switch sit lower, away from the edge where a pull down opens Quick Settings.
+- **Less work with the screen off:** Disco remembers which albums it has prepared covers for and only looks at new ones. Before, it checked every album again
+  after each start and each change of theme, and with a large library it read the card for minutes. The first check after this update is a full one.
+- **Less work while Disc Shelf is open:** Disco wakes up 15 instead of 65 times a second there, counted in the simulator.
+- **A pause made elsewhere shows at once,** for example from an MPD app. Before, the button changed after 1.6 seconds.
+- **Fixed:** the Disc said "Shutting down" when it restarts, for example into Bluetooth DAC. It says "Restarting" now, and the menu no longer shows through that screen.
+- **Fixed:** a queued song from a CUE sheet showed the length of the whole file instead of its own.
+- **Fixed:** Reset Disco Settings left Ring's settings behind.
+- **Fixed:** Album Art Cache on "Idle & Charging" never prepared any covers.
+- **Fixed:** in Zune and Graphite, Quick Settings kept saying that Bluetooth is starting while no music played, also when it was on already.
+- **Fixed:** Graphite's Music screen was hard to read when another theme was set to the full cover.
+- **Fixed:** the hint "Tap title for more" kept coming back after you had done it.
+- **Fixed:** a playlist's menu stayed open over the next screen when you swiped back. The same goes for the questions "Remove from Favourites?" and "Restart now?", and for Sendspin's pairing token.
+- **Under the hood:** what only FiiO's firmware needed is gone, and commands go straight to discfw and MPD. All themes read battery, clock and song from one
+  place, and each has a folder of its own. Damaged songs, covers and playlists are tested automatically.
+
 ## 5.4.1
 
 **Disc Shelf with new screens, downloads that run in the background, and network share downloads that continue where they stopped.**

@@ -15,11 +15,11 @@
 #include <stdatomic.h>
 #include <unistd.h>
 #include "art.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "library.h"
 #include "ui.h"
-LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_13) LV_FONT_DECLARE(font_zune_light_50)
+
 
 /* Shared Coverflow: Zune's curved carousel, with colours and labels from the active theme.
  * Decode covers on the existing bounded worker/cache path; animate only visible card geometry.
@@ -35,7 +35,6 @@ LV_FONT_DECLARE(font_zune_light_21) LV_FONT_DECLARE(font_zune_regular_13) LV_FON
 #define AW_CARDS  9        /* rendered cards: bases -4..+4 (buffers for entering/leaving) */
 #define AW_LRU    13       /* baked sprites resident (9 visible span + prefetch) */
 #define AW_PREFETCH 5      /* decode this far each side while browsing */
-
 
 static lv_obj_t *g_root;
 static lv_obj_t *g_front[AW_CARDS];   /* facing sprite widget per card */
@@ -431,7 +430,7 @@ static void aw_labels(void) {
     snprintf(cc, sizeof cc, "%d / %d", g_cur+1, g_nalb);
     lv_label_set_text(g_counter, cc);
     if (g_zpos) {
-        int st = 112 - (g_nalb > 1 ? g_cur * 62 / (g_nalb - 1) : 31);   /* Zune: a short arc travelling along the bottom rim */
+        int st = 112 - (g_nalb > 1 ? g_cur * 62 / (g_nalb - 1) : 31);   /* Pivot: a short arc travelling along the bottom rim */
         lv_arc_set_bg_angles(g_zpos, st, st + 18);
     }
 }
@@ -485,10 +484,6 @@ static void aw_anim_to(float to, uint32_t dur) {          /* glide g_posf -> to 
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_set_completed_cb(&a, aw_anim_done);
     lv_anim_start(&a);
-}
-void albumwall_step(int dir) {                            /* discrete: one album (keys / demo) */
-    if (g_nalb <= 0) return;
-    aw_anim_to(roundf(g_posf) + (dir >= 0 ? 1.0f : -1.0f), 210);
 }
 /* continuous nudge (rim scroll) + snap-to-nearest (rim release) */
 void albumwall_scroll_rel(float d_alb) {
@@ -588,10 +583,8 @@ static void aw_rebake_new_covers(void) {
 
 /* ---- background album-cover prewarm seed (decoupled from the Cover Flow view) --------------------
  * Enumerates the album list on the MAIN thread (mdb in-memory caches are not thread-safe) and enqueues
- * the representative track of every album lacking a cached cover, for the ui.c worker to decode. Runs
- * incrementally off its own timer so it never hitches boot/scan, re-walks the whole list each start
- * (cheap: one indexed lookup per album - the WORKER skips albums whose cover is already cached, so no SD
- * file checks run on the UI thread) so it catches same-count library changes, and needs no visit to the
+ * the representative track of every album not yet on the list of finished ones (artcache_album_done), for the ui.c worker to
+ * decode. Runs incrementally off its own timer so it never hitches boot/scan, and needs no visit to the
  * Album view. Started at boot, after each scan, and on Cover Flow open. */
 static char (*g_seed_names)[MDB_STR], (*g_seed_artists)[MDB_STR];
 static int *g_seed_counts, g_seed_cap;
@@ -631,7 +624,7 @@ static void aw_seed_cb(lv_timer_t *t) {
                 track[0] = 0;
                 if (mdb_song_path(ids[i], track, sizeof track) && track[0]) {
                     found = 1;
-                    if (!ui_prewarm_enqueue(track)) {            /* queue full: the worker isn't draining it right now
+                    if (!ui_prewarm_enqueue(track, artcache_album_key(g_seed_names[g_seed_cur], g_seed_rep[g_seed_cur]))) {   /* queue full: the worker isn't draining it right now
                                                                  * (heat, card access, a live decode) - retry this album
                                                                  * slowly instead of re-querying it 20x a second */
                         lv_timer_set_period(t, 2000);
@@ -667,6 +660,13 @@ void albumwall_prewarm_seed(void) {                          /* MAIN thread: (re
     g_seed_artists = NULL;
     free(g_seed_counts);
     g_seed_counts = NULL;
+    int left = 0;                                           /* only those that weren't looked at yet */
+    for (int i = 0; i < g_seed_n; i++) {
+        if (artcache_album_done(artcache_album_key(g_seed_names[i], g_seed_rep[i]), g_seed_n)) continue;
+        if (left != i) memcpy(g_seed_names[left], g_seed_names[i], MDB_STR);
+        g_seed_rep[left++] = g_seed_rep[i];
+    }
+    g_seed_n = left;
     if (g_seed_n > 0 && !g_seed_timer) g_seed_timer = lv_timer_create(aw_seed_cb, 50, NULL);
     if (!g_seed_timer) aw_seed_free();
 }
@@ -735,7 +735,6 @@ static void aw_prefetch_cb(lv_timer_t *t) {
         }
     }
 }
-
 
 /* ---- lifecycle ---------------------------------------------------------------------------------- */
 static void aw_back_cb(lv_event_t *e) {
@@ -841,9 +840,9 @@ void albumwall_refresh(void) {
     lv_obj_set_style_bg_color(g_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_root, LV_OPA_COVER, 0);
     g_zpos = NULL;
-    lv_obj_t *heading = th_zune() ? zune_pivot(g_root, "albums", aw_back_cb) : ui_header_cb(g_root, "Albums", aw_back_cb);
+    lv_obj_t *heading = pivot() ? pivot()->title(g_root, "albums", aw_back_cb) : ui_header_cb(g_root, "Albums", aw_back_cb);
     library_category_nav(g_root, 1, heading);
-    if (th_zune()) zune_status(g_root, SCR_ALBUMWALL);
+    if (pivot()) pivot()->status(g_root, SCR_ALBUMWALL);
 
     g_nalb = g_names ? mdb_albums(g_names, g_artists, g_counts, g_names_cap) : 0;
     if (g_nalb <= 0) {
@@ -868,8 +867,8 @@ void albumwall_refresh(void) {
     lv_obj_set_style_text_font(g_initial, ui_text_font(20), 0);
     lv_obj_set_style_text_color(g_initial, TC(TEXT_MUTED), 0);
     lv_obj_align(g_initial, LV_ALIGN_TOP_MID, 0, AW_Y + AW_SRC/2 - 12);
-    if (th_zune()) {
-        lv_obj_set_style_text_font(g_initial, zune_font(&font_zune_light_50), 0);
+    if (pivot()) {
+        lv_obj_set_style_text_font(g_initial, ui_font_intl(pivot_face(PIVOT_LIGHT_50)), 0);
         lv_obj_align(g_initial, LV_ALIGN_TOP_MID, 0, AW_Y + AW_SRC/2 - 34);
     }
     lv_obj_add_flag(g_initial, LV_OBJ_FLAG_HIDDEN);
@@ -895,11 +894,11 @@ void albumwall_refresh(void) {
     lv_obj_set_style_text_font(g_counter, TF(UI_14), 0);
     lv_obj_set_style_text_color(g_counter, TC(TEXT_DISABLED), 0);
 
-    if (th_zune()) {                                      /* Zune: Light title, quiet artist, an arc instead of "3 / 12" */
-        lv_obj_set_style_text_font(g_name, zune_font(&font_zune_light_21), 0);
+    if (pivot()) {                                      /* Pivot: Light title, quiet artist, an arc instead of "3 / 12" */
+        lv_obj_set_style_text_font(g_name, ui_font_intl(pivot_face(PIVOT_LIGHT_21)), 0);
         lv_obj_set_height(g_name, 30);
         lv_obj_align(g_name, LV_ALIGN_TOP_MID, 0, 270);
-        lv_obj_set_style_text_font(g_artist, zune_font(&font_zune_regular_13), 0);
+        lv_obj_set_style_text_font(g_artist, ui_font_intl(pivot_face(PIVOT_REGULAR_13)), 0);
         lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 298);
         lv_obj_add_flag(g_counter, LV_OBJ_FLAG_HIDDEN);
         g_zpos = lv_arc_create(g_root);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Time left and time to full (battmodel.c) on a made-up battery with a known capacity, and the sessions with the
- * charger's own word (bc_step_known). */
+ * charger's own word (battcycle.c). */
 #include "../battmodel.h"
 #include "../battcycle.h"
 #include <assert.h>
@@ -36,41 +36,59 @@ static double guess(double cap, int ma) {
 static void sessions(void) {
     bcycle_t c;
     uint32_t t = 1793000000u;
-#define AT(p, lim) (&(bc_reading_t){ t += 60, p, 0, 4000, lim })
+#define AT(p, lim, powered, done) (&(bc_reading_t){ t += 60, p, lim, powered, done })
     bc_init(&c);
-    assert(!bc_step_known(&c, AT(60, 0), 0, 0, 1, 60));
-    assert(bc_step_known(&c, AT(60, 0), 1, 0, 0, -1) == BC_EV_START);
-    for (int p = 61; p < 95; p++) assert(!bc_step_known(&c, AT(p, 0), 1, 0, 0, -1));
-    assert(bc_step_known(&c, AT(95, 0), 1, 0, 0, -1) == BC_EV_FULL);
-    assert(!bc_step_known(&c, AT(100, 0), 1, 1, 0, -1));
+    assert(!bc_step(&c, AT(60, 0, 0, 0), 1, 60));
+    assert(bc_step(&c, AT(60, 0, 1, 0), 0, -1) == BC_EV_START);
+    for (int p = 61; p < 95; p++) assert(!bc_step(&c, AT(p, 0, 1, 0), 0, -1));
+    assert(bc_step(&c, AT(95, 0, 1, 0), 0, -1) == BC_EV_FULL);
+    assert(!bc_step(&c, AT(100, 0, 1, 1), 0, -1));
     uint32_t last = t;
-    assert(bc_step_known(&c, AT(100, 0), 0, 0, 0, -1) == BC_EV_END_FULL && c.power_at == last);
+    assert(bc_step(&c, AT(100, 0, 0, 0), 0, -1) == BC_EV_END_FULL && c.power_at == last);
     puts("PASS a full charge ends the moment the cable is out, still at 100 %");
     bc_init(&c);
-    bc_step_known(&c, AT(96, 0), 0, 0, 1, 96);
-    assert(bc_step_known(&c, AT(96, 0), 1, 0, 0, -1) == BC_EV_START && bc_step_known(&c, AT(96, 0), 0, 0, 0, -1) == BC_EV_END);
+    bc_step(&c, AT(96, 0, 0, 0), 1, 96);
+    assert(bc_step(&c, AT(96, 0, 1, 0), 0, -1) == BC_EV_START && bc_step(&c, AT(96, 0, 0, 0), 0, -1) == BC_EV_END);
     puts("PASS a cable for a moment at 96 % is not a full charge");
     bc_init(&c);
-    bc_step_known(&c, AT(50, 80), 1, 0, 0, -1);
-    assert(bc_step_known(&c, AT(80, 80), 1, 1, 0, -1) == BC_EV_FULL && bc_step_known(&c, AT(80, 80), 0, 0, 0, -1) == BC_EV_END_FULL);
+    bc_step(&c, AT(50, 80, 1, 0), 0, -1);
+    assert(bc_step(&c, AT(80, 80, 1, 1), 0, -1) == BC_EV_FULL && bc_step(&c, AT(80, 80, 0, 0), 0, -1) == BC_EV_END_FULL);
     puts("PASS held at the Charging Limit counts as full");
     bc_init(&c);
-    bc_step_known(&c, AT(30, 50), 1, 0, 0, -1);
-    assert(bc_step_known(&c, AT(50, 50), 1, 1, 0, -1) == BC_EV_FULL && bc_step_known(&c, AT(50, 50), 0, 0, 0, -1) == BC_EV_END_FULL);
+    bc_step(&c, AT(30, 50, 1, 0), 0, -1);
+    assert(bc_step(&c, AT(50, 50, 1, 1), 0, -1) == BC_EV_FULL && bc_step(&c, AT(50, 50, 0, 0), 0, -1) == BC_EV_END_FULL);
     puts("PASS so does a limit of 50 %");
     bc_init(&c);
-    bc_step_known(&c, AT(70, 60), 0, 0, 1, 70);
-    assert(bc_step_known(&c, AT(70, 60), 1, 1, 0, -1) == BC_EV_START && bc_step_known(&c, AT(70, 60), 0, 0, 0, -1) == BC_EV_END);
+    bc_step(&c, AT(70, 60, 0, 0), 1, 70);
+    assert(bc_step(&c, AT(70, 60, 1, 1), 0, -1) == BC_EV_START && bc_step(&c, AT(70, 60, 0, 0), 0, -1) == BC_EV_END);
     puts("PASS plugged in above the limit is not a full charge");
     bc_init(&c);
-    bc_step_known(&c, AT(40, 0), 0, 0, 1, 40);
-    assert(bc_step_known(&c, AT(99, 0), 0, 0, 1, 40) == BC_EV_END_FULL && !c.pwr && c.power_at == t);
-    assert(!bc_step_known(&c, AT(98, 0), 0, 0, 0, -1));
+    bc_step(&c, AT(40, 0, 0, 0), 1, 40);
+    assert(bc_step(&c, AT(99, 0, 0, 0), 1, 40) == BC_EV_END_FULL && !c.pwr && c.power_at == t);
+    assert(!bc_step(&c, AT(98, 0, 0, 0), 0, -1));
     puts("PASS charged while switched off: the totals start now");
     bc_init(&c);
-    bc_step_known(&c, AT(40, 0), 0, 0, 1, 40);
-    assert(!bc_step_known(&c, AT(42, 0), 0, 0, 1, 40) && !bc_step_known(&c, AT(43, 0), 0, 0, 0, -1));
+    bc_step(&c, AT(40, 0, 0, 0), 1, 40);
+    assert(!bc_step(&c, AT(42, 0, 0, 0), 1, 40) && !bc_step(&c, AT(43, 0, 0, 0), 0, -1));
     puts("PASS the gauge settling on battery starts nothing");
+}
+
+static void records(void) {
+    uint32_t old[5] = { BC_MAGIC1, 1793409044u, 538, 593, 0 };
+    bcycle_t l, w, r;
+    bc_load(&l, old, sizeof old);
+    assert(l.full_at == 1793409044u && l.play_min == 538 && !l.pwr && l.low == BC_NONE);
+    bc_init(&w);
+    w.full_at = 5;
+    w.pwr = 1;
+    w.peak = 93;
+    bc_load(&r, &w, sizeof w);
+    assert(r.pwr == 1 && r.peak == 93 && r.magic == BC_MAGIC1);
+    w.rules = 0;
+    w.play_min = 77;
+    bc_load(&r, &w, sizeof w);
+    assert(!r.pwr && r.play_min == 77 && r.rules == BC_RULES);
+    puts("PASS totals of older versions carry over, and the full record keeps the old start for a downgrade");
 }
 
 int main(void) {
@@ -106,5 +124,6 @@ int main(void) {
     near("charging 0 to 100 % at a computer, 450 mA", bm_minutes_to(&m, 0, 100, 450), 194, 0.05);
     assert(bm_minutes_to(&m, 80, 80, 500) == 0 && bm_minutes_to(&m, 50, 100, 0) == -1);
     sessions();
+    records();
     return 0;
 }

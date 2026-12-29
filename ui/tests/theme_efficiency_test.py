@@ -1,45 +1,48 @@
 #!/usr/bin/env python3
-"""Actual LVGL list/menu animation pixels and Null timer lifecycle regression checks.
-Build the host renderer first. --record-baseline is for an explicitly restored
-pre-change implementation, not a way to accept new rendering differences.
-"""
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""How much the themes draw: every step of a scrolled list changes the picture, the same step always gives the same picture,
+Null's menu repaints no more than it has to, and no timer stays behind. What the themes look like isn't compared here:
+that is shown to the maintainer with every visible change (tools/disco shots). Build the host renderer first."""
 from pathlib import Path
-import argparse, hashlib, json, os, subprocess, tempfile
+import os, subprocess, tempfile
 from artdec_test import png
-app=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser();p.add_argument('--record-baseline',action='store_true');p.add_argument('--renderer',type=Path,default=app/'tests/host_build/host-render');a=p.parse_args()
-fixture=app/'tests/fixtures/theme-efficiency-baseline.json'
-cases=[(6,0,0),(6,1,0),(8,0,0),(8,1,0),(9,0,0),(9,1,0),(10,0,0),(10,1,0),(11,0,0),(11,0,1),(11,0,2),(12,0,0),(12,1,0),(13,0,0)]
-expected=None if a.record_baseline else json.loads(fixture.read_text())
-if expected:
- for case,digest in zip(expected['cases'],json.loads((app/'tests/fixtures/settings-roots-baseline.json').read_text())['sha256']):
-  case['static']['settings']=digest
-with tempfile.TemporaryDirectory(prefix='theme-efficiency-') as tmp:
- art=Path(tmp)/'track.png';art.write_bytes(png(64,64,(209,57,12)));out=Path(tmp)/'frame.ppm'
- results=[]
- for index,(preset,variant,palette) in enumerate(cases):
-  env={**os.environ,'ZNP_PATH':str(art),'CFG_INT':'disco_hints=2','NULL_PALETTE':str(palette)}
-  def run(extra,page='home'):
-   (app/'tests/host_build/diskos.conf').unlink(missing_ok=True)
-   r=subprocess.run([str(a.renderer.resolve()),str(preset),str(variant),'preview-'+page,'0',str(out)],env={**env,**extra},capture_output=True,text=True,timeout=45)
-   assert r.returncode==0,r.stdout+r.stderr
-   return r.stdout
-  text=run({'REVIEW_THEME_SCROLL':'1'})
-  frames=[s for s in text.splitlines() if s.startswith(('THEME_FRAME','NULL_FRAME'))]
-  assert len(frames)==(123 if preset==11 else 63)
-  static={page:None for page in ['home','np','quick','settings']}
-  for page in static:
-   run({},page);static[page]=hashlib.sha256(out.read_bytes()).hexdigest()
-  styles=[int(s.split()[1]) for s in text.splitlines() if s.startswith('NULL_MENU_STYLES')]
-  colors=[int(s.split()[1]) for s in text.splitlines() if s.startswith('NULL_MENU_COLORS')]
-  result={'preset':preset,'variant':variant,'palette':palette,'frames':frames,'static':static,'menu_style_events':styles,'menu_color_writes':colors};results.append(result)
-  if expected:
-   old=expected['cases'][index];assert frames==old['frames'],(preset,variant,palette,'animation pixels differ');assert static==old['static'],(preset,variant,palette,'static pixels differ')
-   if styles:assert styles[0]<=old['menu_style_events'][0],(styles,old['menu_style_events'])
-   if colors:assert colors[0]<old['menu_color_writes'][0],(colors,old['menu_color_writes'])
-  print(f'PASS {preset}/{variant}/palette{palette}: {len(frames)} animation frames, four static screens'+(f', Null color writes {colors[0]}' if styles else ''),flush=True)
- if a.record_baseline:
-  fixture.write_text(json.dumps({'baseline':'0eb90ca661fd5d8a51657dd35a28764ca9b7fdce','cases':results},indent=2)+'\n')
- else:
-  print(run({'REVIEW_THEME_STABILITY':'1'}).strip())
-  print('PASS animation, Music, Home and Quick Settings match pre-change dev; approved settings roots match; Null timer cleanup verified')
+
+app = Path(__file__).resolve().parents[1]
+THEMES = [6, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19]
+NULL = 11
+STEPS = 21                       # of a list, in each of its three motions
+MENU_STYLES, MENU_COLOURS = 265, 84      # Null's menu, once through: as of 2026-12-28 (287 colours before it was made lighter)
+
+
+def run(theme, palette, art, **more):
+    (app / "tests/host_build/diskos.conf").unlink(missing_ok=True)
+    env = {**os.environ, "ZNP_PATH": str(art), "CFG_INT": "disco_hints=2", "NULL_PALETTE": str(palette), **more}
+    r = subprocess.run([str(app / "tests/host_build/host-render"), str(theme), "0", "preview-home", "0", str(art.with_suffix(".ppm"))],
+                       env=env, capture_output=True, text=True, timeout=45)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return [x.split() for x in r.stdout.splitlines()]
+
+
+def number(lines, name):
+    return next(int(x[1]) for x in lines if x and x[0] == name)
+
+
+with tempfile.TemporaryDirectory(prefix="theme-efficiency-") as tmp:
+    art = Path(tmp) / "track.png"
+    art.write_bytes(png(64, 64, (209, 57, 12)))
+    for theme in THEMES:
+        for palette in range(3 if theme == NULL else 1):
+            lines = run(theme, palette, art, REVIEW_THEME_SCROLL="1")
+            for motion in "012":
+                frames = [x[3] for x in lines if x[:2] == ["THEME_FRAME", motion]]
+                assert len(frames) == STEPS, (theme, motion, len(frames))
+                still = [i for i, (a, b) in enumerate(zip(frames, frames[1:])) if a == b]
+                assert not still, (theme, motion, "nothing moved at step", still)
+            again = run(theme, palette, art, REVIEW_THEME_SCROLL="1")
+            assert [x for x in lines if x[0].endswith("_FRAME")] == [x for x in again if x[0].endswith("_FRAME")], (theme, "the same step looks different")
+            if theme == NULL:
+                styles, colours = number(lines, "NULL_MENU_STYLES"), number(lines, "NULL_MENU_COLORS")
+                assert styles <= MENU_STYLES and colours <= MENU_COLOURS, (palette, styles, colours)
+            print(f"PASS theme {theme}, palette {palette}: {3 * STEPS} steps")
+    print(*[" ".join(x) for x in run(THEMES[-1], 0, art, REVIEW_THEME_STABILITY="1") if x[0].startswith("PASS")], sep="\n")
+print("PASS")

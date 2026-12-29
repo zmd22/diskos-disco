@@ -79,17 +79,17 @@ promising that an exported JSON file can install a new interaction/layout.
 
 ## 2. Current implementation map
 
-These are the existing extension points, not a new API:
+**A new theme gets a folder of its own, `ui/themes/NAME/`:** see [docs/THEME_MODULES.md](docs/THEME_MODULES.md). All twelve have one; what several
+of them share is in these files:
 
 | Source | Responsibility |
 | --- | --- |
 | [ui/theme.h](ui/theme.h) | Colour/font roles, preset identifiers, traits, `theme_def_t`, public theme accessors |
 | [ui/theme.c](ui/theme.c) | Palette selection, custom-theme loading, font fallback installation and active theme state |
-| [ui/theme_defs.c](ui/theme_defs.c) | Named definitions: fonts, traits, texture, title case and component kit |
 | [ui/theme_kit.h](ui/theme_kit.h) | Component hooks, part structures, action names and action tiers |
 | [ui/theme_kit.c](ui/theme_kit.c) | Kit resolution, widget classification, styling passes and action registration |
 | [ui/theme_kits.c](ui/theme_kits.c) | Existing component styles and layout overrides |
-| [ui/null_theme.c](ui/null_theme.c) | Null's custom Music, navigation, QS, saver and volume presentation |
+| [ui/themes/null/null.c](ui/themes/null/null.c) | Null's custom Music, navigation, QS, saver and volume presentation |
 | [ui/disco.c](ui/disco.c), [ui/disco_home.c](ui/disco_home.c) | Disco navigation/catalogue, shared editors, Music and track popup |
 | [ui/quicksettings.c](ui/quicksettings.c) | Shared QS catalogue, selected items, persistence and actions |
 | [ui/settings.c](ui/settings.c) | Settings rows, detail controls, theme visibility and Help/How to |
@@ -103,8 +103,8 @@ These are the existing extension points, not a new API:
   needs a new meaning; do not scatter hard-coded palette values through screens.
 - Use `theme_color_from_rgb()` for runtime colours such as artwork-derived RGB.
   Keep explicit fixed media colours behind the existing role API.
-- Define palettes in `ui/tools/gen_theme_presets.py`; regenerate
-  `ui/theme_presets.inc`. Do not hand-edit generated output as the source of truth.
+- Define a palette in the theme's own folder. Where a script makes it (Stone: `gen_palette.py`, which also checks the
+  contrast), change the script and run it again, not its output.
 - Register font sources, generated faces and licences. The existing general font
   generator is `ui/tools/gen_theme_fonts.py`; Null also has its own font assets.
 - Preserve symbol and international/CJK fallback chains. A display font that
@@ -117,9 +117,9 @@ Apps (icon, landing screen, colours) have their own guide: [docs/APPS.md](docs/A
 
 ### Builder and styling rules
 
-`theme_kit_t` supports headers, a widget styler, Home builders/layouts, Now
-Playing layouts, QS hooks, saver hooks and state/title callbacks. A missing hook
-falls back to the default kit implementation. Prefer the smallest override:
+`theme_kit_t` supports a header, a widget styler, a Home builder and a Now Playing
+layout; a theme with a folder has more in `theme_module.h`. A missing hook falls
+back to the default kit implementation. Prefer the smallest override:
 
 1. Palette/font definition for a visual recolour.
 2. A component styler for common widget treatment.
@@ -327,7 +327,7 @@ Run from the repository root:
 
 ```bash
 make -s -C ui check-theme
-python3 ui/tools/gen_theme_presets.py --check
+python3 ui/themes/stone/gen_palette.py --check
 make -s -C ui CROSS= host-render -j2
 ```
 
@@ -341,20 +341,8 @@ The current fixture path expects artwork beside the output (`OUTPUT.png`);
 metadata fixtures may additionally need a matching FLAC. See the renderer's
 preview branch rather than assuming it runs without fixtures.
 
-Keep native and MIPS objects separate. Use the existing device-build helper:
-
-```bash
-python3 ui/tools/build_device.py \
-  --toolchain /absolute/path/to/mipsel-n2008-musl-cross \
-  --cache /absolute/path/to/device-build-cache \
-  --out /absolute/path/to/new-release-directory \
-  --jobs 2
-```
-
-The helper checks the static MIPS32r2 / FP64 / NaN2008 binary format; that is not
-physical-device verification. If an interrupted build left empty objects or a
-zero-byte executable, remove the incomplete outputs and rebuild before claiming
-success. An empty executable can otherwise appear to exit successfully.
+Build for the Disc with `tools/disco build disc`, which keeps the two compilers' files apart. A build that works in the simulator says nothing about speed or
+memory on a Disc.
 
 ## 7. Release handoff
 

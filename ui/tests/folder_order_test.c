@@ -7,6 +7,7 @@
 static const char *test_db;
 #define DB_PATH test_db
 #include "../musicdb.c"
+#include "../sysconfig.c"
 static sqlite3 *x;
 static int add(const char *path, int track, int cue, int iso) {
     sqlite3_stmt *st;

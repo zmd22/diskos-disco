@@ -34,7 +34,16 @@ long __wrap_syscall(long number, ...) {
 }
 ssize_t __real_write(int fd, const void *p, size_t n);
 ssize_t __wrap_write(int fd, const void *p, size_t n) {
-    if (n >= 16384) usleep(n/10);
+    static size_t written;
+    const char *space = getenv("CARD_SPACE");             /* the card is full after so many bytes */
+    if (n >= 16384) {
+        usleep(n/10);
+        if (space && written+n > strtoul(space, NULL, 10)) {
+            errno = ENOSPC;
+            return -1;
+        }
+        written += n;
+    }
     return __real_write(fd, p, n);
 }
 

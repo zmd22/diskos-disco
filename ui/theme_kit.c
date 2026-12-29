@@ -5,7 +5,7 @@
 #include "crashlog.h"
 #include "simple_theme.h"
 #include "theme.h"
-#include "braun.h"
+#include "theme_module.h"
 #include "screens.h"
 #include "library.h"
 #include <string.h>
@@ -121,11 +121,9 @@ void ui_on(lv_obj_t *obj, lv_event_cb_t cb, lv_event_code_t code, void *user_dat
 #endif
 }
 
-const char *ui_transport_action(const char *cmd, const char *prefix, char *buf, int cap) {
-    const char *what = !cmd ? "cmd" : !strcmp(cmd, "0201000C0002") ? "prev" : !strcmp(cmd, "0201000C0000") ? "pp"
-                     : !strcmp(cmd, "0201000C0001") ? "next" : "cmd";
-    lv_snprintf(buf, cap, "%s.%s", prefix, what);
-    return buf;
+/* The name stays with the button (where_cb), so it can't be put together in a caller's buffer. */
+const char *ui_transport_action(player_key_t key) {
+    return key == PLAYER_PREV ? "np.prev" : key == PLAYER_TOGGLE ? "np.pp" : key == PLAYER_NEXT ? "np.next" : "np.cmd";
 }
 
 /* ---- the styling pass ---- */
@@ -183,7 +181,7 @@ static kit_role_t classify(lv_obj_t *o, kit_role_t parent_role, int is_root, int
  * and small round buttons give a little under the finger. A style transition per object - no extra objects, no
  * timers while idle. */
 static void press_polish(lv_obj_t *o, kit_role_t r) {
-    if (th_zune() || !(th_disco_family() || th_null())) return;
+    if (pivot() || !(th_disco_family() || blocks())) return;
     static const lv_style_prop_t props[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_BORDER_COLOR,
                                              LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y, 0 };
     static lv_style_transition_dsc_t tr;
@@ -209,7 +207,7 @@ void kit_media_scope(lv_obj_t *root) {
 static const char kit_bare_tag;   /* defined with kit_bare() below */
 static void pass(lv_obj_t *o, kit_role_t parent_role, int is_root, int on_top, int force) {
     if (o == media_scope || lv_obj_get_user_data(o) == (void *)&kit_bare_tag) return;
-    if (th_null() && (o == screen_get_root(SCR_BT) || o == screen_get_root(SCR_WIFI) || o == screen_get_root(SCR_SONGINFO) || o == screen_get_root(SCR_STATS) || o == screen_get_root(SCR_SPHERE) || o == screen_get_root(SCR_ROULETTE) || o == screen_get_root(SCR_ROULETTE_SPIN))) return;
+    if (blocks() && (o == screen_get_root(SCR_BT) || o == screen_get_root(SCR_WIFI) || o == screen_get_root(SCR_SONGINFO) || o == screen_get_root(SCR_STATS) || o == screen_get_root(SCR_SPHERE) || o == screen_get_root(SCR_ROULETTE) || o == screen_get_root(SCR_ROULETTE_SPIN))) return;
     void (*style)(lv_obj_t *, kit_role_t) = theme_kit()->style;
     kit_role_t r = classify(o, parent_role, is_root, on_top);
     if (force || !lv_obj_has_flag(o, KIT_DONE)) {
@@ -269,7 +267,7 @@ void kit_accent_changed(void) {
 /* sizes decide roles (a row is wide): lay out first, or content built this frame still measures 0 */
 void kit_pass(lv_obj_t *root) {
     if (!root || !theme_kit()->style) return;
-    if (th_braun() && !on_top_layer(root)) br_face(root);
+    if (plate() && !on_top_layer(root)) plate()->face(root);
     int force = 0;
     if (th_ringlike()) for (int i = 0; i < SCR_COUNT; i++) if (root == screen_get_root(i)) {
         force = screen_epoch[i] != accent_epoch;
@@ -278,14 +276,12 @@ void kit_pass(lv_obj_t *root) {
     }
     lv_obj_update_layout(root);
     pass(root, KIT_OTHER, 1, on_top_layer(root), force);
-    if (theme_kit()->pass_end) theme_kit()->pass_end();
     library_kit_done(root);
 }
 void kit_restyle(lv_obj_t *root) {
     if (!root || !theme_kit()->style) return;
     lv_obj_update_layout(root);
     pass(root, KIT_OTHER, 1, on_top_layer(root), 1);
-    if (theme_kit()->pass_end) theme_kit()->pass_end();
     library_kit_done(root);
 }
 

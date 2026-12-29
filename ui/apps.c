@@ -4,10 +4,9 @@
 #include "simple_theme.h"
 #include "screens.h"
 #include "theme.h"
-#include "classic.h"
+#include "theme_module.h"
 #include "theme_kit.h"
 #include "anim.h"
-#include "braun.h"
 
 #include "orbit.h"
 #include "config.h"
@@ -22,7 +21,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-#include "zune_dial.h"
 
 /* Shortcuts and All apps. An app's row opens its landing screen (applanding.c); docs/APPS.md describes apps. */
 
@@ -73,7 +71,7 @@ static void scan_apps(void) {
 #define PER_PAGE 6
 #define NSC 6                                   /* storage; shown: sc_count() */
 static int sc_count(void) {
-    return th_braun() ? 6 : 5;
+    return plate() ? 6 : 5;
 }   /* Braun's keys fit a sixth slot (two rows of three) */
 extern const lv_font_t font_theme_20;
 typedef struct {
@@ -96,10 +94,10 @@ static const scdef_t SC[] = {
     { "menu",     "Menu",       LV_SYMBOL_LIST, 0 },                                  /* the main menu, for themes without one */
 };
 #define NSCDEF ((int)(sizeof SC / sizeof SC[0]))
-/* Ring, Braun and Stone have no main menu of their own: Shortcuts offers it as two pages, with the entries,
+/* A theme on the shared Home (Braun, Stone) has no main menu of its own: Shortcuts offers it as two pages, with the entries,
  * names and order of the other themes (Now Playing is on their Home). The other themes don't get the "menu" key. */
 int apps_menu_entry(void) {
-    return !(th_disco_family() || th_null() || th_zune() || th_classic());
+    return !(th_disco_family() || blocks() || pivot() || themed()->column);
 }
 static void mm_library(void) { screen_show(SCR_LIBRARY); }
 static void mm_search(void) { screen_show(SCR_SEARCH); }
@@ -139,7 +137,7 @@ static const char *sc_key(int slot) {                                         /*
     snprintf(k, sizeof k, "sc%d", slot + 1);
     const char *v = simple_cfg_get_str(k, NULL);
     if (v) return v;
-    if (th_zune() && slot < 2) {   /* Zune: Weather and Equalizer are on the main menu already; offer two built-in apps */
+    if (pivot() && slot < 2) {   /* Pivot: Weather and Equalizer are on the main menu already; offer two built-in apps */
         static char zk[2][40];
         static const char *const ZAPP[2] = { "album-roulette", "boomshine" };
         char id[33];
@@ -175,7 +173,7 @@ void shortcut_run(const char *key) {
     }
     if (!strcmp(key, "weather")) weather_app_open();
     else if (!strcmp(key, "immersive")) {
-        if (th_disco_family() || th_null()) disco_open_np_immersive();
+        if (th_disco_family() || blocks()) disco_open_np_immersive();
         else {
             screen_show(SCR_NOWPLAYING);
             ui_np_fsart_open();
@@ -225,7 +223,7 @@ static int sc_describe(const char *key, const char **glyph, char *name, size_t n
     return 0;
 }
 static void apps_pick(int i) {
-    int k = (g_all ? g_page * ((th_disco_family() || th_null()) ? 5 : PER_PAGE) : 0) + i;
+    int k = (g_all ? g_page * ((th_disco_family() || blocks()) ? 5 : PER_PAGE) : 0) + i;
     if (k < 0 || k >= g_nitems) return;
     switch (g_items[k].kind) {
         case 0:
@@ -254,7 +252,7 @@ static void hub_cb(lv_event_t *e) {
         screen_back();
         return;
     }
-    int per = (th_disco_family() || th_null()) ? 5 : PER_PAGE;
+    int per = (th_disco_family() || blocks()) ? 5 : PER_PAGE;
     int pages = (g_nitems + per - 1) / per;
     if (pages > 1 && g_page + 1 < pages) {
         g_page++;
@@ -299,7 +297,7 @@ static void disco_build(void) {
     }
     for (int i = 0; i < cnt; i++) {
         int f = g_items[first + i].font;
-        if (th_simple() || th_null()) {
+        if (th_simple() || blocks()) {
             lv_obj_t *r = squash_menu_row(g_box, i, g_items[first+i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_24), g_items[first+i].name, disco_pick_cb, (void *)(intptr_t)i);
             if (g_items[first+i].icon[0] == '@') disco_vec_icon(lv_obj_get_child(r, 0), g_items[first+i].icon, 26);
             continue;
@@ -316,7 +314,7 @@ static void disco_build(void) {
         lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
     }
 }
-/* Zune: a pivot ("apps" / "all apps") over the dial list, lower case, every item in one scroll (no pages) */
+/* Pivot: a pivot ("apps" / "all apps") over the dial list, lower case, every item in one scroll (no pages) */
 static void zapps_pick_async(void *u) {
     apps_pick((int)(intptr_t)u);
 }
@@ -335,26 +333,26 @@ static void zapps_back(lv_event_t *e) {
     (void)e;
     lv_async_call(zapps_back_async, NULL);
 }
-static void zune_build(void) {
+static void pivot_build(void) {
     g_page = 0;
-    static char lab[ZDIAL_MAX][64];
-    const char *lb[ZDIAL_MAX];
-    int n = g_nitems > ZDIAL_MAX ? ZDIAL_MAX : g_nitems;
+    static char lab[PIVOT_DIAL_MAX][64];
+    const char *lb[PIVOT_DIAL_MAX];
+    int n = g_nitems > PIVOT_DIAL_MAX ? PIVOT_DIAL_MAX : g_nitems;
     for (int i = 0; i < n; i++) {
         snprintf(lab[i], sizeof lab[i], "%s", g_items[i].name);
         for (char *c = lab[i]; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
         lb[i] = lab[i];
     }
-    zune_pivot(g_box, g_all ? "all apps" : "shortcuts", zapps_back);
-    zune_status(g_box, SCR_APPS);
+    pivot()->title(g_box, g_all ? "all apps" : "shortcuts", zapps_back);
+    pivot()->status(g_box, SCR_APPS);
     if (n < 1) {
-        zune_empty(g_box, "no shortcuts", "choose them in settings > display > menus & gestures");
+        pivot()->empty(g_box, "no shortcuts", "choose them in settings > display > menus & gestures");
         lv_obj_align(lv_obj_get_child(g_box, -1), LV_ALIGN_TOP_MID, 0, 110);
         return;
     }
-    zdial_build(g_box, lb, n, 0, zapps_pick, 100, "apps.zune");
+    pivot()->dial.build(g_box, lb, n, 0, zapps_pick, 100, "apps.zune");
 }
-/* Braun: round keys, three a row either side of the centre line, each with its name under it. All apps pages six at a time
+/* Plate: round keys, three a row either side of the centre line, each with its name under it. All apps pages six at a time
  * (the key under the grid, or a tap on the title). */
 static void br_pick_cb(lv_event_t *e) {
     apps_pick((int)(intptr_t)lv_event_get_user_data(e));
@@ -394,7 +392,7 @@ static void br_build(void) {
         lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
-        lv_obj_set_style_text_font(l, br_font(16, 0), 0);
+        lv_obj_set_style_text_font(l, plate()->font(16, 0), 0);
         lv_obj_center(l);
         kit_keep(l);
         return;
@@ -406,9 +404,9 @@ static void br_build(void) {
         lv_obj_set_size(b, 88, 40);
         lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 296);
         lv_obj_set_style_radius(b, 20, 0);
-        br_key(b);
+        plate()->key(b);
         lv_obj_set_ext_click_area(b, 6);
-        lv_obj_t *l = br_label(b, g_page + 1 < pages ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT, TF(UI_18), BR_TXT2);
+        lv_obj_t *l = plate()->label(b, g_page + 1 < pages ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT, TF(UI_18), theme_rgb(THEME_CLR_TEXT_SECONDARY));
         lv_obj_center(l);
         lv_obj_add_event_cb(b, br_more_cb, LV_EVENT_CLICKED, NULL);
     }
@@ -416,26 +414,26 @@ static void br_build(void) {
         int row = i < top ? 0 : 1, n = row ? bottom : top, col = row ? i - top : i;
         int cx = 180 + (2 * col - (n - 1)) * 48, cy = cnt > 3 ? (row ? 226 : 126) : 170;
         int f = g_items[first + i].font;
-        lv_obj_t *b = br_button(g_box, cx, cy, 31, g_items[first + i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_22), 0);
-        br_key(b);
+        lv_obj_t *b = plate()->button(g_box, cx, cy, 31, g_items[first + i].icon, f == 1 ? TF(ICON_28) : f == 2 ? &font_theme_20 : TF(UI_22), 0);
+        plate()->key(b);
         if (g_items[first + i].icon[0] == '@') disco_vec_icon(lv_obj_get_child(b, 0), g_items[first + i].icon, 26);
-        const lv_font_t *cf = br_font(14, 0);
+        const lv_font_t *cf = plate()->font(14, 0);
         lv_point_t sz;
         lv_text_get_size(&sz, g_items[first + i].name, cf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (sz.x > 94) cf = br_font(12, 0);
-        lv_obj_t *cap = br_label(g_box, g_items[first + i].name, cf, BR_TXT2);
+        if (sz.x > 94) cf = plate()->font(12, 0);
+        lv_obj_t *cap = plate()->label(g_box, g_items[first + i].name, cf, theme_rgb(THEME_CLR_TEXT_SECONDARY));
         lv_obj_set_size(cap, 94, lv_font_get_line_height(cf));
         lv_label_set_long_mode(cap, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_pos(cap, cx - 47, cy + 34);
         ui_on(b, br_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
-        br_keep_tree(b);
+        plate()->keep_tree(b);
         kit_keep(cap);
     }
 }
-/* Graphite: Shortcuts / All apps as its menu, every entry on one scrolling list */
-/* Graphite: the built-in pastimes (Cat Dash, Disc Shelf) move up to the 4th and 5th rows; absent ones are skipped */
-static void classic_promote(void) {
+/* A theme with a column of menu rows (theme_module.h): Shortcuts and All apps are one scrolling list */
+/* the built-in pastimes (Cat Dash, Disc Shelf) move up to the 4th and 5th rows; absent ones are skipped */
+static void column_promote(void) {
     static const char *const FEAT[] = { "builtin:cat-dash", APP_BUILTIN_SHELF };
     int at = 3;
     for (int f = 0; f < 2; f++) for (int i = 0; i < g_nitems; i++) {
@@ -449,9 +447,9 @@ static void classic_promote(void) {
         break;
     }
 }
-static void classic_build(void) {
+static void column_build(void) {
     g_page = 0;
-    classic_header(g_box, "Shortcuts", NULL);
+    ui_header(g_box, "Shortcuts");
     if (g_nitems < 1) {
         lv_obj_t *l = lv_label_create(g_box);
         lv_label_set_text(l, "Choose shortcuts in\nSettings > Display >\nMenus & gestures");
@@ -460,9 +458,10 @@ static void classic_build(void) {
         lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
         return;
     }
-    lv_obj_t *list = classic_list(g_box, CLASSIC_LIST_Y, CLASSIC_LIST_H);
+    const theme_column_t *col = themed()->column;
+    lv_obj_t *list = col->list(g_box, col->y, col->end - col->y);
     for (int i = 0; i < g_nitems; i++) {
-        lv_obj_t *r = classic_row(list, g_items[i].name, 1);
+        lv_obj_t *r = col->row(list, g_items[i].name, 1);
         ui_on(r, br_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "apps.pick", UI_CORE);
     }
 }
@@ -470,19 +469,19 @@ static void build_page(void) {
     if (!g_box) return;
     lv_obj_clean(g_box);
     memset(&g_orb, 0, sizeof g_orb);
-    if (th_zune()) {
-        zune_build();
+    if (pivot()) {
+        pivot_build();
         return;
     }
-    if (th_classic()) {
-        classic_build();
+    if (themed()->column) {
+        column_build();
         return;
     }
-    if (th_braun()) {
+    if (plate()) {
         br_build();
         return;
     }
-    if ((th_disco_family() || th_null())) {
+    if ((th_disco_family() || blocks())) {
         disco_build();
         return;
     }
@@ -544,7 +543,7 @@ void apps_reload(void) {
             const char *gl;
             int f;
             snprintf(g_sckey[s2], sizeof g_sckey[s2], "%s", k);
-            if (!k[0] || (th_classic() && !strcmp(k, "allapps")) || (!apps_menu_entry() && !strcmp(k, "menu")) || !sc_describe(k, &gl, g_items[g_nitems].name, sizeof g_items[0].name, &f)) continue;
+            if (!k[0] || (themed()->column && !strcmp(k, "allapps")) || (!apps_menu_entry() && !strcmp(k, "menu")) || !sc_describe(k, &gl, g_items[g_nitems].name, sizeof g_items[0].name, &f)) continue;
             g_items[g_nitems].icon = gl;
             g_items[g_nitems].font = f;
             g_items[g_nitems].kind = 3;
@@ -552,7 +551,7 @@ void apps_reload(void) {
             g_nitems++;
         }
         /* The menu (with Apps and Settings) always stays: without a slot of its own it follows the others, and with all six taken
-         * (Braun) it takes the last place */
+         * (a plate) it takes the last place */
         int has_menu = !apps_menu_entry();
         for (int i = 0; i < g_nitems; i++) has_menu |= !strcmp(g_sckey[g_items[i].idx], "menu");
         if (!has_menu) {
@@ -561,12 +560,12 @@ void apps_reload(void) {
             sc_describe("menu", &a->icon, a->name, sizeof a->name, &a->font);
             a->kind = 5;
         }
-        if (!th_classic()) {
+        if (!themed()->column) {
             build_page();
             return;
         }
     }
-    /* All apps: Last.fm, the homebrew apps, Settings (Graphite: after the shortcuts, on the same list) */
+    /* All apps: Last.fm, the homebrew apps, Settings (in a column: after the shortcuts, on the same list) */
     g_items[g_nitems].icon = LFM_ICON;
     g_items[g_nitems].font = 1;
     snprintf(g_items[g_nitems].name, sizeof g_items[0].name, "Last.fm");
@@ -587,7 +586,7 @@ void apps_reload(void) {
     g_items[g_nitems].kind = 2;
     g_items[g_nitems].idx = -1;
     g_nitems++;
-    if (th_classic()) classic_promote();
+    if (themed()->column) column_promote();
     build_page();
 }
 
@@ -595,7 +594,7 @@ void apps_create(lv_obj_t *root) {
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    if (th_braun()) br_face(root);
+    if (plate()) plate()->face(root);
     g_box = lv_obj_create(root);
     lv_obj_remove_style_all(g_box);
     lv_obj_set_size(g_box, 360, 360);
@@ -724,10 +723,10 @@ void shortcuts_config_create(lv_obj_t *root) {
     lv_obj_set_scroll_dir(g_cfg_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_cfg_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_cfg_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    if (th_braun()) {
-        br_face(root);
-        lv_obj_move_to_index(br_segment(root, 74), 0);
-        curvelist_braun_watch(g_cfg_list);
+    if (plate()) {
+        plate()->face(root);
+        lv_obj_move_to_index(plate()->segment(root, 74), 0);
+        plate()->watch(g_cfg_list, 1);
     }
     cfg_build();
 }

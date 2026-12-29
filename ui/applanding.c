@@ -9,7 +9,7 @@
 #include "disco.h"
 #include "theme.h"
 #include "theme_kit.h"
-#include "zune_dial.h"
+#include "theme_module.h"
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,8 +23,8 @@ typedef struct {
 } landing_t;
 static landing_t g_app, g_roulette;   /* SCR_APPLAND, and Album Roulette's own (SCR_ROULETTE, a menu section) */
 
-static void null_landing_button(lv_obj_t *button, lv_obj_t *label) {
-    if (!th_null()) return;
+static void square_button(lv_obj_t *button, lv_obj_t *label) {
+    if (!blocks()) return;
     lv_obj_set_size(button, 190, 48);
     lv_obj_align(button, LV_ALIGN_TOP_MID, 0, 284);
     lv_obj_set_style_radius(button, 0, 0);
@@ -57,7 +57,7 @@ static void fit(lv_obj_t *l, const char *s, const lv_font_t *f, int w, int lines
     for (int k = 0;; k++) {
         lv_point_t sz;
         lv_obj_set_style_text_font(l, f, 0);
-        if (th_zune()) zune_retype(l);                            /* Zune swaps in its own face on entry: measure that one */
+        if (pivot()) pivot()->retype(l);                            /* Zune swaps in its own face on entry: measure that one */
         const lv_font_t *own = lv_obj_get_style_text_font(l, 0), *next = theme_font_smaller(f);
         int h = lines * lv_font_get_line_height(own);
         lv_text_get_size(&sz, s, own, 0, 0, lines > 1 ? w : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -84,7 +84,7 @@ static void build(lv_obj_t *root, landing_t *p) {
     lv_obj_remove_style_all(p->tile);
     lv_obj_set_size(p->tile, TILE, TILE);
     lv_obj_align(p->tile, LV_ALIGN_TOP_MID, 0, 38);
-    lv_obj_set_style_radius(p->tile, th_null() ? 0 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(p->tile, blocks() ? 0 : LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(p->tile, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p->tile, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(p->tile, 2, 0);
@@ -106,7 +106,7 @@ static void build(lv_obj_t *root, landing_t *p) {
     lv_obj_set_style_text_color(p->button_l, TC(ON_ACCENT), 0);
     lv_obj_set_style_text_align(p->button_l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(p->button_l);
-    null_landing_button(p->button, p->button_l);
+    square_button(p->button, p->button_l);
 }
 static void fill(landing_t *p, const char *name, const char *tagline, const char *about, const char *button, const char *exec, const char *icon) {
     snprintf(p->exec, sizeof p->exec, "%s", exec ? exec : "");
@@ -124,11 +124,11 @@ static void fill(landing_t *p, const char *name, const char *tagline, const char
     disco_vec_icon(l, icon && icon[0] ? icon : "@letter:?", ICON);
     lv_obj_center(l);
     char title[96];
-    if (th_null()) name = theme_upper(title, sizeof title, name);
-    fit(p->title, name, th_null() ? TF(HEADER) : TF(UI_22), 272, 1, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    if (blocks()) name = theme_upper(title, sizeof title, name);
+    fit(p->title, name, blocks() ? TF(HEADER) : TF(UI_22), 272, 1, LV_LABEL_LONG_SCROLL_CIRCULAR);
     fit(p->tag, tagline && tagline[0] ? tagline : "Installed app", TF(UI_16), 290, 1, LV_LABEL_LONG_DOT);
     fit(p->about, about && about[0] ? about : "Opens full screen.\nYour music keeps playing.", TF(UI_16), 280, 2, LV_LABEL_LONG_DOT);
-    fit(p->button_l, button && button[0] ? button : "Open", th_null() ? TF(HEADER_SM) : TF(UI_18), lv_obj_get_style_width(p->button, 0) - 20, 1, LV_LABEL_LONG_DOT);
+    fit(p->button_l, button && button[0] ? button : "Open", blocks() ? TF(HEADER_SM) : TF(UI_18), lv_obj_get_style_width(p->button, 0) - 20, 1, LV_LABEL_LONG_DOT);
     lv_obj_set_height(p->button_l, LV_SIZE_CONTENT);   /* the theme may give buttons a face of its own */
 }
 void roulette_create(lv_obj_t *root) {

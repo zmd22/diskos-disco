@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 diskOS contributors */
 /* datetime.c - Settings > System > Set Date & Time (SCR_DATETIME): day / month / year and hour / minute rollers,
- * then Set: the system clock (settimeofday) and the battery-backed RTC (hwclock -w, off the UI thread). Parity with
- * stock, whose UI sets the time itself the same way. The time zone is chosen separately (Settings > Time Zone). */
+ * then Set. The time zone is chosen separately (Settings > Time Zone). */
 #include "theme.h"
 #include "theme_kit.h"
 #include "screens.h"
 #include "config.h"
-#include "zune_dial.h"
+#include "discfw.h"
+#include "theme_module.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -50,6 +50,21 @@ static lv_obj_t *roller(lv_obj_t *parent, const char *opts, int sel, int w, int 
     return r;
 }
 
+/* The clock is set here, so the screens show it at once; discfw sets it too and keeps it over a restart. */
+static void clock_apply(struct tm *tm, const char *done) {
+    time_t t = mktime(tm);
+    struct timeval tv = { .tv_sec = t, .tv_usec = 0 };
+    if (t == (time_t)-1 || settimeofday(&tv, NULL) != 0) {
+        ui_toast("Couldn't set the time");
+        return;
+    }
+    discfw_send("time set %ld", (long)t);
+    ui_clock_refresh();
+    char msg[64];
+    snprintf(msg, sizeof msg, "%s%s", done, !cfg_get_int("auto_time", 1) ? "" : done[0] == 'T' ? " - Wi-Fi may correct it" : " - wi-fi may correct it");
+    ui_toast(msg);
+    screen_back();
+}
 static void set_cb(lv_event_t *e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     struct tm tm;
@@ -61,16 +76,7 @@ static void set_cb(lv_event_t *e) {
     tm.tm_hour = (int)lv_roller_get_selected(r_hour);
     tm.tm_min  = (int)lv_roller_get_selected(r_min);
     tm.tm_isdst = -1;                                  /* the zone's own rule for that date */
-    time_t t = mktime(&tm);
-    struct timeval tv = { .tv_sec = t, .tv_usec = 0 };
-    if (t == (time_t)-1 || settimeofday(&tv, NULL) != 0) {
-        ui_toast("Couldn't set the time");
-        return;
-    }
-    ui_rtc_save_now();                                 /* keep it across power-off (hwclock -w, off the UI thread) */
-    ui_clock_refresh();
-    ui_toast(cfg_get_int("auto_time", 1) ? "Time set - Wi-Fi may correct it" : "Time set");
-    screen_back();
+    clock_apply(&tm, "Time set");
 }
 
 static void back_cb(lv_event_t *e) {
@@ -84,8 +90,8 @@ void datetime_create(lv_obj_t *root) {
 
 /* ==== Zune (Figma 79): the date on three short dials, then the time on a real clock face - drag the accent minute
  * knob round the rim (the hour hand follows) or the hour hand itself; am / pm under the readout ==== */
-LV_FONT_DECLARE(font_zune_regular_19) LV_FONT_DECLARE(font_zune_regular_14) LV_FONT_DECLARE(font_zune_regular_13)
-LV_FONT_DECLARE(font_zune_regular_17) LV_FONT_DECLARE(font_zune_semibold_11) LV_FONT_DECLARE(font_zune_light_32)
+
+
 static int zd_day, zd_mon, zd_year, zt_h, zt_m;           /* the date picked on page 1; the time on page 2 (0..23) */
 static lv_obj_t *zt_mline, *zt_hline, *zt_knob, *zt_hknob, *zt_read, *zt_am, *zt_pm, *zd_wday;
 static lv_point_precise_t zt_mp[2], zt_hp[2];
@@ -94,7 +100,7 @@ static lv_obj_t *zlab(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char 
     lv_obj_t *l = lv_label_create(p);
     kit_keep(l);
     lv_label_set_text(l, t);
-    lv_obj_set_style_text_font(l, zune_font(f), 0);
+    lv_obj_set_style_text_font(l, ui_font_intl(f), 0);
     lv_obj_set_style_text_color(l, c, 0);
     return l;
 }
@@ -106,13 +112,13 @@ static lv_obj_t *zroller(const char *opts, int sel, int w, int x) {
     lv_obj_align(r, LV_ALIGN_TOP_MID, x, 96);
     lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(r, 0, 0);
-    lv_obj_set_style_text_font(r, zune_font(&font_zune_regular_19), 0);
+    lv_obj_set_style_text_font(r, ui_font_intl(pivot_face(PIVOT_REGULAR_19)), 0);
     lv_obj_set_style_text_line_space(r, 16, 0);
     lv_obj_set_style_text_color(r, TC(TEXT_MUTED), 0);
     lv_obj_set_style_text_align(r, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, LV_PART_SELECTED);
     lv_obj_set_style_text_color(r, TC(TEXT_PRIMARY), LV_PART_SELECTED);
-    lv_obj_set_style_text_font(r, zune_font(&font_zune_light_32), LV_PART_SELECTED);
+    lv_obj_set_style_text_font(r, ui_font_intl(pivot_face(PIVOT_LIGHT_32)), LV_PART_SELECTED);
     lv_roller_set_visible_row_count(r, 5);
     lv_roller_set_selected(r, sel, LV_ANIM_OFF);
     return r;
@@ -158,7 +164,7 @@ static void zdate_page(void) {
     int y = lt.tm_year + 1900 - YEAR0;
     if (y < 0) y = 0;
     if (y >= YEARS) y = YEARS - 1;
-    lv_obj_t *cap = zlab(g_root, &font_zune_semibold_11, TC(TEXT_MUTED), "DATE");
+    lv_obj_t *cap = zlab(g_root, pivot_face(PIVOT_SEMIBOLD_11), TC(TEXT_MUTED), "DATE");
     lv_obj_set_style_text_letter_space(cap, 2, 0);
     lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 40);
     r_day = zroller(days, lt.tm_mday - 1, 70, -88);
@@ -181,10 +187,10 @@ static void zdate_page(void) {
     }
     lv_obj_t *rr[3] = { r_day, r_mon, r_year };
     for (int k = 0; k < 3; k++) lv_obj_add_event_cb(rr[k], zd_changed, LV_EVENT_VALUE_CHANGED, NULL);
-    zd_wday = zlab(g_root, &font_zune_regular_14, TC(TEXT_MUTED), "");
+    zd_wday = zlab(g_root, pivot_face(PIVOT_REGULAR_14), TC(TEXT_MUTED), "");
     lv_obj_align(zd_wday, LV_ALIGN_TOP_MID, 0, ry + rh + 8);
     zd_wday_paint();
-    lv_obj_t *nx = zlab(g_root, &font_zune_regular_17, TC(ACCENT_PRIMARY), "next");
+    lv_obj_t *nx = zlab(g_root, pivot_face(PIVOT_REGULAR_17), TC(ACCENT_PRIMARY), "next");
     lv_obj_align(nx, LV_ALIGN_TOP_MID, 0, ry + rh + 34);
     lv_obj_add_flag(nx, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(nx, 16);
@@ -256,16 +262,7 @@ static void zt_set(lv_event_t *e) {
     tm.tm_hour = zt_h;
     tm.tm_min = zt_m;
     tm.tm_isdst = -1;
-    time_t t = mktime(&tm);
-    struct timeval tv = { .tv_sec = t, .tv_usec = 0 };
-    if (t == (time_t)-1 || settimeofday(&tv, NULL) != 0) {
-        ui_toast("Couldn't set the time");
-        return;
-    }
-    ui_rtc_save_now();
-    ui_clock_refresh();
-    ui_toast(cfg_get_int("auto_time", 1) ? "time set - wi-fi may correct it" : "time set");
-    screen_back();
+    clock_apply(&tm, "time set");
 }
 static void ztime_page(void) {
     lv_obj_clean(g_root);
@@ -298,17 +295,17 @@ static void ztime_page(void) {
         float a = (h * 30.0f - 90.0f) * 0.0174533f;
         char b[4];
         snprintf(b, sizeof b, "%d", h);
-        lv_obj_t *l = zlab(face, &font_zune_regular_17, TC(TEXT_PRIMARY), b);
+        lv_obj_t *l = zlab(face, pivot_face(PIVOT_REGULAR_17), TC(TEXT_PRIMARY), b);
         lv_obj_update_layout(l);
         lv_obj_set_pos(l, 180 + (int)lroundf(cosf(a) * 136) - lv_obj_get_width(l) / 2, 180 + (int)lroundf(sinf(a) * 136) - lv_obj_get_height(l) / 2);
         lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
     }
-    zt_read = zlab(face, &font_zune_light_32, TC(TEXT_PRIMARY), "");
+    zt_read = zlab(face, pivot_face(PIVOT_LIGHT_32), TC(TEXT_PRIMARY), "");
     lv_obj_align(zt_read, LV_ALIGN_TOP_MID, 0, 74);
     lv_obj_remove_flag(zt_read, LV_OBJ_FLAG_CLICKABLE);
-    zt_am = zlab(g_root, &font_zune_regular_14, TC(TEXT_MUTED), "am");
+    zt_am = zlab(g_root, pivot_face(PIVOT_REGULAR_14), TC(TEXT_MUTED), "am");
     lv_obj_align(zt_am, LV_ALIGN_TOP_MID, -18, 116);
-    zt_pm = zlab(g_root, &font_zune_regular_14, TC(TEXT_MUTED), "pm");
+    zt_pm = zlab(g_root, pivot_face(PIVOT_REGULAR_14), TC(TEXT_MUTED), "pm");
     lv_obj_align(zt_pm, LV_ALIGN_TOP_MID, 18, 116);
     lv_obj_t *ap[2] = { zt_am, zt_pm };
     for (int k = 0; k < 2; k++) {
@@ -352,7 +349,7 @@ static void ztime_page(void) {
     lv_obj_set_style_bg_color(hub, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(hub, LV_OPA_COVER, 0);
     lv_obj_remove_flag(hub, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *st = zlab(g_root, &font_zune_regular_17, TC(ACCENT_PRIMARY), "set");
+    lv_obj_t *st = zlab(g_root, pivot_face(PIVOT_REGULAR_17), TC(ACCENT_PRIMARY), "set");
     lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 228);
     lv_obj_add_flag(st, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(st, 14);
@@ -362,7 +359,7 @@ static void ztime_page(void) {
 /* rebuilt on every entry, starting from the current local time */
 void datetime_refresh(void) {
     if (!g_root) return;
-    if (th_zune()) {
+    if (pivot()) {
         void datetime_test_time(void);
         if (getenv("ZDT_TIME")) datetime_test_time();
         else zdate_page();
@@ -424,7 +421,7 @@ void datetime_refresh(void) {
     lv_obj_center(l);
 }
 void datetime_test_time(void) {
-    if (th_zune()) {
+    if (pivot()) {
         zd_year = 2026;
         zd_mon = 9;
         zd_day = 22;

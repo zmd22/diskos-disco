@@ -12,6 +12,7 @@
 #ifndef THEME_KIT_H
 #define THEME_KIT_H
 #include "lvgl/lvgl.h"
+#include "ipc.h"
 
 typedef enum {
     UI_CORE,        /* must be on the same screen in every theme (play/pause, seek, back, list rows, settings controls) */
@@ -21,8 +22,8 @@ typedef enum {
 
 /* lv_obj_add_event_cb for a user action, with its stable name ("screen.thing[.gesture]") and tier */
 void ui_on(lv_obj_t *obj, lv_event_cb_t cb, lv_event_code_t code, void *user_data, const char *action, ui_tier_t tier);
-/* the action name of a player transport command ("np.prev", "np.pp", "np.next", else "np.cmd") */
-const char *ui_transport_action(const char *cmd, const char *prefix, char *buf, int cap);
+/* the action name of a transport button ("np.prev", "np.pp", "np.next", else "np.cmd") */
+const char *ui_transport_action(player_key_t key);
 
 #ifdef DISKOS_HOST
 const char *ui_action_of(const lv_obj_t *obj);   /* host tests: the action name(s) on obj, "a|b" (NULL = none) */
@@ -58,36 +59,14 @@ void kit_install(void);                 /* screens_init: start the styling pass 
 void kit_bare(lv_obj_t *obj);   /* the kit leaves this object and its children alone, always */
 void kit_keep(lv_obj_t *obj);           /* a layout hook styled obj itself: the pass leaves it (not its children) */
 
-/* Home's parts, as built by home.c, for a theme that lays Home out its own way. It may move, resize and restyle any
- * of them and hide only DECORATIVE ones (hint, thumb art/glyph, date); every control must stay reachable. */
-typedef struct {
-    lv_obj_t *root, *status, *clock, *date, *weather, *search, *library, *hint, *np, *np_thumb, *np_art, *np_glyph,
-             *np_title, *np_artist, *pp, *pp_label;
-} home_parts_t;
-
 /* Now Playing's parts (ui.c). CORE: prev, pp, next, mode, the seek (ring, or a bar the theme passes to
  * ui_np_seek_line), times. REACHABLE: fav, sleep (they may move, e.g. into the NP menu, only with a replacement path).
  * DECORATIVE: backdrop, cover art, dots, the separator. The cover's tap box follows wherever the cover is. */
 typedef struct {
     lv_obj_t *root, *backdrop, *ring, *cover, *cover_img, *cover_note, *fav, *fav_icon, *sleep, *sleep_icon, *mode,
-             *mode_icon, *mode_one, *title, *artist, *album, *prev, *pp, *next, *elapsed, *sep, *remain, *dots[2];
+             *mode_icon, *mode_one, *title, *artist, *album, *prev, *pp, *next, *elapsed, *sep, *remain, *dots[2],
+             *queue, *badge, *middle;     /* the button for the queue and its number; the tap area over the title */
 } np_parts_t;
-
-/* The Quick Settings drawer (quicksettings.c), rebuilt on every open. CORE: every tile (short + long press), the
- * brightness slider, the transport buttons when the user turned them on. tile[i]'s first child is its glyph. */
-#define QS_TILES_MAX 6
-typedef struct {
-    lv_obj_t *root, *grab, *bright, *prev, *pp, *next;
-    int n;
-    lv_obj_t *tile[QS_TILES_MAX], *cap[QS_TILES_MAX];
-} qs_parts_t;
-
-/* The screensaver (saver.c) after it laid out the user's saver style (0 Cover, 1 Analog, 2 Minimal, 3 Digital,
- * 4 Vinyl). Display only: any touch wakes it. */
-typedef struct {
-    lv_obj_t *root, *clock, *date, *weather, *track, *artist, *face;
-    int style;
-} saver_parts_t;
 
 /* ---- the kit: component builders. NULL entries fall back to Default's. ---- */
 typedef struct theme_kit {
@@ -97,23 +76,6 @@ typedef struct theme_kit {
     /* the styler: called once per widget by the styling pass (NULL = leave Default's look) */
     void (*style)(lv_obj_t *obj, kit_role_t role);
     void (*home_build)(lv_obj_t *root); /* complete fork Home builder, before shared shortcuts */
-    void (*fork_np_layout)(void); /* A's retained Now Playing layout over its renderer */
-    void (*home)(const home_parts_t *p);      /* Home layout (after home.c built the default one) */
-    void (*home_clock)(const char *time);     /* each Home clock update (after the clock label is set) */
-    void (*nowplaying)(const np_parts_t *p);  /* Now Playing layout (after ui.c built the default one) */
-    void (*quicksettings)(const qs_parts_t *p);   /* drawer layout (after each build) */
-    void (*qs_tile)(lv_obj_t *tile, lv_obj_t *glyph, lv_obj_t *cap, int on, int toggle);   /* paint a tile lit / unlit (toggle: 0 = a one-shot action) */
-    void (*saver)(const saver_parts_t *p);    /* screensaver touches (after each relayout) */
-    void (*saver_clock)(const char *t);       /* the screensaver's time changed (a theme drawing its own clock) */
-    void (*pass_end)(void);                   /* after a styling pass: work that needs the whole of a list at once */
-    void (*np_state)(int playing, int have_track);   /* Now Playing's play state changed (a theme spelling it out) */
-    void (*title)(lv_obj_t *label, const char *text);   /* set a screen title, already in the theme's case */
-    void (*title_fit)(lv_obj_t *label, const char *text);   /* size a content-sized title for this text, before it is set
-                                                            * (face, tracking, the box's width); the caller then sets it */
-    const char *back_text;                    /* Back as text (e.g. "<"), NULL = the arrow icon */
-    int saver_mer_apart;                      /* the saver's AM/PM beside the digits instead of in the clock face: 1 = in a small
-                                               * text face (hi-fi: its segment face has no letters), 2 = in the theme's date
-                                               * face (bauhaus: as on its Home, and "5:53 PM" was too wide for the saver) */
 } theme_kit_t;
 
 const theme_kit_t *theme_kit(void);          /* the active theme's kit, entries already resolved (never NULL) */

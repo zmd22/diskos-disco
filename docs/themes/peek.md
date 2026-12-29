@@ -72,5 +72,5 @@ At 20 times a second the player itself took about 3 % on top, and the interface 
 Strips stay open and still when **Moving strips** or screen animations are off, and while the sound can't be seen, for example when
 it comes from Bluetooth receiver mode.
 
-In the settings files Peek is preset 19 and its keys start with `peek_`. The code is in `ui/peek.c`, `ui/soundtap.c` (from sound to strips) and
+In the settings files Peek is preset 19 and its keys start with `peek_`. The code is in `ui/themes/peek/`, `ui/soundtap.c` (from sound to strips) and
 `discfw/soundtap/` (the library).
