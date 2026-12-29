@@ -71,7 +71,7 @@ diff -ru a/etc/init.d/S35radio b/etc/init.d/S35radio
  	else
 -		args="-p a2dp-source $hfp $codecs --a2dp-volume --initial-volume=40 --keep-alive=5 --io-rt-priority=40"
 +		# Disco: 44.1 kHz for every codec, the same as MPD (mpd-run), so without Opus, which has only 48. Headphones that connect
-+		# by themselves choose the rate, and it can't be changed then (fix-bt-connect.py).
++		# by themselves choose the rate, and another one would mean setting up the sound again right after they connect.
 +		args="-p a2dp-source $hfp $codecs --a2dp-force-audio-cd --a2dp-volume --initial-volume=40 --keep-alive=5 --io-rt-priority=40"
  	fi
  	(while on bluetooth; do bluealsa -S $args; sleep 2; done) > /dev/null 2>&1 &

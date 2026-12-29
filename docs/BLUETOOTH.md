@@ -36,7 +36,8 @@ Choose in **Settings › Connectivity › Bluetooth Codec**.
 | **SBC, AAC, aptX, aptX HD** | That codec. Headphones without it use the best one they have. |
 | **LDAC** | LDAC, only when you choose it, because it needs a strong connection. |
 
-Headphones that connect by themselves choose the codec, and keep it. To get the one you set here, connect them from the Disc. Sound goes out at 44.1 kHz.
+Headphones that connect by themselves choose a codec first. If it isn't the one set here, the Disc changes to yours about 2 seconds later (read in discfw's
+code, not yet tried on a Disc). Sound goes out at 44.1 kHz.
 
 **Song Info** shows the codec in use. There's no aptX Adaptive or aptX Lossless: no open-source encoder exists for them, so such headphones get aptX.
 

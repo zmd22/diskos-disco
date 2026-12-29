@@ -92,7 +92,12 @@ filesystem of **discfw 1.0.2** by Oleg Antonyan and contributors, licensed under
 (`licenses/GPL-3.0.txt`): https://github.com/olegantonyan/discfw, tag `1.0.2`. The packages in it (MPD, BlueZ, BlueALSA, BusyBox
 and others) keep their own licences; `make br-legal-info` in discfw's source lists them.
 
-Disco's changes to that filesystem are `discfw/rootfs.patch`, `discfw/overlay/` and two changed programs (`discfw/fix-dac-filter.py` for discd,
-`discfw/fix-bt-connect.py` for BlueZ's bluetoothd), and `discfw/build-image.sh` makes the image.
+Disco's changes to that filesystem are `discfw/rootfs.patch`, `discfw/overlay/` and two changed programs, and `discfw/build-image.sh` makes the image:
+- discd, changed by `discfw/fix-dac-filter.py`.
+- bluetoothd of **BlueZ 5.79** (**GPL-2.0-or-later**), https://github.com/bluez/bluez, tag `5.79`. `discfw/bluez/build.sh` builds it from discfw's source with two
+  patches: `0003` by Oleg Antonyan, given in https://github.com/olegantonyan/discfw/pull/22, and `0004` by Jinwang Li, BlueZ commit
+  [43de1ef](https://github.com/bluez/bluez/commit/43de1efcb453ec401c2f2ae09682486b4f3e1ff3).
+
+
 Disco's interface replaces discfw's own. The images contain none of FiiO's files: discfw reads those from the Disc's own recovery
 partition. discfw's flasher is a separate program and is not distributed here.

@@ -156,7 +156,7 @@ def same(a):
 TEST_PACKAGES = "build-essential pkg-config mpd mpc iproute2 sqlite3 squashfs-tools procps python3-venv fonts-dejavu-core".split()
 
 
-BASE_FILES = ("usr/sbin/discd", "usr/libexec/bluetooth/bluetoothd", "etc/init.d/S35radio", "usr/libexec/discfw/mpd-run")
+BASE_FILES = ("usr/sbin/discd", "etc/init.d/S35radio", "usr/libexec/discfw/mpd-run")
 
 
 def setup_tests():
