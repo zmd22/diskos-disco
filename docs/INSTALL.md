@@ -16,7 +16,7 @@ keeps working, but it's no longer supported, so please move over. From then on, 
   tried on that. On an older version, install FiiO's update first.
 - A computer with Windows 10 or later, macOS 12 or later, or Linux, and a USB-C **data** cable.
 - Two files:
-  - **The Disco image:** [discfw-disco-5.5.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.5.0/discfw-disco-5.5.0.squashfs), from the [5.5.0 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.5.0).
+  - **The Disco image:** [discfw-disco-5.5.1.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.5.1/discfw-disco-5.5.1.squashfs), from the [5.5.1 release](https://github.com/zmd22/diskos-disco/releases/tag/v5.5.1).
   - **discfw-flasher**, the program that writes it. It's made by discfw's author: [Windows and macOS](https://github.com/olegantonyan/discfw/releases/latest),
     Linux [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) or
     [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
@@ -60,7 +60,7 @@ On 5.0.3 or older it is one level deeper: Settings › System › Maintenance �
 The Disc downloads the new version, checks it, and starts it on trial. It becomes permanent only after it has run for 30 seconds without a crash.
 Otherwise the Disc goes back to the version it had. Your settings and music aren't touched.
 
-**After updating to 5.5.0,** run Settings › Library › **Rescan Library** once. Disco then knows the year of each album and can sort an artist's albums by it.
+**After updating from 5.4.1 or older,** run Settings › Library › **Rescan Library** once. Disco then knows the year of each album and can sort an artist's albums by it.
 
 **From a computer instead:** turn on Settings › System › Debug Mode (up to 5.0.3 in Maintenance there), which shows the Disc's address and a password. Then, from a copy of
 this repository:
@@ -96,6 +96,7 @@ has more than 512 of them, which happens after trying many themes. **Reset Disco
 | Update Disco says "Not enough space on the Disc" | The number is how many MB must be free, also where 5.2.0 and older say "missing". The space is on the Disc itself, not on the card. Installing over USB, as above, doesn't need it. |
 | Update Disco says "Update failed" | The Disc keeps the version it had. Try again. On our Disc this happened once: a part of the Disc's memory was misread, and the second try worked. |
 | Headphones are connected but silent | Update to 5.5.0 or later. If it still happens, disconnect them and connect them again in Settings › Connectivity › Bluetooth, and [tell us](https://github.com/zmd22/diskos-disco/issues) which ones they are. |
+| Bluetooth headphones are quieter than before | Since 5.5.1 they share one volume with the Disc and start at 30 % at most the first time. Turn it up on either side. [More](BLUETOOTH.md#one-volume) |
 | Headphones aren't found | Pairings from FiiO's firmware or Disco 4 aren't carried over. Pair them again. |
 | Music Assistant isn't found | Check Wi-Fi first. Then type the server's address in Settings › Connectivity › Sendspin › Server. |
 | The Disco 4 Windows app shows a version 5 release and then a download error | It can't install Disco 5. Use discfw-flasher, as described above. |

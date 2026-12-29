@@ -24,7 +24,7 @@ separate volumes, switch off **Settings › Connectivity › Shared BT Volume**;
 While Sendspin sends the music to speakers, the volume buttons set the speakers, and connected headphones are set to the same level. They get their own level back before
 music plays in them again.
 
-discfw does the work (Bluetooth absolute volume, AVRCP). Tested in the simulator with discfw's own service and pretend headphones, not yet on a Disc.
+discfw does the work (Bluetooth absolute volume, AVRCP). It works on a real Disc; [what was tested](#what-was-tested).
 
 ## Codecs
 
@@ -36,8 +36,7 @@ Choose in **Settings › Connectivity › Bluetooth Codec**.
 | **SBC, AAC, aptX, aptX HD** | That codec. Headphones without it use the best one they have. |
 | **LDAC** | LDAC, only when you choose it, because it needs a strong connection. |
 
-Headphones that connect by themselves choose a codec first. If it isn't the one set here, the Disc changes to yours about 2 seconds later (read in discfw's
-code, not yet tried on a Disc). Sound goes out at 44.1 kHz.
+Headphones that connect by themselves choose a codec first. If it isn't the one set here, the Disc changes to yours about 2 seconds later. Sound goes out at 44.1 kHz.
 
 **Song Info** shows the codec in use. There's no aptX Adaptive or aptX Lossless: no open-source encoder exists for them, so such headphones get aptX.
 
@@ -48,6 +47,8 @@ code, not yet tried on a Disc). Sound goes out at 44.1 kHz.
 **Settings › Audio › Working mode › Bluetooth DAC** turns the Disc into a Bluetooth receiver. It takes SBC, AAC, aptX and aptX HD, but not LDAC.
 
 ## What was tested
+
+One volume and the change to your codec are new in 5.5.1. Both worked as intended on a real Disc.
 
 Pairing is confirmed on a real Disc, and so is one pair of headphones (Sennheiser MOMENTUM True Wireless 4) that connects by itself and plays, since 5.5.0. Which codec other headphones
 get, and how it sounds, is not. If yours don't work,

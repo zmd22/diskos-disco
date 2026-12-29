@@ -67,7 +67,7 @@ first, marked *Queued*. When they have played, your album, playlist or shuffle g
 
 - **Sound:** an [equalizer](DISPLAY_SETTINGS.md#equalizer) with five simple faders or up to ten parametric bands, ten presets of your own, DAC filter, ReplayGain, balance and a volume limit.
 - **Bluetooth:** each pair of headphones gets its best codec, including aptX and aptX HD
-  ([more](BLUETOOTH.md)). Song Info shows the codec in use.
+  ([more](BLUETOOTH.md)). Song Info shows the codec in use. The Disc and the headphones share one volume, and the buttons on both change it.
 - **USB DAC:** connect one and the sound moves to it.
 - **Working mode** turns the Disc into a USB DAC, a Bluetooth receiver, a card reader, a Music Assistant player (Sendspin In), or a source for Music Assistant's speakers (Sendspin Out).
 - **Wi-Fi** is used for weather, online covers and lyrics, Disc Shelf and Last.fm scrobbling (beta). See
