@@ -198,8 +198,8 @@ static void dfw_call_last(const discfw_bt_t *b) {
 }
 /* Headphones that connect by themselves while music plays: discfw 1.0.2 moves the sound over the moment their channel appears,
  * while they are still setting it up. So the music waits from their connecting (dfw_start) until the channel has stood still for
- * a moment, and goes on by itself. Made when their channel broke down every time; the cause was another (docs/WHY.md,
- * fix-bt-connect.py), so the wait can go once that is proven on a Disc while music plays. */
+ * a moment, and goes on by itself. Made when their channel broke down every time; the cause was another (docs/WHY.md). It also
+ * covers discsys changing to the codec set in Disco, 2 s after they connect. */
 #define DFW_SETTLE    4000
 #define DFW_HOLD_MAX 20000
 static void dfw_hold(const discfw_bt_t *b) {

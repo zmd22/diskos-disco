@@ -51,6 +51,7 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Playback and quick skips after the cleanup, with song and play state from the shared state | `e635d8e` |
 | **Fault:** a MOMENTUM True Wireless 4 that connects by itself gets no sound. The Bluetooth messages, recorded on the Disc, show why ([WHY.md](WHY.md)) | `f8e6d3b` |
 | Fix for that fault: 4 connections, some made by the headphones and some from the Disc, each with sound after 5 to 10 seconds. No playback error since the update, 20 in the log before | `77287e3` |
+| discfw's own fix for it, from its author, put into the running system for a trial: 2 of 2 connections by themselves with sound, aptX at 44.1 kHz, no crash (headphones' firmware 5.15.4) | `ed7c8bb` with the `bluetoothd` of the version after it |
 | The interface takes 1.4 to 1.6 % of one core while a song plays with the screen on, 24 % on average and 44 % at most while scrolling, and 13 to 15 MB of memory. 50 MB are available. No crash | `77287e3` |
 | **Fault:** paused with the screen off, the check of all album covers takes 4.7 % of one core and reads 1.5 MB/s from the card, over several minutes. Fixed in `26af0fb`, so far seen in the simulator only | `77287e3` |
 | Weather over an encrypted connection, quick taps, covers, Peek's volume bars, Browse Files asking after deleting | `c9f312d` |
@@ -89,6 +90,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | MPD Remote Control (`1ed34e5`) | Simulator only. Whether the port really opens and closes on a Disc hasn't been checked. |
 | Which codec headphones get, and how it sounds | One pair that connects by itself chooses aptX. Nothing else confirmed. |
 | Headphones that connect by themselves, other than the one pair above | Not tried. |
+| The Disc changing to the codec set in Disco after headphones connect by themselves | Read in discfw's code, not tried. |
+| One volume for the Disc and Bluetooth headphones, with real headphones | Not tried. |
 | Finding Music Assistant without typing its address | Works on a virtual network, not confirmed on a real one. |
 | Sound through a USB DAC; Working mode as USB DAC, Bluetooth DAC or USB storage | No results from a real Disc recorded. |
 | Power button, battery life | No results. Battery life with Disco hasn't been measured. |

@@ -7,6 +7,8 @@ User-facing changes in diskOS Disco!. Details of each release are in [docs/relea
 - **One volume for the Disc and Bluetooth headphones:** the buttons on both move the same level. Before, each had its own. The first time, headphones start at
   30 % at most, because the same number is louder this way. Headphones that can't do it keep their own volume. **Settings › Connectivity › Shared BT Volume**
   switches it off. [More](docs/BLUETOOTH.md#one-volume)
+- **Your Bluetooth Codec also counts for headphones that connect by themselves.** In 5.5.0 they kept the one they chose. The fix behind it comes from discfw's
+  author, Oleg Antonyan, and replaces ours; headphones that connect by themselves have sound as before.
 
 ## 5.5.0
 

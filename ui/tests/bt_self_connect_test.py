@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Headphones that connect by themselves: BlueZ leaves them alone while they set up the sound, and MPD and BlueALSA agree on the rate.
+"""Headphones that connect by themselves: the image gets the bluetoothd that was tried with them, and MPD and BlueALSA agree on the rate.
 
-    bt_self_connect_test.py ROOT        (discfw 1.0.2's bluetoothd, S35radio and mpd-run, under their paths in the image)
+    bt_self_connect_test.py ROOT        (discfw 1.0.2's S35radio and mpd-run, under their paths in the image)
 """
+import hashlib
+import lzma
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 
 if len(sys.argv) != 2:
     sys.exit(__doc__)
-sys.dont_write_bytecode = True
 DISCFW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../discfw")
-sys.path.insert(0, DISCFW)
-fix = __import__("fix-bt-connect")
 
 RADIO, MPD = "etc/init.d/S35radio", "usr/libexec/discfw/mpd-run"
 
@@ -32,17 +30,11 @@ def rates(root):
     return held, int(re.search(r'format "(\d+):', bt).group(1))
 
 
-def target(image):
-    """where endpoint_setconf_ind() goes when the endpoints aren't known (v0 = 1): on to a2dp_discover(), or back"""
-    word = struct.unpack_from("<I", image, fix.AT)[0]
-    always = word >> 16 == 0x1000                               # b; else beqz v0
-    return fix.AT + 4 + ((word & 0xFFFF ^ 0x8000) - 0x8000) * 4 if always else fix.AT + 8
-
-
-old = open(os.path.join(sys.argv[1], "usr/libexec/bluetooth/bluetoothd"), "rb").read()
-new = fix.patched(old)
-assert target(old) == 0x288E4 and target(new) == 0x28784        # the bug, so the test does see it
-assert [k for k in range(len(old)) if old[k] != new[k]] == [fix.AT + 2]
+with lzma.open(os.path.join(DISCFW, "bluez/bluetoothd.xz")) as f:
+    program = f.read()
+script = open(os.path.join(DISCFW, "build-image.sh")).read()
+assert program[:5] == b"\x7fELF\x01" and hashlib.sha256(program).hexdigest() == re.search(r"^BLUETOOTHD_SHA256=(\w+)", script, re.M).group(1)
+assert b"/home/" not in program                                 # nothing of the machine that built it
 
 with tempfile.TemporaryDirectory() as root:
     for f in (RADIO, MPD):

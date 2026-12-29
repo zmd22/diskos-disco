@@ -14,6 +14,7 @@ set -eu
 # the release this was made and tested with: https://github.com/olegantonyan/discfw/releases/tag/1.0.2
 BASE_SHA256=e5235bae15ed52299705e5a828b3971912dbb3db91b92020ddccaba8d125664d
 BASE_VERSION=1.0.2
+BLUETOOTHD_SHA256=e195dc2ac724a87b5acf5e62ba3664147b59fee113f8b608e9c24a15619f88ca   # discfw 1.0.2's with bluez/*.patch
 MAX=100663296                                              # the root filesystem partition
 ROOM=30695424                                              # 5.2.0: a Disc needs this and 2 MB free on /usr/data to update over Wi-Fi
 
@@ -55,7 +56,8 @@ r=$tmp/root
 unsquashfs -no-progress -d "$r" "$base" > /dev/null
 patch -s -p1 -d "$r" < "$here/rootfs.patch"
 python3 "$here/fix-dac-filter.py" "$r/usr/sbin/discd"
-python3 "$here/fix-bt-connect.py" "$r/usr/libexec/bluetooth/bluetoothd"
+xz -dc "$here/bluez/bluetoothd.xz" > "$r/usr/libexec/bluetooth/bluetoothd"   # made by bluez/build.sh
+[ "$(sha256sum "$r/usr/libexec/bluetooth/bluetoothd" | cut -d' ' -f1)" = "$BLUETOOTHD_SHA256" ] || die "bluez/bluetoothd.xz isn't the tested one"
 find "$r" -name '*.orig' -exec rm {} +
 cp -R --no-preserve=ownership "$here/overlay/." "$r/"
 python3 "$here/slim-image.py" "$r"                          # the updater needs room for the whole image on the Disc
