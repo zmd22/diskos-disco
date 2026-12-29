@@ -204,6 +204,8 @@ class Ui:
             now = (s["screen"], plain(s["text"]), [t["id"] for t in popups])
             waits = any("Reverting in" in t["text"] for t in popups)      # Screen Rotation's question answers itself after 10 seconds, back doesn't
             same = same + 1 if now == was and not waits else 0
+            if same == 4 and popups:
+                time.sleep(2.5)      # the volume closes 1.8 s after the last touch; where it fills the screen, every swipe is one
             was = now
             swipes += 1
             if same == 9 or swipes == 100:
