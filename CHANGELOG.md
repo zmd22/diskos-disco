@@ -2,6 +2,12 @@
 
 User-facing changes in diskOS Disco!. Details of each release are in [docs/releases](docs/releases/); everything else is in the Git history. diskOS is beta software.
 
+## Next version
+
+- **One volume for the Disc and Bluetooth headphones:** the buttons on both move the same level. Before, each had its own. The first time, headphones start at
+  30 % at most, because the same number is louder this way. Headphones that can't do it keep their own volume. **Settings › Connectivity › Shared BT Volume**
+  switches it off. [More](docs/BLUETOOTH.md#one-volume)
+
 ## 5.5.0
 
 **Bluetooth headphones that connect by themselves get sound, faster downloads from a network share, an artist's albums by year, and a thorough cleanup.**

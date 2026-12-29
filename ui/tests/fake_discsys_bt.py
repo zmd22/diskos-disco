@@ -29,6 +29,8 @@ class Disc:
         self.codec = ""
         self.out = "dac"
         self.log = []
+        self.shared = 0
+        self.volume = []                 # "vol" and bt.abs_volume, in the order they came
         self.dev = {}
         self.add("11:22:33:44:55:01", "HD 350BT", ["aptX", "AAC", "SBC"], paired=1)
         self.add("11:22:33:44:55:02", "Kopfhörer Büro", ["LDAC", "AAC", "SBC"])
@@ -137,7 +139,12 @@ class Disc:
                 self.log.append("power %d" % self.enabled)
                 self.event("!set key=bt.enabled val=%d" % self.enabled)
                 self.radio()
+            elif w[1] == "bt.abs_volume":
+                self.shared = int(w[2])
+                self.volume.append("shared " + w[2])
             return ["ok"]
+        if w[0] == "vol":
+            self.volume.append(line)
         if w[0] != "bt":
             return ["ok"]
         if w[1] == "list":
@@ -146,7 +153,7 @@ class Disc:
                 if self.powered and self.shown(mac):
                     r.append("= device mac=%s name=%s icon=x paired=%d connected=%d trusted=1 audio=%d rssi=0 battery=%d codec_pref=%s%s" % (
                         mac, enc(d["name"]), d["paired"], mac == self.cur, d["audio"], 70 if mac == self.cur else -1, d["pref"],
-                        " codec=%s codecs=%s" % (self.codec, ",".join(d["codecs"])) if mac == self.cur else ""))
+                        " codec=%s codecs=%s absvol=%s" % (self.codec, ",".join(d["codecs"]), "on" if self.shared else "off") if mac == self.cur else ""))
             return r + ["ok"]
         self.log.append(line)
         if w[1] == "codec":

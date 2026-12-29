@@ -30,9 +30,10 @@ static struct {
     uint32_t connect_at, fail_at;
     int fail;
     uint32_t scan_at;          /* searching since, 0 = not */
+    int volume_sent;           /* discfw's bt.abs_volume as last set, -1 = not yet */
     int shown;                 /* the state the Bluetooth screen shows, -1 = draw it */
     unsigned drawn;            /* checksum of the rows shown, 0 = draw them */
-} D = { .want = -1, .shown = -1 };
+} D = { .want = -1, .volume_sent = -1, .shown = -1 };
 
 const char *bt_dfw_codec_hint(int v) {
     return v <= 0 ? "aptX HD, aptX, AAC or SBC: the best one the headphones have."
@@ -238,6 +239,30 @@ static void dfw_call_sound(const discfw_bt_t *b) {
     fprintf(stderr, "bt: %s connected without sound, asking for it (%d)\n", b->mac, D.sound_calls);
     discfw_send("bt connect %s", b->mac);
 }
+/* One volume for the Disc and the headphones: discsys then sends the level to them (AVRCP) and leaves the sound as it is, and their
+ * buttons move ours. The same number is louder that way, so headphones start at DFW_FIRST_VOL at most the first time, and discsys
+ * may only begin after that. */
+#define DFW_FIRST_VOL 30
+#define DFW_VOL_KEY   "bt_vol_"                            /* + address = 1: had their quiet start */
+static int dfw_volume_key(const char *key) {
+    return !strncmp(key, DFW_VOL_KEY, sizeof DFW_VOL_KEY - 1);
+}
+void bt_dfw_volume_changed(void) {
+    if (!cfg_get_int("bt_volume", 1)) cfg_remove_if(dfw_volume_key);     /* what they are set to until it's on again is meant for the other way */
+}
+static void dfw_volume(const discfw_bt_t *b) {
+    int on = cfg_get_int("bt_volume", 1);
+    char key[sizeof DFW_VOL_KEY + sizeof b->mac];
+    snprintf(key, sizeof key, DFW_VOL_KEY "%s", b->mac);
+    if (on && b->mac[0] && !cfg_get_int(key, 0)) {
+        discfw_state_t s;
+        discfw_get_state(&s);
+        on = b->on_air && s.volume_pct >= 0 && !ma_send_is_on() &&       /* else it's the level of another output, or Sendspin's */
+             (s.volume_pct <= DFW_FIRST_VOL || discfw_send("vol %d", DFW_FIRST_VOL) == 0);
+        if (on) cfg_set_int(key, 1);
+    }
+    if (on != D.volume_sent && discfw_set("bt.abs_volume", on) == 0) D.volume_sent = on;
+}
 static int dfw_listed(const discfw_btdev_t *d) {
     return d->audio && (d->paired || d->connected || d->name[0]);
 }
@@ -312,6 +337,7 @@ static void dfw_tick(lv_timer_t *t) {
         dfw_call_last(&b);
         dfw_call_sound(&b);
         dfw_hold(&b);
+        dfw_volume(&b);
         if (b.lists != D.lists) {
             D.lists = b.lists;
             dfw_codecs(&b);
@@ -358,6 +384,7 @@ static void dfw_info(void) {                               /* the rows of the de
     info_row("Connected", d->connected ? "Yes" : "No");
     info_row("Paired", d->paired ? "Yes" : "No");
     if (d->codec[0]) info_row("Codec", bt_codec_display(d->codec));
+    if (d->codec[0]) info_row("Volume", d->shared_volume ? "Shared" : "Separate");
     if (d->battery >= 0) {
         char v[16];
         snprintf(v, sizeof v, "%d%%", d->battery);
