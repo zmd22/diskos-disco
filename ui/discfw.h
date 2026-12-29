@@ -33,6 +33,7 @@ typedef struct {
     char codec[12];            /* in use, "" when not playing to it */
     char pref[12];             /* the codec asked for: "auto", "SBC", "AAC", "aptX", "aptX-HD", "LDAC", "Opus" */
     int paired, connected, audio, battery;                 /* battery: -1 unknown */
+    int shared_volume;         /* they take their level from us and send us theirs (AVRCP absolute volume) */
 } discfw_btdev_t;
 enum { DISCFW_BT_CONNECT_FAILED = 1, DISCFW_BT_PAIR_FAILED, DISCFW_BT_FORGOTTEN, DISCFW_BT_FORGET_FAILED };
 typedef struct {

@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.5.0"><img alt="Disco! 5.5.0" src="https://img.shields.io/badge/Disco!-5.5.0-B36BFF?style=flat-square"></a>
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.5.1"><img alt="Disco! 5.5.1" src="https://img.shields.io/badge/Disco!-5.5.1-B36BFF?style=flat-square"></a>
   <a href="https://github.com/olegantonyan/discfw"><img alt="Runs on discfw 1.0.2" src="https://img.shields.io/badge/runs_on-discfw_1.0.2-4AD8FF?style=flat-square"></a>
   <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-FFB45A?style=flat-square">
   <a href="ui/COPYING"><img alt="UI GPL-3.0-or-later" src="https://img.shields.io/badge/UI-GPL--3.0--or--later-62F28C?style=flat-square"></a>
@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://zmd22.github.io/diskos-disco/"><b>Website</b></a> ·
-  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.5.0"><b>Download</b></a> ·
+  <a href="https://github.com/zmd22/diskos-disco/releases/tag/v5.5.1"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
   <a href="docs/INSTALL.md#update">Update</a> ·
   <a href="docs/DISCO_TOUR.md">Tour</a> ·
@@ -53,6 +53,8 @@ by Oleg Antonyan. FiiO's closed player is replaced by [MPD](https://www.musicpd.
 
 [Why, and everything that changes](docs/SWITCH_TO_DISCFW.md)
 
+**New in 5.5.1:** one volume for the Disc and Bluetooth headphones. The buttons on both change it. [How it works](docs/BLUETOOTH.md#one-volume)
+
 **New in 5.5:** Bluetooth headphones that connect by themselves get sound, downloads from a network share are faster, and an artist's albums are sorted by
 year. A lot of old code is gone, too. [What improved, and how](docs/IMPROVEMENTS_5.5.md)
 
@@ -81,7 +83,7 @@ Disc is a face with the cover in its eyes.
 </p>
 
 **And:** a better queue with Play next, smoother screens in every theme, and much less memory for large libraries.
-Release notes: [5.5.0](docs/releases/v5.5.0.md) (headphones that connect by themselves, faster network share downloads, albums by year, a big cleanup) · [5.4.1](docs/releases/v5.4.1.md) (new Disc Shelf, network share downloads that continue) · [5.4.0](docs/releases/v5.4.0.md) (Ring, screensavers for every theme, new weather, easier to read Zune, Sendspin Out) · [5.3.1](docs/releases/v5.3.1.md) (Mix, playlists that vary, Peek's moving volume, many fixes) · [5.3.0](docs/releases/v5.3.0.md) (Peek, Japanese in every theme, new music found while charging, experimental Smart Playlists) · [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gestures in Tide, charging settings, tagging by mood with one push, tighter menus) · [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
+Release notes: [5.5.1](docs/releases/v5.5.1.md) (one volume with Bluetooth headphones, your codec also when they connect by themselves) · [5.5.0](docs/releases/v5.5.0.md) (headphones that connect by themselves, faster network share downloads, albums by year, a big cleanup) · [5.4.1](docs/releases/v5.4.1.md) (new Disc Shelf, network share downloads that continue) · [5.4.0](docs/releases/v5.4.0.md) (Ring, screensavers for every theme, new weather, easier to read Zune, Sendspin Out) · [5.3.1](docs/releases/v5.3.1.md) (Mix, playlists that vary, Peek's moving volume, many fixes) · [5.3.0](docs/releases/v5.3.0.md) (Peek, Japanese in every theme, new music found while charging, experimental Smart Playlists) · [5.2.0](docs/releases/v5.2.0.md) (one new Braun, colours and gestures in Tide, charging settings, tagging by mood with one push, tighter menus) · [5.1.0](docs/releases/v5.1.0.md) (Album Roulette with your own covers, clearer Immersive, new Wi-Fi, Bluetooth and Shade, gestures in Dunkel, corrected DAC filters) · [5.0.5](docs/releases/v5.0.5.md) (deleted songs leave the library) · [5.0.4](docs/releases/v5.0.4.md) (sorted menus, new equalizer with PEQ, better search) · [5.0.3](docs/releases/v5.0.3.md) (mirror ball fix) · [5.0.2](docs/releases/v5.0.2.md) (GIF screensaver, new Up Next, better battery times) · [5.0.1](docs/releases/v5.0.1.md) (clearer text) · [5.0.0](docs/releases/v5.0.0.md)
 
 ## What you get
 
@@ -104,7 +106,7 @@ Take the [tour](docs/DISCO_TOUR.md) for more.
 
 You need a Disc with FiiO's V2.57 firmware (Disco 4 on top is fine), a USB-C data cable and a computer with Windows, macOS or Linux.
 
-1. Download the Disco image, **[discfw-disco-5.5.0.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.5.0/discfw-disco-5.5.0.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.5.0)).
+1. Download the Disco image, **[discfw-disco-5.5.1.squashfs](https://github.com/zmd22/diskos-disco/releases/download/v5.5.1/discfw-disco-5.5.1.squashfs)** ([release page](https://github.com/zmd22/diskos-disco/releases/tag/v5.5.1)).
 2. Download [discfw's flasher](https://github.com/olegantonyan/discfw/releases/latest). Start it, choose **Install** and **Use an image file**, and pick the image.
 3. Turn the Disc off, hold **Volume Down**, connect the cable, and let go after 3 seconds. The screen stays black.
 4. When the flasher says it's done, unplug the cable and hold **Power** for about 6 seconds.

@@ -1,0 +1,67 @@
+From: discfw
+Subject: [PATCH] a2dp: reverse discover right after the SetConfiguration reply
+
+endpoint_setconf_ind() starts a reverse discovery if there are no remote
+SEPs. With 0002 that is at each connection that the headset starts, and our
+Discover goes out before the reply to its SetConfiguration. A Sennheiser
+MOMENTUM True Wireless 4 then never sends Open. A Lenovo thinkplus LP23 never
+answers a Discover sent after the stream is open, and the link is dropped
+after 6 s. Send the Discover between the two: right after the reply.
+---
+--- a/profiles/audio/a2dp.c
++++ b/profiles/audio/a2dp.c
+@@ -611,6 +611,12 @@
+ 	return FALSE;
+ }
+ 
++static void reverse_discover(struct avdtp *session, GSList *seps, int err,
++							void *user_data)
++{
++	DBG("err %d", err);
++}
++
+ static void endpoint_setconf_cb(struct a2dp_setup *setup, gboolean ret)
+ {
+ 	if (ret == FALSE)
+@@ -618,6 +624,12 @@
+ 					AVDTP_UNSUPPORTED_CONFIGURATION);
+ 
+ 	auto_config(setup);
++
++	/* Attempt to reverse discover if there are no remote SEPs. */
++	if (ret && setup->chan && setup->sep->stream &&
++					queue_isempty(setup->chan->seps))
++		a2dp_discover(setup->session, reverse_discover, NULL);
++
+ 	setup_unref(setup);
+ }
+ 
+@@ -657,12 +669,6 @@
+ 	return TRUE;
+ }
+ 
+-static void reverse_discover(struct avdtp *session, GSList *seps, int err,
+-							void *user_data)
+-{
+-	DBG("err %d", err);
+-}
+-
+ static gboolean endpoint_setconf_ind(struct avdtp *session,
+ 						struct avdtp_local_sep *sep,
+ 						struct avdtp_stream *stream,
+@@ -716,14 +722,8 @@
+ 						setup_ref(setup),
+ 						endpoint_setconf_cb,
+ 						a2dp_sep->user_data);
+-		if (ret == 0) {
+-			/* Attempt to reverse discover if there are no remote
+-			 * SEPs.
+-			 */
+-			if (queue_isempty(setup->chan->seps))
+-				a2dp_discover(session, reverse_discover, NULL);
++		if (ret == 0)
+ 			return TRUE;
+-		}
+ 
+ 		setup_error_init(setup, AVDTP_MEDIA_CODEC,
+ 					AVDTP_UNSUPPORTED_CONFIGURATION);

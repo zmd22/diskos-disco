@@ -212,6 +212,7 @@ static void bt_line(const char *tag, const char *line) {   /* caller holds g_mu 
         d->connected = field_int(line, "connected", 0);
         d->audio = field_int(line, "audio", 0);
         d->battery = field_int(line, "battery", -1);
+        d->shared_volume = discfw_field(line, "absvol", v, sizeof v) && !strcmp(v, "on");
     } else if (g_btl.lists && !strcmp(tag, "ok")) {
         g_bt.enabled = g_btl.enabled;
         g_bt.present = g_btl.present;
@@ -224,6 +225,9 @@ static void bt_line(const char *tag, const char *line) {   /* caller holds g_mu 
 }
 /* discsys words the end of a request as a message. Disco has its own, so those are dropped or become a result. */
 static int bt_toast(const char *text) {                    /* caller holds g_mu; 1 = not for the user */
+    static const char NO_VOLUME[] = ": no absolute volume";   /* on every connection of such headphones; Bluetooth's details say it */
+    size_t len = strlen(text);
+    if (len >= sizeof NO_VOLUME - 1 && !strcmp(text + len - (sizeof NO_VOLUME - 1), NO_VOLUME)) return 1;
     static const struct {
         const char *starts;
         int result;

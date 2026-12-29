@@ -39,7 +39,7 @@ the Disc, had sound 5 to 10 seconds later, without an error. That's one pair of 
 [tell us](https://github.com/zmd22/diskos-disco/issues).
 
 We've also [offered a fix to discfw](https://github.com/olegantonyan/discfw/pull/22), which asks the same question a little later instead of leaving it out.
-If it's taken up there, ours can go.
+If it's taken up there, ours can go. (discfw's author found a better one, and Disco uses it since 5.5.1. The codec you set now counts for these headphones too. [Why](WHY.md))
 
 ## Downloads from a network share
 

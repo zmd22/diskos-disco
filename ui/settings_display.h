@@ -120,6 +120,7 @@ static const display_entry_t LAYOUT[] = {
     {DISCFW_CFG_MPD_NET, NULL, NULL, "Connectivity", NULL},
     {NULL, apply_grp_onlineextras, NULL, "Connectivity", "Online services"},
     {"bt_codec_dfw", NULL, NULL, "Connectivity", NULL},
+    {"bt_volume", NULL, NULL, "Connectivity", NULL},
     {NULL, apply_bluetooth_connection, NULL, "Connectivity", NULL},
 
     {"ma_on", NULL, NULL, "Sendspin", NULL},

@@ -221,6 +221,7 @@ void bt_info_open(void);
 extern const char *const BT_DFW_CODEC_LABEL[BT_DFW_CODEC_N];
 const char *bt_dfw_codec_hint(int v);
 void bt_dfw_codec_changed(void);
+void bt_dfw_volume_changed(void);
 const char *ui_route_mac(void);                  /* main.c: MAC the player is routed to, "" when local */
 int  ui_bt_live_codec(char *out, int cap);      /* bt.c: the routed headphones' running codec ("LDAC", "aptX HD"), 1 = known; may start a background read */
 const char *bt_codec_display(const char *sel);  /* bt.c: BlueALSA codec word -> display name */

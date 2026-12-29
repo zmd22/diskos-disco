@@ -256,6 +256,10 @@ static void apply_bt_codec_dfw(int v) {
     (void)v;
     bt_dfw_codec_changed();
 }
+static void apply_bt_volume(int v) {
+    (void)v;
+    bt_dfw_volume_changed();
+}
 static void apply_mpd_net(int v) {
     discfw_mpd_net(v);
 }
@@ -1260,6 +1264,8 @@ static const setting_t TABLE[] = {
       "Let MPD apps control playback, port 6600. No password: anyone on your network can. Changing this pauses the music.", NULL },
     { "Bluetooth Codec", ST_CHOICE, "bt_codec_dfw", 0, 0, 0, BT_DFW_CODEC_LABEL, BT_DFW_CODEC_N, NULL, apply_bt_codec_dfw, 0,   /* discfw */
       "Which codec Bluetooth headphones use. Changing it pauses the music for about 2 seconds.", NULL },
+    { "Shared BT Volume", ST_TOGGLE, "bt_volume", 0, 1, 1, NULL, 0, NULL, apply_bt_volume, 1,
+      "One volume for the Disc and Bluetooth headphones: the buttons on both change it. Headphones that can't do this keep their own.", NULL },
 };
 #define N_TABLE ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
 /* TABLE and behind it the rows the running theme brings along (theme_module.h) */

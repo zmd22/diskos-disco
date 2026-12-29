@@ -1,0 +1,35 @@
+# Builds discfw's Bluetooth service with its author's fix (discfw/bluez), by hand and only when the recipe or a patch has changed.
+# It publishes nothing: the result is an artifact, for discfw/bluez/bluetoothd.xz.
+name: Bluetooth service
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bluetoothd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: discfw/bluez/build.sh "$RUNNER_TEMP/work" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 6000 "$RUNNER_TEMP/build.log"; exit 1; }
+      - if: always()
+        run: |
+          grep -aE '^[0-9a-f]{64}  ../' "$RUNNER_TEMP/build.log"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluetoothd
+          path: |
+            ${{ runner.temp }}/work/bluetoothd
+            ${{ runner.temp }}/work/stock
+            ${{ runner.temp }}/work/bluetoothd.xz
+          if-no-files-found: ignore

@@ -3,7 +3,7 @@
 [Install and update](INSTALL.md) · [Why discfw](SWITCH_TO_DISCFW.md) · [How it's built](DISCFW.md)
 
 The record of the work on Disco 5: every test version, what changed, what has been checked and how, and what is still open.
-Last updated 29 December 2026, for 5.5.0. The story behind that version: [What improved in 5.5, and how](IMPROVEMENTS_5.5.md).
+Last updated 29 December 2026, for 5.5.1. The story behind 5.5: [What improved in 5.5, and how](IMPROVEMENTS_5.5.md).
 
 **On this page:** [Where it stands](#where-it-stands) · [Test versions](#test-versions) · [What was done](#what-was-done) ·
 [Decisions](#decisions) · [Still open](#still-open)
@@ -51,6 +51,8 @@ Disco runs on discfw 1.0.2 with twelve themes. The releases and most test versio
 | Playback and quick skips after the cleanup, with song and play state from the shared state | `e635d8e` |
 | **Fault:** a MOMENTUM True Wireless 4 that connects by itself gets no sound. The Bluetooth messages, recorded on the Disc, show why ([WHY.md](WHY.md)) | `f8e6d3b` |
 | Fix for that fault: 4 connections, some made by the headphones and some from the Disc, each with sound after 5 to 10 seconds. No playback error since the update, 20 in the log before | `77287e3` |
+| discfw's own fix for it, from its author, put into the running system for a trial: 2 of 2 connections by themselves with sound, aptX at 44.1 kHz, no crash (headphones' firmware 5.15.4) | `ed7c8bb` with the `bluetoothd` of the version after it |
+| One volume for the Disc and Bluetooth headphones, and the change to the codec set in Disco after headphones connect by themselves: work as intended, no details given | `c3049a2` |
 | The interface takes 1.4 to 1.6 % of one core while a song plays with the screen on, 24 % on average and 44 % at most while scrolling, and 13 to 15 MB of memory. 50 MB are available. No crash | `77287e3` |
 | **Fault:** paused with the screen off, the check of all album covers takes 4.7 % of one core and reads 1.5 MB/s from the card, over several minutes. Fixed in `26af0fb`, so far seen in the simulator only | `77287e3` |
 | Weather over an encrypted connection, quick taps, covers, Peek's volume bars, Browse Files asking after deleting | `c9f312d` |
@@ -144,7 +146,9 @@ Built on 23 December 2026 unless a date is given (times in UTC). "Online" means 
 | 5.4.1 test | 28 Dec | yes | `f8e6d3b`: the one before plus songs that wait for Bluetooth headphones and go on in them by themselves (PR 201), and every theme in a folder of its own (PR 200, 202 to 207). All tests pass, and 23 of 24 robot runs; the 24th gave up on Screen Rotation's question before it closed itself, and passed when repeated. The Disc's own program ran in the simulator. Runs on a real Disc; headphones that connect by themselves get no sound (fixed in the next one). |
 | 5.4.1 test | 28 Dec | yes | `77287e3`: the one before plus Bluetooth headphones that connect by themselves and can play (PR 210), and Disc Shelf's "Downloading in background" (PR 209). All tests pass; the robots were left out, nothing visible changed but that message. The Disc's own program was only started in the simulator. The changed Bluetooth service had run on a Disc before, from memory, with MPD at 44.1 kHz: 2 of 2 connections played. BlueALSA held to 44.1 kHz: not on a real Disc yet. |
 | 5.5.0 test | 28 Dec | yes | `63e82ad`: the one before plus covers that are checked once instead of after every start, Disc Shelf's title and switch lower, Graphite's own player screen (PR 212), damaged files tested for 14 readers and a guard for the stack (PR 211). All tests pass; the robots were left out. The Disc's own program was only started in the simulator, in Tide and Braun, with play and skip. Not on a real Disc yet; whether the guard costs speed isn't measured. |
-| **5.5.0** | 29 Dec | release | `63e82ad` with the release number, nothing else changed in the program. Checked by running the Disc's own program in the simulator, not on a real Disc. |
+| **5.5.0** | 29 Dec | release | `ed7c8bb`: the one before with the release number, nothing else changed in the program. All tests and both robots pass, and the Disc's own program ran in the simulator. Not run on a real Disc. |
+| 5.5.0 test | 29 Dec | yes | `c3049a2`: 5.5.0 plus one volume for the Disc and Bluetooth headphones (PR 217) and Oleg Antonyan's Bluetooth fix in place of ours (PR 218). All tests pass, and 21 of 24 robot runs; the other three kept touching the volume display, which closes 1.8 seconds after the last touch, and passed with a robot that waits for it. The Disc's own program ran in the simulator. Runs on a real Disc: works as intended. |
+| **5.5.1** | 29 Dec | release | The one before with the release number, nothing else changed in the program. Checked by running the Disc's own program in the simulator, not on a real Disc. |
 
 **Going back to `b994aed` or older:** from reading the code, those versions save no settings at all once the settings file has more than 512 entries.
 Reset Disco Settings (Reset diskOS Settings before 5.0.4) shortens it.

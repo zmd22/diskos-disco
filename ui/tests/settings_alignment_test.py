@@ -26,7 +26,7 @@ ORDER={
  'Sleep timer':['Duration','When Sleep Ends'],
  'Audio':['Equalizer','Max Volume','Gain','Balance','ReplayGain','Gapless','DAC Filter','DRE','DSD Output','SPDIF Output','Working Mode'],
  'Library':['Rescan Library','Rescan When Charging','Import Playlists','Smart Playlists','Hide Duplicates','Artists','Library seek','Album track numbers','Artwork cache','Album View'],
- 'Connectivity':['Wi-Fi','Sendspin','MPD Remote Control','Online services','Quiet Wi-Fi for Bluetooth','aptX (experimental)','Bluetooth Codec','Bluetooth'],
+ 'Connectivity':['Wi-Fi','Sendspin','MPD Remote Control','Online services','Quiet Wi-Fi for Bluetooth','aptX (experimental)','Bluetooth Codec','Shared BT Volume','Bluetooth'],
  'Sendspin':['Sendspin','Server','Player Name','Sync Delay','Pair with a Code','Pairing Token','Allow Unpaired','Forget Servers'],
  'Online services':['Online album art','Online lyrics','Auto-tag','Weather'],
  'Smart Playlists':['Use (experimental)','Sound Scan','Only When Charging','Scan Speed','Listen To','Playlist Length','Follow Recent Songs'],
